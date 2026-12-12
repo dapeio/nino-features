@@ -6,7 +6,7 @@ namespace Nino\Modules\Builder {
 	// The API of the workbench for the Builder, and the panel that draws its answers (assets/admin.js). Every action guards itself with the right
 	// /_admin/builder/manage, and so does the entry in the rail: an account without it has no panel
 	//
-	//	builder/list			the pages and the two frames, the language of the view
+	//	builder/list			the pages, the language of the view
 	//	builder/open			one template: its tree, where each call reads its text, the words of its namespace in every language, its stamp
 	//	builder/preview		a draft - a tree and words, not saved - as a token, the query that names it and the address of the page it is shown on
 	//	builder/save			the tree and the words in one step: the last state, the words, the slots, the template
@@ -17,12 +17,10 @@ namespace Nino\Modules\Builder {
 	//	builder/keys			the texts of the project - or the picture slots - to choose a source from, found by name or by text
 	//	builder/upload		a picture for a slot of the page, made at once under a name no slot has; the save gives it to the slot
 	//	builder/unstage		the pictures of a draft that is thrown away: the files nobody has been given
-	//	builder/frametexts	the texts a frame of the site holds as its own, to read and to write: the content of it, from the content step on, and no structure
-	//	builder/frame-list		the frames of the site for the tab "Header/footer": each with the pages that choose it, whether there is a choice to take back and where the account may keep one as a block
-	//	builder/frame-<x>		the editor of a frame of the site, for the account that designs: open, preview, save, restore, blocks, block, tile, keys, variant, offer, notation, upload, unstage - the code of
-	//											the actions of a page, run for a frame with the step the account has for one - and create, rename, remove (see Frames)
+	//	builder/pageframes	the choice of a page for its header and its footer: what the theme offers - the standard form, its visible forms, none - and what the page has
+	//	builder/pageframetile	the small picture of one of those forms, drawn the way the tiles of the blocks are
 	//	builder/create		a page: its template, its routes, its menu entries and the words of its first block, in one step
-	//	builder/keep			a block of a page or of a frame as a block of the project, kept by whoever answers the hook /builder/keep (see Builder::KEEP): the page or the frame stays as it is
+	//	builder/keep			a block of a page as a block of the project, kept by whoever answers the hook /builder/keep (see Builder::KEEP): the page stays as it is
 	//	builder/picture		a picture for the place of a block of the project, put aside for this session and this block until the block is saved (see Staged); -show gives it back as an address of data and -drop lets go of it
 	class Admin {
 
@@ -48,39 +46,16 @@ namespace Nino\Modules\Builder {
 				'builder/keys'		=> [ self::class, 'apiKeys' ],
 				'builder/upload'	=> [ self::class, 'apiUpload' ],
 				'builder/unstage'	=> [ self::class, 'apiUnstage' ],
-				'builder/frametexts'	=> [ self::class, 'apiFrameTexts' ],
-				'builder/frametextssave'	=> [ self::class, 'apiFrameTextsSave' ],
-				'builder/framechoices'	=> [ self::class, 'apiFrameChoices' ],
-				'builder/frametile'	=> [ self::class, 'apiFrameTile' ],
 				'builder/pageframes'	=> [ self::class, 'apiPageFrames' ],
 				'builder/pageframetile'	=> [ self::class, 'apiPageFrameTile' ],
 				'builder/scaffold'	=> [ self::class, 'apiScaffold' ],
 				'builder/anchorlinks'	=> [ self::class, 'apiAnchorLinks' ],
-				'builder/framechoose'	=> [ self::class, 'apiFrameChoose' ],
-				'builder/framerestore'	=> [ self::class, 'apiFrameRestore' ],
 				'builder/create'	=> [ self::class, 'apiCreate' ],
 				'builder/copyof'	=> [ self::class, 'apiCopyOf' ],
 				'builder/duplicate'	=> [ self::class, 'apiDuplicate' ],
 				'builder/uses'		=> [ self::class, 'apiUses' ],
 				'builder/blockuses'	=> [ self::class, 'apiBlockUses' ],
 				'builder/remove'	=> [ self::class, 'apiRemove' ],
-				'builder/frame-list'	=> [ self::class, 'apiFrameList' ],
-				'builder/frame-create'	=> [ self::class, 'apiFrameCreate' ],
-				'builder/frame-rename'	=> [ self::class, 'apiFrameRename' ],
-				'builder/frame-remove'	=> [ self::class, 'apiFrameRemove' ],
-				'builder/frame-open'	=> [ self::class, 'apiFrameOpen' ],
-				'builder/frame-preview'	=> [ self::class, 'apiFramePreview' ],
-				'builder/frame-save'	=> [ self::class, 'apiFrameSave' ],
-				'builder/frame-restore'	=> [ self::class, 'apiFrameEditRestore' ],
-				'builder/frame-blocks'	=> [ self::class, 'apiFrameBlocks' ],
-				'builder/frame-block'	=> [ self::class, 'apiFrameBlock' ],
-				'builder/frame-tile'	=> [ self::class, 'apiFrameEditTile' ],
-				'builder/frame-keys'	=> [ self::class, 'apiFrameKeys' ],
-				'builder/frame-variant'	=> [ self::class, 'apiFrameVariant' ],
-				'builder/frame-offer'	=> [ self::class, 'apiFrameOffer' ],
-				'builder/frame-notation'	=> [ self::class, 'apiFrameNotation' ],
-				'builder/frame-upload'	=> [ self::class, 'apiFrameUpload' ],
-				'builder/frame-unstage'	=> [ self::class, 'apiFrameUnstage' ],
 				'builder/keep'		=> [ self::class, 'apiKeep' ],
 				'builder/picture'	=> [ self::class, 'apiPicture' ],
 				'builder/picture-show'	=> [ self::class, 'apiPictureShow' ],
@@ -89,8 +64,7 @@ namespace Nino\Modules\Builder {
 		}
 
 		/**
-		 *	The permissions of the three steps for the roles tab: the area of each, and the one action that stands for it - and the right to develop, which is no step of the scope: it is one
-		 *	segment below it, so an account that holds the door and it is not described in detail and has no step of the design by it (see Builder::_scoped())
+		 *	The permissions of the three steps for the roles tab: the area of each, and the one action that stands for it
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *
@@ -109,13 +83,6 @@ namespace Nino\Modules\Builder {
 					'perm'			=> \Nino\Modules\Builder::SCOPE. $area. '/*',
 					'actions'		=> [ [ 'id' => 'edit', 'label' => '/_admin/builder/scope/'. $area. '-edit', 'perm' => $perm ] ],
 				];
-
-			// The right to develop has no blanket of its own to offer, only the one permission
-			$areas[] = [
-				'id'				=> 'develop',
-				'label'			=> self::_word( $appData, 'scope/develop' ),
-				'actions'		=> [ [ 'id' => 'html', 'label' => '/_admin/builder/scope/develop-html', 'perm' => \Nino\Modules\Builder::DEVELOP ] ],
-			];
 
 			return [ [ 'scope' => \Nino\Modules\Builder::SCOPE, 'door' => self::perm(), 'label' => '/_admin/builder/scope/name', 'areas' => $areas ] ];
 		}
@@ -138,19 +105,13 @@ namespace Nino\Modules\Builder {
 			return (string) ( $words['[[/_admin/builder/'. $key. ']]'] ?? $key );
 		}
 
-		// The panel is called Pages, in the rail and over the pane - a person who edits the content works on the pages of the site -; the feature, its right and its address keep the name Builder.
-		// The first tab of the pane is the pages, the header and the footer of the site is the tab that follows it
+		// The panel is called Pages, in the rail and over the pane - a person who edits the content works on the pages of the site -; the feature, its right and its address keep the name Builder
 		public static function nav(): array {
 			return [ 'builder', '/_admin/builder/nav', 61 ];
 		}
 
 		public static function tab(): string {
 			return '/_admin/builder/tab/pages';
-		}
-
-		// The tabs the panel brings: the header and the footer of the site (see FramesTab). The tab of the settings, which the registry attaches to a feature that declares some, comes after it
-		public static function tabs(): array {
-			return [ FramesTab::class ];
 		}
 
 		public static function template(): string {
@@ -173,23 +134,14 @@ namespace Nino\Modules\Builder {
 
 			return match( $action ) {
 				'builder/save'		=> 'Save Page '. Store::shown( \Nino\Admin\Admin::postString( $data, 'template' ) ),
-				'builder/frametextssave'	=> 'Save Frame Texts '. Store::shown( \Nino\Admin\Admin::postString( $data, 'template' ) ),
 				'builder/restore'	=> 'Restore Last Page State '. Store::shown( \Nino\Admin\Admin::postString( $data, 'template' ) ),
-				'builder/framechoose'	=> 'Choose Frame Block '. Store::shown( \Nino\Admin\Admin::postString( $data, 'template' ) ). ' '. Store::shown( \Nino\Admin\Admin::postString( $data, 'key' ) ),
 				'builder/scaffold'	=> 'Turn Scaffold '. Store::shown( \Nino\Admin\Admin::postString( $data, 'side' ) ),
-				'builder/framerestore'	=> 'Restore Last Frame State '. Store::shown( \Nino\Admin\Admin::postString( $data, 'template' ) ),
-				'builder/frame-save'	=> 'Save Frame '. Store::shown( \Nino\Admin\Admin::postString( $data, 'template' ) ),
-				'builder/frame-restore'	=> 'Restore Last Frame State '. Store::shown( \Nino\Admin\Admin::postString( $data, 'template' ) ),
-				'builder/frame-create'	=> 'Create Frame '. Store::shown( \Nino\Admin\Admin::postString( $data, 'side' ) ). ' '. Store::shown( \Nino\Admin\Admin::postString( $data, 'word' ) ),
-				'builder/frame-rename'	=> 'Rename Frame '. Store::shown( \Nino\Admin\Admin::postString( $data, 'template' ) ),
-				'builder/frame-remove'	=> 'Delete Frame '. Store::shown( \Nino\Admin\Admin::postString( $data, 'template' ) ),
-				'builder/frame-upload'	=> 'Upload Frame Picture '. Store::shown( \Nino\Admin\Admin::postString( $data, 'uri' ) ),
 				'builder/upload'	=> 'Upload Page Picture '. Store::shown( \Nino\Admin\Admin::postString( $data, 'uri' ) ),
 				'builder/create'	=> 'Create Page '. Store::shown( is_array( $data['addresses'] ?? null ) === true ? implode( ' ', array_filter( array_map( 'strval', array_slice( array_values( $data['addresses'] ), 0, 3 ) ), 'is_string' ) ) : '' ),
 				'builder/duplicate'	=> 'Duplicate Page '. Store::shown( \Nino\Admin\Admin::postString( $data, 'from' ) ). ' as '. Store::shown( is_array( $data['addresses'] ?? null ) === true ? implode( ' ', array_filter( array_map( 'strval', array_slice( array_values( $data['addresses'] ), 0, 3 ) ), 'is_string' ) ) : '' ),
 				'builder/remove'	=> 'Delete Page '. Store::shown( \Nino\Admin\Admin::postString( $data, 'template' ) ),
 				// The question that only asks - check - writes nothing and leaves no line
-				'builder/keep'		=> ( $data['check'] ?? false ) === true ? '' : 'Keep '. ( Store::side( \Nino\Admin\Admin::postString( $data, 'template' ) ) === null ? 'Block ' : 'Frame '. Store::shown( \Nino\Admin\Admin::postString( $data, 'template' ) ). ' As ' ). Store::shown( \Nino\Admin\Admin::postString( $data, 'key' ) ),
+				'builder/keep'		=> ( $data['check'] ?? false ) === true ? '' : 'Keep Block '. Store::shown( \Nino\Admin\Admin::postString( $data, 'key' ) ),
 				'builder/picture'	=> 'Upload Block Picture '. Store::shown( \Nino\Admin\Admin::postString( $data, 'key' ) ),
 				default						=> '',
 			};
@@ -216,7 +168,7 @@ namespace Nino\Modules\Builder {
 			// A page is made by the one who may build and may write routes: the list says so, and the action checks it as well
 			$create = $level >= \Nino\Modules\Builder::LEVEL_BUILD && \Nino\Auth::checkPermission( $appData, \Nino\Modules\Builder::ROUTES ) === true;
 
-			\Nino\Http::ok( $request, [ 'pages' => $pages, 'frames' => $level >= \Nino\Modules\Builder::LEVEL_DESIGN ? self::_frames( $appData, $locale ) : [], 'create' => $create, 'keep' => \Nino\Modules\Builder::keep( $appData ), 'navs' => \Nino\Pages::navKeys( $appData ) ] + self::_view( $appData, $locale, $level ) );
+			\Nino\Http::ok( $request, [ 'pages' => $pages, 'create' => $create, 'keep' => \Nino\Modules\Builder::keep( $appData ), 'form' => self::_formOpen( $appData, '', '' ) !== null, 'navs' => \Nino\Pages::navKeys( $appData ) ] + self::_view( $appData, $locale, $level ) );
 		}
 
 		public static function apiOpen( array &$appData, array &$request ): void {
@@ -226,14 +178,13 @@ namespace Nino\Modules\Builder {
 			if( $level === null )
 				return;
 
-			$opened = self::_open( $appData, $request, $level );
+			$opened = self::_open( $appData, $request );
 
 			if( $opened === null )
 				return;
 
 			[ $template, $state, $nodes, $locale ] = $opened;
 			$registry = \Nino\Components::components( $appData );
-			$page = \Nino\Admin\Admin::postString( \Nino\Admin\Admin::postData(), 'page' );
 
 			// The pictures that were uploaded for a draft nobody saved and are older than a day are taken away when a page is opened
 			Pictures::sweep( $appData, $template );
@@ -241,8 +192,6 @@ namespace Nino\Modules\Builder {
 
 			\Nino\Http::ok( $request, [
 				'template'	=> $template,
-				'frame'			=> Store::named( $template )['frame'],
-				'side'			=> Library::sideOf( $template ),
 				'tree'			=> $nodes,
 				'sources'		=> $sources,
 				'shared'		=> $shared = self::_shared( $appData, $sources, $template, $locale ),
@@ -252,7 +201,7 @@ namespace Nino\Modules\Builder {
 				'slots'			=> array_keys( $state['slots'] ),
 				'images'		=> Pictures::shown( $appData, $state['slots'] ),
 				'stamp'			=> Store::stamp( $state ),
-				'address'		=> self::_address( $appData, $template, $locale, $page ),
+				'address'		=> self::_address( $appData, $template, $locale ),
 				'last'			=> self::_last( $appData, $template ),
 				'unback'		=> self::_unbacked( $appData, $template, $state, $nodes, $level ),
 				'fresh'			=> array_combine( \Nino\Locales::getTextLocales( $appData ), array_map( static fn( string $text ): string => self::_word( $appData, 'new/text', $text ), \Nino\Locales::getTextLocales( $appData ) ) ),
@@ -320,7 +269,7 @@ namespace Nino\Modules\Builder {
 
 			foreach( array_unique( $templates ) as $template ) {
 
-				$source = Store::named( $template ) === null ? null : \Nino\Filesystem::getFileContent( $appData, '/templates/'. $template. '.tpl', null );
+				$source = Store::named( $template ) === null && Store::side( $template ) === null ? null : \Nino\Filesystem::getFileContent( $appData, '/templates/'. $template. '.tpl', null );
 
 				if( is_string( $source ) === false )
 					continue;
@@ -342,7 +291,7 @@ namespace Nino\Modules\Builder {
 				return;
 
 			$data = \Nino\Admin\Admin::postData();
-			$opened = self::_open( $appData, $request, $level );
+			$opened = self::_open( $appData, $request );
 
 			if( $opened === null )
 				return;
@@ -377,14 +326,7 @@ namespace Nino\Modules\Builder {
 			}
 
 			$draft = [ 'template' => $template, 'source' => $prepared['draft'], 'fills' => $fills, 'slots' => $prepared['shown'], 'locale' => $locale ];
-
-			// The draft of a frame that no page chooses is drawn in the first page, which has the frame in it for the draft
-			$host = self::$frame !== null ? self::_host( $appData, $template, $locale, \Nino\Admin\Admin::postString( $data, 'page' ) ) : null;
-
-			if( $host !== null )
-				$draft['host'] = $host;
-
-			$token = \Nino\Preview::issue( $appData, self::$frame !== null ? \Nino\Modules\Builder::KIND_FRAME : \Nino\Modules\Builder::KIND, self::perm(), $draft, \Nino\Admin\Admin::postString( $data, 'token' ) );
+			$token = \Nino\Preview::issue( $appData, \Nino\Modules\Builder::KIND, self::perm(), $draft, \Nino\Admin\Admin::postString( $data, 'token' ) );
 
 			if( $token === '' ) {
 				self::_fail( $request, [ 500, 'the preview could not be written', 'builder_preview', [], '' ] );
@@ -397,10 +339,9 @@ namespace Nino\Modules\Builder {
 				'ttl'				=> \Nino\Preview::TTL,
 				'sources'		=> $prepared['sources'],
 				'staged'		=> $prepared['staged'],
-				'address'		=> self::_address( $appData, $template, $locale, \Nino\Admin\Admin::postString( $data, 'page' ) ),
+				'address'		=> self::_address( $appData, $template, $locale ),
 				'findings'	=> $prepared['findings'],
-				'notation'	=> $level >= \Nino\Modules\Builder::LEVEL_DEVELOP ? self::_notation( $appData, $prepared['tree'], $data['look'] ?? null ) : [],
-			] + ( $level >= \Nino\Modules\Builder::LEVEL_BUILD ? [ 'variants' => Library::shown( $appData, $prepared['tree'], \Nino\Components::components( $appData ), Library::sideOf( $template ) ) ] : [] ) );
+			] + ( $level >= \Nino\Modules\Builder::LEVEL_BUILD ? [ 'variants' => Library::shown( $appData, $prepared['tree'], \Nino\Components::components( $appData ), Library::PAGE ) ] : [] ) );
 		}
 
 		public static function apiSave( array &$appData, array &$request ): void {
@@ -411,7 +352,7 @@ namespace Nino\Modules\Builder {
 				return;
 
 			$data = \Nino\Admin\Admin::postData();
-			$opened = self::_open( $appData, $request, $level );
+			$opened = self::_open( $appData, $request );
 
 			if( $opened === null )
 				return;
@@ -446,7 +387,7 @@ namespace Nino\Modules\Builder {
 		 *
 		 *	@return 	void
 		 */
-		private static function _commit( array &$appData, array &$request, string $template, array $state, array $prepared, int $level, bool $chose = false ): void {
+		private static function _commit( array &$appData, array &$request, string $template, array $state, array $prepared, int $level ): void {
 
 			$changes = Store::changes( $state, $prepared, $template );
 			$target = [ 'source' => $prepared['source'], 'texts' => $state['texts'], 'slots' => array_replace( array_diff_key( $state['slots'], array_flip( $changes['dropSlots'] ) ), $prepared['slots'] ) ];
@@ -469,7 +410,7 @@ namespace Nino\Modules\Builder {
 				return;
 			}
 
-			$failed = Store::commit( $appData, $template, $state, $target, $changes, $prepared['formats'], null, $prepared['files'], $level, null, $chose );
+			$failed = Store::commit( $appData, $template, $state, $target, $changes, $prepared['formats'], null, $prepared['files'], $level );
 
 			if( $failed !== null ) {
 				self::_fail( $request, self::_unsaved( $failed ) );
@@ -488,7 +429,7 @@ namespace Nino\Modules\Builder {
 				return;
 
 			$data = \Nino\Admin\Admin::postData();
-			$opened = self::_open( $appData, $request, $level );
+			$opened = self::_open( $appData, $request );
 
 			if( $opened === null )
 				return;
@@ -519,14 +460,14 @@ namespace Nino\Modules\Builder {
 				'slots'		=> array_filter( $previous['slots'], static fn( mixed $uri ): bool => is_string( $uri ) === true && Tree::own( $uri, $template ) === true, ARRAY_FILTER_USE_KEY ),
 			];
 
-			$failed = Store::commit( $appData, $template, $state, $target, null, [], null, [], $level, self::$undo === null ? null : [ 'state' => self::$undo['state'], 'previous' => self::$undo['previous'], 'choice' => self::$undo['choice'] ] );
+			$failed = Store::commit( $appData, $template, $state, $target, null, [], null, [], $level );
 
 			if( $failed !== null ) {
 				self::_fail( $request, self::_unsaved( $failed ) );
 				return;
 			}
 
-			// A frame the restored state names that the site has no more: the page says so at once - the website draws the standard one
+			// A form of the header or the footer that the restored state names and the site has no more: the page says so at once - the website draws the standard one
 			$gone = [];
 
 			foreach( Tree::read( $appData, $target['source'] ) as $node )
@@ -551,7 +492,7 @@ namespace Nino\Modules\Builder {
 		private static function _unback( array &$appData, string $template, array $state, array $nodes, array $previous, int $level ): ?array {
 
 			// What the last state brings back is held to the rule of the step of the account, as a save of it would be: for the content the page as it is must be the
-			// last state with its blocks moved, copied or left out - that is how it came to be -; for the design and the development the last state is the tree that
+			// last state with its blocks moved, copied or left out - that is how it came to be -; for the design the last state is the tree that
 			// is written, and pieces the account may not put in are not brought back, while a target it brings back is held to its form only, as the steps below hold it.
 			// Only the words and the slots of the namespace of the page are written, whatever
 			// the file of the last state says
@@ -565,7 +506,7 @@ namespace Nino\Modules\Builder {
 			if( $level >= \Nino\Modules\Builder::LEVEL_DESIGN ) {
 
 				$taken = Tree::taken( $nodes, $registry, array_merge( array_keys( $state['texts'] ), array_keys( $state['slots'] ) ) );
-				$why = $level >= $wrote || ( self::$undo['whole'] ?? false ) === true ? null : Tree::designed( $appData, $nodes, $back, $registry, $taken, $level >= \Nino\Modules\Builder::LEVEL_DEVELOP, [], true );
+				$why = $level >= $wrote ? null : Tree::designed( $appData, $nodes, $back, $registry, $taken, [], true );
 			}
 			else {
 
@@ -577,8 +518,7 @@ namespace Nino\Modules\Builder {
 
 			if( $why !== null ) {
 
-				$code = $level < \Nino\Modules\Builder::LEVEL_DEVELOP && in_array( $why, [ 'html', 'free', 'unit' ], true ) === true ? 'builder_restore_develop' : 'builder_refused_'. $why;
-				return [ 403, 'the last state may not be put back: '. $why, $code, [], 'tree' ];
+				return [ 403, 'the last state may not be put back: '. $why, 'builder_refused_'. $why, [], 'tree' ];
 			}
 
 			// What the last state brings back is held to the rule for where a link goes, as the block that is put in is: by the form of the target, not by whether the page is there -
@@ -615,23 +555,12 @@ namespace Nino\Modules\Builder {
 			return $previous === null ? '' : (string) ( self::_unback( $appData, $template, $state, $nodes, $previous, $level )[2] ?? '' );
 		}
 
-		/**
-		 *	The side a block must be of to be offered in the editor that is asked: a frame of the site is a block of its own, and only a block of its own side stands in its place
-		 *
-		 *	@param		array 		&$appData
-		 *
-		 *	@return 	string										page, header or footer
-		 */
-		private static function _side( array &$appData ): string {
-			return self::$frame !== null ? Library::sideOf( \Nino\Admin\Admin::postString( \Nino\Admin\Admin::postData(), 'template' ) ) : Library::PAGE;
-		}
-
 		public static function apiBlocks( array &$appData, array &$request ): void {
 
 			if( self::_gate( $appData, $request, \Nino\Modules\Builder::LEVEL_BUILD ) === null )
 				return;
 
-			\Nino\Http::ok( $request, Library::all( $appData, self::_side( $appData ) ) );
+			\Nino\Http::ok( $request, Library::all( $appData, Library::PAGE ) );
 		}
 
 		public static function apiBlock( array &$appData, array &$request ): void {
@@ -642,7 +571,7 @@ namespace Nino\Modules\Builder {
 				return;
 
 			$data = \Nino\Admin\Admin::postData();
-			$block = Library::block( $appData, \Nino\Admin\Admin::postString( $data, 'key' ), \Nino\Admin\Admin::postString( $data, 'variant' ), self::_side( $appData ) );
+			$block = Library::block( $appData, \Nino\Admin\Admin::postString( $data, 'key' ), \Nino\Admin\Admin::postString( $data, 'variant' ), Library::PAGE );
 
 			if( $block === null ) {
 				self::_fail( $request, [ 404, 'there is no such block', 'builder_block', [], 'key' ] );
@@ -667,38 +596,26 @@ namespace Nino\Modules\Builder {
 		}
 
 		/**
-		 *	The picture of a block for the choice of a frame, from the list of the pages: the same tile as the dialog of the blocks draws - the block alone on the bare page - for a block of the
-		 *	kind of the frame. The door is the one of the choice
-		 */
-		public static function apiFrameTile( array &$appData, array &$request ): void {
-
-			if( self::_frameDoor( $appData, $request ) === null )
-				return;
-
-			self::_tile( $appData, $request, \Nino\Modules\Builder::LEVEL_DEVELOP );
-		}
-
-		/**
-		 *	The draft of a tile, held for the session, and where to ask for it: the answer of apiTile() and apiFrameTile(). A frame's tile is for a block of the kind of that frame
+		 *	The draft of a tile, held for the session, and where to ask for it: the answer of apiTile()
 		 */
 		private static function _tile( array &$appData, array &$request, int $level ): void {
 
 			$data = \Nino\Admin\Admin::postData();
-			$opened = self::_open( $appData, $request, $level );
+			$opened = self::_open( $appData, $request );
 
 			if( $opened === null )
 				return;
 
 			[ $template, , , $locale ] = $opened;
 			$host = self::_tileHost( $appData, $template, $locale );
-			$tile = Library::tile( $appData, $host, \Nino\Admin\Admin::postString( $data, 'key' ), \Nino\Admin\Admin::postString( $data, 'variant' ), $locale, $level >= \Nino\Modules\Builder::LEVEL_BUILD, Library::sideOf( $template ) );
+			$tile = Library::tile( $appData, $host, \Nino\Admin\Admin::postString( $data, 'key' ), \Nino\Admin\Admin::postString( $data, 'variant' ), $locale, $level >= \Nino\Modules\Builder::LEVEL_BUILD, Library::PAGE );
 
 			if( $tile === null ) {
 				self::_fail( $request, [ 404, 'there is no such block', 'builder_block', [], 'key' ] );
 				return;
 			}
 
-			// The picture of a block of a frame that the editor of the blocks asks for is held for the right of that panel - the account may have none of the Builder's
+			// The picture of a block is held for the right of this panel
 			$token = \Nino\Preview::issue( $appData, Library::KIND, self::perm(), $tile, \Nino\Admin\Admin::postString( $data, 'token' ), Library::TILES );
 
 			if( $token === '' ) {
@@ -706,7 +623,7 @@ namespace Nino\Modules\Builder {
 				return;
 			}
 
-			\Nino\Http::ok( $request, [ 'token' => $token, 'query' => \Nino\Preview::QUERY. '='. $token, 'ttl' => \Nino\Preview::TTL, 'address' => self::_address( $appData, $host, $locale, \Nino\Admin\Admin::postString( $data, 'page' ) ) ] );
+			\Nino\Http::ok( $request, [ 'token' => $token, 'query' => \Nino\Preview::QUERY. '='. $token, 'ttl' => \Nino\Preview::TTL, 'address' => self::_address( $appData, $host, $locale ) ] );
 		}
 
 		/**
@@ -826,16 +743,15 @@ namespace Nino\Modules\Builder {
 
 		/**
 		 *	What the register offers at a place of a tree: each component that may stand there, as the call it would be, with the schemas of them - the answer of the action
-		 *	"offer", for any panel that edits a tree with the code of the Builder. The html is offered to the step of the development and to no other
+		 *	"offer", for any panel that edits a tree with the code of the Builder. The call of html is offered to no step
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		array			$nodes				The tree
 		 *	@param		string		$at						The place of the container, 'a.b.c'
-		 *	@param		int				$level				The step the account holds
 		 *
 		 *	@return 	array|null								'offers', 'blank', 'schemas', 'container' - null where the register has no place for a component there
 		 */
-		public static function offered( array &$appData, array $nodes, string $at, int $level ): ?array {
+		public static function offered( array &$appData, array $nodes, string $at ): ?array {
 
 			$registry = \Nino\Components::components( $appData );
 			$route = Tree::route( $nodes, $at );
@@ -856,21 +772,16 @@ namespace Nino\Modules\Builder {
 			$inFrame = array_intersect( $frameRoots, $route ) !== [];
 
 			foreach( $registry as $name => $schema )
-				if( isset( $offered[$name] ) === false && in_array( (string) ( $schema['group'] ?? '' ), [ 'header', 'footer' ], true ) === false && ( $schema['in'] ?? [] ) !== [ self::TOP ] && ( $inFrame === true || ( $schema['in'] ?? [] ) === [] || array_diff( (array) $schema['in'], $framePlaces ) !== [] ) && ( ( $schema['markup'] ?? false ) !== true || $level >= \Nino\Modules\Builder::LEVEL_DEVELOP ) )
+				if( isset( $offered[$name] ) === false && in_array( (string) ( $schema['group'] ?? '' ), [ 'header', 'footer' ], true ) === false && ( $schema['in'] ?? [] ) !== [ self::TOP ] && ( $inFrame === true || ( $schema['in'] ?? [] ) === [] || array_diff( (array) $schema['in'], $framePlaces ) !== [] ) && ( $schema['markup'] ?? false ) !== true )
 					$offered[$name] = 'place';
 
 			$schemas = Tree::schemas( $appData, [], $registry, array_map( 'strval', array_keys( $offered ) ) );
 
 			foreach( $offered as $name => $answer ) {
 
-				// The call of html is for the one who may develop and for nobody else: it is not offered, not even grey
-				if( $answer === \Nino\Components::CODE_HTML ) {
-
-					if( $level < \Nino\Modules\Builder::LEVEL_DEVELOP )
-						continue;
-
-					$answer = true;
-				}
+				// The call of html is for nobody to write: it is not offered, not even grey
+				if( $answer === \Nino\Components::CODE_HTML )
+					continue;
 
 				$schema = $registry[$name];
 				$names[] = (string) $name;
@@ -948,7 +859,7 @@ namespace Nino\Modules\Builder {
 				return;
 
 			$data = \Nino\Admin\Admin::postData();
-			$opened = self::_open( $appData, $request, $level );
+			$opened = self::_open( $appData, $request );
 
 			if( $opened === null )
 				return;
@@ -965,7 +876,7 @@ namespace Nino\Modules\Builder {
 			}
 
 			$node = $canonical[1][(int) $at];
-			$made = Library::variant( $appData, $node, $registry, $name, self::_side( $appData ) );
+			$made = Library::variant( $appData, $node, $registry, $name, Library::PAGE );
 
 			if( is_string( $made ) === true ) {
 				self::_fail( $request, [ 403, $made === 'variant' ? 'the block has no such variant' : ( $made === 'gone' ? 'the block is not in this project' : 'the block has no marks' ), 'builder_variant'. ( $made === 'variant' ? '' : '_'. $made ), [], 'name' ] );
@@ -1008,7 +919,7 @@ namespace Nino\Modules\Builder {
 			// What stands under the root that the template of its variant does not have - a call put in by hand or by the one who designs, an attribute changed - goes with the switch;
 			// both are laid out the same way first, so that a root that is only indented otherwise is its template
 			$marks = Tree::marks( $node );
-			$stock = $marks === null ? null : Library::block( $appData, $marks['block'], $marks['variant'], self::_side( $appData ) );
+			$stock = $marks === null ? null : Library::block( $appData, $marks['block'], $marks['variant'], Library::PAGE );
 
 			if( is_array( $stock['tree'][0] ?? null ) === true && Tree::likeBlock( Tree::strip( \Nino\Markup::layout( [ $node ], 0 ) )[0] ?? $node, $stock['tree'][0], $registry ) === false )
 				$lost[] = [ 'kind' => 'layout', 'key' => '', 'component' => (string) $node['n'], 'label' => '' ];
@@ -1152,7 +1063,7 @@ namespace Nino\Modules\Builder {
 
 		/**
 		 *	The texts of the store for a person who looks for one: each key with its words in the language - the first language that has one else - and where it belongs, those below the
-		 *	prefix first, the keys that hold words only. The editor of the blocks looks for the texts a block of a frame reads with it
+		 *	prefix first, the keys that hold words only. The editor of the blocks of the theme looks for the texts a block reads with it
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		string		$locale
@@ -1194,7 +1105,7 @@ namespace Nino\Modules\Builder {
 
 		/**
 		 *	Whether the kernel keeps a text out of the lists it offers texts in - the textfills: a key of the project that is no company, website or legal text, the mailbox the forms deliver to among
-		 *	them. A block of a frame may read it all the same; the list says so. The texts of the pages are the pages' own
+		 *	them. A block may read it all the same; the list says so. The texts of the pages are the pages' own
 		 *
 		 *	@param		string		$key
 		 *
@@ -1244,7 +1155,7 @@ namespace Nino\Modules\Builder {
 				return;
 
 			$data = \Nino\Admin\Admin::postData();
-			$opened = self::_open( $appData, $request, $level );
+			$opened = self::_open( $appData, $request );
 
 			if( $opened === null )
 				return;
@@ -1304,7 +1215,7 @@ namespace Nino\Modules\Builder {
 				return;
 
 			$data = \Nino\Admin\Admin::postData();
-			$opened = self::_open( $appData, $request, $level );
+			$opened = self::_open( $appData, $request );
 
 			if( $opened === null )
 				return;
@@ -1315,8 +1226,8 @@ namespace Nino\Modules\Builder {
 		}
 
 		/**
-		 *	A block of a page or of a frame of the site kept as a block of the project: the hook KEEP is called with the request, and whoever answers it - the one that holds the right to keep a
-		 *	block, checks the names and the key and writes the block with adopt() - gives the answer of the request. The door of this panel is asked here; the page or the frame is read by adopt()
+		 *	A block of a page kept as a block of the project: the hook KEEP is called with the request, and whoever answers it - the one that holds the right to keep a
+		 *	block, checks the names and the key and writes the block with adopt() - gives the answer of the request. The door of this panel is asked here; the page is read by adopt()
 		 *	with the step it needs. Where nobody answers there is no way to keep a block, and the request is told so
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
@@ -1330,7 +1241,7 @@ namespace Nino\Modules\Builder {
 				return;
 
 			$data = \Nino\Admin\Admin::postData();
-			$event = [ 'check' => false, 'frame' => ( Store::named( \Nino\Admin\Admin::postString( $data, 'template' ) )['frame'] ?? false ) === true, 'data' => $data, 'request' => $request, 'answered' => false ];
+			$event = [ 'check' => false, 'data' => $data, 'request' => $request, 'answered' => false ];
 
 			foreach( \Nino\Callbacks::registered( $appData, \Nino\Modules\Builder::KEEP ) as $callback ) {
 
@@ -1346,9 +1257,9 @@ namespace Nino\Modules\Builder {
 		}
 
 		/**
-		 *	A block of the page - or of a frame of the site - as a block of the project: private/blocks/<key>/, only if the kernel takes it as one - the page or the frame is not changed. It
-		 *	is what the listener of KEEP calls to write the block, once it has asked what is its own to ask; this panel asks for its own door and step as well: for a page the step of the content,
-		 *	for a frame the step of the design; whether a link may name a page the site has not yet is not for a request to say
+		 *	A block of the page as a block of the project: private/blocks/<key>/, only if the kernel takes it as one - the page is not changed. It
+		 *	is what the listener of KEEP calls to write the block, once it has asked what is its own to ask; this panel asks for its own door and step as well: the step of the content;
+		 *	whether a link may name a page the site has not yet is not for a request to say
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		array			&$request			(reference) The request
@@ -1356,12 +1267,6 @@ namespace Nino\Modules\Builder {
 		 *	@return 	void
 		 */
 		public static function adopt( array &$appData, array &$request ): void {
-
-			// A frame of the site is kept the way a frame is: its own door, which holds the account that designs
-			if( ( Store::named( \Nino\Admin\Admin::postString( \Nino\Admin\Admin::postData(), 'template' ) )['frame'] ?? false ) === true ) {
-				self::_asFrame( $appData, $request, self::_adoptFrame( ... ) );
-				return;
-			}
 
 			// The page is read by the door and the step of this panel, as every action on a page does: the right of the listener alone opens no page
 			$level = self::_gate( $appData, $request, \Nino\Modules\Builder::LEVEL_CONTENT );
@@ -1371,64 +1276,19 @@ namespace Nino\Modules\Builder {
 
 			$data = \Nino\Admin\Admin::postData();
 			unset( $data['lenient'] );
-			$opened = self::_open( $appData, $request, $level );
+			$opened = self::_open( $appData, $request );
 
 			if( $opened === null )
 				return;
 
 			$canonical = Tree::canonical( $appData, $data['tree'] ?? null );
 
-			if( $canonical === null || Store::named( $opened[0] )['frame'] === true ) {
+			if( $canonical === null ) {
 				self::_fail( $request, [ 400, 'the tree is none the Builder takes', 'builder_tree', [], 'tree' ] );
 				return;
 			}
 
 			$made = Custom::save( $appData, $opened[0], $opened[1], $canonical[1], $data );
-
-			if( isset( $made['failure'] ) === true ) {
-				self::_fail( $request, $made['failure'] );
-				return;
-			}
-
-			\Nino\Http::ok( $request, $made );
-		}
-
-		/**
-		 *	A frame of the site as a block of the project: private/blocks/<key>/, the frame as it is SAVED - the file of its template and the words of it - mapped by the one rule that
-		 *	maps a block of a page, and only if the kernel takes it as a block; the frame is not changed. Only adopt() reaches it, through the door of a frame, and the request names a frame
-		 *	of the site and the key, the names and the descriptions - never what is in the frame
-		 */
-		private static function _adoptFrame( array &$appData, array &$request ): void {
-
-			$level = self::_gate( $appData, $request, \Nino\Modules\Builder::LEVEL_CONTENT );
-
-			if( $level === null )
-				return;
-
-			$data = \Nino\Admin\Admin::postData();
-			$opened = self::_open( $appData, $request, $level );
-
-			if( $opened === null )
-				return;
-
-			[ $template, $state, $nodes ] = $opened;
-			$at = Custom::frameRoot( $nodes );
-
-			if( $at === null ) {
-				self::_fail( $request, [ 409, 'the frame holds no block', 'builder_unreadable', [ Store::shown( $template ), '' ], 'template' ] );
-				return;
-			}
-
-			// A name and a description are a text, or a text for each language: the one of the language of the request stands for the ones that are not given
-			$words = static function( mixed $given ) use ( $opened ): array {
-
-				$map = is_array( $given ) === true ? array_filter( $given, 'is_string' ) : [];
-
-				return [ is_string( $given ) === true ? trim( $given ) : trim( (string) ( $map[$opened[3]] ?? '' ) ), $map ];
-			};
-			[ $name, $names ] = $words( $data['name'] ?? '' );
-			[ $about, $abouts ] = $words( $data['description'] ?? '' );
-			$made = Custom::save( $appData, $template, $state, $nodes, [ 'at' => (string) $at, 'key' => \Nino\Admin\Admin::postString( $data, 'key' ), 'name' => $name, 'names' => $names, 'description' => $about, 'descriptions' => $abouts, 'category' => Library::sideOf( $template ), 'locale' => $opened[3], 'fill' => \Nino\Admin\Admin::postString( $data, 'fill' ), 'check' => ( $data['check'] ?? false ) === true ] );
 
 			if( isset( $made['failure'] ) === true ) {
 				self::_fail( $request, $made['failure'] );
@@ -1651,225 +1511,16 @@ namespace Nino\Modules\Builder {
 		}
 
 		/**
-		 *	The door of the texts of a frame: this panel, the content step and a template that is a frame - nothing of the structure of a frame is in what it answers or takes
-		 *
-		 *	@param		array 		&$appData
-		 *	@param		array			&$request
-		 *
-		 *	@return 	int|null									The step; null after the answer that says why not
-		 */
-		private static function _gateTexts( array &$appData, array &$request ): ?int {
-
-			if( \Nino\Admin\Admin::guardPerm( $appData, $request, self::perm() ) === false )
-				return null;
-
-			$level = \Nino\Modules\Builder::level( $appData );
-
-			if( $level < \Nino\Modules\Builder::LEVEL_CONTENT ) {
-				self::_fail( $request, self::_level() );
-				return null;
-			}
-
-			if( ( Store::named( \Nino\Admin\Admin::postString( \Nino\Admin\Admin::postData(), 'template' ) )['frame'] ?? false ) !== true ) {
-				self::_fail( $request, [ 400, 'the request names no frame of the site', 'builder_unknown', [], 'template' ] );
-				return null;
-			}
-
-			return $level;
-		}
-
-		/**
-		 *	The texts a frame holds as its own: the key, what the component is, the words in each language. The tree is the frame's as it is saved and never one a request brings
-		 *
-		 *	@param		array 		&$appData
-		 *	@param		string		$template
-		 *	@param		array			$state
-		 *
-		 *	@return 	array											[ [ key, label, values ] ]
-		 */
-		private static function _frameTexts( array &$appData, string $template, array $state ): array {
-
-			$nodes = Tree::read( $appData, $state['source'] );
-			$registry = \Nino\Components::components( $appData );
-			$out = [];
-
-			$links = [];
-
-			foreach( Tree::sources( $nodes, $registry, $template ) as $source )
-				if( $source['kind'] === 'link' && $source['key'] !== '' )
-					$links[$source['key']] = true;
-
-			// What a link of the frame reads is where it goes, which the design writes
-			foreach( Tree::sources( $nodes, $registry, $template ) as $source )
-				if( $source['kind'] === 'text' && $source['editable'] === true && $source['key'] !== '' && isset( $out[$source['key']] ) === false && isset( $links[$source['key']] ) === false )
-					$out[$source['key']] = [ 'key' => $source['key'], 'label' => $source['name'], 'values' => (object) ( $state['texts'][$source['key']] ?? [] ) ];
-
-			return array_values( $out );
-		}
-
-		public static function apiFrameTexts( array &$appData, array &$request ): void {
-
-			if( self::_gateTexts( $appData, $request ) === null )
-				return;
-
-			$locale = self::_locale( $appData, $request );
-
-			if( $locale === null )
-				return;
-
-			$template = \Nino\Admin\Admin::postString( \Nino\Admin\Admin::postData(), 'template' );
-			$state = Store::state( $appData, $template );
-
-			if( $state === null ) {
-				self::_fail( $request, [ 404, 'there is no such page', 'builder_unknown', [ Store::shown( $template ) ], 'template' ] );
-				return;
-			}
-
-			\Nino\Http::ok( $request, [ 'texts' => self::_frameTexts( $appData, $template, $state ), 'stamp' => Store::stamp( $state ) ] + self::_view( $appData, $locale, \Nino\Modules\Builder::LEVEL_CONTENT ) );
-		}
-
-		/**
-		 *	The texts of a frame written: the words of the keys that the frame reads as its own, and nothing else - the tree is the one that is saved, the keys are the ones the
-		 *	register finds in it, and the step is the account's own
-		 */
-		public static function apiFrameTextsSave( array &$appData, array &$request ): void {
-
-			$level = self::_gateTexts( $appData, $request );
-
-			if( $level === null )
-				return;
-
-			$data = \Nino\Admin\Admin::postData();
-			$template = \Nino\Admin\Admin::postString( $data, 'template' );
-			$state = Store::state( $appData, $template );
-
-			if( $state === null ) {
-				self::_fail( $request, [ 404, 'there is no such page', 'builder_unknown', [ Store::shown( $template ) ], 'template' ] );
-				return;
-			}
-
-			$own = array_column( self::_frameTexts( $appData, $template, $state ), 'key' );
-			$given = is_array( $data['texts'] ?? null ) === true ? $data['texts'] : [];
-
-			if( array_diff( array_keys( $given ), $own ) !== [] ) {
-				self::_fail( $request, [ 403, 'the frame reads no such text', 'builder_refused_source', [], 'texts' ] );
-				return;
-			}
-
-			if( ( $data['force'] ?? false ) !== true && ( is_string( $data['base'] ?? null ) === false || hash_equals( Store::stamp( $state ), $data['base'] ) === false ) ) {
-				self::_fail( $request, self::_changed() );
-				return;
-			}
-
-			$prepared = Store::prepare( $appData, $template, $state, Tree::read( $appData, $state['source'] ), $given, [], [], $level, [] );
-
-			if( isset( $prepared['failure'] ) === true ) {
-				self::_fail( $request, $prepared['failure'] );
-				return;
-			}
-
-			$changes = Store::changes( $state, $prepared, $template );
-			$target = [ 'source' => $state['source'], 'texts' => $state['texts'], 'slots' => $state['slots'] ];
-
-			foreach( $changes['set'] as $key => $values )
-				$target['texts'][$key] = $values + ( $state['texts'][$key] ?? [] );
-
-			foreach( $changes['drop'] as $key )
-				unset( $target['texts'][$key] );
-
-			ksort( $target['texts'] );
-
-			if( $changes['set'] !== [] || $changes['drop'] !== [] ) {
-
-				$failed = Store::commit( $appData, $template, $state, $target, $changes, [], null, [], $level );
-
-				if( $failed !== null ) {
-					self::_fail( $request, self::_unsaved( $failed ) );
-					return;
-				}
-			}
-
-			$now = Store::state( $appData, $template ) ?? $state;
-
-			\Nino\Http::ok( $request, [ 'saved' => true, 'stamp' => Store::stamp( $now ), 'texts' => self::_frameTexts( $appData, $template, $now ) ] );
-		}
-
-		/**
-		 *	The frames of the site as the lists show them - the pages' answer and the tab of the frames' -, for the one who designs: which frame, the pages that choose it, and whether there is a last
-		 *	state of the choice to go back to
-		 *
-		 *	@param		array 		&$appData
-		 *
-		 *	@return 	array											[ [ key, template, last, undo, locked, block, editor, free ] ] - locked: the frame holds a piece that the account may not write, which a choice of a block takes away; block: the frame is read as it is written and made of a block, so that it can be kept as one; editor: a block stands on its top level, so that the pencil is offered; free: the frame is read as it is written, holds something and no block
-		 */
-		private static function _frames( array &$appData, string $locale ): array {
-
-			$out = [];
-			$registry = \Nino\Components::components( $appData );
-			$level = \Nino\Modules\Builder::frameLevel( $appData );
-			$develop = $level >= \Nino\Modules\Builder::LEVEL_DEVELOP;
-
-			foreach( Store::frameList( $appData, $locale ) as $entry )
-				if( ( $state = Store::state( $appData, $entry['template'] ) ) !== null ) {
-
-					$template = $entry['template'];
-					$stamp = Store::stamp( $state );
-					$source = (string) $state['source'];
-					$notes = [];
-					$nodes = Tree::read( $appData, $source, $notes );
-					$root = Custom::frameRoot( $nodes );
-					$readable = Tree::stops( $appData, $source, $nodes, $notes ) === null;
-					$holds = Custom::holdsBlock( $nodes, $registry );
-
-					// The way back is for the frame the choice wrote: as long as the frame is that one, and no other. The three answers about the block are three rules: block - the frame is read
-					// as it is written and made of a block of its side, which is what keeping it as a block asks; editor - a block stands on the top level, which is what the pencil asks, and the
-					// editor says itself where a frame cannot be read; free - the frame is read as it is written, holds something and no block, the one the list calls free HTML
-					$out[] = $entry + [ 'stamp' => $stamp, 'last' => self::_last( $appData, $template ), 'undo' => self::_undoable( $appData, $template, $state, $level ) !== null, 'locked' => $develop === false && Tree::pieced( $nodes, $registry ), 'block' => $readable === true && $root !== null && Custom::isBlockRoot( $appData, $nodes[$root], Library::sideOf( $template ), $registry ), 'editor' => $holds, 'free' => $readable === true && $holds === false && trim( $source ) !== '' ];
-				}
-
-			return $out;
-		}
-
-		/**
-		 *	A request for a frame that comes from a list that saw another frame than the one that stands: the stamp it names is not the stamp of the frame now - a save in the editor of
-		 *	the frames came between - so nothing is written, and the answer says so
-		 */
-		private static function _frameChanged(): array {
-			return [ 409, 'the frame was changed since the list was drawn', 'builder_frame_changed', [], '' ];
-		}
-
-		/**
-		 *	The door of the choice of a frame: the panel, the step of the design and a template that is a frame of the site - the choice is the design's and no other step has it,
-		 *	and no other template is a frame
+		 *	What a page chooses for its header and its footer: of each side the choice it has - the standard form, none, or the word of a form - and what there is to choose from: the
+		 *	standard form, every form of the theme that is not hidden (a hidden one the page has chosen stays), none; and whether the scaffold of the site carries the place for the choice at all.
+		 *	What the theme offers is asked of the hook FRAMES; where nobody answers - no theme, no build - the page may choose the standard form and none. The door is the one of the design of a page
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		array			&$request			(reference) The request
 		 *
-		 *	@return 	string|null								The template; null after the answer that says why not
-		 */
-		private static function _frameDoor( array &$appData, array &$request ): ?string {
-
-			if( \Nino\Admin\Admin::guardPerm( $appData, $request, self::perm() ) === false )
-				return null;
-
-			if( \Nino\Modules\Builder::level( $appData ) < \Nino\Modules\Builder::LEVEL_DESIGN ) {
-				self::_fail( $request, self::_level() );
-				return null;
-			}
-
-			$template = \Nino\Admin\Admin::postString( \Nino\Admin\Admin::postData(), 'template' );
-
-			if( Store::isFrame( $appData, $template ) === false ) {
-				self::_fail( $request, [ 400, 'the request names no frame of the site', 'builder_unknown', [], 'template' ] );
-				return null;
-			}
-
-			return $template;
-		}
-
-		/**
-		 *	What a page chooses for its frame: of the header and of the footer the choice it has now - the standard one, none, or the word of a named frame - and what there is to choose from,
-		 *	and whether the scaffold of the site carries the place for the choice at all. The door is the one of the design of a page
+		 *	@return 	void											'sides' => side => [ 'locked', 'missing' (the word is none of the site), 'current' (default, none, a word or null), 'options' (the words in the order of the
+		 *																	dialog: default, the forms, none), 'labels' (word => "Block · Form" in the language of the request), 'standard' ("Block · Form" of the standard form the theme builds, null
+		 *																	for none), 'framed' ], 'look' and 'level'
 		 */
 		public static function apiPageFrames( array &$appData, array &$request ): void {
 
@@ -1878,7 +1529,7 @@ namespace Nino\Modules\Builder {
 			if( $level === null )
 				return;
 
-			$opened = self::_open( $appData, $request, $level );
+			$opened = self::_open( $appData, $request );
 
 			if( $opened === null )
 				return;
@@ -1911,29 +1562,151 @@ namespace Nino\Modules\Builder {
 					$locked[$found[1]] = true;
 			}
 
-			$words = [ 'header' => [], 'footer' => [] ];
+			$locale = $opened[3];
+			$offered = self::_frames( $appData );
+			$files = [ 'header' => [], 'footer' => [] ];
 
 			foreach( Store::frames( $appData ) as $key => $template )
-				$words[(string) Store::side( $template )][] = $key === Store::side( $template ) ? 'default' : substr( $template, strlen( 'frame-'. Store::side( $template ) ) + 1 );
+				if( $key !== Store::side( $template ) )
+					$files[(string) Store::side( $template )][] = substr( $template, strlen( 'frame-'. Store::side( $template ) ) + 1 );
 
 			$framed = Store::framed( $appData );
 			$sides = [];
 
 			foreach( [ 'header', 'footer' ] as $side ) {
 
-				// The frame the page chooses is a file the site has no more: the website draws the standard one, and the page says which word it is
-				$gone = $current[$side] !== null && in_array( $current[$side], [ 'default', 'none' ], true ) === false && in_array( $current[$side], $words[$side], true ) === false;
-				$sides[$side] = [ 'locked' => $locked[$side], 'missing' => $gone, 'current' => $current[$side], 'options' => array_merge( array_values( array_filter( $words[$side], static fn( string $word ): bool => $word !== 'default' || is_file( \Nino\Filesystem::path( $appData, '/templates/'. Store::FRAMES[$side]. '.tpl' ) ) === true ) ), [ 'none' ] ), 'framed' => ( $framed[$side] ?? false ) === true ];
+				$choice = $current[$side];
+				$options = [];
+				$labels = [];
+				$targets = [];
+				$known = [];
+
+				// The forms of the theme in the order it names them: a form that is hidden is no choice of a page, unless the page has chosen it
+				foreach( $offered[$side]['forms'] as $form ) {
+
+					$known[] = $form['word'];
+					$targets[$form['word']] = [ 'block' => $form['block'], 'variant' => $form['variant'] ];
+
+					if( $form['hidden'] === false || $form['word'] === $choice ) {
+						$options[] = $form['word'];
+						$labels[$form['word']] = self::_formLabel( $form['label'], $locale, $form['word'] );
+					}
+				}
+
+				// A word the theme does not know but a template of the site has - one that was written by hand - is drawn as it is: it stays the choice of the page that has it. A word that no template has
+				// is a form the site has no more: the website draws the standard one, and the page says which word it is
+				$gone = $choice !== null && in_array( $choice, [ 'default', 'none' ], true ) === false && in_array( $choice, $known, true ) === false && in_array( $choice, $files[$side], true ) === false;
+
+				if( $choice !== null && $gone === false && in_array( $choice, [ 'default', 'none' ], true ) === false && in_array( $choice, $options, true ) === false ) {
+					$options[] = $choice;
+					$labels[$choice] = $choice;
+				}
+
+				$standard = $offered[$side]['standard'];
+
+				if( $standard !== null )
+					$targets['default'] = [ 'block' => $standard['block'], 'variant' => $standard['variant'] ];
+
+				$sides[$side] = [
+					'locked'		=> $locked[$side],
+					'missing'		=> $gone,
+					'current'		=> $choice,
+					'options'		=> array_merge( is_file( \Nino\Filesystem::path( $appData, '/templates/'. Store::FRAMES[$side]. '.tpl' ) ) === true || $choice === 'default' ? [ 'default' ] : [], $options, [ 'none' ] ),
+					'labels'		=> $labels,
+					'standard'	=> $standard === null || $standard['label'] === null ? null : self::_formLabel( $standard['label'], $locale, '' ),
+					'open'			=> isset( $targets[(string) $choice] ) === true ? self::_formOpen( $appData, $targets[(string) $choice]['block'], $targets[(string) $choice]['variant'] ) : null,
+					'framed'		=> ( $framed[$side] ?? false ) === true,
+				];
 			}
 
-			$locale = self::_locale( $appData, $request );
-			$called = [ 'header' => [], 'footer' => [] ];
+			\Nino\Http::ok( $request, [ 'sides' => $sides, 'look' => self::_pageLook( $appData, $current['header'] !== null, $looks, $other ), 'level' => $level ] );
+		}
 
-			foreach( Store::frameList( $appData, $locale ) as $entry )
-				if( $entry['default'] === false && $entry['name'] !== '' )
-					$called[$entry['side']][substr( $entry['template'], strlen( 'frame-'. $entry['side'] ) + 1 )] = $entry['name'];
+		/**
+		 *	Where a form of the header or the footer is made, as the hook FORM answers it: the panel and the address inside it, for the account that the listener lets in. With no block it says
+		 *	whether the hook has a place at all
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$block
+		 *	@param		string		$variant			'' for the plain form of the block
+		 *
+		 *	@return 	array|null								[ 'panel' => string, 'parts' => list of strings ], null where nobody has a place for it
+		 */
+		private static function _formOpen( array &$appData, string $block, string $variant ): ?array {
 
-			\Nino\Http::ok( $request, [ 'sides' => $sides, 'names' => $called, 'look' => self::_pageLook( $appData, $current['header'] !== null, $looks, $other ), 'level' => $level ] );
+			if( \Nino\Callbacks::registered( $appData, \Nino\Modules\Builder::FORM ) === [] )
+				return null;
+
+			$event = [ 'block' => $block, 'variant' => $variant, 'open' => null ];
+			$answer = \Nino\Callbacks::doCallbacks( $appData, \Nino\Modules\Builder::FORM, $event );
+			$open = is_array( $answer ) === true ? ( $answer['open'] ?? null ) : null;
+
+			if( is_array( $open ) === false || is_string( $open['panel'] ?? null ) === false || preg_match( '#^[a-z][a-z0-9-]*$#D', $open['panel'] ) !== 1 || is_array( $open['parts'] ?? null ) === false || count( $open['parts'] ) > 8 )
+				return null;
+
+			$parts = [];
+
+			foreach( $open['parts'] as $part ) {
+
+				if( is_string( $part ) === false || $part === '' || strlen( $part ) > 120 )
+					return null;
+
+				$parts[] = $part;
+			}
+
+			return [ 'panel' => $open['panel'], 'parts' => $parts ];
+		}
+
+		/**
+		 *	What the theme offers a page for its header and its footer, as the hook FRAMES answers it and held to its form: of each side the standard form - its label only where the file of it is the
+		 *	build's own, else the standard frame is one the theme does not name - and the forms, each with its word, its label and whether it is hidden. Nothing where nobody answers
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *
+		 *	@return 	array											side => [ 'standard' => null or [ 'block', 'variant', 'label' => locale => text or null where the file is not the build's ], 'forms' => [ [ 'word', 'block', 'variant', 'label', 'hidden' ], ... ] ] for header and footer
+		 */
+		private static function _frames( array &$appData ): array {
+
+			$out = [ 'header' => [ 'standard' => null, 'forms' => [] ], 'footer' => [ 'standard' => null, 'forms' => [] ] ];
+
+			if( \Nino\Callbacks::registered( $appData, \Nino\Modules\Builder::FRAMES ) === [] )
+				return $out;
+
+			$args = [];
+			$answer = \Nino\Callbacks::doCallbacks( $appData, \Nino\Modules\Builder::FRAMES, $args );
+
+			foreach( [ 'header', 'footer' ] as $side ) {
+
+				$entry = is_array( $answer ) === true && is_array( $answer[$side] ?? null ) === true ? $answer[$side] : [];
+				$standard = $entry['standard'] ?? null;
+
+				if( is_array( $standard ) === true && is_string( $standard['block'] ?? null ) === true && is_string( $standard['variant'] ?? null ) === true )
+					$out[$side]['standard'] = [ 'block' => $standard['block'], 'variant' => $standard['variant'], 'label' => ( $standard['own'] ?? false ) === true && is_array( $standard['label'] ?? null ) === true ? $standard['label'] : null ];
+
+				foreach( is_array( $entry['forms'] ?? null ) === true ? $entry['forms'] : [] as $form )
+					if( is_array( $form ) === true && is_string( $form['word'] ?? null ) === true && preg_match( Store::FRAME_WORD, $form['word'] ) === 1 && is_array( $form['label'] ?? null ) === true )
+						$out[$side]['forms'][] = [ 'word' => $form['word'], 'block' => is_string( $form['block'] ?? null ) === true ? $form['block'] : '', 'variant' => is_string( $form['variant'] ?? null ) === true ? $form['variant'] : '', 'label' => $form['label'], 'hidden' => ( $form['hidden'] ?? false ) === true ];
+			}
+
+			return $out;
+		}
+
+		/**
+		 *	The label of a form in a language: its text in that language, else in another one, else the word
+		 *
+		 *	@param		array			$label				locale => text
+		 *	@param		string		$locale
+		 *	@param		string		$word
+		 *
+		 *	@return 	string
+		 */
+		private static function _formLabel( array $label, string $locale, string $word ): string {
+
+			foreach( [ $locale, ...array_keys( $label ) ] as $from )
+				if( is_string( $label[$from] ?? null ) === true && $label[$from] !== '' )
+					return mb_substr( $label[$from], 0, 120 );
+
+			return $word;
 		}
 
 		/**
@@ -1988,7 +1761,7 @@ namespace Nino\Modules\Builder {
 			if( $level === null )
 				return;
 
-			$opened = self::_open( $appData, $request, $level );
+			$opened = self::_open( $appData, $request );
 
 			if( $opened === null )
 				return;
@@ -2037,7 +1810,7 @@ namespace Nino\Modules\Builder {
 			$data = \Nino\Admin\Admin::postData();
 			$template = \Nino\Admin\Admin::postString( $data, 'template' );
 
-			if( ( Store::named( $template )['frame'] ?? true ) !== false ) {
+			if( Store::named( $template ) === null ) {
 				self::_fail( $request, [ 404, 'there is no such page', 'builder_unknown', [ Store::shown( $template ) ], 'template' ] );
 				return;
 			}
@@ -2068,7 +1841,7 @@ namespace Nino\Modules\Builder {
 
 					$other = basename( (string) $file, '.tpl' );
 
-					if( $other === $template || ( Store::named( $other )['frame'] ?? true ) !== false || is_link( (string) $file ) === true )
+					if( $other === $template || Store::named( $other ) === null || is_link( (string) $file ) === true )
 						continue;
 
 					$source = \Nino\Filesystem::getFileContent( $appData, '/templates/'. $other. '.tpl', null );
@@ -2092,7 +1865,7 @@ namespace Nino\Modules\Builder {
 		/**
 		 *	The scaffold of a site that is older - html-header.tpl or html-footer.tpl draws its frame by [template /templates/frame-header] - turned to the one that carries the place for the choice of
 		 *	a page, [[header]] or [[footer]]: that one call and nothing else, only where the file holds it exactly once and the scaffold does not carry the place yet. The door is the one that writes a
-		 *	frame: the right of this panel and the step of the design
+		 *	file: the right of this panel and the step of the design
 		 */
 		public static function apiScaffold( array &$appData, array &$request ): void {
 
@@ -2164,321 +1937,6 @@ namespace Nino\Modules\Builder {
 			}
 
 			\Nino\Http::ok( $request, [ 'side' => $side, 'kept' => 'private'. $kept ] );
-		}
-
-		/**
-		 *	The blocks a frame can be given: the blocks of its kind - a header or a footer - of every source the kernel lists, the project's own and those of every installed theme, each
-		 *	with where it comes from
-		 */
-		public static function apiFrameChoices( array &$appData, array &$request ): void {
-
-			$template = self::_frameDoor( $appData, $request );
-
-			if( $template === null )
-				return;
-
-			\Nino\Http::ok( $request, Library::all( $appData, Library::sideOf( $template ) ) );
-		}
-
-		/**
-		 *	A frame given a block of its kind: the block that stands in the frame is the one that is chosen - the kind of it, where it comes from and the rule of the kernel are asked of
-		 *	\Nino\Blocks, never of the request, which names only the frame and the key - and the frame is written as the editor of the frames writes it, with the words of the block
-		 *	under the ids it has in the frame. A frame that holds no block on its top level - free HTML - is replaced as a whole. The last state is kept, so that the choice can be taken back
-		 */
-		public static function apiFrameChoose( array &$appData, array &$request ): void {
-
-			if( self::_frameDoor( $appData, $request ) === null )
-				return;
-
-			$level = \Nino\Modules\Builder::LEVEL_DEVELOP;
-			$opened = self::_open( $appData, $request, $level );
-
-			if( $opened === null )
-				return;
-
-			[ $template, $state, $nodes, $locale ] = $opened;
-			$data = \Nino\Admin\Admin::postData();
-
-			// The frame the list saw is the frame that is replaced: a frame that is another now - a save in the editor came between - is not written over
-			if( is_string( $data['base'] ?? null ) === false || hash_equals( Store::stamp( $state ), $data['base'] ) === false ) {
-				self::_fail( $request, self::_frameChanged() );
-				return;
-			}
-
-			$key = \Nino\Admin\Admin::postString( $data, 'key' );
-			$block = Library::block( $appData, $key, '', Library::sideOf( $template ) );
-
-			if( $block === null ) {
-				self::_fail( $request, [ 404, 'there is no such block', 'builder_block', [], 'key' ] );
-				return;
-			}
-
-			// The frame stands on the id of the block and nothing else stands in it: the words of the block are the frame's under the same ids. The component that stood first in it - the root the frame
-			// is kept as a block by - is replaced: its ids are free for the new block, which comes in with its own picture where it has one, else the placeholder
-			$registry = \Nino\Components::components( $appData );
-
-			// A frame that holds a block on its top level has its first component replaced - the root the frame is kept as a block by, which is the block in the usual frame - and what stands round it stays. A frame that holds none - free HTML, calls that are none of a block, nothing
-			// at all - is replaced as a whole: the file is the block and nothing of the old markup, for a piece of it would stand in the middle of the free HTML, which no step may split. The
-			// words and the slots of the old frame go with it - every id it had is free - and the last state keeps them for the way back
-			$whole = Custom::holdsBlock( $nodes, $registry ) === false;
-
-			if( $whole === false ) {
-
-				$at = (int) Custom::frameRoot( $nodes );
-				$free = Tree::taken( [ $nodes[$at] ], $registry, [] );
-				$tree = $nodes;
-				$tree[$at] = $block['tree'][0];
-			}
-			else {
-
-				$free = Tree::taken( $nodes, $registry, array_merge( array_keys( $state['texts'] ), array_keys( $state['slots'] ) ) );
-				$tree = [ $block['tree'][0], [ 't' => "\n" ] ];
-			}
-
-			$native = \Nino\Locales::getNativeLocale( $appData );
-			$texts = [];
-
-			foreach( $block['slots'] as $slot ) {
-
-				if( $slot['kind'] === 'image' )
-					continue;
-
-				$place = '/template/'. $template. '/'. ( $slot['scope'] === '' ? $block['id'] : $block['id']. '-'. $slot['scope'] ). '/'. $slot['word'];
-
-				foreach( \Nino\Locales::getTextLocales( $appData ) as $code ) {
-
-					$own = $block['texts'][$code][$slot['name']] ?? null;
-					$text = is_string( $own ) === true ? $own : ( $code === $native ? ( $block['texts']['en_US'][$slot['name']] ?? null ) : null );
-
-					// A frame that is replaced as a whole has none of its old words under the ids of the block: a language the block has no words in is written empty, as the old word would stand there
-					if( is_string( $text ) === true || $whole === true )
-						$texts[$place][$code] = is_string( $text ) === true ? $text : '';
-				}
-			}
-
-			$prepared = Store::prepare( $appData, $template, $state, $tree, $texts, [], [ $block['id'] => $key ], $level, [], $free );
-
-			if( isset( $prepared['failure'] ) === true ) {
-				self::_fail( $request, $prepared['failure'] );
-				return;
-			}
-
-			// The write sets the mark of the choice - the frame it wrote and the frame it replaced -, under the lock, with the write itself
-			self::_commit( $appData, $request, $template, $state, $prepared, $level, true );
-		}
-
-		// Making, renaming and taking away a frame are done by Frames; the action is this class's, so that the kernel asks this class for the line of the activity log
-		public static function apiFrameCreate( array &$appData, array &$request ): void {
-			Frames::apiCreate( $appData, $request );
-		}
-
-		public static function apiFrameRename( array &$appData, array &$request ): void {
-			Frames::apiRename( $appData, $request );
-		}
-
-		public static function apiFrameRemove( array &$appData, array &$request ): void {
-			Frames::apiRemove( $appData, $request );
-		}
-
-		/**
-		 *	The frames of the site for the tab "Header/footer": each with the pages that choose it, whether the last choice can be taken back, and where the account may keep a frame as a block
-		 *	- a listener of KEEP says it may keep one. The door is the one of a frame: the right of this panel and the step of the design
-		 */
-		public static function apiFrameList( array &$appData, array &$request ): void {
-
-			$level = Frames::door( $appData, $request, false );
-
-			if( $level === null )
-				return;
-
-			$locale = self::_locale( $appData, $request );
-
-			if( $locale === null )
-				return;
-
-			\Nino\Http::ok( $request, [ 'frames' => array_values( array_filter( self::_frames( $appData, $locale ), static fn( array $entry ): bool => is_file( \Nino\Filesystem::path( $appData, '/templates/'. $entry['template']. '.tpl' ) ) === true ) ), 'keep' => \Nino\Modules\Builder::keep( $appData ), 'develop' => $level >= \Nino\Modules\Builder::LEVEL_DEVELOP ] + self::_view( $appData, $locale, $level ) );
-		}
-
-		// The editor of a frame: the actions of a page, run for a frame with the step the account has for one. The action each runs is named here, in the code, and never by a request
-		public static function apiFrameOpen( array &$appData, array &$request ): void {
-			self::_asFrame( $appData, $request, self::apiOpen( ... ) );
-		}
-
-		public static function apiFramePreview( array &$appData, array &$request ): void {
-			self::_asFrame( $appData, $request, self::apiPreview( ... ) );
-		}
-
-		public static function apiFrameSave( array &$appData, array &$request ): void {
-			self::_asFrame( $appData, $request, self::apiSave( ... ) );
-		}
-
-		public static function apiFrameEditRestore( array &$appData, array &$request ): void {
-			self::_asFrame( $appData, $request, self::apiRestore( ... ) );
-		}
-
-		public static function apiFrameBlocks( array &$appData, array &$request ): void {
-			self::_asFrame( $appData, $request, self::apiBlocks( ... ) );
-		}
-
-		public static function apiFrameBlock( array &$appData, array &$request ): void {
-			self::_asFrame( $appData, $request, self::apiBlock( ... ) );
-		}
-
-		public static function apiFrameEditTile( array &$appData, array &$request ): void {
-			self::_asFrame( $appData, $request, self::apiTile( ... ) );
-		}
-
-		public static function apiFrameKeys( array &$appData, array &$request ): void {
-			self::_asFrame( $appData, $request, self::apiKeys( ... ) );
-		}
-
-		public static function apiFrameVariant( array &$appData, array &$request ): void {
-			self::_asFrame( $appData, $request, self::apiVariant( ... ) );
-		}
-
-		public static function apiFrameUpload( array &$appData, array &$request ): void {
-			self::_asFrame( $appData, $request, self::apiUpload( ... ) );
-		}
-
-		public static function apiFrameUnstage( array &$appData, array &$request ): void {
-			self::_asFrame( $appData, $request, self::apiUnstage( ... ) );
-		}
-
-		public static function apiFrameOffer( array &$appData, array &$request ): void {
-			self::_asFrame( $appData, $request, self::_frameOffer( ... ) );
-		}
-
-		public static function apiFrameNotation( array &$appData, array &$request ): void {
-			self::_asFrame( $appData, $request, self::_frameNotation( ... ) );
-		}
-
-		/**
-		 *	What the register offers at a place of the tree of a frame, as the account may put it in: the step is the account's, so the call of html is offered to the account that holds
-		 *	the right to develop and to no other
-		 */
-		private static function _frameOffer( array &$appData, array &$request ): void {
-
-			$level = self::_gate( $appData, $request, \Nino\Modules\Builder::LEVEL_DESIGN );
-
-			if( $level === null )
-				return;
-
-			$data = \Nino\Admin\Admin::postData();
-			$canonical = Tree::canonical( $appData, $data['tree'] ?? null );
-			$offered = $canonical === null ? null : self::offered( $appData, $canonical[1], \Nino\Admin\Admin::postString( $data, 'at' ), $level );
-
-			if( $offered === null ) {
-				self::_fail( $request, [ 400, 'there is no place for a component there', 'builder_place', [], 'at' ] );
-				return;
-			}
-
-			\Nino\Http::ok( $request, $offered );
-		}
-
-		/**
-		 *	The notation of a block and of a component of a frame, as the template has them written: the way a component is written down is the step of the development, so an account that
-		 *	only designs is refused
-		 */
-		private static function _frameNotation( array &$appData, array &$request ): void {
-
-			$level = self::_gate( $appData, $request, \Nino\Modules\Builder::LEVEL_DESIGN );
-
-			if( $level === null )
-				return;
-
-			if( $level < \Nino\Modules\Builder::LEVEL_DEVELOP ) {
-				self::_fail( $request, self::_level() );
-				return;
-			}
-
-			$data = \Nino\Admin\Admin::postData();
-			$canonical = Tree::canonical( $appData, $data['tree'] ?? null );
-
-			if( $canonical === null ) {
-				self::_fail( $request, [ 400, 'the tree is none the Builder takes', 'builder_tree', [], 'tree' ] );
-				return;
-			}
-
-			\Nino\Http::ok( $request, [ 'notation' => self::notationOf( $appData, $canonical[1], $data['look'] ?? null ) ] );
-		}
-
-		/**
-		 *	The frame as it was before the last choice or save: the last state, put back. The door is the choice's - the design - and the write is the one of the restore of a page, which
-		 *	takes a frame for the length of this call only
-		 */
-		public static function apiFrameRestore( array &$appData, array &$request ): void {
-
-			$template = self::_frameDoor( $appData, $request );
-
-			if( $template === null )
-				return;
-
-			$state = Store::state( $appData, $template );
-			$data = \Nino\Admin\Admin::postData();
-			$stamp = $state === null ? '' : Store::stamp( $state );
-
-			// The way back is for the frame the list saw - the stamp it names, whatever else the request says: no force goes round it - and for the frame the choice wrote
-			if( $stamp === '' || is_string( $data['base'] ?? null ) === false || hash_equals( $stamp, $data['base'] ) === false ) {
-				self::_fail( $request, self::_frameChanged() );
-				return;
-			}
-
-			// The same question the list asks, with the step the account has: whether the way back goes, and how. The write is then the one of the restore of a page, run for a frame of
-			// the site, and is held under the lock to the frame and the last state that were looked at here
-			$undo = self::_undoable( $appData, $template, $state, \Nino\Modules\Builder::frameLevel( $appData ) );
-
-			if( $undo === null ) {
-				self::_fail( $request, self::_frameChanged() );
-				return;
-			}
-
-			self::$undo = $undo;
-
-			try {
-				self::_asFrame( $appData, $request, self::apiRestore( ... ) );
-			}
-			finally {
-				self::$undo = null;
-			}
-		}
-
-		/**
-		 *	Whether the choice of a block for a frame can be taken back by the account that asks, now - the one condition of the list and of the way back. The frame is the one the choice wrote
-		 *	(its stamp is the mark's) and the last state is the frame as it was before the choice (its stamp is the one the mark kept): then the account that may choose may take the choice back, whatever
-		 *	step wrote what comes back. A mark that an earlier version wrote has no stamp of that last state: it goes for an account that could take the last state back as the editor's way
-		 *	back does, and for no other
-		 *
-		 *	@param		array 		&$appData
-		 *	@param		string		$template
-		 *	@param		array			$state					The frame as it is
-		 *	@param		int				$level					The step the account has for a frame
-		 *
-		 *	@return 	array|null								What the way back is held to - [ 'state', 'previous', 'choice', 'whole' ]; null where it does not go
-		 */
-		private static function _undoable( array &$appData, string $template, array $state, int $level ): ?array {
-
-			$previous = Store::previous( $appData, $template );
-			$mark = Store::choice( $appData, $template );
-
-			if( $previous === null || $mark === null || hash_equals( $mark['stamp'], Store::stamp( $state ) ) === false )
-				return null;
-
-			$whole = $mark['before'] !== null && hash_equals( $mark['before'], Store::stamp( $previous ) ) === true;
-
-			if( $mark['before'] !== null && $whole === false )
-				return null;
-
-			$held = self::$undo;
-			self::$undo = [ 'whole' => $whole ];
-
-			try {
-				$failure = self::_unback( $appData, $template, $state, Tree::read( $appData, $state['source'] ), $previous, $level );
-			}
-			finally {
-				self::$undo = $held;
-			}
-
-			return $failure === null ? [ 'state' => Store::stamp( $state ), 'previous' => Store::stamp( $previous ), 'choice' => $mark, 'whole' => $whole ] : null;
 		}
 
 		public static function apiCreate( array &$appData, array &$request ): void {
@@ -2589,11 +2047,10 @@ namespace Nino\Modules\Builder {
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		array			&$request			(reference) The request
-		 *	@param		int				$level				The step the account holds: a frame is for the step of the editor of the blocks
 		 *
 		 *	@return 	array|null								[ template, state, nodes, locale ]; null after the answer that says why not
 		 */
-		private static function _open( array &$appData, array &$request, int $level ): ?array {
+		private static function _open( array &$appData, array &$request ): ?array {
 
 			$locale = self::_locale( $appData, $request );
 
@@ -2605,12 +2062,6 @@ namespace Nino\Modules\Builder {
 
 			if( Store::named( $template ) === null ) {
 				self::_fail( $request, [ 404, 'there is no such page', 'builder_unknown', [ Store::shown( $template ) ], 'template' ] );
-				return null;
-			}
-
-			// A frame is opened by the actions that are made for it - the step they run with is the account's, see _asFrame() - and by the choice of the list, which asks for the whole
-			if( Store::named( $template )['frame'] === true && self::$frame === null && $level < \Nino\Modules\Builder::LEVEL_DEVELOP ) {
-				self::_fail( $request, self::_level() );
 				return null;
 			}
 
@@ -2630,7 +2081,7 @@ namespace Nino\Modules\Builder {
 
 			if( $offset !== null ) {
 
-				self::_fail( $request, [ 409, 'the template cannot be read as it stands', 'builder_unreadable', [ Store::shown( Store::named( $template )['frame'] === true ? self::_word( $appData, 'word/'. $template ) : Pages::label( $appData, $template, $locale ) ), Store::line( $state['source'], $offset ) ], 'template' ] );
+				self::_fail( $request, [ 409, 'the template cannot be read as it stands', 'builder_unreadable', [ Store::shown( Pages::label( $appData, $template, $locale ) ), Store::line( $state['source'], $offset ) ], 'template' ] );
 				return null;
 			}
 
@@ -2650,45 +2101,18 @@ namespace Nino\Modules\Builder {
 		}
 
 		/**
-		 *	The path the page is shown at: the address of the language of the view, or - for a frame - of the page the frame is opened from, else of the first page that chooses it, else of the first page;
-		 *	none of them is the page of the status 404, whose answer is the page that has no block in it: the draft of a frame is then drawn on a page that has the frame in it
-		 *	(see _host())
+		 *	The path the page is shown at: the address of the language of the view, else of the first page. The page of the status 404, whose answer is the page that has no block in it, is
+		 *	the one of a page that has none of its own
 		 *
 		 *	@param		array 		&$appData
 		 *	@param		string		$template
 		 *	@param		string		$locale
-		 *	@param		string		$page					The page a frame is shown on, its name without page-; '' for none
 		 *
 		 *	@return 	string
 		 */
-		private static function _address( array &$appData, string $template, string $locale, string $page = '' ): string {
+		private static function _address( array &$appData, string $template, string $locale ): string {
 
 			$pages = Pages::all( $appData, $locale );
-
-			if( ( Store::named( $template )['frame'] ?? false ) === true ) {
-
-				// The page of the status 404 answers with the page that has no block in it: a tile is never drawn there, not even where the editor was opened from it
-				$answered = [];
-
-				foreach( $pages as $entry )
-					if( $entry['locked'] === 'not-found' )
-						$answered[$entry['template']] = true;
-
-				if( preg_match( '/^[a-z0-9]+(?:-[a-z0-9]+)*$/D', $page ) === 1 )
-					foreach( $pages as $entry )
-						if( $entry['template'] === 'page-'. $page && isset( $answered[$entry['template']] ) === false )
-							return $entry['path'];
-
-				foreach( Store::frameUsage( $appData, $locale )[$template] ?? [] as $use )
-					if( $use['last'] === false && $use['path'] !== '' && isset( $answered[$use['template']] ) === false )
-						return $use['path'];
-
-				foreach( $pages as $entry )
-					if( isset( $answered[$entry['template']] ) === false )
-						return $entry['path'];
-
-				return '/';
-			}
 
 			foreach( $pages as $page )
 				if( $page['template'] === $template )
@@ -2696,66 +2120,6 @@ namespace Nino\Modules\Builder {
 
 			return $pages[0]['path'] ?? '/';
 		}
-
-		/**
-		 *	The page a draft of a frame is drawn in, where no page chooses the frame - the first page of the site, with the call of this frame where it has the call of its side: the one
-		 *	a page makes by choosing the frame, which replaces the call of the standard. A page without a call of that side has the frame put at its top or at its foot. The draft of the frame
-		 *	itself is swapped as before; this is the page that holds it, a draft of its own that is drawn with it
-		 *
-		 *	@param		array 		&$appData
-		 *	@param		string		$template			The frame
-		 *	@param		string		$locale
-		 *	@param		string		$page					The page the editor was opened from, its name without page-; '' for none
-		 *
-		 *	@return 	array|null								[ 'template' => the page, 'source' => what it is drawn as ]; null where a page of the site has the frame - it is drawn there as it is
-		 */
-		private static function _host( array &$appData, string $template, string $locale, string $page ): ?array {
-
-			$pages = Pages::all( $appData, $locale );
-			$side = Store::side( $template );
-			$host = '';
-			$users = [];
-
-			// The page of the status 404 is no page a draft is drawn on, whether it chooses the frame or not (see _address())
-			$pages = array_values( array_filter( $pages, static fn( array $entry ): bool => $entry['locked'] !== 'not-found' ) );
-
-			foreach( Store::frameUsage( $appData, $locale )[$template] ?? [] as $use )
-				if( $use['last'] === false && $use['path'] !== '' && in_array( $use['template'], array_column( $pages, 'template' ), true ) === true )
-					$users[] = $use['template'];
-
-			// The page the editor was opened from is the page of the preview, whether it chooses the frame or not: the frame is drawn in it
-			foreach( $pages as $entry )
-				if( preg_match( '/^[a-z0-9]+(?:-[a-z0-9]+)*$/D', $page ) === 1 && $entry['template'] === 'page-'. $page )
-					$host = $entry['template'];
-
-			// Without a page: a page that chooses the frame shows it as it is; where none does, the first page is the one
-			if( $host === '' && $users !== [] )
-				return null;
-
-			if( $host === '' )
-				$host = (string) ( $pages[0]['template'] ?? '' );
-
-			if( $side === null || $host === '' || in_array( $host, $users, true ) === true )
-				return null;
-
-			$source = \Nino\Filesystem::getFileContent( $appData, '/templates/'. $host. '.tpl', null );
-
-			if( is_string( $source ) === false )
-				return null;
-
-			$call = '[frame /templates/'. $template. ']';
-			$standard = \Nino\Modules\Builder\Tree::FRAME_CALLS[$side === 'header' ? 0 : 1];
-			$swapped = preg_replace( '#\[(?:template '. preg_quote( $standard, '#' ). '|frame /templates/frame-'. $side. '(?:-[a-z0-9]+(?:-[a-z0-9]+)*)?)\]#', $call, $source, -1, $count );
-
-			if( $swapped === null )
-				return null;
-
-			if( $count === 0 )
-				$swapped = $side === 'header' ? $call. "\n". $source : $source. "\n". $call. "\n";
-
-			return [ 'template' => $host, 'source' => $swapped ];
-		}
-
 
 		/**
 		 *	When the last state was kept, 0 for none
@@ -2935,42 +2299,6 @@ namespace Nino\Modules\Builder {
 			return $out;
 		}
 
-		// The step an action runs with for a frame of the site, while _asFrame() runs it: null for every other request. It is memory of this call, set only by _asFrame() after the door
-		// was asked for, and nothing a request brings reaches it
-		private static ?int $frame = null;
-
-		// Set only while apiFrameRestore() runs the way back of a choice, after _undoable() said that it may be: what the write is held to under the lock (the frame, its last state and the mark of the
-		// choice, by their stamps) and whether the last state is the frame as it was before the choice - then the step that wrote it does not matter. The editor's own way back
-		// (frame-restore) never sets it, and nothing a request brings reaches it
-		private static ?array $undo = null;
-
-		/**
-		 *	Run an action of a page for a frame of the site: the door of the panel, a step of the account that designs and a template that is a frame are asked for first - the step the action
-		 *	runs with is the one the account has for a frame (Builder::frameLevel()) - and the mark is taken away on every way out
-		 *
-		 *	@param		array 		&$appData			(reference) Array with current app data
-		 *	@param		array			&$request			(reference) The request
-		 *	@param		\Closure	$action				The action of this class, named by the caller in the code - never by a request
-		 *
-		 *	@return 	void
-		 */
-		private static function _asFrame( array &$appData, array &$request, \Closure $action ): void {
-
-			$level = Frames::door( $appData, $request );
-
-			if( $level === null )
-				return;
-
-			self::$frame = $level;
-
-			try {
-				$action( $appData, $request );
-			}
-			finally {
-				self::$frame = null;
-			}
-		}
-
 		/**
 		 *	The door and the step: the account holds the right of the panel and a step of at least $least
 		 *
@@ -2982,25 +2310,12 @@ namespace Nino\Modules\Builder {
 		 */
 		private static function _gate( array &$appData, array &$request, int $least ): ?int {
 
-			// A request for a frame of the site is run by _asFrame(), which asked for the door, the step of the account and the frame before it set the step: the request is for a frame and
-			// for nothing else, and the step it has is the one the account has for a frame - the design, or the development where it holds the right to develop too
-			if( self::$frame !== null ) {
-
-				if( ( Store::named( \Nino\Admin\Admin::postString( \Nino\Admin\Admin::postData(), 'template' ) )['frame'] ?? false ) !== true || self::$frame < $least ) {
-					self::_fail( $request, self::_level() );
-					return null;
-				}
-
-				return self::$frame;
-			}
-
 			if( \Nino\Admin\Admin::guardPerm( $appData, $request, self::perm() ) === false )
 				return null;
 
 			$level = \Nino\Modules\Builder::level( $appData );
 
-			// A frame is written by the actions that are made for it and by none of a page, whatever the account holds
-			if( $level < $least || ( Store::named( \Nino\Admin\Admin::postString( \Nino\Admin\Admin::postData(), 'template' ) )['frame'] ?? false ) === true ) {
+			if( $level < $least ) {
 				self::_fail( $request, self::_level() );
 				return null;
 			}

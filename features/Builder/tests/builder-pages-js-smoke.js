@@ -4,7 +4,7 @@
  *														workbench - the table, the list, the bars, the fields and the help are the kernel's own:
  *
  *														A. the list: a table of the workbench with its search over the whole width - which reads the address and the file of the
- *														   template -, the columns, the sign of a page that lacks something, the row that opens, the frames as a short list, the one
+ *														   template -, the columns, the sign of a page that lacks something, the row that opens, the one
  *														   main button in the bar of the list, the box of a list that has no page
  *														B. the view #builder/builder/@new: the way back that names where it leads, a row for each language with the language as a badge, the
  *														   fields with their help behind the (?), the menus as boxes, the block to start with, the one main button; no dialog
@@ -113,7 +113,6 @@ function world( options ) {
 	wrap.id = 'admin-page-wrap';
 	app.id = 'builder-app';
 	list.id = 'builder-list';
-	frames.id = 'builder-frames-list';
 	form.id = 'builder-new';
 	form.className = 'admin-hidden';
 	view.id = 'builder-page';
@@ -152,7 +151,7 @@ function world( options ) {
 	};
 
 	// The router of the workbench itself, over the panes of the panel: what the panel writes is read back by it
-	const codec = shellRouter( { builder : [ [ 'builder', 'builder' ], [ 'builder-frames', 'frames' ], [ 'builder-settings', 'settings' ] ] } );
+	const codec = shellRouter( { builder : [ [ 'builder', 'builder' ], [ 'builder-settings', 'settings' ] ] } );
 	const router = codec.stub( {
 		current : function() { return codec.read( state.hash ) },
 		go : function( panel, parts ) { const hash = codec.check( panel, parts ); if( hash !== state.hash ) { state.hash = hash; state.pushed.push( hash ) } },
@@ -842,7 +841,7 @@ function world( options ) {
 	}
 }
 
-// --- the pane has the tab of the frames beside the pages, and a page called "frames" is a page ----------------------------------
+// --- the pane has no tab of the header and the footer, and a page called "frames" is a page ----------------------------------
 
 {
 	const named = [ { key : 'header', side : 'header', template : 'frame-header', default : true, names : {}, name : '', uses : 3, stamp : 'aa', last : 0, undo : false },
@@ -853,16 +852,16 @@ function world( options ) {
 
 	w.open('#builder');
 
-	check( 'T. the list of the pages has no strip of tabs of its own and no frames in its mount: the pages are in the list and the frames are not - the tab of the frames draws them itself, from its own list',
+	check( 'T. the list of the pages has no strip of tabs of its own and no header or footer in its mount: the pages are in the list and nothing else',
 		w.rows().length === 3 && findAll( w.list, function( el ) { return el.dataset !== undefined && ( el.dataset.row === 'header' || el.dataset.row === 'header-landing' ) } ).length === 0 && w.frames.children.length === 0 );
 
-	// the frames are the tab #builder/frames of the pane, and a page called "frames" is a page, for the one who designs too: the word @frames is none of the panel's
+	// a page called "frames" is a page, for the one who designs too: the word @frames is none of the panel's
 	const framesPage = world( { list : answer( { frames : named, keep : true } ) } );
 
 	framesPage.open('#builder/builder/frames');
 	framesPage.panel.follow();
 
-	check( 'T. a page whose address is "frames" is opened by #builder/builder/frames, as any page - and the list of the pages is not replaced by the frames',
+	check( 'T. a page whose address is "frames" is opened by #builder/builder/frames, as any page - and the list of the pages is not replaced',
 		framesPage.requests.some( function( entry ) { return entry.action === 'builder/open' && entry.payload.template === 'page-frames' } ) === true && findAll( framesPage.list, function( el ) { return el.dataset !== undefined && el.dataset.row === 'footer' } ).length === 0 );
 
 	const word = world( { list : answer( { frames : named, keep : true } ) } );
@@ -875,7 +874,7 @@ function world( options ) {
 
 	none.open('#builder');
 
-	check( 'T. where the answer has no frames - the account that only writes the content has no tab - nothing is drawn for it: no row, no sentence', none.frames.children.length === 0 && textOf( none.frames ) === '' );
+	check( 'T. where the answer has no header or footer nothing is drawn for it: no row, no sentence', none.frames.children.length === 0 && textOf( none.frames ) === '' );
 }
 
 // --- the lightbox "Frames of this page": the block of the workbench for tiles, and the same tiles where the workbench has none ---------------------------------------
@@ -893,6 +892,15 @@ function world( options ) {
 	check( 'L. the groups of the lightbox are the header and the footer: the tiles of the frames by their words with the one the page has chosen as the value; a side whose scaffold does not carry the place has no tiles and a note of its own',
 		groups.map( function( group ) { return group.key } ).join() === 'header,footer' && groups[0].items.map( function( item ) { return item.value } ).join() === 'default,landing,none' && groups[0].value === 'landing' && groups[0].note === ''
 		&& groups[1].items.length === 0 && groups[1].note === W( 'frames/scaffold-note', 'html-footer.tpl' ) && groups[0].items[0].label === W('frames/default') && groups[0].items[2].label === W('frames/none') );
+
+	// The forms of the theme: the standard form is called by the form the theme makes of it, a form by its label, a form the page has chosen and the theme hides is among them, none stays
+	const themed = { framed : true, locked : false, missing : false, current : 'secret', standard : 'Kopf · Voll', labels : { slim : 'Kopf · Schlank', secret : 'Kopf · Geheim' }, options : [ 'default', 'slim', 'secret', 'none' ] };
+	const themeless = { framed : true, locked : false, missing : false, current : 'default', standard : null, labels : [], options : [ 'default', 'none' ] };
+	const formed = model.frameGroups( { sides : { header : themed, footer : themeless } }, { header : 'secret', footer : 'default' } );
+
+	check( 'L. the dialog offers Standard with the form of the theme in brackets, each form as "Block · Form", the hidden form the page has chosen as the value, and none; where no theme answers, the standard form by its plain word and none',
+		formed[0].items.map( function( item ) { return item.label } ).join( '|' ) === [ W( 'frames/look-standard', 'Kopf · Voll' ), 'Kopf · Schlank', 'Kopf · Geheim', W('frames/none') ].join( '|' ) && formed[0].value === 'secret' && formed[0].note === ''
+		&& formed[1].items.map( function( item ) { return item.label } ).join( '|' ) === [ W('frames/default'), W('frames/none') ].join( '|' ) && formed[1].value === 'default' );
 
 	const odd = model.frameGroups( { sides : { header : Object.assign( {}, both, { missing : true, current : 'gone', options : [ 'default', 'none' ] } ), footer : Object.assign( {}, both, { locked : true } ) } }, { header : 'gone', footer : 'default' } );
 

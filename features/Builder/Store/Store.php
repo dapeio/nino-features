@@ -5,7 +5,7 @@ namespace Nino\Modules\Builder {
 
 	// What the Builder keeps and writes of a page: its template, the words of its namespace in every language and its picture slots - read together as one
 	// state, stamped, written in a fixed order and kept one step back as the last state. The files are the project's own; nothing is written but the template
-	// of the page or of the frame, the keys below /template/<template>/ and the slots below the same
+	// of the page, the keys below /template/<template>/ and the slots below the same
 	//
 	//	the order of a save   the last state, the words, the slots, the template - and where one of the later steps fails, the state that was is put back: of each file
 	//												only what this save wrote
@@ -169,222 +169,6 @@ namespace Nino\Modules\Builder {
 			return $found;
 		}
 
-		// What a person calls a named frame, apart from its word: the word is in the address of the template and in every page that chooses the frame, so the name is kept here and nowhere in a
-		// template. template => language => name
-		public const string FRAME_NAMES = '/data/builder/frame-names.php';
-
-		// Where the Builder keeps the stamp of the frame that a choice wrote - the mark the way back asks for - one file for each frame
-		public const string FRAME_MARK = '/data/builder/frame-choice';
-
-		/**
-		 *	The names of the named frames, as the project keeps them: only for a template that has the form of a named frame, only a text for a language
-		 *
-		 *	@param		array 		&$appData			(reference) Array with current app data
-		 *
-		 *	@return 	array											template => language => name
-		 */
-		public static function frameNames( array &$appData ): array {
-
-			// A store that cannot be read - a file that was edited by hand - is no store: the frames are called by their words, and the log says so once
-			try {
-				$kept = \Nino\Filesystem::getFileContent( $appData, self::FRAME_NAMES, [] );
-			}
-			catch( \Throwable $failure ) {
-
-				static $said = false;
-
-				if( $said === false ) {
-					$said = true;
-					error_log( 'Builder: the names of the frames could not be read from '. self::FRAME_NAMES. ' ('. $failure->getMessage(). ')' );
-				}
-
-				$kept = [];
-			}
-
-			$out = [];
-
-			foreach( is_array( $kept ) === true ? $kept : [] as $template => $names )
-				if( is_string( $template ) === true && self::side( $template ) !== null && in_array( $template, self::FRAMES, true ) === false && is_array( $names ) === true )
-					foreach( $names as $locale => $name )
-						if( is_string( $locale ) === true && is_string( $name ) === true && $name !== '' )
-							$out[$template][$locale] = $name;
-
-			return $out;
-		}
-
-		/**
-		 *	The name, in a language, that another frame of the same side already has: two frames of one side are not called alike - the tiles of the choice would show two equal names
-		 *
-		 *	@param		string		$side
-		 *	@param		string		$except				The frame that is named - it may keep its name
-		 *	@param		array			$names				language => name
-		 *
-		 *	@return 	string|null								The name that is taken, null where none is
-		 */
-		public static function frameNameTaken( array &$appData, string $side, string $except, array $names ): ?string {
-
-			foreach( self::frameNames( $appData ) as $template => $others ) {
-
-				if( $template === $except || self::side( $template ) !== $side )
-					continue;
-
-				foreach( $names as $locale => $name )
-					if( isset( $others[$locale] ) === true && mb_strtolower( trim( $others[$locale] ) ) === mb_strtolower( trim( (string) $name ) ) )
-						return (string) $name;
-			}
-
-			return null;
-		}
-
-		/**
-		 *	What a frame is called for a person, in a language: the name it has in that language, else in another; the standard frames and a frame with no name have none - the word is what they
-		 *	are called then
-		 */
-		public static function frameName( array &$appData, string $template, string $locale ): string {
-
-			$names = self::frameNames( $appData )[$template] ?? [];
-
-			return (string) ( $names[$locale] ?? ( $names === [] ? '' : reset( $names ) ) );
-		}
-
-		/**
-		 *	Keep the names of a named frame, or take them away with an empty list
-		 */
-		public static function setFrameName( array &$appData, string $template, array $names ): bool {
-
-			if( self::side( $template ) === null || in_array( $template, self::FRAMES, true ) === true )
-				return false;
-
-			$all = self::frameNames( $appData );
-
-			if( $names === [] )
-				unset( $all[$template] );
-			else
-				$all[$template] = $names;
-
-			return \Nino\Filesystem::putFileContent( $appData, self::FRAME_NAMES, $all ) === true;
-		}
-
-		/**
-		 *	The pages that choose each frame: the template of the frame => the pages, each [ template, name, path ]. A page that calls the scaffold itself, or a frame with no word, has the standard
-		 *	frame of the side; a page that has neither call is none of them. The templates are read as they stand - the call [frame /templates/frame-header-landing] is read by the form of
-		 *	the call and nothing else
-		 *
-		 *	@param		array 		&$appData			(reference) Array with current app data
-		 *	@param		string		$locale				The language the names and the addresses are told in
-		 *
-		 *	@return 	array
-		 */
-		public static function frameUsage( array &$appData, string $locale ): array {
-
-			$usage = [];
-			$known = [];
-
-			foreach( Pages::all( $appData, $locale ) as $page )
-				$known[(string) $page['template']] = [ 'name' => (string) ( $page['name'] ?? $page['template'] ), 'path' => (string) ( $page['path'] ?? '' ) ];
-
-			$dir = \Nino\Filesystem::path( $appData, '/templates' );
-			$templates = $dir === '' ? [] : (array) glob( $dir. '/page-*.tpl' );
-			sort( $templates );
-
-			foreach( $templates as $file ) {
-
-				$template = basename( (string) $file, '.tpl' );
-
-				if( ( self::named( $template )['frame'] ?? true ) !== false || is_link( (string) $file ) === true )
-					continue;
-
-				// A page that has no route is named by its file; the last state of a page counts as well - a restore would write the frame back
-				$who = $known[$template] ?? [ 'name' => $template. '.tpl', 'path' => '' ];
-				$live = \Nino\Filesystem::getFileContent( $appData, '/templates/'. $template. '.tpl', null );
-				$last = self::previous( $appData, $template );
-
-				foreach( [ [ $live, false ], [ $last['source'] ?? null, true ] ] as [ $source, $kept ] ) {
-
-					if( is_string( $source ) === false )
-						continue;
-
-					$seen = [];
-
-					foreach( \Nino\Modules\Builder\Tree::read( $appData, $source ) as $node ) {
-
-						$choice = \Nino\Modules\Builder\Tree::frameChoice( $node );
-
-						if( $choice !== null )
-							$frame = $choice[1] === 'default' ? self::FRAMES[$choice[0]] : ( $choice[1] === 'none' ? '' : self::FRAMES[$choice[0]]. '-'. $choice[1] );
-						else if( ( $node['n'] ?? '' ) === 'template' && in_array( $node['s'] ?? '', \Nino\Modules\Builder\Tree::FRAME_CALLS, true ) === true )
-							$frame = self::FRAMES[$node['s'] === \Nino\Modules\Builder\Tree::FRAME_CALLS[0] ? 'header' : 'footer'];
-						else
-							continue;
-
-						if( $frame !== '' && isset( $seen[$frame] ) === false ) {
-							$seen[$frame] = true;
-							$usage[$frame][] = [ 'template' => $template, 'name' => $who['name'], 'path' => $who['path'], 'last' => $kept ];
-						}
-					}
-				}
-			}
-
-			return $usage;
-		}
-
-		/**
-		 *	The frames of the site for a list - the pages' and the tab of the frames' -: each with its key, its side, whether it is the standard one of its side, the names it was given and the one for the
-		 *	language, and on how many pages it is chosen (the standard frame counts the pages that choose none of their own)
-		 *
-		 *	@return 	array											[ [ key, side, template, default, names, name, uses ] ]
-		 */
-		public static function frameList( array &$appData, string $locale ): array {
-
-			$names = self::frameNames( $appData );
-			$usage = self::frameUsage( $appData, $locale );
-			$out = [];
-
-			foreach( self::frames( $appData ) as $key => $template ) {
-
-				$live = array_values( array_filter( $usage[$template] ?? [], static fn( array $use ): bool => $use['last'] === false ) );
-				$out[] = [ 'key' => $key, 'side' => (string) self::side( $template ), 'template' => $template, 'default' => $key === self::side( $template ), 'names' => $names[$template] ?? [], 'name' => self::frameName( $appData, $template, $locale ), 'uses' => count( $live ), 'pages' => array_slice( array_column( $live, 'name' ), 0, 3 ) ];
-			}
-
-			return $out;
-		}
-
-		/**
-		 *	Take a named frame away with everything that belongs to it: its template, its words in every language, its names, the last state of it and the mark of the choice that wrote it.
-		 *	Only a named frame of the form, never a standard one; whether a page chooses it is asked before, by the one who calls this
-		 */
-		public static function dropFrame( array &$appData, string $template ): bool {
-
-			if( self::side( $template ) === null || in_array( $template, self::FRAMES, true ) === true )
-				return false;
-
-			$real = \Nino\Filesystem::path( $appData, '/templates/'. $template. '.tpl' );
-
-			if( $real === '' || is_file( $real ) === false || is_link( $real ) === true || @unlink( $real ) === false )
-				return false;
-
-			$keys = array_keys( \Nino\Text::values( $appData, '/template/'. $template ) );
-
-			if( $keys !== [] )
-				\Nino\Text::put( $appData, [], $keys );
-
-			self::setFrameName( $appData, $template, [] );
-
-			self::unchoose( $appData, $template );
-
-			foreach( [ self::PREVIOUS. '/'. $template. '.php' ] as $path ) {
-
-				$file = \Nino\Filesystem::path( $appData, $path );
-
-				if( $file !== '' && ( is_file( $file ) === true || is_link( $file ) === true ) )
-					@unlink( $file );
-
-				unset( $appData['./nino/filesystem/cache'][$path] );
-			}
-
-			return true;
-		}
-
 		/**
 		 *	Whether a name is a frame of this site: a standard frame, or a named one whose file is there - the form is side()'s, nothing of a request is taken unchecked
 		 */
@@ -393,17 +177,14 @@ namespace Nino\Modules\Builder {
 		}
 
 		/**
-		 *	What a name is, as the Builder may open it: a template of a page - page-<word> - or a frame of the site, by its name (the file is the state's to find)
+		 *	What a name is, as the Builder may open it: a template of a page - page-<word> - by its name (the file is the state's to find). The header and the footer of the site are built
+		 *	by the theme and are no page: they are none that the Builder opens; 'frame' stays false for the features that read it
 		 *
 		 *	@param		string		$name
 		 *
-		 *	@return 	array|null								[ 'name', 'frame' ]
+		 *	@return 	array|null								[ 'name', 'frame' => false ]
 		 */
 		public static function named( string $name ): ?array {
-
-			if( self::side( $name ) !== null )
-				return [ 'name' => $name, 'frame' => true ];
-
 			return preg_match( '/^page-[a-z0-9]+(?:-[a-z0-9]+)*$/D', $name ) === 1 && strlen( $name ) <= 80 ? [ 'name' => $name, 'frame' => false ] : null;
 		}
 
@@ -486,13 +267,10 @@ namespace Nino\Modules\Builder {
 		 *	@param		mixed			$inserted			id of the root of a block that was put in => the key of the block and, behind a slash, the name of its variant; \Nino\Blocks is asked for both, and the root must carry them as its marks
 		 *	@param		int				$level				The step the account holds
 		 *	@param		mixed			$chosen				uri of a slot of the page => [ label, width, height, file ]: the pictures a person made and has not saved
-		 *	@param		array			$free					The ids the tree takes the place of - a frame that is given a block: the ids of its root, or every id of it where the block replaces it whole. The words and the slots under
-		 *										them are none of the state for the rules of the new ids and for the slots of the blocks put in, so that a block that comes in under such an id is a new block, with its
-		 *										own picture and its words; the save takes away what the new tree does not read
 		 *
 		 *	@return 	array											'source', 'draft' (the source as a draft draws it), 'tree', 'sources', 'formats', 'texts' (key => language => text as it is kept), 'slots' (the slots of the copies and of the blocks put in, uri => slot), 'files', 'findings' (what the register has against the tree, for the screen of a person who designs) - or 'failure' => [ status, message, code, params, field ]
 		 */
-		public static function prepare( array &$appData, string $template, array $state, mixed $tree, mixed $texts, mixed $copies = [], mixed $inserted = [], int $level = \Nino\Modules\Builder::LEVEL_CONTENT, mixed $chosen = [], array $free = [] ): array {
+		public static function prepare( array &$appData, string $template, array $state, mixed $tree, mixed $texts, mixed $copies = [], mixed $inserted = [], int $level = \Nino\Modules\Builder::LEVEL_CONTENT, mixed $chosen = [] ): array {
 
 			$registry = \Nino\Components::components( $appData );
 			$canonical = \Nino\Modules\Builder\Tree::canonical( $appData, $tree );
@@ -503,24 +281,7 @@ namespace Nino\Modules\Builder {
 			[ $source, $nodes ] = $canonical;
 			$old = \Nino\Modules\Builder\Tree::read( $appData, $state['source'] );
 
-			// A frame whose root is given another block under the id it has - the editor of a frame replaces the block, keeping the id - takes the place of that root: the block that comes in is
-			// a new block, with its own picture and its words, and the old words and slots under the ids of the old root are none of the state. Choosing the same block is no replacement,
-			// and neither is another variant of the block the root already is: that is a root put in place, whose words and slots of the same key stay (below)
-			if( self::side( $template ) !== null && is_array( $inserted ) === true )
-				foreach( $nodes as $node )
-					if( isset( $node['n'] ) === true && isset( $registry[$node['n']] ) === true && ( $name = \Nino\Modules\Builder\Tree::idAttribute( $registry[$node['n']] ) ) !== '' && is_string( $node['a'][$name] ?? null ) === true && isset( $inserted[$node['a'][$name]] ) === true )
-						foreach( $old as $original )
-							if( isset( $original['n'] ) === true && ( $original['a'][$name] ?? null ) === $node['a'][$name] && self::_switched( $original, $node ) === false
-								&& \Nino\Modules\Builder\Tree::likeBlock( \Nino\Modules\Builder\Tree::unmarked( $node ), \Nino\Modules\Builder\Tree::unmarked( $original ), $registry ) === false )
-								$free = array_merge( $free, \Nino\Modules\Builder\Tree::taken( [ $original ], $registry, [] ) );
-
-			// What the tree takes the place of is not the state of the page any more, for the rules below: the words and the slots under a freed id are left out of the state they read
-			foreach( [ 'texts', 'slots' ] as $part )
-				foreach( array_keys( $state[$part] ) as $key )
-					if( count( $parts = explode( '/', (string) $key ) ) === 5 && in_array( $parts[3], $free, true ) === true )
-						unset( $state[$part][$key] );
-
-			$taken = array_values( array_diff( \Nino\Modules\Builder\Tree::taken( $old, $registry, array_merge( array_keys( $state['texts'] ), array_keys( $state['slots'] ) ) ), $free ) );
+			$taken = \Nino\Modules\Builder\Tree::taken( $old, $registry, array_merge( array_keys( $state['texts'] ), array_keys( $state['slots'] ) ) );
 
 			// The blocks that are put in: each is a block that \Nino\Blocks offers now, and the rule holds the tree to it
 			$blocks = [];
@@ -555,7 +316,7 @@ namespace Nino\Modules\Builder {
 			$moved = [];
 
 			if( $level >= \Nino\Modules\Builder::LEVEL_DESIGN )
-				$why = \Nino\Modules\Builder\Tree::designed( $appData, $old, $nodes, $registry, $taken, $level >= \Nino\Modules\Builder::LEVEL_DEVELOP, $blocks );
+				$why = \Nino\Modules\Builder\Tree::designed( $appData, $old, $nodes, $registry, $taken, $blocks );
 			else if( $level >= \Nino\Modules\Builder::LEVEL_BUILD )
 				$why = \Nino\Modules\Builder\Tree::built( $old, $nodes, $registry, $taken, $blocks, $moved );
 			else
@@ -617,7 +378,7 @@ namespace Nino\Modules\Builder {
 			$formats = [];
 
 			// The blocks that were put in and are on the top level with an id the page did not have, and the roots that were put in place - the id of the page's root, another variant of
-			// its block, or another block in a frame: they bring the picture slots and the words of the template they are made of, and what the page has under the same key stays.
+			// its block: they bring the picture slots and the words of the template they are made of, and what the page has under the same key stays.
 			// The words they read in an attribute - the text of a link, an alt - are words of the block as well, as plain text
 			$fresh = [];
 
@@ -1292,7 +1053,7 @@ namespace Nino\Modules\Builder {
 		 *
 		 *	@return 	string|null								null where it was written, else 'keep', 'texts', 'slots', 'template' or 'changed'
 		 */
-		public static function commit( array &$appData, string $template, array $state, array $target, ?array $changes, array $formats = [], ?string $seen = null, array $files = [], int $level = \Nino\Modules\Builder::LEVEL_CONTENT, ?array $expect = null, bool $chose = false ): ?string {
+		public static function commit( array &$appData, string $template, array $state, array $target, ?array $changes, array $formats = [], ?string $seen = null, array $files = [], int $level = \Nino\Modules\Builder::LEVEL_CONTENT ): ?string {
 
 			// The writers of the Builder follow one another. The lock of config.php is what the routes of a page are written and taken away under (\Nino\Pages), and every write
 			// of config.php lets it go: each step takes it again before it writes, and looks at the page then
@@ -1300,7 +1061,7 @@ namespace Nino\Modules\Builder {
 				return 'busy';
 
 			try {
-				return self::_hold( $appData, $template ) ?? self::_commit( $appData, $template, $state, $target, $changes, $formats, $seen, $files, $level, $expect, $chose );
+				return self::_hold( $appData, $template ) ?? self::_commit( $appData, $template, $state, $target, $changes, $formats, $seen, $files, $level );
 			} finally {
 				\Nino\Filesystem::unlockFile( $appData, self::LOCK );
 				\Nino\Filesystem::unlockFile( $appData, '/config.php' );
@@ -1313,12 +1074,7 @@ namespace Nino\Modules\Builder {
 		 *
 		 *	@return 	string|null								See commit(); 'gone' for a page that was taken away
 		 */
-		private static function _commit( array &$appData, string $template, array $state, array $target, ?array $changes, array $formats, ?string $seen, array $files, int $level, ?array $expect, bool $chose ): ?string {
-
-			// A write that is the way back of a choice of a block is made only for the frame and the last state it was asked for: they are looked at here, under the lock that every other write
-			// of the frame holds, so that nothing can come between the look and the write
-			if( $expect !== null && self::expected( $appData, $template, $expect ) === false )
-				return 'changed';
+		private static function _commit( array &$appData, string $template, array $state, array $target, ?array $changes, array $formats, ?string $seen, array $files, int $level ): ?string {
 
 			$older = self::previous( $appData, $template );
 			$was = self::_files( $appData, $template, [ self::PREVIOUS. '/'. $template. '.php' ] );
@@ -1345,62 +1101,7 @@ namespace Nino\Modules\Builder {
 			self::_sweep( $appData, $older, $target, $state );
 			\Nino\Modules\Builder\Pictures::sweep( $appData, $template );
 
-			// The mark of a choice is the mark of the frame that the choice wrote, and of that frame alone: every write of a frame takes it away, and the write of a choice sets it - with the
-			// stamp of the frame it replaced, which is the last state it kept
-			if( self::side( $template ) !== null ) {
-
-				self::unchoose( $appData, $template );
-
-				if( $chose === true && ( $now = self::state( $appData, $template ) ) !== null )
-					\Nino\Filesystem::putFileContent( $appData, self::FRAME_MARK. '/'. $template. '.php', [ 'stamp' => self::stamp( $now ), 'before' => self::stamp( $state ) ] );
-			}
-
 			return null;
-		}
-
-		/**
-		 *	The mark of the last choice of a block for a frame: the stamp of the frame the choice wrote and the stamp of the frame it replaced - the last state it kept. A mark that an earlier
-		 *	version wrote has the first only
-		 *
-		 *	@return 	array|null								[ 'stamp', 'before' ] - 'before' null for such a mark; null for a frame that was written since
-		 */
-		public static function choice( array &$appData, string $template ): ?array {
-
-			$kept = \Nino\Filesystem::getFileContent( $appData, self::FRAME_MARK. '/'. $template. '.php', [] );
-
-			if( is_array( $kept ) === false || is_string( $kept['stamp'] ?? null ) === false || $kept['stamp'] === '' )
-				return null;
-
-			return [ 'stamp' => $kept['stamp'], 'before' => is_string( $kept['before'] ?? null ) === true ? $kept['before'] : null ];
-		}
-
-		/**
-		 *	Take the mark of a choice away: the frame is no longer the one that a choice wrote
-		 */
-		public static function unchoose( array &$appData, string $template ): void {
-
-			$path = self::FRAME_MARK. '/'. $template. '.php';
-			$file = \Nino\Filesystem::path( $appData, $path );
-
-			if( $file !== '' && ( is_file( $file ) === true || is_link( $file ) === true ) )
-				@unlink( $file );
-
-			unset( $appData['./nino/filesystem/cache'][$path] );
-		}
-
-		/**
-		 *	Whether the frame and its last state are what a way back was asked for: the frame is the stamp it names, the last state is the stamp it names, and the mark of the choice is the one it
-		 *	names - read now, by the one who holds the lock
-		 *
-		 *	@param		array			$expect				[ 'state' => stamp, 'previous' => stamp, 'choice' => [ stamp, before ]|null ]
-		 */
-		private static function expected( array &$appData, string $template, array $expect ): bool {
-
-			$state = self::state( $appData, $template );
-			$previous = self::previous( $appData, $template );
-
-			return $state !== null && $previous !== null && hash_equals( (string) ( $expect['state'] ?? '' ), self::stamp( $state ) ) === true && hash_equals( (string) ( $expect['previous'] ?? '' ), self::stamp( $previous ) ) === true
-				&& self::choice( $appData, $template ) === ( $expect['choice'] ?? null );
 		}
 
 		/**
@@ -1421,7 +1122,7 @@ namespace Nino\Modules\Builder {
 		}
 
 		/**
-		 *	Whether a page is still there as the Builder opens it: the file of its template, and for a page a route that draws it - a frame has none
+		 *	Whether a page is still there as the Builder opens it: the file of its template, and a route that draws it
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		string		$template
@@ -1432,9 +1133,6 @@ namespace Nino\Modules\Builder {
 
 			if( \Nino\Filesystem::fileExists( $appData, '/templates/'. $template. '.tpl' ) === false )
 				return false;
-
-			if( ( self::named( $template )['frame'] ?? true ) === true )
-				return true;
 
 			foreach( \Nino\Pages::all( $appData ) as $page )
 				if( $page['template'] === $template )

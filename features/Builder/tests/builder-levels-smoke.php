@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 /**
  *	Nino features
- *	builder-levels-smoke.php	Contract test for the levels of the Builder - none, content, build, design, develop - against every action of the panel and against a save of each level that builds:
+ *	builder-levels-smoke.php	Contract test for the levels of the Builder - none, content, build, design - against every action of the panel and against a save of each level that builds:
  *
  *														A. the table: every action of \Nino\Modules\Builder\Admin::actions() - the list is read from the code - is asked by an account of each level; the answer is a 403 of the level
  *														   or it is none, as the one rule of the least level of the action says. The rule has a row for every action and for no other, and what is refused or asked wrongly writes
@@ -121,31 +121,24 @@ $accounts = [
 	'content'	=> [ '/_admin/builder/manage', '/_admin/builder/content/*', $ROUTES ],
 	'build'		=> [ '/_admin/builder/manage', '/_admin/builder/build/*', $ROUTES ],
 	'design'	=> [ '/_admin/builder/manage', '/_admin/builder/design/*', $ROUTES ],
-	'develop'	=> [ '/_admin/builder/manage', '/_admin/builder/design/*', \Nino\Modules\Builder::DEVELOP, $ROUTES ],
 ];
-$levelOf = [ 'none' => 0, 'content' => \Nino\Modules\Builder::LEVEL_CONTENT, 'build' => \Nino\Modules\Builder::LEVEL_BUILD, 'design' => \Nino\Modules\Builder::LEVEL_DESIGN, 'develop' => \Nino\Modules\Builder::LEVEL_DEVELOP ];
+$levelOf = [ 'none' => 0, 'content' => \Nino\Modules\Builder::LEVEL_CONTENT, 'build' => \Nino\Modules\Builder::LEVEL_BUILD, 'design' => \Nino\Modules\Builder::LEVEL_DESIGN ];
 
 // ---------------------------------------------------------------------------------------------------------------------------------
 echo "\nA. The table\n";
 
 // The least level of each action of the panel, by the rule: the words and the pictures of what stands on a page - the content; the blocks and the pages themselves - the build; the
-// components, the sources, the head and the foot and every picture of a block - the design; the notation of a frame - the development. A frame is written with the design and with nothing
-// below it, whichever action it is asked through; to keep a block, the door is all the panel asks - the listener of the hook says the rest
+// components, the sources, the choice of the header and the footer and every picture of a block - the design; to keep a block, the door is all the panel asks - the listener of the hook says the rest
 $content = \Nino\Modules\Builder::LEVEL_CONTENT;
 $build = \Nino\Modules\Builder::LEVEL_BUILD;
 $design = \Nino\Modules\Builder::LEVEL_DESIGN;
-$develop = \Nino\Modules\Builder::LEVEL_DEVELOP;
 $least = [
 	'builder/list' => $content, 'builder/open' => $content, 'builder/preview' => $content, 'builder/save' => $content, 'builder/restore' => $content,
 	'builder/blocks' => $build, 'builder/block' => $build, 'builder/tile' => $build, 'builder/variant' => $build, 'builder/blockuses' => $build,
 	'builder/keys' => $design,
-	'builder/upload' => $content, 'builder/unstage' => $content, 'builder/frametexts' => $content, 'builder/frametextssave' => $content,
-	'builder/framechoices' => $design, 'builder/frametile' => $design, 'builder/pageframes' => $design, 'builder/pageframetile' => $design, 'builder/scaffold' => $design, 'builder/anchorlinks' => $design,
-	'builder/framechoose' => $design, 'builder/framerestore' => $design,
+	'builder/upload' => $content, 'builder/unstage' => $content,
+	'builder/pageframes' => $design, 'builder/pageframetile' => $design, 'builder/scaffold' => $design, 'builder/anchorlinks' => $design,
 	'builder/create' => $build, 'builder/copyof' => $build, 'builder/duplicate' => $build, 'builder/uses' => $build, 'builder/remove' => $build,
-	'builder/frame-list' => $design, 'builder/frame-create' => $design, 'builder/frame-rename' => $design, 'builder/frame-remove' => $design, 'builder/frame-open' => $design, 'builder/frame-preview' => $design,
-	'builder/frame-save' => $design, 'builder/frame-restore' => $design, 'builder/frame-blocks' => $design, 'builder/frame-block' => $design, 'builder/frame-tile' => $design, 'builder/frame-keys' => $design,
-	'builder/frame-variant' => $design, 'builder/frame-offer' => $design, 'builder/frame-notation' => $develop, 'builder/frame-upload' => $design, 'builder/frame-unstage' => $design,
 	'builder/keep' => $content,
 	'builder/picture' => $design, 'builder/picture-show' => $design, 'builder/picture-drop' => $design,
 ];
@@ -155,13 +148,11 @@ check( 'the rule of the least level has a row for every action of the panel and 
 	array_diff( $actions, array_keys( $least ) ) === [] && array_diff( array_keys( $least ), $actions ) === [] );
 
 // What each action is asked with: a request that is wrong where it is allowed - an unknown page, a tree that is none - so that it answers with its own refusal and writes nothing, and the
-// right one for each name it needs - a page for the actions of a page, a frame for those of a frame
+// right one for each name it needs - a page for the actions of a page
 $asked = [];
 
 foreach( $actions as $action )
 	$asked[$action] = match( true ) {
-		str_starts_with( $action, 'builder/frame-' ) && in_array( $action, [ 'builder/frame-list', 'builder/frame-create' ], true ) === false => [ 'template' => 'frame-header', 'tree' => 'none', 'texts' => [], 'base' => 'x', 'key' => 'nothing', 'name' => 'x', 'at' => '9', 'look' => [] ],
-		in_array( $action, [ 'builder/frametexts', 'builder/frametextssave', 'builder/framechoices', 'builder/frametile', 'builder/framechoose', 'builder/framerestore' ], true ) => [ 'template' => 'frame-header', 'texts' => [], 'base' => 'x', 'key' => 'nothing' ],
 		in_array( $action, [ 'builder/uses', 'builder/remove', 'builder/duplicate', 'builder/copyof' ], true ) => [ 'template' => 'page-nothing', 'key' => 'nothing' ],
 		default => [ 'template' => 'page-home', 'tree' => 'none', 'texts' => [], 'base' => 'x', 'key' => 'nothing', 'name' => 'x', 'at' => '9', 'look' => [], 'uri' => '/nothing', 'side' => 'header', 'word' => 'nothing' ],
 	};
@@ -192,7 +183,7 @@ foreach( $rows as $action => $row )
 	foreach( array_filter( $row ) as $why )
 		$wrong[] = $action. ': '. $why;
 
-check( 'each action is a 403 of the level for the account that is below its least level and is none for the account that is not - for the accounts of none, the content, the build, the design and the development: '. count( $actions ) * count( $accounts ). ' answers'. ( $wrong === [] ? '' : ' - '. implode( '; ', $wrong ) ),
+check( 'each action is a 403 of the level for the account that is below its least level and is none for the account that is not - for the accounts of none, the content, the build and the design: '. count( $actions ) * count( $accounts ). ' answers'. ( $wrong === [] ? '' : ' - '. implode( '; ', $wrong ) ),
 	$wrong === [] );
 
 $changed = array_keys( array_diff_assoc( levelsSnapshot( $site ), $before ) + array_diff_assoc( $before, levelsSnapshot( $site ) ) );
@@ -246,11 +237,11 @@ foreach( [ 'content', 'build', 'design' ] as $who ) {
 	ninoUser( $site, $who. '@example.com', $accounts[$who] );
 	[ , $seen ] = levelsCall( $site, 'builder/open', [ 'template' => 'page-built' ] );
 	[ , $listed ] = levelsCall( $site, 'builder/list' );
-	$told[$who] = [ $seen['level'] ?? 0, isset( $seen['variants'] ), isset( $seen['findings'] ), isset( $seen['links'] ), $listed['create'] ?? null, $listed['frames'] ?? null ];
+	$told[$who] = [ $seen['level'] ?? 0, isset( $seen['variants'] ), isset( $seen['findings'] ), isset( $seen['links'] ), $listed['create'] ?? null, array_key_exists( 'frames', $listed ) ];
 }
 
-check( 'a page is opened for each level as that level is: the content is told no variants and cannot make a page, the build is told the variants of its blocks and may make a page but is told no findings and no frames, the content and the build are told the pages for a link, and the design is told them all',
-	$openStatus === 200 && $told['content'] === [ 1, false, false, true, false, [] ] && $told['build'] === [ 2, true, false, true, true, [] ] && $told['design'][0] === 3 && $told['design'][1] === true && $told['design'][2] === true && $told['design'][3] === true && $told['design'][4] === true && $told['design'][5] !== [] );
+check( 'a page is opened for each level as that level is: the content is told no variants and cannot make a page, the build is told the variants of its blocks and may make a page but is told no findings, no list of header and footer is in the answer of the list for any level, the content and the build are told the pages for a link, and the design is told them all',
+	$openStatus === 200 && $told['content'] === [ 1, false, false, true, false, false ] && $told['build'] === [ 2, true, false, true, true, false ] && $told['design'][0] === 3 && $told['design'][1] === true && $told['design'][2] === true && $told['design'][3] === true && $told['design'][4] === true && $told['design'][5] === false );
 
 ninoUser( $site, 'builds@example.com', $accounts['build'] );
 $save = static function( array $with, array $inserted = [], array $more = [] ) use ( &$site, &$open ): array {

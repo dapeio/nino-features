@@ -9,9 +9,8 @@ declare(strict_types=1);
  *													   written to a page of the site or to an address, each held to the one rule for a target - and no other attribute of the call, no source, no window
  *													B. a page that is not there is no target a person writes, in every step; what stands and what a block brings may name one
  *													C. the last state: the content puts back a link text a designer changed
- *													D. the links of a frame stay the design's, also where the key of a link is the words of the button
- *													E. what stands and what a copy of a block holds may name a page that is not there or hold a fill; a text that a link also reads as a caption is the caption's
- *													F. what a block brings may name a page that is not there
+ *													D. what stands and what a copy of a block holds may name a page that is not there or hold a fill; a text that a link also reads as a caption is the caption's
+ *													E. what a block brings may name a page that is not there
  *
  *													One sandbox with the kernel's Basis; the page has a button that reads its target as a text of the page and one that holds it as an address.
  *
@@ -372,25 +371,6 @@ check( 'a claim frees the targets of its own template only: the old root of the 
 check( 'a claim frees the targets of its own template only: a block put in as it is frees the target of its own button, and the same target typed in another button beside it is 403 builder_refused_link',
 	$twice === [ 403, 'builder_refused_link' ] && (string) file_get_contents( $file ) === $page );
 
-// the same in a frame: the root of the frame given another block under its old id is how a block comes in there, and the button that stood in it keeps no right to a target a person types
-@mkdir( $sandbox. '/private/blocks/kopf/text', 0755, true );
-file_put_contents( $sandbox. '/private/blocks/kopf/block.tpl', "[header-wrap id=\"kopf\"]\n\t[section-row]\n\t\t[section-col]\n\t\t\t[button ~go href=\"page:/gone\"]\n\t\t[/section-col]\n\t[/section-row]\n[/header-wrap]\n" );
-file_put_contents( $sandbox. '/private/blocks/kopf/block.json', json_encode( [ 'name' => [ 'en_US' => 'Head', 'de_DE' => 'Kopf' ], 'description' => [ 'en_US' => 'Head', 'de_DE' => 'Kopf' ], 'category' => 'header', 'rank' => 901 ] ). "\n" );
-file_put_contents( $sandbox. '/private/blocks/kopf/text/de_DE.json', "{\"go\":\"Los\"}\n" );
-file_put_contents( $sandbox. '/private/blocks/kopf/text/en_US.json', "{\"go\":\"Go\"}\n" );
-\Nino\Blocks::forget( $site );
-unset( $site['./nino/blocks/state'] );
-$put();
-\Nino\Filesystem::putFileContent( $site, '/templates/frame-header.tpl', "[header-wrap id=\"hd\"]\n\t[button ~hb href=\"page:/home\"]\n[/header-wrap]\n" );
-\Nino\Text::put( $site, [ '/template/frame-header/hd/hb' => [ 'de_DE' => 'Los' ] ] );
-ninoUser( $site, 'design-frame@example.com', $accounts['design'] );
-$headFile = $sandbox. '/private/templates/frame-header.tpl';
-$headBefore = (string) file_get_contents( $headFile );
-[ , $opened ] = linksCall( $site, 'builder/frame-open', [ 'template' => 'frame-header' ] );
-[ $headStatus, $headBody ] = linksCall( $site, 'builder/frame-save', [ 'template' => 'frame-header', 'tree' => linksSet( $mark( $opened['tree'] ?? [], 'header-wrap', 'block', 'kopf' ), '~hb', 'href', 'page:/gone' ), 'texts' => [], 'inserted' => [ 'hd' => 'kopf' ], 'base' => $opened['stamp'] ?? '' ] );
-
-check( 'a frame whose old root is marked as a block of the project and whose old button is given a target of that block: 403 builder_refused_link, and the frame is as it was',
-	$opened !== [] && [ $headStatus, $headBody['code'] ?? '' ] === [ 403, 'builder_refused_link' ] && (string) file_get_contents( $headFile ) === $headBefore );
 $put();
 
 // what a person typed is held to the call and the attribute of what stands: the page holds the target in a button, and it is typed into the href of a title
@@ -444,37 +424,7 @@ check( 'the last state of an earlier version brings back the address of a page t
 	$lastBack === $lastWant );
 
 // ---------------------------------------------------------------------------------------------------------------------------------
-echo "\nD. The links of a frame\n";
-
-$put();
-\Nino\Filesystem::putFileContent( $site, '/templates/frame-header.tpl', "[header-wrap id=\"header\"]\n\t[button ~go href=\"~link\"]\n[/header-wrap]\n" );
-\Nino\Text::put( $site, [ '/template/frame-header/header/go' => [ 'de_DE' => 'Los' ], '/template/frame-header/header/link' => [ 'de_DE' => 'page:/home' ] ] );
-ninoUser( $site, 'frames@example.com', $accounts['content'] );
-$frame = \Nino\Modules\Builder\Store::state( $site, 'frame-header' );
-$before = (string) file_get_contents( $sandbox. '/private/templates/frame-header.tpl' );
-[ $frameStatus, $frameBody ] = linksCall( $site, 'builder/frametextssave', [ 'template' => 'frame-header', 'texts' => [ '/template/frame-header/header/link' => [ 'de_DE' => 'page:/contact' ] ], 'base' => $frame === null ? '' : \Nino\Modules\Builder\Store::stamp( $frame ) ] );
-[ $listStatus, $listed ] = linksCall( $site, 'builder/frametexts', [ 'template' => 'frame-header' ] );
-
-check( 'the texts of a frame do not offer the text a link of the frame reads, and the content step does not write it there: 403 builder_refused_source, and the target of the link is as it was',
-	$frame !== null && $frameStatus === 403 && ( $frameBody['code'] ?? '' ) === 'builder_refused_source' && $listStatus === 200 && array_column( (array) ( $listed['texts'] ?? [] ), 'key' ) === [ '/template/frame-header/header/go' ]
-	&& linksText( $site, '/template/frame-header/header/link' ) === 'page:/home' && (string) file_get_contents( $sandbox. '/private/templates/frame-header.tpl' ) === $before );
-
-// a frame whose button reads one key as its words and as its target: the key is the link's, and the content step does not write it, as the design's only
-\Nino\Filesystem::putFileContent( $site, '/templates/frame-header.tpl', "[header-wrap id=\"header\"]\n\t[button ~link href=\"~link\"]\n[/header-wrap]\n" );
-\Nino\Text::put( $site, [ '/template/frame-header/header/link' => [ 'de_DE' => 'page:/home' ] ] );
-$frame = \Nino\Modules\Builder\Store::state( $site, 'frame-header' );
-$both = [];
-
-foreach( [ 'page:/contact', 'https://evil.example/' ] as $word )
-	$both[] = linksCall( $site, 'builder/frametextssave', [ 'template' => 'frame-header', 'texts' => [ '/template/frame-header/header/link' => [ 'de_DE' => $word ] ], 'base' => \Nino\Modules\Builder\Store::stamp( $frame ) ] );
-[ , $listedBoth ] = linksCall( $site, 'builder/frametexts', [ 'template' => 'frame-header' ] );
-
-check( 'a frame key that a link of the frame reads too - the words and the target of one button - is not offered to the content step and not written by it: 403 builder_refused_source for a page and for an address, and the key is as it was',
-	$frame !== null && array_column( $both, 0 ) === [ 403, 403 ] && ( $both[0][1]['code'] ?? '' ) === 'builder_refused_source' && ( $both[1][1]['code'] ?? '' ) === 'builder_refused_source'
-	&& ( $listedBoth['texts'] ?? null ) === [] && linksText( $site, '/template/frame-header/header/link' ) === 'page:/home' );
-
-// ---------------------------------------------------------------------------------------------------------------------------------
-echo "\nE. What stands is copied and kept; a text that a link also reads\n";
+echo "\nD. What stands is copied and kept; a text that a link also reads\n";
 
 $registry = \Nino\Components::components( $site );
 $two = static fn( string $button ): string => "[template /templates/html-header]\n[section-wrap id=\"two\"]\n\t[section-row]\n\t\t[section-col]\n\t\t\t". $button. "\n\t\t[/section-col]\n\t[/section-row]\n[/section-wrap]\n[template /templates/html-footer]\n";
@@ -538,7 +488,7 @@ check( 'a text that a link also reads as the caption of a picture is not a link 
 	$read === [ 403, 'builder_key' ] && linksText( $site, '/template/page-home/top/cap' ) === 'Unterschrift' && $alt === [ 200, '' ] && linksText( $site, '/template/page-home/top/alt' ) === 'Ein neuer Alt' );
 
 // ---------------------------------------------------------------------------------------------------------------------------------
-echo "\nF. What a block brings\n";
+echo "\nE. What a block brings\n";
 
 check( 'what a block brings is kept where its call holds the address: the build and the design put in a block whose button goes to a page the site has not - 200 -, and the design with the address changed to such a page is 403 builder_refused_link',
 	$putIn( 'build', null ) === [ 200, '' ] && $putIn( 'design', null ) === [ 200, '' ] && $putIn( 'design', 'page:/nothing' ) === [ 403, 'builder_refused_link' ] );

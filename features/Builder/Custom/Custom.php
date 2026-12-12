@@ -290,7 +290,7 @@ namespace Nino\Modules\Builder {
 
 		/**
 		 *	Whether a node is the root of a block of one side of a page: a component the registry reads as a block, which the schema lists with that side. The one rule that says whether
-		 *	a node can become a block of the library - parts() applies it to the node it is asked for, and the list of the frames to the first node of each frame
+		 *	a node can become a block of the library - parts() applies it to the node it is asked for
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		mixed			$root					The node
@@ -317,24 +317,6 @@ namespace Nino\Modules\Builder {
 					return (int) $index;
 
 			return null;
-		}
-
-		/**
-		 *	Whether the top level of a frame holds a block anywhere - the rule the editor of the sheets opens a frame by, which is looser than the rule of keeping a frame as a block: the first
-		 *	component need not be the block, nor of the side of the frame. The script of the editor reads the same rule from the tree it is given (openSheet())
-		 *
-		 *	@param		array			$nodes				The tree of the frame
-		 *	@param		array			$registry			The components, \Nino\Components::components()
-		 *
-		 *	@return 	bool
-		 */
-		public static function holdsBlock( array $nodes, array $registry ): bool {
-
-			foreach( $nodes as $node )
-				if( is_array( $node ) === true && isset( $node['n'] ) === true && Tree::kind( $node, $registry ) === 'block' )
-					return true;
-
-			return false;
 		}
 
 		/**

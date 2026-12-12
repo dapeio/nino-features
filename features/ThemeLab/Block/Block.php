@@ -598,7 +598,7 @@ namespace Nino\Modules\ThemeLab {
 
 			$old = Tree::read( $appData, Sheet::source( $appData, $block['tree'] ) );
 
-			if( Tree::designed( $appData, $old, $canonical[1], $registry, Tree::taken( $old, $registry, [] ), false ) !== null ) {
+			if( Tree::designed( $appData, $old, $canonical[1], $registry, Tree::taken( $old, $registry, [] ) ) !== null ) {
 				self::_fail( $request, 403, 'the block may not be changed like that', 'theme-lab_block_refused', [], 'tree' );
 				return null;
 			}
@@ -1068,7 +1068,7 @@ namespace Nino\Modules\ThemeLab {
 			$data = \Nino\Admin\Admin::postData();
 			$canonical = Tree::canonical( $appData, $data['tree'] ?? null );
 			$shaped = $canonical !== null && ( Sheet::rootAt( $appData, $canonical[1] ) ?? Sheet::rootAt( $appData, $canonical[1], 'header' ) ?? Sheet::rootAt( $appData, $canonical[1], 'footer' ) ) !== null;
-			$offered = $shaped === false ? null : \Nino\Modules\Builder\Admin::offered( $appData, $canonical[1], \Nino\Admin\Admin::postString( $data, 'at' ), \Nino\Modules\Builder::LEVEL_DESIGN );
+			$offered = $shaped === false ? null : \Nino\Modules\Builder\Admin::offered( $appData, $canonical[1], \Nino\Admin\Admin::postString( $data, 'at' ) );
 
 			if( $offered === null ) {
 				self::_fail( $request, 400, 'there is no place for a component there', 'theme-lab_block_place', [], 'at' );

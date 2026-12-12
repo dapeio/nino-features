@@ -37,11 +37,9 @@
 	const LAYOUT		= { mobile : 390, tablet : 768, desktop : null };
 	const DESKTOP		= 1280;
 
-	// The step that builds - the blocks of a page and the pages -, the step that designs - the components of a block, a page or a frame and their settings - and the step that writes the
-	// markup in a call of html
+	// The step that builds - the blocks of a page and the pages -, and the step that designs - the components of a block or a page and their settings
 	const BUILD			= 2;
 	const DESIGN		= 3;
-	const DEVELOP		= 4;
 
 	// Below this width of the preview a person who has chosen no width is shown the page as a phone shows it
 	const NARROW		= 520;
@@ -79,7 +77,6 @@
 	const S = {
 		list			: null,
 		relinked		: 0,
-		frameNames	: null,
 		sheet			: 'page',
 		adapter		: null,
 		ready			: false,
@@ -87,8 +84,8 @@
 		dropped		: null,
 		extra		: {},
 		keep			: false,
+		form			: false,
 		template	: '',
-		frame			: false,
 		top				: [],
 		texts			: {},
 		saved			: '',
@@ -308,12 +305,9 @@
 	// Whether a block holds free markup or a call that has no schema: such a block stays where it is, as it is - it is locked like a piece of the top level
 	const lockedInside = function( node ) {
 
-		// The text a call of html holds is its content for the account that may develop, no free markup
-		const own = isMarkup( node ) === true && S.level >= DEVELOP;
-
 		return ( node.c ?? [] ).some( function( inner ) {
 
-			if( inner.f !== undefined || ( inner.t !== undefined && BLANKS.test( inner.t ) === false && own === false ) )
+			if( inner.f !== undefined || ( inner.t !== undefined && BLANKS.test( inner.t ) === false ) )
 				return true;
 
 			return inner.n !== undefined && ( S.known[inner.n] === undefined || lockedInside( inner ) === true );
@@ -580,7 +574,7 @@
 
 		const to = S.top[at] === undefined || free( S.top[at] ) === false ? -1 : neighbour( at, direction );
 
-		if( to === -1 || S.frame === true )
+		if( to === -1 )
 			return false;
 
 		change( function() {
@@ -607,7 +601,7 @@
 
 		const block = S.top[at];
 
-		if( free( block ) === false || S.frame === true )
+		if( free( block ) === false )
 			return false;
 
 		const root = idOf( block );
@@ -674,7 +668,7 @@
 		if( builds() === false )
 			return;
 
-		if( free( S.top[at] ) === false || S.frame === true || joins( at ) === true )
+		if( free( S.top[at] ) === false || joins( at ) === true )
 			return false;
 
 		S.refocus = { at : at, action : 'remove', from : from ?? 'frame' };
@@ -702,7 +696,7 @@
 
 		const list = [];
 
-		if( S.frame === true || builds() === false )
+		if( builds() === false )
 			return list;
 
 		const rows = items();
@@ -779,41 +773,6 @@
 		} );
 	};
 
-	// The frame is the block that stands in it, and a block of its own kind takes its place: the root is the block as the dialog gave it, under an id no other block of the frame has
-	const replaceFrame = function( block, name ) {
-
-		if( S.frame !== true || rootAt() === -1 )
-			return false;
-
-		Object.assign( S.known, block.known );
-		Object.assign( S.schemas, block.schemas ?? {} );
-
-		const at = rootAt();
-		// The frame keeps the id it has where the block has the same: the words of the old one are the ones the new one is given and takes over
-		const now = idOf( S.top[at] ) === block.id ? block.id : freeId( block.id, idsOf( S.top.filter( function( node, index ) { return index !== at } ), new Set() ), true );
-
-		if( now === '' )
-			return false;
-
-		const map = {};
-		const copy = copied( block.tree[0], block.id, now, map );
-
-		if( idsOf( [ copy ], new Set() ).size !== Object.keys( map ).length )
-			return false;
-
-		change( function() {
-
-			S.top[at] = copy;
-			carry( block, now );
-			S.inserted[now] = claimOf( block );
-
-			if( name !== undefined )
-				S.named[now] = name;
-		} );
-
-		return true;
-	};
-
 	/**
 	 *	Put a block in the page: its tree with free ids (its own id or the first number behind it; what is inside begins with it) and its texts under the keys
 	 *	of the new ids, each language with its own
@@ -824,9 +783,6 @@
 	 *	@param		{string|Object}	[name]		What the dialog calls the block
 	 */
 	const insert = function( place, block, from, name ) {
-
-		if( S.frame === true )
-			return false;
 
 		Object.assign( S.known, block.known );
 		Object.assign( S.schemas, block.schemas ?? {} );
@@ -1046,7 +1002,7 @@
 	// not build (a frame: not design), or where the place is no block - the one rule for every place the block is shown, in a frame as on a page
 	const variantOfBlock = function( at ) {
 
-		if( S.level < ( S.frame === true ? DESIGN : BUILD ) || S.top[at] === undefined || kindOf( S.top[at] ) !== 'block' )
+		if( S.level < BUILD || S.top[at] === undefined || kindOf( S.top[at] ) !== 'block' )
 			return undefined;
 
 		return S.variants.find( function( entry ) { return entry.at === at } );
@@ -1257,7 +1213,7 @@
 			return found !== null && Object.keys( node.a ?? {} ).length === 0 && ( node.c ?? null ) === null && found[1] !== 'default' && ( found[1] ?? '' ).length <= 40;
 		};
 		const text = function( node ) { return node.t !== undefined && node.n === undefined && node.f === undefined };
-		const piece = function( node ) { return kindOf( node ) !== 'block' || ( isMarkup( node ) === true && S.level < DEVELOP ) };
+		const piece = function( node ) { return kindOf( node ) !== 'block' || isMarkup( node ) === true };
 		const before = next( -1 );
 		const after = next( 1 );
 
@@ -1273,7 +1229,7 @@
 	// Whether an action can be done to the block at an index now
 	const possible = function( at, action ) {
 
-		if( S.frame === true || free( S.top[at] ) === false )
+		if( free( S.top[at] ) === false )
 			return false;
 
 		if( action === 'remove' )
@@ -1466,27 +1422,27 @@
 	// The icons of the four things done to a block, and of the place to put one in
 	const ACTION_ICONS = { insert : 'plus', up : 'arrow-up', down : 'arrow-down', copy : 'copy', remove : 'trash-2' };
 
-	// What a row of the outline is: its key, the word it shows - the id of a block, the name of a frame -, the full name for a hint, the icon and its type
-	// What a choice of a frame is called: "Standard", "None", or the word of the frame
-	const frameWord = function( choice, side ) {
-		return choice === 'default' ? word('frames/default') : ( choice === 'none' ? word('frames/none') : ( frameCalled( side, choice ) || choice ) );
+	// What a choice of a form is called: "Standard" - with the form the theme makes of it, where the answer of pageframes names it -, "None", or the label of the form the theme gives
+	// and, for a word the theme does not give, the word itself
+	const frameWord = function( choice, info ) {
+
+		if( choice === 'default' )
+			return info !== undefined && typeof info.standard === 'string' ? word( 'frames/look-standard', info.standard ) : word('frames/default');
+
+		if( choice === 'none' )
+			return word('frames/none');
+
+		return info !== undefined && typeof ( info.labels ?? {} )[choice] === 'string' ? info.labels[choice] : choice;
 	};
 
-	// The name a frame of the site is called by, in the working language: '' where it has none - the standard frames, and a frame the site made without one
-	const frameCalled = function( side, choice ) {
-
-		const kept = ( S.frameNames ?? {} )[side] ?? {};
-
-		return typeof kept[choice] === 'string' ? kept[choice] : '';
-	};
-
+	// What a row of the outline is: its key, the word it shows - the id of a block, the name of a form -, the full name for a hint, the icon and its type
 	const rowOf = function( item ) {
 
 		const node = item.node;
 		const key = keyAt( item.at );
 
 		if( item.kind === 'frame' && ( key === '@header' || key === '@footer' ) )
-			return { key : key, label : word( key === '@footer' ? 'word/frame-footer' : 'word/frame-header' ), detail : frameWord( choiceOfCall( node ), key === '@footer' ? 'footer' : 'header' ) + ( frameCalled( key === '@footer' ? 'footer' : 'header', choiceOfCall( node ) ) === '' ? '' : ' \u00b7 '+ choiceOfCall( node ) ), name : '', icon : key === '@footer' ? 'panel-bottom' : 'panel-top', locked : false };
+			return { key : key, label : word( key === '@footer' ? 'word/frame-footer' : 'word/frame-header' ), detail : frameWord( choiceOfCall( node ) ), name : '', icon : key === '@footer' ? 'panel-bottom' : 'panel-top', locked : false };
 
 		// A template that is put in the middle of the page has its name and an id of its own
 		if( item.kind === 'frame' )
@@ -1521,17 +1477,13 @@
 			if( spot !== undefined )
 				actions.push( { key : 'insert', icon : ACTION_ICONS.insert, name : word( 'label/insert-after', spot.name ) } );
 
-			if( item.kind === 'block' && S.frame === false && builds() === true && free( item.node ) === true )
+			if( item.kind === 'block' && builds() === true && free( item.node ) === true )
 				[ 'up', 'down', 'copy', 'remove' ].forEach( function( action ) {
 					actions.push( { key : action, icon : ACTION_ICONS[action], name : word( 'label/'+ action )+ ': '+ title, disabled : possible( item.at, action ) === false, danger : action === 'remove' } );
 				} );
 
-			// The words of a frame are the content of the page, for every step: a button at the row opens them, the structure of the frame stays out of it
-			if( item.kind === 'frame' && ( row.key === '@header' || row.key === '@footer' ) )
-				actions.push( { key : 'texts', icon : 'pencil', name : word( 'frame/texts-of', row.label ) } );
-
-			// The frames are written in the tab Header/footer of this pane: the one who designs is taken to the frame the page has from the row
-			if( item.kind === 'frame' && S.level >= DESIGN && ( row.key === '@header' || row.key === '@footer' ) )
+			// The forms are made in the lab: the one who designs is taken to the form the page has from the row - where the lab is there for this account
+			if( item.kind === 'frame' && S.level >= DESIGN && labThere() === true && ( row.key === '@header' || row.key === '@footer' ) )
 				actions.push( { key : 'frame-edit', icon : 'external-link', name : word( row.key === '@footer' ? 'frame/edit-footer' : 'frame/edit-header' ) } );
 
 			const held = item.kind === 'block' ? variantOfBlock( item.at ) : undefined;
@@ -1545,7 +1497,7 @@
 	// The frames of the page that it has not: the call of the head and the call of the foot, by the template each names. Only a page, and only for the one who designs
 	const missingFrames = function() {
 
-		if( S.sheet !== 'page' || S.frame === true || S.level < DESIGN || Array.isArray( S.top ) === false )
+		if( S.sheet !== 'page' || S.level < DESIGN || Array.isArray( S.top ) === false )
 			return [];
 
 		return [ 'header', 'footer' ].filter( function( side ) {
@@ -1556,7 +1508,7 @@
 	// The call of the head or of the foot is put back where it belongs: the head behind the note of the page, the foot at its end
 	const restoreFrame = function( which ) {
 
-		if( S.level < DESIGN || S.frame === true || missingFrames().indexOf( which ) === -1 )
+		if( S.level < DESIGN || missingFrames().indexOf( which ) === -1 )
 			return;
 
 		const call = { n : 'template', s : FRAME_CALLS[which === 'header' ? 0 : 1], a : {}, c : null };
@@ -1631,7 +1583,7 @@
 	 */
 	const setFrames = function( choices ) {
 
-		if( S.level < DESIGN || S.frame === true || S.sheet !== 'page' )
+		if( S.level < DESIGN || S.sheet !== 'page' )
 			return false;
 
 		const wanted = {};
@@ -1759,7 +1711,7 @@
 				return group;
 			}
 
-			group.items = info.options.map( function( choice ) { return { value : choice, label : frameWord( choice, side ), hint : frameCalled( side, choice ) === '' ? '' : choice } } );
+			group.items = info.options.map( function( choice ) { return { value : choice, label : frameWord( choice, info ), hint : '' } } );
 			group.value = markedFrame( info.options, have[side] );
 
 			if( info.missing === true )
@@ -1960,7 +1912,7 @@
 	 */
 	const openPageFrames = function( opener ) {
 
-		if( S.sheet !== 'page' || S.frame === true || S.level < DESIGN || S.stale === true || S.editing !== null )
+		if( S.sheet !== 'page' || S.level < DESIGN || S.stale === true || S.editing !== null )
 			return;
 
 		api( 'pageframes', {}, function( status, response ) {
@@ -1969,8 +1921,6 @@
 				Nino.adminUi.say( Nino.adminUi.api.errorText( status, response, '/_admin/builder/error/frame' ), { kind : 'error' } );
 				return;
 			}
-
-			S.frameNames = response.names ?? S.frameNames ?? {};
 
 			let opened = null;
 			let reload = false;
@@ -2103,6 +2053,46 @@
 		return points().find( function( spot ) { return spot.b === 0 } );
 	};
 
+	// Whether a place for the forms is there - the one who has it answers the hook of the server for the account that may go in -: the list says so
+	const labThere = function() {
+		return S.form === true;
+	};
+
+	/**
+	 *	The form a page has for its header or its footer, open where it is made: the answer of pageframes says the panel and the address inside it, which the place for the forms of the
+	 *	site gives for the form the call names. Where the account has no such place there is nothing to open and nothing happens
+	 *
+	 *	@param		{string}		side					'header' or 'footer'
+	 *	@param		{Element}		opener
+	 */
+	const openInLab = function( side, opener ) {
+
+		if( labThere() === false || S.sheet !== 'page' || S.level < DESIGN )
+			return;
+
+		const call = S.top.find( function( node ) { return sideOfCall( node ) === side } );
+		const choice = call === undefined ? 'default' : choiceOfCall( call );
+
+		if( choice === 'none' ) {
+			told( word( 'frame/lab-none', word( 'frame/'+ side ) ) );
+			return;
+		}
+
+		api( 'pageframes', {}, function( status, response ) {
+
+			const open = status === 200 ? ( ( response.sides ?? {} )[side] ?? {} ).open : undefined;
+
+			if( open === undefined || open === null || typeof open.panel !== 'string' || Array.isArray( open.parts ) === false ) {
+				told( word( 'frame/lab-gone', word( 'frame/'+ side ) ) );
+				return;
+			}
+
+			const address = Nino.admin.router.href( open.panel, open.parts );
+
+			Nino.admin.dirty.guard( [ 'builder' ], function() { window.location.hash = address } );
+		} );
+	};
+
 	// A press on a button of a row: the block it is on is chosen, and what the button says is done to it
 	const rowAction = function( key, id, opener ) {
 
@@ -2116,20 +2106,8 @@
 		if( at === -1 )
 			return;
 
-		if( key === 'texts' ) {
-			openFrameTexts( id, opener );
-			return;
-		}
-
 		if( key === 'frame-edit' ) {
-
-			// The frame the page has: the one its call chooses, and the standard one where it calls none of its own
-			const side = id === '@footer' ? 'footer' : 'header';
-			const call = S.top.find( function( node ) { return sideOfCall( node ) === side } );
-			const choice = call === undefined ? 'default' : choiceOfCall( call );
-
-			Nino.admin.dirty.guard( [ 'builder' ], function() { Nino.admin.router.go( 'builder-frames', [ choice === 'default' || choice === 'none' ? side : side+ '-'+ choice ] ) } );
-
+			openInLab( id === '@footer' ? 'footer' : 'header', opener );
 			return;
 		}
 
@@ -2726,9 +2704,6 @@
 	// the site and the id of the root of a block of the library are the ones the rest of the site names the block by; a block with a locked piece is not changed
 	const identWhy = function( node ) {
 
-		if( S.frame === true )
-			return 'frame';
-
 		if( S.sheet === 'block' )
 			return 'block';
 
@@ -2814,7 +2789,7 @@
 		};
 
 		// Only a page has other pages that link to it: the sheet of a block or of a frame has none
-		if( S.sheet !== 'page' || S.frame === true ) {
+		if( S.sheet !== 'page' ) {
 			say( null );
 			return;
 		}
@@ -3369,7 +3344,7 @@
 			bar.appendChild( identOf( node, block ) );
 			sectionTools( node, block ).forEach( function( button ) { bar.appendChild( button ) } );
 
-			if( S.frame === false && builds() === true && free( node ) === true )
+			if( builds() === true && free( node ) === true )
 				ACTIONS.forEach( function( action ) {
 
 					const name = word( 'label/'+ action[0] )+ ': '+ title;
@@ -3383,7 +3358,7 @@
 					button.addEventListener( 'click', function() { selectBlock( block.key, false ); act( block.at, action[0], S.view.split.frame, 'frame' ) } );
 					bar.appendChild( button );
 				} );
-			else if( S.frame === false && free( node ) === false ) {
+			else if( free( node ) === false ) {
 
 				const lock = doc.createElement('span');
 
@@ -4823,94 +4798,6 @@
 			buttons[S.category].focus();
 	};
 
-	/**
-	 *	The words of the header or the footer, in a dialog: the texts the frame holds as its own, in every language of the site, and nothing of how the frame is built. They are
-	 *	for every page, they are saved at once - not with the draft of this page - and the page in the frame is drawn again with them
-	 *
-	 *	@param		{string}		id						'@header' or '@footer', the key of the row
-	 *	@param		{Element}		opener
-	 */
-	const openFrameTexts = function( id, opener ) {
-
-		// The frame the page has: the one its call chooses - the standard one where it calls none of its own - and its texts are the ones the dialog is for
-		const side = id === '@footer' ? 'footer' : 'header';
-		const call = S.top.find( function( node ) { return sideOfCall( node ) === side } );
-		const choice = call === undefined ? 'default' : choiceOfCall( call );
-		const template = choice === 'default' ? 'frame-'+ side : 'frame-'+ side+ '-'+ choice;
-		const name = choice === 'default' ? word( id === '@footer' ? 'word/frame-footer' : 'word/frame-header' ) : frameWord( choice, side );
-
-		if( choice === 'none' ) {
-			S.view.bar.line.idle( word( 'frame/no-texts', word( id === '@footer' ? 'word/frame-footer' : 'word/frame-header' ) ) );
-			return;
-		}
-
-		api( 'frametexts', { template : template }, function( status, response ) {
-
-			if( status !== 200 ) {
-				S.view.bar.line.error( status, response );
-				return;
-			}
-
-			if( response.texts.length === 0 ) {
-				S.view.bar.line.idle( word( 'frame/no-texts', name ) );
-				return;
-			}
-
-			const locales = ( response.locales ?? S.locales ).map( function( entry ) { return entry.locale } );
-			const fields = response.texts.map( function( entry ) {
-				return { key : entry.key, type : 'locales', label : entry.label+ ' · '+ entry.key.slice( entry.key.lastIndexOf('/') + 1 ), locales : locales, work : Nino.admin.workLocale.current, values : Object.assign( {}, entry.values ), required : false, maxLength : 2000 };
-			} );
-
-			Nino.adminUi.formDialog( {
-				title			: word( 'frame/texts-of', name ),
-				message		: word('frame/texts-note'),
-				fields		: fields,
-				submit		: word('frame/texts-save'),
-				cancel		: Nino.adminUi.text('/_admin/common/label/cancel'),
-				opener		: opener,
-				onSubmit	: function( values, ctl ) {
-
-					const changed = {};
-
-					response.texts.forEach( function( entry ) {
-
-						const now = values[entry.key] ?? {};
-						const diff = {};
-
-						locales.forEach( function( locale ) {
-							if( String( now[locale] ?? '' ) !== String( entry.values[locale] ?? '' ) )
-								diff[locale] = String( now[locale] ?? '' );
-						} );
-
-						if( Object.keys( diff ).length > 0 )
-							changed[entry.key] = diff;
-					} );
-
-					if( Object.keys( changed ).length === 0 ) {
-						ctl.close();
-						return;
-					}
-
-					api( 'frametextssave', { template : template, texts : changed, base : response.stamp }, function( code, answer ) {
-
-						if( code !== 200 ) {
-							ctl.fail( null, Nino.adminUi.api.errorText( code, answer, '/_admin/builder/error/save' ) );
-							return;
-						}
-
-						ctl.close();
-						S.stale = true;
-
-						if( S.view !== null && S.view.preview !== undefined && S.view.preview !== null )
-							S.view.preview.schedule();
-
-						told( word( 'frame/texts-saved', name ) );
-					} );
-				},
-			} );
-		} );
-	};
-
 	// The block that was chosen is asked for - its tree, its texts in every language - and put in; what the server says of it is what stands
 	const put = function( entry, place, from, variant ) {
 
@@ -4937,7 +4824,7 @@
 	 */
 	const openInsert = function( place, opener, from ) {
 
-		if( S.frame === true || S.view === null )
+		if( S.view === null )
 			return;
 
 		if( S.catalog !== null ) {
@@ -5197,12 +5084,10 @@
 	// The last state takes the place of this one, and this one becomes the last: the question is asked, as it is wherever an editor does the same
 	const askRestore = function( opener ) {
 
-		const frame = S.frame === true ? nameOfPage( S.template ) : '';
-
 		Nino.adminUi.confirm( 'destructive', {
-			title		: word( frame === '' ? 'confirm/restore-title' : 'confirm/restore-title-frame', frame ),
-			message	: word( frame === '' ? 'confirm/restore-message' : 'confirm/restore-message-frame', frame ),
-			yes			: word( frame === '' ? 'confirm/restore-title' : 'confirm/restore-title-frame', frame ),
+			title		: word('confirm/restore-title'),
+			message	: word('confirm/restore-message'),
+			yes			: word('confirm/restore-title'),
 			no			: Nino.adminUi.text('/_admin/common/label/cancel'),
 			kind		: 'danger',
 			opener	: opener,
@@ -5418,7 +5303,7 @@
 		} );
 
 		// "Appearance of this page": for the one who designs a page - its look, the header and the footer it has - beside its name
-		if( S.sheet === 'page' && S.frame === false && advanced === false && S.level >= DESIGN ) {
+		if( S.sheet === 'page' && advanced === false && S.level >= DESIGN ) {
 
 			const frames = Nino.adminUi.iconButton( 'panels-top-left', word('frames/page'), function( event ) { openPageFrames( event.currentTarget ) }, { small : true, className : 'builder-context-button' } );
 
@@ -5672,7 +5557,7 @@
 
 		const files = tokens.filter( function( token ) { return typeof token === 'string' && token !== '' } );
 
-		if( files.length === 0 || S.sheet !== 'block' || S.frame === true || S.adapter.readOnly === true )
+		if( files.length === 0 || S.sheet !== 'block' || S.adapter.readOnly === true )
 			return;
 
 		apiPictures( 'picture-drop', { files : files }, function() {} );
@@ -5682,7 +5567,7 @@
 	// address of data to the session and the block it was put aside for - the page the server draws has the placeholder of the kernel, and no address of the site is made for the file
 	const paintOwn = function() {
 
-		if( S.sheet !== 'block' || S.frame === true || S.found === null || S.extra === undefined || S.extra === null || S.extra.ownChosen === undefined )
+		if( S.sheet !== 'block' || S.found === null || S.extra === undefined || S.extra === null || S.extra.ownChosen === undefined )
 			return;
 
 		Object.keys( S.extra.ownChosen ).forEach( function( spot ) {
@@ -5830,7 +5715,6 @@
 		S.origin = null;
 		S.named = {};
 		S.selected = '';
-		S.frame = adapter.frame === true;
 		S.staged = [];
 		S.dir = draft.dir ?? '';
 		S.dim = draft.dim ?? 'frame';
@@ -5849,10 +5733,10 @@
 
 		const block = S.top.find( function( node ) { return kindOf( node ) === 'block' } );
 
-		if( block === undefined || ( S.frame === false && idOf( block ) === '' ) )
+		if( block === undefined || idOf( block ) === '' )
 			return false;
 
-		S.adv = { slug : adapter.slug ?? '', block : S.frame === true ? '-' : idOf( block ) };
+		S.adv = { slug : adapter.slug ?? '', block : idOf( block ) };
 		S.mode = 'advanced';
 		S.tree = null;
 		S.mark = null;
@@ -5901,7 +5785,6 @@
 			drawn.innerHTML = '';
 
 		S.sheet = 'page';
-		S.frame = false;
 		S.extra = {};
 		S.adapter = pageAdapter;
 		S.ready = false;
@@ -5960,7 +5843,6 @@
 				return;
 			}
 
-			S.frame = response.frame === true;
 			S.staged = [];
 			S.dir = response.dir;
 			S.dim = response.dim;
@@ -6081,7 +5963,7 @@
 			return -1;
 
 		return S.top.findIndex( function( node ) {
-			return kindOf( node ) === 'block' && ( S.frame === true || idOf( node ) === block );
+			return kindOf( node ) === 'block' && idOf( node ) === block;
 		} );
 	};
 
@@ -6688,7 +6570,7 @@
 
 	// Whether the sheet is the one of a block of the library: the frames of the site and the pages are none
 	const placing = function() {
-		return S.sheet === 'block' && S.frame === false;
+		return S.sheet === 'block';
 	};
 
 	const hashOf = function( text ) {
@@ -7746,7 +7628,7 @@
 
 		S.sources.forEach( function( entry ) {
 
-			if( entry.kind !== 'image' || entry.key.indexOf( '/template/'+ S.template+ '/' ) !== 0 || S.frame === true )
+			if( entry.kind !== 'image' || entry.key.indexOf( '/template/'+ S.template+ '/' ) !== 0 )
 				return;
 
 			const node = nodeAt( entry.path );
@@ -9182,7 +9064,7 @@
 				plan.push( { how : 'text', read : read, key : '' } );
 			else if( read.kind === 'text' && mine === true && ( S.level >= DESIGN || read.form === 'first' || read.attr === 'alt' ) && ( read.form !== 'first' || read.source.editable === true ) )
 				plan.push( { how : 'text', read : read, key : key } );
-			else if( read.kind === 'image' && mine === true && S.frame === false && ( S.images[key] !== undefined || S.pictures[key] !== undefined ) )
+			else if( read.kind === 'image' && mine === true && ( S.images[key] !== undefined || S.pictures[key] !== undefined ) )
 				plan.push( { how : 'picture', read : read, key : key } );
 			else if( S.level < DESIGN && read.kind === 'link' && read.form === 'attribute' && read.written !== '' && ( read.written.charAt(0) === '~' ? mine === true : read.written.charAt(0) !== '.' ) )
 				plan.push( { how : 'link', read : Object.assign( {}, read, { written : linkTargetOf( rel, read ) } ), key : key } );
@@ -9890,27 +9772,6 @@
 		return rows;
 	};
 
-	// The markup a call of html holds, for the account that may develop - the component cleans it where it draws it; with calls inside it is shown and not changed
-	const htmlRow = function( rel, node ) {
-
-		const calls = ( node.c ?? [] ).some( function( inner ) { return inner.t === undefined } );
-		const field = Nino.adminUi.textareaField( { key : rel+ ':content', label : word('field/markup'), value : ( node.c ?? [] ).map( function( inner ) { return inner.t ?? '' } ).join(''), rows : 10, help : word( calls === true ? 'field/html-calls' : 'field/html-note' ) } );
-		const control = field.querySelector('textarea');
-
-		field.querySelector('span').appendChild( languageTag( true ) );
-
-		if( calls === true ) {
-			control.readOnly = true;
-			control.setAttribute( 'aria-readonly', 'true' );
-		}
-		else
-			control.addEventListener( 'change', function() {
-				change( function() { relNode( rel ).c = control.value === '' ? [] : [ { t : control.value } ] } );
-			} );
-
-		return field;
-	};
-
 	// What stands under "Advanced": the id the texts and pictures of the block stand under, the markup of a call of html and the block as a block of the project. The notation of the
 	// component is a developer's information and is no row of the lightbox: it is behind the button <> in the foot of it
 	// A lightbox of a sheet that is only looked at: every control of it is off, the heads of its sections and the (?) behind a name are not
@@ -9930,7 +9791,6 @@
 		const node = relNode( rel );
 
 		return ( rel === 'root' && S.sheet === 'page' && Object.keys( S.schemas[node.n].attributes ).some( function( name ) { return S.schemas[node.n].attributes[name].type === 'id' } ) )
-			|| ( isMarkup( node ) === true && S.level >= DEVELOP )
 			|| ( rel === 'root' && S.sheet === 'page' && S.keep === true );
 	};
 
@@ -9976,9 +9836,6 @@
 			row.appendChild( value );
 			rows.push( row );
 		}
-
-		if( isMarkup( node ) === true && S.level >= DEVELOP )
-			rows.push( htmlRow( rel, node ) );
 
 		const kept = keepRow( rel, box );
 
@@ -10771,9 +10628,6 @@
 
 	const blockTitle = function() {
 
-		if( S.frame === true )
-			return word( 'word/'+ S.template );
-
 		const node = S.top[rootAt()];
 
 		return node === undefined ? '' : titleOf( node );
@@ -10961,7 +10815,7 @@
 		view.buttons.redo.disabled = S.redo.length === 0;
 
 		if( rootAt() === -1 ) {
-			S.adapter.go( S.frame === true ? [] : [ S.adv.slug ] );
+			S.adapter.go( [ S.adv.slug ] );
 			return;
 		}
 
@@ -11108,147 +10962,6 @@
 	};
 
 	/**
-	 *	The block a frame is given, chosen: ONE dialog for the list of the frames and for the editor of a frame - both in the tab Header/footer of the pane of the pages. The blocks of the kind of the frame - a header or a footer -
-	 *	of every source the server lists, the own ones first and then those of each theme, the source said at each; then the question before the whole frame goes. What is done with the
-	 *	choice is the caller's: the list writes the frame, the editor puts the block into its draft
-	 *
-	 *	@param		{Object}		options
-	 *	@param		{string}		options.name					What the frame is called: "Header"
-	 *	@param		{string}		options.side					'header' or 'footer': the words of the dialog are those of that side
-	 *	@param		{boolean}		[options.locked]			true where the frame holds parts the account may not write: the question says that they go with it and that "Undo" brings them back
-	 *	@param		{boolean}		[options.free]				true where the frame is free HTML and holds no block: the question is then its own - the free HTML goes as a whole, with its texts and links, and "Undo" brings it back - and, for a footer, says what the website has of the legal pages where the block brings no links to them
-	 *	@param		{boolean}		[options.standard]		true for the standard frame of the side, which has no name of its own: the question then says the side and the block, and not the name twice
-	 *	@param		{Element}		options.opener				What opened it: the focus returns there
-	 *	@param		{Function}	options.load					load( done ) - asks the server for the blocks of the kind of the frame; done( status, response )
-	 *	@param		{Function}	options.fail					fail( status, response ) - a request that was refused
-	 *	@param		{Function}	options.none					none() - there is no block for the frame
-	 *	@param		{Function}	options.tile					tile( key, done ) - asks the server for the picture of a block, the tile: done( status, { address, query } )
-	 *	@param		{string}		options.dir						Where the site is served: the tile is drawn from there
-	 *	@param		{Function}	options.apply					apply( key, entry ) - the block that was chosen and confirmed
-	 */
-	const chooseFrameBlock = function( options ) {
-
-		const side = options.side === 'footer' ? 'footer' : 'header';
-
-		options.load( function( status, response ) {
-
-			if( status !== 200 ) {
-				options.fail( status, response );
-				return;
-			}
-
-			const entries = response.blocks.filter( function( entry ) { return entry.off === null || entry.off === undefined } );
-
-			if( entries.length === 0 ) {
-				options.none();
-				return;
-			}
-
-			// The source of a block in words: the own ones and the others; two sources of one name are told apart by their key
-			const labelOf = function( entry ) { return localized( ( entry.origin ?? {} ).label ) };
-			const clash = function( entry ) { return entries.some( function( other ) { return other.source !== entry.source && labelOf( other ) === labelOf( entry ) } ) };
-			const groupOf = function( entry ) {
-
-				if( entry.own === true )
-					return word('frame/own');
-
-				if( ( entry.origin ?? {} ).kind === 'theme' )
-					return clash( entry ) === true ? word( 'frame/theme-key', labelOf( entry ), entry.source ) : word( 'frame/theme', labelOf( entry ) );
-
-				return clash( entry ) === true ? labelOf( entry )+ ' ('+ entry.source+ ')' : labelOf( entry );
-			};
-			const rank = function( entry ) { return entry.own === true ? 0 : 1 };
-			const sorted = entries.map( function( entry ) { return { entry : entry, group : groupOf( entry ) } } ).sort( function( one, other ) {
-				return rank( one.entry ) - rank( other.entry ) || one.group.localeCompare( other.group ) || localized( one.entry.name ).localeCompare( localized( other.entry.name ) );
-			} );
-
-			// Every item is a tile whose picture is drawn as the dialog of the blocks draws one - the block alone, in a frame - where the tile comes near; until then it stands on the quiet surface
-			const blank = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
-
-			const shown = Nino.adminUi.pickDialog( {
-				title		: word( 'frame/choose-title-'+ side ),
-				message	: word( 'frame/pick-note-'+ side ),
-				items		: sorted.map( function( one ) { return { value : one.entry.key, label : localized( one.entry.name ), description : localized( one.entry.description ), group : one.group, image : blank } } ),
-				cancel	: Nino.adminUi.text('/_admin/common/label/cancel'),
-				opener	: options.opener,
-				onChoose	: function( key ) {
-
-					const entry = entries.find( function( candidate ) { return candidate.key === key } );
-
-					// A frame that is made of the block replaces none: no question
-					if( options.confirm === false ) {
-						options.apply( key, entry );
-						return;
-					}
-
-					// The whole frame goes: it is asked, and it can be taken back
-					Nino.adminUi.confirm( 'destructive', {
-						title		: word( 'frame/confirm-title-'+ side ),
-						message	: ( options.free === true
-								? word( 'frame/confirm-free-'+ side, localized( entry.name ) )+ ( side === 'footer' ? ' '+ word('frame/confirm-nolegal') : '' )
-								: ( options.standard === true ? word( 'frame/confirm-message-'+ side+ '-standard', localized( entry.name ) ) : word( 'frame/confirm-message-'+ side, options.name, localized( entry.name ) ) ) )
-							+ ( options.locked === true ? ' '+ word('frame/confirm-locked') : '' ),
-						yes			: word('frame/confirm-yes'),
-						no			: Nino.adminUi.text('/_admin/common/label/cancel'),
-						kind		: 'danger',
-						opener	: options.opener,
-						onChoose : function( ok ) {
-
-							if( ok === true )
-								options.apply( key, entry );
-						},
-					} );
-				},
-			} );
-
-			if( shown === false )
-				return;
-
-			// The tiles stand in the order of the items - the items are sorted by group, so the groups follow one another and the order of the rows is the order of the items
-			const faces = Array.from( dc.body.querySelectorAll('.nino-admin-pick-image') ).slice( -sorted.length );
-
-			const draw = function( face, key ) {
-
-				if( face.querySelector('iframe') !== null )
-					return;
-
-				options.tile( key, function( state, held ) {
-
-					if( state !== 200 || face.isConnected === false || face.querySelector('iframe') !== null )
-						return;
-
-					Array.from( face.querySelectorAll('img') ).forEach( function( picture ) { picture.remove() } );
-					tileFrame( face, { address : held.address, query : held.query }, options.dir );
-				} );
-			};
-
-			const watch = typeof wn.IntersectionObserver === 'function' ? new wn.IntersectionObserver( function( seen ) {
-
-				seen.forEach( function( one ) {
-
-					if( one.isIntersecting === true ) {
-						watch.unobserve( one.target );
-						draw( one.target, one.target.dataset.block );
-					}
-				} );
-			} ) : null;
-
-			faces.forEach( function( face, at ) {
-
-				if( sorted[at] === undefined )
-					return;
-
-				face.dataset.block = sorted[at].entry.key;
-
-				if( watch === null )
-					draw( face, face.dataset.block );
-				else
-					watch.observe( face );
-			} );
-		} );
-	};
-
-	/**
 	 *	The question before a page is deleted, from the answer of the server (uses): the page with its address, and where others read words or pictures of it or link to it,
 	 *	who they are - the readers and the pages that link, each at most LISTED, the rest counted. A leftover that has no address is named by its template
 	 *
@@ -11383,6 +11096,7 @@
 		S.list = data;
 		S.level = data.level ?? S.level;
 		S.keep = data.keep === true;
+		S.form = data.form === true;
 
 		const mount = dc.getElementById('builder-list');
 		const holder = el( 'div', '' );
@@ -11390,13 +11104,6 @@
 		const dated = data.pages.some( function( page ) { return page.saved > 0 } );
 
 		mount.innerHTML = '';
-
-		S.frameNames = { header : {}, footer : {} };
-		data.frames.forEach( function( frame ) {
-
-			if( frame.default === false && frame.name !== '' )
-				S.frameNames[frame.side][frame.key.slice( frame.side.length + 1 )] = frame.name;
-		} );
 
 		N.button = null;
 
@@ -11495,11 +11202,8 @@
 		 */
 		editor : {
 			open : openSheet, close : closeSheet, view : build, properties : openProperties, pick : pickComponent, hold : holdProperties, paintOwn : paintOwn, source : openSource, change : change, undo : undo, redo : redo, save : save,
-			call : api, mark : markBlock, tile : tileAsk, tileFrame : tileFrame, state : function() { return S }, replace : replaceFrame, reshape : reshape, select : function( rel ) { if( S.sheet === 'block' && S.tree !== null && relNode( rel ) !== null ) chooseRow( rel, false ) },
+			call : api, mark : markBlock, tile : tileAsk, tileFrame : tileFrame, state : function() { return S }, reshape : reshape, select : function( rel ) { if( S.sheet === 'block' && S.tree !== null && relNode( rel ) !== null ) chooseRow( rel, false ) },
 		},
-
-		// The dialog that gives a frame its block, for the tab of the frames - its list and its editor: see chooseFrameBlock()
-		chooseFrame : chooseFrameBlock,
 
 		go : function( parts, options ) {
 

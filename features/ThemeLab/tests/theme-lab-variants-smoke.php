@@ -828,7 +828,7 @@ $wordsOn = true;
 
 	$answer = is_array( $answer ) === true ? $answer : [];
 
-	return $wordsOn === false ? $answer : $answer + [ 'words' => [ 'header' => [ $word => 2, 'nobody' => 5 ], 'footer' => [ 'default' => 3 ] ] ];
+	return $wordsOn === false ? $answer : array_replace( $answer, [ 'words' => [ 'header' => [ $word => 2, 'nobody' => 5 ], 'footer' => [ 'default' => 3 ] ] ] );
 } );
 [ , $list ] = varCall( $app, 'block-list' );
 check( 'the pages that choose the word of a form name it: the entry of the form and the one of its block count them as words, and a word the map has not names nothing here', $word !== '' && ( $list['uses']['forms']['top-strip']['quiet']['words'] ?? 0 ) === 2 && ( $list['uses']['blocks']['top-strip']['words'] ?? 0 ) === 2

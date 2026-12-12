@@ -6,10 +6,10 @@ declare(strict_types=1);
  *	builder-alone-smoke.php	Contract test for the Builder with nothing beside the Basis: a sandbox with the two features and no other that has to do with blocks, and what the Builder does there
  *
  *													A. a page is made, a block is put in and the page is saved - the way of a project that has the Builder and no other feature of the panels
- *													B. the step of the development for a frame is a right of the Builder: /_admin/builder/develop - held by the permission itself, by a blanket of the panel, of the workbench and of
- *													   the site - gives it, and without it the account that designs has the design; the right is offered in the roles tab as a permission of its own
+ *													B. the design is the last step: no right beyond it is there - the permission /_admin/builder/develop gives nothing, a blanket of the panel, of the workbench and of the site
+ *													   is the design, and the roles tab offers the three steps and no other; no address of the header and the footer is there
  *													C. keeping a block as a block of the project is the answer of whoever answers the hook /builder/keep: with nobody the way is not offered and the action answers with a code
- *													   of its own; with an answerer the way is offered to the account it allows, the action writes the block and a page or a frame stays as it is
+ *													   of its own; with an answerer the way is offered to the account it allows, the action writes the block and a page stays as it is
  *													D. the pictures a person chooses for the places of a block of the project are put aside by the Builder, for the session and the block they were made for
  *
  *	Usage: php features/Builder/tests/builder-alone-smoke.php
@@ -47,7 +47,7 @@ function aloneLog( string $sandbox ): array {
 	return $decoded === '' ? [] : explode( "\n", $decoded );
 }
 
-/** What the project keeps of its pages, frames and blocks, by name and hash: for "nothing is written" */
+/** What the project keeps of its pages, headers, footers and blocks, by name and hash: for "nothing is written" */
 function aloneSnapshot( array &$appData ): array {
 
 	$dir = ninoSandboxDir( $appData ). '/private';
@@ -114,7 +114,6 @@ foreach( [ 'de_DE', 'en_US' ] as $locale )
 $site['/nino/http/routes'] = [ 'GET://home' => [ 'uri' => '/home', 'body' => '[template /templates/page-home]' ] ];
 
 $DESIGN = [ '/_admin/builder/manage', '/_admin/builder/design/*' ];
-$DEVELOP = \Nino\Modules\Builder::DEVELOP;
 
 // ---------------------------------------------------------------------------------------------------------------------------------
 echo "\nA. A page, a block, a save\n";
@@ -145,64 +144,37 @@ check( 'with the Basis and the Builder alone a page is made - its template, its 
 	&& count( array_filter( $reopened['tree'] ?? [], static fn( array $node ): bool => isset( $node['n'] ) === true && $node['n'] !== 'template' ) ) === 2 && array_diff( array_keys( $texts ), array_keys( \Nino\Text::values( $site, '/template/'. $template ) ) ) === [] && $texts !== [] );
 
 // ---------------------------------------------------------------------------------------------------------------------------------
-echo "\nB. The right to develop\n";
+echo "\nB. No step beyond the design\n";
 
 $levels = [];
 $whoFor = [
 	'design'								=> [ $DESIGN, \Nino\Modules\Builder::LEVEL_DESIGN ],
-	'design and develop'		=> [ array_merge( $DESIGN, [ $DEVELOP ] ), \Nino\Modules\Builder::LEVEL_DEVELOP ],
-	// The right to develop is on top of the design: with the door and no step of the design it is the door alone, the content, and there is no frame
-	'door and develop'			=> [ [ '/_admin/builder/manage', $DEVELOP ], 0 ],
-	'build and develop'			=> [ [ '/_admin/builder/manage', '/_admin/builder/build/*', $DEVELOP ], 0 ],
-	'blanket of the panel'	=> [ [ '/_admin/builder/*' ], \Nino\Modules\Builder::LEVEL_DEVELOP ],
-	'blanket of the workbench' => [ [ '/_admin/*' ], \Nino\Modules\Builder::LEVEL_DEVELOP ],
-	'blanket of the site'		=> [ [ '/*' ], \Nino\Modules\Builder::LEVEL_DEVELOP ],
-	'door'									=> [ [ '/_admin/builder/manage' ], 0 ],
+	'design and develop'		=> [ array_merge( $DESIGN, [ '/_admin/builder/develop' ] ), \Nino\Modules\Builder::LEVEL_DESIGN ],
+	'door and develop'			=> [ [ '/_admin/builder/manage', '/_admin/builder/develop' ], \Nino\Modules\Builder::LEVEL_CONTENT ],
+	'blanket of the panel'	=> [ [ '/_admin/builder/*' ], \Nino\Modules\Builder::LEVEL_DESIGN ],
+	'blanket of the workbench' => [ [ '/_admin/*' ], \Nino\Modules\Builder::LEVEL_DESIGN ],
+	'blanket of the site'		=> [ [ '/*' ], \Nino\Modules\Builder::LEVEL_DESIGN ],
+	'door'									=> [ [ '/_admin/builder/manage' ], \Nino\Modules\Builder::LEVEL_CONTENT ],
 ];
+$gone = [ 'builder/frame-list', 'builder/frame-open', 'builder/frame-save', 'builder/frame-notation', 'builder/frame'. 'texts', 'builder/frame'. 'textssave', 'builder/framechoices', 'builder/frame'. 'choose', 'builder/framerestore', 'builder/frametile' ];
 
 foreach( $whoFor as $who => [ $perms, $level ] ) {
 
 	ninoUser( $site, 'level'. count( $levels ). '@example.com', $perms );
-	[ $listStatus, $list ] = aloneCall( $site, 'builder/frame-list' );
-	[ $openStatus, $frame ] = aloneCall( $site, 'builder/frame-open', [ 'template' => 'frame-header' ] );
-	$withHtml = $frame['tree'] ?? [];
-
-	foreach( $withHtml[0]['c'] ?? [] as $index => $inner )
-		if( ( $inner['n'] ?? '' ) === 'header-actions' )
-			$withHtml[0]['c'][$index]['c'] = [ [ 't' => "\n\t\t" ], [ 'n' => 'html', 's' => '', 'a' => [], 'c' => [ [ 't' => '<p>Hi</p>' ] ] ], [ 't' => "\n\t" ] ];
-
-	[ $htmlStatus ] = aloneCall( $site, 'builder/frame-save', [ 'template' => 'frame-header', 'tree' => $withHtml, 'texts' => [], 'base' => $frame['stamp'] ?? '' ] );
-	[ $notationStatus ] = aloneCall( $site, 'builder/frame-notation', [ 'template' => 'frame-header', 'tree' => $frame['tree'] ?? [], 'look' => [ 'block' => '0', 'node' => '0' ] ] );
-	\Nino\Filesystem::putFileContent( $site, '/templates/frame-header.tpl', $head );
-	$levels[$who] = $level === 0
-		? [ \Nino\Modules\Builder::frameLevel( $site ) === 0, $listStatus === 403, $openStatus === 403, $htmlStatus === 403, $notationStatus === 403 ]
-		: [ \Nino\Modules\Builder::frameLevel( $site ) === $level, $listStatus === 200 && ( $list['develop'] ?? null ) === ( $level === \Nino\Modules\Builder::LEVEL_DEVELOP ), $openStatus === 200 && ( $frame['level'] ?? 0 ) === $level, $htmlStatus === ( $level === \Nino\Modules\Builder::LEVEL_DEVELOP ? 200 : 403 ), $notationStatus === ( $level === \Nino\Modules\Builder::LEVEL_DEVELOP ? 200 : 403 ) ];
+	$levels[$who] = [ \Nino\Modules\Builder::level( $site ) === $level, array_map( static fn( string $action ): int => aloneCall( $site, $action, [ 'template' => 'frame-header' ] )[0], $gone ) === array_fill( 0, count( $gone ), 404 ) ];
 }
 
-check( 'the development of a frame - the level 4, the call of html, the notation - is the account\'s that designs and holds /_admin/builder/develop, by the permission itself or by a blanket of the panel, of the workbench or of the site, and it is no other: the design has the design, 3, and is refused the call of html and the notation, 403; the door alone, the door with the right to develop alone and the build have no frame at all, 403',
-	\Nino\Modules\Builder::DEVELOP === '/_admin/builder/develop' && array_filter( $levels, static fn( array $row ): bool => $row !== [ true, true, true, true, true ] ) === [] );
-
-ninoUser( $site, 'steps@example.com', [ '/_admin/builder/manage', $DEVELOP ] );
-$steps = [ \Nino\Modules\Builder::level( $site ) ];
-ninoUser( $site, 'area@example.com', [ '/_admin/builder/manage', '/_admin/builder/develop/*' ] );
-$steps[] = \Nino\Modules\Builder::level( $site );
-ninoUser( $site, 'content@example.com', [ '/_admin/builder/manage', '/_admin/builder/content/*', $DEVELOP ] );
-$steps[] = \Nino\Modules\Builder::level( $site );
-$steps[] = \Nino\Modules\Builder::frameLevel( $site );
-
-check( 'the right describes nothing: the door with it is the content - 1 - for a page and not a description in detail, as the door alone is, and it gives no frame; the same right held as an area of its own gives no step, and with the step of the content it gives no frame - the development is on top of the design and never beside it',
-	$steps === [ \Nino\Modules\Builder::LEVEL_CONTENT, 0, \Nino\Modules\Builder::LEVEL_CONTENT, 0 ] );
+check( 'the design is the last step, whoever holds what: the permission /_admin/builder/develop gives no step - with the design it is the design, with the door alone the content -, a blanket of the panel, of the workbench or of the site is the design, and no address of the header and the footer is answered, 404, to any of them',
+	array_filter( $levels, static fn( array $row ): bool => $row !== [ true, true ] ) === [] && defined( '\\Nino\\Modules\\Builder::DEVELOP' ) === false && defined( '\\Nino\\Modules\\Builder::LEVEL_DEVELOP' ) === false );
 
 if( class_exists( '\\Nino\\Modules\\Users\\Admin' ) === true && method_exists( '\\Nino\\Modules\\Users\\Admin', 'scopeOptions' ) === true ) {
 
 	$mine = array_values( array_filter( \Nino\Modules\Users\Admin::scopeOptions( $site ), static fn( array $scope ): bool => $scope['scope'] === \Nino\Modules\Builder::SCOPE ) );
 	$offered = array_merge( ...array_map( static fn( array $area ): array => array_column( $area['actions'], 'perm' ), $mine[0]['areas'] ?? [] ) );
-	$words = [ 'en_US' => require dirname( __DIR__ ). '/text/en_US.php', 'de_DE' => require dirname( __DIR__ ). '/text/de_DE.php' ];
-	$labels = array_column( array_merge( ...array_map( static fn( array $area ): array => $area['actions'], $mine[0]['areas'] ?? [] ) ), 'label', 'perm' );
 
-	check( 'the roles tab offers /_admin/builder/develop beside the three steps, with a sentence of the Builder in both languages - the kernel keeps the permission as the shape it is offered under',
-		count( $mine ) === 1 && in_array( $DEVELOP, $offered, true ) === true && in_array( '/_admin/builder/content/edit', $offered, true ) === true && in_array( '/_admin/builder/build/edit', $offered, true ) === true && in_array( '/_admin/builder/design/edit', $offered, true ) === true
-		&& isset( $words['en_US']['[['. ( $labels[$DEVELOP] ?? '' ). ']]'], $words['de_DE']['[['. ( $labels[$DEVELOP] ?? '' ). ']]'] ) === true );
+	check( 'the roles tab offers the three steps of the Builder and no right beyond the design',
+		count( $mine ) === 1 && in_array( '/_admin/builder/content/edit', $offered, true ) === true && in_array( '/_admin/builder/build/edit', $offered, true ) === true && in_array( '/_admin/builder/design/edit', $offered, true ) === true
+		&& array_filter( $offered, static fn( string $perm ): bool => str_contains( $perm, 'develop' ) === true ) === [] );
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------
@@ -211,16 +183,15 @@ echo "\nC. Keeping a block\n";
 $everything = [ '/*' ];
 ninoUser( $site, 'everything@example.com', $everything );
 [ , $list ] = aloneCall( $site, 'builder/list' );
-[ , $frames ] = aloneCall( $site, 'builder/frame-list' );
 [ , $preview ] = aloneCall( $site, 'builder/preview', [ 'template' => $template, 'tree' => $reopened['tree'] ?? [], 'texts' => [], 'look' => null, 'page' => '' ] );
 $before = aloneSnapshot( $site );
 $none = [
 	'page'	=> aloneCall( $site, 'builder/keep', [ 'template' => $template, 'tree' => $reopened['tree'] ?? [], 'at' => '2', 'key' => 'karten', 'name' => 'Karten', 'description' => 'x', 'category' => 'content', 'texts' => [], 'pictures' => [] ] ),
-	'frame'	=> aloneCall( $site, 'builder/keep', [ 'template' => 'frame-header', 'key' => 'mein-kopf', 'name' => [ 'de_DE' => 'Kopf', 'en_US' => 'Head' ], 'description' => 'x' ] ),
+	'second'	=> aloneCall( $site, 'builder/keep', [ 'template' => $template, 'tree' => $reopened['tree'] ?? [], 'at' => '2', 'key' => 'karten-zwei', 'name' => 'Karten zwei', 'description' => 'x', 'category' => 'content', 'texts' => [], 'pictures' => [] ] ),
 ];
 
-check( 'where nobody answers the hook there is no way to keep a block: the account with every right is not offered it - the list of the pages and the list of the frames say so - and the action answers 404 with a code of its own, and writes nothing',
-	\Nino\Callbacks::registered( $site, \Nino\Modules\Builder::KEEP ) === [] && \Nino\Modules\Builder::keep( $site ) === false && ( $list['keep'] ?? null ) === false && ( $frames['keep'] ?? null ) === false && isset( $preview['own'] ) === false
+check( 'where nobody answers the hook there is no way to keep a block: the account with every right is not offered it - the list of the pages says so - and the action answers 404 with a code of its own, and writes nothing',
+	\Nino\Callbacks::registered( $site, \Nino\Modules\Builder::KEEP ) === [] && \Nino\Modules\Builder::keep( $site ) === false && ( $list['keep'] ?? null ) === false && isset( $preview['own'] ) === false
 	&& array_values( array_unique( array_map( static fn( array $answer ): int => $answer[0], $none ) ) ) === [ 404 ] && array_values( array_unique( array_map( static fn( array $answer ): string => (string) ( $answer[1]['code'] ?? '' ), $none ) ) ) === [ 'builder_keep_none' ]
 	&& aloneSnapshot( $site ) === $before );
 
@@ -243,44 +214,41 @@ $asked = 0;
 }, 4 );
 ninoUser( $site, 'designer@example.com', $DESIGN );
 [ , $plainList ] = aloneCall( $site, 'builder/list' );
-[ , $plainFrames ] = aloneCall( $site, 'builder/frame-list' );
-$plainKeep = aloneCall( $site, 'builder/keep', [ 'template' => 'frame-header', 'key' => 'mein-kopf', 'name' => [ 'de_DE' => 'Kopf', 'en_US' => 'Head' ], 'description' => 'x' ] );
+$keepPayload = static fn( string $key ): array => [ 'template' => $template, 'tree' => $reopened['tree'] ?? [], 'at' => (string) array_search( (string) ( $block['id'] ?? '' ), array_map( static fn( array $node ): string => (string) ( $node['a']['id'] ?? '' ), $reopened['tree'] ?? [] ), true ), 'key' => $key, 'name' => ucfirst( $key ), 'description' => 'x', 'category' => 'content', 'texts' => $reopened['texts'] ?? [], 'pictures' => [] ];
+$plainKeep = aloneCall( $site, 'builder/keep', $keepPayload( 'schmal' ) );
 $plainBefore = aloneSnapshot( $site );
 ninoUser( $site, 'keeper@example.com', array_merge( $DESIGN, [ $KEEP ] ) );
 [ , $keepList ] = aloneCall( $site, 'builder/list' );
-[ , $keepFrames ] = aloneCall( $site, 'builder/frame-list' );
 $keepBuilder = \Nino\Modules\Builder::keep( $site );
 
-check( 'with an answerer the way is offered to the account it allows and to no other: the list of the pages and the list of the frames say keep for the one that holds its right - and no for the one that designs - and the account that is not allowed is refused by the answerer, 403, with nothing written',
-	$keepBuilder === true && ( $keepList['keep'] ?? null ) === true && ( $keepFrames['keep'] ?? null ) === true && ( $plainList['keep'] ?? null ) === false && ( $plainFrames['keep'] ?? null ) === false && $plainKeep[0] === 403 && aloneSnapshot( $site ) === $plainBefore );
+check( 'with an answerer the way is offered to the account it allows and to no other: the list of the pages says keep for the one that holds its right - and no for the one that designs - and the account that is not allowed is refused by the answerer, 403, with nothing written',
+	$keepBuilder === true && ( $keepList['keep'] ?? null ) === true && ( $plainList['keep'] ?? null ) === false && $plainKeep[0] === 403 && aloneSnapshot( $site ) === $plainBefore );
 
-$frameBefore = (string) file_get_contents( $sandbox. '/private/templates/frame-header.tpl' );
 $pageBefore = (string) file_get_contents( $sandbox. '/private/templates/'. $template. '.tpl' );
 $at = (string) array_search( (string) ( $block['id'] ?? '' ), array_map( static fn( array $node ): string => (string) ( $node['a']['id'] ?? '' ), $reopened['tree'] ?? [] ), true );
 [ $keptPage, $page ] = aloneCall( $site, 'builder/keep', [ 'template' => $template, 'tree' => $reopened['tree'] ?? [], 'at' => $at, 'key' => 'schmal', 'name' => 'Schmal', 'description' => 'Eine schmale Zeile', 'category' => 'content', 'texts' => $reopened['texts'] ?? [], 'pictures' => [] ] );
-[ $keptFrame, $frame ] = aloneCall( $site, 'builder/keep', [ 'template' => 'frame-header', 'key' => 'mein-kopf', 'name' => [ 'de_DE' => 'Kopf', 'en_US' => 'Head' ], 'description' => 'x' ] );
+[ $keptFrame ] = aloneCall( $site, 'builder/keep', [ 'template' => 'frame-header', 'key' => 'mein-kopf', 'name' => [ 'de_DE' => 'Kopf', 'en_US' => 'Head' ], 'description' => 'x' ] );
 unset( $site['./nino/blocks/state'] );
 $listed = \Nino\Blocks::all( $site );
 
-check( 'the action keep writes what the answerer has it write: the block of a page and the block of a frame are blocks of the project - the files of an own block, listed by the kernel with the origin project - and the page and the frame stay as they were',
-	$keptPage === 200 && ( $page['key'] ?? '' ) === 'schmal' && $keptFrame === 200 && ( $frame['key'] ?? '' ) === 'mein-kopf' && is_file( $sandbox. '/private/blocks/schmal/block.json' ) === true && is_file( $sandbox. '/private/blocks/mein-kopf/block.tpl' ) === true
-	&& ( $listed['schmal']['origin'] ?? '' ) === 'project' && ( $listed['mein-kopf']['origin'] ?? '' ) === 'project' && ( $listed['mein-kopf']['side'] ?? '' ) === 'header'
-	&& $frameBefore === (string) file_get_contents( $sandbox. '/private/templates/frame-header.tpl' ) && $pageBefore === (string) file_get_contents( $sandbox. '/private/templates/'. $template. '.tpl' ) );
+check( 'the action keep writes what the answerer has it write: the block of a page is a block of the project - the files of an own block, listed by the kernel with the origin project - and the page stays as it was; a header or a footer is no page to keep a block of, and nothing is written for it',
+	$keptPage === 200 && ( $page['key'] ?? '' ) === 'schmal' && $keptFrame >= 400 && is_file( $sandbox. '/private/blocks/schmal/block.json' ) === true && is_dir( $sandbox. '/private/blocks/mein-kopf' ) === false
+	&& ( $listed['schmal']['origin'] ?? '' ) === 'project' && isset( $listed['mein-kopf'] ) === false && $pageBefore === (string) file_get_contents( $sandbox. '/private/templates/'. $template. '.tpl' ) );
 
 $lines = array_map( static fn( string $line ): string => (string) preg_replace( '/^.*?(keeper@example\.com)\s*/', '$1 ', $line ), array_values( array_filter( aloneLog( $sandbox ), static fn( string $line ): bool => str_contains( $line, ' Keep ' ) === true ) ) );
 
-check( 'keeping a block is a line of the log, with the account and what was kept - the key of the block of a page, and the frame with the key of the block that was made',
-	$lines === [ 'keeper@example.com Keep Block schmal', 'keeper@example.com Keep Frame frame-header As mein-kopf' ] );
+check( 'keeping a block is a line of the log, with the account and what was kept: the key of the block of a page',
+	$lines === [ 'keeper@example.com Keep Block schmal' ] );
 
 // The door of the action is the Builder's and is asked before any listener: an account that holds the right of the answerer and no door of the panel is 403 and no listener is called
 ninoUser( $site, 'door-less@example.com', [ $KEEP ] );
 $calledBefore = $asked;
 $before = aloneSnapshot( $site );
-[ $noDoor ] = aloneCall( $site, 'builder/keep', [ 'template' => 'frame-header', 'key' => 'ohne-tuer', 'name' => [ 'de_DE' => 'Kopf', 'en_US' => 'Head' ], 'description' => 'x' ] );
+[ $noDoor ] = aloneCall( $site, 'builder/keep', $keepPayload( 'ohne-tuer' ) );
 $calledNoDoor = $asked;
 $untouched = aloneSnapshot( $site ) === $before;
 ninoUser( $site, 'keeper@example.com', array_merge( $DESIGN, [ $KEEP ] ) );
-[ $withDoor ] = aloneCall( $site, 'builder/keep', [ 'template' => 'frame-header', 'key' => 'mit-tuer', 'name' => [ 'de_DE' => 'Kopf zwei', 'en_US' => 'Head two' ], 'description' => 'x' ] );
+[ $withDoor ] = aloneCall( $site, 'builder/keep', $keepPayload( 'mit-tuer' ) );
 
 check( 'the door of the panel is asked before a listener is: the account that holds the right of the answerer and no door is 403 and no listener was called, nothing is written - with the door the listeners are called, the one that does not answer is passed by and the answerer after it writes the block',
 	$noDoor === 403 && $calledNoDoor === $calledBefore && $untouched === true && $withDoor === 200 && $asked === $calledBefore + 1 && is_file( $sandbox. '/private/blocks/mit-tuer/block.json' ) === true );
@@ -305,7 +273,7 @@ foreach( $wrongs as $label => $listener ) {
 
 	$probe = $isolated( $site, $listener );
 	ninoUser( $probe, 'wrong@example.com', array_merge( $DESIGN, [ $KEEP ] ) );
-	[ $status, $body ] = aloneCall( $probe, 'builder/keep', [ 'template' => 'frame-header', 'key' => 'falsch', 'name' => [ 'de_DE' => 'Kopf', 'en_US' => 'Head' ], 'description' => 'x' ] );
+	[ $status, $body ] = aloneCall( $probe, 'builder/keep', $keepPayload( 'falsch' ) );
 	$verdicts[$label] = [ \Nino\Modules\Builder::keep( $probe ), $status, $body['code'] ?? '', count( ninoWarnings() ) === 2 ];
 }
 
@@ -325,10 +293,10 @@ check( 'a listener that answers yes is the only thing that makes the way open: t
 
 // a block that is taken: the answerer's own rules and the Builder's own rules both stand - a key a block has is refused, 409, and nothing is written
 $before = aloneSnapshot( $site );
-[ $taken ] = aloneCall( $site, 'builder/keep', [ 'template' => 'frame-header', 'key' => 'mein-kopf', 'name' => [ 'de_DE' => 'Kopf', 'en_US' => 'Head' ], 'description' => 'x' ] );
+[ $taken ] = aloneCall( $site, 'builder/keep', $keepPayload( 'schmal' ) );
 [ $untokened ] = ( static function( array &$site ): array {
 
-	$_POST['data'] = json_encode( [ 'template' => 'frame-header', 'key' => 'ohne-token', 'name' => [ 'de_DE' => 'K', 'en_US' => 'K' ], 'locale' => 'de_DE' ] );
+	$_POST['data'] = json_encode( [ 'template' => 'page-home', 'key' => 'ohne-token', 'name' => 'K', 'locale' => 'de_DE' ] );
 	$_POST['action'] = 'builder/keep';
 	$request = [ '/nino/http/response' => [ 'statusCode' => 403 ] ];
 	\Nino\Admin\Admin::handlePost( $site, $request );

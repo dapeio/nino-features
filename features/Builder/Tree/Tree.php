@@ -971,10 +971,9 @@ namespace Nino\Modules\Builder {
 		}
 
 		/**
-		 *	What a person who may design may do to a template, and the one who may develop: the new tree differs from the old as far as it likes, in what the register
+		 *	What a person who may design may do to a template: the new tree differs from the old as far as it likes, in what the register
 		 *	holds, and in nothing else. The register is asked of both (\Nino\Components::check()) and the new tree may have nothing against it that the old one had not
-		 *	by the same name and attributes - but for a look the active mix has not got, which is a hint for each step. What the call of html holds is its own for the one
-		 *	who may develop. Free markup and calls without a schema - and for the one who may not develop the call of html and what it holds - are
+		 *	by the same name and attributes - but for a look the active mix has not got, which is a hint for each step. Free markup and calls without a schema - and the call of html and what it holds - are
 		 *	pieces of the old tree to the byte, and the pieces that follow one another are one unit - but for a call of a frame that follows another, which is a unit of its
 		 *	own, so that the first block of an empty page goes between the header and the footer - : it stays in its container, whole and in its order, and is moved
 		 *	or taken out as a whole, never split, never put in another container, never made twice. No id stands twice, a new id is no id of the page and has no
@@ -988,13 +987,12 @@ namespace Nino\Modules\Builder {
 		 *	@param		array			$new					The tree that is asked for
 		 *	@param		array			$registry
 		 *	@param		array			$taken				What the old page uses as an id, see taken()
-		 *	@param		bool			$develop			Whether the call of html may be new
 		 *	@param		array			$claims				The blocks of the library the page claims to put in, by id, each with its template as 'tree'
 		 *	@param		bool			$back					Whether the new tree is a last state brought back: every target it holds is held to the form of a target only
 		 *
 		 *	@return 	string|null								What is refused: 'ids', 'html', 'free', 'unit', 'check', 'link', 'value', 'look', 'image' or 'id'; null where the tree is taken
 		 */
-		public static function designed( array &$appData, array $old, array $new, array $registry, array $taken, bool $develop, array $claims = [], bool $back = false ): ?string {
+		public static function designed( array &$appData, array $old, array $new, array $registry, array $taken, array $claims = [], bool $back = false ): ?string {
 
 			if( self::twice( $new, $registry ) !== null )
 				return 'ids';
@@ -1026,8 +1024,8 @@ namespace Nino\Modules\Builder {
 			$now = [];
 			$wasUnits = [];
 			$nowUnits = [];
-			self::_pieces( $old, $registry, $develop, $was, $wasUnits );
-			self::_pieces( $new, $registry, $develop, $now, $nowUnits );
+			self::_pieces( $old, $registry, $was, $wasUnits );
+			self::_pieces( $new, $registry, $now, $nowUnits );
 			$had = array_count_values( array_column( $was, 0 ) );
 
 			foreach( $now as $piece ) {
@@ -1472,38 +1470,18 @@ namespace Nino\Modules\Builder {
 		}
 
 		/**
-		 *	Whether a tree holds a piece that a person who may not develop does not write - free markup, a fill, a call that has no schema, the call of html with what it holds -: what a
-		 *	replacement of the whole tree takes away from them
-		 *
-		 *	@param		array			$nodes
-		 *	@param		array			$registry
-		 *
-		 *	@return 	bool
-		 */
-		public static function pieced( array $nodes, array $registry ): bool {
-
-			$pieces = [];
-			$units = [];
-			self::_pieces( $nodes, $registry, false, $pieces, $units );
-
-			return $pieces !== [];
-		}
-
-		/**
-		 *	The pieces of a tree that a person who designs does not write: free markup, a fill, a call that has no schema, and - where the call of html is not for the
-		 *	person - html with what it holds. A piece is the text without its blanks, or the node as it is written. The pieces that follow one another in a container,
+		 *	The pieces of a tree that a person who designs does not write: free markup, a fill, a call that has no schema, and html with what it holds. A piece is the text without its blanks, or the node as it is written. The pieces that follow one another in a container,
 		 *	with nothing but blanks between, are a unit - a call of a frame that follows another is the start of one of its own -; it is told by the container it stands in - the names of the calls it stands in, from the top of the page down, so that it never gets an ancestor it did not have: no loop, no other kind of container - and what it holds
 		 *
 		 *	@param		array			$nodes
 		 *	@param		array			$registry
-		 *	@param		bool			$develop
 		 *	@param		array			&$pieces			(reference) [ [ the piece as it is compared, whether it is the call of html ], ... ]
 		 *	@param		array			&$units				(reference) The units, each as a string
 		 *	@param		string		$parent				The names of the calls the nodes stand in, from the top down
 		 *
 		 *	@return 	void
 		 */
-		private static function _pieces( array $nodes, array $registry, bool $develop, array &$pieces, array &$units, string $parent = '' ): void {
+		private static function _pieces( array $nodes, array $registry, array &$pieces, array &$units, string $parent = '' ): void {
 
 			$run = [];
 			$framed = false;
@@ -1514,7 +1492,7 @@ namespace Nino\Modules\Builder {
 
 				if( isset( $node['n'] ) === true ) {
 
-					if( isset( $registry[$node['n']] ) === true && ( ( $registry[$node['n']]['markup'] ?? false ) !== true || $develop === true ) ) {
+					if( isset( $registry[$node['n']] ) === true && ( $registry[$node['n']]['markup'] ?? false ) !== true ) {
 
 						if( $run !== [] )
 							$units[] = (string) json_encode( [ $parent, $run ] );
@@ -1523,7 +1501,7 @@ namespace Nino\Modules\Builder {
 						$framed = false;
 
 						if( is_array( $node['c'] ?? null ) === true )
-							self::_pieces( $node['c'], $registry, $develop, $pieces, $units, $parent. '/'. $node['n'] );
+							self::_pieces( $node['c'], $registry, $pieces, $units, $parent. '/'. $node['n'] );
 
 						continue;
 					}
@@ -1540,8 +1518,7 @@ namespace Nino\Modules\Builder {
 				}
 				else if( isset( $node['f'] ) === true )
 					$piece = [ (string) json_encode( $node ), false ];
-				// What the call of html holds is its content: for the one who may develop it is the call's own, as the markup of any call is that of its schema, and no free markup
-				else if( isset( $node['t'] ) === true && trim( (string) $node['t'], " \t\r\n" ) !== '' && ( $develop === false || ( $registry[basename( $parent )]['markup'] ?? false ) !== true ) )
+				else if( isset( $node['t'] ) === true && trim( (string) $node['t'], " \t\r\n" ) !== '' )
 					$piece = [ (string) json_encode( [ 't' => trim( (string) $node['t'], " \t\r\n" ) ] ), false ];
 
 				if( $piece !== null ) {

@@ -5,7 +5,6 @@ namespace Nino\Modules\ThemeLab {
 
 	use Nino\Modules\Builder;
 	use Nino\Modules\Builder\Custom;
-	use Nino\Modules\Builder\Frames;
 	use Nino\Modules\Builder\Library;
 	use Nino\Modules\Builder\Pictures;
 	use Nino\Modules\Builder\Store;
@@ -15,7 +14,7 @@ namespace Nino\Modules\ThemeLab {
 
 	/**
 	 *	Nino							A compact filesystembased php framework
-	 *	ThemeLab\Keep			The answer of the lab to the hook /builder/keep: the block of a page - or of a frame of the site - kept as a block of the working theme. The Builder asks whether the account may
+	 *	ThemeLab\Keep			The answer of the lab to the hook /builder/keep: the block of a page kept as a block of the working theme. The Builder asks whether the account may
 	 *										keep one (it may where it holds the right of the lab and the website is a theme website) and, once the person has named the block, hands the request over. The block is made from the
 	 *										page as the Builder's own rule makes a block of it (Custom::parts(): the template, the words of each language, the places of the pictures), gets the id of its root from its key, brings
 	 *										the pictures the page has for its places as images/<slot> of its folder - the file of the slot of the page, or the one that was chosen and not saved yet - and is written by Theme
@@ -31,7 +30,7 @@ namespace Nino\Modules\ThemeLab {
 		 *	The listener of the hook: with check set it says whether this account may keep a block, without it it answers the request
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
-		 *	@param		array 		&$event				(reference) 'check' => bool, 'allowed' => bool, 'frame' => bool, 'data' => what the request posted, 'request' => the request, 'answered' => bool
+		 *	@param		array 		&$event				(reference) 'check' => bool, 'allowed' => bool, 'data' => what the request posted, 'request' => the request, 'answered' => bool
 		 *
 		 *	@return 	void
 		 */
@@ -43,7 +42,7 @@ namespace Nino\Modules\ThemeLab {
 			}
 
 			$event['answered'] = true;
-			self::_keep( $appData, $event['request'], ( $event['frame'] ?? false ) === true );
+			self::_keep( $appData, $event['request'] );
 		}
 
 		private static function _fail( array &$request, int $status, string $message, string $code, array $params = [], string $field = '' ): void {
@@ -60,11 +59,11 @@ namespace Nino\Modules\ThemeLab {
 		}
 
 		/**
-		 *	The door: the right of the lab, a theme website, the door of the panel of the pages and the step the account has for a page - the content - or for a frame - the design
+		 *	The door: the right of the lab, a theme website, the door of the panel of the pages and the step the account has for a page - the content
 		 *
 		 *	@return 	bool											False after the answer
 		 */
-		private static function _gate( array &$appData, array &$request, bool $frame ): bool {
+		private static function _gate( array &$appData, array &$request ): bool {
 
 			if( \Nino\Admin\Admin::guardPerm( $appData, $request, Feature::PERM ) === false )
 				return false;
@@ -73,9 +72,6 @@ namespace Nino\Modules\ThemeLab {
 				self::_fail( $request, 409, 'the project is no theme website', 'theme-lab_no_theme' );
 				return false;
 			}
-
-			if( $frame === true )
-				return Frames::door( $appData, $request ) !== null;
 
 			if( \Nino\Admin\Admin::guardPerm( $appData, $request, Builder::PERM ) === false )
 				return false;
@@ -93,13 +89,12 @@ namespace Nino\Modules\ThemeLab {
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		array			&$request			(reference) The request: the answer is put in it
-		 *	@param		bool			$frame				Whether the event says the request is about a frame of the site
 		 *
 		 *	@return 	void
 		 */
-		private static function _keep( array &$appData, array &$request, bool $frame ): void {
+		private static function _keep( array &$appData, array &$request ): void {
 
-			if( self::_gate( $appData, $request, $frame ) === false )
+			if( self::_gate( $appData, $request ) === false )
 				return;
 
 			$data = \Nino\Admin\Admin::postData();
@@ -114,8 +109,8 @@ namespace Nino\Modules\ThemeLab {
 
 			$state = $named === null ? null : Store::state( $appData, $template );
 
-			// A frame is kept by the request of a frame and a page by the request of a page, whatever the account holds
-			if( $named === null || $named['frame'] !== $frame || $state === null ) {
+			// Only a page is kept
+			if( $named === null || $state === null ) {
 				self::_fail( $request, 404, 'there is no such page', 'builder_unknown', [ Store::shown( $template ) ], 'template' );
 				return;
 			}
@@ -134,39 +129,15 @@ namespace Nino\Modules\ThemeLab {
 			$input = $data;
 			unset( $input['lenient'] );
 
-			// The page is what the person has in the editor; a frame is the one that is saved
-			if( $frame === true ) {
+			// The page is what the person has in the editor
+			$canonical = Tree::canonical( $appData, $data['tree'] ?? null );
 
-				$nodes = $saved;
-				$at = Custom::frameRoot( $nodes );
-
-				if( $at === null ) {
-					self::_fail( $request, 409, 'the frame holds no block', 'builder_unreadable', [ Store::shown( $template ), '' ], 'template' );
-					return;
-				}
-
-				// A name and a description are a text, or a text for each language: the one of the language of the request stands for the ones that are not given
-				$words = static function( mixed $given ) use ( $locale ): array {
-
-					$map = is_array( $given ) === true ? array_filter( $given, 'is_string' ) : [];
-
-					return [ is_string( $given ) === true ? trim( $given ) : trim( (string) ( $map[$locale] ?? '' ) ), $map ];
-				};
-				[ $name, $names ] = $words( $data['name'] ?? '' );
-				[ $about, $abouts ] = $words( $data['description'] ?? '' );
-				$input = [ 'at' => (string) $at, 'key' => \Nino\Admin\Admin::postString( $data, 'key' ), 'name' => $name, 'names' => $names, 'description' => $about, 'descriptions' => $abouts, 'category' => $side, 'locale' => $locale, 'fill' => \Nino\Admin\Admin::postString( $data, 'fill' ), 'check' => ( $data['check'] ?? false ) === true ];
+			if( $canonical === null ) {
+				self::_fail( $request, 400, 'the tree is none the Builder takes', 'builder_tree', [], 'tree' );
+				return;
 			}
-			else {
 
-				$canonical = Tree::canonical( $appData, $data['tree'] ?? null );
-
-				if( $canonical === null ) {
-					self::_fail( $request, 400, 'the tree is none the Builder takes', 'builder_tree', [], 'tree' );
-					return;
-				}
-
-				$nodes = $canonical[1];
-			}
+			$nodes = $canonical[1];
 
 			$made = Custom::parts( $appData, $template, $state, $nodes, $input );
 
@@ -175,7 +146,7 @@ namespace Nino\Modules\ThemeLab {
 				return;
 			}
 
-			// A question which languages lack a text, and whether the frame can be a block: nothing is written
+			// A question which languages lack a text, nothing is written
 			if( isset( $made['gaps'] ) === true ) {
 				\Nino\Http::ok( $request, [ 'key' => $made['key'], 'checked' => true, 'gaps' => $made['gaps'] ] );
 				return;
@@ -186,7 +157,7 @@ namespace Nino\Modules\ThemeLab {
 
 			// A key that the working theme, the project or a block of a feature holds is taken: the block of a feature would be hidden by the new one
 			if( $taken['theme'] === true || $taken['project'] === true || $taken['features'] !== [] ) {
-				self::_fail( $request, 409, 'there is a block of that name already', $frame === true ? 'builder_frame_taken' : 'builder_own_taken', [], 'key' );
+				self::_fail( $request, 409, 'there is a block of that name already', 'builder_own_taken', [], 'key' );
 				return;
 			}
 
@@ -204,7 +175,7 @@ namespace Nino\Modules\ThemeLab {
 			$reason = \Nino\Blocks::validate( $appData, $key, $parts );
 
 			if( is_string( $reason ) === true ) {
-				self::_fail( $request, 400, 'the block is not valid: '. $reason, $frame === true ? 'builder_frame_invalid' : 'builder_own_invalid', [], 'at' );
+				self::_fail( $request, 400, 'the block is not valid: '. $reason, 'builder_own_invalid', [], 'at' );
 				return;
 			}
 

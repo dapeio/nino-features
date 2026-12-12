@@ -333,13 +333,10 @@ foreach( [ 'de_DE' => 'Startseite', 'en_US' => 'Start page' ] as $language => $n
 [ , $named ] = sourceCall( $site, 'builder/open', [ 'template' => 'page-home' ] );
 $homeNames = array_column( array_filter( \Nino\Pages::all( $site ), static fn( array $page ): bool => $page['template'] === 'page-home' ), 'names' );
 \Nino\Filesystem::putFileContent( $site, '/templates/page-home.tpl', $homeSource );
-\Nino\Filesystem::putFileContent( $site, '/templates/frame-header.tpl', "[header-wrap id=\"header\"]\n\t[header-logo]\n" );
-ninoUser( $site, 'frame-blocks@example.com', [ '/_admin/builder/manage', '/_admin/builder/design/*' ] );
-[ , $frameBroken ] = sourceCall( $site, 'builder/frame-open', [ 'template' => 'frame-header' ] );
 ninoUser( $site, 'designer@example.com', [ '/_admin/builder/manage', '/_admin/builder/design/*', '/_admin/routes/manage' ] );
 
-check( 'the sentence of a template that cannot be read names the page by the name it has in the language of the view - and a frame, opened in the editor of the frames, by its own word - and never by the file',
-	$homeNames !== [] && ( $named['params'][0] ?? '' ) === ( $homeNames[0][\Nino\Admin\Admin::contentLocale( $site )] ?? '' ) && ( $named['params'][0] ?? '' ) !== 'page-home' && in_array( $frameBroken['params'][0] ?? '', array_map( static fn( string $locale ): string => (string) ( ( include NINO_FEATURES_DIR. '/Builder/text/'. $locale. '.php' )['[[/_admin/builder/kind/header-wrap]]'] ?? '' ), [ 'de_DE', 'en_US' ] ), true ) === true );
+check( 'the sentence of a template that cannot be read names the page by the name it has in the language of the view and never by the file',
+	$homeNames !== [] && ( $named['params'][0] ?? '' ) === ( $homeNames[0][\Nino\Admin\Admin::contentLocale( $site )] ?? '' ) && ( $named['params'][0] ?? '' ) !== 'page-home' );
 
 
 // ---------------------------------------------------------------------------------------------------------------------------------
@@ -1687,7 +1684,7 @@ $live = [ 'live' => true, 'last' => false ];
 $in = static fn( string $block, string $variant, string $name ): array => $uses[$block][$variant]['templates'][$name] ?? [];
 $on = static fn( string $block, string $variant, string $name ): bool => ( $uses[$block][$variant]['templates'][$name]['live'] ?? false ) === true;
 
-check( 'the finder counts for each block and variant the page templates and the templates of a header or a footer whose roots carry its marks - the form of block.tpl under the name \'\' - and the templates whose last state only has them, and the action answers the same to the one who designs',
+check( 'the finder counts for each block and variant the page templates and the templates of a header or a footer of the project whose roots carry its marks - the form of block.tpl under the name \'\' - and the templates whose last state only has them, and the action answers the same to the one who designs',
 	$on( 'split-image-text', '', 'page-variants' ) && $on( 'hero-full', '', 'page-variants' ) && $on( 'list-over-elements', '', 'page-variants' ) && $in( 'header-line', '', 'frame-header-marked' ) === $live
 	&& ( $uses['header-line'][''] ?? [] )['frames'] === 1 && ( $uses['header-line'][''] ?? [] )['pages'] === 0 && ( $uses['split-image-text'][''] ?? [] )['pages'] >= 1 && ( $uses['split-image-text'][''] ?? [] )['frames'] === 0
 	&& $in( 'varied', '', 'page-varied' ) === $live && ( $uses['varied'][''] ?? [] )['pages'] === 1 && $in( 'varied', 'bare', 'page-varied' ) === [ 'live' => false, 'last' => true ] && ( $uses['varied']['bare'] ?? [] )['pages'] === 0 && ( $uses['varied']['bare'] ?? [] )['last'] === 1
@@ -1719,7 +1716,7 @@ check( 'the finder counts for each component the calls that name no look - the t
 // the answer to the hook of what the pages use, which a feature asks that must say what a change would leave without: the finder's own maps under 'blocks', 'looks' and 'bare', and what an asker before it said is kept
 $asking = [];
 $usesAnswer = \Nino\Callbacks::doCallbacks( $site, '/theme/uses', $asking );
-check( 'the Builder answers the hook \'/theme/uses\' with what the finders count, under \'blocks\', \'looks\' and \'bare\' and nothing else', is_array( $usesAnswer ) === true && ( $usesAnswer['blocks'] ?? null ) === $uses && ( $usesAnswer['looks'] ?? null ) === $looks['looks'] && ( $usesAnswer['bare'] ?? null ) === $looks['bare'] && array_keys( $usesAnswer ) === [ 'blocks', 'looks', 'bare' ] );
+check( 'the Builder answers the hook \'/theme/uses\' with what the finders count, under \'blocks\', \'looks\', \'bare\' and \'words\' and nothing else', is_array( $usesAnswer ) === true && ( $usesAnswer['blocks'] ?? null ) === $uses && ( $usesAnswer['looks'] ?? null ) === $looks['looks'] && ( $usesAnswer['bare'] ?? null ) === $looks['bare'] && array_keys( $usesAnswer ) === [ 'blocks', 'looks', 'bare', 'words' ] );
 $earlier = [ 'blocks' => [ 'ghost' => [ '' => [ 'pages' => 4, 'frames' => 0 ] ], 'hero-full' => [ '' => [ 'pages' => 99, 'frames' => 99 ] ] ], 'looks' => [ 'section-wrap' => [ 'fancy' => [ 'pages' => 1, 'frames' => 0 ], 'band' => [ 'pages' => 77, 'frames' => 0 ] ] ], 'bare' => [ 'ghost-box' => [ 'pages' => 5 ] ], 'other' => [ 'x' => 1 ] ];
 $merged = \Nino\Modules\Builder::uses( $site, $earlier );
 check( '...and keeps what an asker before it answered: its blocks, looks and bare calls stay beside the finder\'s, its entry stands where both name the same one, and what it answered under another key stays', ( $merged['blocks']['ghost'][''] ?? [] ) === [ 'pages' => 4, 'frames' => 0 ] && ( $merged['blocks']['hero-full'][''] ?? [] )['pages'] === 99

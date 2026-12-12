@@ -94,8 +94,7 @@ const words = {
 	let match;
 	const direct = /word\(\s*'([a-z-]+\/[a-z0-9-]+)'/g;
 	const named = /'\/_admin\/builder\/([a-z-]+\/[a-z0-9-]+)'/g;
-	// The panel asks for words in two scripts: its own, and the one of the tab of the frames, which draws the list of them and the forms round their editor
-	const scanned = script+ '\n'+ fs.readFileSync( path.join( featureDir, 'assets/admin-frames.js' ), 'utf8' );
+	const scanned = script;
 
 	while( ( match = direct.exec( scanned ) ) !== null )
 		asked.add( match[1] );
@@ -126,10 +125,10 @@ const words = {
 	[ 'shows-on', 'shows-off', 'reset-tablet', 'reset-desktop' ].forEach( function( key ) { asked.add( 'rows/'+ key ) } );
 	asked.add('look/regular');
 	// The id of a section in its bar: what is wrong with a new one
-	[ 'form', 'long', 'taken', 'why-frame', 'why-block', 'why-content', 'why-locked' ].forEach( function( key ) { asked.add( 'ident/'+ key ) } );
+	[ 'form', 'long', 'taken', 'why-block', 'why-content', 'why-locked' ].forEach( function( key ) { asked.add( 'ident/'+ key ) } );
 	asked.add('field/read-id');
-	// What the panel says of itself in PHP: the pane's tabs (the pages, the header and the footer) and the name of the feature at the right
-	[ 'tab/pages', 'tab/frames', 'scope/name' ].forEach( function( key ) { asked.add( key ) } );
+	// What the panel says of itself in PHP: the pane's tab (the pages) and the name of the feature at the right
+	[ 'tab/pages', 'scope/name' ].forEach( function( key ) { asked.add( key ) } );
 	[ 'pick', 'new', 'fixed', 'page', 'address' ].forEach( function( key ) { asked.add( 'source/tab-'+ key ) } );
 	// Where a text is from, the technical fields of an element and the menus of the starter site
 	[ 'company', 'website', 'mail', 'project', 'common', 'page', 'feature', 'module', 'place' ].forEach( function( key ) { asked.add( 'source/area-'+ key ) } );
@@ -144,18 +143,14 @@ const words = {
 	[ 'none', 'has', 'chosen', 'taken', 'upload', 'replace', 'remove' ].forEach( function( key ) { asked.add( 'place/own-'+ key ) } );
 	// A page that has lost the call of its head or of its foot, and the way to put it back
 	[ 'header', 'footer' ].forEach( function( key ) { [ 'missing-', 'restore-', 'restored-' ].forEach( function( kind ) { asked.add( 'frame/'+ kind+ key ) } ) } );
-	// The dialog that gives a frame its block, and what is said of the choice, in the words of the side that is chosen for
-	[ 'header', 'footer' ].forEach( function( key ) { [ 'choose-title', 'pick-note', 'changed', 'none', 'confirm-title', 'confirm-message', 'confirm-free', 'chosen', 'undone' ].forEach( function( kind ) { asked.add( 'frame/'+ kind+ '-'+ key ) } ) } );
-	// The tab of the frames says what it does in the word of the side of the frame: made, edited, renamed, deleted, kept as a block, and the block that replaces the standard one - the standard frame is told by the word of its side in the question and in what is said after it
-	[ 'header', 'footer' ].forEach( function( key ) { [ 'created', 'edit-of', 'edit', 'choose', 'choose-of', 'undo', 'undo-of', 'adopt', 'rename-of', 'rename-title', 'renamed', 'remove-of', 'remove-title', 'remove-message', 'remove-used', 'removed', 'adopt-of', 'adopt-message', 'insert', 'insert-of', 'confirm-message' ].forEach( function( kind ) { asked.add( 'frame/'+ kind+ '-'+ key ) } ); asked.add( 'frame/confirm-message-'+ key+ '-standard' ); [ 'chosen', 'undone' ].forEach( function( kind ) { asked.add( 'frame/'+ kind+ '-'+ key+ '-standard' ) } ) } );
-	// The main button of the tab says the word of the side that is chosen, and the question about a language that has no text one of two sentences
-	asked.add('frame/confirm-nolegal');
-	[ 'frame/new', 'frame/new-header', 'frame/new-footer', 'frame/adopt-gaps-message', 'frame/adopt-gaps-own' ].forEach( function( key ) { asked.add( key ) } );
+	// The way from the outline to the form of the header or the footer, and what is said where there is none to open
+	[ 'header', 'footer' ].forEach( function( key ) { asked.add( 'frame/edit-'+ key ) } );
+	[ 'frame/lab-none', 'frame/lab-gone' ].forEach( function( key ) { asked.add( key ) } );
 	// The two pages whose button to delete is shut, each with its reason, and the word the server puts behind the name of a copy in the language of each name
 	[ 'home', 'not-found', 'runtime' ].forEach( function( key ) { asked.add( 'list/locked-'+ key ) } );
 	asked.add('new/copy');
 	[ 'header', 'footer' ].forEach( function( key ) { asked.add( 'frame/'+ key ) } );
-	[ 'content', 'build', 'design', 'develop', 'content-edit', 'build-edit', 'design-edit', 'develop-html' ].forEach( function( key ) { asked.add( 'scope/'+ key ) } );
+	[ 'content', 'build', 'design', 'content-edit', 'build-edit', 'design-edit' ].forEach( function( key ) { asked.add( 'scope/'+ key ) } );
 	// The two placeholders of the kernel, which the script puts together from their addresses
 	[ 'landscape', 'mark' ].forEach( function( key ) { asked.add( 'place/ph-'+ key ) } );
 	// The failure of a load is the one the shell's panel() asks for by the name of the panel
@@ -165,15 +160,6 @@ const words = {
 	const missing = Array.from( asked ).filter( function( key ) { return words.en['/_admin/builder/'+ key] === undefined || words.de['/_admin/builder/'+ key] === undefined } );
 
 	check( 'A. every word the script asks for - '+ asked.size+ ' of them - is a fill of the panel in both interface languages', missing.length === 0 && asked.size > 20 );
-	// The word after a new frame is made names the way to a page that shows it - the place where a page chooses its frames - in each language of the panel
-	const created = [ 'de', 'en' ].every( function( lang ) { return [ 'header', 'footer' ].every( function( side ) {
-
-		const said = String( words[lang]['/_admin/builder/frame/created-'+ side] ), label = String( words[lang]['/_admin/builder/frames/page'] );
-
-		return label !== 'undefined' && said.indexOf( label ) !== -1 && said.indexOf('%s') !== -1;
-	} ) } );
-
-	check( 'A. the word that follows a new header or footer names the place where a page chooses its frames, in the words of both languages of the panel', created === true );
 	check( 'A. every question the panel asks has a title, a word of the panel or of the workbench', dialogsWithoutTitle( [ path.join( featureDir, 'assets/admin.js' ) ] ).length === 0, dialogsWithoutTitle( [ path.join( featureDir, 'assets/admin.js' ) ] ).join() );
 	check( 'A. a dialog of the panel takes its width from the size the workbench gives it: no call names a class of a dialog, and the stylesheet gives no dialog a width', /nino-admin-dialog--/.test( script ) === false && /dialog[^{}]*\{[^}]*\bwidth\s*:/.test( fs.readFileSync( path.join( featureDir, 'assets/admin.css' ), 'utf8' ) ) === false );
 	check( 'A. no fill of the panel is left without a reader, the same fills stand in both languages and a placeholder is the same in both', Object.keys( words.en ).filter( function( key ) {
@@ -203,7 +189,7 @@ const written = [];
 let answer = 'save';
 
 // The router of the workbench itself: what the panel writes is read back by it
-const codec = shellRouter( { builder : [ [ 'builder', 'builder' ], [ 'builder-frames', 'frames' ], [ 'builder-settings', 'settings' ] ] } );
+const codec = shellRouter( { builder : [ [ 'builder', 'builder' ], [ 'builder-settings', 'settings' ] ] } );
 
 context.window = { setTimeout : function() {}, Nino : { admin : { router : codec.stub( { go : function( panel, parts ) { codec.check( panel, parts ); went.parts = parts }, set : function() {}, current : function() { return { panel : 'builder', parts : went.parts } } } ), dirty : { guard : function( keys, run, cancel ) { questions.push( keys.join() ); answer === 'cancel' ? cancel() : run() } }, workLocale : { current : 'de_DE', follow : function( name, handler ) { followers.push( { name : name, handler : handler } ) }, set : function( locale ) { chosen.push( locale ) } }, sessionLocale : { set current( locale ) { written.push( locale ) } } }, adminUi : { panel : function( spec ) { return spec }, format : function( text ) { return text }, scaleFrame : function() {}, iconButton : function() { return { dataset : {}, setAttribute : function() {}, classList : { toggle : function() {} }, addEventListener : function() {} } }, hint : function() { return {} }, emptyState : function() { return {} }, button : function() { return { dataset : {}, addEventListener : function() {}, classList : { add : function() {} }, setAttribute : function() {}, appendChild : function() {}, disabled : false } }, el : function( tag, className, text ) { const attributes = {}; const listeners = {}; const element = { tag : tag, className : className, text : text, attributes : attributes, listeners : listeners, dataset : {}, addEventListener : function( type, run ) { listeners[type] = run }, classList : { add : function() {} }, setAttribute : function( name, value ) { attributes[name] = value }, appendChild : function() {} }; made.push( element ); return element } }, content : { getText : function() { return '' } } }, document : context.document };
 context.Nino = context.window.Nino;
@@ -228,7 +214,6 @@ const fresh = function() {
 	S.copies = {};
 	S.undo = [];
 	S.redo = [];
-	S.frame = false;
 	S.level = 3;
 	S.locale = 'de_DE';
 	S.ready = true;
@@ -404,13 +389,10 @@ check( 'B. the languages of the site get what the block has: the native one the 
 	const words = S.texts['/template/page-home/hero-2/title'] ?? S.texts['/template/page-home/hero-3/title'] ?? S.texts['/template/page-home/hero-4/title'];
 	return Object.keys( words ).join() === 'de_DE' && words.de_DE === 'Title';
 } )() );
-check( 'B. a block is put in at each seam between the calls of the frames - behind the first, up to the last -, the button of a seam is carried by the block beside it, and a frame has none', ( function() {
+check( 'B. a block is put in at each seam between the calls of the frames - behind the first, up to the last -, the button of a seam is carried by the block beside it', ( function() {
 	fresh();
 	const spots = builder.points().map( function( spot ) { return spot.b+ ':'+ spot.carry+ ':'+ ( spot.block === null ? '' : S.top[spot.block].a.id ) } ).join();
-	S.frame = true;
-	const none = builder.points().length === 0;
-	S.frame = false;
-	return spots === '1:before:hero,2:after:hero,3:after:start' && none === true;
+	return spots === '1:before:hero,2:after:hero,3:after:start';
 } )() );
 check( 'B. a page that has no block has a place - at its top, between its pieces and at its end, anywhere where it has no call of a frame - and a block put in there stands where the place is', ( function() {
 	fresh();
@@ -511,7 +493,7 @@ check( 'B. a page that has no call of its foot says so quietly in the outline - 
 
 		return whole === true && quietly === true;
 	} )() );
-check( 'B. the component whose schema says markup is the markup of the page whatever its name: what it holds is the account\'s that may develop, for the others the block that holds it is locked, and the block has the icon of code',
+check( 'B. the component whose schema says markup is the markup of the page whatever its name: the block that holds it is locked for every step, and the block has the icon of code',
 	( function() {
 		fresh();
 		const block = { n : 'section-wrap', s : '', a : { id : 'raw' }, c : [ { t : '\n' }, { n : 'rawbox', s : '', a : {}, c : [ { t : '<p>x</p>' } ] }, { t : '\n' } ] };
@@ -519,11 +501,11 @@ check( 'B. the component whose schema says markup is the markup of the page what
 		S.schemas.rawbox = { label : 'Raw', markup : true, container : false, side : '' };
 		S.level = 3;
 		const closed = builder.free( block );
-		S.level = 4;
-		const open = builder.free( block );
-		return closed === false && open === true && builder.iconOf( block ) === 'code';
+		S.level = 2;
+		const other = builder.free( block );
+		return closed === false && other === false && builder.iconOf( block ) === 'code';
 	} )() );
-check( 'B. what the call of html holds is the account\'s that may develop: for the others the block that holds text in it is locked, for that account it is a block like any other - and the words of a new text are the ones of the language of the page', ( function() {
+check( 'B. what the call of html holds is written by no step: the block that holds text in it is locked for every step - and the words of a new text are the ones of the language of the page', ( function() {
 	fresh();
 	const html = { n : 'html', s : '', a : {}, c : [ { t : '<p>x</p>' } ] };
 	const block = { n : 'section-wrap', s : '', a : { id : 'raw' }, c : [ { t : '\n' }, html, { t : '\n' } ] };
@@ -531,12 +513,12 @@ check( 'B. what the call of html holds is the account\'s that may develop: for t
 	S.schemas.html = { label : 'HTML', markup : true, container : false, side : '' };
 	S.level = 3;
 	const closed = builder.free( block );
-	S.level = 4;
-	const open = builder.free( block );
+	S.level = 2;
+	const other = builder.free( block );
 	S.level = 1;
 	S.fresh = { de_DE : 'Neuer Text', en_US : 'New text' };
 	S.locale = 'en_US';
-	return closed === false && open === true && builder.freshText() === 'New text';
+	return closed === false && other === false && builder.freshText() === 'New text';
 } )() );
 context.window.Nino.admin.builder.call = function( name, data ) { went.calls.push( [ name, data ] ) };
 
@@ -863,18 +845,15 @@ check( 'D. a text the language of the view has none of is shown as the page show
 	return builder.fallbackText( '/template/page-home/hero/x' ) === 'English' && builder.fallbackText( '/template/page-home/hero/y' ) === 'Hallo' && builder.fallbackText( '/template/page-home/hero/none' ) === '';
 } )() );
 
-check( 'D. a picture of the page that may be exchanged where it stands is a call that is a picture or a call that reads one as an attribute, and a slot of the page - not a slot of another place, not a picture of a frame - and its alt is the key of the page it reads', ( function() {
+check( 'D. a picture of the page that may be exchanged where it stands is a call that is a picture or a call that reads one as an attribute, and a slot of the page - not a slot of another place - and its alt is the key of the page it reads', ( function() {
 	extended();
 	S.template = 'page-home';
 	S.sources = [ { path : '3.1', kind : 'image', attribute : '', key : '/template/page-home/hero/picture' }, { path : '3.2', kind : 'image', attribute : '', key : '/logo' }, { path : '3.3', kind : 'image', attribute : 'image', key : '/template/page-home/hero/background' }, { path : '3.4', kind : 'text', attribute : '', key : '/template/page-home/hero/title' } ];
 	S.top[3].c[1] = { n : 'image', s : '~picture', a : { alt : '~alt' }, c : null };
 	S.images = {};
 	const found = builder.pictureTargets();
-	S.frame = true;
-	const frame = builder.pictureTargets().length;
-	S.frame = false;
 
-	return found.length === 2 && found[0].path === '3.1' && found[0].attribute === false && found[0].alt === '/template/page-home/hero/alt' && found[1].path === '3.3' && found[1].attribute === true && found[1].key === '/template/page-home/hero/background' && frame === 0;
+	return found.length === 2 && found[0].path === '3.1' && found[0].attribute === false && found[0].alt === '/template/page-home/hero/alt' && found[1].path === '3.3' && found[1].attribute === true && found[1].key === '/template/page-home/hero/background';
 } )() );
 
 check( 'D. the pictures the server is told of are the slots with their size and the file that was made for them, and never the address of the picture', ( function() {
@@ -1025,7 +1004,7 @@ check( 'F287. the jump marks of the page that point at the id that goes - href="
 } )() );
 
 check( 'F287. the change of an id says what it moved on the page, and asks the server which other pages still link to the old id - the ids of the section and of what is inside it, only for a page - and names them, three at most and the rest counted, in the line of the bar',
-	/api\( 'anchorlinks', \{ ids : ids \}/.test( script ) === true && /S\.sheet !== 'page' \|\| S\.frame === true/.test( script ) === true && /moved === 1 \? word\( 'ident\/relinked-one', '#'\+ now \) : word\( 'ident\/relinked', String\( moved \), '#'\+ now \)/.test( script ) === true && /others\.pages\.slice\( 0, 3 \)/.test( script ) === true && /word\( 'ident\/others-more', String\( others\.pages\.length - 3 \) \)/.test( script ) === true
+	/api\( 'anchorlinks', \{ ids : ids \}/.test( script ) === true && /S\.sheet !== 'page'/.test( script ) === true && /moved === 1 \? word\( 'ident\/relinked-one', '#'\+ now \) : word\( 'ident\/relinked', String\( moved \), '#'\+ now \)/.test( script ) === true && /others\.pages\.slice\( 0, 3 \)/.test( script ) === true && /word\( 'ident\/others-more', String\( others\.pages\.length - 3 \) \)/.test( script ) === true
 	&& /if\( lines\.length > 0 && S\.view !== null \)\s*S\.view\.bar\.line\.idle\( lines\.join\(' '\) \)/.test( script ) === true && /announceLinks\( id, value, wasIds, S\.relinked \)/.test( script ) === true );
 
 check( 'P6. an id that is no id, is too long or is another one of the page - or one a text or a picture place of the page already has for a scope - is refused with its reason, and nothing is changed and no step is made', ( function() {
@@ -1046,7 +1025,7 @@ check( 'P6. an id that is no id, is too long or is another one of the page - or 
 	return answers.join() === 'form,form,form,form,form,form,long,taken,taken' && unsaved === 'taken' && JSON.stringify( [ S.top, S.texts, S.copies ] ) === before && S.undo.length === 0 && builder.identProblem( at, 'fresh-id' ) === '';
 } )() );
 
-check( 'P6. the id stays where it is the page\'s or the block\'s own and says why: not for the one who writes the content or builds, not in a frame of the site, not in the editor of a block, not for a block with a locked piece', ( function() {
+check( 'P6. the id stays where it is the page\'s or the block\'s own and says why: not for the one who writes the content or builds, not in the editor of a block, not for a block with a locked piece', ( function() {
 	fresh();
 	const [ at ] = blocks();
 	const open = builder.identWhy( S.top[at] ) === '';
@@ -1056,14 +1035,11 @@ check( 'P6. the id stays where it is the page\'s or the block\'s own and says wh
 	S.level = 2;
 	const building = builder.identWhy( S.top[at] ) !== '' && builder.renameBlock( at, 'intro' ) === 'locked';
 	S.level = 3;
-	S.frame = true;
-	const frame = builder.identWhy( S.top[at] ) !== '' && builder.renameBlock( at, 'intro' ) === 'locked';
-	S.frame = false;
 	S.sheet = 'block';
 	const sheet = builder.identWhy( S.top[at] ) !== '' && builder.renameBlock( at, 'intro' ) === 'locked';
 	S.sheet = 'page';
 
-	return open === true && content === true && building === true && frame === true && sheet === true && idsOf().join() === 'hero,start';
+	return open === true && content === true && building === true && sheet === true && idsOf().join() === 'hero,start';
 } )() );
 
 check( 'P6. the bar of a section shows the id and not the word Section: the id is a button that a press turns into a field in the same place - Enter and leaving take it, Escape leaves it as it was - and what is wrong with it is said at the field', ( function() {
@@ -1094,14 +1070,20 @@ check( 'F285. a call of the frame of a page says its side and what it chooses: t
 	&& builder.choiceOfCall( { n : 'frame', s : '/templates/frame-footer-none' } ) === 'none' && builder.frameWord( 'landing' ) === 'landing' );
 
 {
-	S.frameNames = { header : { landing : 'Landing' }, footer : {} };
+	const info = { standard : 'Classic \u00B7 Header', labels : { landing : 'Classic \u00B7 Landing' } };
+	const getText = context.window.Nino.content.getText;
 
-	check( 'F286. a frame of the site that has a name is called by it - in the choice of a page and in the outline, with the word quietly beside it - and by its word where it has none; the standard frames and none are called by the words of the panel, and the name of the other side is not borrowed',
-		builder.frameWord( 'landing', 'header' ) === 'Landing' && builder.frameWord( 'landing', 'footer' ) === 'landing' && builder.frameWord( 'zwei', 'header' ) === 'zwei' && builder.frameWord( 'default', 'header' ) !== 'Landing' && builder.frameWord( 'none', 'header' ) !== 'Landing');
+	// The words of the panel are told as their key
+	context.window.Nino.content.getText = function( key ) { return key.split('/').slice( -2 ).join('/') };
 
-	S.frameNames = null;
+	const told = [ builder.frameWord( 'default', info ), builder.frameWord( 'default' ), builder.frameWord( 'none', info ), builder.frameWord( 'none' ) ];
+
+	context.window.Nino.content.getText = getText;
+
+	check( 'F286. a form of the theme is called by its label - in the choice of a page, "Block \u00B7 Form" - and by its word where the theme has none; the standard form is called by the word of the panel with the form beside it where the theme names one, and none by the word of the panel',
+		builder.frameWord( 'landing', info ) === 'Classic \u00B7 Landing' && builder.frameWord( 'zwei', info ) === 'zwei' && builder.frameWord( 'landing' ) === 'landing'
+		&& told.join() === 'frames/look-standard,frames/default,frames/none,frames/none' );
 }
-
 
 check( 'F285. the choice of both frames is written in ONE step of the undo, and the undo brings back both calls: the page that called the scaffold calls its frames - the header with the word, the footer with none - and the rest of the page is not touched',
 	( function() {
@@ -1127,7 +1109,7 @@ check( 'F285. the first change of a page that calls the scaffold itself writes b
 		return none === false && some === true && frameCalls().join() === 'frame /templates/frame-header-landing,frame /templates/frame-footer' && unchanged.indexOf( 'html-header' ) !== -1;
 	} )() );
 
-check( 'F285. a choice that is the choice is no change and makes no step; a word that is not a word - a path, a capital, a space, a second hyphen - is no choice; the one who may not design and a frame of the site change nothing',
+check( 'F285. a choice that is the choice is no change and makes no step; a word that is not a word - a path, a capital, a space, a second hyphen - is no choice; the one who may not design changes nothing',
 	( function() {
 		fresh();
 		S.sheet = 'page';
@@ -1140,11 +1122,8 @@ check( 'F285. a choice that is the choice is no change and makes no step; a word
 		S.level = 1;
 		const content = builder.setFrames( { footer : 'none' } );
 		S.level = 3;
-		S.frame = true;
-		const frame = builder.setFrames( { footer : 'none' } );
-		S.frame = false;
 
-		return same === false && bad.every( function( one ) { return one === false } ) && content === false && frame === false && S.undo.length === steps && JSON.stringify( S.top ) === before;
+		return same === false && bad.every( function( one ) { return one === false } ) && content === false && S.undo.length === steps && JSON.stringify( S.top ) === before;
 	} )() );
 
 /** The calls of the top level that choose the look of the page, as the words they choose */
@@ -1184,7 +1163,7 @@ check( 'F. another look takes the place of the call the page has - one call, in 
 		return swapped === true && words === 'wide' && same === true && taken === true && lookCalls().length === 0 && JSON.stringify( S.top ) === before;
 	} )() );
 
-check( 'F. a look that is the look of the page is no change and makes no step - nor is the standard look of a page that has none -; a word that is no word of a look, a page that calls no head, the one who may not design, a frame of the site and a sheet that is no page change nothing',
+check( 'F. a look that is the look of the page is no change and makes no step - nor is the standard look of a page that has none -; a word that is no word of a look, a page that calls no head, the one who may not design and a sheet that is no page change nothing',
 	( function() {
 		fresh();
 		S.sheet = 'page';
@@ -1197,10 +1176,7 @@ check( 'F. a look that is the look of the page is no change and makes no step - 
 		S.level = 1;
 		const content = builder.setFrames( { look : 'wide' } );
 		S.level = 3;
-		S.frame = true;
-		const frame = builder.setFrames( { look : 'wide' } );
-		S.frame = false;
-		S.sheet = 'frame';
+		S.sheet = 'block';
 		const sheet = builder.setFrames( { look : 'wide' } );
 		const kept = S.undo.length === steps && JSON.stringify( S.top ) === before;
 
@@ -1210,7 +1186,7 @@ check( 'F. a look that is the look of the page is no change and makes no step - 
 		S.top = S.top.filter( function( node ) { return builder.sideOfCall( node ) === null } );
 		const headless = builder.setFrames( { look : 'narrow' } );
 
-		return same === false && bad.every( function( one ) { return one === false } ) && content === false && frame === false && sheet === false && kept === true && none === false && headless === false && lookCalls().length === 0 && S.undo.length === 0;
+		return same === false && bad.every( function( one ) { return one === false } ) && content === false && sheet === false && kept === true && none === false && headless === false && lookCalls().length === 0 && S.undo.length === 0;
 	} )() );
 
 check( 'F. the look and the frames are one step: the frames are written as calls of a frame, the look behind the call of the head - and a choice of the look alone leaves a call of the scaffold as it is',
@@ -1259,7 +1235,7 @@ check( 'F285. the lightbox "Frames of this page" is the workbench\'s dialog with
 	( function() {
 		const script = require('fs').readFileSync( require('path').join( __dirname, '../assets/admin.js' ), 'utf8' );
 
-		return /Nino\.adminUi\.iconButton\( 'panels-top-left', word\('frames\/page'\)/.test( script ) === true && /S\.sheet === 'page' && S\.frame === false && advanced === false && S\.level >= DESIGN/.test( script ) === true
+		return /Nino\.adminUi\.iconButton\( 'panels-top-left', word\('frames\/page'\)/.test( script ) === true && /S\.sheet === 'page' && advanced === false && S\.level >= DESIGN/.test( script ) === true
 			&& /api\( 'pageframes', \{\}/.test( script ) === true && /api\( 'pageframetile', \{ side : group\.key, word : item\.value \}/.test( script ) === true && /typeof Nino\.adminUi\.tileChoice === 'function' \? Nino\.adminUi\.tileChoice\( options \) : legacyTiles\( options \)/.test( script ) === true
 			&& /const tiles = frameTileChoice\( groups \);/.test( script ) === true && /if\( value === 'set' \)\s*setFrames\( frameValues\( tiles, groups, have \) \)/.test( script ) === true && /content\s*: root,/.test( script ) === true
 			&& /api\( 'scaffold', \{ side : side \}/.test( script ) === true && /Nino\.adminUi\.confirm\( 'destructive', \{[\s\S]{0,260}nested\s*: true/.test( script ) === true;

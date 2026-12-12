@@ -28,8 +28,6 @@ const sheet = fs.readFileSync( path.join( featureDir, 'assets/admin.css' ), 'utf
 const de = fs.readFileSync( path.join( featureDir, 'text/de_DE.php' ), 'utf8' );
 const en = fs.readFileSync( path.join( featureDir, 'text/en_US.php' ), 'utf8' );
 const panelPhp = fs.readFileSync( path.join( featureDir, 'Admin/Admin.php' ), 'utf8' );
-const tabPhp = fs.readFileSync( path.join( featureDir, 'FramesTab/FramesTab.php' ), 'utf8' );
-const tabScript = fs.readFileSync( path.join( featureDir, 'assets/admin-frames.js' ), 'utf8' );
 const notices = fs.readFileSync( path.join( featureDir, '../../THIRD-PARTY-NOTICES.md' ), 'utf8' );
 
 const has = function( pattern ) { return pattern.test( script ) };
@@ -43,7 +41,7 @@ const word = function( text, key ) {
 console.log( '\nA. The page' );
 
 check( 'A1. the page has no extended view and no frame view: no button "Advanced", no way into one, no choice of the two frames, no frame in an address of the panel',
-	has( /openExtended|openFrames|advancedParts|(?<!#)builder-frames(?!-list|')|label\/advanced|label\/frames|ACTION_ICONS\.advanced/ ) === false && has( /actions\.push\( \{ key : 'advanced'/ ) === false );
+	has( /openExtended|openFrames|advancedParts|label\/advanced|label\/frames|ACTION_ICONS\.advanced/ ) === false && has( /actions\.push\( \{ key : 'advanced'/ ) === false );
 check( 'A2. the old address #builder/<page>/<block> opens the page with the block marked - and tells where the block is gone - and a frame is no address of the panel',
 	has( /block : blockOf\( parts \)/ ) === true && has( /router\.isWord\( parts, 1, 'header' \) === true \|\| router\.isWord\( parts, 1, 'footer' \) === true/ ) === true && has( /if\( atOf\( target\.block \) !== -1 \)\s*selectBlock\( target\.block, true \)/ ) === true && has( /msg\/no-block/ ) === true
 	&& has( /if\( part === '@header' \)\s*return 'frame-header'/ ) === false );
@@ -51,25 +49,21 @@ check( 'A3. the dialog "Insert block" has no button that takes a block of the pr
 	has( /blockdrop|askDrop|builder-tile-drop|insert\/drop|confirm\/drop/ ) === false && sheet.indexOf( 'builder-tile-drop' ) === -1 && /builder\/(blocksave|blockdrop|offer|notation)/.test( panelPhp ) === false
 	&& has( /api\( '(blocksave|blockdrop)'/ ) === false );
 check( 'A4. the words of what is gone are gone in both languages: Advanced, the frames of the list, the old name of the step of the development, the way to open a block somewhere else, the question of a drop - and the two files have the same keys',
-	[ 'label/advanced', 'label/frames', 'label/frames-edit', 'msg/no-advanced', 'scope/develop-edit', 'confirm/drop-title', 'insert/drop', 'msg/dropped', 'own/edit' ].every( function( key ) { return word( de, key ) === '' && word( en, key ) === '' } ) );
+	[ 'label/advanced', 'label/frames', 'label/frames-edit', 'msg/no-advanced', 'scope/develop-edit', 'scope/develop', 'tab/frames', 'frame/texts-of', 'frame/choose', 'confirm/drop-title', 'insert/drop', 'msg/dropped', 'own/edit' ].every( function( key ) { return word( de, key ) === '' && word( en, key ) === '' } ) );
 
 console.log( '\nB. The way to keep a block' );
 
 // The way to keep a block of a page - the button in the lightbox, the request keep with the place of the block - is held by builder-surface-js-smoke.js, which runs the panel
 
-check( 'B3. the rows of the header and the footer in the outline are a display - "applies to all pages" - and have a button to the editor of that frame, in the tab of the frames of this pane, for the one who designs',
-	has( /item\.kind === 'frame' && S\.level >= DESIGN && \( row\.key === '@header' \|\| row\.key === '@footer' \)/ ) === true && has( /key : 'frame-edit'/ ) === true && has( /'builder-frames', \[ choice === 'default' \|\| choice === 'none' \? side : side\+ '-'\+ choice \]/ ) === true );
-check( 'B3b. the way from the row of a frame in the outline of a page to the editor of that frame is the address of the tab of the frames: #builder-frames/header, #builder-frames/footer and #builder-frames/header-landing for the frame the page chooses - and the page has no other way to a frame',
-	has( /router\.go\( 'builder-frames', \[/ ) === true && has( /\[ '@frames'/ ) === false && has( /sideOfCall\( node \) === side/ ) === true );
+check( 'B3. the rows of the header and the footer in the outline are a display - "applies to all pages" - and have a button that opens the form the page chooses where it is made, for the one who designs and only where the server told of a place for the forms',
+	has( /item\.kind === 'frame' && S\.level >= DESIGN && labThere\(\) === true && \( row\.key === '@header' \|\| row\.key === '@footer' \)/ ) === true && has( /key : 'frame-edit'/ ) === true && has( /const labThere = function\(\) \{\s*return S\.form === true;/ ) === true && has( /S\.form = data\.form === true;/ ) === true );
+check( 'B3b. the way from the row of a frame in the outline to the form is the address the server gives for the form of the call - the panel and the parts it answers, nothing of a panel written into the script - and the page has no other way to a frame',
+	has( /Nino\.admin\.router\.href\( open\.panel, open\.parts \)/ ) === true && has( new RegExp( 'theme-'+ 'lab' ) ) === false && has( /sideOfCall\( node \) === side/ ) === true );
 check( 'B4. the word of the way is in both languages and says what it does: "save as block"',
 	word( de, 'own/open' ).indexOf( 'Als Block speichern' ) !== -1 && word( en, 'own/open' ).indexOf( 'Save as block' ) !== -1 );
 
-check( 'B4b. the question before a frame is replaced says what goes with it - its texts and links are replaced by those of the block - and what the way back does, in both languages and with the capital Du',
-	/Texte und Links/.test( word( de, 'frame/confirm-message-footer' ) ) === true && /Rückgängig/.test( word( de, 'frame/confirm-message-footer' ) ) === true && /\bDu\b/.test( word( de, 'frame/confirm-message-footer' ) ) === true && /texts and links/.test( word( en, 'frame/confirm-message-footer' ) ) === true && /Undo/.test( word( en, 'frame/confirm-message-footer' ) ) === true );
-
-check( 'B5. the rows of the header and the footer have "Edit texts" for every step - the words the frame holds as its own, in every language, saved at once for every page, never a tree - and the actions that answer are the Builder\'s own and shut to a step below the content',
-	has( /actions\.push\( \{ key : 'texts', icon : 'pencil', name : word\( 'frame\/texts-of', row\.label \) \} \)/ ) === true && has( /api\( 'frametexts', \{ template : template \}/ ) === true && has( /api\( 'frametextssave', \{ template : template, texts : changed, base : response\.stamp \}/ ) === true
-	&& has( /api\( 'frametextssave', \{[^}]*tree/ ) === false && /builder\/frametexts'\s*=> \[ self::class, 'apiFrameTexts' \]/.test( panelPhp ) === true && /_gateTexts[\s\S]*LEVEL_CONTENT/.test( panelPhp ) === true );
+check( 'B5. the words of the header and the footer are no business of the panel of the pages: the rows have no "Edit texts", the panel asks for no texts of a frame and has no action that answers it',
+	has( /frame\/texts-of|openFrameTexts/ ) === false && /apiFrameTexts|_gateTexts/.test( panelPhp ) === false );
 
 console.log( '\nC. The work surface' );
 
@@ -98,9 +92,7 @@ check( 'C5. the places to put a block in are ONE button for each seam - the top 
 check( 'C5c. the bar of a section has the pencil of its section and a button for each row - no menu - and the pencil of a row is the one of every component: the section and its rows are opened by the lightbox that a component has, and the one who may only write the content has them where it has something to show',
 	has( /const sectionTools = function\( node, block \)/ ) === true && has( /pencil\.dataset\.action = 'properties'/ ) === true && has( /button\.dataset\.action = 'row'/ ) === true && has( /openProperties\( at, 'root', opener \)/ ) === true
 	&& has( /const ROW_BUTTONS\s*= 6;/ ) === true && has( /const sectionPen = function\( at \)[\s\S]*?hasProperties\( 'root' \)/ ) === true && has( /button\.addEventListener\( 'pointerenter', function\(\) \{ show\( true \) \} \)/ ) === true
-	&& [ 'label/edit-section', 'label/edit-row', 'ident/change-of', 'ident/field-of', 'ident/fixed-of', 'ident/why-frame', 'ident/why-block', 'ident/why-content', 'ident/why-locked', 'ident/form', 'ident/long', 'ident/taken' ].every( function( key ) { return word( de, key ) !== '' && word( en, key ) !== '' && word( de, key ) !== word( en, key ) } ) === true );
-check( 'C5d. the frames of the tab are all the frames of the site: a named one by the name it was given with its word beside it, and by its word where it has no name; the standard ones by the words of the side, the second line telling the word and the number of pages in a column of its own',
-	/const frameName = function\( frame \) \{\s*return frame\.default === true \? word\( 'frame\/'\+ sideOf\( frame \) \) : \( frame\.name !== '' \? frame\.name : frame\.key\.slice\( sideOf\( frame \)\.length \+ 1 \) \);/.test( tabScript ) === true && /word : frame\.default === true \? word\('frame\/standard'\) : word\( 'frame\/word-of'/.test( tabScript ) === true && /data\.frames\.filter\(/.test( tabScript ) === true );
+	&& [ 'label/edit-section', 'label/edit-row', 'ident/change-of', 'ident/field-of', 'ident/fixed-of', 'ident/why-block', 'ident/why-content', 'ident/why-locked', 'ident/form', 'ident/long', 'ident/taken' ].every( function( key ) { return word( de, key ) !== '' && word( en, key ) !== '' && word( de, key ) !== word( en, key ) } ) === true );
 check( 'C6. the pencil belongs to the component under a pointer that stands still when the page is rolled: the roll asks what is under the pointer again, and a pointer that left the page asks nothing',
 	has( /let pointerAt = null;/ ) === true && has( /doc\.addEventListener\( 'pointerleave', function\(\) \{ pointerAt = null; outerAt = null \} \)/ ) === true && has( /doc\.elementFromPoint\( pointerAt\.x, pointerAt\.y \)/ ) === true
 	&& /place\(\);\s*rollAim\(\);/.test( script ) === true );
@@ -130,8 +122,8 @@ check( 'D2. the width that is chosen in the lightbox is the width of the preview
 check( 'D6. the wide column of the settings beside the preview is the workbench\'s: split() is given settingsWidth \'wide\' for a sheet that opens its properties in the column - the Blocks editors - and for no other, and the stylesheet of the feature has no rule of its own for the width of the column of a split',
 	has( /settingsWidth\s*: S\.adapter\.props === 'panel' \? 'wide' : undefined/ ) === true && /nino-admin-split--fill > \.nino-admin-split-grid \{\s*grid-template-columns/.test( sheet ) === false && /480px/.test( sheet ) === false );
 // A source reading of the stylesheet: the node harness lays nothing out, so the rule is held by what the file says
-check( 'D7. a column too narrow for a label beside its field stacks them - the label over the field -, so that a choice is never cut: the label goes to the left of the field only where the column is 22 rem wide - the column is the one of the workbench, and the preview gives way - and the strip of the preview over the column of a narrow window is the one rule for it, in a container query of the split, for #builder-frames-app and what hosts the editor of a block (.builder-hosted)',
-	/@container builder-props \(min-width: 22rem\) \{\s*\.builder-props \.nino-admin-field \{\s*display: grid;/.test( sheet ) === true && /@container nino-split \(max-width: 44rem\) \{[\s\S]*?:is\( #builder-frames-app, \.builder-hosted \) \.nino-admin-split--fill\.builder-props-live\[data-view="settings"\] > \.nino-admin-split-grid \{\s*grid-template-rows: 9rem minmax\(0, 1fr\);/.test( sheet ) === true );
+check( 'D7. a column too narrow for a label beside its field stacks them - the label over the field -, so that a choice is never cut: the label goes to the left of the field only where the column is 22 rem wide - the column is the one of the workbench, and the preview gives way - and the strip of the preview over the column of a narrow window is the one rule for it, in a container query of the split, for what hosts the editor of a block (.builder-hosted)',
+	/@container builder-props \(min-width: 22rem\) \{\s*\.builder-props \.nino-admin-field \{\s*display: grid;/.test( sheet ) === true && /@container nino-split \(max-width: 44rem\) \{[\s\S]*?\.builder-hosted \.nino-admin-split--fill\.builder-props-live\[data-view="settings"\] > \.nino-admin-split-grid \{\s*grid-template-rows: 9rem minmax\(0, 1fr\);/.test( sheet ) === true );
 check( 'D3. the row of the devices has no caption on the screen and keeps its name for a screen reader; the inputs that the width switches share one quiet surface with it - and so does a setting that has one value for each width',
 	has( /el\( 'span', 'nino-admin-sr-only', word\('rows\/width'\) \)/ ) === true && has( /'builder-widths-group builder-widths-box'/ ) === true && has( /'nino-admin-field builder-widths-set builder-widths-box'/ ) === true
 	&& /\.builder-lightbox \.builder-widths-box \{[^}]*background: var\(--editor-bg\);/.test( sheet ) === true );
@@ -175,10 +167,6 @@ check( 'D4. the notation of a component is no part of a page: the button behind 
 check( 'D5. the notices of the third party name no strokes of the Builder: it draws no icon of its own',
 	/The catalogue's own code/.test( notices ) === false || /GLYPHS/.test( notices ) === false );
 
-check( 'F299 T1. the button of a row of the tab of the header/footer says "Auswählen" / "Choose" and keeps its name for each side - "Kopfbereich „%s“ auswählen" / "Choose header “%s”" -, and the dialog it opens has a title of its own that names what is chosen: the two do not share a key',
-	word( de, 'frame/choose' ) === 'Auswählen' && word( en, 'frame/choose' ) === 'Choose' && word( de, 'frame/choose-of-header' ) === 'Kopfbereich „%s“ auswählen' && word( en, 'frame/choose-of-header' ) === 'Choose header “%s”' && word( de, 'frame/choose-footer' ) === 'Fußbereich auswählen'
-	&& word( de, 'frame/choose-title-header' ) === 'Kopfbereich wählen' && word( de, 'frame/choose-title-footer' ) === 'Fußbereich wählen' && word( en, 'frame/choose-title-header' ) === 'Choose header' && word( en, 'frame/choose-title-footer' ) === 'Choose footer'
-	&& has( /title\s*: word\( 'frame\/choose-title-'\+ side \)/ ) === true && /Nino\.adminUi\.button\( word\('frame\/choose'\)/.test( tabScript ) === true );
 
 console.log( '\nF312. The pane of the pages' );
 
@@ -187,14 +175,13 @@ check( 'F312 a. the panel is called "Seiten" / "Pages" in the rail and over the 
 	word( de, 'nav' ) === 'Seiten' && word( en, 'nav' ) === 'Pages' && word( de, 'scope/name' ) === 'Builder' && word( en, 'scope/name' ) === 'Builder' && word( de, 'tab/pages' ) === 'Seiten' && word( en, 'tab/pages' ) === 'Pages'
 	&& /'label' => '\/_admin\/builder\/scope\/name'/.test( panelPhp ) === true && /public static function tab\(\): string \{\s*return '\/_admin\/builder\/tab\/pages';/.test( panelPhp ) === true
 	&& /\[ 'builder', '\/_admin\/builder\/nav', 61 \]/.test( panelPhp ) === true );
-check( 'F312 b. "Kopf-/Fußbereich" / "Header/footer" is a tab of the pane, a tab of the kernel\'s own kind with the step of the design of the panel and no right of its own: the panel brings it by tabs(), it has the uri builder-frames, its word, its mounts - the list and the sheet of the editor -, its file and the words of the panel; the actions are the panel\'s own',
-	/public static function tabs\(\): array \{\s*return \[ FramesTab::class \];/.test( panelPhp ) === true && /return \[ 'builder-frames', '\/_admin\/builder\/tab\/frames', \d+ \];/.test( tabPhp ) === true && /public static function perm\(\): string \{\s*return \\Nino\\Modules\\Builder::DESIGN;/.test( tabPhp ) === true
-	&& /admin-frames\.js/.test( tabPhp ) === true && /public static function template\(\): string \{[\s\S]*?templates\/frames/.test( tabPhp ) === true && /public static function actions\(\): array \{\s*return \[\];/.test( tabPhp ) === true && /public static function text\(\): string \{\s*return Admin::text\(\);/.test( tabPhp ) === true
-	&& word( de, 'tab/frames' ) === 'Kopf-/Fußbereich' && word( en, 'tab/frames' ) === 'Header/footer' && /wn\.Nino\.admin\[TAB\] = \{/.test( tabScript ) === true && /const TAB = 'builder-frames';/.test( tabScript ) === true );
-check( 'F312 c. the list of the pages has no strip of tabs of its own - none is made, none has a style, no word - and the frames are drawn by the tab itself, into its own mount, from the list of its own (builder/frame-list), not from the answer of the pages; the frames are the tab #builder/frames',
+check( 'F312 b. the pane has the pages and no other tab of the Builder: the panel brings no tab of its own, the file of the header and the footer, its template and its script are gone, and so is the word of its tab',
+	/public static function tabs\(/.test( panelPhp ) === false && fs.existsSync( path.join( featureDir, 'Frames' + 'Tab' ) ) === false && fs.existsSync( path.join( featureDir, 'assets/admin-' + 'frames.js' ) ) === false && fs.existsSync( path.join( featureDir, 'templates/frames.tpl' ) ) === false
+	&& word( de, 'tab/frames' ) === '' && word( en, 'tab/frames' ) === '' );
+check( 'F312 c. the list of the pages has no strip of tabs of its own - none is made, none has a style, no word - and the answer of the pages has no frames',
 	has( /Nino\.adminUi\.tabs\(/ ) === false && has( /builder-tabs/ ) === false && sheet.indexOf( 'builder-tabs' ) === -1 && word( de, 'tab/label' ) === '' && word( en, 'tab/label' ) === ''
-	&& has( /drawFrames|framesList/ ) === false && /call\( 'frame-list', \{\}/.test( tabScript ) === true && /dc\.getElementById\('builder-frames-list'\)/.test( tabScript ) === true
-	&& has( /framesTabFor|isFramesTab|FRAMES_TAB/ ) === false && word( de, 'frame/empty' ) === '' && word( en, 'frame/empty' ) === '' );
+	&& has( /drawFrames|framesList|frame-list/ ) === false
+	&& has( /framesTabFor|FRAMES_TAB/ ) === false && word( de, 'frame/empty' ) === '' && word( en, 'frame/empty' ) === '' );
 
 console.log( '\nF304. The dialog Source' );
 
@@ -238,8 +225,8 @@ check( 'F294 T5. the advanced part has no id row for a component below a section
 	has( /const advancedWants = function\( rel \)/ ) === true && has( /S\.level >= DESIGN && advancedWants\( rel \) === true \)\s*sections\.push\( \{ key : 'advanced'/ ) === true
 	&& has( /const id = rel === 'root' && S\.sheet === 'page' \? Object\.keys/ ) === true && has( /if\( sections\.length === 0 \) \{\s*holder\.appendChild\( el\( 'p', 'builder-props-none', word\('box\/none'\) \) \);/ ) === true
 	&& word( de, 'box/none' ) !== '' && word( en, 'box/none' ) !== '' );
-check( 'F294 T6. the tab of the frames has no heading of its own - the head of the pane names it, "Kopf-/Fußbereich" and "Header/footer" - and the word of the old heading, "Standard-Wert für jede Seite", is gone from both languages',
-	word( de, 'frame/title' ) === '' && word( en, 'frame/title' ) === '' && word( de, 'tab/frames' ) === 'Kopf-/Fußbereich' && word( en, 'tab/frames' ) === 'Header/footer' );
+check( 'F294 T6. the word of the old heading of the tab of the frames, "Standard-Wert für jede Seite", is gone from both languages',
+	word( de, 'frame/title' ) === '' && word( en, 'frame/title' ) === '' );
 
 {
 	// The word for the head and the foot of a page: in German "Kopfbereich", "Fußbereich" and "Kopf-/Fußbereich", in English "header" and "footer" and "header/footer" - the old words are in no text of the

@@ -45,8 +45,12 @@ return [
 				'de_DE' => 'Prüft, ob die Anfrage den Entwurf eines Blocks enthält, der allein angezeigt wird, oder den des Labs mit einer Demo; nur eine Demo macht die Startseite zur Demo der Gruppe.',
 			],
 			'/builder/keep' => [
-				'en_US' => 'Answers the hook of the Builder for saving a block: allows it with the lab permission on a website that uses a theme and saves the block of a page, header or footer with its images.',
+				'en_US' => 'Answers the hook of the Builder for saving a block: allows it with the lab permission on a website that uses a theme and saves the block of a page with its images.',
 				'de_DE' => 'Beantwortet den Hook des Builders zum Speichern eines Blocks: erlaubt es mit der Berechtigung für das Lab auf einer Website mit Theme und speichert den Block samt Bildern im Arbeits-Theme.',
+			],
+			'/builder/form' => [
+				'en_US' => 'Answers the hook of the Builder for the place of a form: with the lab permission on a website that uses a theme it names the lab and the address of the form of a block of the working theme.',
+				'de_DE' => 'Beantwortet den Hook des Builders für den Ort einer Form: mit der Berechtigung für das Lab auf einer Website mit Theme nennt es das Lab und die Adresse der Form eines Blocks im Arbeits-Theme.',
 			],
 			'/nino/http/response' => [
 				'en_US' => 'Answers the start page of a request that contains the draft of the lab and asks for a demo with the demo page, not saved and not for search engines.',

@@ -531,7 +531,7 @@ $wordsOn = true;
 
 	$answer = is_array( $answer ) === true ? $answer : [];
 
-	return $wordsOn === false ? $answer : $answer + [ 'words' => [ 'header' => [ $word => [ 'pages' => 4 ] ] ] ];
+	return $wordsOn === false ? $answer : array_replace( $answer, [ 'words' => [ 'header' => [ $word => [ 'pages' => 4 ] ] ] ] );
 } );
 $tree = blkTree( $dir );
 [ $status, $body ] = blkCall( $app, 'block-remove', [ 'key' => 'wide-strip' ] );

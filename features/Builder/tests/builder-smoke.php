@@ -57,7 +57,7 @@ function builderCall( array &$appData, string $action, array $data = [] ): array
 function builderOffered( array &$appData, array $tree, string $at ): array {
 
 	$canonical = Tree::canonical( $appData, $tree );
-	$offered = $canonical === null ? null : \Nino\Modules\Builder\Admin::offered( $appData, $canonical[1], $at, \Nino\Modules\Builder::level( $appData ) );
+	$offered = $canonical === null ? null : \Nino\Modules\Builder\Admin::offered( $appData, $canonical[1], $at );
 
 	return [ $offered === null ? 400 : 200, $offered ?? [] ];
 }
@@ -358,7 +358,7 @@ echo "\nB. The pages\n";
 [ $status, $list ] = builderCall( $site, 'builder/list' );
 $byTemplate = array_column( (array) ( $list['pages'] ?? [] ), null, 'template' );
 
-check( 'the list names the pages the routes answer with a template of a page - there are none in a sandbox without routes - and no frame among the pages - the frames are not pages of this panel: the list tells of them apart, as the two rows of the choice of a block, for the step of the design only (see builder-frames-smoke.php)', $status === 200 && $byTemplate === [] && array_diff( array_column( (array) ( $list['frames'] ?? [] ), 'key' ), [ 'header', 'footer' ] ) === [] );
+check( 'the list names the pages the routes answer with a template of a page - there are none in a sandbox without routes - and no header or footer among the pages and none beside them: the answer has no list of the header and the footer', $status === 200 && $byTemplate === [] && array_key_exists( 'frames', $list ) === false );
 
 $site['/nino/http/routes'] = [ 'GET://' => [ 'uri' => '/home', 'body' => '[template /templates/page-home]' ], 'GET://contact' => [ 'uri' => '/contact', 'body' => '[template /templates/page-contact]' ] ];
 [ , $list ] = builderCall( $site, 'builder/list' );
@@ -665,45 +665,14 @@ foreach( $whos as $who => $perms ) {
 
 	builderAccount( $site, 'frames-'. str_replace( ' ', '', $who ). '@example.com', $perms );
 
-	foreach( [ 'builder/open', 'builder/preview', 'builder/save', 'builder/restore', 'builder/tile', 'builder/blocks', 'builder/keys', 'builder/variant', 'builder/upload', 'builder/unstage' ] as $action )
+	foreach( [ 'builder/open', 'builder/preview', 'builder/save', 'builder/restore', 'builder/tile', 'builder/keys', 'builder/variant', 'builder/upload' ] as $action )
 		foreach( [ 'frame-header', 'frame-footer' ] as $frameName )
 			$answers[] = builderCall( $site, $action, [ 'template' => $frameName, 'tree' => [ [ 't' => "\n" ] ], 'texts' => [], 'base' => 'x', 'force' => true, 'key' => 'hero-full', 'kind' => 'types', 'uri' => 'x', 'files' => [] ] )[0];
 }
 
 builderAccount( $site, 'content@example.com', [ '/_admin/builder/manage', '/_admin/builder/content/*' ] );
-check( 'a frame is no page of this panel, for anybody: the list has none among its pages, and every action that names it - open, preview, save, restore, tile, blocks, keys, variant, upload - is a 403 for the content step, the design, the door alone, the right to develop and the whole site, with nothing written',
-	array_filter( array_column( (array) ( builderCall( $site, 'builder/list' )[1]['pages'] ?? [] ), 'template' ), static fn( string $template ): bool => str_starts_with( $template, 'frame-' ) ) === [] && array_unique( $answers ) === [ 403 ] && array_diff_key( builderSnapshot( $site ), [ 'config' => 1 ] ) === array_diff_key( $snapshot, [ 'config' => 1 ] ) );
-
-// the texts of a frame: the content step - and the design above it - reads and writes the words the frame holds as its own, with the frame's structure and every other key out of reach
-$frameSource = "[header-wrap id=\"header\"]\n\t[header-logo]\n\t[header-actions]\n\t\t[button ~button href=\"page:/contact\"]\n\t[/header-actions]\n[/header-wrap]\n";
-\Nino\Filesystem::putFileContent( $site, '/templates/frame-header.tpl', $frameSource );
-$ownKey = '/template/frame-header/header/button';
-$textsAnswers = [];
-
-foreach( [ 'content' => [ '/_admin/builder/manage', '/_admin/builder/content/*' ], 'design' => [ '/_admin/builder/manage', '/_admin/builder/design/*' ] ] as $who => $perms ) {
-
-	builderAccount( $site, 'frametexts-'. $who. '@example.com', $perms );
-	[ $read, $listed ] = builderCall( $site, 'builder/frametexts', [ 'template' => 'frame-header' ] );
-	$textsAnswers[$who. ' reads'] = $read === 200 && array_column( $listed['texts'] ?? [], 'key' ) === [ $ownKey ];
-	[ $wrote ] = builderCall( $site, 'builder/frametextssave', [ 'template' => 'frame-header', 'tree' => [ [ 'n' => 'html', 's' => '', 'a' => [], 'c' => [] ] ], 'texts' => [ $ownKey => [ 'de_DE' => 'Schreib uns '. $who ] ], 'base' => $listed['stamp'] ?? '' ] );
-	$textsAnswers[$who. ' writes'] = $wrote === 200 && ( builderWords( $site, $ownKey )['de_DE'] ?? '' ) === 'Schreib uns '. $who;
-}
-
-$before = (string) file_get_contents( builderFile( $site, 'frame-header' ) );
-$refused = [
-	builderCall( $site, 'builder/frametextssave', [ 'template' => 'frame-header', 'texts' => [ '/project/company/general/name' => [ 'de_DE' => 'X' ] ], 'force' => true ] ),
-	builderCall( $site, 'builder/frametextssave', [ 'template' => 'frame-header', 'texts' => [ '/template/page-home/hero/title' => [ 'de_DE' => 'X' ] ], 'force' => true ] ),
-];
-$refusedBy = array_map( static fn( array $answer ): string => $answer[0]. ' '. ( $answer[1]['code'] ?? '' ), $refused );
-$structure = (string) file_get_contents( builderFile( $site, 'frame-header' ) ) === $before && $before === $frameSource;
-[ $aPage ] = builderCall( $site, 'builder/frametexts', [ 'template' => 'page-home' ] );
-builderAccount( $site, 'frametexts-none@example.com', [ '/_admin/builder/manage', '/_admin/builder/zzz/edit' ] );
-[ $noStep ] = builderCall( $site, 'builder/frametexts', [ 'template' => 'frame-header' ] );
-builderAccount( $site, 'content@example.com', [ '/_admin/builder/manage', '/_admin/builder/content/*' ] );
-
-check( 'the texts of a frame are written by the content step and the design, without the right of the editor of the blocks: the words of the keys the frame holds as its own - and no other key, no page, no tree from the request, no step below the content',
-	array_filter( $textsAnswers, static fn( bool $ok ): bool => $ok === false ) === [] && $refusedBy === [ '403 builder_refused_source', '403 builder_refused_source' ] && $structure === true && $aPage === 400 && $noStep === 403 );
-\Nino\Filesystem::putFileContent( $site, '/templates/frame-header.tpl', "[header-wrap id=\"header\"]\n\t[header-logo]\n[/header-wrap]\n" );
+check( 'a header or a footer is no page of this panel, for anybody: the list has none among its pages, and every action that names it - open, preview, save, restore, tile, keys, variant, upload - is a 403 or a 404 and never an answer, for the content step, the design, the door alone, the right to develop and the whole site, with nothing written',
+	array_filter( array_column( (array) ( builderCall( $site, 'builder/list' )[1]['pages'] ?? [] ), 'template' ), static fn( string $template ): bool => str_starts_with( $template, 'frame-' ) ) === [] && array_diff( array_unique( $answers ), [ 403, 404 ] ) === [] && in_array( 404, $answers, true ) === true && array_diff_key( builderSnapshot( $site ), [ 'config' => 1 ] ) === array_diff_key( $snapshot, [ 'config' => 1 ] ) );
 
 // what holds free markup is not moved, copied or taken out in this version: the form of the contact page stays
 [ , $contact ] = builderCall( $site, 'builder/open', [ 'template' => 'page-contact' ] );
@@ -1413,7 +1382,7 @@ $frameBlock = builderInsert( $site, [ 'tree' => Tree::read( $site, "[footer-wrap
 
 [ $frameKey ] = builderCall( $site, 'builder/block', [ 'key' => 'header-line' ] );
 
-check( 'a frame takes no block from an account that may change the content, whatever the request says of it, and the block of a frame is none that is put in anywhere', $frameStatus === 403 && $frameKey === 404 && $status === 403 && builderSnapshot( $site ) === $snapshot );
+check( 'a header or a footer takes no block from an account that may change the content, whatever the request says of it, and the block of a header is none that is put in anywhere', $frameStatus === 404 && $frameKey === 404 && $status === 404 && builderSnapshot( $site ) === $snapshot );
 
 // a word that no call of the page reads is not kept, and one block that is put in leaves the others as they are
 \Nino\Text::put( $site, [], [ '/template/page-home/hero-5/title' ] );
@@ -1456,7 +1425,7 @@ for( $count = 0; $count < \Nino\Modules\Builder\Library::TILES + 4; $count++ )
 [ $aFrame ] = builderCall( $site, 'builder/tile', [ 'template' => 'frame-footer', 'key' => 'hero-full' ] );
 
 check( 'a session holds at most the number of tiles the kernel is told, whatever was asked, and a block that is not offered has no tile',
-	count( glob( $mine. '/*', GLOB_ONLYDIR ) ?: [] ) === \Nino\Modules\Builder\Library::TILES && $nothing === 404 && $aFrame === 403 );
+	count( glob( $mine. '/*', GLOB_ONLYDIR ) ?: [] ) === \Nino\Modules\Builder\Library::TILES && $nothing === 404 && $aFrame === 404 );
 
 ninoUser( $site, 'other@example.com', [ '/_admin/builder/manage' ] );
 $others = $draw( $site, $tile['query'] );
@@ -1506,8 +1475,7 @@ check( 'the address of a draft that nobody holds - dropped, never given, or run 
 check( 'a draft that another feature holds is no stray, and a token of a wrong form is never one - it does not go to the files',
 	$foreign === [ 'other-tile' => false, 'other-pictures' => false ] && array_filter( $wrong ) === [] );
 
-// the tab "Header/footer" of the pane is for the accounts that design: with the permission of the design - the door alone has none - and not for an account that is described to write the content
-// or to build
+// the pane has no tab for the header and the footer: the tabs of the pane are those of the panel and none is added for any account
 $tabsOf = static function( array &$appData ): array { return array_keys( \Nino\Admin\Admin::visiblePanels( $appData )['builder']['tabs'] ?? [] ); };
 
 ninoUser( $site, 'door-only@example.com', [ '/_admin/builder/manage' ] );
@@ -1526,16 +1494,13 @@ $noDoorPanel = \Nino\Admin\Admin::visiblePanels( $site )['builder'] ?? null;
 [ $noDoorStatus, $noDoorList ] = builderCall( $site, 'builder/list' );
 ninoUser( $site, 'builder@example.com', [ '/_admin/builder/manage', '/_admin/builder/design/*' ] );
 
-check( 'the tab "Header/footer" is registered with the right of the design: an account that holds the design has it, the one that holds the door alone has neither the tab nor frames in the list',
-	\Nino\Modules\Builder\FramesTab::perm() === \Nino\Modules\Builder::DESIGN
-	&& in_array( 'builder-frames', $doorTabs, true ) === false && in_array( 'builder-frames', $designTabs, true ) === true && ( $doorList['frames'] ?? null ) === [] );
+check( 'the pane of the Builder has no tab for the header and the footer for anybody: the account that designs, the one that holds the door alone, the one that builds and the one that writes the content have none, and the list answers none of them with a list of the header and the footer',
+	in_array( 'builder-'. 'frames', $doorTabs, true ) === false && in_array( 'builder-'. 'frames', $designTabs, true ) === false && array_key_exists( 'frames', $doorList ) === false
+	&& in_array( 'builder-'. 'frames', $contentTabs, true ) === false && $contentStatus === 200 && array_key_exists( 'frames', $contentList ) === false
+	&& in_array( 'builder-'. 'frames', $buildTabs, true ) === false && $buildStatus === 200 && array_key_exists( 'frames', $buildList ) === false );
 
-check( 'an account without the door of the Builder - a right of another panel only - has neither the panel nor its tab, and the list answers it with no frames and no pages',
-	$noDoorPanel === null && in_array( $noDoorStatus, [ 401, 403 ], true ) === true && ( $noDoorList['frames'] ?? null ) === null );
-
-check( 'an account that is described to write the content or to build has no tab "Header/footer" and gets no frames in the answer of the list',
-	in_array( 'builder-frames', $contentTabs, true ) === false && $contentStatus === 200 && ( $contentList['frames'] ?? null ) === []
-	&& in_array( 'builder-frames', $buildTabs, true ) === false && $buildStatus === 200 && ( $buildList['frames'] ?? null ) === [] );
+check( 'an account without the door of the Builder - a right of another panel only - has neither the panel nor its tab, and the list answers it with no pages',
+	$noDoorPanel === null && in_array( $noDoorStatus, [ 401, 403 ], true ) === true && array_key_exists( 'frames', $noDoorList ?? [] ) === false );
 
 check( 'the tile of one session is the page as it is for another', str_contains( $others, $narrow['texts']['de_DE']['title'] ) === false );
 
@@ -1938,7 +1903,7 @@ foreach( $firsts as $who => $got )
 // ---------------------------------------------------------------------------------------------------------------------------------
 echo "\nI. The extended view\n";
 
-// the steps: what the account holds is the step it works in - the door alone works at the content, and so does the door with the right to develop, which describes nothing and is on top of the design, and what is described in detail holds only that
+// the steps: what the account holds is the step it works in - the door alone works at the content, and so does the door with the permission /_admin/builder/develop, which gives nothing, and what is described in detail holds only that
 $steps = [];
 
 foreach( [ 'door' => [ [ '/_admin/builder/manage' ], 1 ], 'content' => [ [ '/_admin/builder/manage', '/_admin/builder/content/*' ], 1 ], 'build' => [ [ '/_admin/builder/manage', '/_admin/builder/build/*' ], 2 ],
@@ -1952,8 +1917,8 @@ foreach( [ 'door' => [ [ '/_admin/builder/manage' ], 1 ], 'content' => [ [ '/_ad
 
 $scopes = \Nino\Modules\Builder\Admin::scopes( $site )[0];
 
-check( 'the three steps are told from what an account holds: the permission of the design and the whole panel or site may design, the permission of the build may build, the door alone is the content, and so is the door with the right to develop - which describes nothing and is on top of the design; a described account that holds none of them does nothing, and the roles tab offers the three and, beside them, the right to develop as a permission of its own',
-	array_filter( $steps, static fn( bool $ok ): bool => $ok === false ) === [] && array_column( $scopes['areas'], 'perm' ) === [ '/_admin/builder/content/*', '/_admin/builder/build/*', '/_admin/builder/design/*' ] && array_column( $scopes['areas'], 'id' ) === [ 'content', 'build', 'design', 'develop' ] && array_column( $scopes['areas'][3]['actions'], 'perm' ) === [ \Nino\Modules\Builder::DEVELOP ] && $scopes['door'] === \Nino\Modules\Builder::PERM );
+check( 'the three steps are told from what an account holds: the permission of the design and the whole panel or site may design, the permission of the build may build, the door alone is the content, and so is the door with the permission /_admin/builder/develop - which gives nothing; a described account that holds none of them does nothing, and the roles tab offers the three and no other',
+	array_filter( $steps, static fn( bool $ok ): bool => $ok === false ) === [] && array_column( $scopes['areas'], 'perm' ) === [ '/_admin/builder/content/*', '/_admin/builder/build/*', '/_admin/builder/design/*' ] && array_column( $scopes['areas'], 'id' ) === [ 'content', 'build', 'design' ] && $scopes['door'] === \Nino\Modules\Builder::PERM );
 
 \Nino\Filesystem::putFileContent( $site, '/templates/page-home.tpl', (string) file_get_contents( __DIR__. '/fixtures/pages/page-home.tpl' ) );
 \Nino\Filesystem::putFileContent( $site, '/templates/page-contact.tpl', (string) file_get_contents( __DIR__. '/fixtures/pages/page-contact.tpl' ) );
@@ -2195,7 +2160,7 @@ $dialog = static function( string $source, string $container = 'section-col' ) u
 
 	$nodes = \Nino\Markup::parse( $source, \Nino\Components::containers( $framed ) );
 	$column = builderFind( $nodes, static fn( array $node ): bool => ( $node['n'] ?? '' ) === $container ) ?? '';
-	$entries = \Nino\Modules\Builder\Admin::offered( $framed, $nodes, $column, \Nino\Modules\Builder::level( $framed ) )['offers'] ?? [];
+	$entries = \Nino\Modules\Builder\Admin::offered( $framed, $nodes, $column )['offers'] ?? [];
 
 	return array_column( $entries, 'ok', 'name' );
 };
@@ -2487,42 +2452,41 @@ foreach( $tries as $label => $draft ) {
 check( 'the pieces that follow one another are one unit - a call put between them, the call of the form in another column or in a group of buttons is a 403 for what is refused and nothing is written',
 	array_filter( $answers, static fn( bool $ok ): bool => $ok === false ) === [] && $csrf > 0 && builderSnapshot( $site ) === $before );
 
-// the last state is held to the rule of the account as a save is: the pieces that the step of the development - gone from this panel, its state is kept in plain sight - took
-// out are brought back by no step that is left, the whole site's account included
-builderAccount( $site, 'developer3@example.com', [ '/*' ] );
-$developed = static function( array &$site, string $template, array $tree ): int {
-
-	$state = Store::state( $site, $template ) ?? [];
-	$prepared = Store::prepare( $site, $template, $state, $tree, [], [], [], \Nino\Modules\Builder::LEVEL_DEVELOP, [] );
-
-	return isset( $prepared['failure'] ) === true ? 500 : ( Store::commit( $site, $template, $state, [ 'source' => $prepared['source'], 'texts' => $state['texts'], 'slots' => $state['slots'] ], Store::changes( $state, $prepared, $template ), $prepared['formats'], null, $prepared['files'], \Nino\Modules\Builder::LEVEL_DEVELOP ) === null ? 200 : 500 );
-};
-$gone = builderEdit( $tree, $columns = ( builderFind( $tree, static fn( array $node ): bool => ( $node['n'] ?? '' ) === 'section-row' && ( $node['a']['gap'] ?? '' ) === '3' ) ?? '' ), static function( array $node ): array {
+// the last state is held to the rule of the account as a save is: a state that an older version kept at a step above the design - the step it says is 4 - is held to the rule of the
+// designer, by the designer and by the whole site's account, which has the design here: a 403 with the code of what is refused, nothing written, and the page says so before it is asked
+builderAccount( $site, 'designer7@example.com', [ '/_admin/builder/manage', '/_admin/builder/design/*' ] );
+[ , $open ] = builderCall( $site, 'builder/open', [ 'template' => 'page-contact' ] );
+$whole = (string) file_get_contents( builderFile( $site, 'page-contact' ) );
+$tree = $open['tree'];
+$row = builderFind( $tree, static fn( array $node ): bool => ( $node['n'] ?? '' ) === 'section-row' && ( $node['a']['gap'] ?? '' ) === '3' ) ?? '';
+$without = builderEdit( $tree, $row, static function( array $node ): array {
 
 	$calls = array_keys( array_filter( $node['c'], static fn( array $inner ): bool => isset( $inner['n'] ) === true ) );
 	array_splice( $node['c'], $calls[1] - 1, 2 );
 
 	return $node;
 } );
-$took = $developed( $site, 'page-contact', $gone );
-[ , $now ] = builderCall( $site, 'builder/open', [ 'template' => 'page-contact' ] );
+[ $deleted ] = builderCall( $site, 'builder/save', [ 'template' => 'page-contact', 'tree' => $without, 'texts' => [], 'base' => $open['stamp'] ] );
 $cut = (string) file_get_contents( builderFile( $site, 'page-contact' ) );
-builderAccount( $site, 'designer7@example.com', [ '/_admin/builder/manage', '/_admin/builder/design/*' ] );
-[ $refused, $reason ] = builderCall( $site, 'builder/restore', [ 'template' => 'page-contact', 'base' => $now['stamp'] ] );
-$kept = (string) file_get_contents( builderFile( $site, 'page-contact' ) ) === $cut;
-[ , $seen ] = builderCall( $site, 'builder/open', [ 'template' => 'page-contact' ] );
-builderAccount( $site, 'developer4@example.com', [ '/*' ] );
-[ , $seenBy ] = builderCall( $site, 'builder/open', [ 'template' => 'page-contact' ] );
-[ $given, $givenWhy ] = builderCall( $site, 'builder/restore', [ 'template' => 'page-contact', 'base' => $now['stamp'] ] );
 
-check( 'the last state brings back what the account may write and no more: the form that the step of the development took out is not brought back by a designer - a 403 that says it takes the right to develop, nothing written - nor by the whole site\'s account, which has the design here',
-	$took === 200 && str_contains( $cut, '<form' ) === false && $refused === 403 && $reason['code'] === 'builder_restore_develop' && $kept === true && $given === 403 && $givenWhy['code'] === 'builder_restore_develop' && (string) file_get_contents( builderFile( $site, 'page-contact' ) ) === $cut );
-check( 'the page says before the last state is asked for whether the account may put it back: the code of the refusal for the one that would be refused - for every step of this panel',
-	$seen['unback'] === $reason['code'] && $seenBy['unback'] === $reason['code'] && $seen['last'] > 0 );
+// the file of the last state as an older version wrote it: the same state, kept at the step above the design
+$kept = \Nino\Filesystem::getFileContent( $site, Store::PREVIOUS. '/page-contact.php', [] );
+\Nino\Filesystem::putFileContent( $site, Store::PREVIOUS. '/page-contact.php', [ 'step' => 4 ] + $kept );
+$stepped = [];
+
+foreach( [ 'designer' => [ '/_admin/builder/manage', '/_admin/builder/design/*' ], 'blanket' => [ '/*' ] ] as $who => $perms ) {
+
+	builderAccount( $site, $who. '-stepped@example.com', $perms );
+	[ , $seenBy ] = builderCall( $site, 'builder/open', [ 'template' => 'page-contact' ] );
+	[ $refused, $reason ] = builderCall( $site, 'builder/restore', [ 'template' => 'page-contact', 'base' => $seenBy['stamp'] ] );
+	$stepped[$who] = [ $refused, $reason['code'] ?? '', $seenBy['unback'] === ( $reason['code'] ?? '-' ), (string) file_get_contents( builderFile( $site, 'page-contact' ) ) === $cut ];
+}
+
+check( 'the last state that an older version kept at a step above the design is held to the rule of the designer, for the designer and for the whole site\'s account: 403, the code of what is refused, the page says the same code before it is asked, and nothing is written',
+	$deleted === 200 && str_contains( $cut, '<form' ) === false && $stepped === [ 'designer' => [ 403, 'builder_refused_free', true, true ], 'blanket' => [ 403, 'builder_refused_free', true, true ] ] );
 \Nino\Filesystem::putFileContent( $site, '/templates/page-contact.tpl', (string) file_get_contents( __DIR__. '/fixtures/pages/page-contact.tpl' ) );
 
-// the last state of a save is that save taken back for the step that wrote it and the ones above: a designer gets their own deletion of the form back, and what a
-// developer saved is held to the rule of the designer
+// the last state of a save is that save taken back for the step that wrote it: a designer gets their own deletion of the form back
 builderAccount( $site, 'designer8@example.com', [ '/_admin/builder/manage', '/_admin/builder/design/*' ] );
 [ , $open ] = builderCall( $site, 'builder/open', [ 'template' => 'page-contact' ] );
 $whole = (string) file_get_contents( builderFile( $site, 'page-contact' ) );
@@ -2539,13 +2503,8 @@ $without = builderEdit( $tree, $row, static function( array $node ): array {
 [ , $now ] = builderCall( $site, 'builder/open', [ 'template' => 'page-contact' ] );
 [ $back ] = builderCall( $site, 'builder/restore', [ 'template' => 'page-contact', 'base' => $now['stamp'] ] );
 $asWas = (string) file_get_contents( builderFile( $site, 'page-contact' ) ) === $whole;
-$again = $developed( $site, 'page-contact', $without );
-builderAccount( $site, 'designer9@example.com', [ '/_admin/builder/manage', '/_admin/builder/design/*' ] );
-[ , $now ] = builderCall( $site, 'builder/open', [ 'template' => 'page-contact' ] );
-[ $higher ] = builderCall( $site, 'builder/restore', [ 'template' => 'page-contact', 'base' => $now['stamp'] ] );
 
-check( 'a designer takes back their own deletion of the form with the last state - the file is as it was - and a last state that the step of the development kept is held to the rule of the designer: 403',
-	$deleted === 200 && $back === 200 && $asWas === true && $again === 200 && $higher === 403 );
+check( 'a designer takes back their own deletion of the form with the last state - the file is as it was', $deleted === 200 && $back === 200 && $asWas === true );
 \Nino\Filesystem::putFileContent( $site, '/templates/page-contact.tpl', $whole );
 
 // a unit keeps the way of its ancestors: the column of the form in a group of buttons - what a loop would be - is a 403, two columns of one name may swap it
@@ -2588,8 +2547,8 @@ $panelWords = [ 'de_DE' => require dirname( __DIR__ ). '/text/de_DE.php', 'en_US
 $actions = array_merge( ...array_map( static fn( array $area ): array => array_column( $area['actions'], 'label' ), \Nino\Modules\Builder\Admin::scopes( $site )[0]['areas'] ) );
 \Nino\Locales::useLocale( $site, 'en_US' );
 
-check( 'the three steps and the right to develop are words in the roles tab, in the language of the workbench: the label of an area is no key and no path, the two languages differ, and each area has an action with a sentence of its own in both languages',
-	array_filter( array_merge( ...array_values( $labels ) ), static fn( string $label ): bool => $label === '' || str_contains( $label, '/' ) === true || str_contains( $label, '[[' ) === true ) === [] && $labels['en_US'] !== $labels['de_DE'] && count( array_unique( $actions ) ) === 4
+check( 'the three steps are words in the roles tab, in the language of the workbench: the label of an area is no key and no path, the two languages differ, and each area has an action with a sentence of its own in both languages',
+	array_filter( array_merge( ...array_values( $labels ) ), static fn( string $label ): bool => $label === '' || str_contains( $label, '/' ) === true || str_contains( $label, '[[' ) === true ) === [] && $labels['en_US'] !== $labels['de_DE'] && count( array_unique( $actions ) ) === 3
 	&& array_filter( $actions, static fn( string $key ): bool => isset( $panelWords['en_US']['[['. $key. ']]'], $panelWords['de_DE']['[['. $key. ']]'] ) === false ) === [] );
 
 // the words of a look are the register's: what a callback says of a look is what the panel is told, and a look with no label has none
@@ -2623,7 +2582,7 @@ $blockAt = (string) builderAt( $tree, 'start' );
 [ , $previewed ] = builderCall( $site, 'builder/preview', [ 'template' => 'page-home', 'tree' => $tree, 'texts' => [], 'look' => [ 'block' => $blockAt, 'node' => $column ], 'page' => '' ] );
 
 check( 'the notation of the block is the template as it is written and that of a component is its first line, for the draft - the answer of the draft of this panel has none, that is for the editor of the blocks - and a position that names no call says nothing',
-	$status === 200 && str_contains( (string) file_get_contents( builderFile( $site, 'page-home' ) ), $written['notation']['block'] ) === true && $written['notation']['node'] === '[section-col id="start-1" size="100 m:33" look="card"]' && $previewed['notation'] === []
+	$status === 200 && str_contains( (string) file_get_contents( builderFile( $site, 'page-home' ) ), $written['notation']['block'] ) === true && $written['notation']['node'] === '[section-col id="start-1" size="100 m:33" look="card"]' && isset( $previewed['notation'] ) === false
 	&& builderNotation( $site, $tree, [ 'block' => '0', 'node' => '99.9' ] )[1]['notation'] === [] );
 
 // ---------------------------------------------------------------------------------------------------------------------------------
@@ -2726,7 +2685,7 @@ check( 'the answers tell the content step the schemas and the pages a link may g
 \Nino\Filesystem::putFileContent( $site, '/templates/page-contact.tpl', $contactWas );
 
 // What the editor tells the screen of a component is what the schema says - never the name: the root of a block with the side of its schema, the component whose content is the markup of the page
-// with its own word, and that markup is for the one who develops only. Three components of a feature of the test, named like none of the kernel's
+// with its own word, and that markup is written by no step of this panel. Three components of a feature of the test, named like none of the kernel's
 foreach( [ 'probe-top' => 'page', 'probe-head' => 'header', 'probe-foot' => 'footer' ] as $rootName => $side )
 	\Nino\Components::addComponent( $site, $rootName, [ 'label' => $rootName, 'in' => [ 'page' ], 'offers' => [ 'flow' ], 'block' => $side, 'attributes' => [ 'id' => [ 'type' => 'id', 'default' => '' ] ], 'template' => '<div[[id]] class="[[class]]">[[content]]</div>' ] );
 
@@ -2735,20 +2694,20 @@ $probeRegistry = \Nino\Components::components( $site );
 $told = array_map( static fn( string $name ): array => [ Tree::schema( $site, $probeRegistry, $name )['side'], Tree::schema( $site, $probeRegistry, $name )['markup'], Tree::schema( $site, $probeRegistry, $name )['container'] ], [ 'probe-top', 'probe-head', 'probe-foot', 'probe-raw', 'section-wrap', 'header-wrap', 'text' ] );
 $probeOld = Tree::read( $site, "[template /templates/html-header]\n[probe-top id=\"x\"]\n[/probe-top]\n[template /templates/html-footer]\n" );
 $probeNew = Tree::read( $site, "[template /templates/html-header]\n[probe-top id=\"x\"]\n\t[probe-raw]<b>y</b>[/probe-raw]\n[/probe-top]\n[template /templates/html-footer]\n" );
-$designed = static fn( bool $develop ): ?string => Tree::designed( $site, $probeOld, $probeNew, $probeRegistry, Tree::taken( $probeOld, $probeRegistry, [] ), $develop );
+$designed = Tree::designed( $site, $probeOld, $probeNew, $probeRegistry, Tree::taken( $probeOld, $probeRegistry, [] ) );
 
 check( 'the schema the screen is told has the side of a root - page, header or footer, empty for what is no root - and whether the component is the markup of the page, whatever the name, and the markup is no container',
 	$told === [ [ 'page', false, true ], [ 'header', false, true ], [ 'footer', false, true ], [ '', true, false ], [ 'page', false, true ], [ 'header', false, true ], [ '', false, false ] ] );
-check( 'the call of the component whose schema says markup is a piece of free markup for the one who designs - the draft that brings one is refused as html - and a call like any other for the one who develops',
-	$designed( false ) === 'html' && $designed( true ) === null );
+check( 'the call of the component whose schema says markup is a piece of free markup, whatever the name - the draft that brings one is refused as html',
+	$designed === 'html' );
 
-// The dialog of the places: the component whose schema says markup is no choice for a step that has not the right to write it - not even grey - and is one for the step of the development
+// The dialog of the places: the component whose schema says markup is no choice at any step - not even grey
 $offerTree = Tree::read( $site, "[template /templates/html-header]\n[section-wrap id=\"x\"]\n\t[section-row]\n\t[/section-row]\n[/section-wrap]\n[template /templates/html-footer]\n" );
 $offerRow = builderFind( $offerTree, static fn( array $node ): bool => ( $node['n'] ?? '' ) === 'section-row' ) ?? '';
-$offerNames = static fn( int $level ): array => array_column( \Nino\Modules\Builder\Admin::offered( $site, $offerTree, $offerRow, $level )['offers'] ?? [], 'name' );
+$offerNames = array_column( \Nino\Modules\Builder\Admin::offered( $site, $offerTree, $offerRow )['offers'] ?? [], 'name' );
 
-check( 'the place for a component does not list the component whose schema says markup to a step below the development, and lists it, grey, for the development - whatever the name of the component',
-	$offerRow !== '' && in_array( 'probe-raw', $offerNames( \Nino\Modules\Builder::LEVEL_DESIGN ), true ) === false && in_array( 'probe-raw', $offerNames( \Nino\Modules\Builder::LEVEL_DEVELOP ), true ) === true );
+check( 'the place for a component does not list the component whose schema says markup, whatever the name of the component',
+	$offerRow !== '' && in_array( 'probe-raw', $offerNames, true ) === false && $offerNames !== [] );
 
 // The script of the panel has three suites of its own - the model, the list and the view that makes a page, and the surface of a page that is worked on - which run where node is
 $node = function_exists( 'shell_exec' ) === true ? trim( (string) @shell_exec( 'command -v node 2>/dev/null' ) ) : '';

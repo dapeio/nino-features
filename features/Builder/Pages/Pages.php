@@ -44,7 +44,7 @@ namespace Nino\Modules\Builder {
 
 				$template = (string) $page['template'];
 
-				if( isset( $pages[$template] ) === true || ( \Nino\Modules\Builder\Store::named( $template )['frame'] ?? true ) === true || is_file( \Nino\Filesystem::path( $appData, '/templates/'. $template. '.tpl' ) ) === false )
+				if( isset( $pages[$template] ) === true || \Nino\Modules\Builder\Store::named( $template ) === null || is_file( \Nino\Filesystem::path( $appData, '/templates/'. $template. '.tpl' ) ) === false )
 					continue;
 
 				$words = (array) ( $page['text'][$locale] ?? [] );
@@ -139,7 +139,7 @@ namespace Nino\Modules\Builder {
 		}
 
 		/**
-		 *	What a page is called in the language of the view: its name, else its title, else its template. A frame has no name of its own and keeps the template
+		 *	What a page is called in the language of the view: its name, else its title, else its template
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		string		$template

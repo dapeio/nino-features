@@ -592,20 +592,15 @@ check( 'a picture the kernel would not take for a block is left: 200, the block 
 	&& ( $kept['pictures']['left'] ?? [] ) === [ 'picture' ] && ( $kept['pictures']['kept'] ?? [ 'x' ] ) === [] && ( $kept['note'] ?? [] ) === [ 'code' => 'theme-lab_keep_placeholder', 'params' => [ 'picture' ] ]
 	&& array_filter( array_keys( $folder( 'zu-gross' ) ), static fn( string $path ): bool => str_contains( $path, '/images/' ) === true ) === [] && ( \Nino\Blocks::all( $app )['zu-gross']['origin'] ?? '' ) === 'theme' );
 
-// A frame: the block of the side of the header, written into the working theme with the root id the key makes; the frame itself stays
+// A frame of the site is no block to keep: the request of a frame is no page - 404, nothing is written, and the frame stays
 \Nino\Filesystem::putFileContent( $app, '/templates/frame-header.tpl', "[header-wrap id=\"header\" sticky]\n\t[header-logo]\n[/header-wrap]\n" );
 $frameBefore = (string) file_get_contents( $dir. '/private/templates/frame-header.tpl' );
 $names = [ 'de_DE' => 'Mein Kopf', 'en_US' => 'My head' ];
-[ $status, $checked ] = tklCall( $app, 'builder/keep', [ 'template' => 'frame-header', 'key' => 'mein-kopf', 'name' => $names, 'description' => [], 'check' => true ] );
-check( 'a frame asked with check says what it would keep and writes nothing', $status === 200 && ( $checked['checked'] ?? false ) === true && $folder( 'mein-kopf' ) === [] );
-[ $status, $frame ] = tklCall( $app, 'builder/keep', [ 'template' => 'frame-header', 'key' => 'mein-kopf', 'name' => $names, 'description' => [] ] );
-$frameJson = json_decode( $folder( 'mein-kopf' )['blocks/mein-kopf/block.json'] ?? 'null', true );
-check( 'a frame is kept as a block of the side header: 200, the key, the category header, and the kernel lists it as a block of the header of the theme', $status === 200 && ( $frame['key'] ?? '' ) === 'mein-kopf' && ( $frameJson['category'] ?? '' ) === 'header'
-	&& ( \Nino\Blocks::all( $app )['mein-kopf']['side'] ?? '' ) === 'header' && ( \Nino\Blocks::all( $app )['mein-kopf']['origin'] ?? '' ) === 'theme' && $projectBlocks() === [ '/vom-projekt/block.json', '/vom-projekt/block.tpl' ] );
-// The header of the project is the build's here (the theme names start-header): the build that follows the keeping writes it from the block anew, so the frame is the block's and not the text the test wrote
-check( '...its root has the key as its id, and the frame is the one the theme builds, not the text written over it', str_contains( $folder( 'mein-kopf' )['blocks/mein-kopf/block.tpl'] ?? '', '[header-wrap id="mein-kopf" ' ) === true && (string) file_get_contents( $dir. '/private/templates/frame-header.tpl' ) === ( $folder( 'start-header' )['blocks/start-header/block.tpl'] ?? '' ) && $frameBefore !== (string) file_get_contents( $dir. '/private/templates/frame-header.tpl' ) );
-[ $status, $body ] = tklCall( $app, 'builder/keep', [ 'template' => 'frame-header', 'key' => 'mein-kopf', 'name' => $names, 'description' => [] ] );
-check( 'a key of a frame that is taken is refused with the code of the frames and the field key', $status === 409 && ( $body['code'] ?? '' ) === 'builder_frame_taken' && ( $body['field'] ?? '' ) === 'key' );
+$treeFrame = tklTree( $dir );
+[ $status, $refusedFrame ] = tklCall( $app, 'builder/keep', [ 'template' => 'frame-header', 'key' => 'mein-kopf', 'name' => $names, 'description' => [] ] );
+[ $statusCheck ] = tklCall( $app, 'builder/keep', [ 'template' => 'frame-header', 'key' => 'mein-kopf', 'name' => $names, 'description' => [], 'check' => true ] );
+check( 'a frame of the site is kept as no block, asked or not: 404 with the code of the unknown page, no block is written and the frame is as it was', $status === 404 && $statusCheck === 404 && ( $refusedFrame['code'] ?? '' ) === 'builder_unknown'
+	&& $folder( 'mein-kopf' ) === [] && tklTree( $dir ) === $treeFrame && (string) file_get_contents( $dir. '/private/templates/frame-header.tpl' ) === $frameBefore );
 // The mark the Builder sets after the answer: the root says the block it was kept as, and the page and the frame take it with their next save
 $marked = static function( array $tree, string $key ): array {
 
@@ -630,26 +625,37 @@ $marked = static function( array $tree, string $key ): array {
 [ $saved ] = tklCall( $app, 'builder/save', [ 'template' => $template, 'tree' => $marked( $reopened['tree'], 'mit-bild' ), 'texts' => [], 'pictures' => [], 'base' => $reopened['stamp'] ?? '' ] );
 [ , $reopened ] = tklCall( $app, 'builder/open', [ 'template' => $template ] );
 check( 'the page saves with the mark of the block it was kept as at its root: 200, and the next opening has it behind the id', $saved === 200 && ( $reopened['tree'][1]['a']['block'] ?? '' ) === 'mit-bild' && array_keys( $reopened['tree'][1]['a'] ?? [] )[1] === 'block' );
-[ , $head ] = tklCall( $app, 'builder/frame-open', [ 'template' => 'frame-header' ] );
-$headTree = $head['tree'] ?? [];
-$at = array_key_first( array_filter( $headTree, static fn( array $node ): bool => ( $node['n'] ?? '' ) === 'header-wrap' ) );
-$mark = $headTree;
-$mark[$at]['a'] = array_slice( $mark[$at]['a'], 0, 1, true ) + [ 'block' => 'mein-kopf' ] + array_slice( $mark[$at]['a'], 1, null, true );
-[ $saved ] = tklCall( $app, 'builder/frame-save', [ 'template' => 'frame-header', 'tree' => $mark, 'texts' => [], 'base' => $head['stamp'] ?? '' ] );
-[ , $head ] = tklCall( $app, 'builder/frame-open', [ 'template' => 'frame-header' ] );
-check( 'the frame saves with the mark as well', $saved === 200 && ( $head['tree'][$at]['a']['block'] ?? '' ) === 'mein-kopf' );
-
-// A frame is the design's: an account that holds the right of the lab and the door of the pages, and not the design, keeps no frame - and its page it keeps
-ninoUser( $app, 'no-design@example.com', [ ThemeLab::PERM, '/_admin/builder/manage' ] );
+// The page is the content's and the lab's: an account that holds the right of the lab and not the door of the pages keeps nothing, and one that holds the door and not the lab keeps nothing either
+ninoUser( $app, 'no-door@example.com', [ ThemeLab::PERM ] );
 $treeDoor = tklTree( $dir );
-[ $statusDoor ] = tklCall( $app, 'builder/keep', [ 'template' => 'frame-header', 'key' => 'ohne-design', 'name' => $names, 'description' => [] ] );
-check( 'a frame is kept by no account that lacks the door of the design: 403, nothing is written', $statusDoor === 403 && tklTree( $dir ) === $treeDoor && $folder( 'ohne-design' ) === [] );
+[ $statusDoor ] = tklCall( $app, 'builder/keep', [ 'template' => $template, 'tree' => $reopened['tree'], 'at' => '1', 'key' => 'ohne-tuer', 'name' => $names, 'description' => [] ] );
+check( 'a page is kept by no account that lacks the door of the pages: 403, nothing is written', $statusDoor === 403 && tklTree( $dir ) === $treeDoor && $folder( 'ohne-tuer' ) === [] );
 
 ninoUser( $app, 'builder-only@example.com', [ '/_admin/builder/manage', '/_admin/builder/design/*' ] );
 $treeAfter = tklTree( $dir );
-[ $status ] = tklCall( $app, 'builder/keep', [ 'template' => 'frame-header', 'key' => 'ohne-recht', 'name' => $names, 'description' => [] ] );
-check( 'a frame is kept by no account that lacks the right of the lab: 403, nothing is written', $status === 403 && tklTree( $dir ) === $treeAfter );
+[ $status ] = tklCall( $app, 'builder/keep', [ 'template' => $template, 'tree' => $reopened['tree'], 'at' => '1', 'key' => 'ohne-recht', 'name' => $names, 'description' => [] ] );
+check( 'a page is kept by no account that lacks the right of the lab: 403, nothing is written', $status === 403 && tklTree( $dir ) === $treeAfter );
 
+// The way from a page into a form of the lab: the Builder asks the hook /builder/form, and the lab answers for an account that holds its right, with the address of the block of the working theme
+ninoUser( $app, 'keeper@example.com', [ '/*' ] );
+[ , $listedLab ] = tklCall( $app, 'builder/list', [] );
+$formOf = static function( string $block, string $variant ) use ( &$app ): ?array {
+
+	$event = [ 'block' => $block, 'variant' => $variant, 'open' => null ];
+	$answer = \Nino\Callbacks::doCallbacks( $app, \Nino\Modules\Builder::FORM, $event );
+
+	return is_array( $answer ) === true ? $answer['open'] : null;
+};
+$formKept = [ $formOf( '', '' ), $formOf( 'mit-bild', '' ), $formOf( 'mit-bild', 'schmal' ), $formOf( 'mit-bild', 'Gross Klein' ), $formOf( 'kein-solcher', '' ), $formOf( 'hero-full', '' ) ];
+ninoUser( $app, 'builder-only@example.com', [ '/_admin/builder/manage', '/_admin/builder/design/*' ] );
+[ , $listedNoLab ] = tklCall( $app, 'builder/list', [] );
+$formNoLab = $formOf( 'mit-bild', '' );
+ninoUser( $app, 'keeper@example.com', [ '/*' ] );
+
+check( 'the lab answers the hook of the form for an account that holds its right: with no block the lab is there, with a block of the working theme the address is its blocks, the key and the variant - and for a variant that is no word, a block that is none and a block of the catalogue none',
+	( $listedLab['form'] ?? false ) === true && $formKept === [ [ 'panel' => 'theme-lab', 'parts' => [] ], [ 'panel' => 'theme-lab', 'parts' => [ 'blocks', 'mit-bild' ] ], [ 'panel' => 'theme-lab', 'parts' => [ 'blocks', 'mit-bild', 'schmal' ] ], null, null, null ] );
+
+check( 'for an account that lacks the right of the lab the list says there is no form to open and the hook gives no place', ( $listedNoLab['form'] ?? true ) === false && $formNoLab === null );
 
 check( 'the codes this suite got are the two the words of the lab have for it, each with its sentence in both languages', ( function() use ( $said, $sentences ): bool {
 

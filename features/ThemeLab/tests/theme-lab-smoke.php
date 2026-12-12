@@ -348,6 +348,9 @@ $treeBare = labTree( $dir );
 check( 'the list says the website is no theme website: no working theme, no pages and no demos to show', $status === 200 && $bareList['website'] === false && $bareList['theme'] === null && $bareList['pages'] === [] && $bareList['demos'] === [] );
 [ $status, $refused ] = labCall( $app, 'preview', [ 'stamp' => $bareList['stamp'], 'files' => [] ] );
 $said['theme-lab_no_theme'] = $refused['code'] ?? '';
+$event = [ 'block' => '', 'variant' => '', 'open' => null ];
+ThemeLab::form( $app, $event );
+check( 'the hook of the Builder for the place of a form gives none where the website is no theme website, although the account holds the right of the lab', \Nino\Auth::checkPermission( $app, ThemeLab::PERM ) === true && $event['open'] === null );
 check( 'a draft is refused with 409 and the code theme-lab_no_theme, which the script turns into the hint; nothing is written, no draft, no working theme', $status === 409 && ( $refused['code'] ?? '' ) === 'theme-lab_no_theme'
 	&& labTree( $dir ) === $treeBare && Theme::isTheme( $app ) === false && is_dir( $dir. '/private/data/theme/current' ) === false && is_dir( $dir. '/private/data/.preview' ) === false );
 

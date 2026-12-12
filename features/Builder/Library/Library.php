@@ -437,9 +437,10 @@ namespace Nino\Modules\Builder {
 		}
 
 		/**
-		 *	What the pages and the frames of the site use: for each block and each of its variants the templates whose roots carry the marks - the page templates and the templates of the
-		 *	header and the footer as they stand, and the last state the Builder kept of each - so that a change to a block can say where it is in use. A root without marks is counted nowhere;
-		 *	nothing is told from the form of a tree. It reads what is on disk and writes nothing
+		 *	What the pages of the site use: for each block and each of its variants the page templates whose roots carry the marks - as they stand, and the last state the Builder kept of each -
+		 *	so that a change to a block can say where it is in use; and the templates of a header or a footer as they stand. A root without marks is counted nowhere; nothing is told from the form
+		 *	of a tree. The theme builds its header and footer without marks, so only a frame of the project counts: one made by hand or by the Builder of a site before the frames of the theme.
+		 *	It reads what is on disk and writes nothing
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *
@@ -448,11 +449,12 @@ namespace Nino\Modules\Builder {
 		public static function uses( array &$appData ): array {
 
 			$found = [];
+			$frames = array_values( array_filter( self::_names( $appData, true ), static fn( string $name ): bool => Store::side( $name ) !== null ) );
 
-			foreach( self::_names( $appData ) as $name ) {
+			foreach( array_unique( array_merge( self::_names( $appData ), $frames ) ) as $name ) {
 
 				$live = \Nino\Filesystem::getFileContent( $appData, '/templates/'. $name. '.tpl', null );
-				$last = Store::previous( $appData, $name )['source'] ?? null;
+				$last = Store::side( $name ) === null ? Store::previous( $appData, $name )['source'] ?? null : null;
 
 				foreach( [ 'live' => $live, 'last' => $last ] as $when => $source ) {
 
@@ -481,7 +483,7 @@ namespace Nino\Modules\Builder {
 					foreach( $templates as $name => $when ) {
 
 						$entry['templates'][$name] = [ 'live' => isset( $when['live'] ), 'last' => isset( $when['last'] ) ];
-						$entry[Store::side( $name ) === null ? 'pages' : 'frames'] += isset( $when['live'] ) ? 1 : 0;
+						$entry[Store::side( (string) $name ) === null ? 'pages' : 'frames'] += isset( $when['live'] ) ? 1 : 0;
 						$entry['last'] += isset( $when['live'] ) ? 0 : 1;
 					}
 
@@ -497,7 +499,42 @@ namespace Nino\Modules\Builder {
 		}
 
 		/**
-		 *	The names of the templates the finders read: the page templates and the templates of a header or a footer as they stand, and those of which the Builder kept a last state,
+		 *	The forms of the header and the footer the pages choose: for each side the words of the calls [frame /templates/frame-<side>-<word>] the page templates have as they stand, with how
+		 *	many pages call each - a page once. The standard (no word) and none are no form and are not counted. It reads what is on disk and writes nothing
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *
+		 *	@return 	array											side => word => how many page templates; a side no page chooses a form for has no entry
+		 */
+		public static function words( array &$appData ): array {
+
+			$out = [];
+
+			foreach( self::_names( $appData ) as $name ) {
+
+				$source = \Nino\Filesystem::getFileContent( $appData, '/templates/'. $name. '.tpl', null );
+
+				if( is_string( $source ) === false )
+					continue;
+
+				$seen = [];
+
+				foreach( Tree::read( $appData, $source ) as $node ) {
+
+					$choice = isset( $node['n'] ) === true ? Tree::frameChoice( $node ) : null;
+
+					if( $choice !== null && in_array( $choice[1], [ 'default', 'none' ], true ) === false && isset( $seen[$choice[0]. "\0". $choice[1]] ) === false ) {
+						$seen[$choice[0]. "\0". $choice[1]] = true;
+						$out[$choice[0]][$choice[1]] = ( $out[$choice[0]][$choice[1]] ?? 0 ) + 1;
+					}
+				}
+			}
+
+			return $out;
+		}
+
+		/**
+		 *	The names of the templates the finders read: the page templates as they stand, and those of which the Builder kept a last state,
 		 *	sorted; with $all every template of the folder - what a feature laid and a part a page includes as well - as it stands
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
@@ -585,12 +622,12 @@ namespace Nino\Modules\Builder {
 
 					if( isset( $when['live'] ) === false )
 						$out['last']++;
+					else if( Store::side( (string) $name ) !== null )
+						$out['frames']++;
 					else if( Store::named( (string) $name ) === null )
 						$out['other']++;
-					else if( Store::side( (string) $name ) === null )
-						$out['pages']++;
 					else
-						$out['frames']++;
+						$out['pages']++;
 				}
 
 				return $out;

@@ -3,9 +3,9 @@ declare(strict_types=1);
 
 /**
  *	Nino features
- *	builder-page-frames-smoke.php	Contract test for the frames a page chooses - "Frames of this page": the header and the footer of a page are the standard frame of each, the frame of a name the site has, or none:
+ *	builder-page-frames-smoke.php	Contract test for the frames a page chooses - "Frames of this page": the header and the footer of a page are the standard frame of each, a form of the theme, or none:
  *
- *												A. what the page offers: the choice it has now, the frames to choose from, whether the scaffold of the site carries the place for the choice, and a picture of each frame
+ *												A. what the page offers: the choice it has, the standard frame and none where no theme answers, whether the scaffold of the site carries the place for the choice, and a picture of each frame
  *												B. the round trip: header "landing" and no footer, saved - the text of the page has the two calls and nothing else of it is changed, the page that is drawn has that header and no footer -,
  *												   and the last state brings the text back to the byte; a page that calls the scaffold itself is written with the calls of the frames at the first change
  *												C. who and what: the call is the server's - a word of a frame of the site, the standard one or none, and no other template, no path, no capital, no attribute - and the step of the content
@@ -14,6 +14,8 @@ declare(strict_types=1);
  *												E. the head first and the foot last, the choice of a page with one call of the scaffold and one of a frame, the side that cannot be chosen, the frame that is missing, the call that is a call, the scaffold that is kept
  *												F. the look of the page: what a page offers of the looks the theme brings - none without one, the hidden ones left out and the hidden one it has kept -, [page look="..."] written as a line of its own behind
  *												   the head, changed in its place and taken out for the standard look, only a word the theme has, the right of the design, a call of another form kept to the byte, and the class the page that is drawn carries
+ *												G. the forms of the theme: "Standard (Block · Form)", the forms that are not hidden, none; the hidden form a page has chosen stays, a word nobody has is missing, a word that is written is the word,
+ *												   the old addresses of the frames are none, the words the pages choose are counted, and the place of a form in the Lab is told by the hook of the Lab and by none else
  *
  *	Usage: php features/Builder/tests/builder-page-frames-smoke.php
  *				 NINO_ROOT=../nino php features/Builder/tests/builder-page-frames-smoke.php
@@ -86,8 +88,8 @@ $before = pfSnapshot( $site );
 [ $status, $offer ] = pfCall( $site, 'builder/pageframes', [ 'template' => 'page-home' ] );
 [ $oldStatus, $oldOffer ] = pfCall( $site, 'builder/pageframes', [ 'template' => 'page-old' ] );
 
-check( 'a page offers, for the header and for the footer, the choice it has now and the frames of the site to choose from - the standard one, the named ones, none - and says that the scaffold carries the place; a page that calls the scaffold itself has the standard one',
-	$status === 200 && ( $offer['sides']['header']['current'] ?? '' ) === 'default' && ( $offer['sides']['header']['options'] ?? [] ) === [ 'default', 'landing', 'none' ] && ( $offer['sides']['footer']['options'] ?? [] ) === [ 'default', 'klein', 'none' ]
+check( 'a page offers, for the header and for the footer, the choice it has and, where no theme answers for the forms, only the standard one and none - and says that the scaffold carries the place; a page that calls the scaffold itself has the standard one',
+	$status === 200 && ( $offer['sides']['header']['current'] ?? '' ) === 'default' && ( $offer['sides']['header']['options'] ?? [] ) === [ 'default', 'none' ] && ( $offer['sides']['footer']['options'] ?? [] ) === [ 'default', 'none' ]
 	&& ( $offer['sides']['footer']['framed'] ?? false ) === true && $oldStatus === 200 && ( $oldOffer['sides']['header']['current'] ?? '' ) === 'default' && pfSnapshot( $site ) === $before );
 
 [ $tileStatus, $tile ] = pfCall( $site, 'builder/pageframetile', [ 'template' => 'page-home', 'side' => 'header', 'word' => 'landing' ] );
@@ -526,5 +528,188 @@ check( 'a call of page of another form - [page look="narrow" y] - is kept to the
 	$same === 200 && $file( 'page-home' ) === $hand && $dropped === 403 && ( $handOffer['look']['locked'] ?? false ) === true && ( $handOffer['look']['current'] ?? '' ) === '' );
 
 $put( $site, 'page-home', $was );
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+echo "\nG. The forms of the theme\n";
+
+$locale = \Nino\Locales::getNativeLocale( $site );
+$label = static fn( string $de, string $en ): array => [ 'de_DE' => $de, 'en_US' => $en ];
+$said = static fn( string $de, string $en ): string => $locale === 'en_US' ? $en : $de;
+$put( $site, 'frame-header-slim', "[header-wrap id=\"slim-head\"]\n[header-logo]\n[/header-wrap]\n" );
+$put( $site, 'frame-header-secret', "[header-wrap id=\"secret-head\"]\n[header-logo]\n[/header-wrap]\n" );
+$put( $site, 'page-home', $was );
+
+[ , $noTheme ] = pfCall( $site, 'builder/pageframes', [ 'template' => 'page-home' ] );
+[ , $noList ] = pfCall( $site, 'builder/list' );
+
+// What the theme says of the frames, the way the hook of the frames answers it: the standard form of each side and the forms of the blocks of the category
+$answer = [ 'header' => [ 'standard' => [ 'word' => '', 'block' => 'ft-head', 'variant' => '', 'label' => $label( 'Kopf · Voll', 'Head · Full' ), 'hidden' => false, 'own' => true ],
+	'forms' => [
+		[ 'word' => 'slim', 'block' => 'ft-head', 'variant' => 'slim', 'label' => $label( 'Kopf · Schlank', 'Head · Slim' ), 'hidden' => false ],
+		[ 'word' => 'secret', 'block' => 'ft-head', 'variant' => 'secret', 'label' => $label( 'Kopf · Geheim', 'Head · Secret' ), 'hidden' => true ],
+		[ 'word' => 'landing', 'block' => 'ft-head', 'variant' => 'landing', 'label' => $label( 'Kopf · Landung', 'Head · Landing' ), 'hidden' => false ],
+	] ], 'footer' => [ 'standard' => null, 'forms' => [] ] ];
+$theme = [ 'on' => true, 'answer' => $answer ];
+\Nino\Callbacks::registerCallback( $site, \Nino\Modules\Builder::FRAMES, static function( array &$appData, array $asked ) use ( &$theme ): array {
+	return $theme['on'] === true ? $theme['answer'] + $asked : $asked;
+} );
+
+[ , $forms ] = pfCall( $site, 'builder/pageframes', [ 'template' => 'page-home' ] );
+$header = $forms['sides']['header'] ?? [];
+
+check( 'where a theme answers, the header offers the standard form with its name - "Block · Form" - then each form that is not hidden in the order of the theme, then none; the footer, for which the theme has no form, the standard one and none',
+	( $header['options'] ?? [] ) === [ 'default', 'slim', 'landing', 'none' ] && ( $header['standard'] ?? '' ) === $said( 'Kopf · Voll', 'Head · Full' ) && ( $header['labels'] ?? [] ) === [ 'slim' => $said( 'Kopf · Schlank', 'Head · Slim' ), 'landing' => $said( 'Kopf · Landung', 'Head · Landing' ) ]
+	&& ( $header['current'] ?? '' ) === 'default' && ( $header['missing'] ?? true ) === false && ( $forms['sides']['footer']['options'] ?? [] ) === [ 'default', 'none' ] && array_key_exists( 'standard', $forms['sides']['footer'] ?? [] ) === true && $forms['sides']['footer']['standard'] === null );
+
+check( 'the answers of a site without a theme are the standard form and none, with no name for the standard form and no form',
+	( $noTheme['sides']['header']['options'] ?? [] ) === [ 'default', 'none' ] && array_key_exists( 'standard', $noTheme['sides']['header'] ?? [] ) === true && $noTheme['sides']['header']['standard'] === null && ( $noTheme['sides']['header']['labels'] ?? [] ) === [] );
+
+// The word is written, and the page that is drawn has the form, where the page next to it has the standard one
+[ , $open ] = pfCall( $site, 'builder/open', [ 'template' => 'page-home' ] );
+[ $slim ] = pfCall( $site, 'builder/save', [ 'template' => 'page-home', 'tree' => $choose( $open['tree'], 'slim', 'default' ), 'texts' => $open['texts'], 'base' => $open['stamp'] ] );
+$slimText = $file( 'page-home' );
+$changed = array_values( array_diff( explode( "\n", $slimText ), explode( "\n", $was ) ) );
+$drawnSlim = \Nino\Html::renderSource( $site, $slimText );
+$put( $site, 'page-next', $was );
+$drawnNext = \Nino\Html::renderSource( $site, $file( 'page-next' ) );
+[ , $chosen ] = pfCall( $site, 'builder/pageframes', [ 'template' => 'page-home' ] );
+
+check( 'the choice of a form writes its word - [frame /templates/frame-header-slim] and nothing else of the page changes - and the page is drawn with that form, where the page next to it keeps the standard one',
+	$slim === 200 && $changed === [ '[frame /templates/frame-header-slim]' ] && str_contains( $drawnSlim, 'slim-head' ) === true && str_contains( $drawnSlim, 'std-head' ) === false && str_contains( $drawnNext, 'std-head' ) === true && str_contains( $drawnNext, 'slim-head' ) === false
+	&& ( $chosen['sides']['header']['current'] ?? '' ) === 'slim' );
+
+// A form the theme hides is not offered to a page that has none, and the page that has it keeps it
+$put( $site, 'page-home', str_replace( 'frame-header]', 'frame-header-secret]', $was ) );
+[ , $secret ] = pfCall( $site, 'builder/pageframes', [ 'template' => 'page-home' ] );
+$put( $site, 'page-home', $was );
+
+check( 'a form the theme hides is not among the choices - and the page that has chosen it keeps it, as its choice among the others, and it is not missing',
+	in_array( 'secret', $header['options'] ?? [ 'secret' ], true ) === false && ( $secret['sides']['header']['current'] ?? '' ) === 'secret' && in_array( 'secret', $secret['sides']['header']['options'] ?? [], true ) === true && ( $secret['sides']['header']['missing'] ?? true ) === false
+	&& ( $secret['sides']['header']['labels']['secret'] ?? '' ) === $said( 'Kopf · Geheim', 'Head · Secret' ) );
+
+// A word that neither the theme nor the site has is missing; a word of a template written by hand, which the theme does not name, is a choice of its own that stays
+$answer['header']['forms'] = array_values( array_filter( $answer['header']['forms'], static fn( array $form ): bool => $form['word'] !== 'landing' ) );
+$theme['answer'] = $answer;
+$put( $site, 'page-hand', str_replace( 'frame-header]', 'frame-header-landing]', $was ) );
+$put( $site, 'page-lost', str_replace( 'frame-header]', 'frame-header-lost]', $was ) );
+[ , $hand ] = pfCall( $site, 'builder/pageframes', [ 'template' => 'page-hand' ] );
+[ , $lost ] = pfCall( $site, 'builder/pageframes', [ 'template' => 'page-lost' ] );
+
+check( 'a word that neither the theme nor a template of the site has is said as missing and is no choice; a word the theme does not name but a template of the site has is the choice of that page, and is not missing',
+	( $lost['sides']['header']['missing'] ?? false ) === true && in_array( 'lost', $lost['sides']['header']['options'] ?? [ 'lost' ], true ) === false && ( $hand['sides']['header']['missing'] ?? true ) === false && ( $hand['sides']['header']['current'] ?? '' ) === 'landing'
+	&& in_array( 'landing', $hand['sides']['header']['options'] ?? [], true ) === true );
+
+// A word is refused where neither the theme nor the site has it
+[ , $open ] = pfCall( $site, 'builder/open', [ 'template' => 'page-home' ] );
+$snapshot = pfSnapshot( $site );
+[ $nobody ] = pfCall( $site, 'builder/save', [ 'template' => 'page-home', 'tree' => $choose( $open['tree'], 'lost', 'default' ), 'texts' => $open['texts'], 'base' => $open['stamp'] ] );
+$untouched = pfSnapshot( $site ) === $snapshot;
+[ $known ] = pfCall( $site, 'builder/save', [ 'template' => 'page-home', 'tree' => $choose( $open['tree'], 'none', 'default' ), 'texts' => $open['texts'], 'base' => $open['stamp'] ] );
+$put( $site, 'page-home', $was );
+
+check( 'the call of a word nobody has is refused, 403, and nothing is written; none is taken', $nobody === 403 && $untouched === true && $known === 200 );
+
+// What the pages choose is counted for whoever asks: the side, the word, how many pages - a page once
+$put( $site, 'page-hand', str_replace( 'frame-header]', 'frame-header-slim]', $was ) );
+$put( $site, 'page-lost', str_replace( 'frame-header]', 'frame-header-slim]', $was ). "[frame /templates/frame-header-slim]\n" );
+$put( $site, 'page-none', str_replace( 'frame-header]', 'frame-header-none]', $was ) );
+$counted = \Nino\Modules\Builder::uses( $site );
+$args = [];
+$viaHook = \Nino\Callbacks::doCallbacks( $site, '/theme/uses', $args );
+
+check( 'the answer to the hook of the uses carries the words of the forms the pages choose - the side, the word, how many pages, a page once - and neither the standard form nor none',
+	( $counted['words']['header']['slim'] ?? 0 ) === 2 && ( $viaHook['words'] ?? null ) === ( $counted['words'] ?? 1 ) && array_diff_key( $counted['words']['header'] ?? [], [ 'slim' => 1, 'landing' => 1, 'gone' => 1 ] ) === [] );
+
+// The addresses of the old tab of the frames are none
+$old = [ 'builder/frame-list', 'builder/frame-open', 'builder/frame-save', 'builder/frame-notation', 'builder/frame-create', 'builder/frame-rename', 'builder/frame-remove', 'builder/frame'. 'texts', 'builder/frame'. 'textssave', 'builder/framechoices', 'builder/frame'. 'choose', 'builder/framerestore', 'builder/frametile' ];
+
+check( 'the addresses of the tab of the header and the footer and of the named frames are none: each is answered 404, for the account that has the design',
+	array_map( static fn( string $action ): int => pfCall( $GLOBALS['site'], $action, [ 'template' => 'page-home', 'side' => 'header', 'word' => 'slim' ] )[0], $old ) === array_fill( 0, count( $old ), 404 ) );
+
+// The place of a form in the Lab is the one of the hook: where nobody has one, the list says so and the page has none; with a listener, the form of the page
+$nothing = [ $noList['form'] ?? null, array_key_exists( 'open', $header ) === true ? $header['open'] : 'x' ];
+$asked = [];
+\Nino\Callbacks::registerCallback( $site, \Nino\Modules\Builder::FORM, static function( array &$appData, array $event ) use ( &$asked ): array {
+
+	$asked[] = $event['block']. '/'. $event['variant'];
+
+	return $event['block'] === '' ? [ 'open' => [ 'panel' => 'lab', 'parts' => [] ] ] + $event : [ 'open' => [ 'panel' => 'lab', 'parts' => array_values( array_filter( [ $event['block'], $event['variant'] ] ) ) ] ] + $event;
+} );
+$put( $site, 'page-home', str_replace( 'frame-header]', 'frame-header-slim]', $was ) );
+[ , $listed ] = pfCall( $site, 'builder/list' );
+[ , $with ] = pfCall( $site, 'builder/pageframes', [ 'template' => 'page-home' ] );
+$put( $site, 'page-home', $was );
+[ , $std ] = pfCall( $site, 'builder/pageframes', [ 'template' => 'page-home' ] );
+$put( $site, 'page-home', str_replace( 'frame-header]', 'frame-header-none]', $was ) );
+[ , $nothingChosen ] = pfCall( $site, 'builder/pageframes', [ 'template' => 'page-home' ] );
+$put( $site, 'page-home', $was );
+
+check( 'the way into the Lab is the hook of the form and no name of it: with no listener the list says false and the choice of a page has no place; with one, the list says true, the form of the word is the place of the header - the form of the standard one for the standard - and none has none',
+	$nothing === [ false, null ] && ( $listed['form'] ?? false ) === true && ( $with['sides']['header']['open'] ?? null ) === [ 'panel' => 'lab', 'parts' => [ 'ft-head', 'slim' ] ] && ( $std['sides']['header']['open'] ?? null ) === [ 'panel' => 'lab', 'parts' => [ 'ft-head' ] ]
+	&& array_key_exists( 'open', $nothingChosen['sides']['header'] ?? [] ) === true && $nothingChosen['sides']['header']['open'] === null && array_key_exists( 'open', $with['sides']['footer'] ?? [] ) === true && $with['sides']['footer']['open'] === null );
+
+// A theme that is gone takes the forms with it: the choice is the standard form and none, and a page that has a word says it is missing
+$theme['on'] = false;
+[ , $gone ] = pfCall( $site, 'builder/pageframes', [ 'template' => 'page-lost' ] );
+
+check( 'when the theme gives no answer any more, the page offers the standard form and none, and the form it has chosen is a choice of its own as long as a template of the site has it',
+	( $gone['sides']['header']['options'] ?? [] ) === [ 'default', 'slim', 'none' ] && array_key_exists( 'standard', $gone['sides']['header'] ?? [] ) === true && $gone['sides']['header']['standard'] === null && ( $gone['sides']['header']['missing'] ?? true ) === false );
+
+// The name of the standard form only where the file of the site is the build's own: where the hook says it is not, the standard frame is "Standard" and nothing else
+$theme['on'] = true;
+$foreign = $answer;
+$foreign['header']['standard']['own'] = false;
+$theme['answer'] = $foreign;
+[ , $notOwn ] = pfCall( $site, 'builder/pageframes', [ 'template' => 'page-home' ] );
+$theme['answer'] = $answer;
+
+check( 'where the standard frame is none the build wrote - the hook says own is false - the dialog names no form for it: the standard one stays "Standard" and the forms are offered as they were',
+	array_key_exists( 'standard', $notOwn['sides']['header'] ?? [] ) === true && $notOwn['sides']['header']['standard'] === null && ( $notOwn['sides']['header']['options'] ?? [] ) === [ 'default', 'slim', 'none' ] );
+
+// A word of the answer that is no word of a frame is no choice
+$odd = $answer;
+$odd['header']['forms'] = array_merge( $odd['header']['forms'], array_map( static fn( string $word ): array => [ 'word' => $word, 'block' => 'ft-head', 'variant' => 'x', 'label' => $label( $word, $word ), 'hidden' => false ], [ 'Big', 'a_b', '../x', 'a--b', '-a', 'a b', '' ] ) );
+$theme['answer'] = $odd;
+[ , $words ] = pfCall( $site, 'builder/pageframes', [ 'template' => 'page-home' ] );
+$theme['answer'] = $answer;
+
+check( 'a word of the answer of the hook that is no word of a frame - a capital, an underscore, a path, two dashes, a dash at the start, a space, none at all - is not offered',
+	( $words['sides']['header']['options'] ?? [] ) === [ 'default', 'slim', 'none' ] && array_keys( $words['sides']['header']['labels'] ?? [] ) === [ 'slim' ] );
+
+// The place a listener names is held to its form: a panel of a word, at most eight parts, each a text of one to 120 characters
+$named = null;
+\Nino\Callbacks::registerCallback( $site, \Nino\Modules\Builder::FORM, static function( array &$appData, array $event ) use ( &$named ): array {
+	return $named === null ? $event : [ 'open' => $named ] + $event;
+} );
+$put( $site, 'page-home', str_replace( 'frame-header]', 'frame-header-slim]', $was ) );
+$placeFor = static function( mixed $open ) use ( &$named, $site ): mixed {
+
+	$named = $open;
+	[ , $answer ] = pfCall( $GLOBALS['site'], 'builder/pageframes', [ 'template' => 'page-home' ] );
+
+	return array_key_exists( 'open', $answer['sides']['header'] ?? [] ) === true ? $answer['sides']['header']['open'] : 'none-key';
+};
+$good = [ 'panel' => 'lab', 'parts' => [ 'blocks', 'ft-head', 'slim' ] ];
+$places = [
+	'good'						=> $placeFor( $good ),
+	'a capital'				=> $placeFor( [ 'panel' => 'Lab' ] + $good ),
+	'a space'					=> $placeFor( [ 'panel' => 'la b' ] + $good ),
+	'a dot'						=> $placeFor( [ 'panel' => '../lab' ] + $good ),
+	'no panel'				=> $placeFor( [ 'parts' => $good['parts'] ] ),
+	'a panel that is a number' => $placeFor( [ 'panel' => 7 ] + $good ),
+	'parts that are none'	=> $placeFor( [ 'parts' => 'blocks' ] + $good ),
+	'an empty part'		=> $placeFor( [ 'parts' => [ 'blocks', '' ] ] + $good ),
+	'a part that is no text' => $placeFor( [ 'parts' => [ 'blocks', 5 ] ] + $good ),
+	'a part too long'	=> $placeFor( [ 'parts' => [ 'blocks', str_repeat( 'a', 121 ) ] ] + $good ),
+	'nine parts'			=> $placeFor( [ 'parts' => array_fill( 0, 9, 'a' ) ] + $good ),
+	'eight parts'			=> $placeFor( [ 'parts' => array_fill( 0, 8, str_repeat( 'a', 120 ) ) ] + $good ),
+];
+$put( $site, 'page-home', $was );
+$named = null;
+
+check( 'the place a listener names is taken as it is where the panel is a word and the parts are one to eight texts of one to 120 characters - and is none for a panel with a capital, a space, a dot, none or a number, and for parts that are none, empty, no text, too long or too many',
+	$places['good'] === $good && $places['eight parts'] === [ 'panel' => 'lab', 'parts' => array_fill( 0, 8, str_repeat( 'a', 120 ) ) ]
+	&& array_filter( array_diff_key( $places, [ 'good' => 1, 'eight parts' => 1 ] ), static fn( mixed $open ): bool => $open !== null ) === [] );
+
 
 ninoDone( $site );

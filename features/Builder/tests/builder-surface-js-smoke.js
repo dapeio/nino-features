@@ -160,7 +160,7 @@ function world( options ) {
 	};
 
 	// The router of the workbench itself, over the panes of the panel: what the panel writes is read back by it
-	const codec = shellRouter( { builder : [ [ 'builder', 'builder' ], [ 'builder-frames', 'frames' ], [ 'builder-settings', 'settings' ] ] } );
+	const codec = shellRouter( { builder : [ [ 'builder', 'builder' ], [ 'builder-settings', 'settings' ] ] } );
 	const router = codec.stub( {
 		current : function() { return codec.read( state.hash ) },
 		go : function( panel, parts ) { const hash = codec.check( panel, parts ); if( hash !== state.hash ) { state.hash = hash; state.pushed.push( hash ) } },
@@ -333,10 +333,10 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 	check( 'A. the split view has the outline at its left and no column of settings: two columns, the preview takes the rest', split.querySelector('.nino-admin-split-aside') !== null && split.querySelector('.nino-admin-split-settings') === null && split.dataset.bare === 'true' && split.querySelector('iframe') !== null );
 	check( 'A. the title, the tools and the way back are the context bar\'s and the preview tools\' of the workbench, and the frame of the page has no height of its own', /Nino\.adminUi\.contextBar\(/.test( script ) === true && /Nino\.adminUi\.previewTools\(/.test( script ) === true && /clamp\(\s*28rem/.test( sheet ) === false );
 	check( 'A. the page has no icon for the frames and no extended view: the frames are written in the editor of the blocks, and a frame is no view of this panel for anybody', ( function() {
-		const names = function( node ) { return findAll( node, function( el ) { return el.tagName === 'BUTTON' && ( el.id === 'builder-frames' || el.dataset.key === 'advanced' ) } ).length };
+		const names = function( node ) { return findAll( node, function( el ) { return el.tagName === 'BUTTON' && ( el.dataset.key === 'advanced' ) } ).length };
 		const poor = opened( { page : pageAnswer( { level : 1, schemas : undefined } ) } );
 
-		return names( bar ) === 0 && names( poor.view ) === 0 && /openExtended|openFrames|(?<!#)builder-frames(?!-list|')/.test( script ) === false && /Nino\.admin\.builder\.go\( *\[[^\]]*@header/.test( script ) === false;
+		return names( bar ) === 0 && names( poor.view ) === 0 && /openExtended|openFrames/.test( script ) === false && /Nino\.admin\.builder\.go\( *\[[^\]]*@header/.test( script ) === false;
 	} )() );
 }
 
@@ -379,11 +379,19 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 		const row = rowOf( w, 'hero' );
 		return textOf( row.querySelector('.nino-admin-tree-label') ) === 'hero' && textOf( row ).indexOf( W('kind/section-wrap') ) === -1 && row.querySelector('.nino-admin-tree-row').title === 'Section · Hallo';
 	} )() );
-	check( 'B. what can be done to a block is at the end of its row - put one in behind it, up, down, duplicate, delete in red -, what cannot be done is shut, and the rows of the frames can have a block put in behind them, their texts opened and - for the one who designs - the frame itself edited in the tab of the frames', ( function() {
+	check( 'B. what can be done to a block is at the end of its row - put one in behind it, up, down, duplicate, delete in red -, what cannot be done is shut, and the rows of the frames can have a block put in behind them and - for the one who designs, where the server told of a place for the forms - the form opened there', ( function() {
 		const keys = function( id ) { return buttonsOf( rowOf( w, id ) ).map( function( button ) { return button.dataset.key } ).join() };
 		const shut = function( id ) { return buttonsOf( rowOf( w, id ) ).filter( function( button ) { return button.disabled === true } ).map( function( button ) { return button.dataset.key } ).join() };
 		const remove = buttonsOf( rowOf( w, 'cards' ) ).find( function( button ) { return button.dataset.key === 'remove' } );
-		return keys( 'hero' ) === 'insert,up,down,copy,remove' && shut( 'hero' ) === 'up' && shut( 'team' ) === 'down' && shut( 'cards' ) === '' && keys( '@header' ) === 'insert,texts,frame-edit' && keys( '@footer' ) === 'texts,frame-edit'
+		const without = keys( '@header' )+ '|'+ keys( '@footer' );
+
+		S.form = true;
+		w.panel.model.paintOutline();
+		const place = keys( '@header' )+ '|'+ keys( '@footer' );
+		S.form = false;
+		w.panel.model.paintOutline();
+
+		return keys( 'hero' ) === 'insert,up,down,copy,remove' && shut( 'hero' ) === 'up' && shut( 'team' ) === 'down' && shut( 'cards' ) === '' && without === 'insert|' && place === 'insert,frame-edit|frame-edit'
 			&& remove.classList.contains('nino-admin-tree-action--danger') === true && remove.attributes['aria-label'] === W('label/remove')+ ': Section \u00B7 Karten';
 	} )() );
 	check( 'B. the outline folds to a strip with the icon of each row, and a press on one chooses the block', ( function() {
@@ -1699,7 +1707,7 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 
 		return design.tabs === 'Internal page|Address|Choose a value|Create new' && design.href === 'page:/contact' && design.key === '/a';
 	} )() );
-	check( 'H. the account that may design gets the tip, the target and the fixed text as fields and the buttons that change a source, and the markup of a call of html only from the step of the development', ( function() {
+	check( 'H. the account that may design gets the tip, the target and the fixed text as fields and the buttons that change a source, and the markup of a call of html from no step', ( function() {
 		const two = ofLevel( 3 );
 		const title = show( two, '1' );
 		title.close();
@@ -1707,12 +1715,9 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 		fixed.close();
 		const noMarkup = show( two, '5' );
 		noMarkup.close();
-		const three = ofLevel( 4 );
-		const markup = show( three, '5' );
-		markup.close();
 
 		return title.keys.some( function( key ) { return /:source:/.test( key ) } ) === true && title.keys.indexOf('1:tip') !== -1 && fixed.keys.indexOf('3:content') !== -1
-			&& noMarkup.keys.indexOf('5:content') === -1 && markup.keys.indexOf('5:content') !== -1;
+			&& noMarkup.keys.indexOf('5:content') === -1;
 	} )() );
 	check( 'H. what the lightbox shows is drawn again by an undo and a redo - the value that was taken back is the one in the field - and the pencil is given back the focus when the lightbox is closed', ( function() {
 		const x = ofLevel( 4 );
@@ -1977,27 +1982,17 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 		return { w : w, S : S, model : w.panel.model };
 	};
 
-	check( 'J. the choice of a variant is there for a block that the server told of and for the account that builds and the one that designs, on a page and in a frame - and for no other block and no account that only writes the content', ( function() {
+	check( 'J. the choice of a variant is there for a block that the server told of and for the account that builds and the one that designs - and for no other block and no account that only writes the content', ( function() {
 		const design = ofVariants( 3, '' );
 		const building = ofVariants( 2, '' );
-		const develop = ofVariants( 4, '' );
 		const content = ofVariants( 1, '' );
-		const framed = ofVariants( 4, '' );
 
-		framed.S.frame = true;
 		design.S.variants.push( { at : 1, state : 'own' } );
-		const framedContent = ofVariants( 1, '' );
 
-		framedContent.S.frame = true;
-
-		const framedBuild = ofVariants( 2, '' );
-
-		framedBuild.S.frame = true;
-
-		return design.model.variantOfBlock( 2 ) !== undefined && building.model.variantOfBlock( 2 ) !== undefined && framedBuild.model.variantOfBlock( 2 ) === undefined && develop.model.variantOfBlock( 2 ) !== undefined && design.model.variantOfBlock( 4 ) === undefined && design.model.variantOfBlock( 1 ) === undefined && content.model.variantOfBlock( 2 ) === undefined && framed.model.variantOfBlock( 2 ) !== undefined && framedContent.model.variantOfBlock( 2 ) === undefined
-			&& textOf( framed.model.blockVariantField( 2 ) ).indexOf( 'Picture left' ) !== -1;
+		return design.model.variantOfBlock( 2 ) !== undefined && building.model.variantOfBlock( 2 ) !== undefined && design.model.variantOfBlock( 4 ) === undefined && design.model.variantOfBlock( 1 ) === undefined && content.model.variantOfBlock( 2 ) === undefined
+			&& textOf( design.model.blockVariantField( 2 ) ).indexOf( 'Picture left' ) !== -1;
 	} )() );
-	check( 'J. the dialog of a section that is a block - on a page and in a frame - names its look "Look of the component", since the choice of the variant stands beside it, and one that is no block of the list names it "Look"', ( function() {
+	check( 'J. the dialog of a section that is a block names its look "Look of the component", since the choice of the variant stands beside it, and one that is no block of the list names it "Look"', ( function() {
 		const lookWords = function( x ) {
 
 			x.S.schemas['section-wrap'] = Object.assign( {}, x.S.schemas['section-wrap'], { looks : [ 'big' ], lookLabels : { big : 'Big' }, standard : '' } );
@@ -2006,19 +2001,14 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 
 			return textOf( x.w.dialogs[x.w.dialogs.length - 1] );
 		};
-		const framed = ofVariants( 4, '' );
-
-		framed.S.frame = true;
-
-		const none = ofVariants( 4, '' );
+		const none = ofVariants( 3, '' );
 
 		none.S.variants = [];
 
-		const one = lookWords( ofVariants( 4, '' ) );
-		const inFrame = lookWords( framed );
+		const one = lookWords( ofVariants( 3, '' ) );
 		const alone = lookWords( none );
 
-		return one.indexOf( W('field/look-component') ) !== -1 && inFrame.indexOf( W('field/look-component') ) !== -1 && alone.indexOf( W('field/look-component') ) === -1 && alone.indexOf( W('field/look') ) !== -1;
+		return one.indexOf( W('field/look-component') ) !== -1 && alone.indexOf( W('field/look-component') ) === -1 && alone.indexOf( W('field/look') ) !== -1;
 	} )() );
 	const radios = function( field ) { return findAll( field, function( el ) { return el.attributes !== undefined && el.attributes['role'] === 'radio' } ) };
 	const checked = function( field ) { return radios( field ).filter( function( el ) { return el.attributes['aria-checked'] === 'true' } ).map( textOf ) };
@@ -2413,83 +2403,30 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 }
 
 
-// --- K. the texts of the header and of the footer are those of the frame the page chooses ------------------------------------------------------------------------------
+// --- K. the call of html on a page: what the step that may not write markup sees of it -------------------------------------------------------------------------------
 
 {
-	const texts = function( head, foot ) {
-
-		const x = world( { page : pageAnswer( { tree : [ head, { t : '\n' }, block( 'hero' ), { t : '\n' }, foot, { t : '\n' } ] } ) } );
-		const asked = {};
-
-		x.title.textContent = 'Builder';
-		x.open('#builder/builder/home');
-
-		[ '@header', '@footer' ].forEach( function( id ) {
-
-			x.requests.length = 0;
-			const button = buttonsOf( rowOf( x, id ) ).find( function( candidate ) { return candidate.dataset.key === 'texts' } );
-
-			if( button !== undefined )
-				fire( button, 'click' );
-
-			asked[id] = x.requests.filter( function( request ) { return request.action === 'builder/frametexts' } ).map( function( request ) { return request.payload.template } ).join();
-		} );
-
-		return asked;
-	};
-	const standard = texts( { n : 'template', s : '/templates/html-header', a : {}, c : null }, { n : 'template', s : '/templates/html-footer', a : {}, c : null } );
-	const named = texts( { n : 'frame', s : '/templates/frame-header-landing', a : {}, c : null }, { n : 'frame', s : '/templates/frame-footer-klein', a : {}, c : null } );
-	const none = texts( { n : 'frame', s : '/templates/frame-header-none', a : {}, c : null }, { n : 'template', s : '/templates/html-footer', a : {}, c : null } );
-
-	check( 'K. the texts of the head and of the foot of a page are asked for the frames the page chooses: the standard ones for the calls of the scaffold, the named ones for a page that chooses them, and none for a side the page leaves empty',
-		standard['@header'] === 'frame-header' && standard['@footer'] === 'frame-footer' && named['@header'] === 'frame-header-landing' && named['@footer'] === 'frame-footer-klein' && none['@header'] === '' && none['@footer'] === 'frame-footer' );
-}
-
-
-// --- L. a frame with the call of html: what the step that may not write markup sees of it is what it sees of a page ----------------------------------------------------------------------------
-
-{
-	// A header with the call of html in its actions and a free text beside the button: the same tree is a frame - the sheet of a frame is the sheet of a block whose root is the header - and a page
 	const tree = [ { n : 'header-wrap', s : '', a : { id : 'header' }, c : [ { t : '\n' }, { n : 'header-actions', s : '', a : {}, c : [ { t : '\n' }, { n : 'html', s : '', a : {}, c : [ { t : '<p>x</p>' } ] }, { t : '\n' }, { n : 'button', s : '~b', a : {}, c : null }, { t : '\n' }, { t : 'Free text' } ] }, { t : '\n' } ] } ];
 	const schemas = { 'header-wrap' : schema( 'Header', 'panel-top', 'none', { side : 'header' } ), 'header-actions' : schema( 'Actions', 'mouse-pointer-click', 'none' ), html : schema( 'HTML', 'code', 'none', { markup : true, container : false } ), button : schema( 'Button', 'rectangle-horizontal', 'text' ) };
 	const known = { 'header-wrap' : { label : 'Header', icon : 'panel-top', id : 'id', source : 'none' }, 'header-actions' : { label : 'Actions', icon : 'mouse-pointer-click', id : '', source : 'none' }, html : { label : 'HTML', icon : 'code', id : '', source : 'none' }, button : { label : 'Button', icon : 'rectangle-horizontal', id : '', source : 'text' } };
-
-	const sheet_ = function( asFrame, level ) {
-
-		const w = opened();
-		const level_ = element('div');
-		const adapter = {
-			panel : 'dummy', level : 'frame-level', frame : asFrame, template : asFrame === true ? 'frame-header' : 'page-home', name : 'Header', slug : '', restore : true, sources : 'block', props : 'panel',
-			call : function() {}, base : function() { return { template : asFrame === true ? 'frame-header' : 'page-home', locale : 'de_DE' } }, go : function() {}, href : function() { return '#dummy' }, set : function() {}, show : function() {}, fail : function() {},
-			back : function() { return { parts : [], name : 'Frames', keep : false, block : false } },
-		};
-
-		level_.id = 'frame-level';
-		w.page.appendChild( level_ );
-		w.requests.length = 0;
-		w.panel.editor.open( adapter, pageAnswer( { template : adapter.template, frame : asFrame, tree : JSON.parse( JSON.stringify( tree ) ), known : known, schemas : Object.assign( {}, pageAnswer().schemas, schemas ), level : level, texts : {} } ) );
-
-		return { w : w, S : w.panel.model.state, rows : function() { return findAll( level_, function( el ) { return el.tagName === 'LI' && el.dataset.id !== undefined } ) } };
+	const w = opened();
+	const level_ = element('div');
+	const adapter = {
+		panel : 'dummy', level : 'block-level', template : 'page-home', name : 'Header', slug : '', restore : true, sources : 'block', props : 'panel',
+		call : function() {}, base : function() { return { template : 'page-home', locale : 'de_DE' } }, go : function() {}, href : function() { return '#dummy' }, set : function() {}, show : function() {}, fail : function() {},
+		back : function() { return { parts : [], name : 'Pages', keep : false, block : false } },
 	};
 
-	// the buttons of the row itself, not of the rows inside it
-	const buttonsOf = function( row ) { return findAll( row.querySelector('.nino-admin-tree-row') ?? row, function( el ) { return el.tagName === 'BUTTON' && el.dataset.key !== undefined } ).map( function( button ) { return button.dataset.key } ) };
-	const rowsOf = function( x ) { const out = {}; x.rows().forEach( function( row ) { out[row.dataset.id] = textOf( row ).replace( /\s+/g, ' ' ).trim() + ' | ' + buttonsOf( row ).join() } ); return out };
-	const frameDesign = sheet_( true, 3 );
-	const pageDesign = sheet_( false, 3 );
-	const frameRows = rowsOf( frameDesign );
-	const pageRows = rowsOf( pageDesign );
-	const inner = function( rows ) { const out = {}; Object.keys( rows ).filter( function( id ) { return id.indexOf('1.') === 0 } ).forEach( function( id ) { out[id] = rows[id] } ); return out };
-	const html = frameDesign.rows().find( function( row ) { return /^HTML/.test( textOf( row ) ) } );
-	const develop = sheet_( true, 4 );
-	const developHtml = develop.rows().find( function( row ) { return /^HTML/.test( textOf( row ) ) } );
+	level_.id = 'block-level';
+	w.page.appendChild( level_ );
+	w.panel.editor.open( adapter, pageAnswer( { template : adapter.template, tree : JSON.parse( JSON.stringify( tree ) ), known : known, schemas : Object.assign( {}, pageAnswer().schemas, schemas ), level : 3, texts : {} } ) );
 
-	check( 'L. a frame offers the step that designs what a page offers it: the rows inside the header, with the buttons of each row - the call of html and the free text included - are those of the same tree on a page, row for row',
-		Object.keys( inner( frameRows ) ).length >= 4 && JSON.stringify( inner( frameRows ) ) === JSON.stringify( inner( pageRows ) ) && frameDesign.S.frame === true && pageDesign.S.frame === false && frameDesign.S.level === 3 );
-	check( 'L. what is offered is what the server takes of a page, and of a frame the same: the call of html has the button that takes it away and no button that copies it, and the free text has the buttons of a locked piece',
-		html !== undefined && buttonsOf( html ).indexOf('remove') !== -1 && buttonsOf( html ).indexOf('copy') === -1 && buttonsOf( html ).length > 0 );
-	check( 'L. for the step that holds the right to develop too the call of html is a component like any other: it has the buttons of one, and what it holds is a row of its own',
-		developHtml !== undefined && buttonsOf( developHtml ).length > 0 && develop.S.level === 4 && develop.rows().some( function( row ) { return row.dataset.id === '1.1.0' } ) === true );
+	const rows = findAll( level_, function( el ) { return el.tagName === 'LI' && el.dataset.id !== undefined } );
+	const buttonsOf = function( row ) { return findAll( row.querySelector('.nino-admin-tree-row') ?? row, function( el ) { return el.tagName === 'BUTTON' && el.dataset.key !== undefined } ).map( function( button ) { return button.dataset.key } ) };
+	const html = rows.find( function( row ) { return /^HTML/.test( textOf( row ) ) } );
+
+	check( 'K. what is offered is what the server takes of a page: the call of html has the button that takes it away and no button that copies it, and the free text has the buttons of a locked piece',
+		html !== undefined && buttonsOf( html ).indexOf('remove') !== -1 && buttonsOf( html ).indexOf('copy') === -1 && buttonsOf( html ).length > 0 && w.panel.model.state.level === 3 );
 }
 
 

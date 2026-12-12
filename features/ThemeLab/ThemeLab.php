@@ -151,6 +151,38 @@ namespace Nino\Modules {
 			// The Builder shows "Save as block" where somebody answers this hook, and the lab keeps the block in the working theme
 			if( in_array( [ \Nino\Modules\ThemeLab\Keep::class, 'listen' ], \Nino\Callbacks::registered( $appData, \Nino\Modules\Builder::KEEP ), true ) === false )
 				\Nino\Callbacks::registerCallback( $appData, \Nino\Modules\Builder::KEEP, [ \Nino\Modules\ThemeLab\Keep::class, 'listen' ] );
+
+			// The Builder shows the way from the header or the footer of a page to the form in the lab where somebody answers this hook
+			if( in_array( [ self::class, 'form' ], \Nino\Callbacks::registered( $appData, \Nino\Modules\Builder::FORM ), true ) === false )
+				\Nino\Callbacks::registerCallback( $appData, \Nino\Modules\Builder::FORM, [ self::class, 'form' ] );
+		}
+
+		/**
+		 *	The listener of the hook of the Builder for the place of a form: for an account that holds the right of the lab, on a theme website, the panel of the lab and the address of the form
+		 *	of a block of the working theme - its blocks, the key, the variant. With no block it says only that the lab is there
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array 		&$event				(reference) 'block', 'variant' and 'open', which is set to [ 'panel' => string, 'parts' => list ] where the lab has the form
+		 *
+		 *	@return 	void
+		 */
+		public static function form( array &$appData, array &$event ): void {
+
+			if( \Nino\Modules\Theme::working( $appData ) === false || \Nino\Auth::checkPermission( $appData, self::PERM ) === false )
+				return;
+
+			$block = is_string( $event['block'] ?? null ) === true ? $event['block'] : '';
+			$variant = is_string( $event['variant'] ?? null ) === true ? $event['variant'] : '';
+
+			if( $block === '' ) {
+				$event['open'] = [ 'panel' => 'theme-lab', 'parts' => [] ];
+				return;
+			}
+
+			if( ( \Nino\Blocks::all( $appData )[$block]['origin'] ?? '' ) !== 'theme' || preg_match( '#^[a-z0-9][a-z0-9-]*$#D', $variant ) !== ( $variant === '' ? 0 : 1 ) )
+				return;
+
+			$event['open'] = [ 'panel' => 'theme-lab', 'parts' => $variant === '' ? [ 'blocks', $block ] : [ 'blocks', $block, $variant ] ];
 		}
 
 		/**

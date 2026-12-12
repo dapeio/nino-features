@@ -15,9 +15,9 @@ return [
 				'en_US' => 'The template of a page is read as a row of blocks, each a call on its top level; free markup and calls without a schema stand as locked blocks.',
 				'de_DE' => 'Die Vorlage einer Seite wird als Folge von Blocks gelesen, je ein Aufruf auf oberster Ebene; freies HTML und Aufrufe ohne Schema erscheinen als gesperrte Blocks.',
 			],
-			'frame-header.tpl' => [
-				'en_US' => 'The header and the footer appear on every page as two quiet rows; in the Header/footer tab, people who may design create, edit, rename and delete them.',
-				'de_DE' => 'Kopf- und Fußbereich erscheinen auf jeder Seite als zwei unauffällige Zeilen; im Reiter „Kopf-/Fußbereich“ legen alle, die gestalten dürfen, sie an, bearbeiten, benennen und löschen sie.',
+			'[frame /templates/frame-<side>-<word>]' => [
+				'en_US' => 'A page chooses a form of the header or the footer of the theme with this call; the dialog Appearance of this page writes and removes it.',
+				'de_DE' => 'Mit diesem Aufruf wählt eine Seite eine Form des Kopf- oder Fußbereichs des Themes; der Dialog „Darstellung dieser Seite“ schreibt und entfernt ihn.',
 			],
 			'[page look="<look>"]' => [
 				'en_US' => 'On a line of its own behind the header call it chooses the look of the page; the dialog Appearance of this page writes and removes it.',
@@ -30,8 +30,8 @@ return [
 				'de_DE' => 'Jede Seite der Website zeigt, mit dem Token eines Entwurfs aus dessen Sitzung aufgerufen, den Entwurf mit markierten Blocks, solange das Token gilt.',
 			],
 			'/_admin/builder/blockuses' => [
-				'en_US' => 'Counts for each block and variant the pages, headers and footers whose roots carry its marks, including their last backup, for people who may build.',
-				'de_DE' => 'Zählt je Block und Variante die Seiten, Kopf- und Fußbereiche, deren Wurzeln seine Markierungen enthalten, auch in ihrer letzten Sicherung, für alle, die bauen dürfen.',
+				'en_US' => 'Counts for each block and variant the pages whose roots carry its marks, including their last backup, for people who may build.',
+				'de_DE' => 'Zählt je Block und Variante die Seiten, deren Wurzeln seine Markierungen enthalten, auch in ihrer letzten Sicherung, für alle, die bauen dürfen.',
 			],
 			'?nino-preview=<token> (tile)' => [
 				'en_US' => 'The same query with the token of a tile shows a single block on a bare page, small and without scripts, as its thumbnail in the Insert block dialog.',
@@ -52,12 +52,12 @@ return [
 				'de_DE' => 'Der Stift an einer Komponente und eine Zeile des Baums öffnen ihre Eigenschaften in einer Lightbox: Quelle, Inhalt, Aussehen und Erweitert (die ID), die letzten beiden für alle, die gestalten dürfen.',
 			],
 			'/_admin/builder/*' => [
-				'en_US' => 'The door /_admin/builder/manage allows texts, pictures and link targets; build/* also pages and blocks, design/* also designing, header and footer; html needs design/* and the right develop.',
-				'de_DE' => 'Das Recht /_admin/builder/manage erlaubt Texte, Bilder und Linkziele, build/* dazu Seiten und Blocks, design/* dazu Gestaltung, Kopf- und Fußbereich; HTML braucht design/* und das Recht develop.',
+				'en_US' => 'The door /_admin/builder/manage allows texts, pictures and link targets; build/* also pages and blocks, design/* also designing and the appearance of a page.',
+				'de_DE' => 'Das Recht /_admin/builder/manage erlaubt Texte, Bilder und Linkziele, build/* dazu Seiten und Blocks, design/* dazu Gestaltung und die Darstellung einer Seite.',
 			],
-			'Header/footer' => [
-				'en_US' => 'The tab for the header and the footer: a table with search, New header/footer, Choose, Rename and Delete, plus Edit and Save as block for one made of a block, and a note below.',
-				'de_DE' => 'Der Reiter für Kopf- und Fußbereich: Tabelle mit Suche, „Neuer Kopf-/Fußbereich“, „Auswählen“, „Umbenennen“, „Löschen“ und bei einem Bereich aus einem Block die Bearbeitung und „Als Block speichern“.',
+			'Appearance of this page' => [
+				'en_US' => 'The dialog of the outline for people who may design: the style of the page and its header and footer, each Standard, a visible form of the theme or None; the forms are edited in the theme lab.',
+				'de_DE' => 'Der Dialog der Gliederung für alle, die gestalten dürfen: Stil, Kopf- und Fußbereich der Seite, je „Standard“, eine sichtbare Form des Themes oder „Keiner“; die Formen bearbeitet das Theme-Lab.',
 			],
 			'Variant' => [
 				'en_US' => 'A block with variants is one tile of the Insert block dialog, standard form first, hidden forms left out; a section carries block and variant as marks, and its bar changes them.',
@@ -93,9 +93,13 @@ return [
 				'en_US' => 'A feature that saves blocks answers it: with check set it says whether the account may save one, without it it writes the block of the request with Builder\\Admin::adopt() and answers the request.',
 				'de_DE' => 'Ein Feature, das Blocks speichert, beantwortet ihn: Mit check sagt es, ob das Konto einen speichern darf, ohne check schreibt es den Block der Anfrage mit Builder\\Admin::adopt() und beantwortet sie.',
 			],
+			'/builder/form' => [
+				'en_US' => 'A feature that makes the forms of the header and the footer answers it: it names the panel and the address where the form is made, for the accounts it lets in.',
+				'de_DE' => 'Ein Feature, das die Formen von Kopf- und Fußbereich erstellt, beantwortet ihn: Es nennt das Panel und die Adresse, wo die Form erstellt wird, für die Konten, die es zulässt.',
+			],
 			'/theme/uses' => [
-				'en_US' => 'Answers what the pages use: the blocks, variants and styles they write and the calls with no style, each with how many and in which templates; the active theme says which it lacks.',
-				'de_DE' => 'Beantwortet, was die Seiten verwenden: Blocks, Varianten und Stile sowie Aufrufe ohne Stil, je mit Anzahl und Vorlagen; das aktive Theme sagt, welche ihm fehlen.',
+				'en_US' => 'Answers what the pages use: the blocks, variants and styles they write, the calls with no style and the forms of the header and the footer they choose, each counted; the theme says which it lacks.',
+				'de_DE' => 'Beantwortet, was die Seiten verwenden: Blocks, Varianten und Stile, Aufrufe ohne Stil und die gewählten Formen von Kopf- und Fußbereich, je gezählt; das aktive Theme sagt, welche ihm fehlen.',
 			],
 			'/nino/pages/removed' => [
 				'en_US' => 'When the kernel has deleted a page, the Builder deletes what it stored for it: the last backup and the drafts of its previews.',

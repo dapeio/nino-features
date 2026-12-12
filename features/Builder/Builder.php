@@ -33,40 +33,39 @@ namespace Nino\Modules {
 		// The right to work in the panel and through its API; the Editor role does not get it by itself
 		public const string PERM = '/_admin/builder/manage';
 
-		// What a person may do once inside, in four steps: the content (the words and the pictures of the blocks of a page), the build (the blocks of a page and the pages themselves: blocks are put
-		// in, moved, copied and taken out, a variant is chosen, a page is made, copied and removed), the design (the components of a block and their settings, the head and the foot) and, for a frame
-		// of the site, the development. The scope is the panel's: an account that holds no permission below it - the door alone - is not described in detail and works at the content; one that
-		// is described holds what it is given, and the permission of a step is any that lies below it. The frames of the site are written with the step of the design (see frameLevel()); the
-		// call of html, free values, units and the notation are not a step of this panel: they are what the right to develop adds in a frame
+		// What a person may do once inside, in three steps: the content (the words and the pictures of the blocks of a page), the build (the blocks of a page and the pages themselves: blocks are put
+		// in, moved, copied and taken out, a variant is chosen, a page is made, copied and removed) and the design (the components of a block and their settings, the header, the footer and the style of a page).
+		// The scope is the panel's: an account that holds no permission below it - the door alone - is not described in detail and works at the content; one that
+		// is described holds what it is given, and the permission of a step is any that lies below it
 		public const string SCOPE = '/_admin/builder/';
 		public const string CONTENT = '/_admin/builder/content/edit';
 		public const string BUILD = '/_admin/builder/build/edit';
 		public const string DESIGN = '/_admin/builder/design/edit';
 
-		// The steps as numbers. The fourth is no step of an account of this panel: it is what the account that designs has for a frame of the site where it holds the right to
-		// develop too (see frameLevel()), which may write a frame down to its markup - html among it
+		// The steps as numbers
 		public const int LEVEL_CONTENT = 1;
 		public const int LEVEL_BUILD = 2;
 		public const int LEVEL_DESIGN = 3;
-		public const int LEVEL_DEVELOP = 4;
 
-		// The right to develop: it has no part in the description of an account in detail (what lies one segment below the scope does not describe it, see _scoped()), and it is the step on top
-		// of the design, not a step of its own: the door with this right and no step of the design is the step of the content, as the door alone is. What holds it together with the design - the
-		// permission itself, a blanket of the panel, of the admin or of the site - gives the call of html in a frame
-		public const string DEVELOP = '/_admin/builder/develop';
-
-		// The hook of the blocks that are kept: whoever answers it makes a block of the project of a page or of a frame. Asked with check set, it is the question whether the account that
-		// is signed in may keep one (the answer is allowed set to true); asked without it, it is the keeping itself, with the request of the action in request, the payload in data, whether
-		// the target is a frame in frame, and the answer in the response of that request - answered set to true says that the listener took it (see Admin::apiKeep()). Where nobody
+		// The hook of the blocks that are kept: whoever answers it makes a block of the project of a page. Asked with check set, it is the question whether the account that is
+		// signed in may keep one (the answer is allowed set to true); asked without it, it is the keeping itself, with the request of the action in request, the payload in data
+		// and the answer in the response of that request - answered set to true says that the listener took it (see Admin::apiKeep()). Where nobody
 		// answers, the Builder offers no way to keep a block
 		public const string KEEP = '/builder/keep';
 
-		// The hook that asks what the pages and the frames name, which Theme asks after a theme is activated; the Builder answers it with the blocks and variants its pages carry the marks of
+		// The hook that asks what the pages name, which Theme asks after a theme is activated; the Builder answers it with the blocks and variants its pages carry the marks of and with the forms of
+		// the header and the footer they choose
 		public const string USES = '/theme/uses';
 
-		// What the drafts of the previews are called in \Nino\Preview - and the ones of a frame, which are drawn only for an account that still designs
+		// The hook the Builder asks for the header and the footer of the website: the standard form of each side and the forms a page may choose, as Theme answers it ([] where there is no theme or no build)
+		public const string FRAMES = '/theme/frames';
+
+		// The hook the Builder asks where a form of the header or the footer is made: the event is [ 'block' => the block, 'variant' => its form ('' for the plain one), 'open' => null ]; the listener that
+		// has a place for it and may let the account in sets 'open' to [ 'panel' => the panel, 'parts' => the address inside it ]. With 'block' '' it is only asked whether there is such a place at all
+		public const string FORM = '/builder/form';
+
+		// What the drafts of the previews are called in \Nino\Preview
 		public const string KIND = 'builder';
-		public const string KIND_FRAME = 'builder-frame';
 
 		// The right of the panel Routes: a page is made with its routes, so whoever makes one holds it as well as the step of the design
 		public const string ROUTES = '/_admin/routes/manage';
@@ -80,14 +79,15 @@ namespace Nino\Modules {
 
 		/**
 		 *	What the pages and the frames of the site use, for whoever asks the hook USES - a feature that has to say what a change of the blocks would leave without a block: for each block
-		 *	and each of its variants how many pages and how many headers and footers carry its marks, as Library::uses() counts them, and for each component and look how many pages and frames write it,
-		 *	and for each component how many write no look at all ('bare': they draw its standard), as Library::looks() counts them. What an asker before this one answered is kept
+		 *	and each of its variants how many pages carry its marks, as Library::uses() counts them, for each component and look how many pages and frames write it,
+		 *	and for each component how many write no look at all ('bare': they draw its standard), as Library::looks() counts them, and for each side of the page - header and footer - the words
+		 *	of the forms its pages choose with [frame /templates/frame-<side>-<word>], as Library::words() counts them. What an asker before this one answered is kept
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		mixed			&$answer			(reference) What the callbacks before this one answered: the map, [] where there is none
 		 *
-		 *	@return 	array											The map with 'blocks' => block => variant ('' for block.tpl) => [ 'pages', 'frames', ... ], 'looks' => component => look => [ 'pages', 'frames', 'last', 'other', 'templates' ] and
-		 *																	'bare' => component => [ 'pages', 'frames', 'last', 'other', 'templates', 'calls' ], and what the others put in it
+		 *	@return 	array											The map with 'blocks' => block => variant ('' for block.tpl) => [ 'pages', 'frames', ... ], 'looks' => component => look => [ 'pages', 'frames', 'last', 'other', 'templates' ],
+		 *																	'bare' => component => [ 'pages', 'frames', 'last', 'other', 'templates', 'calls' ] and 'words' => side => word => how many pages, and what the others put in it
 		 */
 		public static function uses( array &$appData, mixed &$answer = null ): array {
 
@@ -99,6 +99,7 @@ namespace Nino\Modules {
 			$found = \Nino\Modules\Builder\Library::looks( $appData );
 			$map['looks'] = array_replace_recursive( $found['looks'], is_array( $map['looks'] ?? null ) === true ? $map['looks'] : [] );
 			$map['bare'] = array_replace_recursive( $found['bare'], is_array( $map['bare'] ?? null ) === true ? $map['bare'] : [] );
+			$map['words'] = array_replace_recursive( \Nino\Modules\Builder\Library::words( $appData ), is_array( $map['words'] ?? null ) === true ? $map['words'] : [] );
 
 			return $map;
 		}
@@ -123,8 +124,7 @@ namespace Nino\Modules {
 
 		/**
 		 *	The step of work the signed-in account may do: 3 for the one who may design - the permission of the design, the blanket of the panel or of the site -, 2 for the one who may
-		 *	build, 1 for the content - which is all the door alone gives -, 0 for none of them. 4 is no step of this panel: it is what an account that designs has for a frame where it holds
-		 *	the right to develop too, and frameLevel() says it
+		 *	build, 1 for the content - which is all the door alone gives -, 0 for none of them
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *
@@ -142,11 +142,10 @@ namespace Nino\Modules {
 		}
 
 		/**
-		 *	Whether the signed-in account may do what a permission of the scope of this panel names. One that is described - it holds a permission below the scope that is neither the blanket nor the
-		 *	right to develop - may do what it holds. One that is not described holds the door alone, a blanket or the right to develop: the door alone may do the content and nothing above it, a
-		 *	blanket what it covers, and the right to develop - on top of the design - no step but the content, which the door gives it too. It is the reading of \Nino\Admin\Admin::scoped() for this scope but for the door alone
-		 *	and the right to develop, which that gives every step and this gives the content; it is kept here because the class of the workbench is not there in a request of the site, which asks for the step of an account
-		 *	when it is shown the draft of a frame (see request())
+		 *	Whether the signed-in account may do what a permission of the scope of this panel names. One that is described - it holds a permission below the scope that is not the blanket and
+		 *	has no area of its own - may do what it holds. One that is not described holds the door alone or a blanket: the door alone may do the content and nothing above it, a
+		 *	blanket what it covers. It is the reading of \Nino\Admin\Admin::scoped() for this scope but for the door alone, which that gives every step and this gives the content; it is kept here
+		 *	because the class of the workbench is not there in a request of the site
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		string		$perm					The permission of a step
@@ -171,31 +170,13 @@ namespace Nino\Modules {
 					return \Nino\Auth::checkPermission( $appData, $perm );
 			}
 
-			// Not described: what a blanket covers and the content for the door - no step above it comes with the door alone or with the right to develop, which is on top of the design and gives no step by itself
+			// Not described: what a blanket covers and the content for the door - no step above it comes with the door alone
 			return $perm === self::CONTENT || \Nino\Auth::checkPermission( $appData, $perm ) === true;
 		}
 
 		/**
-		 *	The step of work the signed-in account has for a frame of the site - the header and the footer: the design, or the development where it also holds the right to develop,
-		 *	0 for an account that may not design. It is read from what the account holds and from nothing a request brings: no parameter, no name of a template and no mark raises it.
-		 *	The right to develop describes nothing (see DEVELOP) and is on top of the design: held with the step of the design it gives the development, held with the door alone, with the content or
-		 *	the build, or as an area of its own (develop/*), it gives none
-		 *
-		 *	@param		array 		&$appData			(reference) Array with current app data
-		 *
-		 *	@return 	int
-		 */
-		public static function frameLevel( array &$appData ): int {
-
-			if( self::level( $appData ) < self::LEVEL_DESIGN )
-				return 0;
-
-			return \Nino\Auth::checkPermission( $appData, self::DEVELOP ) === true ? self::LEVEL_DEVELOP : self::LEVEL_DESIGN;
-		}
-
-		/**
-		 *	Whether the signed-in account may keep a block of a page or of a frame as a block of the project: somebody answers the hook KEEP and says yes for this account. What the
-		 *	page and the tab of the frames show of it - the way to keep a block - and nothing more: the action asks for the door and the step itself, and the listener for its own right
+		 *	Whether the signed-in account may keep a block of a page as a block of the project: somebody answers the hook KEEP and says yes for this account. What the
+		 *	page shows of it - the way to keep a block - and nothing more: the action asks for the door and the step itself, and the listener for its own right
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *
@@ -337,13 +318,6 @@ namespace Nino\Modules {
 				$tile = true;
 			}
 
-			// The draft of a frame is drawn as a page's is, for the door of this panel, and only where the account still designs: one that does not is shown the site
-			if( $held === null && self::frameLevel( $appData ) >= self::LEVEL_DESIGN ) {
-
-				$held = \Nino\Preview::held( $appData, $request, self::KIND_FRAME, self::PERM );
-				$tile = false;
-			}
-
 			if( $held === null ) {
 
 				// A draft that nobody holds any more - its token went out of the newest ones of its session, or ran out - is no page: the address of a picture never shows the page of the website
@@ -386,12 +360,6 @@ namespace Nino\Modules {
 			}
 
 			\Nino\Modules\Template::swap( $appData, '/templates/'. $draft['template'], $draft['source'] );
-
-			// The page that holds the draft of a frame no page chooses: the draft of the page that has the call of that frame in it. It is the server's own - the token holds nothing a request brings
-			$host = $draft['host'] ?? null;
-
-			if( is_array( $host ) === true && is_string( $host['template'] ?? null ) === true && preg_match( \Nino\Pages::TEMPLATE, $host['template'] ) === 1 && is_string( $host['source'] ?? null ) === true )
-				\Nino\Modules\Template::swap( $appData, '/templates/'. $host['template'], $host['source'] );
 
 			// The language of the view: the words of the draft are the ones of that language, and the page is drawn in it for this request only
 			$locale = is_string( $draft['locale'] ?? null ) === true ? $draft['locale'] : '';
