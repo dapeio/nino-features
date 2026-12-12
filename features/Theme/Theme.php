@@ -221,7 +221,8 @@ namespace Nino\Modules {
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		array			$asked				[ 'name' => the component, 'looks' => the list of words, 'standard' => the word ], and 'labels' and 'grounds' where an earlier callback gave some
 		 *
-		 *	@return 	array											The same, with the looks added, the standard chosen, 'labels' => look => text or locale => text map and 'grounds' => look => the word of the ground it stands on
+		 *	@return 	array											The same, with the looks added, the standard chosen, 'labels' => look => text or locale => text map and 'grounds' => look => the word of the ground it stands on;
+		 *																for the page - the name page - 'hidden' as well: the looks that are not offered where a look is chosen, a list of words
 		 */
 		public static function looks( array &$appData, array $asked ): array {
 
@@ -242,12 +243,18 @@ namespace Nino\Modules {
 				if( is_string( $look ) === true && isset( $labels[$look] ) === true && is_string( $word ) === true )
 					$grounds[$look] = $word;
 
-			return [
+			$answer = [
 				'looks'			=> array_values( array_unique( array_merge( (array) ( $asked['looks'] ?? [] ), array_keys( $labels ) ) ) ),
 				'standard'	=> $mine['standard'] ?? $asked['standard'] ?? 'regular',
 				'labels'		=> $labels + (array) ( $asked['labels'] ?? [] ),
 				'grounds'		=> $grounds + (array) ( $asked['grounds'] ?? [] ),
 			] + $asked;
+
+			// Only the looks of the page can be hidden
+			if( ( $asked['name'] ?? '' ) === 'page' && is_array( $mine['hidden'] ?? null ) === true )
+				$answer['hidden'] = array_values( array_filter( $mine['hidden'], static fn( mixed $look ): bool => is_string( $look ) === true && isset( $labels[$look] ) === true ) );
+
+			return $answer;
 		}
 
 		/**
@@ -879,19 +886,21 @@ namespace Nino\Modules {
 		 *	@param		string		$key					The key of the theme
 		 *
 		 *	@return 	array											'problem' => null, or source (there is no such theme) or a fault of the folder; 'source' => [ 'kind', 'key', 'version', 'name' ];
-		 *																'parts' => [ [ 'group', 'contract', 'tokens' => how many, 'css' => bool, 'standard' => component => look, 'looks' => [ [ 'component', 'look', 'label' ], ... ] ], ... ] by group
+		 *																'parts' => [ [ 'group', 'contract', 'tokens' => how many, 'css' => bool, 'standard' => component => look, 'looks' => [ [ 'component', 'look', 'label' ], ... ] ], ... ] by group;
+		 *																'page' => the part of the page in the same form, with the looks of the page (component page), null where the source has no part of the page - it is no group,
+		 *																and is not among the parts
 		 */
 		public static function sourceParts( array &$appData, string $kind, string $key ): array {
 
 			$taken = self::_taken( $appData, $kind, $key );
-			$answer = [ 'problem' => $taken['problem'], 'source' => $taken['source'], 'parts' => [] ];
+			$answer = [ 'problem' => $taken['problem'], 'source' => $taken['source'], 'parts' => [], 'page' => null ];
 
 			if( $taken['problem'] !== null )
 				return $answer;
 
 			foreach( $taken['files'] as $path => $bytes ) {
 
-				if( preg_match( self::TAKE_JSON, (string) $path, $found ) !== 1 || $found[1] === 'page' )
+				if( preg_match( self::TAKE_JSON, (string) $path, $found ) !== 1 )
 					continue;
 
 				$json = json_decode( (string) $bytes, true );
@@ -906,7 +915,7 @@ namespace Nino\Modules {
 						if( is_array( $entry ) === true && ( isset( $taken['files']['parts/'. $found[1]. '/looks/'. $component. '.'. $look. '.css'] ) === true || self::tokened( $entry ) === true ) )
 							$looks[] = [ 'component' => (string) $component, 'look' => (string) $look, 'label' => $entry['label'] ?? '' ];
 
-				$answer['parts'][] = [
+				$part = [
 					'group'			=> $found[1],
 					'contract'	=> (string) ( $json['contract'] ?? '' ),
 					'tokens'		=> is_array( $json['tokens'] ?? null ) === true ? count( $json['tokens'] ) : 0,
@@ -914,6 +923,11 @@ namespace Nino\Modules {
 					'standard'	=> is_array( $json['standard'] ?? null ) === true ? array_map( 'strval', $json['standard'] ) : [],
 					'looks'			=> $looks,
 				];
+
+				if( $found[1] === 'page' )
+					$answer['page'] = $part;
+				else
+					$answer['parts'][] = $part;
 			}
 
 			usort( $answer['parts'], static fn( array $one, array $other ): int => strcmp( $one['group'], $other['group'] ) );
@@ -1010,7 +1024,8 @@ namespace Nino\Modules {
 		 *	'source' (takeLook() does that); a word the part has already is the problem exists unless $how is 'replace'. blocks/<key> takes the folder of a block of the source - its templates, its variants, its texts and its pictures,
 		 *	every file the one list of a theme holds below blocks/<key>/ - as blocks/<as>/ of the working theme, with 'source' in its block.json: soft, with no state. The key of the copy is the key of the block
 		 *	where nothing holds it - no block the kernel lists, no folder of the working theme, no block of the project and none a feature brings that a block of that key would hide - else the key with -2, -3 ...
-		 *	behind it, cut so that it is at most as long as a key may be; the answer says it ('as'). The root of the copy keeps the id it has. Anything else is unknown
+		 *	behind it, cut so that it is at most as long as a key may be; the answer says it ('as'). The root of the copy keeps the id it has. The part of the page (parts/page) and a look of it (parts/page/looks/page.<look>.css) are taken as the part of a group and a look of
+	 *	a component are; the part.json of the page has no source of its own, so each look of it that is taken with the part says where it comes from. Anything else is unknown
 		 *
 		 *	The part is a hard change: a state of the project as it is is saved first, in the same request, and where it cannot be saved nothing is changed (the code state); the occasion is
 		 *	take-part and the detail the group
@@ -1041,8 +1056,7 @@ namespace Nino\Modules {
 			$look = $part === null && preg_match( self::TAKE_LOOK, $path, $found ) === 1 ? $found : null;
 			$group = $part[1] ?? $look[1] ?? 'page';
 
-			// The part of the page holds the tokens of the page and is no group of components: the lab works at it in the area of the tokens
-			if( $group === 'page' || ( $part === null && $look === null ) )
+			if( $part === null && $look === null )
 				return [ 'problem' => [ 'code' => 'unknown', 'path' => $path, 'params' => [] ] ] + $answer;
 
 			$taken = self::_taken( $appData, $kind, $key );
@@ -1075,7 +1089,17 @@ namespace Nino\Modules {
 					if( str_starts_with( (string) $name, $below ) === true )
 						$put[(string) $name] = $bytes;
 
-				$put[$below. 'part.json'] = (string) json_encode( [ 'source' => $says ] + $json );
+				// The part.json of the page has no key of a source: where the looks of the page come from is said by each of them, as a look that is taken alone says it
+				if( $group === 'page' ) {
+
+					foreach( (array) ( $json['looks']['page'] ?? [] ) as $look => $entry )
+						if( is_array( $entry ) === true )
+							$json['looks']['page'][$look] = array_replace( $entry, [ 'source' => $says ] );
+
+					$put[$below. 'part.json'] = (string) json_encode( array_diff_key( $json, [ 'source' => 1 ] ) );
+				}
+				else
+					$put[$below. 'part.json'] = (string) json_encode( [ 'source' => $says ] + $json );
 
 				// No file of the old part stays: what the source's part does not have goes
 				foreach( array_keys( $working ) as $name )
@@ -1083,6 +1107,9 @@ namespace Nino\Modules {
 						$put[(string) $name] = null;
 
 				$done = self::_hard( $appData, 'take-part', $group, $maintenance, static fn(): array => self::_changed( $appData, $put ) );
+
+				// The change ran on a copy of the data of the request (an arrow function takes it by value), and the looks this request has read are those from before it
+				unset( $appData['./nino/theme/looks'] );
 
 				return [ 'hard' => true, 'part' => $done['problem'] === null ? self::_word( $done['report'], $group ) : null ] + $done + $answer;
 			}, $problem );
@@ -1111,7 +1138,8 @@ namespace Nino\Modules {
 			$answer = [ 'problem' => null, 'source' => null, 'path' => $path, 'as' => '', 'named' => '', 'hard' => false, 'written' => [], 'removed' => [], 'stamp' => $stamp, 'report' => null, 'state' => '', 'maintenance' => null, 'part' => null ];
 			$how = $how === 'replace' ? 'replace' : '';
 
-			if( preg_match( self::TAKE_LOOK, $path, $look ) !== 1 || $look[1] === 'page' )
+			// A look of the page is of the part page, and a look of a component is of the part of a group: the one of another is no look that is taken
+			if( preg_match( self::TAKE_LOOK, $path, $look ) !== 1 || ( $look[1] === 'page' ) !== ( $look[2] === 'page' ) )
 				return [ 'problem' => [ 'code' => 'unknown', 'path' => $path, 'params' => [] ] ] + $answer;
 
 			$entry = $json['looks'][$look[2]][$look[3]] ?? null;
@@ -2190,7 +2218,7 @@ namespace Nino\Modules {
 		/**
 		 *	What the pages and the frames name and the working theme, as it is built, does not have: the answer of the hook USES held to the blocks and the looks of this moment. A block is
 		 *	lacking where no block of the key is listed - of any origin, the blocks of the features count - and a variant where the block lists none of the name; a look is lacking where the
-		 *	component has looks and none of the word. A naming of no page and no frame - what only the last state of a page names - is no naming
+		 *	component has looks and none of the word, and a look of the page where the page has not the word, with looks of the theme or none. A naming of no page and no frame - what only the last state of a page names - is no naming
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *
@@ -2240,7 +2268,13 @@ namespace Nino\Modules {
 					$component = (string) $component;
 					$look = (string) $look;
 					$named = $count( $entry );
-					$have = \Nino\Components::looks( $appData, $component )['looks'];
+
+					// The page has looks of the theme alone, and a theme with none of them has the page draw its own look: a page that names one is then unmet as well. regular is no look of
+					// the list, it is the page itself
+					if( $component === 'page' )
+						$have = \Nino\Components::pageLooks( $appData )['looks'] + [ 'regular' => null ];
+					else
+						$have = \Nino\Components::looks( $appData, $component )['looks'];
 
 					if( $named === null || $have === [] || array_key_exists( $look, $have ) === true )
 						continue;

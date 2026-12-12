@@ -9,7 +9,7 @@ Diese Anleitung ist für alle, die ein Theme bauen - die Entwicklerin einer Webs
 Ein Theme ist ein Ordner aus einfachen Dateien und enthält keinen Code. Es sagt einer Website, wie ihre Komponenten aussehen:
 
 - die Werte von *Tokens*, den benannten Einstellungen, die eine Gruppe von Komponenten anbietet (der Abstand über und unter einer Sektion, der Radius einer Ecke);
-- *Stile*, benannte Aussehen einer Komponente, jeder eine Klasse mit dem CSS, das ihn zeichnet, und den *Standardstil*, den eine Komponente nimmt, wo eine Seite keinen nennt;
+- *Stile*, benannte Aussehen einer Komponente oder der Seite, jeder eine Klasse mit dem CSS, das ihn zeichnet, und den *Standardstil*, den eine Komponente oder die Seite nimmt, wo eine Seite keinen nennt;
 - eigenes CSS, in `theme.css` und im CSS eines Teils;
 - *Blocks*, Stücke einer Seite, die man mit dem Seitenbauer einsetzt, jeder mit *Varianten*, den Formen, in denen er vorkommt;
 - einen Vorschlag für die Marke: zwei Farben, eine Tönung, einen Modus und drei Schriften.
@@ -99,7 +99,7 @@ sandstone/
 { "contract": "kernel@^2.0", "tokens": { "radius": "150%", "space-spread": "1.25", "motion": "0.3s" } }
 ```
 
-Der Teil der Seite enthält den Vertrag `kernel@<Bedingung>` und die Werte der Tokens der Seite, ohne `--page-` benannt. Er hat kein `part.css` und keine Stile.
+Der Teil der Seite enthält den Vertrag `kernel@<Bedingung>` und die Werte der Tokens der Seite, ohne `--page-` benannt. Er hat kein `part.css`; er kann Stile der Seite haben (siehe „Stile der Seite“ unten).
 
 <!-- file: parts/section/part.json -->
 ```json
@@ -199,10 +199,11 @@ Ein Theme enthält Dateien dieser Formen und keine anderen. Jeder andere Pfad - 
 | --- | --- |
 | `theme.json` | key, version, name, description, license, brand, source |
 | `theme.css` | das CSS des Themes als Ganzes |
-| `parts/page/part.json` | Vertrag und die Tokens der Seite |
+| `parts/page/part.json` | Vertrag, die Tokens der Seite, Stile der Seite (jeder mit label, ground, hidden, tokens, source), Standard |
 | `parts/<group>/part.json` | Vertrag, Tokens, Stile (jeder mit label, ground, tokens, source), Standard, source |
 | `parts/<group>/part.css` | das CSS des Teils |
 | `parts/<group>/looks/<component>.<look>.css` | das CSS eines Stils; der Stil ist in `part.json` erklärt, und ein Stil, der nichts als Werte sagt, hat diese Datei nicht |
+| `parts/page/looks/page.<look>.css` | das CSS eines Stils der Seite; der Stil ist in `part.json` unter `looks.page` erklärt, und ein Stil, der nichts als Werte sagt, hat diese Datei nicht |
 | `blocks/<block>/block.json`, `block.tpl` | der Block und seine Vorlage |
 | `blocks/<block>/variants/<name>.tpl` | die Vorlage einer Variante |
 | `blocks/<block>/text/<xx_XX>.json` | die Worte des Blocks in einer Sprache |
@@ -244,7 +245,7 @@ Die Schlüssel, die eine Datei tragen darf:
 | `brand` in `theme.json` | `Brand::KEYS` | `color-1`, `color-2`, `tone`, `mode`, `font-title`, `font-text`, `font-button` |
 | `category` in `block.json` | `Blocks::CATEGORIES` | `intro`, `content`, `trust`, `offer`, `action`, `contact`, `header`, `footer` |
 
-Ein Stil in `looks` trägt `label`, `ground`, `tokens` und `source`. Ein Stil nur aus Werten, ohne Datei, zählt zu den acht Stilen seiner Komponente.
+Ein Stil in `looks` trägt `label`, `ground`, `tokens` und `source`; ein Stil der Seite, `looks.page.<look>`, trägt zusätzlich `hidden`. Ein Stil nur aus Werten, ohne Datei, zählt zu den acht Stilen seiner Komponente, und die Seite hat höchstens acht Stile.
 
 ## Tokens
 
@@ -287,7 +288,7 @@ Die Tokens der Seite gehören dem Kernel. Der Teil der Seite nennt sie ohne `--p
 | `motion` | `time` | `.15s` |
 | `scroll-pad` | `space` | `calc( 3rem + 2 * var(--page-space-3) )` |
 
-`space-spread` ist eine Zahl von .25 bis 2 in Schritten von .05. Abstand 2 bis 6 sind keine Tokens: Sie folgen aus `space-1` und `space-spread`, bei einem Multiplikator von 1 im Verhältnis 2 · 4 · 6 · 10 · 16 zu `space-1`; ein Wert für `space-2` bis `space-6` im Teil der Seite wird verworfen und genannt, der Rest des Teils wird gebaut.
+`space-spread` ist eine Zahl von .25 bis 2 in Schritten von .05. Abstand 2 bis 6 sind keine Tokens: Sie folgen aus `space-1` und `space-spread`, bei einem Multiplikator von 1 im Verhältnis 2 · 4 · 6 · 10 · 16 zu `space-1`; ein Wert für `space-2` bis `space-6` im Teil der Seite oder in einem Stil der Seite wird verworfen und genannt, der Rest des Teils wird gebaut.
 
 Das Theme-Lab zeigt sie mit den Bezeichnungen des Kernels, zum Beispiel **Rundung**.
 
@@ -331,6 +332,40 @@ Der Kernel schreibt diese Klassen, gleich welches Theme (die Klasse eines Stils 
 | `[section-col size="100 m:50"]` | `section-col section-col--m-size-50` |
 
 Ein Stil, den es gibt, schreibt `<component>--look-<look>`; `regular` schreibt keine. Die Attribute einer Komponente schreiben eigene Klassen: `<component>--<attribute>-<value>` für eine Wahl, die nicht der Standard ist, `<component>--<attribute>` für einen Schalter, der an ist, und ein Präfix `m:` oder `l:` für eine Breite des Bildschirms. Die Tabelle oben ist das Beispiel-Theme, in einem Testprojekt gezeichnet.
+
+## Stile der Seite
+
+Die Seite hat Stile wie eine Komponente: Ein Theme bringt Stile der Seite mit, eine Seite wählt einen davon, und einer ist der Standardstil der Seite. Ein Stil der Seite sagt Werte für die Tokens der Seite - die Breite, die Abstände, die Größen des Textes - und kann eigenes CSS tragen. Er ist für eine Art Seite gemacht, eine Landingpage, die schmaler ist und mehr Platz zwischen ihren Sektionen lässt, und er ist keine zweite Website: Ein Stil der Seite hat keine Werte für die Tokens einer Komponente.
+
+*Wo er geschrieben wird.* `parts/page/part.json` erklärt die Stile unter `looks`, mit `page` als Komponente und dann dem Stil. Ein Eintrag hat ein `label` (ein Text oder eine Zuordnung von Sprachen), einen `ground`, wo der Stil auf einem steht, `hidden` und `tokens`, die Tokens der Seite ohne `--page-` benannt. `standard` nennt den Stil, den eine Seite ohne Wahl hat; er ist ein Stil der Seite oder `regular`, die Seite, wie sie ohne Stil ist und die nie erklärt wird. Das CSS eines Stils, wo er welches hat, ist `parts/page/looks/page.<look>.css`; ein Stil, der nichts als Werte sagt, hat keine Datei. Eine Seite hat höchstens acht Stile. Die part.json der Seite hat kein eigenes `source`, und ein Stil, der aus einem anderen Theme genommen wurde, nennt das Theme in seinem Eintrag.
+
+```json
+{
+	"contract": "kernel@^2.0",
+	"tokens": { "radius": "150%" },
+	"looks": { "page": {
+		"narrow": { "label": { "de_DE": "Schmal", "en_US": "Narrow" }, "tokens": { "width": "70%", "space-1": "150%" } },
+		"night": { "label": { "de_DE": "Nacht", "en_US": "Night" }, "ground": "dark", "hidden": true }
+	} },
+	"standard": { "page": "narrow" }
+}
+```
+
+*Die Werte.* Der Aufbau schreibt die Werte eines Stils als Regel `:root.page--look-<look> { ... }` hinter die `:root`-Regel der Tokens der Seite, eine Regel je Stil, in der Reihenfolge der Wörter der Stile, mit den Faktoren der Größen des Projekts, die dasselbe Token an `:root` hat: Ein Abstand eines Stils wächst mit den Abständen des Projekts wie ein Abstand des Themes. Die Regel steht am `<html>` der Seite, die den Stil hat, wo Nino.css die Abstände 2 bis 6, den Rand und jeden Standard einer Komponente rechnet, der ein Token der Seite liest, so dass sie einem geänderten `space-1` oder `width` folgen und nirgends sonst geschrieben werden. Ein Wert, den das Token nicht nimmt, wird weggelassen und mit dem Stil `page.<look>` im Bericht des Themes genannt.
+
+*Das CSS.* Das CSS eines Stils unterliegt der Regel einer `theme.css` und einer weiteren: jeder Selektor beginnt mit der Klasse des Stils, `.page--look-<look>`, in seinem ersten Teil. Die Klasse steht am `<html>` jeder Seite, die den Stil hat, daher sind diese gut:
+
+```css
+:root.page--look-narrow { color-scheme: dark; }
+.page--look-narrow .section-wrap { border-top-width: 0; }
+@media (min-width: 60rem) { .page--look-narrow .button { --button-radius: 0; } }
+```
+
+und diese werden abgelehnt, mit der Datei in der Antwort des Prüfers: `:root { ... }` allein, `body { ... }` und `.page--look-narrow body { ... }` (kein Element), die Klasse eines anderen Stils, die Klasse nur in `:is()`, `:where()` oder `:not()`, und jedes `--page-...`, das das CSS setzt: Die Werte der Seite gehören in `tokens`. Ein Stil der Seite hat keine eigenen Tokens von Komponenten (eine Seite ist keine zweite Website); wer eine Komponente auf seinen Seiten anders haben will, sagt es im CSS mit Eigenschaften oder setzt ein Token der Komponente, `.page--look-narrow .button { --button-radius: 0; }`, wie es eine `theme.css` darf. Der Aufbau schreibt das CSS jedes Stils nach der `theme.css`, unter dem Kommentar `/* page look <look> */`, in der Reihenfolge der Wörter der Stile; bei gleichem Gewicht gewinnt es gegen die `theme.css`.
+
+*Die Wahl und der Grund.* Eine Seite wählt ihren Stil mit `[page look="narrow"]` auf einer eigenen Zeile hinter dem Aufruf des Kopfes der Seite, `[frame /templates/frame-header]`; der Aufruf zeichnet nichts. Eine Seite, die keinen wählt, hat den Standardstil der Seite, eine Seite, die `regular` wählt, hat keinen Stil, und eine Seite, die einen Stil nennt, den das Theme nicht hat, hat den Standardstil. Nennt ein Stil einen `ground`, hat die Seite die Klasse des Grundes, `page--ground-<ground>`, am `<body>`; eine Sektion, die auf einem eigenen Grund steht, behält ihn. Ein Stil mit `hidden` wird dort nicht angeboten, wo ein Stil der Seite gewählt wird, und eine Seite, die ihn nennt, hat ihn trotzdem.
+
+Wird ein Theme aktiviert und nennen Seiten einen Stil der Seite, den das neue Theme nicht hat, führt die Antwort der Aktivierung ihn mit der Zahl der Seiten auf, und die Seiten werden im Standardstil angezeigt. Ein Stil der Seite mit Datei und Eintrag und der Teil der Seite lassen sich aus einem anderen Theme nehmen wie ein Stil einer Komponente und ein Teil einer Gruppe.
 
 ## Varianten eines Blocks
 
@@ -417,7 +452,7 @@ Ein Prüfer, `\Nino\Packages::check()`, hält ein Theme jedes Mal, wenn es geles
 | `part-token` | `parts/section/part.json: the token "section-wrap.space" is no token named <component>.<name> with a value that is a share, a length, a number, a time or a word` |
 | `looks` | `parts/section/part.json: looks of "section-wrap": a component of the group, with a map of at most 8 looks, each a slug with { label, ground - a word of the attribute ground of the component, but none -, and where it was taken from a theme, source }` |
 | `look-token` | `parts/section/part.json: the tokens of the look "frame" of "section-wrap": a map of <component>.<name> of that component to a value that is a share, a length, a number, a time or a word, and none for the look regular` |
-| `look-file` | `parts/section/looks/section-wrap.ghost.css: the file is the css of a look that the part.json of the part does not declare under "looks", or of a look of the part of the page, which has no looks` |
+| `look-file` | `parts/section/looks/section-wrap.ghost.css: the file is the css of a look that the part.json of the part does not declare under "looks"; the part of the page has the files page.<look>.css, one for a look of looks.page` |
 | `page-css` | `parts/page/part.css: the page has no stylesheet: its part is part.json alone` |
 | `css` | `parts/section/looks/section-wrap.band.css: the css of the part breaks the rules of a part: uses !important` |
 | `theme-css` | `theme.css: the css of the theme breaks the rules of a theme's css: meets more than classes - an element, an id, the universal selector, an attribute selector or a class that is not written like the ones of the components: p (line 2)` |

@@ -9,7 +9,7 @@ This guide is for whoever builds a theme - the developer of a website, a designe
 A theme is a folder of plain files and holds no code. It tells a website how its components look:
 
 - the values of *tokens*, the named settings a group of components offers (the space above and below a section, the radius of a corner);
-- *looks*, named styles of a component, each a class with the CSS that draws it, and the *standard look* a component takes where a page names none;
+- *looks*, named styles of a component or of the page, each a class with the CSS that draws it, and the *standard look* a component or the page takes where a page names none;
 - CSS of its own, in `theme.css` and in the CSS of a part;
 - *blocks*, pieces of a page that a person puts in with the page builder, each with *variants*, the forms it comes in;
 - a proposal for the brand: two colours, a tone, a mode and three fonts.
@@ -99,7 +99,7 @@ sandstone/
 { "contract": "kernel@^2.0", "tokens": { "radius": "150%", "space-spread": "1.25", "motion": "0.3s" } }
 ```
 
-The part of the page holds the contract `kernel@<constraint>` and the values of the tokens of the page, named without `--page-`. It has no `part.css` and no looks.
+The part of the page holds the contract `kernel@<constraint>` and the values of the tokens of the page, named without `--page-`. It has no `part.css`; it may have looks of the page (see "Looks of the page" below).
 
 <!-- file: parts/section/part.json -->
 ```json
@@ -199,10 +199,11 @@ A theme holds the files of these forms and no others. Any other path - a PHP fil
 | --- | --- |
 | `theme.json` | key, version, name, description, license, brand, source |
 | `theme.css` | the CSS of the theme as a whole |
-| `parts/page/part.json` | contract and the tokens of the page |
+| `parts/page/part.json` | contract, the tokens of the page, looks of the page (each with label, ground, hidden, tokens, source), standard |
 | `parts/<group>/part.json` | contract, tokens, looks (each with label, ground, tokens, source), standard, source |
 | `parts/<group>/part.css` | the CSS of the part |
 | `parts/<group>/looks/<component>.<look>.css` | the CSS of one look; the look is declared in `part.json`, and a look that says nothing but values has no such file |
+| `parts/page/looks/page.<look>.css` | the CSS of one look of the page; the look is declared in `part.json` under `looks.page`, and a look that says nothing but values has no such file |
 | `blocks/<block>/block.json`, `block.tpl` | the block and its template |
 | `blocks/<block>/variants/<name>.tpl` | the template of a variant |
 | `blocks/<block>/text/<xx_XX>.json` | the words of the block in one language |
@@ -244,7 +245,7 @@ The keys a file may carry:
 | `brand` of `theme.json` | `Brand::KEYS` | `color-1`, `color-2`, `tone`, `mode`, `font-title`, `font-text`, `font-button` |
 | `category` of `block.json` | `Blocks::CATEGORIES` | `intro`, `content`, `trust`, `offer`, `action`, `contact`, `header`, `footer` |
 
-A look in `looks` carries `label`, `ground`, `tokens` and `source`. A look of values alone, with no file, counts among the eight looks of its component.
+A look in `looks` carries `label`, `ground`, `tokens` and `source`; a look of the page, `looks.page.<look>`, carries `hidden` as well. A look of values alone, with no file, counts among the eight looks of its component, and the looks of the page are eight at most.
 
 ## Tokens
 
@@ -287,7 +288,7 @@ The tokens of the page belong to the kernel. The part of the page names them wit
 | `motion` | `time` | `.15s` |
 | `scroll-pad` | `space` | `calc( 3rem + 2 * var(--page-space-3) )` |
 
-`space-spread` is a number from .25 to 2 on steps of .05. Space 2 to 6 are no tokens: they follow from `space-1` and `space-spread`, in the ratios 2 · 4 · 6 · 10 · 16 to `space-1` at a multiplier of 1, so that a value for `space-2` to `space-6` in the part of the page is dropped and named, and the rest of the part is built.
+`space-spread` is a number from .25 to 2 on steps of .05. Space 2 to 6 are no tokens: they follow from `space-1` and `space-spread`, in the ratios 2 · 4 · 6 · 10 · 16 to `space-1` at a multiplier of 1, so that a value for `space-2` to `space-6` in the part of the page or in a look of the page is dropped and named, and the rest of the part is built.
 
 The Theme lab shows these with the labels of the kernel, for example **Corner radius**.
 
@@ -331,6 +332,40 @@ The kernel writes these classes, whatever the theme (the class of a look is the 
 | `[section-col size="100 m:50"]` | `section-col section-col--m-size-50` |
 
 A look that exists writes `<component>--look-<look>`; `regular` writes none. The attributes of a component write their own classes: `<component>--<attribute>-<value>` for a choice that is not the default, `<component>--<attribute>` for a switch that is on, and a prefix `m:` or `l:` for a width of the screen. The table above is the example theme drawn in a test project.
+
+## Looks of the page
+
+The page has looks as a component has: a theme brings looks of the page, a page chooses one of them, and one is the standard look of the page. A look of the page says values for the tokens of the page - the width, the spaces, the sizes of the text - and may carry CSS of its own. It is made for a kind of page, a landing page that is narrower and has more room between its sections, and it is no second website: a look of the page has no values for the tokens of a component.
+
+*Where it is written.* `parts/page/part.json` declares the looks under `looks`, with `page` as the component and then the look. An entry has a `label` (a text or a map of languages), a `ground` where the look stands on one, `hidden` and `tokens`, the tokens of the page named without `--page-`. `standard` names the look that a page without a choice has; it is a look of the page, or `regular`, the page as it is without a look, which is never declared. The CSS of a look, where it has any, is `parts/page/looks/page.<look>.css`; a look that says nothing but values has no file. A page has at most eight looks. The part.json of the page has no `source` of its own, and a look that was taken from another theme names the theme in its entry.
+
+```json
+{
+	"contract": "kernel@^2.0",
+	"tokens": { "radius": "150%" },
+	"looks": { "page": {
+		"narrow": { "label": { "de_DE": "Schmal", "en_US": "Narrow" }, "tokens": { "width": "70%", "space-1": "150%" } },
+		"night": { "label": { "de_DE": "Nacht", "en_US": "Night" }, "ground": "dark", "hidden": true }
+	} },
+	"standard": { "page": "narrow" }
+}
+```
+
+*The values.* The build writes the values of a look as a rule `:root.page--look-<look> { ... }` behind the `:root` rule of the tokens of the page, one rule for each look, in the order of the words of the looks, with the factors of the sizes of the project that the same token has on `:root`: a space of a look grows with the spaces of the project as a space of the theme does. The rule stands on the `<html>` of the page that has the look, where Nino.css works out the spaces 2 to 6, the gutter and every standard of a component that reads a token of the page, so that they follow a changed `space-1` or `width` and are written nowhere else. A value a token does not take is left out and named, with the look `page.<look>`, in the report of the theme.
+
+*The CSS.* The CSS of a look is held to the rule of a `theme.css` and to one more: every selector starts with the class of the look, `.page--look-<look>`, in its first part. The class is on the `<html>` of every page that has the look, so these are good:
+
+```css
+:root.page--look-narrow { color-scheme: dark; }
+.page--look-narrow .section-wrap { border-top-width: 0; }
+@media (min-width: 60rem) { .page--look-narrow .button { --button-radius: 0; } }
+```
+
+and these are refused, with the file in the answer of the checker: `:root { ... }` alone, `body { ... }` and `.page--look-narrow body { ... }` (no element), the class of another look, the class only inside `:is()`, `:where()` or `:not()`, and any `--page-...` that the CSS sets: the values of the page belong to `tokens`. A look of the page has no tokens of components of its own (a page is no second website); where one needs a component to look different on its pages, its CSS says so with properties or sets a token of the component, `.page--look-narrow .button { --button-radius: 0; }`, as a `theme.css` may. The build writes the CSS of each look after the `theme.css`, under the comment `/* page look <look> */`, in the order of the words of the looks; at equal weight it wins over the `theme.css`.
+
+*The choice and the ground.* A page chooses its look with `[page look="narrow"]` on a line of its own behind the call of the header of the page, `[frame /templates/frame-header]`; the call draws nothing. A page that chooses none has the standard look of the page, a page that chooses `regular` has no look, and a page that names a look the theme has not has the standard look. Where a look names a `ground`, the page has the class of the ground, `page--ground-<ground>`, on the `<body>`; a section that stands on a ground of its own keeps it. A look with `hidden` is not offered where a look of the page is chosen, and a page that names it has it all the same.
+
+Where a theme is activated and pages name a look of the page that the new theme has not, the answer of the activation lists it with the number of the pages, and the pages are drawn in the standard look. A look of the page, with its file and its entry, and the part of the page can be taken from another theme as a look of a component and a part of a group are.
 
 ## Variants of a block
 
@@ -417,7 +452,7 @@ One checker, `\Nino\Packages::check()`, holds a theme to the form every time it 
 | `part-token` | `parts/section/part.json: the token "section-wrap.space" is no token named <component>.<name> with a value that is a share, a length, a number, a time or a word` |
 | `looks` | `parts/section/part.json: looks of "section-wrap": a component of the group, with a map of at most 8 looks, each a slug with { label, ground - a word of the attribute ground of the component, but none -, and where it was taken from a theme, source }` |
 | `look-token` | `parts/section/part.json: the tokens of the look "frame" of "section-wrap": a map of <component>.<name> of that component to a value that is a share, a length, a number, a time or a word, and none for the look regular` |
-| `look-file` | `parts/section/looks/section-wrap.ghost.css: the file is the css of a look that the part.json of the part does not declare under "looks", or of a look of the part of the page, which has no looks` |
+| `look-file` | `parts/section/looks/section-wrap.ghost.css: the file is the css of a look that the part.json of the part does not declare under "looks"; the part of the page has the files page.<look>.css, one for a look of looks.page` |
 | `page-css` | `parts/page/part.css: the page has no stylesheet: its part is part.json alone` |
 | `css` | `parts/section/looks/section-wrap.band.css: the css of the part breaks the rules of a part: uses !important` |
 | `theme-css` | `theme.css: the css of the theme breaks the rules of a theme's css: meets more than classes - an element, an id, the universal selector, an attribute selector or a class that is not written like the ones of the components: p (line 2)` |

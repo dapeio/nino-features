@@ -20,8 +20,8 @@ return [
 				'de_DE' => 'Das aus dem Ordner erstellte Stylesheet: die Tokens, die das Theme setzt, das CSS seiner Teile und Stile und sein eigenes CSS, mit einem Kopf, der die Prüfsumme des Rests enthält.',
 			],
 			'private/data/theme/live/looks.php' => [
-				'en_US' => 'The looks the theme adds to each component, with their labels and the default look for calls that specify none; the components read this file, never the folder.',
-				'de_DE' => 'Die Stile, die das Theme jeder Komponente hinzufügt, mit ihren Bezeichnungen und dem Standardstil für Aufrufe ohne Stil; die Komponenten lesen diese Datei, nie den Ordner.',
+				'en_US' => 'The looks the theme adds to each component and to the page, with their labels and the default look for calls that specify none; the components read this file, never the folder.',
+				'de_DE' => 'Die Stile, die das Theme jeder Komponente und der Seite hinzufügt, mit ihren Bezeichnungen und dem Standardstil für Aufrufe ohne Stil; die Komponenten lesen diese Datei, nie den Ordner.',
 			],
 			'private/data/theme/live/report.php' => [
 				'en_US' => 'What the last build did: when and for which stamp, the file that isn\'t a theme, parts that are inactive or were skipped, values that were left out and a stylesheet that was changed by hand.',
@@ -62,8 +62,8 @@ return [
 		],
 		'callbacks' => [
 			'/nino/components/looks' => [
-				'en_US' => 'Adds the looks of the working theme to the components, with their labels, and sets the default look for calls that specify none; reads only the built file.',
-				'de_DE' => 'Fügt den Komponenten die Stile des Arbeits-Themes mit ihren Bezeichnungen hinzu und legt den Standardstil für Aufrufe ohne Stil fest; liest nur die erstellte Datei.',
+				'en_US' => 'Adds the looks of the working theme to the components and to the page (the name page), with their labels, and sets the default look for calls that specify none; reads only the built file.',
+				'de_DE' => 'Fügt den Komponenten und der Seite (dem Namen page) die Stile des Arbeits-Themes mit ihren Bezeichnungen hinzu und legt den Standardstil für Aufrufe ohne Stil fest; liest nur die erstellte Datei.',
 			],
 			'/nino/blocks' => [
 				'en_US' => 'Adds the block folder of the working theme as a block folder of the project, so its blocks take precedence over blocks of a feature with the same key.',

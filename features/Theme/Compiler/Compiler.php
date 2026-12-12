@@ -20,10 +20,12 @@ namespace Nino\Modules\Theme {
 	 *
 	 *											1. a head with the sha256 of everything after it - the compiler knows what it wrote by it
 	 *											2. :root with the tokens of the page that the theme sets
+	 *											   and, behind it, :root.page--look-<look> with the token values of each look of the page that sets any, by the name of the look
 	 *											3. :root with the tokens of the components that the theme sets
 	 *											4. the css of each part, by the name of the group
 	 *											5. the css of each look, by the file
 	 *											6. the theme.css of the theme
+	 *											7. the css of each look of the page, by the name of the look, each under a comment that names it - after the theme.css, so that it wins where both say the same
 	 *
 	 *										A token is written only where the theme sets it: a theme that sets nothing has no line of a token. A value is written as
 	 *										\Nino\Components::written() says it, after \Nino\Components::validValue() has taken it; a token the group of the part does not have, and a
@@ -39,7 +41,7 @@ namespace Nino\Modules\Theme {
 	 *
 	 *										live/looks.php returns, for each component the theme adds a look to or sets the standard look of, and only for those:
 	 *
-	 *											[ '<component>' => [ 'looks' => [ '<look>' => '<label>' | [ 'de_DE' => ..., 'en_US' => ... ], ... ], 'grounds' => [ '<look>' => '<word>', ... ] (only where a look names one), 'standard' => '<look>' (only where the theme sets one) ], ... ]
+	 *											[ '<component>' => [ 'looks' => [ '<look>' => '<label>' | [ 'de_DE' => ..., 'en_US' => ... ], ... ], 'grounds' => [ '<look>' => '<word>', ... ] (only where a look names one), 'hidden' => [ '<look>', ... ] (the page only, and only where a look is hidden), 'standard' => '<look>' (only where the theme sets one) ], ... ]
 	 *
 	 *										'looks' are the looks the theme adds, with the label of each; 'grounds' holds the word of the ground of those that name one in their part.json;
 	 *										'standard' is the look that is drawn where a page names none,
@@ -119,7 +121,9 @@ namespace Nino\Modules\Theme {
 			$lookParts = [];
 			$added = [];
 			$grounds = [];
+			$hidden = [];
 			$standard = [];
+			$pageLooks = [];
 
 			foreach( $parts as $group => $part ) {
 
@@ -172,6 +176,15 @@ namespace Nino\Modules\Theme {
 						if( is_array( $entry ) === true && is_array( $entry['tokens'] ?? null ) === true && $entry['tokens'] !== [] )
 							$words[$component][$look] = [ $words[$component][$look][0] ?? '', $entry['tokens'] ];
 
+				// The looks of the page are written by their own rules (below): they are no looks of a component, which a rule of .<component>--look-<look> would draw
+				if( $group === 'page' ) {
+
+					foreach( (array) ( $words['page'] ?? [] ) as $look => [ $css, $values ] )
+						$pageLooks[(string) $look] = [ $css, $values ];
+
+					unset( $words['page'] );
+				}
+
 				ksort( $words );
 
 				foreach( $words as $component => $looks ) {
@@ -189,6 +202,9 @@ namespace Nino\Modules\Theme {
 
 						if( is_string( $entry['ground'] ?? null ) === true )
 							$grounds[(string) $component][(string) $look] = $entry['ground'];
+
+						if( $group === 'page' && $component === 'page' && ( $entry['hidden'] ?? false ) === true )
+							$hidden[] = (string) $look;
 					}
 
 				foreach( (array) ( $part['json']['standard'] ?? [] ) as $component => $look )
@@ -217,7 +233,8 @@ namespace Nino\Modules\Theme {
 
 					[ $group, $wanted ] = $standard[$component];
 
-					if( in_array( $wanted, (array) ( $schemas[$component]['looks'] ?? [] ), true ) === true || isset( $words[$wanted] ) === true )
+					// The page has no schema: regular, its own look, is always one it has
+					if( in_array( $wanted, (array) ( $schemas[$component]['looks'] ?? [] ), true ) === true || isset( $words[$wanted] ) === true || ( $component === 'page' && $wanted === 'regular' ) )
 						$word = $wanted;
 					else
 						$answer['dropped'][] = [ 'part' => $group, 'token' => $component, 'value' => $wanted, 'why' => 'standard' ];
@@ -225,7 +242,7 @@ namespace Nino\Modules\Theme {
 
 				// A theme that names no standard leaves the standard as it was chosen before it
 				if( $words !== [] || $word !== null )
-					$looks[$component] = [ 'looks' => $words ] + ( ( $grounds[$component] ?? [] ) === [] ? [] : [ 'grounds' => $grounds[$component] ] ) + ( $word === null ? [] : [ 'standard' => $word ] );
+					$looks[$component] = [ 'looks' => $words ] + ( ( $grounds[$component] ?? [] ) === [] ? [] : [ 'grounds' => $grounds[$component] ] ) + ( $component === 'page' && $hidden !== [] ? [ 'hidden' => $hidden ] : [] ) + ( $word === null ? [] : [ 'standard' => $word ] );
 			}
 
 			ksort( $looks );
@@ -241,6 +258,37 @@ namespace Nino\Modules\Theme {
 
 			if( $lines !== [] )
 				$blocks[] = self::_root( $lines );
+
+			// The token values of each look of the page, by the name of the look: the page the look is chosen for has them on its <html>, and nothing is repeated - the tokens
+			// that are worked out from them (--page-space-2... in Nino.css, every standard of a component that reads --page-*) are worked out where they stand, on that <html>
+			ksort( $pageLooks );
+
+			foreach( $pageLooks as $look => [ , $values ] ) {
+
+				$rule = [];
+
+				foreach( (array) $values as $key => $value ) {
+
+					$key = (string) $key;
+					$spec = isset( \Nino\Components::PAGE['--page-'. $key] ) === true ? \Nino\Components::PAGE['--page-'. $key] : null;
+					$why = is_array( $spec ) === false ? 'token' : ( is_scalar( $value ) === true && \Nino\Components::validValue( $spec, $value ) === true ? null : 'value' );
+
+					if( $why === null )
+						$rule['--page-'. $key] = \Nino\Components::written( $spec, $value );
+					else
+						$answer['dropped'][] = [ 'part' => 'page', 'token' => $key, 'value' => is_scalar( $value ) === true ? (string) $value : '', 'why' => $why, 'look' => 'page.'. $look ];
+				}
+
+				// In the order of the list of the kernel, as the tokens of the page are
+				$ordered = [];
+
+				foreach( array_keys( \Nino\Components::PAGE ) as $token )
+					if( isset( $rule[$token] ) === true )
+						$ordered[$token] = $rule[$token];
+
+				if( $ordered !== [] )
+					$blocks[] = self::_root( $ordered, ':root.page--look-'. $look );
+			}
 
 			$lines = [];
 			$colours = [];
@@ -268,6 +316,17 @@ namespace Nino\Modules\Theme {
 
 			if( isset( $files['theme.css'] ) === true && trim( $files['theme.css'] ) !== '' )
 				$blocks[] = '/* theme.css */'. "\n". trim( $files['theme.css'] );
+
+			// The css of a look of the page is held to the rule of the kernel here as well - the folder was checked, so this keeps what a caller that did not check cannot bring in:
+			// a look whose css breaks it is left out and named
+			foreach( $pageLooks as $look => [ $css ] )
+				if( $css !== '' ) {
+
+					if( \Nino\Components::pageLookProblems( $css, (string) $look ) === [] )
+						$blocks[] = '/* page look '. $look. ' */'. "\n". $css;
+					else
+						$answer['dropped'][] = [ 'part' => 'page', 'token' => 'css', 'value' => (string) $look, 'why' => 'value', 'look' => 'page.'. $look ];
+				}
 
 			$body = implode( "\n\n", $blocks ). "\n";
 
@@ -655,6 +714,7 @@ namespace Nino\Modules\Theme {
 
 			$before = is_file( $sheet ) === true ? (int) filemtime( $sheet ) : 0;
 			$swapped = in_array( $sheet, $staged, true );
+			$relooked = in_array( \Nino\Filesystem::path( $appData, \Nino\Modules\Theme::LOOKS ), $staged, true );
 
 			foreach( $staged as $temp => $path ) {
 
@@ -690,6 +750,12 @@ namespace Nino\Modules\Theme {
 			}
 
 			unset( $appData['./nino/html/cache'] );
+
+			// The looks are in the pages that are kept: the class of a look of the page, and the look each component is drawn with where a page names none, are written into the
+			// page before it is stored. A build that no post of the workbench follows - the folder was changed by hand, and a GET of the workbench builds it - leaves the stored pages
+			// with the standard of the build before until their time is out (measured in a project: the page of the cache answered with the class of the old standard on the <html>)
+			if( $relooked === true )
+				\Nino\Modules\Cache::drop( $appData );
 
 			return null;
 		}

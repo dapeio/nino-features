@@ -1619,12 +1619,19 @@ check( 'the finder counts for each block and variant the page templates and the 
 \Nino\Filesystem::putFileContent( $site, '/templates/page-looked.tpl', "[template /templates/html-header]\n[section-wrap id=\"looked\" look=\"band\"]\n\t[section-row look=\"band\"]\n\t[/section-row]\n[/section-wrap]\n[section-wrap id=\"looked-two\" look=\"band\"]\n[/section-wrap]\n[section-wrap id=\"looked-bad\" look=\"Bad Look\"]\n[/section-wrap]\n[template /templates/html-footer]\n" );
 \Nino\Filesystem::putFileContent( $site, '/templates/frame-header-looked.tpl', "[header-wrap id=\"looked-head\" look=\"bar\"]\n[/header-wrap]\n" );
 \Nino\Filesystem::putFileContent( $site, '/templates/part-teaser.tpl', "[section-col id=\"teaser\" look=\"tease\"]\n[button id=\"teaser-go\"]\n[/button]\n[/section-col]\n" );
+\Nino\Filesystem::putFileContent( $site, '/templates/page-narrow.tpl', "[frame /templates/frame-header]\n[page look=\"narrow\"]\n[section-wrap id=\"narrow-one\"]\n[/section-wrap]\n[frame /templates/frame-footer]\n" );
+\Nino\Filesystem::putFileContent( $site, '/templates/page-narrow-too.tpl', "[frame /templates/frame-header]\n[page look=\"narrow\"]\n[page look=\"Bad Look\"]\n[frame /templates/frame-footer]\n" );
+\Nino\Filesystem::putFileContent( $site, '/templates/page-wide.tpl', "[frame /templates/frame-header]\n[page look=\"wide\"]\n[frame /templates/frame-footer]\n" );
 $looks = \Nino\Modules\Builder\Library::looks( $site );
 check( 'the finder counts for each component and look the page templates and the templates of a header or a footer that write it: once for a template, however often it is written, at any depth, and not a look that is no word - with the names of the templates, as they stand and in the last state',
 	( $looks['looks']['section-wrap']['band'] ?? [] ) === [ 'pages' => 1, 'frames' => 0, 'last' => 0, 'other' => 0, 'templates' => [ 'page-looked' => [ 'live' => true, 'last' => false ] ] ]
 	&& ( $looks['looks']['section-row']['band'] ?? [] ) === [ 'pages' => 1, 'frames' => 0, 'last' => 0, 'other' => 0, 'templates' => [ 'page-looked' => [ 'live' => true, 'last' => false ] ] ]
 	&& ( $looks['looks']['header-wrap']['bar'] ?? [] ) === [ 'pages' => 0, 'frames' => 1, 'last' => 0, 'other' => 0, 'templates' => [ 'frame-header-looked' => [ 'live' => true, 'last' => false ] ] ]
 	&& isset( $looks['looks']['section-wrap']['Bad Look'] ) === false && array_keys( $looks ) === [ 'looks', 'bare' ] && ( $looks['looks']['section-wrap'] ?? [] ) === array_intersect_key( $looks['looks']['section-wrap'] ?? [], [ 'band' => 1, 'regular' => 1 ] ) );
+
+check( 'the finder counts the looks of the page as it counts those of a component: the templates that call [page look="..."], once for a template, under the component page - and a call of the page that names no look, or one that is no word, is counted nowhere',
+	( $looks['looks']['page']['narrow'] ?? [] ) === [ 'pages' => 2, 'frames' => 0, 'last' => 0, 'other' => 0, 'templates' => [ 'page-narrow' => [ 'live' => true, 'last' => false ], 'page-narrow-too' => [ 'live' => true, 'last' => false ] ] ]
+	&& ( $looks['looks']['page']['wide'] ?? [] )['pages'] === 1 && array_keys( $looks['looks']['page'] ?? [] ) === [ 'narrow', 'wide' ] && isset( $looks['bare']['page'] ) === false );
 
 check( 'the finder counts for each component the calls that name no look - the templates that write it bare, the counts of the pages and the frames, the templates that only the last state of the builder has, and the calls themselves - and counts no template that names a look',
 	( $looks['bare']['header-wrap']['templates']['frame-header-marked'] ?? [] ) === [ 'live' => true, 'last' => false ] && isset( $looks['bare']['header-wrap']['templates']['frame-header-looked'] ) === false && ( $looks['bare']['header-wrap']['frames'] ?? -1 ) >= 1

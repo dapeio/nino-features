@@ -34,6 +34,10 @@ declare(strict_types=1);
  *										T. the roles of the brand the working theme paints: nobody answers where there is no working theme, the empty list for a theme that reads no second colour, second for a rule,
  *										   a token or a block that does, and not for a comment or a definition
  *
+ *										U. the looks of the page: the compiler writes the values of each look under :root.page--look-<look> and its css after the theme.css, looks.php and the answer of the kernel
+ *										   hold them (live and in a draft), a page of the website has its class by a request, a css that breaks the rule of the kernel is refused, the pages the cache keeps go with a
+ *										   change of the looks, a look a page names that the new theme has not is unmet, a look and the part of the page are taken from another theme
+
  *										P. a restore of a backup of the kernel: the working theme, the themes of the project and the states are those of the archive, whole, and what is built is what the folder builds; an archive
  *										   from before the working theme leaves no working theme and the conversion is offered; the entries of git are not touched; the marker of an unfinished change goes with the archive
 
@@ -2884,7 +2888,7 @@ check( '...the original is read like any source, and a part is taken back from i
 
 $tkBefore = $tkDigest();
 $tkIds = States::ids( $tk );
-foreach( [ 'blocks/', 'blocks/Hero', 'blocks/hero-probe/block.json', 'blocks/hero-probe/', 'blocks/a/b', 'blocks/-x', 'parts/section/part.css', 'parts/page', 'parts/../x', 'theme.css', '', 'parts/section/looks/section-wrap.band.txt', 'parts/section/looks/band.css' ] as $path ) {
+foreach( [ 'blocks/', 'blocks/Hero', 'blocks/hero-probe/block.json', 'blocks/hero-probe/', 'blocks/a/b', 'blocks/-x', 'parts/section/part.css', 'parts/page/looks/section-wrap.band.css', 'parts/section/looks/page.band.css', 'parts/../x', 'theme.css', '', 'parts/section/looks/section-wrap.band.txt', 'parts/section/looks/band.css' ] as $path ) {
 	$answer = Theme::take( $tk, 'own', 'tk-src', $path, $tkStamp(), false );
 	check( 'the path "'. $path. '" is a form of nothing to take: the problem is unknown, nothing is written and no state is saved', ( $answer['problem']['code'] ?? '' ) === 'unknown' && $tkDigest() === $tkBefore && States::ids( $tk ) === $tkIds );
 }
@@ -3246,6 +3250,207 @@ check( 'the answer is made at each asking, from the files as they are: the theme
 \Nino\Callbacks::registerCallback( $ro, \Nino\Modules\Design::ROLES, static function( array &$appData, mixed &$args ): array { return [ 'accent' ]; }, 1 );
 check( 'Theme adds to what the answerers before it said, and Design gives the roles in the order of their words', $roles( [] ) === [ 'accent' ] && $roles( [ 'theme.css' => ".theme-note { color: var(--brand-second); }\n" ] ) === [ 'accent', 'second' ] );
 check( 'no answer of this section raised a warning', ninoWarnings() === [] );
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+echo "\nU. The looks of the page\n";
+
+$pl = ninoSandbox( 'theme-page-looks' );
+$plDir = ninoSandboxDir( $pl );
+$plPrivate = $plDir. '/private';
+$plSheet = $plPrivate. '/assets/theme.css';
+$plLooksFile = $plPrivate. '/data/theme/live/looks.php';
+
+foreach( [ 'basis', 'design', 'probe', 'theme' ] as $key )
+	\Nino\Features::activate( $pl, $key );
+
+$pl['/nino/modules'] = (array) ( \Nino\Filesystem::getFileContent( $pl, '/config.php', [] )['/nino/modules'] ?? [] );
+themeRestart( $pl );
+\Nino\Csrf::init( $pl );
+\Nino\Modules\Template::init( $pl );
+ninoWarnings();
+ninoUser( $pl, 'looks@example.com', [ Theme::PERM ] );
+
+// A theme with three looks of the page: narrow sets two values and has css that sets a token of a component, dark stands on a ground and has css, quiet is hidden and sets a value
+// that is no token and a value that is none. Narrow is the standard
+$plFiles = themeFiles( 'probe-pages' );
+$plPart = (array) json_decode( $plFiles['parts/page/part.json'], true );
+$plPart['looks']['page'] = [
+	'narrow'	=> [ 'label' => $words( 'Schmal', 'Narrow' ), 'tokens' => [ 'width' => '70%', 'space-1' => '150%' ] ],
+	'dark'		=> [ 'label' => $words( 'Dunkel', 'Dark' ), 'ground' => 'dark' ],
+	'quiet'		=> [ 'label' => 'Quiet', 'hidden' => true, 'tokens' => [ 'nothing' => '1rem', 'weight-title' => '650' ] ],
+];
+$plPart['standard'] = [ 'page' => 'narrow' ];
+$plFiles['parts/page/part.json'] = $json( $plPart );
+$plFiles['parts/page/looks/page.dark.css'] = ":root.page--look-dark { color-scheme: dark; }\n.page--look-dark .section-wrap { border: 0; }\n";
+$plFiles['parts/page/looks/page.narrow.css'] = ".page--look-narrow .button { --button-radius: 0; }\n";
+$plPut = themePut( $pl, $plFiles );
+themeRestart( $pl );
+$plCss = (string) file_get_contents( $plSheet );
+$plReport = Theme::report( $pl );
+
+check( 'a theme with looks of the page is a theme to the kernel, and builds', \Nino\Packages::check( $pl, 'theme', $plFiles ) === null && $plPut['problem'] === null && Compiler::isOwn( $plCss ) === true );
+
+$plOrder = [ strpos( $plCss, ':root {' ), strpos( $plCss, ':root.page--look-narrow {' ), strpos( $plCss, ':root {', (int) strpos( $plCss, ':root.page--look-narrow {' ) ), strpos( $plCss, '/* part probe */' ), strpos( $plCss, '/* look section-wrap.band */' ), strpos( $plCss, '/* theme.css */' ), strpos( $plCss, '/* page look dark */' ), strpos( $plCss, '/* page look narrow */' ) ];
+check( 'the stylesheet has the values of each look of the page in a rule of its own behind the :root of the tokens of the page, by the name of the look, and the css of each look after the theme.css, by the name of the look',
+	$plOrder[0] === strpos( $plCss, ':root' ) && min( $plOrder ) > 0 && $plOrder === array_values( array_filter( $plOrder, static fn( int|false $at ): bool => $at !== false ) ) && $plOrder[0] < $plOrder[1] && $plOrder[1] < $plOrder[2] && $plOrder[2] < $plOrder[3] && $plOrder[3] < $plOrder[4] && $plOrder[4] < $plOrder[5]
+	&& $plOrder[5] < $plOrder[6] && $plOrder[6] < $plOrder[7] && substr( $plCss, $plOrder[6] ) === "/* page look dark */\n:root.page--look-dark { color-scheme: dark; }\n.page--look-dark .section-wrap { border: 0; }\n\n/* page look narrow */\n.page--look-narrow .button { --button-radius: 0; }\n" );
+check( '...with the value written as the value of a token of the page is, and the factor of the brand that the token has at :root: a share of the width of the page, and a space with the factor of the space',
+	str_contains( $plCss, ":root.page--look-narrow {\n\t--page-width: calc( ( 72rem ) * 0.7 );\n\t--page-space-1: calc( ( .25rem ) * 1.5 * var(--brand-scale-space) );\n}" ) === true );
+check( 'a token that is none and a value that its kind refuses are left out and named with the look; a look with nothing that can be written has no rule', $plReport['dropped'] === [
+	[ 'part' => 'page', 'token' => 'nothing', 'value' => '1rem', 'why' => 'token', 'look' => 'page.quiet' ], [ 'part' => 'page', 'token' => 'weight-title', 'value' => '650', 'why' => 'value', 'look' => 'page.quiet' ],
+] && str_contains( $plCss, 'page--look-quiet' ) === false );
+
+$plLooks = include $plLooksFile;
+check( 'looks.php has an entry for the page in the form of a component: the looks with their labels, the ground of each that stands on one, the looks that are hidden, and the standard',
+	$plLooks['page'] === [ 'looks' => [ 'dark' => $words( 'Dunkel', 'Dark' ), 'narrow' => $words( 'Schmal', 'Narrow' ), 'quiet' => 'Quiet' ], 'grounds' => [ 'dark' => 'dark' ], 'hidden' => [ 'quiet' ], 'standard' => 'narrow' ] );
+check( '...and the kernel is answered from it: the looks, the standard, the grounds and the hidden looks of the page',
+	\Nino\Components::pageLooks( $pl ) === [ 'standard' => 'narrow', 'looks' => [ 'dark' => $words( 'Dunkel', 'Dark' ), 'narrow' => $words( 'Schmal', 'Narrow' ), 'quiet' => 'Quiet' ], 'grounds' => [ 'dark' => 'dark' ], 'hidden' => [ 'quiet' ] ] && ninoWarnings() === [] );
+
+// A page of the website, drawn by a request: the class is on the <html>, the ground is on the <body>
+\Nino\Filesystem::putFileContent( $pl, '/templates/html-header.tpl', "<!DOCTYPE html>\n<html lang=\"de\"><head><title>t</title></head><body>" );
+\Nino\Filesystem::putFileContent( $pl, '/templates/html-footer.tpl', '</body></html>' );
+$plRespond = static function( string $source, array $site, string $query = '' ): string {
+
+	$request = ninoVisit( $site, '/x'. $query );
+	$request['/nino/http/response']['body'] = $source;
+	\Nino\Html::response( $site, $request );
+
+	return (string) $request['/nino/http/response']['body'];
+};
+$plScaffold = '[template /templates/html-header]';
+$plFooter = '[template /templates/html-footer]';
+check( 'a page that names a look of the theme has its class on the <html>, and the ground of the look on the <body>', str_contains( $plRespond( $plScaffold. '[page look="dark"]T'. $plFooter, $pl ), '<html class="page--look-dark" lang="de"><head><title>t</title></head><body class="page--ground-dark">T' ) === true );
+check( '...a page that names none has the standard of the theme, a page that names regular has none, and a page that names a look the theme has not has the standard',
+	str_contains( $plRespond( $plScaffold. 'T'. $plFooter, $pl ), '<html class="page--look-narrow" lang="de">' ) === true && $plRespond( $plScaffold. '[page look="regular"]T'. $plFooter, $pl ) === "<!DOCTYPE html>\n<html lang=\"de\"><head><title>t</title></head><body>T</body></html>"
+	&& str_contains( $plRespond( $plScaffold. '[page look="gone"]T'. $plFooter, $pl ), '<html class="page--look-narrow" lang="de">' ) === true );
+check( '...a look that is hidden is a look that a page has all the same, and the standard has no ground of a look it is not', str_contains( $plRespond( $plScaffold. '[page look="quiet"]T'. $plFooter, $pl ), '<html class="page--look-quiet"' ) === true && str_contains( $plRespond( $plScaffold. 'T'. $plFooter, $pl ), 'page--ground' ) === false );
+
+// A draft: the looks of the page are those of its files, and the live looks.php is not touched
+$plLive = (string) file_get_contents( $plLooksFile );
+$plDraftPart = $plPart;
+$plDraftPart['standard'] = [ 'page' => 'dark' ];
+$plDraftPart['looks']['page']['quiet']['hidden'] = false;
+$plDraftPart['looks']['page']['wide'] = [ 'label' => 'Wide' ];
+$plDraft = array_replace( array_filter( $plFiles, static fn( string $bytes ): bool => mb_check_encoding( $bytes, 'UTF-8' ) === true ), [ 'parts/page/part.json' => Store::form( 'parts/page/part.json', (string) json_encode( $plDraftPart ) ) ] );
+$plToken = \Nino\Preview::issue( $pl, Theme::KIND, Theme::PERM, [ 'files' => $plDraft ], '', 5 );
+ninoVisit( $pl, '/?'. \Nino\Preview::QUERY. '='. $plToken );
+$plDrawn = \Nino\Components::pageLooks( $pl );
+check( 'a request that holds a draft has the looks of the page of the draft: the look it adds, its standard, and no hidden look where the draft hides none - and live/looks.php is as it was',
+	array_keys( $plDrawn['looks'] ) === [ 'dark', 'narrow', 'quiet', 'wide' ] && $plDrawn['standard'] === 'dark' && $plDrawn['hidden'] === [] && $plDrawn['grounds'] === [ 'dark' => 'dark' ] && (string) file_get_contents( $plLooksFile ) === $plLive );
+ninoVisit( $pl, '/' );
+check( 'the next request that holds none has the looks of live/looks.php', \Nino\Components::pageLooks( $pl )['standard'] === 'narrow' && \Nino\Components::pageLooks( $pl )['hidden'] === [ 'quiet' ] );
+
+// What the kernel refuses, the build and the import do not take: css of a look of the page that is not held to its class, a standard that is no look
+$plBefore = themeTree( $plPrivate. '/data/theme/current' );
+foreach( [
+	'an element'								=> [ 'parts/page/looks/page.dark.css', ".page--look-dark .a { color: red; }\nbody { margin: 0; }\n" ],
+	'the class of another look'	=> [ 'parts/page/looks/page.dark.css', ".page--look-narrow .a { color: red; }\n" ],
+	'the :root alone'						=> [ 'parts/page/looks/page.dark.css', ":root { color-scheme: dark; }\n" ],
+	'a token of the page'				=> [ 'parts/page/looks/page.dark.css', ":root.page--look-dark { --page-width: 5rem; }\n" ],
+] as $label => [ $path, $css ] ) {
+
+	$refused = Theme::write( $pl, [ $path => $css ], Theme::stamp( $pl ) );
+	check( 'css of a look of the page with '. $label. ' is refused as page-look-css with its file, and nothing is written', ( $refused['problem']['code'] ?? '' ) === 'page-look-css' && ( $refused['problem']['path'] ?? '' ) === $path && Theme::why( $refused['problem'] ) !== '' && themeTree( $plPrivate. '/data/theme/current' ) === $plBefore );
+}
+
+$plWrong = $plPart;
+$plWrong['standard'] = [ 'page' => 'gone' ];
+$plRefused = Theme::write( $pl, [ 'parts/page/part.json' => $json( $plWrong ) ], Theme::stamp( $pl ) );
+check( 'a standard of the page that is no look of it is refused, and nothing is written', ( $plRefused['problem']['code'] ?? '' ) === 'page-standard' && themeTree( $plPrivate. '/data/theme/current' ) === $plBefore );
+
+$plBadPack = $plFiles;
+$plBadPack['parts/page/looks/page.dark.css'] = "body { margin: 0; }\n";
+$plBadPack['theme.json'] = $json( [ 'key' => 'pl-bad', 'version' => '1.0.0', 'name' => $words( 'Bad', 'Bad' ), 'description' => $words( 'Bad', 'Bad' ), 'license' => 'MIT' ] );
+check( 'and a theme that is unpacked with such css is refused, whole', ( Theme::unpack( $pl, (string) \Nino\Archive::write( 'pl-bad', $plBadPack, 3000, \Nino\Blocks::MAX_PICTURE, \Nino\Packages::LIMITS['theme']['bytes'], 0 ) )['problem']['code'] ?? '' ) !== '' && is_dir( $plPrivate. '/data/theme/own/pl-bad' ) === false );
+
+// The compiler holds the css to the rule as well, for a set of files that nobody checked: the look is named, its css is not written
+$plUnchecked = Compiler::compile( $pl, array_replace( $plFiles, [ 'parts/page/looks/page.dark.css' => "body { margin: 0; }\n" ] ) );
+check( 'css of a look of the page that breaks the rule is not written by the compiler, and is named with its look', str_contains( $plUnchecked['css'], '/* page look dark */' ) === false && str_contains( $plUnchecked['css'], 'body { margin: 0; }' ) === false && str_contains( $plUnchecked['css'], '/* page look narrow */' ) === true
+	&& in_array( [ 'part' => 'page', 'token' => 'css', 'value' => 'dark', 'why' => 'value', 'look' => 'page.dark' ], $plUnchecked['dropped'], true ) === true );
+
+// The pages that are kept have the class of the look: a build that changes the looks leaves none of them. A build that changes the stylesheet only leaves them
+\Nino\Filesystem::putFileContent( $pl, '/data/cache/kept.php', [ 'expires' => time() + 600, 'body' => 'x' ] );
+Theme::write( $pl, [ 'theme.css' => ".theme-note { color: red; }\n" ], Theme::stamp( $pl ) );
+check( 'a build that changes the stylesheet and not the looks leaves the pages the cache keeps', is_file( $plPrivate. '/data/cache/kept.php' ) === true );
+$plStandard = $plPart;
+$plStandard['standard'] = [ 'page' => 'dark' ];
+$plMoved = Theme::write( $pl, [ 'parts/page/part.json' => $json( $plStandard ) ], Theme::stamp( $pl ) );
+check( 'a build that changes the standard look of the page takes the pages the cache keeps, as the build that changes the look of a component does - the class is in the page that is kept', $plMoved['problem'] === null && is_file( $plPrivate. '/data/cache/kept.php' ) === false && \Nino\Components::pageLooks( $pl )['standard'] === 'dark' );
+\Nino\Filesystem::putFileContent( $pl, '/data/cache/kept.php', [ 'expires' => time() + 600, 'body' => 'x' ] );
+Theme::write( $pl, [ 'parts/page/part.json' => $json( $plPart ) ], Theme::stamp( $pl ) );
+check( '...as does the one that changes a look of the page that is no standard: its label, its ground, whether it is hidden', is_file( $plPrivate. '/data/cache/kept.php' ) === false && \Nino\Components::pageLooks( $pl )['standard'] === 'narrow' );
+$plRegular = $plPart;
+$plRegular['standard'] = [ 'page' => 'regular' ];
+$plRegularPut = Theme::write( $pl, [ 'parts/page/part.json' => $json( $plRegular ) ], Theme::stamp( $pl ) );
+check( 'a standard of the page that is regular is built as it is and dropped nowhere: the page has no schema, and regular is its own look',
+	$plRegularPut['problem'] === null && array_filter( Theme::report( $pl )['dropped'] ?? [], static fn( array $row ): bool => ( $row['why'] ?? '' ) === 'standard' ) === [] && \Nino\Components::pageLooks( $pl )['standard'] === 'regular' );
+Theme::write( $pl, [ 'parts/page/part.json' => $json( $plPart ) ], Theme::stamp( $pl ) );
+
+// A page that names a look the new theme has not: the activation says so, and says how many pages. regular is no look the theme has to have
+$plAsked = true;
+\Nino\Callbacks::registerCallback( $pl, Theme::USES, static function( array &$appData, mixed &$answer = null ) use ( &$plAsked ): array {
+
+	return $plAsked === false ? ( is_array( $answer ) === true ? $answer : [] ) : [ 'looks' => [ 'page' => [
+		'narrow' => [ 'pages' => 2, 'frames' => 0 ], 'quiet' => [ 'pages' => 1, 'frames' => 0 ], 'gone' => [ 'pages' => 0, 'frames' => 0 ], 'regular' => [ 'pages' => 5, 'frames' => 0 ], 'wide' => [ 'pages' => 0, 'frames' => 0, 'other' => 3 ],
+	] ] ];
+} );
+$plPlain = themeFiles( 'pl-plain' );
+themeOwn( $plPrivate, 'pl-plain', $plPlain );
+$plSwitched = Theme::activate( $pl, 'own', 'pl-plain', Theme::stamp( $pl ) );
+check( 'a theme that has no looks of the page, activated where pages name them, names them as unmet - the look, the pages - and not regular, nor a look no page names; the page has the standard, which is regular',
+	$plSwitched['problem'] === null && $plSwitched['unmet']['looks'] === [ [ 'component' => 'page', 'look' => 'narrow', 'pages' => 2, 'frames' => 0 ], [ 'component' => 'page', 'look' => 'quiet', 'pages' => 1, 'frames' => 0 ], [ 'component' => 'page', 'look' => 'wide', 'pages' => 3, 'frames' => 0 ] ]
+	&& \Nino\Components::pageLooks( $pl ) === [ 'standard' => 'regular', 'looks' => [], 'grounds' => [], 'hidden' => [] ] );
+
+themeOwn( $plPrivate, 'pl-looked', array_replace( $plFiles, [ 'theme.json' => $json( [ 'key' => 'pl-looked', 'version' => '1.0.0', 'name' => $words( 'Looked', 'Looked' ), 'description' => $words( 'Looked', 'Looked' ), 'license' => 'MIT' ] ) ] ) );
+$plSwitched = Theme::activate( $pl, 'own', 'pl-looked', Theme::stamp( $pl ) );
+check( 'a theme that has them names only the look it has not', $plSwitched['problem'] === null && $plSwitched['unmet']['looks'] === [ [ 'component' => 'page', 'look' => 'wide', 'pages' => 3, 'frames' => 0 ] ] );
+$plAsked = false;
+
+// What is taken: a look of the page - a file and an entry - and the part of the page
+$plSrc = themeFiles( 'pl-src', '2.0.0', 'S' );
+$plSrcPart = (array) json_decode( $plSrc['parts/page/part.json'], true );
+$plSrcPart['looks']['page'] = [
+	'wide'		=> [ 'label' => $words( 'Breit', 'Wide' ), 'ground' => 'tint', 'hidden' => true ],
+	'tight'	=> [ 'label' => 'Tight', 'tokens' => [ 'width' => '60%' ] ],
+];
+$plSrcPart['standard'] = [ 'page' => 'wide' ];
+$plSrc['parts/page/part.json'] = Store::form( 'parts/page/part.json', (string) json_encode( $plSrcPart ) );
+$plSrc['parts/page/looks/page.wide.css'] = ".page--look-wide .section-wrap { padding: 0; }\n";
+themeOwn( $plPrivate, 'pl-src', $plSrc );
+Theme::activate( $pl, 'own', 'pl-plain', Theme::stamp( $pl ) );
+$plRead = Theme::sourceParts( $pl, 'own', 'pl-src' );
+check( 'the reader lists the part of a source for the page apart from its groups: its contract, its tokens counted, its standard and the looks of the page as words; a source with no such part has none',
+	$plRead['problem'] === null && array_column( $plRead['parts'], 'group' ) === [ 'probe', 'section' ] && ( $plRead['page']['group'] ?? '' ) === 'page' && $plRead['page']['contract'] === 'kernel@^2.0' && $plRead['page']['standard'] === [ 'page' => 'wide' ]
+	&& array_map( static fn( array $look ): string => $look['component']. '.'. $look['look'], $plRead['page']['looks'] ) === [ 'page.tight', 'page.wide' ] && $plRead['page']['css'] === false );
+
+$plId = States::ids( $pl );
+$plTake = Theme::take( $pl, 'own', 'pl-src', 'parts/page/looks/page.wide.css', Theme::stamp( $pl ) );
+$plEntry = (array) ( ( (array) json_decode( Theme::current( $pl )['files']['parts/page/part.json'], true ) )['looks']['page']['wide'] ?? [] );
+check( 'a look of the page is taken as a look of a component is, soft: its file and its entry with the label, the ground, the hidden mark and where it comes from; the part keeps its tokens and has no standard it was not given',
+	$plTake['problem'] === null && $plTake['hard'] === false && States::ids( $pl ) === $plId && ( Theme::current( $pl )['files']['parts/page/looks/page.wide.css'] ?? '' ) === $plSrc['parts/page/looks/page.wide.css']
+	&& array_values( array_diff( array_keys( $plEntry ), [ 'ground', 'hidden', 'label', 'source' ] ) ) === [] && count( $plEntry ) === 4 && $plEntry['ground'] === 'tint' && $plEntry['source']['theme'] === 'pl-src' && isset( json_decode( Theme::current( $pl )['files']['parts/page/part.json'], true )['tokens']['motion'] ) === true
+	&& isset( json_decode( Theme::current( $pl )['files']['parts/page/part.json'], true )['standard'] ) === false && ( \Nino\Components::pageLooks( $pl )['looks']['wide'] ?? null ) === $words( 'Breit', 'Wide' ) && \Nino\Components::pageLooks( $pl )['hidden'] === [ 'wide' ] && \Nino\Components::pageLooks( $pl )['grounds'] === [ 'wide' => 'tint' ] );
+check( 'a word that is taken is exists, and with replace the look is taken as the source has it',
+	( Theme::take( $pl, 'own', 'pl-src', 'parts/page/looks/page.wide.css', Theme::stamp( $pl ) )['problem']['code'] ?? '' ) === 'exists' && Theme::take( $pl, 'own', 'pl-src', 'parts/page/looks/page.wide.css', Theme::stamp( $pl ), false, 'replace' )['problem'] === null );
+$plTight = Theme::take( $pl, 'own', 'pl-src', 'parts/page/looks/page.tight.css', Theme::stamp( $pl ) );
+check( 'a look of the page that has tokens and no file is taken: the entry, and no file; the page has the look, and its rule', $plTight['problem'] === null && isset( Theme::current( $pl )['files']['parts/page/looks/page.tight.css'] ) === false
+	&& str_contains( (string) file_get_contents( $plSheet ), ":root.page--look-tight {\n\t--page-width: calc( ( 72rem ) * 0.6 );\n}" ) === true && array_key_exists( 'tight', \Nino\Components::pageLooks( $pl )['looks'] ) === true );
+check( 'a look of the page that the source has not is missing, and a path of the page with the component of a group, or of a group with the page, is nothing to take',
+	( Theme::take( $pl, 'own', 'pl-src', 'parts/page/looks/page.none.css', Theme::stamp( $pl ) )['problem']['code'] ?? '' ) === 'missing' && ( Theme::take( $pl, 'own', 'pl-src', 'parts/page/looks/section-wrap.band.css', Theme::stamp( $pl ) )['problem']['code'] ?? '' ) === 'unknown'
+	&& ( Theme::take( $pl, 'own', 'pl-src', 'parts/section/looks/page.wide.css', Theme::stamp( $pl ) )['problem']['code'] ?? '' ) === 'unknown' );
+
+$plMine = (array) json_decode( Theme::current( $pl )['files']['parts/page/part.json'], true );
+$plMine['looks']['page']['mine'] = [ 'label' => 'Mine' ];
+Theme::write( $pl, [ 'parts/page/part.json' => $json( $plMine ), 'parts/page/looks/page.mine.css' => ".page--look-mine .a { margin: 0; }\n" ], Theme::stamp( $pl ) );
+$plId = States::ids( $pl );
+$plWhole = Theme::take( $pl, 'own', 'pl-src', 'parts/page', Theme::stamp( $pl ) );
+$plNow = (array) json_decode( Theme::current( $pl )['files']['parts/page/part.json'], true );
+check( 'the part of the page is taken as the part of a group is, hard: a state is saved first, the part is the source\'s, each look of it saying where it comes from, and what the working theme had of the page and the source has not is gone',
+	$plWhole['problem'] === null && $plWhole['hard'] === true && $plWhole['state'] !== '' && count( States::ids( $pl ) ) === count( $plId ) + 1 && $plNow['looks']['page']['wide']['source']['theme'] === 'pl-src' && isset( $plNow['source'] ) === false && array_keys( $plNow['looks']['page'] ) === [ 'tight', 'wide' ] && $plNow['standard'] === [ 'page' => 'wide' ]
+	&& isset( Theme::current( $pl )['files']['parts/page/looks/page.mine.css'] ) === false && $plWhole['part']['word'] === 'applies' && \Nino\Components::pageLooks( $pl )['standard'] === 'wide' );
+
+ninoVisit( $pl, '/' );
+check( 'no section of the looks of the page raised a warning', ninoWarnings() === [] );
 
 // Nothing the theme says of itself is a fault of the kernel's reading: not a single warning of the whole suite
 check( 'the kernel read the blocks of the long name without a word, and no section of this suite raised a warning', ninoWarnings() === [] );
