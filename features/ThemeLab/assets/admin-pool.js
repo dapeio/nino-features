@@ -605,26 +605,21 @@
 			return one;
 		};
 
-		const duplicateButton = function( row, icon ) {
+		// The standard icon buttons of a row and of a tile (the same in both): the name is the word of the action, the entry is named in the aria-label
+		const duplicateButton = function( row ) {
 
-			const label = K.label.duplicate( row );
-			const press = function() { K.duplicate( row ) };
-			const one = icon === true ? Nino.adminUi.iconButton( 'repeat', label, press, { small : true, id : PREFIX+ 'duplicate-'+ row.n } ) : Nino.adminUi.button( word('pool/duplicate'), press, { kind : 'secondary', id : PREFIX+ 'duplicate-'+ row.n, className : 'nino-admin-btn--small' } );
+			const one = Nino.adminUi.iconButton( 'copy', word('pool/duplicate'), function() { K.duplicate( row ) }, { small : true, id : PREFIX+ 'duplicate-'+ row.n } );
 
-			if( icon !== true )
-				one.setAttribute( 'aria-label', label );
+			one.setAttribute( 'aria-label', K.label.duplicate( row ) );
 
 			return one;
 		};
 
-		const removeButton = function( row, icon ) {
+		const removeButton = function( row ) {
 
-			const label = K.label.remove( row );
-			const press = function() { K.remove( row ) };
-			const one = icon === true ? Nino.adminUi.iconButton( 'trash-2', label, press, { small : true, id : PREFIX+ 'remove-'+ row.n } ) : Nino.adminUi.button( word('pool/remove'), press, { kind : 'danger', id : PREFIX+ 'remove-'+ row.n, className : 'nino-admin-btn--small' } );
+			const one = Nino.adminUi.iconButton( 'trash-2', word('pool/remove'), function() { K.remove( row ) }, { small : true, danger : true, id : PREFIX+ 'remove-'+ row.n } );
 
-			if( icon !== true )
-				one.setAttribute( 'aria-label', label );
+			one.setAttribute( 'aria-label', K.label.remove( row ) );
 
 			return one;
 		};
@@ -681,10 +676,10 @@
 				noteIn( picture, K.state( row ) );
 
 			// The server reads the entry and refuses what it cannot read, so that every tile has it, the one that shows no picture too
-			buttons.appendChild( duplicateButton( row, true ) );
+			buttons.appendChild( duplicateButton( row ) );
 
 			if( K.removable( row ) === true )
-				buttons.appendChild( removeButton( row, true ) );
+				buttons.appendChild( removeButton( row ) );
 
 			if( buttons.firstChild !== null )
 				bar.appendChild( buttons );
@@ -714,10 +709,10 @@
 
 		const actionsOf = function( row ) {
 
-			const buttons = K.takeable( row ) === true ? [ takeButton( row ), duplicateButton( row, false ) ] : [ duplicateButton( row, false ) ];
+			const buttons = K.takeable( row ) === true ? [ takeButton( row ), duplicateButton( row ) ] : [ duplicateButton( row ) ];
 
 			if( K.removable( row ) === true )
-				buttons.push( removeButton( row, false ) );
+				buttons.push( removeButton( row ) );
 
 			return buttons;
 		};
@@ -812,7 +807,7 @@
 				filters	: K.filters(),
 				searchText	: function( row ) { return row.searchText },
 				actions			: actionsOf,
-				actionsInline	: 1,
+				actionsInline	: 3,
 				views				: {
 					id		: id,
 					list	: VIEWS.map( function( one ) { return { key : one.key, icon : one.icon, label : word( 'pool/view/'+ one.key ) } } ),
@@ -1585,6 +1580,8 @@
 				const labels = entry.labels !== null && typeof entry.labels === 'object' ? entry.labels : {};
 				const label = named( labels, entry.look );
 				const component = entry.componentLabel !== '' ? entry.componentLabel : entry.component;
+				const directions = Array.isArray( entry.directions ) === true ? entry.directions.map( String ) : [];
+				const directionsText = directions.map( directionName ).join(', ');
 
 				return {
 					n						: at,
@@ -1601,6 +1598,8 @@
 					categoryText	: entry.group === '' ? '' : groupText( entry.group ),
 					component		: entry.component,
 					componentText	: component,
+					directions	: directions,
+					directionsText	: directionsText,
 					look				: entry.look,
 					label				: label,
 					labels			: labels,
@@ -1611,6 +1610,11 @@
 			} );
 
 			return { cards : cards, table : cards };
+		};
+
+		// The name of a direction in the language of the workbench
+		const directionName = function( direction ) {
+			return word( 'direction/'+ direction );
 		};
 
 		// What stands of a look that has no picture: the pool refuses it, the feature of its component is off, or the tile said that it has no demo or no room in the theme
@@ -1659,6 +1663,34 @@
 			return [ { value : '', label : word( 'lookpool/category/all', P.cards.length ) } ].concat( groups().filter( function( one ) { return counts[one.group] !== undefined || one.group === ( P.held.category ?? '' ) } ).map( function( one ) {
 				return { value : one.group, label : word( 'lookpool/category/choice', groupText( one.group ), counts[one.group] ?? 0 ) };
 			} ) );
+		};
+
+		// What the choice of the direction says of a row that has none
+		const NO_DIRECTION = '@none';
+
+		// The directions the looks of the pool have, each with how many looks have it, in the order of the list the server gives, and the looks that have none last
+		const directionOptions = function() {
+
+			const counts = {};
+			let bare = 0;
+
+			P.cards.forEach( function( row ) {
+
+				row.directions.forEach( function( one ) { counts[one] = ( counts[one] ?? 0 ) + 1 } );
+
+				if( row.directions.length === 0 )
+					bare++;
+			} );
+
+			const words = Array.isArray( P.data?.directions ) === true ? P.data.directions : [];
+			const options = [ { value : '', label : word( 'lookpool/direction/all', P.cards.length ) } ].concat( words.filter( function( one ) { return counts[one] !== undefined } ).map( function( one ) {
+				return { value : one, label : word( 'lookpool/direction/choice', directionName( one ), counts[one] ?? 0 ) };
+			} ) );
+
+			if( bare > 0 )
+				options.push( { value : NO_DIRECTION, label : word( 'lookpool/direction/none', bare ) } );
+
+			return options;
 		};
 
 		// What the list says besides the rows: the looks of the pool that are not listed
@@ -1894,18 +1926,37 @@
 			badge		: function( row ) { return row.own === true ? word('pool/own') : '' },
 			removable	: function( row ) { return row.own === true },
 			categories	: categoryOptions,
-			filters	: function() { return [] },
-			keep		: function( held ) { return held },
+			filters	: function() {
+
+				return [ {
+					id			: PREFIX+ 'direction',
+					label		: word('lookpool/direction'),
+					value		: P.held.filters?.[PREFIX+ 'direction'] ?? '',
+					options	: directionOptions(),
+					match		: function( row, value ) { return value === '' || ( value === NO_DIRECTION ? row.directions.length === 0 : row.directions.includes( value ) ) },
+				} ];
+			},
+			// A direction that no look has is not kept: the choice goes back to all, as the one of the component does
+			keep		: function( held ) {
+
+				const id = PREFIX+ 'direction';
+
+				if( directionOptions().some( function( one ) { return one.value === ( held.filters?.[id] ?? '' ) } ) === true )
+					return held;
+
+				return Object.assign( {}, held, { filters : Object.assign( {}, held.filters ?? {}, { [id] : '' } ) } );
+			},
 			source	: function() { return '' },
 			columns	: function( nameCell ) {
 
 				return [
 					{ key : 'title', label : word('lookpool/col/look'), primary : true, render : nameCell },
 					{ key : 'categoryText', label : word('lookpool/col/component') },
+					{ key : 'directionsText', label : word('lookpool/col/direction') },
 					{ key : 'originText', label : word('lookpool/col/origin') },
 				];
 			},
-			// The pool has looks but the chosen component has none: the sentence says that, and the one of an empty pool stays for a pool that is empty
+			// The pool has looks but the chosen component or direction has none: the sentence says that, and the one of an empty pool stays for a pool that is empty
 			empty		: function() { return word( P.cards.length > 0 ? 'lookpool/none' : 'lookpool/empty' ) },
 			notes		: notesOf,
 			replace	: replace,

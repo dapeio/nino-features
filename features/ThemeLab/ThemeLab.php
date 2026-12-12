@@ -803,7 +803,7 @@ namespace Nino\Modules {
 
 		/**
 		 *	What is wrong with the looks and the standard of the part of a group - or of the page, whose one component is page and whose looks have no schema, may be hidden and stand on any ground but none - that is to be saved: a look the working theme has stays - taking one away is remove(), which asks the pages
-		 *	first - and a look that is new or changed is an entry with a label, a ground and tokens and nothing else (the source of an entry is the working theme's), in a component of the group, with a word that
+		 *	first - and a look that is new or changed is an entry with a label, a ground, tokens and - in a look of a component - directions and nothing else (the source of an entry is the working theme's), in a component of the group, with a word that
 		 *	\Nino\Components::NAME takes and that is not regular, a label of at most LABEL bytes in each language and, where it has a ground, a word of the attribute ground of the component but none; a standard that is new or changed is regular or a look the component has
 		 *	- of its schema or of the part. How many looks a component may have is the kernel's rule, which every write is held to: it is not asked here
 		 *
@@ -844,7 +844,7 @@ namespace Nino\Modules {
 					if( is_array( $was[$component] ?? null ) === true && array_key_exists( $word, $was[$component] ) === true && self::_sorted( (array) $was[$component][$word] ) === self::_sorted( is_array( $entry ) === true ? $entry : [ $entry ] ) )
 						continue;
 
-					if( in_array( $component, $components, true ) === false || is_array( $entry ) === false || array_diff_key( $entry, [ 'label' => 1, 'ground' => 1, 'tokens' => 1, 'source' => 1 ] + ( $page === true ? [ 'hidden' => 1 ] : [] ) ) !== [] || is_array( $entry['tokens'] ?? [] ) === false )
+					if( in_array( $component, $components, true ) === false || is_array( $entry ) === false || array_diff_key( $entry, [ 'label' => 1, 'ground' => 1, 'tokens' => 1, 'source' => 1 ] + ( $page === true ? [ 'hidden' => 1 ] : [ 'directions' => 1 ] ) ) !== [] || is_array( $entry['tokens'] ?? [] ) === false )
 						return $part;
 
 					// Only a look of the page can be hidden, with a true or a false
@@ -867,6 +867,10 @@ namespace Nino\Modules {
 					// The ground is a word the attribute ground of the component takes but none: a component without that attribute has no word, and none is said by leaving the key out
 					if( array_key_exists( 'ground', $entry ) === true && ( is_string( $entry['ground'] ) === false || in_array( $entry['ground'], $page === true ? array_values( array_diff( \Nino\Components::GROUNDS, [ 'none' ] ) ) : self::_grounds( $schemas[$component] ?? [] ), true ) === false ) )
 						return [ 'code' => 'theme-lab_look_ground', 'params' => [ $component. '.'. $word, self::_clean( is_string( $entry['ground'] ) === true ? $entry['ground'] : '', 40 ) ] ];
+
+					// Only a look of a component has directions: one to three different words of the kernel's list, in its order - the kernel's own check, so that the lab and the kernel say the same
+					if( array_key_exists( 'directions', $entry ) === true && \Nino\Components::directionsValid( $entry['directions'] ) === false )
+						return [ 'code' => 'theme-lab_look_directions', 'params' => [ $component. '.'. $word ] ];
 
 					// The tokens of a look are judged as the tokens of the part are; the form (the component they belong to, none for regular) is the kernel's, asked when the file is written
 					if( ( $problem = self::_tokensProblem( $appData, $group, (array) ( $entry['tokens'] ?? [] ), (array) ( $was[$component][$word]['tokens'] ?? [] ) ) ) !== null )
@@ -1177,6 +1181,7 @@ namespace Nino\Modules {
 							'text'			=> self::_clean( \Nino\Features::localized( $label, $locale ), 120 ),
 							'css'				=> (string) ( $files['parts/'. $group. '/looks/'. $name. '.'. $word. '.css'] ?? '' ),
 							'ground'		=> is_array( $entry ) === true && is_string( $entry['ground'] ?? null ) === true ? $entry['ground'] : '',
+							'directions'	=> is_array( $entry ) === true && \Nino\Components::directionsValid( $entry['directions'] ?? null ) === true ? $entry['directions'] : [],
 							'tokens'		=> is_array( $entry ) === true && is_array( $entry['tokens'] ?? null ) === true ? $entry['tokens'] : [],
 							'source'		=> is_array( $entry ) === true && is_array( $entry['source'] ?? null ) === true,
 							'colours'		=> in_array( $word, $words, true ),

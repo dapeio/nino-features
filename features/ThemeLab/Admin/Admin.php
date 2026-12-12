@@ -33,8 +33,8 @@ namespace Nino\Modules\ThemeLab {
 	 *										theme under the key its new name makes (Theme::keep()): a key that is taken is theme-lab_exists with what is there, and how = replace puts the new one in its place. theme-lab/download answers
 	 *										the working theme as the file Theme packs (Theme::pack()). Every writing action carries the stamp the screen read, and every action asks for the right of the panel.
 	 *
-	 *										The area Styles: theme-lab/list also answers the looks of the components (Feature::looks(): the looks of the schema, the looks of the working theme with their css and the standard
-	 *										of each component), what the pages and the frames name of them (Feature::uses(), the answer of the Builder through Theme::uses()) and the maintenance mode, as the panel Theme
+	 *										The area Styles: theme-lab/list also answers the looks of the components (Feature::looks(): the looks of the schema, the looks of the working theme with their css, their directions and the standard
+	 *										of each component) and the words of the directions the kernel has, what the pages and the frames name of them (Feature::uses(), the answer of the Builder through Theme::uses()) and the maintenance mode, as the panel Theme
 	 *										says it. The save takes the part.json of a group with its looks and its standard and the css of a look, soft and on the stamp, and answers the looks anew; theme-lab/css asks
 	 *										the rule of the kernel for the css of a look where it is told the group. theme-lab/remove takes a look away: soft where no page names it, and a hard change - the state
 	 *										first (Theme::change(), the occasion remove-look) - where a template does or nobody can say, which the request has to say it knows (hard), with the maintenance mode as
@@ -68,7 +68,7 @@ namespace Nino\Modules\ThemeLab {
 	 *										question of what it replaces and of the looks it leaves behind), theme-lab/pool-duplicate and theme-lab/pool-remove, and theme-lab/pool-download answers the whole pool as the file that replaces the
 	 *										folders pool/ and pool-looks/ of this feature in its repository: see the class BlockPool. The answer of the Builder's hook for keeping a block is the lab's too (Keep): see its class
 	 *
-	 *										The look pool (LookPool, theme-lab/lookpool-list, -tile, -take, -copy, -duplicate and -remove): the entries of the pool of looks - one look of a component each - listed, drawn as a tile (the demo of the
+	 *										The look pool (LookPool, theme-lab/lookpool-list, -tile, -take, -copy, -duplicate and -remove): the entries of the pool of looks - one look of a component each - listed with their directions and the words of the directions, drawn as a tile (the demo of the
 	 *										group of the component, in the working theme with the look), imported into the working theme as a copy, and the own pool of the project written from a look of the working theme and from an entry: see the
 	 *										class LookPool
 	 *										The variants of a block (Block, theme-lab/variant-*): theme-lab/variant-make makes one - empty or as a copy of another template of the block, at most as many as the kernel takes -,
@@ -203,6 +203,7 @@ namespace Nino\Modules\ThemeLab {
 				'partList'	=> $website === true ? Feature::partList( $appData, $locale ) : [],
 				'mode'		=> Theme\Admin::mode( $appData ),
 				'limits'	=> [ 'looks' => Feature::LOOKS, 'label' => Feature::LABEL ],
+				'directions'	=> \Nino\Components::DIRECTIONS,
 			] + ( $website === true ? Feature::details( $appData ) : [] ) );
 		}
 

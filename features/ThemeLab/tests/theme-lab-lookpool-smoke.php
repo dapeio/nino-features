@@ -287,8 +287,8 @@ $tileCss = ".section-col--look-tile { border-radius: var(--page-radius); }\n";
 // The delivered pool: three good entries, one of a feature that is off, and each of the ways an entry is refused
 $deliveredEntries = [
 	'button-pill'			=> lookEntry( 'button', 'button', 'pill', $pillCss ),
-	'button-soft'			=> lookEntry( 'button', 'button', 'soft', $softCss, [ 'label' => [ 'de_DE' => 'Weich', 'en_US' => 'Soft' ] ] ),
-	'section-col-tile'	=> lookEntry( 'section', 'section-col', 'tile', $tileCss, [ 'ground' => 'alt' ] ),
+	'button-soft'			=> lookEntry( 'button', 'button', 'soft', $softCss, [ 'label' => [ 'de_DE' => 'Weich', 'en_US' => 'Soft' ], 'directions' => [ 'soft', 'modern' ] ] ),
+	'section-col-tile'	=> lookEntry( 'section', 'section-col', 'tile', $tileCss, [ 'ground' => 'alt', 'directions' => [ 'clear', 'classic' ] ] ),
 	'countdown-soft'	=> lookEntry( 'countdown', 'countdown', 'soft', ".countdown--look-soft { --countdown-radius: 2px; }\n", [], 'countdown@^1.0' ),
 	'bad-two'					=> [ 'parts/button/part.json' => (string) json_encode( [ 'contract' => 'basis@^1.0', 'looks' => [ 'button' => [ 'one' => [ 'label' => 'One' ], 'two' => [ 'label' => 'Two' ] ] ] ] ), 'parts/button/looks/button.one.css' => ".button--look-one { border-radius: 1px; }\n", 'parts/button/looks/button.two.css' => ".button--look-two { border-radius: 2px; }\n" ],
 	'bad-schema'			=> lookEntry( 'section', 'section-col', 'card', ".section-col--look-card { border-radius: 3px; }\n", [ 'ground' => 'alt' ] ),
@@ -299,6 +299,7 @@ $deliveredEntries = [
 	'bad-extra'				=> lookEntry( 'button', 'button', 'extra', ".button--look-extra { border-radius: 7px; }\n" ) + [ 'block.json' => "{}\n" ],
 	'bad-nolabel'			=> [ 'parts/button/part.json' => (string) json_encode( [ 'contract' => 'basis@^1.0', 'looks' => [ 'button' => [ 'bare' => [ 'ground' => 'x' ] ] ] ] ), 'parts/button/looks/button.bare.css' => ".button--look-bare { border-radius: 8px; }\n" ],
 	'bad-twocomp'			=> [ 'parts/button/part.json' => (string) json_encode( [ 'contract' => 'basis@^1.0', 'looks' => [ 'button' => [ 'one' => [ 'label' => 'One' ] ], 'button-group' => [ 'two' => [ 'label' => 'Two' ] ] ] ] ), 'parts/button/looks/button.one.css' => ".button--look-one { border-radius: 1px; }\n", 'parts/button/looks/button-group.two.css' => ".button-group--look-two { gap: 1px; }\n" ],
+	'bad-order'	=> lookEntry( 'button', 'button', 'odd', ".button--look-odd { border-radius: 9px; }\n", [ 'directions' => [ 'modern', 'soft' ] ] ),
 	'bad-twoparts'		=> lookEntry( 'button', 'button', 'first', ".button--look-first { border-radius: 9px; }\n" ) + lookEntry( 'section', 'section-col', 'second', ".section-col--look-second { border-radius: 9px; }\n" ),
 ];
 
@@ -345,16 +346,20 @@ $workingBefore = $working();
 $treeBefore = lookTree( $dir );
 [ $status, $list ] = $call( 'lookpool-list' );
 $entries = $list['entries'] ?? [];
-check( 'the list is the answer: 200, the entries of the delivered folder by key, and how many more the folders have than the list holds', $status === 200 && array_keys( $list ) === [ 'entries', 'more' ] && $list['more'] === 0
-	&& $keysOf( $entries ) === [ 'bad-empty', 'bad-extra', 'bad-kernel', 'bad-nolabel', 'bad-nopart', 'bad-regular', 'bad-schema', 'bad-standard', 'bad-two', 'bad-twocomp', 'bad-twoparts', 'button-pill', 'button-soft', 'countdown-soft', 'section-col-tile' ] );
+check( 'the list is the answer: 200, the entries of the delivered folder by key, and how many more the folders have than the list holds', $status === 200 && array_keys( $list ) === [ 'entries', 'more', 'directions' ] && $list['more'] === 0
+	&& $keysOf( $entries ) === [ 'bad-empty', 'bad-extra', 'bad-kernel', 'bad-nolabel', 'bad-nopart', 'bad-order', 'bad-regular', 'bad-schema', 'bad-standard', 'bad-two', 'bad-twocomp', 'bad-twoparts', 'button-pill', 'button-soft', 'countdown-soft', 'section-col-tile' ] );
 check( 'looking changes nothing: the working theme and the files of the project are as they were', $working() === $workingBefore && lookTree( $dir ) === $treeBefore );
 check( 'a name with a dot, a name that is no key and a link are no entries: ghost, Bad_Key and linked-entry are not in the list', array_diff( [ '.hidden-entry', 'Bad_Key', 'linked-entry', 'ghost' ], $keysOf( $entries ) ) === [ '.hidden-entry', 'Bad_Key', 'linked-entry', 'ghost' ] );
 
 $pill = $row( $entries, 'button-pill' );
 check( 'a good entry has its group, component and look, the labels in each language, the name of its component, and is neither own nor covering, refused, off or in the working theme', $pill === [ 'key' => 'button-pill', 'group' => 'button', 'component' => 'button', 'componentLabel' => $pill['componentLabel'] ?? '', 'look' => 'pill', 'labels' => [ 'de_DE' => 'Pill', 'en_US' => 'Pill' ],
-	'own' => false, 'covers' => false, 'off' => false, 'reason' => '', 'has' => false ] && ( $pill['componentLabel'] ?? '' ) !== '' );
+	'directions' => [], 'own' => false, 'covers' => false, 'off' => false, 'reason' => '', 'has' => false ] && ( $pill['componentLabel'] ?? '' ) !== '' );
 $tile = $row( $entries, 'section-col-tile' );
 check( 'an entry of another group has that group: section-col of the group section, with the labels it says', ( $tile['group'] ?? '' ) === 'section' && ( $tile['component'] ?? '' ) === 'section-col' && ( $row( $entries, 'button-soft' )['labels'] ?? [] ) === [ 'de_DE' => 'Weich', 'en_US' => 'Soft' ] && ( $tile['reason'] ?? 'x' ) === '' );
+
+check( 'the list says the words of the directions the kernel has, in its order, once for the whole list', ( $list['directions'] ?? null ) === \Nino\Components::DIRECTIONS && ( $list['directions'][0] ?? '' ) === 'clear' && count( $list['directions'] ?? [] ) === 10 );
+check( 'an entry says its directions as the part.json has them - the list in the order of the kernel - and an entry with no field says none: an empty list', ( $row( $entries, 'button-soft' )['directions'] ?? null ) === [ 'soft', 'modern' ] && ( $tile['directions'] ?? null ) === [ 'clear', 'classic' ] && ( $row( $entries, 'button-pill' )['directions'] ?? null ) === [] );
+check( 'an entry whose directions the kernel refuses is listed with that reason and says no direction of its own', str_contains( (string) ( $row( $entries, 'bad-order' )['reason'] ?? '' ), 'directions' ) === true && ( $row( $entries, 'bad-order' )['directions'] ?? null ) === [] );
 
 // Each way an entry is refused: its reason, no group of a shape that is none, and the reason says what is wrong
 $reasons = [
@@ -368,6 +373,7 @@ $reasons = [
 	'bad-twoparts'	=> 'exactly one part.json',
 	'bad-extra'			=> 'and no more',
 	'bad-nolabel'		=> 'no label',
+	'bad-order'	=> 'directions',
 ];
 
 foreach( $reasons as $key => $words )
@@ -547,7 +553,7 @@ check( 'a stamp the screen read before another change is 409 theme-lab_changed a
 check( 'an entry the pool has not is 404 theme-lab_pool_look_missing', $status === 404 && ( $none['code'] ?? '' ) === 'theme-lab_pool_look_missing' );
 $refusedCodes = [];
 
-foreach( [ 'bad-two', 'bad-schema', 'bad-regular', 'bad-standard', 'bad-nopart', 'bad-kernel', 'bad-extra', 'bad-nolabel', 'bad-twocomp', 'bad-twoparts', 'bad-empty' ] as $bad ) {
+foreach( [ 'bad-two', 'bad-schema', 'bad-regular', 'bad-standard', 'bad-nopart', 'bad-kernel', 'bad-extra', 'bad-nolabel', 'bad-twocomp', 'bad-twoparts', 'bad-empty', 'bad-order' ] as $bad ) {
 	[ $status, $body ] = $take( $bad );
 	$refusedCodes[$bad] = $status. ' '. ( $body['code'] ?? '' );
 }
@@ -714,7 +720,7 @@ $take( 'button-pill' );
 $all = lookCall( $appData, 'pool-download' );
 check( 'an entry that is refused stops the file: 400 theme-lab_pool_look_invalid with the entry and the reason, and no file', $all[0] === 400 && ( $all[1]['code'] ?? '' ) === 'theme-lab_pool_look_invalid' && ( $all[1]['params'][0] ?? '' ) === 'bad-empty' && ( $all[1]['field'] ?? '' ) === 'entry' && is_array( $all[1] ) === true );
 
-foreach( [ 'bad-two', 'bad-schema', 'bad-regular', 'bad-standard', 'bad-nopart', 'bad-kernel', 'bad-extra', 'bad-nolabel', 'bad-twocomp', 'bad-twoparts' ] as $bad )
+foreach( [ 'bad-two', 'bad-schema', 'bad-regular', 'bad-standard', 'bad-nopart', 'bad-kernel', 'bad-extra', 'bad-nolabel', 'bad-twocomp', 'bad-twoparts', 'bad-order' ] as $bad )
 	lookRemove( $delivered. '/'. $bad );
 
 lookRemove( $delivered. '/bad-empty' );

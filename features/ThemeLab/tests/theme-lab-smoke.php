@@ -1142,6 +1142,23 @@ check( 'a component that has none among its grounds takes it for no ground of a 
 [ $status, $body ] = $put( [ ThemeLab::partPath( 'section' ) => $sectionPart( [ 'section-row' => [ 'strip' => [ 'label' => $label( 'Strip' ), 'ground' => 'alt' ] ] ] ) ] );
 check( 'a component without the attribute ground takes no ground: it is refused with 400 and the code theme-lab_look_ground', $status === 400 && ( $body['code'] ?? '' ) === 'theme-lab_look_ground' && ( $body['params'] ?? [] ) === [ 'section-row.strip', 'alt' ] && labTree( $dir ) === $treeGround );
 
+// The directions of a look of a component: one to three different words of the kernel's list in its order, kept in the file between the ground and the tokens, and none is no key
+$entryOf = static fn( array $json, string $word ): array => $json['looks']['section-wrap'][$word] ?? [];
+[ $status, $directed ] = $put( [ ThemeLab::partPath( 'section' ) => $sectionPart( [ 'section-wrap' => [ 'strip' => [ 'tokens' => [ 'section-wrap.space' => '3rem' ], 'ground' => 'alt', 'directions' => [ 'soft', 'modern' ], 'label' => $label( 'Strip, edited', 'Strip, bearbeitet' ) ] ] ] ) ] );
+$entry = $entryOf( json_decode( $working()[ThemeLab::partPath( 'section' )], true ), 'strip' );
+[ , $listed ] = labCall( $app, 'list', [] );
+check( 'the list answers the words of the directions of the kernel, exactly, for the field of the editor', ( $listed['directions'] ?? null ) === \Nino\Components::DIRECTIONS );
+check( 'a look with directions is saved: the entry has them, and the file keeps its fields in the order label, ground, directions, tokens', $status === 200 && ( $entry['directions'] ?? null ) === [ 'soft', 'modern' ] && array_keys( $entry ) === [ 'label', 'ground', 'directions', 'tokens' ] );
+check( '...and the list answers them for the look, and none for a look that has none', array_column( array_column( array_column( $directed['looks'], null, 'group' )['section']['components'], null, 'component' )['section-wrap']['own'], 'directions', 'look' ) === [ 'band' => [], 'strip' => [ 'soft', 'modern' ] ] );
+$treeDirections = labTree( $dir );
+foreach( [ 'a word that is no direction' => [ 'soft', 'loud' ], 'the words in another order' => [ 'modern', 'soft' ], 'a word twice' => [ 'soft', 'soft' ], 'four words' => [ 'clear', 'soft', 'sharp', 'editorial' ], 'an empty list' => [], 'a word that is no text' => [ 3 ], 'a text and no list' => 'soft', 'a map' => [ 'a' => 'soft' ] ] as $why => $directions ) {
+	[ $status, $body ] = $put( [ ThemeLab::partPath( 'section' ) => $sectionPart( [ 'section-wrap' => [ 'strip' => [ 'label' => $label( 'Strip, edited', 'Strip, bearbeitet' ), 'directions' => $directions ] ] ] ) ] );
+	$said['theme-lab_look_directions'] = $body['code'] ?? '';
+	check( 'directions that are '. $why. ' are refused with 400, the code theme-lab_look_directions and the look in its words, and nothing is written', $status === 400 && ( $body['code'] ?? '' ) === 'theme-lab_look_directions' && ( $body['params'] ?? [] ) === [ 'section-wrap.strip' ] && labTree( $dir ) === $treeDirections );
+}
+[ $status ] = $put( [ ThemeLab::partPath( 'section' ) => $sectionPart( [ 'section-wrap' => [ 'strip' => [ 'label' => $label( 'Strip, edited', 'Strip, bearbeitet' ), 'ground' => 'alt', 'tokens' => [ 'section-wrap.space' => '3rem' ] ] ] ] ) ] );
+check( 'a look that says no directions is saved with no key: the entry has no directions', $status === 200 && array_key_exists( 'directions', $entryOf( json_decode( $working()[ThemeLab::partPath( 'section' )], true ), 'strip' ) ) === false );
+
 echo "\n- what stops a look\n";
 
 $treeLooks = labTree( $dir );
@@ -1902,7 +1919,7 @@ echo "\nJ. The words\n";
 // Every code the actions said in this run has its sentence in both languages, and no sentence of an error is left that no action said
 $codes = array_values( array_unique( array_filter( $said ) ) );
 sort( $codes );
-check( 'the refusals the sections above got are the thirty-eight of the panel: '. implode( ', ', $codes ), $codes === [ 'theme-lab_brand', 'theme-lab_changed', 'theme-lab_css', 'theme-lab_css_large', 'theme-lab_detail', 'theme-lab_drawn', 'theme-lab_exists', 'theme-lab_files', 'theme-lab_hard', 'theme-lab_large', 'theme-lab_look_css', 'theme-lab_look_ground', 'theme-lab_look_label', 'theme-lab_look_regular', 'theme-lab_look_word', 'theme-lab_name', 'theme-lab_no_look', 'theme-lab_no_part', 'theme-lab_no_theme', 'theme-lab_part', 'theme-lab_part_css', 'theme-lab_part_page', 'theme-lab_path',
+check( 'the refusals the sections above got are the thirty-nine of the panel: '. implode( ', ', $codes ), $codes === [ 'theme-lab_brand', 'theme-lab_changed', 'theme-lab_css', 'theme-lab_css_large', 'theme-lab_detail', 'theme-lab_drawn', 'theme-lab_exists', 'theme-lab_files', 'theme-lab_hard', 'theme-lab_large', 'theme-lab_look_css', 'theme-lab_look_directions', 'theme-lab_look_ground', 'theme-lab_look_label', 'theme-lab_look_regular', 'theme-lab_look_word', 'theme-lab_name', 'theme-lab_no_look', 'theme-lab_no_part', 'theme-lab_no_theme', 'theme-lab_part', 'theme-lab_part_css', 'theme-lab_part_page', 'theme-lab_path',
 	'theme-lab_picture_decode', 'theme-lab_picture_empty', 'theme-lab_picture_fit', 'theme-lab_picture_moving', 'theme-lab_picture_type', 'theme-lab_picture_webp', 'theme-lab_refused', 'theme-lab_standard', 'theme-lab_take_hard', 'theme-lab_take_missing', 'theme-lab_take_path', 'theme-lab_taken', 'theme-lab_token', 'theme-lab_used', 'theme-lab_value' ] );
 
 // The refusals of the area Blocks are said and held to their words by theme-lab-blocks-smoke.php, those of taking a block and of keeping one by theme-lab-take-smoke.php

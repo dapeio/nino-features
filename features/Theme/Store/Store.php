@@ -483,11 +483,11 @@ namespace Nino\Modules\Theme {
 							foreach( $looks as $look => $entry )
 								if( is_array( $entry ) === true ) {
 
-									// The tokens of a look stand between its ground and its source, by their names; a look with none says none
+									// The directions of a look stand after its ground, the tokens between them and its source, by their names; a look with no tokens says none
 									if( ( $entry['tokens'] ?? null ) === [] )
 										unset( $entry['tokens'] );
 
-									$entry = self::_sorted( $entry, [ 'label', 'ground', 'tokens', 'source' ] );
+									$entry = self::_sorted( $entry, [ 'label', 'ground', 'directions', 'tokens', 'source' ] );
 
 									if( is_array( $entry['label'] ?? null ) === true )
 										ksort( $entry['label'] );

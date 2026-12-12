@@ -286,6 +286,17 @@ namespace Nino\Modules\ThemeLab {
 		}
 
 		/**
+		 *	The directions of a look as a list of words: what the kernel takes for the directions of a look, and none for an entry that has no field or one the kernel refuses
+		 *
+		 *	@param		mixed			$directions		What the part.json says
+		 *
+		 *	@return 	array
+		 */
+		private static function _directions( mixed $directions ): array {
+			return \Nino\Components::directionsValid( $directions ) === true ? $directions : [];
+		}
+
+		/**
 		 *	The entries of the pool, in one answer: the delivered ones and the own ones that cover them. Looking changes nothing
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
@@ -314,6 +325,7 @@ namespace Nino\Modules\ThemeLab {
 					'componentLabel'	=> Take::words( $appData[\Nino\Components::REGISTRY][$found['component']]['label'] ?? '', $locale ),
 					'look'						=> Take::shown( $found['look'], \Nino\Components::NAME_LENGTH ),
 					'labels'					=> self::_labels( $found['entry']['label'] ?? null ),
+					'directions'			=> self::_directions( $found['entry']['directions'] ?? null ),
 					'own'							=> $one['own'],
 					'covers'					=> $one['covers'],
 					'off'							=> $found['off'],
@@ -322,7 +334,7 @@ namespace Nino\Modules\ThemeLab {
 				];
 			}
 
-			\Nino\Http::ok( $request, [ 'entries' => $entries, 'more' => $read['more'] ] );
+			\Nino\Http::ok( $request, [ 'entries' => $entries, 'more' => $read['more'], 'directions' => \Nino\Components::DIRECTIONS ] );
 		}
 
 		/**

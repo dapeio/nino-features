@@ -2537,6 +2537,24 @@ const detailsOf = function( w ) {
 	s6.reply( 'theme-lab/css', 200, { findings : [] } );
 	check( 'the css taken back leaves a built-in style bare: the entry is gone, nothing is in the draft, and the details have no fields of an entry', partOf( s6 ) === null && s6.h.admin['theme-lab'].model.isDirty() === false && findAll( s6.mount, function( n ) { return n.dataset !== undefined && String( n.dataset.key ).indexOf( 'theme-lab-look-label-section-section-title-card' ) === 0 } ).length === 0 );
 
+	// ...but a built-in style that has a direction is not bare: the entry stays with it
+	const s6d = world();
+
+	s6d.open( STYLES( { looks : LOOKS_TITLE(), partList : partList, directions : [ 'clear', 'soft' ] } ), [ 'looks', 'section', 'section-title', 'card', 'css' ] );
+	s6d.rest();
+	typeInto( cssField( s6d, 'card' ), '.section-title--look-card { gap: 0; }\n' );
+	s6d.rest();
+	s6d.reply( 'theme-lab/css', 200, { findings : [] } );
+
+	const s6box = findAll( findAll( s6d.mount, function( n ) { return n.dataset !== undefined && n.dataset.part === 'details' && n.hidden !== true } )[0] ?? s6d.mount, function( n ) { return n.tagName === 'INPUT' && n.type === 'checkbox' && n.value === 'soft' } )[0];
+
+	s6box.checked = true;
+	fire( s6box, 'change' );
+	typeInto( cssField( s6d, 'card' ), '' );
+	s6d.rest();
+	s6d.reply( 'theme-lab/css', 200, { findings : [] } );
+	check( 'the css taken back leaves the entry of a built-in style that has a direction: the draft has it, with the direction', partOf( s6d ) !== null && JSON.stringify( partOf( s6d ).looks['section-title'].card.directions ) === JSON.stringify( [ 'soft' ] ) );
+
 	// Save asks for the css of a style that was typed last
 	const s7 = world();
 
@@ -2781,6 +2799,118 @@ const detailsOf = function( w ) {
 
 	fire( findAll( boxOf( w, 'section-col' ), function( n ) { return n.tagName === 'BUTTON' && n.textContent.trim() === T('looks/add') } )[0], 'click' );
 	check( 'the dialog that adds a style of a component without grounds has no field Ground, and no choice of what it starts from where the component has no style of the theme', w.dialog() !== null && choice( w.dialog() ) === undefined && text( w.dialog() ).indexOf( T('looks/ground') ) === -1 && text( w.dialog() ).indexOf( T('looks/word') ) !== -1 );
+}
+
+{
+	// The directions of a style of a component: a list of ticks in the tab Details with the words the server gave, at most three - the rest are out of reach while three are ticked -, kept in the order of the list; none is no key; a copy has those of its source, a new style none
+	const WORDS = [ 'clear', 'soft', 'sharp', 'editorial', 'fine', 'poster', 'playful', 'technical', 'classic', 'modern' ];
+	const w = world();
+	const spoken = LOOKS();
+
+	spoken[0].components[0].own.push( { look : 'rim', label : { en_US : 'Rim', de_DE : 'Rand' }, text : 'Rim', ground : '', directions : [ 'clear', 'fine' ], css : '.section-wrap--look-rim { gap: 0; }\n', source : false, colours : false } );
+
+	const held = JSON.parse( spoken[0].part );
+
+	held.looks['section-wrap'].rim = { label : { en_US : 'Rim', de_DE : 'Rand' }, directions : [ 'clear', 'fine' ] };
+	spoken[0].components[0].own.push( { look : 'ring', label : { en_US : 'Ring' }, text : 'Ring', ground : '', directions : [ 'clear', 'soft', 'editorial' ], css : '', source : false, colours : false } );
+	held.looks['section-wrap'].ring = { label : { en_US : 'Ring' }, directions : [ 'clear', 'soft', 'editorial' ] };
+	spoken[0].part = JSON.stringify( held );
+
+	const tokened = TOKENS();
+
+	tokened.find( function( one ) { return one.group === 'section' } ).part = spoken[0].part;
+	w.open( STYLES( { looks : spoken, tokens : tokened, directions : WORDS } ), [ 'looks', 'section' ] );
+
+	const model = w.h.admin['theme-lab'].model;
+	const ticks = function() { return findAll( detailsOf( w ), function( n ) { return n.tagName === 'INPUT' && n.type === 'checkbox' } ) };
+	const tick = function( word ) {
+
+		const box = ticks().find( function( n ) { return n.value === word } );
+
+		box.checked = box.checked !== true;
+		fire( box, 'change' );
+	};
+	const ticked = function() { return ticks().filter( function( n ) { return n.checked === true } ).map( function( n ) { return n.value } ).join() };
+	const entry = function( look ) { return JSON.parse( model.state.files['parts/section/part.json'] ?? 'null' )?.looks['section-wrap'][look] };
+
+	editDialog( w, 'section-wrap', 'band' );
+	check( 'the tab Details has the field Direction: a list of ticks, one for each word of the server, in its order, named by the words of the lab, none ticked on a style that has none', findAll( detailsOf( w ), function( n ) { return n.tagName === 'FIELDSET' && String( n.className ).indexOf('nino-admin-checklist-field') !== -1 && text( n ).indexOf( T('looks/directions') ) !== -1 } ).length === 1
+		&& ticks().map( function( n ) { return n.value } ).join() === WORDS.join() && findAll( detailsOf( w ), function( n ) { return n.tagName === 'SPAN' && WORDS.some( function( word ) { return n.textContent === T('direction/'+ word) } ) } ).length === 10 && ticked() === '' && ticks().every( function( n ) { return n.disabled !== true } ) );
+
+	tick( 'editorial' );
+	tick( 'soft' );
+	check( 'two ticks are the draft: the entry has them in the order of the list - soft, editorial - and not in the order they were ticked in', JSON.stringify( entry( 'band' ).directions ) === JSON.stringify( [ 'soft', 'editorial' ] ) && model.isDirty() === true && ticks().every( function( n ) { return n.disabled !== true } ) );
+
+	tick( 'modern' );
+	check( 'three ticks are the most: every other tick is out of reach, the three are not', ticked() === 'soft,editorial,modern' && ticks().filter( function( n ) { return n.disabled === true } ).length === 7 && ticks().filter( function( n ) { return n.checked === true && n.disabled === true } ).length === 0 && JSON.stringify( entry( 'band' ).directions ) === JSON.stringify( [ 'soft', 'editorial', 'modern' ] ) );
+
+	tick( 'soft' );
+	check( 'a tick taken away gives the others back', ticks().every( function( n ) { return n.disabled !== true } ) && JSON.stringify( entry( 'band' ).directions ) === JSON.stringify( [ 'editorial', 'modern' ] ) );
+
+	editDialog( w, 'section-wrap', 'band' );
+	check( 'the editor opened anew has the ticks of the draft, with the rest out of reach where there are three', ticked() === 'editorial,modern' );
+	tick( 'clear' );
+	editDialog( w, 'section-wrap', 'band' );
+	check( '...three ticked from a draft: the other seven are out of reach as the field is drawn', ticked() === 'clear,editorial,modern' && ticks().filter( function( n ) { return n.disabled === true } ).length === 7 );
+
+	// The save sends the part.json with the directions, in the order of the list
+	w.rest();
+	w.answer( 200, { token : 'tok1', query : 'nino-preview=tok1', ttl : 900 } );
+	model.save( function() {} );
+	const saved = w.reply( 'theme-lab/save', 200, { stamp : 'stamp-2', parts : { section : '{}' }, looks : LOOKS(), uses : USES() } );
+
+	check( 'the save sends the part.json with the directions of the style in the order of the list', JSON.stringify( JSON.parse( saved.payload.files['parts/section/part.json'] ).looks['section-wrap'].band.directions ) === JSON.stringify( [ 'clear', 'editorial', 'modern' ] ) );
+
+	// A style the working theme gave directions: the field has them, and all ticks taken away is a draft whose entry has no key
+	const v = world();
+
+	v.open( STYLES( { looks : spoken, tokens : tokened, directions : WORDS } ), [ 'looks', 'section' ] );
+
+	const vModel = v.h.admin['theme-lab'].model;
+	const vTicks = function() { return findAll( detailsOf( v ), function( n ) { return n.tagName === 'INPUT' && n.type === 'checkbox' } ) };
+
+	editDialog( v, 'section-wrap', 'rim' );
+	check( 'a style that the working theme has with directions shows them ticked, and is no draft', vTicks().filter( function( n ) { return n.checked === true } ).map( function( n ) { return n.value } ).join() === 'clear,fine' && vModel.isDirty() === false );
+
+	editDialog( v, 'section-wrap', 'ring' );
+	check( 'a style that has three directions is drawn with the other seven out of reach', vTicks().filter( function( n ) { return n.checked === true } ).map( function( n ) { return n.value } ).join() === 'clear,soft,editorial' && vTicks().filter( function( n ) { return n.disabled === true } ).length === 7 && vTicks().filter( function( n ) { return n.checked === true && n.disabled === true } ).length === 0 );
+	editDialog( v, 'section-wrap', 'rim' );
+
+	[ 'clear', 'fine' ].forEach( function( word ) {
+
+		const box = vTicks().find( function( n ) { return n.value === word } );
+
+		box.checked = false;
+		fire( box, 'change' );
+	} );
+
+	const emptied = JSON.parse( vModel.state.files['parts/section/part.json'] ?? 'null' );
+
+	check( 'no tick is no key: the entry of the draft has the label alone', emptied !== null && vModel.isDirty() === true && Object.keys( emptied.looks['section-wrap'].rim ).join() === 'label' );
+
+	// A copy of a style that has directions has them; a new style has none
+	const z = world();
+
+	z.open( STYLES( { looks : spoken, tokens : tokened, directions : WORDS } ), [ 'looks', 'section' ] );
+	fire( styleItem( styleRow( z, 'section-wrap', 'rim' ), T('looks/duplicate') ), 'click' );
+	z.press( T('looks/create/submit') );
+
+	const zPart = JSON.parse( z.h.admin['theme-lab'].model.state.files['parts/section/part.json'] ?? 'null' );
+
+	check( 'a copy of a style has the directions of the style it copies, and the style it was copied from keeps its own', zPart !== null && JSON.stringify( zPart.looks['section-wrap']['rim-2'].directions ) === JSON.stringify( [ 'clear', 'fine' ] ) && JSON.stringify( zPart.looks['section-wrap'].rim.directions ) === JSON.stringify( [ 'clear', 'fine' ] ) );
+
+	const y = world();
+
+	y.open( STYLES( { looks : spoken, tokens : tokened, directions : WORDS } ), [ 'looks', 'section' ] );
+	fire( findAll( boxOf( y, 'section-wrap' ), function( n ) { return n.tagName === 'BUTTON' && n.textContent.trim() === T('looks/add') } )[0], 'click' );
+
+	const yFields = fieldsOf( y.dialog() );
+
+	typeInto( yFields.inputs[0], 'ridge' );
+	typeInto( yFields.inputs[1], 'Ridge' );
+	typeInto( yFields.inputs[2], 'Grat' );
+	y.press( T('looks/create/submit') );
+	check( 'a style that is added empty has no key of directions', JSON.stringify( Object.keys( JSON.parse( y.h.admin['theme-lab'].model.state.files['parts/section/part.json'] ).looks['section-wrap'].ridge ) ) === JSON.stringify( [ 'label' ] ) );
 }
 
 {
@@ -6877,6 +7007,186 @@ const lookSelect = function( w, id ) { return findAll( looksIn( w ), function( n
 }
 
 {
+	// The choice of the direction beside the component: the words are the server's, in its order, each with how many looks have it, and the looks that have none last; both choices together are the cut of the two; the choice is kept like the component's; the search reads the names of the directions; the table has a column Direction after Component that sorts like the others
+	const WORDS = [ 'clear', 'soft', 'sharp', 'editorial', 'fine', 'poster', 'playful', 'technical', 'classic', 'modern' ];
+	const WITH = function() {
+
+		const data = LOOKPOOL();
+		const said = { 'section-col-frame' : [ 'clear', 'editorial' ], 'button-ghost' : [ 'clear', 'fine' ], 'button-soft' : [ 'soft', 'modern' ], 'button-twice' : [], 'form-line' : [ 'technical' ] };
+
+		data.directions = WORDS.slice();
+		data.entries.forEach( function( one ) { one.directions = said[one.key] } );
+
+		return data;
+	};
+	const w = looksWorld( [ 'looks' ], null, true, WITH() );
+	const f = w.h.ui.format;
+	const direction = function() { return lookSelect( w, 'theme-lab-looks-direction' ) };
+	const choose = function( select, value ) { select.value = value; fire( select, 'change' ); w.rest() };
+	const shown = function() { return [ 'section-col-frame', 'button-ghost', 'button-soft', 'button-twice', 'form-line' ].filter( function( key ) { return looksTile( w, key ) !== undefined } ).join() };
+	const names = function( words ) { return words.map( function( one ) { return T( 'direction/'+ one ) } ) };
+
+	check( 'the choice Direction stands in the bar beside Component, named by its word', direction() !== undefined && text( looksIn( w ) ).indexOf( T('lookpool/direction') ) !== -1 && lookSelect( w, 'theme-lab-looks-category' ) !== undefined );
+	check( 'it has All, then the directions the looks have in the order of the list the server gave - not the ones no look has - each with its count, and No direction with the count of the looks that have none', findAll( direction(), function( n ) { return n.tagName === 'OPTION' } ).map( function( o ) { return o.textContent } ).join('|')
+		=== [ f( T('lookpool/direction/all'), 5 ), f( T('lookpool/direction/choice'), T('direction/clear'), 2 ), f( T('lookpool/direction/choice'), T('direction/soft'), 1 ), f( T('lookpool/direction/choice'), T('direction/editorial'), 1 ), f( T('lookpool/direction/choice'), T('direction/fine'), 1 ), f( T('lookpool/direction/choice'), T('direction/technical'), 1 ), f( T('lookpool/direction/choice'), T('direction/modern'), 1 ), f( T('lookpool/direction/none'), 1 ) ].join('|') && direction().value === '' );
+	check( 'a tile shows no direction: the tile of a look that has two says none of their names', names( [ 'clear', 'fine' ] ).every( function( name ) { return text( looksTile( w, 'button-ghost' ) ).indexOf( name ) === -1 } ) );
+
+	choose( direction(), 'clear' );
+	check( 'a direction chosen shows the looks that have it, whichever place it has in their lists', shown() === 'section-col-frame,button-ghost' );
+	choose( direction(), 'fine' );
+	check( '...the second word of a list counts as the first does', shown() === 'button-ghost' );
+	choose( direction(), '@none' );
+	check( 'No direction shows the looks that have none', shown() === 'button-twice' );
+	choose( direction(), 'clear' );
+	choose( lookSelect( w, 'theme-lab-looks-category' ), 'button' );
+	check( 'a direction and a component together show the looks that have both', shown() === 'button-ghost' );
+	choose( direction(), 'technical' );
+	check( 'a pair that no look has shows nothing, and the window says that the pool has no look for the choice - and not that it is empty', shown() === '' && text( looksIn( w ) ).indexOf( T('lookpool/none') ) !== -1 && text( looksIn( w ) ).indexOf( T('lookpool/empty') ) === -1 );
+	choose( direction(), '' );
+	check( 'All takes the narrowing of the direction away and leaves the component', shown() === 'button-ghost,button-soft,button-twice' );
+
+	choose( direction(), 'soft' );
+	fire( closeOf( w ), 'click' );
+	fire( idOf( w, 'theme-lab-bar-import' ), 'click' );
+	check( 'the choice of the direction is kept for the next opening, as the component is', direction().value === 'soft' && shown() === 'button-soft' );
+	choose( direction(), '' );
+	choose( lookSelect( w, 'theme-lab-looks-category' ), '' );
+
+	const search = findAll( looksIn( w ), function( n ) { return n.tagName === 'INPUT' && n.getAttribute('aria-label') === T('lookpool/search') } )[0];
+
+	typeInto( search, T('direction/technical') );
+	w.rest();
+	check( 'the search finds a look by the name of its direction', search !== undefined && shown() === 'form-line' );
+	typeInto( search, '' );
+	w.rest();
+
+	// The table: a column Direction after Component, the names with a comma, empty where a look has none
+	const shapes = findAll( looksIn( w ), function( n ) { return n.tagName === 'BUTTON' && String( n.className ).split(' ').indexOf('nino-admin-views-button') !== -1 } );
+
+	fire( shapes[2], 'click' );
+	w.rest();
+
+	const sorters = findAll( looksIn( w ), function( n ) { return n.tagName === 'BUTTON' && String( n.className ).split(' ').indexOf('nino-admin-table-sort') !== -1 } );
+	const heads = sorters.map( function( n ) { return n.textContent.trim() } );
+	const rows = function() { return findAll( looksIn( w ), function( n ) { return n.tagName === 'TR' && n.dataset !== undefined && n.dataset.row !== undefined } ) };
+	const cell = function( row, at ) { return findAll( row, function( n ) { return n.tagName === 'TD' } )[at].textContent.trim() };
+
+	check( 'the table has the column Direction right after Component', heads.indexOf( T('lookpool/col/component') ) !== -1 && heads.indexOf( T('lookpool/col/direction') ) === heads.indexOf( T('lookpool/col/component') ) + 1 );
+
+	const at = heads.indexOf( T('lookpool/col/direction') );
+	const byKey = function( key ) { return rows().find( function( r ) { return r.dataset.row === key } ) };
+
+	check( 'a row names the directions of the look with a comma between, in the order of its list, and says nothing where it has none', cell( byKey( 'button-ghost' ), at ) === names( [ 'clear', 'fine' ] ).join(', ') && cell( byKey( 'button-soft' ), at ) === names( [ 'soft', 'modern' ] ).join(', ') && cell( byKey( 'button-twice' ), at ) === '' );
+
+	const sorter = sorters[at];
+
+	check( 'the column is a column that sorts: its head is a button', sorter !== undefined );
+	fire( sorter, 'click' );
+	w.rest();
+	check( 'a press sorts the rows by the names of the directions, ascending, the looks that have none last', rows().map( function( r ) { return r.dataset.row } ).join() === [ 'section-col-frame', 'button-ghost', 'button-soft', 'form-line', 'button-twice' ].join() );
+
+	choose( direction(), 'clear' );
+	check( 'the choice narrows the table as it does the tiles', rows().map( function( r ) { return r.dataset.row } ).sort().join() === 'button-ghost,section-col-frame' );
+}
+
+{
+	// A direction no look has any more is not kept: the only look with it is deleted, and the choice goes back to All - in the list and after the window is opened anew
+	const data = LOOKPOOL();
+	const said = { 'section-col-frame' : [ 'clear' ], 'button-ghost' : [ 'clear' ], 'button-soft' : [ 'soft' ], 'button-twice' : [], 'form-line' : [ 'technical' ] };
+
+	data.directions = [ 'clear', 'soft', 'technical' ];
+	data.entries.forEach( function( one ) { one.directions = said[one.key] } );
+	data.entries[4].own = true;
+
+	const w = looksWorld( [ 'looks' ], null, true, data );
+	const select = function() { return lookSelect( w, 'theme-lab-looks-direction' ) };
+	const keys = function() { return [ 'section-col-frame', 'button-ghost', 'button-soft', 'button-twice', 'form-line' ].filter( function( key ) { return looksTile( w, key ) !== undefined } ).join() };
+
+	select().value = 'technical';
+	fire( select(), 'change' );
+	w.rest();
+	check( 'the direction of the one look that has it is chosen: that look alone is shown', keys() === 'form-line' );
+	fire( lookButton( looksTile( w, 'form-line' ), 'remove' ), 'click' );
+	w.press( T('lookpool/remove/yes') );
+	w.reply( 'theme-lab/lookpool-remove', 200, { key : 'form-line', shown : false } );
+
+	const rest = copy( data );
+
+	rest.entries = rest.entries.filter( function( one ) { return one.key !== 'form-line' } );
+	w.reply( 'theme-lab/lookpool-list', 200, rest );
+	check( 'the look is deleted: the choice is All, the direction is no option any more, and the looks are shown', select().value === '' && findAll( select(), function( n ) { return n.tagName === 'OPTION' && n.value === 'technical' } ).length === 0 && keys() === 'section-col-frame,button-ghost,button-soft,button-twice' );
+	fire( closeOf( w ), 'click' );
+	fire( idOf( w, 'theme-lab-bar-import' ), 'click' );
+	check( 'and after the window is opened anew the choice is still All', select().value === '' && keys() === 'section-col-frame,button-ghost,button-soft,button-twice' );
+}
+
+{
+	// An answer with no directions of its own - a pool whose entries have none - has the choice with All and No direction alone
+	const w = looksWorld( [ 'looks' ] );
+	const options = findAll( lookSelect( w, 'theme-lab-looks-direction' ), function( n ) { return n.tagName === 'OPTION' } ).map( function( o ) { return o.value } );
+
+	check( 'a list with no word of directions has the choices All and No direction alone', options.join() === ',@none' );
+}
+
+{
+	// A pool whose every entry has a direction - the delivered pool is such a one - offers no choice No direction
+	const data = LOOKPOOL();
+
+	data.directions = [ 'clear', 'soft', 'sharp', 'editorial', 'fine', 'poster', 'playful', 'technical', 'classic', 'modern' ];
+	data.entries.forEach( function( one ) { one.directions = [ 'soft' ] } );
+
+	const w = looksWorld( [ 'looks' ], null, true, data );
+	const options = findAll( lookSelect( w, 'theme-lab-looks-direction' ), function( n ) { return n.tagName === 'OPTION' } ).map( function( o ) { return o.value } );
+
+	check( 'a pool whose every look has a direction has the choices All and that direction, and no choice No direction', options.join() === ',soft' );
+}
+
+{
+	// The buttons of the pools are the standard icon buttons: Duplicate the copy and Delete the bin in the colour of the danger, in the tile and in the table of both pools - named by the word of the action, with the entry in the aria-label; Import stays a button with its word
+	const icon = function( w, name ) { return findAll( w.h.Nino.adminUi.icon( name ), function( n ) { return n.getAttribute && n.getAttribute('d') !== null } ).map( function( n ) { return n.getAttribute('d') } ).join('|') };
+	const iconOf = function( w, button ) { return findAll( button, function( n ) { return n.getAttribute && n.getAttribute('d') !== null } ).map( function( n ) { return n.getAttribute('d') } ).join('|') };
+	const danger = function( button ) { return String( button.className ).split(' ').indexOf('nino-admin-btn-danger') !== -1 };
+	const f = function( w ) { return w.h.ui.format };
+	const shapesOf = function( root ) { return findAll( root, function( n ) { return n.tagName === 'BUTTON' && String( n.className ).split(' ').indexOf('nino-admin-views-button') !== -1 } ) };
+
+	const looks = looksWorld( [ 'looks' ] );
+
+	[ 'tile', 'table' ].forEach( function( shape ) {
+
+		if( shape === 'table' ) {
+			fire( shapesOf( looksIn( looks ) )[2], 'click' );
+			looks.rest();
+		}
+
+		const scope = shape === 'tile' ? looksTile( looks, 'button-ghost' ) : findAll( looksIn( looks ), function( n ) { return n.tagName === 'TR' && n.dataset !== undefined && n.dataset.row === 'button-ghost' } )[0];
+		const copy_ = lookButton( scope, 'duplicate' );
+		const bin = lookButton( scope, 'remove' );
+		const take = findAll( scope, function( n ) { return n.tagName === 'BUTTON' && n.dataset !== undefined && n.dataset.poolTake !== undefined } )[0];
+
+		check( 'the look pool: Duplicate in the '+ shape+ ' is the icon copy, named by the word of the action, with the look in its aria-label, and is no danger', copy_ !== undefined && iconOf( looks, copy_ ) === icon( looks, 'copy' ) && copy_.title === T('pool/duplicate') && copy_.getAttribute('aria-label') === f( looks )( T('lookpool/duplicate/of'), 'Button · Ghost' ) && danger( copy_ ) === false );
+		check( 'the look pool: Delete in the '+ shape+ ' is the icon trash-2 in the colour of the danger, named by the word of the action, with the look in its aria-label', bin !== undefined && iconOf( looks, bin ) === icon( looks, 'trash-2' ) && bin.title === T('pool/remove') && bin.getAttribute('aria-label') === f( looks )( T('lookpool/remove/of'), 'Button · Ghost' ) && danger( bin ) === true );
+		check( 'the look pool: Import in the '+ shape+ ' keeps its word and has no icon', take !== undefined && take.textContent.trim() === T('pool/take') && iconOf( looks, take ) === '' );
+		check( 'the look pool: Delete is the last of the buttons of the '+ shape, [ take, copy_, bin ].every( function( one ) { return one !== undefined } ) && findAll( scope, function( n ) { return n.tagName === 'BUTTON' && ( n === take || n === copy_ || n === bin ) } ).join() === [ take, copy_, bin ].join() );
+	} );
+
+	const blocks = poolWorld();
+
+	[ 'tile', 'table' ].forEach( function( shape ) {
+
+		if( shape === 'table' ) {
+			fire( shapesOf( poolIn( blocks ) )[2], 'click' );
+			blocks.rest();
+		}
+
+		const copy_ = findAll( poolIn( blocks ), function( n ) { return n.tagName === 'BUTTON' && String( n.id ).indexOf('theme-lab-pool-duplicate-') === 0 } )[0];
+		const bin = findAll( poolIn( blocks ), function( n ) { return n.tagName === 'BUTTON' && String( n.id ).indexOf('theme-lab-pool-remove-') === 0 } )[0];
+
+		check( 'the block pool: Duplicate in the '+ shape+ ' is the icon copy with the block in its aria-label, named by the word of the action', copy_ !== undefined && iconOf( blocks, copy_ ) === icon( blocks, 'copy' ) && copy_.title === T('pool/duplicate') && copy_.getAttribute('aria-label') !== T('pool/duplicate') && danger( copy_ ) === false );
+		check( 'the block pool: Delete in the '+ shape+ ' is the icon trash-2 in the colour of the danger, named by the word of the action, with the block in its aria-label', bin !== undefined && iconOf( blocks, bin ) === icon( blocks, 'trash-2' ) && bin.title === T('pool/remove') && bin.getAttribute('aria-label') !== T('pool/remove') && danger( bin ) === true );
+	} );
+}
+
+{
 	// The tile: the picture, the component and the look, the mark Own, Import, Duplicate and - on an own look alone - Delete; a look the theme has says so; a look that is refused or whose feature is off has no picture and no button to import by
 	const w = looksWorld( [ 'looks' ] );
 	const f = w.h.ui.format;
@@ -7292,6 +7602,17 @@ const pagePart = function( w ) { const files = w.h.admin['theme-lab'].model.stat
 	part = pagePart( w );
 	check( 'the base style\'s field writes the tokens of the part and leaves the style as it was', part.tokens.radius === '.5rem' && part.looks.page.narrow.tokens.radius === '2rem' );
 	check( 'the empty field of the style names what the base style has after the change', pageField( w, 'narrow', 'weight-title' ).placeholder === w.h.ui.format( T('token/default/ground'), '700' ) && pageField( w, 'narrow', 'radius' ).value === '2rem' );
+}
+
+{
+	// A style of the page has no directions: the tab Details has no field of them even where the server gave the words
+	const w = world();
+
+	w.open( PAGE_ANSWER( [ PAGE_NARROW() ], undefined, { directions : [ 'clear', 'soft' ] } ), [ 'looks', 'page', 'page', 'narrow', 'details' ] );
+
+	const pane = findAll( w.mount, function( n ) { return n.dataset !== undefined && n.dataset.part === 'details' && n.parentNode !== undefined && n.parentNode.dataset !== undefined && n.parentNode.dataset.look === 'narrow' } )[0];
+
+	check( 'a style of the page has the switch Hidden and no list of ticks for directions', pane !== undefined && findAll( pane, function( n ) { return n.tagName === 'FIELDSET' } ).length === 0 && text( pane ).indexOf( T('looks/directions/help') ) === -1 && text( pane ).indexOf( T('looks/hidden/help') ) !== -1 );
 }
 
 {

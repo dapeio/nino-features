@@ -1673,11 +1673,13 @@
 
 	// What the screen holds of the looks: the groups of the answer, what the working theme says of each (its own looks with their label and css, its standard looks), what the screen
 	// holds of it (the draft), what the pages name (the finder), the mode of the website and the limits the server says, and the looks the preview shows by group and component
-	const L = { groups : [], draft : Object.create( null ), working : Object.create( null ), uses : { known : false, looks : {}, bare : {} }, mode : null, limits : { looks : 8, label : 200 }, shown : Object.create( null ), lab : null };
+	const L = { groups : [], draft : Object.create( null ), working : Object.create( null ), uses : { known : false, looks : {}, bare : {} }, mode : null, limits : { looks : 8, label : 200 }, directions : [], shown : Object.create( null ), lab : null };
 
 	// The pattern of a word of a look, as the kernel has it (\Nino\Components::NAME) and its length
 	const LOOK_WORD = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 	const LOOK_LENGTH = 40;
+	// How many directions a style of a component has at most, as the kernel has it (\Nino\Components::directionsValid()); the words are the server's (the answer of the list)
+	const DIRECTIONS_MOST = 3;
 
 	// A value as text with its keys in order, so that two values compare by what they say
 	const stable = function( value ) {
@@ -1694,7 +1696,7 @@
 		return tokens !== null && typeof tokens === 'object' && Array.isArray( tokens ) === false ? Object.assign( {}, tokens ) : {};
 	};
 
-	// What the working theme says of the looks of a group: component => look => { label, ground, tokens, css, source }, and component => the word of its standard look
+	// What the working theme says of the looks of a group: component => look => { label, ground, directions, tokens, css, source } - directions is the list of words of a look of a component, in the order of the list, and has no key in a style of the page - and component => the word of its standard look
 	const stateOf = function( entry ) {
 
 		const state = { looks : {}, standard : {} };
@@ -1707,9 +1709,11 @@
 			component.own.forEach( function( own ) {
 				state.looks[component.component][own.look] = { label : own.label, ground : own.ground, tokens : lookTokens( own.tokens ), css : own.css, source : own.source === true };
 
-				// Only a style of the page can be hidden
+				// Only a style of the page can be hidden, and only a style of a component has directions
 				if( entry.group === 'page' )
 					state.looks[component.component][own.look].hidden = own.hidden === true;
+				else
+					state.looks[component.component][own.look].directions = Array.isArray( own.directions ) === true ? own.directions.slice() : [];
 			} );
 
 			if( component.standard !== 'regular' )
@@ -1753,7 +1757,7 @@
 
 				const was = working.looks[component]?.[look];
 
-				if( was !== undefined && stable( was.label ) === stable( draft.looks[component][look].label ) && was.ground === draft.looks[component][look].ground && stable( was.tokens ) === stable( draft.looks[component][look].tokens ) && was.hidden === draft.looks[component][look].hidden )
+				if( was !== undefined && stable( was.label ) === stable( draft.looks[component][look].label ) && was.ground === draft.looks[component][look].ground && stable( was.directions ) === stable( draft.looks[component][look].directions ) && stable( was.tokens ) === stable( draft.looks[component][look].tokens ) && was.hidden === draft.looks[component][look].hidden )
 					return;
 
 				const held = typeof looks[component] === 'object' && looks[component] !== null ? looks[component] : {};
@@ -1766,6 +1770,12 @@
 					entry.ground = draft.looks[component][look].ground;
 				else
 					delete entry.ground;
+
+				// The directions of a look of a component are the draft's, in the order of the list: a look with none says none by leaving the key out
+				if( ( draft.looks[component][look].directions ?? [] ).length > 0 )
+					entry.directions = draft.looks[component][look].directions.slice();
+				else
+					delete entry.directions;
 
 				// The tokens of a look are the draft's: a look with none says none by leaving the key out
 				if( Object.keys( draft.looks[component][look].tokens ?? {} ).length > 0 )
@@ -1813,7 +1823,7 @@
 
 			Object.keys( state.looks ).forEach( function( component ) {
 				made[component] = {};
-				Object.keys( state.looks[component] ).forEach( function( look ) { made[component][look] = [ state.looks[component][look].label, state.looks[component][look].ground, state.looks[component][look].tokens, state.looks[component][look].hidden === true ] } );
+				Object.keys( state.looks[component] ).forEach( function( look ) { made[component][look] = [ state.looks[component][look].label, state.looks[component][look].ground, state.looks[component][look].directions ?? [], state.looks[component][look].tokens, state.looks[component][look].hidden === true ] } );
 			} );
 
 			return { looks : made, standard : state.standard };
@@ -1928,6 +1938,9 @@
 		state.looks[component] = state.looks[component] ?? {};
 		state.looks[component][look] = { label : label, ground : '', tokens : {}, css : '', source : false };
 
+		if( group !== 'page' )
+			state.looks[component][look].directions = [];
+
 		return state.looks[component][look];
 	};
 
@@ -1938,8 +1951,11 @@
 			? { label : label, ground : '', tokens : {}, css : '', source : false }
 			: { label : label, ground : source.ground, tokens : copyOf( source.tokens ), css : source.css, source : false };
 
+		// A style of the page can be hidden, a style of a component has directions - a copy has those of its source, a new one has none
 		if( group === 'page' )
 			entry.hidden = false;
+		else
+			entry.directions = source === undefined ? [] : ( source.directions ?? [] ).slice();
 
 		return entry;
 	};
@@ -1954,7 +1970,7 @@
 		if( held === undefined || label === undefined || L.working[group].looks[component]?.[look] !== undefined )
 			return false;
 
-		if( Object.keys( held.tokens ).length > 0 || held.css !== '' || held.ground !== '' || stable( held.label ) !== stable( label ) )
+		if( Object.keys( held.tokens ).length > 0 || held.css !== '' || held.ground !== '' || ( held.directions ?? [] ).length > 0 || stable( held.label ) !== stable( label ) )
 			return false;
 
 		delete state.looks[component][look];
@@ -2878,6 +2894,7 @@
 		L.uses = lab.data.uses ?? { known : false, looks : {}, bare : {} };
 		L.mode = lab.data.mode ?? null;
 		L.limits = Object.assign( { looks : 8, label : 200 }, lab.data.limits ?? {} );
+		L.directions = Array.isArray( lab.data.directions ) === true ? lab.data.directions.map( String ) : [];
 
 		L.groups.forEach( function( entry ) {
 			L.working[entry.group] = stateOf( entry );
@@ -4277,6 +4294,10 @@
 		if( component.grounds.length > 0 )
 			groundField( editor, pane, component, held, stem );
 
+		// Only a style of a component has directions
+		if( group !== 'page' && L.directions.length > 0 )
+			directionsField( editor, pane, held, stem );
+
 		// A style of the page can be hidden: the tool that offers the styles of the page - the dialog of a page in the Builder - leaves it out, and the pages that have it keep it
 		if( group === 'page' ) {
 
@@ -4321,6 +4342,34 @@
 			entry.ground = value;
 			lookChanged( group, editor.component, look );
 		} } ) );
+	};
+
+	// The field of the directions in the tab Details of a style of a component: the words the kernel has, ticked up to three - the others are out of reach while three are ticked - and kept in the order of the list; no tick says none by leaving the key out of the file
+	const directionsField = function( editor, pane, held, stem ) {
+
+		const group = editor.group;
+		const look = editor.look;
+		const options = L.directions.map( function( one ) { return { value : one, label : word( 'direction/'+ one ) } } );
+
+		const limit = function( ticked ) {
+			check.controls.forEach( function( input ) { input.disabled = ticked.length >= DIRECTIONS_MOST && ticked.indexOf( input.value ) === -1 } );
+		};
+
+		const check = Nino.adminUi.checklist( { key : 'theme-lab-look-directions-'+ stem, label : word('looks/directions'), help : word('looks/directions/help'), note : word('looks/directions/note'), options : options, value : held.directions ?? [], onChange : function( ticked ) {
+
+			limit( ticked );
+
+			const entry = lookEntry( group, editor.component, look, true );
+
+			if( entry === null )
+				return;
+
+			entry.directions = ticked;
+			lookChanged( group, editor.component, look );
+		} } );
+
+		limit( check.value() );
+		pane.appendChild( check.el );
 	};
 
 	// The editor of a style tells what the draft has of it where the entry of the style came or went: the tab Details has fields where there is an entry
