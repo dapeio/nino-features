@@ -591,6 +591,79 @@ namespace Nino\Modules\Theme {
 		}
 
 		/**
+		 *	Lay the texts a state held of the frames the build wrote (States::builtTexts()) over what the build of the change that put the state back wrote, for each frame the map lists
+		 *	after that build. The map is not touched: its stamps are those of the build, which are the texts of the forms, so that a later build that changes no form writes none and the
+		 *	texts laid stay
+		 *
+		 *	What is laid, where the state and the build differ: the build says which keys a frame has and the state says what stands in them. A key the state holds that the form of the
+		 *	frame has not (the file of the word holds another form after the build) is not laid, so no key stands in the text files that no template reads; a key of the form that the state does not hold
+		 *	keeps the text the build wrote. A language the state holds no text of for a frame keeps what the build wrote, and a language the project has not (any more) has no stamp in the map, so none of its texts is laid. A frame is laid for the languages where its texts are still the texts of the form (see below). A frame the
+		 *	build does not own after its change - a side that lay() gave back to the project, a file the theme of the state does not ask for - is not named. The texts are written the way
+		 *	lay() and write() write them: one text file for each language under its lock, and the pages that are kept are dropped. Under the lock of the working theme
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array			$texts				category => locale => key => text, as States::builtTexts() answers it
+		 *
+		 *	@return 	bool											Whether the texts are written; false where a text file could not be
+		 */
+		public static function relay( array &$appData, array $texts ): bool {
+
+			$map = self::map( $appData );
+			$owned = array_map( static fn( string $name ): string => substr( $name, 0, -4 ), $map['files'] );
+			$back = [];
+
+			foreach( $texts as $category => $perLocale )
+				if( in_array( (string) $category, $owned, true ) === true )
+					foreach( $perLocale as $locale => $words )
+						if( $words !== [] )
+							$back[(string) $locale][(string) $category] = $words;
+
+			$laid = false;
+
+			foreach( $back as $locale => $categories ) {
+
+				$done = \Nino\Filesystem::mutate( $appData, '/text/'. $locale. '.php', static function( mixed $content ) use ( $categories, $map, $locale ): array {
+
+					$content = is_array( $content ) === true ? $content : [];
+
+					foreach( $categories as $category => $words ) {
+
+						// Only where the texts of the frame in this language are the texts of the form, as the build wrote them: the stamp of the map is the hash of the keys of the form with their
+						// texts (_texts()), and the same hash of the keys the text file holds under the frame says nobody changed one since. A text a person wrote after the state was saved is no
+						// text of the form, and stays (the texts of a form are written when the form changes, never over a person's text); a build that wrote the texts, or a theme of the same form
+						// between, leaves the texts of the form, which the state replaces. A key the form does not have in the file (a rest) is no text of the form: the frame is left as it is
+						$says = [];
+
+						foreach( $content as $key => $text )
+							if( str_starts_with( (string) $key, '[[/template/'. $category. '/' ) === true && str_ends_with( (string) $key, ']]' ) === true )
+								$says[substr( (string) $key, 2, -2 )] = $text;
+
+						ksort( $says );
+
+						if( isset( $map['stamps'][$category][$locale] ) === false || hash( 'sha256', (string) json_encode( $says ) ) !== $map['stamps'][$category][$locale] )
+							continue;
+
+						foreach( $words as $key => $text )
+							if( str_starts_with( (string) $key, '[[/template/'. $category. '/' ) === true && array_key_exists( $key, $content ) === true )
+								$content[$key] = $text;
+					}
+
+					return $content;
+				} );
+
+				if( $done === false )
+					return false;
+
+				$laid = true;
+			}
+
+			if( $laid === true )
+				\Nino\Modules\Cache::drop( $appData );
+
+			return true;
+		}
+
+		/**
 		 *	Write the map the build reads, the way the build does: beside its place and renamed into it
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data

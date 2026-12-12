@@ -18,7 +18,9 @@ namespace Nino\Modules\Theme {
 	 *										private/data/theme/states/<time>-<n>/ holds theme/ (the files of the working theme that the list of \Nino\Packages knows, in the forms of the list), design.json
 	 *										(what \Nino\Modules\Design::values() answered), state.json (when, by what, which theme, which account) and, where the project owns the standard frame of a side at that
 	 *										moment, frames/frame-<side>.tpl (the template of the project, byte for byte: a file that is there, no link, within \Nino\Blocks::MAX_TEMPLATE, and none of the files the build of the
-	 *										frames wrote - a state does not hold what a build writes again). A project that has no theme has a state with design.json
+	 *										frames wrote - a state does not hold what a build writes anew) and, where the build of the frames owns files, built.json: the texts of every frame the build wrote (the standard
+	 *										frames and the forms of the words), as the text files of the project had them, so that putting the state back lays them over what the build writes from the form (a build
+	 *										that sets another form sets the texts of that form; the state is the way back to the texts a person made). A project that has no theme has a state with design.json
 	 *										alone. A working theme whose change did not end (Store::unfinished()) is saved as far as it is there, and the state says so: restoring it sets the mark.
 	 *
 	 *										A state is written beside its place, as a folder with a name that ends in .tmp, and renamed. Writing, pruning and removing are done under the lock of the working
@@ -51,6 +53,9 @@ namespace Nino\Modules\Theme {
 
 		/** The texts of the standard frames a state holds: side => locale => key => text, the keys of /template/frame-<side>/ as the text files had them */
 		public const string FRAME_TEXTS = 'frames.json';
+
+		/** The texts of the frames the build wrote that a state holds: category (the name of the template without .tpl) => locale => key => text, the keys of /template/<category>/ as the text files had them */
+		public const string BUILT_TEXTS = 'built.json';
 
 		/** The most bytes of the file of the texts of the frames a state is read with */
 		private const int MAX_FRAME_TEXTS = 1048576;
@@ -244,7 +249,39 @@ namespace Nino\Modules\Theme {
 		}
 
 		/**
-		 *	Write a state of the project as it is at that moment: the working theme as the list reads it, the standard frames the project owns with their texts, the values of Design and the state.json. The caller holds the lock of the working
+		 *	The texts of the frames the build wrote that a state holds, as the text files of the project had them when it was saved: only the templates the build writes (Frames::isFrame()), only
+		 *	keys of /template/<category>/ of that template, only strings, only languages by their form. A state saved before they were held, a file that is no map, a link and a file over the
+		 *	limit of frameTexts() hold none: the state is put back with the texts the build writes, and nothing is refused
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$id
+		 *
+		 *	@return 	array											category => locale => key => text; [] where the state holds none
+		 */
+		public static function builtTexts( array &$appData, string $id ): array {
+
+			$state = self::path( $appData, $id );
+			$file = $state. '/'. self::BUILT_TEXTS;
+
+			if( $state === '' || is_file( $file ) === false || is_link( $file ) === true || (int) filesize( $file ) > self::MAX_FRAME_TEXTS )
+				return [];
+
+			$read = json_decode( (string) @file_get_contents( $file ), true );
+			$texts = [];
+
+			foreach( is_array( $read ) === true ? $read : [] as $category => $perLocale )
+				if( is_string( $category ) === true && Frames::isFrame( $category. '.tpl' ) === true && is_array( $perLocale ) === true )
+					foreach( $perLocale as $locale => $words )
+						if( is_string( $locale ) === true && preg_match( '/^[a-z]{2}_[A-Z]{2}$/D', $locale ) === 1 && is_array( $words ) === true )
+							foreach( $words as $key => $text )
+								if( is_string( $key ) === true && str_starts_with( $key, '[[/template/'. $category. '/' ) === true && str_ends_with( $key, ']]' ) === true && is_string( $text ) === true )
+									$texts[$category][$locale][$key] = $text;
+
+			return $texts;
+		}
+
+		/**
+		 *	Write a state of the project as it is at that moment: the working theme as the list reads it, the standard frames the project owns with their texts, the texts of the frames the build wrote, the values of Design and the state.json. The caller holds the lock of the working
 		 *	theme (Store::under()). Nothing is removed: prune() does that, after the change the state is for
 		 *
 		 *	A folder is made first beside its place and renamed into it, so that a state is there whole or not at all. Where the states cannot be written - the folder is no
@@ -315,6 +352,12 @@ namespace Nino\Modules\Theme {
 
 			if( $problem === null && $held !== [] && @file_put_contents( $stage. '/'. self::FRAME_TEXTS, $form( self::_heldTexts( $appData, array_keys( $held ) ) ) ) === false )
 				$problem = self::FRAME_TEXTS;
+
+			// Only where the build owns files: a project that has none holds nothing of the kind, and its state is the folder it always was
+			$built = array_map( static fn( string $name ): string => substr( $name, 0, -4 ), Frames::map( $appData )['files'] );
+
+			if( $problem === null && $built !== [] && @file_put_contents( $stage. '/'. self::BUILT_TEXTS, $form( self::_categoryTexts( $appData, $built ) ) ) === false )
+				$problem = self::BUILT_TEXTS;
 
 			if( $problem === null && @file_put_contents( $stage. '/'. self::DESIGN, $form( \Nino\Modules\Design::stored( \Nino\Modules\Design::values( $appData ) ) ) ) === false )
 				$problem = self::DESIGN;
@@ -408,13 +451,32 @@ namespace Nino\Modules\Theme {
 		 */
 		private static function _heldTexts( array &$appData, array $sides ): array {
 
-			$texts = array_fill_keys( $sides, [] );
+			$all = self::_categoryTexts( $appData, array_map( static fn( string $side ): string => 'frame-'. $side, $sides ) );
+			$texts = [];
+
+			foreach( $sides as $side )
+				$texts[$side] = $all['frame-'. $side] ?? [];
+
+			return $texts;
+		}
+
+		/**
+		 *	The texts of templates, from the text file of each language of the project: the keys of /template/<category>/ for each category asked for, strings only
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array			$categories		The names of the templates without .tpl
+		 *
+		 *	@return 	array											category => locale => key => text; a category without a text is not there
+		 */
+		private static function _categoryTexts( array &$appData, array $categories ): array {
+
+			$texts = [];
 
 			foreach( array_unique( array_merge( \Nino\Locales::getAvailableLocales( $appData ), \Nino\Locales::getTextLocales( $appData ) ) ) as $locale )
 				foreach( (array) \Nino\Filesystem::getFileContent( $appData, '/text/'. $locale. '.php', [] ) as $key => $text )
-					foreach( $sides as $side )
-						if( is_string( $text ) === true && str_starts_with( (string) $key, '[[/template/frame-'. $side. '/' ) === true )
-							$texts[$side][(string) $locale][(string) $key] = $text;
+					foreach( $categories as $category )
+						if( is_string( $text ) === true && str_starts_with( (string) $key, '[[/template/'. $category. '/' ) === true )
+							$texts[$category][(string) $locale][(string) $key] = $text;
 
 			return $texts;
 		}

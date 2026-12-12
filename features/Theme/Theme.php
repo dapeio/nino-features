@@ -1566,7 +1566,9 @@ namespace Nino\Modules {
 		 *	Put a state back: the working theme is replaced by the theme of the state, as an activation replaces it, and built. Before that a state of the project as it is at that moment is
 		 *	saved, in the same request, and where it cannot be saved nothing is changed. The values of Design stay as they are, unless $design says that the values of the state come
 		 *	back with the theme (Design::restore()). The standard frames of the sides that the project owned when the state was saved (States::frames()) are laid back after the build as the
-		 *	project's - byte for byte, not in the map of the build, their texts untouched - and those sides are not taken over (no backup for them); a state that holds none is put back as the theme says. A state that was saved from a change that did not end puts back the folder as it was and sets the mark: nothing is built
+		 *	project's - byte for byte, not in the map of the build, their texts untouched - and those sides are not taken over (no backup for them); a state that holds none is put back as the theme says.
+		 *	The texts of the frames the build writes (States::builtTexts()) are laid over what that build wrote, for the frames it owns after the change (Frames::relay()): the texts a person changed in the panel
+		 *	of the texts before the state was saved are back, and the stamps of the build stay, so that a later build that changes no form writes none. A state that was saved from a change that did not end puts back the folder as it was and sets the mark: nothing is built
 		 *	from it until a whole change has ended it. A state with no theme - the project had none - is refused: it holds only the values of Design
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
@@ -1605,6 +1607,9 @@ namespace Nino\Modules {
 			$held = $unfinished === true ? [] : States::frames( $appData, $id );
 			$heldTexts = $unfinished === true ? [] : States::frameTexts( $appData, $id );
 
+			// The texts of the frames the build writes, as the project had them: laid over the texts of the build, whatever frames it makes (a state saved before they were held has none)
+			$builtTexts = $unfinished === true ? [] : States::builtTexts( $appData, $id );
+
 			// A header or footer of the project that no theme wrote, where the theme of the state names one: see activate()
 			$adopt = $unfinished === true ? [] : array_values( array_diff( Frames::foreign( $appData, $files ), array_keys( $held ) ) );
 
@@ -1619,12 +1624,12 @@ namespace Nino\Modules {
 				$answer['adopted'] = $adopted['adopted'];
 			}
 
-			$result = Store::under( $appData, static function() use ( &$appData, $files, $stamp, $answer, $id, $maintenance, $unfinished, $adopt, $held, $heldTexts ): array {
+			$result = Store::under( $appData, static function() use ( &$appData, $files, $stamp, $answer, $id, $maintenance, $unfinished, $adopt, $held, $heldTexts, $builtTexts ): array {
 
 				if( Store::stamp( $appData ) !== $stamp )
 					return [ 'problem' => [ 'code' => 'changed', 'path' => '', 'params' => [] ] ] + $answer;
 
-				return self::_hard( $appData, 'restore', $id, $maintenance, static function() use ( &$appData, $files, $unfinished, $adopt, $held, $heldTexts ): array {
+				return self::_hard( $appData, 'restore', $id, $maintenance, static function() use ( &$appData, $files, $unfinished, $adopt, $held, $heldTexts, $builtTexts ): array {
 
 					$old = \Nino\Packages::read( \Nino\Packages::THEME, Store::dir( $appData ) );
 
@@ -1632,6 +1637,10 @@ namespace Nino\Modules {
 
 					if( $made['problem'] === null && $held !== [] && Frames::lay( $appData, $held, $heldTexts ) === false )
 						$made['problem'] = [ 'code' => 'laid', 'path' => 'templates', 'params' => [] ];
+
+					// After lay(): the map then names the frames the build still owns
+					if( $made['problem'] === null && $builtTexts !== [] && Frames::relay( $appData, $builtTexts ) === false )
+						$made['problem'] = [ 'code' => 'laid', 'path' => 'text', 'params' => [] ];
 
 					// The mark that the state sets is no refusal of the way back: the folder is what the state held, and the build says that it is not built
 					if( $unfinished === true && ( $made['problem']['code'] ?? '' ) === 'unfinished' )
