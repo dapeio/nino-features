@@ -1,0 +1,7 @@
+{
+	"name": { "de_DE": "Slider mit Karten", "en_US": "Slider with cards" },
+	"description": { "de_DE": "Eine Reihe von Folien mit je einer Überschrift und einem Text, die sich zur Seite rollen lässt. Auf dem Telefon ist eine Folie zu sehen, auf dem Desktop drei.", "en_US": "A row of slides with a heading and a text each, which rolls sideways. A phone shows one slide, a desktop three." },
+	"category": "content",
+	"rank": 64,
+	"images": {}
+}

@@ -1,0 +1,59 @@
+/*	slider - the standard part: a row of slides that rolls sideways and snaps to a slide. The row itself does the rolling (a swipe, a trackpad, the arrow keys), so that without a script the slides can be reached all the same; the buttons and the points are the script's and stand in the markup hidden until it shows them	*/
+:root {
+	--slider-gap: var(--page-space-2);
+	--slider-radius: var(--page-radius);
+	--slider-arrow-size: 2.75rem;
+	--slider-point-size: .75rem;
+	--slider-show: 1;
+}
+/*	The slider is as wide as its column and never wider: the row rolls, the page does not	*/
+.slider { display: flex; flex-direction: column; gap: var(--page-space-2); align-self: stretch; min-width: 0; max-width: 100%; color: var(--brand-ink); }
+.slider--gap-0 { --slider-gap: 0px; }
+.slider--gap-1 { --slider-gap: var(--page-space-1); }
+.slider--gap-3 { --slider-gap: var(--page-space-3); }
+.slider--gap-4 { --slider-gap: var(--page-space-4); }
+/*	How many slides are in view: a variable per class, from a width up like every class of a responsive choice	*/
+.slider--show-1 { --slider-show: 1; }
+.slider--show-2 { --slider-show: 2; }
+.slider--show-3 { --slider-show: 3; }
+.slider--show-4 { --slider-show: 4; }
+@media (min-width: 768px) {
+	.slider--m-show-1 { --slider-show: 1; }
+	.slider--m-show-2 { --slider-show: 2; }
+	.slider--m-show-3 { --slider-show: 3; }
+	.slider--m-show-4 { --slider-show: 4; }
+}
+@media (min-width: 1024px) {
+	.slider--l-show-1 { --slider-show: 1; }
+	.slider--l-show-2 { --slider-show: 2; }
+	.slider--l-show-3 { --slider-show: 3; }
+	.slider--l-show-4 { --slider-show: 4; }
+}
+/*	The row. Each slide is a snap point at its start edge, and the snap is mandatory, so a swipe or a key ends on a slide and never between two. The ring of the focus lies inside the row, which rolls and so cuts off what reaches out of it	*/
+.slider-track { display: flex; gap: var(--slider-gap); overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: thin; min-width: 0; }
+.slider-track:focus-visible { outline: 2px solid var(--brand-ink); outline-offset: -2px; }
+.slide { flex: 0 0 calc( ( 100% - ( var(--slider-show) - 1 ) * var(--slider-gap) ) / var(--slider-show) ); display: flex; flex-direction: column; align-items: flex-start; gap: var(--page-space-2); min-width: 0; padding: var(--page-space-3); scroll-snap-align: start; border-radius: var(--slider-radius); background: color-mix( in srgb, var(--brand-ink) 6%, transparent ); overflow-wrap: anywhere; }
+/*	The buttons and the points are shown by the script; a slider where it never runs has the row alone	*/
+.slider-controls { display: flex; align-items: center; justify-content: center; gap: var(--page-space-2); }
+.slider-controls[hidden], .slider-arrow[hidden], .slider-points[hidden] { display: none; }
+/*	A script is going to run: the room of the controls is kept from the first frame, so that what stands below the slider does not move when the script shows them (the state before the script is the state after it). The server says where there is nothing to show - a slider with one slide, or with neither buttons nor points, carries slider--still - and where the points stand alone (slider--dots, a smaller row). The room is the height of the row of buttons or of points. A slider whose slides are all in view at a wide window shows no controls even then, and the room closes once the script has seen it: that gap is taken, because the server cannot know how many slides fit. Where no script runs (scripting: none, the tile of the Builder) nothing is kept. Once the script has run the attribute hidden decides	*/
+@media (scripting: enabled) {
+	.slider:not(.slider-is-ready):not(.slider--still) > .slider-controls { display: flex; visibility: hidden; min-block-size: var(--slider-arrow-size); }
+	.slider.slider--dots:not(.slider-is-ready):not(.slider--still) > .slider-controls { min-block-size: 1.5rem; }
+	.slider.slider--dots:not(.slider-is-ready):not(.slider--still) > .slider-controls > .slider-arrow { display: none; }
+}
+/*	Every mark is made of the ink of the ground and of nothing else: on the brand ground the line and the accent of the brand are one colour, and a state made of them would not show there. The picture of an arrow is drawn by the component icon in the accent of the brand, which is the colour of the ground on the brand ground: its own colour is the ink here, so that the arrow shows on every ground	*/
+.slider-arrow { display: inline-grid; place-items: center; flex: none; inline-size: var(--slider-arrow-size); block-size: var(--slider-arrow-size); padding: 0; border: 2px solid var(--brand-ink); border-radius: 50%; background: transparent; color: inherit; cursor: pointer; }
+.slider-arrow svg { color: var(--brand-ink); }
+.slider-arrow:hover:not( :disabled ) { background: color-mix( in srgb, var(--brand-ink) 12%, transparent ); }
+.slider-arrow:disabled { opacity: .4; cursor: default; }
+.slider-arrow:focus-visible, .slider-point:focus-visible { outline: 2px solid var(--brand-ink); outline-offset: 3px; }
+.slider-points { display: flex; flex-wrap: wrap; justify-content: center; }
+/*	A point is a button of a size a finger finds, and the dot is drawn in it: a ring, filled for the place the row is at. The current dot is the ink, the others have the ground inside their ring, so the two differ by the contrast of the ink against the ground, and in their form for an eye that does not tell colours apart. Measured in Chromium (contrast of the ink against the ground, which is that of the current dot against the others, the ring against the ground and the edge of an arrow against the ground; the aim is 3 : 1) on base, alt, tint, primary and dark in the Start theme and in the theme Nino: 16.9, 15.2, 14.5, 6.4, 15.4	*/
+.slider-point { display: inline-grid; place-items: center; flex: none; inline-size: 1.5rem; block-size: 1.5rem; padding: 0; border: 0; border-radius: 50%; background: transparent; color: inherit; cursor: pointer; }
+.slider-point::before { content: ""; box-sizing: border-box; inline-size: var(--slider-point-size); block-size: var(--slider-point-size); border: 2px solid var(--brand-ink); border-radius: 50%; background: transparent; }
+.slider-point.slider-point-is-current::before { background: var(--brand-ink); }
+@media (prefers-reduced-motion: no-preference) {
+	.slider-track { scroll-behavior: smooth; }
+	.slider-arrow, .slider-point::before { transition: background-color var(--page-motion); }
+}
