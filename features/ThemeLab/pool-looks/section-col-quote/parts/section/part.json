@@ -7,6 +7,10 @@
 					"de_DE": "Zitat",
 					"en_US": "Quote"
 				},
+				"directions": [
+					"editorial",
+					"fine"
+				],
 				"tokens": {
 					"section-col.line": "300%"
 				}

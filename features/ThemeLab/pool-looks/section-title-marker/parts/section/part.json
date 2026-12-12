@@ -6,7 +6,11 @@
 				"label": {
 					"de_DE": "Akzentstrich",
 					"en_US": "Marker"
-				}
+				},
+				"directions": [
+					"sharp",
+					"classic"
+				]
 			}
 		}
 	}

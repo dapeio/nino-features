@@ -7,6 +7,10 @@
 					"de_DE": "Versalien",
 					"en_US": "Capitals"
 				},
+				"directions": [
+					"clear",
+					"sharp"
+				],
 				"tokens": {
 					"button.radius": "0",
 					"button.transform": "uppercase"

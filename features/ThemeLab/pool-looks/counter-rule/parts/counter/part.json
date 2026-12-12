@@ -6,7 +6,11 @@
 				"label": {
 					"de_DE": "Linie",
 					"en_US": "Rule"
-				}
+				},
+				"directions": [
+					"clear",
+					"editorial"
+				]
 			}
 		}
 	}

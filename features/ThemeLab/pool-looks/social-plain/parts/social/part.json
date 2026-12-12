@@ -7,6 +7,10 @@
 					"de_DE": "Schlicht",
 					"en_US": "Plain"
 				},
+				"directions": [
+					"clear",
+					"fine"
+				],
 				"tokens": {
 					"social.size": "85%"
 				}

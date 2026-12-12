@@ -6,7 +6,11 @@
 				"label": {
 					"de_DE": "Transparent",
 					"en_US": "Ghost"
-				}
+				},
+				"directions": [
+					"clear",
+					"fine"
+				]
 			}
 		}
 	}

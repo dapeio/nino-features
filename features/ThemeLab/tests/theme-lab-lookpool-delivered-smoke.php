@@ -147,7 +147,7 @@ foreach( $names as $name ) {
 		$problems[$name] = 'part.json is more than the contract and one look of one component';
 	elseif( $name !== $component. '-'. $word || ( $css !== [] && basename( $css[0] ) !== $component. '.'. $word. '.css' ) )
 		$problems[$name] = 'key or file does not say <component>-<look>';
-	elseif( array_diff_key( $entry, [ 'label' => 1, 'ground' => 1, 'tokens' => 1 ] ) !== [] || ldvValuesProblem( (array) ( $entry['tokens'] ?? [] ), $component ) !== '' )
+	elseif( array_diff_key( $entry, [ 'label' => 1, 'ground' => 1, 'directions' => 1, 'tokens' => 1 ] ) !== [] || ldvValuesProblem( (array) ( $entry['tokens'] ?? [] ), $component ) !== '' )
 		$problems[$name] = 'the entry says more than labels, a ground and values'. ( ldvValuesProblem( (array) ( $entry['tokens'] ?? [] ), $component ) !== '' ? ': '. ldvValuesProblem( (array) ( $entry['tokens'] ?? [] ), $component ) : '' );
 	elseif( $word === 'regular' || in_array( $word, (array) ( $appData[\Nino\Components::REGISTRY][$component]['looks'] ?? [] ), true ) === true )
 		$problems[$name] = 'the word is one of the schema of the component';
@@ -156,7 +156,7 @@ foreach( $names as $name ) {
 	elseif( ( $row['labels'] ?? [] ) !== $entry['label'] || ( $row['component'] ?? '' ) !== $component || ( $row['look'] ?? '' ) !== $word )
 		$problems[$name] = 'the list does not say what the entry says';
 	else
-		$looks[$name] = [ 'component' => $component, 'word' => $word, 'css' => $css === [] ? null : $files[$css[0]], 'tokens' => (array) ( $entry['tokens'] ?? [] ), 'ground' => $entry['ground'] ?? null, 'group' => $row['group'] ?? '' ];
+		$looks[$name] = [ 'component' => $component, 'word' => $word, 'css' => $css === [] ? null : $files[$css[0]], 'tokens' => (array) ( $entry['tokens'] ?? [] ), 'ground' => $entry['ground'] ?? null, 'directions' => $entry['directions'] ?? null, 'group' => $row['group'] ?? '' ];
 }
 
 check( 'every look the feature delivers - '. count( $names ). ' - is an entry to the check of the look pool, one look of one component, with a word of its own, its key and its labels'. ( $problems !== [] ? ': '. json_encode( $problems ) : '' ), $problems === [] );
@@ -257,6 +257,61 @@ $said = [
 check( 'the looks of values are the ones planned and say the values planned: no other look has a value', array_filter( array_map( static fn( array $look ): array => $look['tokens'], $looks ) ) === $said );
 check( 'the looks that stand on a ground are the ones planned, each on the ground planned: no other look has one', array_filter( array_map( static fn( array $look ): ?string => $look['ground'], $looks ) ) === [ 'section-col-feature' => 'primary', 'section-col-shadow' => 'base', 'section-col-tile' => 'tint', 'section-wrap-boxed' => 'tint', 'section-wrap-slim' => 'alt' ] );
 check( 'a look that has nothing left for its css has no css: the pill, the square button, the boxed accordion, the rounded gallery, the round image, the eyebrow and the slim band', array_keys( array_filter( $looks, static fn( array $look ): bool => $look['css'] === null ) ) === [ 'accordion-boxed', 'button-pill', 'button-square', 'gallery-rounded', 'image-round', 'section-title-eyebrow', 'section-wrap-slim' ] );
+
+// The directions each look speaks, in the order the kernel keeps them in
+$directions = [
+	'accordion-boxed' => [ 'soft', 'classic' ],
+	'accordion-filled' => [ 'soft', 'modern' ],
+	'accordion-minimal' => [ 'clear', 'editorial', 'fine' ],
+	'button-arrow' => [ 'classic', 'modern' ],
+	'button-caps' => [ 'clear', 'sharp' ],
+	'button-ghost' => [ 'clear', 'fine' ],
+	'button-offset' => [ 'sharp', 'playful' ],
+	'button-pill' => [ 'soft', 'modern' ],
+	'button-square' => [ 'clear', 'sharp' ],
+	'button-underline' => [ 'editorial', 'fine' ],
+	'collection-list-cards' => [ 'soft', 'classic' ],
+	'collection-list-divided' => [ 'clear', 'editorial' ],
+	'collection-table-price' => [ 'editorial', 'classic' ],
+	'collection-table-striped' => [ 'technical', 'classic' ],
+	'counter-rule' => [ 'clear', 'editorial' ],
+	'counter-tile' => [ 'soft', 'classic' ],
+	'form-bold' => [ 'sharp', 'poster' ],
+	'form-compact' => [ 'technical', 'classic' ],
+	'form-contrast' => [ 'sharp', 'poster' ],
+	'form-soft' => [ 'soft', 'modern' ],
+	'gallery-rounded' => [ 'soft' ],
+	'hours-table' => [ 'technical', 'classic' ],
+	'hours-today' => [ 'classic', 'modern' ],
+	'icon-circle' => [ 'clear', 'classic' ],
+	'icon-square' => [ 'sharp', 'technical' ],
+	'icon-tint' => [ 'soft', 'modern' ],
+	'image-frame' => [ 'fine', 'classic' ],
+	'image-round' => [ 'soft', 'playful' ],
+	'image-tilt' => [ 'playful' ],
+	'menu-underline' => [ 'clear', 'classic' ],
+	'section-col-accent' => [ 'clear', 'classic' ],
+	'section-col-feature' => [ 'poster' ],
+	'section-col-outline' => [ 'clear', 'technical' ],
+	'section-col-quote' => [ 'editorial', 'fine' ],
+	'section-col-shadow' => [ 'classic', 'modern' ],
+	'section-col-stat' => [ 'poster', 'classic' ],
+	'section-col-tile' => [ 'soft', 'modern' ],
+	'section-title-eyebrow' => [ 'clear', 'modern' ],
+	'section-title-marker' => [ 'sharp', 'classic' ],
+	'section-title-rule' => [ 'editorial', 'classic' ],
+	'section-wrap-boxed' => [ 'soft', 'modern' ],
+	'section-wrap-divider' => [ 'clear', 'editorial' ],
+	'section-wrap-slim' => [ 'clear', 'technical' ],
+	'slider-cards' => [ 'classic', 'modern' ],
+	'social-plain' => [ 'clear', 'fine' ],
+	'tabs-boxed' => [ 'technical', 'classic' ],
+	'tabs-pills' => [ 'soft', 'modern' ],
+	'tabs-underline' => [ 'clear', 'classic' ],
+];
+
+check( 'every delivered look carries directions the kernel accepts: one to three different words of its list, in its order', array_keys( array_filter( $looks, static fn( array $look ): bool => \Nino\Components::directionsValid( $look['directions'] ) === false ) ) === [] );
+check( 'the directions of each look are the ones planned: no look lacks them, none has others', array_map( static fn( array $look ): mixed => $look['directions'], $looks ) === $directions );
 
 $files = Theme::current( $appData )['files'];
 $travelled = [];

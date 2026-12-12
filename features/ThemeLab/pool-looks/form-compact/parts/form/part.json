@@ -7,6 +7,10 @@
 					"de_DE": "Kompakt",
 					"en_US": "Compact"
 				},
+				"directions": [
+					"technical",
+					"classic"
+				],
 				"tokens": {
 					"form.gap": "60%"
 				}

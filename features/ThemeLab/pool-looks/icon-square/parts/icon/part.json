@@ -6,7 +6,11 @@
 				"label": {
 					"de_DE": "Quadrat",
 					"en_US": "Square"
-				}
+				},
+				"directions": [
+					"sharp",
+					"technical"
+				]
 			}
 		}
 	}

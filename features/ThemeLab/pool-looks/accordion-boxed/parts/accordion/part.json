@@ -7,6 +7,10 @@
 					"de_DE": "Kästen",
 					"en_US": "Boxed"
 				},
+				"directions": [
+					"soft",
+					"classic"
+				],
 				"tokens": {
 					"accordion.gap": "0.75rem",
 					"accordion.radius": "0.75rem"

@@ -7,6 +7,10 @@
 					"de_DE": "Karten",
 					"en_US": "Cards"
 				},
+				"directions": [
+					"classic",
+					"modern"
+				],
 				"tokens": {
 					"slider.gap": "150%",
 					"slider.radius": "200%"

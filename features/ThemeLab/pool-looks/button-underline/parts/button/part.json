@@ -7,6 +7,10 @@
 					"de_DE": "Unterstrichen",
 					"en_US": "Underlined"
 				},
+				"directions": [
+					"editorial",
+					"fine"
+				],
 				"tokens": {
 					"button.radius": "0",
 					"button.space-inline": "0"

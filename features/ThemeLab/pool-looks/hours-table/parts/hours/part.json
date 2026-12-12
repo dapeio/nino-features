@@ -7,6 +7,10 @@
 					"de_DE": "Tabelle",
 					"en_US": "Table"
 				},
+				"directions": [
+					"technical",
+					"classic"
+				],
 				"tokens": {
 					"hours.row-gap": "200%"
 				}

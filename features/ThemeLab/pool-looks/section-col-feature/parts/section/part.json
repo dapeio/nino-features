@@ -8,6 +8,9 @@
 					"en_US": "Highlighted"
 				},
 				"ground": "primary",
+				"directions": [
+					"poster"
+				],
 				"tokens": {
 					"section-col.pad": "150%"
 				}

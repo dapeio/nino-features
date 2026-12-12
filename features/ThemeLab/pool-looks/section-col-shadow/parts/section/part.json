@@ -7,7 +7,11 @@
 					"de_DE": "Schatten",
 					"en_US": "Shadow"
 				},
-				"ground": "base"
+				"ground": "base",
+				"directions": [
+					"classic",
+					"modern"
+				]
 			}
 		}
 	}

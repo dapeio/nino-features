@@ -7,6 +7,10 @@
 					"de_DE": "Kräftig",
 					"en_US": "Bold"
 				},
+				"directions": [
+					"sharp",
+					"poster"
+				],
 				"tokens": {
 					"form.radius": "0"
 				}

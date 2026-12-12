@@ -6,7 +6,12 @@
 				"label": {
 					"de_DE": "Nur Linien",
 					"en_US": "Rules only"
-				}
+				},
+				"directions": [
+					"clear",
+					"editorial",
+					"fine"
+				]
 			}
 		}
 	}

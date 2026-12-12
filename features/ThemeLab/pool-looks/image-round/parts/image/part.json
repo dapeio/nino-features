@@ -7,6 +7,10 @@
 					"de_DE": "Rund",
 					"en_US": "Round"
 				},
+				"directions": [
+					"soft",
+					"playful"
+				],
 				"tokens": {
 					"image.radius": "999px"
 				}

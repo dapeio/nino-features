@@ -6,7 +6,11 @@
 				"label": {
 					"de_DE": "Kennzahl",
 					"en_US": "Key figure"
-				}
+				},
+				"directions": [
+					"poster",
+					"classic"
+				]
 			}
 		}
 	}

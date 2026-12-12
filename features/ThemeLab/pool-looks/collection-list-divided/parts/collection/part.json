@@ -6,7 +6,11 @@
 				"label": {
 					"de_DE": "Getrennt",
 					"en_US": "Divided"
-				}
+				},
+				"directions": [
+					"clear",
+					"editorial"
+				]
 			}
 		}
 	}

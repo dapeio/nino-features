@@ -6,7 +6,11 @@
 				"label": {
 					"de_DE": "Akzentkante",
 					"en_US": "Accent edge"
-				}
+				},
+				"directions": [
+					"clear",
+					"classic"
+				]
 			}
 		}
 	}

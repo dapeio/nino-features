@@ -6,7 +6,11 @@
 				"label": {
 					"de_DE": "Kachel",
 					"en_US": "Tile"
-				}
+				},
+				"directions": [
+					"soft",
+					"classic"
+				]
 			}
 		}
 	}

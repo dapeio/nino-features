@@ -7,6 +7,10 @@
 					"de_DE": "Kästen",
 					"en_US": "Boxed"
 				},
+				"directions": [
+					"technical",
+					"classic"
+				],
 				"tokens": {
 					"tabs.line": "0"
 				}

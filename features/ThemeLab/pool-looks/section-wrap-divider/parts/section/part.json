@@ -6,7 +6,11 @@
 				"label": {
 					"de_DE": "Trennlinie",
 					"en_US": "Divider"
-				}
+				},
+				"directions": [
+					"clear",
+					"editorial"
+				]
 			}
 		}
 	}

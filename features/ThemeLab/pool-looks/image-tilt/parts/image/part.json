@@ -6,7 +6,10 @@
 				"label": {
 					"de_DE": "Schräg",
 					"en_US": "Tilted"
-				}
+				},
+				"directions": [
+					"playful"
+				]
 			}
 		}
 	}

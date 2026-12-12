@@ -7,6 +7,10 @@
 					"de_DE": "Pillen",
 					"en_US": "Pills"
 				},
+				"directions": [
+					"soft",
+					"modern"
+				],
 				"tokens": {
 					"tabs.line": "0"
 				}

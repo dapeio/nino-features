@@ -7,6 +7,10 @@
 					"de_DE": "Eckig",
 					"en_US": "Square"
 				},
+				"directions": [
+					"clear",
+					"sharp"
+				],
 				"tokens": {
 					"button.radius": "0"
 				}

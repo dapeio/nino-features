@@ -7,6 +7,10 @@
 					"de_DE": "Gefüllt",
 					"en_US": "Filled"
 				},
+				"directions": [
+					"soft",
+					"modern"
+				],
 				"tokens": {
 					"accordion.gap": "0.5rem",
 					"accordion.line": "0",

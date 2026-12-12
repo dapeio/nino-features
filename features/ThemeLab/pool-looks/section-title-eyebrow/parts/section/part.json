@@ -7,6 +7,10 @@
 					"de_DE": "Dachzeile",
 					"en_US": "Eyebrow"
 				},
+				"directions": [
+					"clear",
+					"modern"
+				],
 				"tokens": {
 					"section-title.colour": "accent",
 					"section-title.size": "50%",

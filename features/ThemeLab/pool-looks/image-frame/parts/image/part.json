@@ -7,6 +7,10 @@
 					"de_DE": "Passepartout",
 					"en_US": "Mat"
 				},
+				"directions": [
+					"fine",
+					"classic"
+				],
 				"tokens": {
 					"image.radius": "0"
 				}

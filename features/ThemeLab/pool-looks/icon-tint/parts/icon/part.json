@@ -6,7 +6,11 @@
 				"label": {
 					"de_DE": "Getönt",
 					"en_US": "Tinted"
-				}
+				},
+				"directions": [
+					"soft",
+					"modern"
+				]
 			}
 		}
 	}
