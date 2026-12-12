@@ -1024,8 +1024,14 @@ const item = function( w, id, label ) {
 	check( 'the folders of a client are asked for by its id and drawn: its projects, its upload folder and its other folders, each with its kind; a project with no folder is no link', bk.last( 'crm-files/tree' ).data.client === '1' && inMain( bk, '#browse-folders li' ).length === 4
 		&& inMain( bk, '#browse-folders li[data-folder="'+ FOLDER+ '"] a' )[0].getAttribute( 'href' ) === '#files-1-'+ FOLDER && inMain( bk, '#browse-folders li[data-kind="project"]' ).length === 2 && all( inMain( bk, '#browse-folders li[data-kind="project"]' )[1], 'a' ).length === 0 );
 	check( '...the names of folders and projects are text', inMain( bk, '#browse-folders .browse-name' ).map( textOf ).includes( 'Winter <img src=x> EP' ) && inMain( bk, '#browse-folders .browse-name' ).map( textOf ).includes( 'Master [[/x]]' ) && all( inMain( bk, '#browse-folders' )[0], 'img' ).length === 0 );
-	click( bk, inMain( bk, '#browse-folders li[data-folder="'+ FOLDER+ '"] button' )[0] );
+	const star = inMain( bk, '#browse-folders li[data-folder="'+ FOLDER+ '"] button' )[0];
+	const starName = function( key ) { return texts[key].replace( '%s', 'Winter <img src=x> EP' ) };
+	check( 'the star of a project is the icon button of the star, drawn as an outline while it is no favorite, with no character in it, the wish to mark it as its name and its title, and not pressed', star.textContent === '' && all( star, 'svg' ).length === 1 && all( star, 'svg' )[0].getAttribute( 'fill' ) === 'none' && star.getAttribute( 'aria-pressed' ) === 'false'
+		&& star.getAttribute( 'aria-label' ) === starName( 'browser.star' ) && star.title === starName( 'browser.star' ) );
+	click( bk, star );
 	await settle();
+	const marked = inMain( bk, '#browse-folders li[data-folder="'+ FOLDER+ '"] button' )[0];
+	check( '...once marked the star is filled, pressed, and named for taking the mark off', marked.textContent === '' && all( marked, 'svg' )[0].getAttribute( 'fill' ) === 'currentColor' && marked.getAttribute( 'aria-pressed' ) === 'true' && marked.getAttribute( 'aria-label' ) === starName( 'browser.unstar' ) && marked.title === starName( 'browser.unstar' ) );
 	check( '...the star of a project posts the mark', JSON.stringify( bk.last( 'crm-projects/favorite' ).data ) === JSON.stringify( { id : '12', on : true } ) );
 	click( bk, inMain( bk, '#browse-folder-new' )[0] );
 	await settle();

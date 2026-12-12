@@ -237,13 +237,23 @@
 			} );
 		};
 
+		// Equal rows stand under each other, so the name of the button also names its group
+		const discard = function( one ) {
+
+			const button = kit.iconButton( 'trash-2', kit.t( 'dates.discard' ), { class : 'btn sm quiet', danger : true, id : 'discard-'+ one.group, on : { click : function() { act( one, 'delete' ) } } } );
+
+			button.setAttribute( 'aria-label', kit.t( 'dates.discard' )+ ' '+ one.group );
+
+			return button;
+		};
+
 		return kit.card( kit.t( 'dates.unassigned-title', total ), kit.el( 'p', { class : 'state-note', text : kit.t( 'dates.unassigned-note' ) } ), kit.el( 'ul', { class : 'list-mini', id : 'dates-unassigned' }, body.unassigned.map( function( one ) {
 			return kit.el( 'li', { dataset : { group : one.group } },
 				kit.el( 'span', {}, kit.el( 'b', { text : kit.t( 'dates.unassigned-group', one.group, one.count ) } ), kit.el( 'span', { class : 'state-note block', text : one.client === null ? kit.t( 'dates.unassigned-noclient' ) : kit.t( 'dates.unassigned-client', one.client.number+ ' '+ one.client.title ) } ),
 					one.client !== null && one.client.active !== true ? kit.el( 'span', { class : 'state-note block', text : kit.t( 'dates.unassigned-off' ) } ) : null ),
 				kit.el( 'span', { class : 'actions' },
 					one.client !== null && one.client.active === true && rights.update === true ? kit.el( 'button', { type : 'button', class : 'btn sm', id : 'assign-'+ one.group, text : kit.t( 'dates.assign' ), on : { click : function() { act( one, 'assign' ) } } } ) : null,
-					rights.delete === true ? kit.el( 'button', { type : 'button', class : 'btn sm', id : 'discard-'+ one.group, text : kit.t( 'dates.discard' ), on : { click : function() { act( one, 'delete' ) } } } ) : null ) );
+					rights.delete === true ? discard( one ) : null ) );
 		} ) ) );
 	};
 

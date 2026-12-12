@@ -583,14 +583,17 @@
 
 			if( name !== '' ) {
 
-				const drop = Nino.adminUi.button( t('/_admin/common/label/remove'), function() {
+				const drop = Nino.adminUi.iconButton( 'trash-2', t('/_admin/common/label/remove'), function() {
 
 					Nino.adminUi.confirm( 'destructive', {
 						title : w('confirm/picture-title'), message : Nino.adminUi.format( w('confirm/picture'), label ), yes : w('confirm/picture-title'), no : t('/_admin/common/label/cancel'),
 						opener : drop,
 						onChoose : function( ok ) { if( ok === true ) call( 'layout/image/delete', { kind : kind }, done( kind, t('/_admin/common/msg/deleted') ) ) },
 					} );
-				}, { small : true, kind : 'danger' } );
+				}, { small : true, danger : true } );
+
+				// The pictures stand beside each other with the same word: the name also says which picture
+				drop.setAttribute( 'aria-label', t('/_admin/common/label/remove')+ ': '+ label );
 
 				set.appendChild( drop );
 			}

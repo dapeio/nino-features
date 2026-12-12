@@ -563,6 +563,18 @@ const hasText = function( node, text ) { return textOf( node ).indexOf( text ) !
 	await settle();
 	check( 'a save sends the event with the typed fields and the price in cents', card.all( 'crm-workshops/save' ).length === 1 && card.last( 'crm-workshops/save' ).data.title === 'Abend neu' && card.last( 'crm-workshops/save' ).data.price_cents === 1250 && card.last( 'crm-workshops/save' ).data.uid === U1 );
 
+	const banner = world( { hash : '#event-'+ U1, answers : answers( {
+		'crm-workshops/get' : function( data ) { return [ 200, { event : full( data.uid, 'Abend', 'open', { images : [ { url : '/media/banner.jpg', width : 840, height : 360 } ] } ) } ] },
+		'crm-workshops/image-remove' : function( data ) { return [ 200, { event : full( data.uid, 'Abend', 'open' ) } ] }
+	} ) } );
+	await settle();
+	const bin = inMain( banner, '#ws-banner-remove' )[0];
+	check( 'the removal of the banner is the icon button of the bin in the danger look: no word in it, the word of the action as its name and its title, the icon hidden from a reader', bin.tagName === 'BUTTON' && bin.textContent === '' && bin.getAttribute( 'aria-label' ) === own.de_DE['workshops.banner.remove'] && bin.title === own.de_DE['workshops.banner.remove']
+		&& bin.className.split( ' ' ).includes( 'iconbtn' ) && bin.className.split( ' ' ).includes( 'danger' ) && all( bin, 'svg' ).length === 1 && all( bin, 'svg' )[0].getAttribute( 'aria-hidden' ) === 'true' );
+	click( banner, bin );
+	await settle();
+	check( '...and it takes the banner away: the removal is posted with the event and the card has no removal left', banner.last( 'crm-workshops/image-remove' ).data.uid === U1 && inMain( banner, '#ws-banner-remove' ).length === 0 );
+
 	const badPrice = world( { hash : '#event-'+ U1, answers : answers() } );
 	await settle();
 	type( inMain( badPrice, '#ws-price' )[0], 'abc' );

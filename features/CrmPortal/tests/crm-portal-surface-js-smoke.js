@@ -699,7 +699,11 @@ const portalData = function( over ) { return { 'crm-portal' : Object.assign( {},
 	const sent = await helper;
 	await settle();
 	check( 'inviteHere asks which accounts, then posts one link for each ticked account with the target as given, and answers how many were sent', sent >= 1 && head.all( 'crm-portal/account-resend' ).length - sentBefore === sent && head.last( 'crm-portal/account-resend' ).data.target === '/portal/projects' && head.last( 'crm-portal/account-resend' ).data.notify === undefined );
-	click( head, inMain( head, '#message-edit' )[0] );
+	const pencil = inMain( head, '#message-edit' )[0];
+	const bin = inMain( head, '#message-remove' )[0];
+	check( 'a message that is written is edited and removed with icon buttons: the pencil, then the bin in the danger look, no word in either, the word of the action as the name and the title, the icon hidden from a reader', pencil.textContent === '' && pencil.title === texts['message.edit'] && pencil.getAttribute( 'aria-label' ) === texts['message.edit'] && all( pencil, 'svg' ).length === 1 && pencil.className.split( ' ' ).includes( 'danger' ) === false
+		&& bin.textContent === '' && bin.title === texts['message.remove'] && bin.getAttribute( 'aria-label' ) === texts['message.remove'] && bin.className.split( ' ' ).includes( 'danger' ) && all( bin, 'svg' ).length === 1 && all( bin, 'svg' )[0].getAttribute( 'aria-hidden' ) === 'true' && pencil.parentNode.children.indexOf( bin ) === pencil.parentNode.children.indexOf( pencil ) + 1 );
+	click( head, pencil );
 	await settle();
 	const area = head.dialogs[head.dialogs.length - 1].querySelectorAll( 'textarea' )[0];
 	check( 'Bearbeiten opens the message in a dialog with what it says and a count', area.value === 'Hello\nthere' );

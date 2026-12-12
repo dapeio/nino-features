@@ -917,7 +917,7 @@
 		const actions = el( 'div', { class : 'actions' }, el( 'label', { class : 'btn', text : t( has === true ? 'banner.replace' : 'banner.choose' ) }, input ) );
 
 		if( has === true )
-			actions.appendChild( el( 'button', { type : 'button', class : 'btn danger', id : 'ws-banner-remove', text : t( 'banner.remove' ), on : { click : function() {
+			actions.appendChild( kit.iconButton( 'trash-2', t( 'banner.remove' ), { class : 'btn', danger : true, id : 'ws-banner-remove', on : { click : function() {
 
 				if( event === null || images.length === 0 ) {
 					state.file = null;

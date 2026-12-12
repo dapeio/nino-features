@@ -1269,7 +1269,7 @@
 				: ( shown === '' ? el( 'p', { class : 'state-note', text : t( 'pdf.picture-large', stored ) } ) : el( 'div', { class : 'pic' }, el( 'img', { src : shown, alt : t( 'pdf.'+ kind ) } ) ) ),
 			el( 'p', { class : 'state-note', text : t( 'pdf.picture-hint-'+ kind ) } ),
 			el( 'div', { class : 'actions' }, el( 'label', { class : 'btn sm', for : 'file-'+ kind }, stored === '' ? t( 'pdf.upload' ) : t( 'pdf.replace' ) ), file,
-				stored === '' ? null : el( 'button', { type : 'button', class : 'btn sm danger', id : 'drop-'+ kind, text : t( 'pdf.delete' ), on : { click : drop } } ) ),
+				stored === '' ? null : kit.iconButton( 'trash-2', t( 'pdf.delete' ), { class : 'btn sm', danger : true, id : 'drop-'+ kind, on : { click : drop } } ) ),
 			said );
 
 		return card;

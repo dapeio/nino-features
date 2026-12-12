@@ -1414,12 +1414,17 @@
 	 */
 	const browseStar = function( inner, project, after ) {
 
-		const button = kit.el( 'button', { type : 'button', class : 'btn sm star', dataset : { project : String( project.id ) } } );
+		const button = kit.iconButton( 'star', kit.t( project.favorite === true ? 'browser.unstar' : 'browser.star', project.title ), { class : 'btn sm star', dataset : { project : String( project.id ) } } );
 
+		// The star is filled for a favorite and an outline for the others; the name says what a press does
 		const set = function() {
-			button.textContent = project.favorite === true ? '★' : '☆';
+
+			const name = kit.t( project.favorite === true ? 'browser.unstar' : 'browser.star', project.title );
+
+			button.firstChild.setAttribute( 'fill', project.favorite === true ? 'currentColor' : 'none' );
 			button.setAttribute( 'aria-pressed', project.favorite === true ? 'true' : 'false' );
-			button.setAttribute( 'aria-label', kit.t( project.favorite === true ? 'browser.unstar' : 'browser.star', project.title ) );
+			button.setAttribute( 'aria-label', name );
+			button.title = name;
 		};
 
 		button.addEventListener( 'click', function() {

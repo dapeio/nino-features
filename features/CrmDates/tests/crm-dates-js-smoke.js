@@ -585,6 +585,9 @@ const texts_of = function( nodes ) { return nodes.map( textOf ) };
 	check( 'dates of nobody are a card of their own: a line for each group with its count and the client that has the group today - none for a group nobody has - a button to give them to that client where there is one that is on, and one to delete them', inMain( adopt, '#dates-unassigned li' ).length === 3
 		&& inMain( adopt, '#assign-k-0001' ).length === 1 && inMain( adopt, '#discard-k-0001' ).length === 1 && inMain( adopt, '#assign-k-0077' ).length === 0 && inMain( adopt, '#discard-k-0077' ).length === 1 && hasText( inMain( adopt, '#dates-unassigned li' )[0], 'K-0001' ) );
 	check( '...a client that is switched off is named as that and is given nothing: no button to assign, the sentence says why - the dates can be deleted', inMain( adopt, '#assign-k-0003' ).length === 0 && inMain( adopt, '#discard-k-0003' ).length === 1 && hasText( inMain( adopt, '#dates-unassigned li' )[2], texts['dates.unassigned-off'] ) );
+	const bin = inMain( adopt, '#discard-k-0001' )[0];
+	check( '...the delete of a group is the icon button of the bin in the danger look, last in its line: no word in it, the word as its title, the word and the group as its name, the icon hidden from a reader', bin.tagName === 'BUTTON' && bin.textContent === '' && bin.title === texts['dates.discard'] && bin.getAttribute( 'aria-label' ) === texts['dates.discard']+ ' k-0001'
+		&& bin.className.split( ' ' ).includes( 'iconbtn' ) && bin.className.split( ' ' ).includes( 'danger' ) && all( bin, 'svg' ).length === 1 && all( bin, 'svg' )[0].getAttribute( 'aria-hidden' ) === 'true' && bin.parentNode.children[bin.parentNode.children.length - 1] === bin );
 	check( '...and nothing is sent before the question is answered', adopt.all( 'crm-dates/adopt' ).length === 0 );
 	click( adopt, inMain( adopt, '#assign-k-0001' )[0] );
 	await settle();

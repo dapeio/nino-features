@@ -774,6 +774,8 @@ function server( over ) {
 
 		const drop = world( { hash : '#pdf-layout', answers : server( { 'crm-pdf/layout-image-delete' : function() { return [ 200, Object.assign( JSON.parse( JSON.stringify( LAYOUT ) ), { images : { logo : '', signature : '' }, layout : Object.assign( {}, LAYOUT.layout, { signature : '' } ) } ) ] } } ) } );
 		await settle();
+		check( 'the delete of a picture is the icon button of the bin in the danger look: no word in it, the word as its name and its title, the icon hidden from a reader', one( drop, '#drop-signature' ).textContent === '' && one( drop, '#drop-signature' ).title === texts.de_DE['pdf.delete'] && one( drop, '#drop-signature' ).getAttribute( 'aria-label' ) === texts.de_DE['pdf.delete']
+			&& one( drop, '#drop-signature' ).className.split( ' ' ).includes( 'danger' ) && all( one( drop, '#drop-signature' ), 'svg' ).length === 1 && all( one( drop, '#drop-signature' ), 'svg' )[0].getAttribute( 'aria-hidden' ) === 'true' );
 		click( one( drop, '#drop-signature' ) );
 		await settle();
 		click( all( dialogOf( drop ), 'button' ).find( function( b ) { return b.className.indexOf( 'danger' ) !== -1 } ) );

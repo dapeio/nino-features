@@ -740,8 +740,10 @@
 				body.appendChild( page.el( 'div', {}, page.el( 'p', { class : 'message-text', id : 'message-text', text : current.text } ), current.at === '' ? null : page.el( 'p', { class : 'state-note', text : page.t( 'message.since', page.dmy( current.at ) ) } ) ) );
 
 			body.appendChild( page.el( 'div', { class : 'actions top' },
-				page.el( 'button', { type : 'button', class : 'btn sm primary', id : 'message-edit', text : page.t( current.text === '' ? 'message.write' : 'message.edit' ), on : { click : function() { write( current.text ) } } } ),
-				current.text === '' ? null : page.el( 'button', { type : 'button', class : 'btn sm', id : 'message-remove', text : page.t( 'message.remove' ), on : { click : remove } } ) ) );
+				// Writing the first message keeps its words; editing and removing a written one are the standard icon buttons
+				current.text === '' ? page.el( 'button', { type : 'button', class : 'btn sm primary', id : 'message-edit', text : page.t( 'message.write' ), on : { click : function() { write( current.text ) } } } )
+					: page.iconButton( 'pencil', page.t( 'message.edit' ), { class : 'btn sm', id : 'message-edit', on : { click : function() { write( current.text ) } } } ),
+				current.text === '' ? null : page.iconButton( 'trash-2', page.t( 'message.remove' ), { class : 'btn sm', danger : true, id : 'message-remove', on : { click : remove } } ) ) );
 		};
 
 		// The answer is what the server keeps: the card of the client holds it until the screen is drawn from the server anew

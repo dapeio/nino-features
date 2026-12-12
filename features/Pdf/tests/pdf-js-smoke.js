@@ -213,10 +213,14 @@ const field = function( root, key ) { return findAll( root, function( node ) { r
 	const mount = w.mounts['pdf-pictures'];
 	const files = findAll( mount, function( node ) { return node.tagName === 'INPUT' && node.type === 'file' } );
 	const own = function( node ) { for( let up = node.parentNode; up; up = up.parentNode ) if( String( up.className ).indexOf('nino-admin-filefield') !== -1 ) return true; return false };
-	const removes = function() { return named( mount, workbench['/_admin/common/label/remove'] ).filter( function( button ) { return own( button ) === false } ) };
+	// The Remove of a picture is an icon button: the word is its title and starts its name, which goes on with the name of the picture
+	const removes = function() { return buttons( mount ).filter( function( button ) { return String( button.getAttribute('aria-label') ).indexOf( workbench['/_admin/common/label/remove']+ ': ' ) === 0 && own( button ) === false } ) };
 
 	check( 'A2. the logo and the signature are each a file field with no form around them and no Save, and only the picture that exists has its Remove', files.length === 2 && removes().length === 1
 		&& findAll( mount, function( node ) { return node.tagName === 'FORM' } ).length === 0 && named( mount, workbench['/_admin/common/label/save'] ).length === 0 );
+
+	check( 'A2. the Remove of a picture is the icon of the bin in the danger look, with no word in it, and its title is the word of the panel', removes()[0].textContent === '' && removes()[0].title === workbench['/_admin/common/label/remove']
+		&& findAll( removes()[0], function( node ) { return node.tagName === 'SVG' } ).length === 1 && String( removes()[0].className ).indexOf('danger') !== -1 );
 
 	removes()[0].click();
 
