@@ -1,0 +1,21 @@
+{
+	"contract": "gallery@^2.0",
+	"looks": {
+		"gallery": {
+			"tight": {
+				"label": {
+					"de_DE": "Eng",
+					"en_US": "Tight"
+				},
+				"directions": [
+					"clear",
+					"technical"
+				],
+				"tokens": {
+					"gallery.gap": "25%",
+					"gallery.radius": "0"
+				}
+			}
+		}
+	}
+}

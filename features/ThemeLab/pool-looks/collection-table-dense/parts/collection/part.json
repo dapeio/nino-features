@@ -1,0 +1,19 @@
+{
+	"contract": "collections@^1.0",
+	"looks": {
+		"collection-table": {
+			"dense": {
+				"label": {
+					"de_DE": "Dicht",
+					"en_US": "Dense"
+				},
+				"directions": [
+					"technical"
+				],
+				"tokens": {
+					"collection-table.pad": "50%"
+				}
+			}
+		}
+	}
+}

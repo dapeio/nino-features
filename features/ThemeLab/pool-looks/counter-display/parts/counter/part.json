@@ -1,0 +1,20 @@
+{
+	"contract": "counter@^1.0",
+	"looks": {
+		"counter": {
+			"display": {
+				"label": {
+					"de_DE": "Plakat",
+					"en_US": "Display"
+				},
+				"directions": [
+					"poster"
+				],
+				"tokens": {
+					"counter.size": "150%",
+					"counter.weight": "800"
+				}
+			}
+		}
+	}
+}

@@ -1,0 +1,19 @@
+{
+	"contract": "hours@^2.0",
+	"looks": {
+		"hours": {
+			"dense": {
+				"label": {
+					"de_DE": "Dicht",
+					"en_US": "Dense"
+				},
+				"directions": [
+					"technical"
+				],
+				"tokens": {
+					"hours.row-gap": "50%"
+				}
+			}
+		}
+	}
+}

@@ -1,0 +1,20 @@
+{
+	"contract": "posts@^2.0",
+	"looks": {
+		"posts-pager": {
+			"square": {
+				"label": {
+					"de_DE": "Eckig",
+					"en_US": "Square"
+				},
+				"directions": [
+					"clear",
+					"sharp"
+				],
+				"tokens": {
+					"posts-pager.radius": "0"
+				}
+			}
+		}
+	}
+}

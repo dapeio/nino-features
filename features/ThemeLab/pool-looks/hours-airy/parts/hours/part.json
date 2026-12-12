@@ -1,0 +1,21 @@
+{
+	"contract": "hours@^2.0",
+	"looks": {
+		"hours": {
+			"airy": {
+				"label": {
+					"de_DE": "Luftig",
+					"en_US": "Airy"
+				},
+				"directions": [
+					"editorial",
+					"fine"
+				],
+				"tokens": {
+					"hours.days": "125%",
+					"hours.row-gap": "300%"
+				}
+			}
+		}
+	}
+}

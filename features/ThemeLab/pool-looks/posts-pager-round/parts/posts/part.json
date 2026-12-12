@@ -1,0 +1,20 @@
+{
+	"contract": "posts@^2.0",
+	"looks": {
+		"posts-pager": {
+			"round": {
+				"label": {
+					"de_DE": "Rund",
+					"en_US": "Round"
+				},
+				"directions": [
+					"soft",
+					"modern"
+				],
+				"tokens": {
+					"posts-pager.radius": "999px"
+				}
+			}
+		}
+	}
+}

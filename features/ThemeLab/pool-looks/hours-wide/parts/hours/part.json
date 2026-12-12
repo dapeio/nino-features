@@ -1,0 +1,19 @@
+{
+	"contract": "hours@^2.0",
+	"looks": {
+		"hours": {
+			"wide": {
+				"label": {
+					"de_DE": "Volle Breite",
+					"en_US": "Full width"
+				},
+				"directions": [
+					"classic"
+				],
+				"tokens": {
+					"hours.width": "200%"
+				}
+			}
+		}
+	}
+}

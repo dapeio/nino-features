@@ -60,7 +60,7 @@ return [
 		'install' => [],
 	],
 	'category'		=> 'design',
-	'version'			=> '1.2.1',
+	'version'			=> '1.2.2',
 	'nino'				=> '^2.0',					// the kernel with the draft of a preview and the demo of a group of components
 	'requires'		=> [ 'basis', 'theme', 'builder', 'design' ],
 	// The own block pool of the project is the folder data/theme-lab/pool/ and its own look pool data/theme-lab/pool-looks/. A backup holds both and a restore puts back exactly the pools the backup had, with no callback: the working theme is Theme's and the draft is the kernel's preview

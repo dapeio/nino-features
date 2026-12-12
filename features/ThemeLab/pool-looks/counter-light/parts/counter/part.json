@@ -1,0 +1,19 @@
+{
+	"contract": "counter@^1.0",
+	"looks": {
+		"counter": {
+			"light": {
+				"label": {
+					"de_DE": "Fein",
+					"en_US": "Fine"
+				},
+				"directions": [
+					"fine"
+				],
+				"tokens": {
+					"counter.weight": "300"
+				}
+			}
+		}
+	}
+}

@@ -1,0 +1,21 @@
+{
+	"contract": "forms@^2.0",
+	"looks": {
+		"form": {
+			"large": {
+				"label": {
+					"de_DE": "Groß",
+					"en_US": "Large"
+				},
+				"directions": [
+					"fine",
+					"poster"
+				],
+				"tokens": {
+					"form.gap": "150%",
+					"form.size": "115%"
+				}
+			}
+		}
+	}
+}

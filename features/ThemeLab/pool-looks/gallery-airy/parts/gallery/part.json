@@ -1,0 +1,19 @@
+{
+	"contract": "gallery@^2.0",
+	"looks": {
+		"gallery": {
+			"airy": {
+				"label": {
+					"de_DE": "Luftig",
+					"en_US": "Airy"
+				},
+				"directions": [
+					"fine"
+				],
+				"tokens": {
+					"gallery.gap": "250%"
+				}
+			}
+		}
+	}
+}

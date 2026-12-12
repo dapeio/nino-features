@@ -1,0 +1,21 @@
+{
+	"contract": "counter@^1.0",
+	"looks": {
+		"counter": {
+			"accent": {
+				"label": {
+					"de_DE": "Akzentfarbe",
+					"en_US": "Accent colour"
+				},
+				"directions": [
+					"playful",
+					"classic",
+					"modern"
+				],
+				"tokens": {
+					"counter.colour": "accent"
+				}
+			}
+		}
+	}
+}

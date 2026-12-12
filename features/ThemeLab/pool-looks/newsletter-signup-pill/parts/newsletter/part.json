@@ -1,0 +1,20 @@
+{
+	"contract": "newsletter@^2.0",
+	"looks": {
+		"newsletter-signup": {
+			"pill": {
+				"label": {
+					"de_DE": "Rund",
+					"en_US": "Round"
+				},
+				"directions": [
+					"soft",
+					"playful"
+				],
+				"tokens": {
+					"newsletter-signup.radius": "999px"
+				}
+			}
+		}
+	}
+}

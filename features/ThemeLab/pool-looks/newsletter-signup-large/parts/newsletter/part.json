@@ -1,0 +1,19 @@
+{
+	"contract": "newsletter@^2.0",
+	"looks": {
+		"newsletter-signup": {
+			"large": {
+				"label": {
+					"de_DE": "Groß",
+					"en_US": "Large"
+				},
+				"directions": [
+					"poster"
+				],
+				"tokens": {
+					"newsletter-signup.size": "115%"
+				}
+			}
+		}
+	}
+}

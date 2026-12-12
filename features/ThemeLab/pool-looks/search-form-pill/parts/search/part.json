@@ -1,0 +1,20 @@
+{
+	"contract": "search@^2.0",
+	"looks": {
+		"search-form": {
+			"pill": {
+				"label": {
+					"de_DE": "Rund",
+					"en_US": "Round"
+				},
+				"directions": [
+					"soft",
+					"playful"
+				],
+				"tokens": {
+					"search-form.radius": "999px"
+				}
+			}
+		}
+	}
+}

@@ -1,0 +1,20 @@
+{
+	"contract": "collections@^1.0",
+	"looks": {
+		"collection-table": {
+			"airy": {
+				"label": {
+					"de_DE": "Luftig",
+					"en_US": "Airy"
+				},
+				"directions": [
+					"editorial",
+					"fine"
+				],
+				"tokens": {
+					"collection-table.pad": "175%"
+				}
+			}
+		}
+	}
+}
