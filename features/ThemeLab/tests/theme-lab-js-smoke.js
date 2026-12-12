@@ -334,12 +334,12 @@ console.log( 'Theme lab - the frame, the draft and the preview\n' );
 	const page = world();
 
 	page.open( ANSWER(), [ 'looks', 'page' ] );
-	check( 'the page in the address opens the list of its styles: one row, the base style with its Edit button, no button that adds a style and no menu Part', ( function() {
+	check( 'the page in the address opens the list of its styles: one row, the base style with its Edit button, the button that adds a style and no menu Part', ( function() {
 		const view = findAll( page.mount, function( n ) { return n.dataset !== undefined && n.dataset.group === 'page' } )[0];
 		const rows = findAll( view, function( n ) { return n.tagName === 'TR' && n.dataset !== undefined && n.dataset.row !== undefined } );
 		const ids = findAll( view, function( n ) { return n.tagName === 'BUTTON' && n.id !== '' } ).map( function( n ) { return n.id } );
 		return JSON.stringify( page.h.router.current().parts ) === JSON.stringify( [ 'looks', 'page' ] ) && openGroup( page ) === 'page' && rows.length === 1 && rows[0].dataset.row === 'regular' && text( rows[0] ).indexOf( T('looks/base') ) !== -1
-			&& ids.indexOf('theme-lab-look-edit-page-page-regular') !== -1 && ids.every( function( id ) { return id.indexOf('theme-lab-look-create-') !== 0 } ) && pageTab( page ) === '';
+			&& ids.indexOf('theme-lab-look-edit-page-page-regular') !== -1 && ids.indexOf('theme-lab-look-create-page-page') !== -1 && ids.every( function( id ) { return id.indexOf('theme-lab-part-menu-') !== 0 } ) && pageTab( page ) === '';
 	} )() );
 
 	const pageEdit = world();
@@ -1937,7 +1937,7 @@ const detailsOf = function( w ) {
 
 	w.open( STYLES( { looks : looks } ), [ 'looks', 'section' ] );
 
-	const create = findAll( w.mount, function( n ) { return n.tagName === 'BUTTON' && n.textContent.trim() === T('looks/add') } );
+	const create = findAll( w.mount, function( n ) { return n.tagName === 'BUTTON' && n.textContent.trim() === T('looks/add') && String( n.id ).indexOf('theme-lab-look-create-section-') === 0 } );
 
 	check( 'a component with eight own styles has Add style off, with the limit in its title and the count beside it; the other component has it on', create[0].disabled === true && create[0].title === w.h.ui.format( T('looks/limit'), 8 ) && create[1].disabled !== true && text( boxOf( w, 'section-wrap' ) ).indexOf( w.h.ui.format( T('looks/count'), 8, 8 ) ) !== -1 );
 	fire( styleItem( styleRow( w, 'section-wrap', 'band' ), T('looks/duplicate') ), 'click' );
@@ -3143,7 +3143,7 @@ const tabsOf = function( w, group ) {
 	const where = function() { return w.h.router.current().parts.join() };
 	const go = function( parts ) { w.h.router.go( 'theme-lab', parts ); w.h.admin['theme-lab'].showCurrent() };
 
-	check( 'the list of the styles of the page has the way back to the styles, the name Page and its key, and no menu Part and no button that adds a style', text( bar() ).indexOf( 'Looks' ) !== -1 && text( bar() ).indexOf( 'Page' ) !== -1 && findAll( w.mount, function( n ) { return String( n.id ).indexOf('theme-lab-part-menu-') === 0 || String( n.id ).indexOf('theme-lab-look-create-') === 0 } ).length === 0 && tabKeys() === '' );
+	check( 'the list of the styles of the page has the way back to the styles, the name Page and its key, the button that adds a style and no menu Part', text( bar() ).indexOf( 'Looks' ) !== -1 && text( bar() ).indexOf( 'Page' ) !== -1 && findAll( w.mount, function( n ) { return String( n.id ).indexOf('theme-lab-part-menu-') === 0 } ).length === 0 && findAll( w.mount, function( n ) { return n.id === 'theme-lab-look-create-page-page' } ).length === 1 && tabKeys() === '' );
 	check( '...and the preview keeps the page it had', model.state.page === 'page:/' );
 
 	fire( findAll( w.mount, function( n ) { return n.id === 'theme-lab-look-edit-page-page-regular' } )[0], 'click' );
@@ -6495,6 +6495,415 @@ const lookSelect = function( w, id ) { return findAll( looksIn( w ), function( n
 	check( 'but it copies nothing: it says that the look is not saved yet', w.requests.length === 0 && told.length === 1 && told[0] === w.h.ui.format( T('looks/pool/draft'), 'ridge' ) );
 	fire( copyOf('band'), 'click' );
 	check( 'a look that is saved is copied, with a draft elsewhere', w.requests.length === 1 && w.requests[0].action === 'theme-lab/lookpool-copy' );
+}
+
+// --- J2. The looks of the page --------------------------------------------------------------------------------------------------
+
+// The page is a group of the list with one component, page: the list of its looks is the list of a component's, its editor has the tokens of the page, the css and the details - with the switch Hidden -, and the
+// preview is asked for the page in the look that is open
+const PAGE_GROUNDS = [ { word : 'base', label : '' }, { word : 'alt', label : '' }, { word : 'tint', label : '' }, { word : 'primary', label : '' }, { word : 'dark', label : '' } ];
+const PAGE_NARROW = function( extra ) { return Object.assign( { look : 'narrow', label : { en_US : 'Narrow', de_DE : 'Schmal' }, text : 'Narrow', ground : '', css : '.page--look-narrow .section { padding: 0; }\n', tokens : { radius : '1rem' }, source : false, colours : false, hidden : false }, extra ?? {} ) };
+const PAGE_DARK = function( extra ) { return Object.assign( { look : 'dark', label : { en_US : 'Dark', de_DE : 'Dunkel' }, text : 'Dark', ground : 'dark', css : '', tokens : [], source : false, colours : false, hidden : true }, extra ?? {} ) };
+const PAGE_PART = function( own, standard ) {
+
+	const looks = {};
+
+	own.forEach( function( one ) {
+
+		looks[one.look] = { label : one.label };
+
+		if( one.ground !== '' )
+			looks[one.look].ground = one.ground;
+
+		if( Object.keys( one.tokens ).length > 0 )
+			looks[one.look].tokens = one.tokens;
+
+		if( one.hidden === true )
+			looks[one.look].hidden = true;
+	} );
+
+	return JSON.stringify( Object.assign( { contract : 'kernel@^2.0' }, own.length > 0 ? { looks : { page : looks } } : {}, standard === undefined ? {} : { standard : { page : standard } } ) );
+};
+const PAGE_LOOKS = function( own, standard ) {
+	return LOOKS().concat( [ { group : 'page', label : '', contract : 'kernel@^2.0', part : PAGE_PART( own, standard ), components : [ { component : 'page', label : '', standard : standard ?? 'regular', grounds : PAGE_GROUNDS, schema : [], own : own } ] } ] );
+};
+const PAGE_ANSWER = function( own, standard, extra ) {
+
+	const tokens = TOKENS();
+
+	tokens.find( function( one ) { return one.group === 'page' } ).part = PAGE_PART( own, standard );
+
+	return STYLES( Object.assign( { tokens : tokens, looks : PAGE_LOOKS( own, standard ), uses : { known : true, looks : {}, bare : {} } }, extra ?? {} ) );
+};
+const pageButton = function( w, what, look ) { return findAll( w.mount, function( n ) { return n.id === 'theme-lab-look-'+ what+ '-page-page-'+ look } )[0] };
+const pageRows = function( w ) { return findAll( boxOf( w, 'page' ), function( n ) { return n.tagName === 'TR' && n.dataset !== undefined && n.dataset.row !== undefined } ) };
+const pageRow = function( w, look ) { return pageRows( w ).find( function( row ) { return row.dataset.row === look } ) };
+const pageTabs = function( w, look ) { return findAll( w.mount, function( n ) { return n.getAttribute && n.getAttribute('role') === 'tab' && String( n.id ).indexOf( 'theme-lab-editor-page-page-'+ look+ '-' ) === 0 && n.id.indexOf('-pane-') === -1 } ) };
+const pageField = function( w, look, key ) { return findAll( w.mount, function( n ) { return n.dataset !== undefined && n.dataset.key === ( look === 'regular' ? 'page/'+ key : 'page/page.'+ look+ '/'+ key ) } )[0] };
+const pageActions = function( row ) { return findAll( row, function( n ) { return n.tagName === 'BUTTON' && n.id !== '' } ).map( function( n ) { return n.id.replace( /^theme-lab-look-/, '' ).replace( /-page-page-.*$/, '' ) } ) };
+const pagePart = function( w ) { const files = w.h.admin['theme-lab'].model.state.files; return files['parts/page/part.json'] === undefined ? null : JSON.parse( files['parts/page/part.json'] ) };
+
+{
+	// The list of the page: the base style, the styles of the theme with their marks, the button that adds one, and no style pool
+	const w = world();
+
+	w.open( PAGE_ANSWER( [ PAGE_NARROW(), PAGE_DARK() ], 'narrow', { uses : { known : true, looks : { page : { narrow : NAMED( 2, [ 'page-a', 'page-b' ] ), ghost : NAMED( 1, [ 'page-c' ] ) } }, bare : {} } } ), [ 'looks', 'page' ] );
+
+	check( 'the page lists its base style, its styles of the theme in the order of the answer and a style the templates name that the theme has not', pageRows( w ).map( function( row ) { return row.dataset.row } ).join() === 'regular,narrow,dark,ghost' );
+	check( 'the standard style of the page is marked Default, a style that templates use says how many, a hidden style says it, and a missing one how many templates use it', styleMarks( pageRow( w, 'narrow' ) ).join() === T('looks/mark/standard') && text( pageRow( w, 'narrow' ) ).indexOf( w.h.ui.format( T('looks/used'), 2 ) ) !== -1
+		&& styleMarks( pageRow( w, 'dark' ) ).join() === T('looks/mark/hidden') && styleMarks( pageRow( w, 'regular' ) ).join() === '' && styleMarks( pageRow( w, 'ghost' ) ).join() === w.h.ui.format( T('looks/mark/missing/one'), 1 ) );
+	check( 'the base style has Edit and Make default, a style of the theme has Edit, the menu and Delete, a missing style has Create', pageActions( pageRow( w, 'regular' ) ).join() === 'edit,standard' && pageButton( w, 'edit', 'narrow' ) !== undefined && pageButton( w, 'more', 'narrow' ) !== undefined && pageButton( w, 'remove', 'narrow' ) !== undefined && pageButton( w, 'make', 'ghost' ) !== undefined );
+	check( 'the menu of a style of the page has Duplicate and, the style being the standard, no Make default - and no entry for the look pool, which the page has none of', styleMenu( pageRow( w, 'narrow' ) ).map( function( n ) { return n.textContent.trim() } ).join() === T('looks/duplicate') && styleMenu( pageRow( w, 'dark' ) ).map( function( n ) { return n.textContent.trim() } ).join() === [ T('looks/standard/set'), T('looks/duplicate') ].join() );
+	check( 'the intro and the count are the page\'s: a style of the page, two of eight', text( w.mount ).indexOf( T('page/looks/intro') ) !== -1 && text( boxOf( w, 'page' ) ).indexOf( w.h.ui.format( T('looks/count'), 2, 8 ) ) !== -1 );
+	check( 'a template that names a style the theme has not is said in the words of the page', text( boxOf( w, 'page' ) ).indexOf( w.h.ui.format( T('page/hits/missing/one'), 1 ) ) !== -1 );
+
+	const table = world();
+
+	table.open( PAGE_ANSWER( [ PAGE_NARROW(), PAGE_DARK() ], 'narrow' ), [ 'looks' ] );
+
+	const rowText = findAll( table.mount, function( n ) { return n.tagName === 'TR' && n.dataset !== undefined && n.dataset.row === 'page' } ).map( function( n ) { return text( n ) } ).join();
+
+	check( 'the row Page of the table of the groups says how many styles the page has and which is the standard', rowText.indexOf( w.h.ui.format( T('components/looks'), 3 ) ) !== -1 && rowText.indexOf( w.h.ui.format( T('components/looks/standard'), 'narrow' ) ) !== -1 );
+
+	// An answer with no entry of the page - an earlier server - draws the list of the base style alone, and the page can still be opened
+	const old = world();
+
+	old.open( STYLES(), [ 'looks', 'page' ] );
+	check( 'an answer that has no entry for the page draws its list: the base style', pageRows( old ).map( function( row ) { return row.dataset.row } ).join() === 'regular' && pageButton( old, 'create', '' ) === undefined && findAll( old.mount, function( n ) { return n.id === 'theme-lab-look-create-page-page' } ).length === 1 );
+}
+
+{
+	// Adding a style of the page: the dialog in the words of the page, the entry in the draft - label, no tokens, not hidden - the editor opens with Tokens, CSS and Details
+	const w = world();
+
+	w.open( PAGE_ANSWER( [ PAGE_NARROW() ] ), [ 'looks', 'page' ] );
+
+	const model = w.h.admin['theme-lab'].model;
+
+	fire( findAll( w.mount, function( n ) { return n.id === 'theme-lab-look-create-page-page' } )[0], 'click' );
+
+	const dialog = w.dialog();
+	const fields = fieldsOf( dialog );
+
+	check( 'the dialog that adds a style of the page says the page, the word with its rule, and offers a copy of the styles the theme has', text( dialog ).indexOf( T('page/create/message') ) !== -1 && text( dialog ).indexOf( T('page/word/help') ) !== -1 && fields.inputs.length === 3 && findAll( dialog, function( n ) { return n.tagName === 'SELECT' } ).length === 1 );
+	const send = function( word, en, de ) {
+
+		const fresh = fieldsOf( w.dialog() );
+
+		typeInto( fresh.inputs[0], word );
+		typeInto( fresh.inputs[1], en );
+		typeInto( fresh.inputs[2], de );
+		w.press( T('looks/create/submit') );
+	};
+
+	send( 'regular', 'Base', 'Basis' );
+	check( 'the word regular is refused in the field', text( w.dialog() ).indexOf( T('looks/error/regular') ) !== -1 );
+	send( 'narrow', 'Narrow', 'Schmal' );
+	check( 'a word the page has is refused in the words of the page', text( w.dialog() ).indexOf( w.h.ui.format( T('page/error/exists'), 'narrow' ) ) !== -1 );
+	send( 'wide', 'Wide', 'Weit' );
+
+	const made = pagePart( w );
+
+	check( 'the style is in the draft: the part.json of the page has it with its label alone - no tokens, no ground, hidden not written - next to the one the theme has, and there is no css file', made !== null && Object.keys( made.looks.page.wide ).join() === 'label' && made.looks.page.wide.label.de_DE === 'Weit' && made.looks.page.wide.label.en_US === 'Wide'
+		&& made.looks.page.narrow !== undefined && model.state.files['parts/page/looks/page.wide.css'] === undefined && made.standard === undefined );
+	check( 'its editor opens at the address of the page, its component and the word, with the tabs Tokens, CSS and Details', w.h.router.current().parts.join() === 'looks,page,page,wide' && pageTabs( w, 'wide' ).map( function( n ) { return n.textContent.trim() } ).join() === 'Tokens,CSS,Details' );
+
+	// The ninth style
+	const full = world();
+	const eight = [];
+
+	for( let n = 0; n < 8; n++ )
+		eight.push( PAGE_NARROW( { look : 'look-'+ n } ) );
+
+	full.open( PAGE_ANSWER( eight ), [ 'looks', 'page' ] );
+
+	const create = findAll( full.mount, function( n ) { return n.id === 'theme-lab-look-create-page-page' } )[0];
+
+	check( 'eight styles of the page are the most: Add is off and says it in the words of the page', create.disabled === true && create.title === full.h.ui.format( T('page/limit'), 8 ) );
+
+	// Duplicate: a copy with the tokens, the ground and the css of the style, its class under the new word, and not hidden
+	const dup = world();
+
+	dup.open( PAGE_ANSWER( [ PAGE_NARROW( { hidden : true } ) ] ), [ 'looks', 'page' ] );
+	fire( styleItem( pageRow( dup, 'narrow' ), T('looks/duplicate') ), 'click' );
+
+	const copyFields = fieldsOf( dup.dialog() );
+
+	check( 'Duplicate offers the next free word and what the style is called', copyFields.inputs[0].value === 'narrow-2' );
+	dup.press( T('looks/create/submit') );
+
+	const copied = pagePart( dup );
+
+	check( 'the copy has the tokens of the style, its label, and the css file with the class of the new word; it is not hidden', copied.looks.page['narrow-2'].tokens.radius === '1rem' && copied.looks.page['narrow-2'].hidden === undefined && copied.looks.page.narrow.hidden === true
+		&& dup.h.admin['theme-lab'].model.state.files['parts/page/looks/page.narrow-2.css'].indexOf( '.page--look-narrow-2 .section' ) !== -1 );
+}
+
+{
+	// The editor of a style of the page: the tokens of the page in the entry of the style, an empty field names the base style, the base style's own fields write the tokens of the part
+	const w = world();
+
+	w.open( PAGE_ANSWER( [ PAGE_NARROW( { tokens : [] } ) ] ), [ 'looks', 'page', 'page', 'narrow' ] );
+
+	check( 'the editor of the style has the fields of the tokens of the page, under the headings of the page', pageField( w, 'narrow', 'radius' ) !== undefined && text( w.mount ).indexOf( T('page/section/shape') ) !== -1 );
+	check( 'an empty field names the value of the base style', pageField( w, 'narrow', 'radius' ).placeholder === w.h.ui.format( T('token/default/ground'), '.375rem' ) );
+	typeInto( pageField( w, 'narrow', 'radius' ), '2rem' );
+
+	let part = pagePart( w );
+
+	check( 'a value typed into it is the token of the style in the part.json of the page, and the tokens of the part are not changed', part !== null && part.looks.page.narrow.tokens.radius === '2rem' && part.tokens === undefined );
+
+	w.h.router.go( 'theme-lab', [ 'looks', 'page', 'page', 'regular' ] );
+	w.h.admin['theme-lab'].showCurrent();
+	typeInto( pageField( w, 'regular', 'radius' ), '.5rem' );
+	part = pagePart( w );
+	check( 'the base style\'s field writes the tokens of the part and leaves the style as it was', part.tokens.radius === '.5rem' && part.looks.page.narrow.tokens.radius === '2rem' );
+	check( 'the empty field of the style names what the base style has after the change', pageField( w, 'narrow', 'weight-title' ).placeholder === w.h.ui.format( T('token/default/ground'), '700' ) && pageField( w, 'narrow', 'radius' ).value === '2rem' );
+}
+
+{
+	// The tab Details: the label, the ground in the words of the lab, the switch Hidden
+	const w = world();
+
+	w.open( PAGE_ANSWER( [ PAGE_NARROW() ] ), [ 'looks', 'page', 'page', 'narrow', 'details' ] );
+
+	const model = w.h.admin['theme-lab'].model;
+	const pane = findAll( w.mount, function( n ) { return n.dataset !== undefined && n.dataset.part === 'details' && n.parentNode !== undefined && n.parentNode.dataset !== undefined && n.parentNode.dataset.look === 'narrow' } )[0];
+	const select = findAll( pane, function( n ) { return n.tagName === 'SELECT' } )[0];
+	const hidden = findAll( pane, function( n ) { return n.tagName === 'INPUT' && n.type === 'checkbox' } )[0];
+
+	check( 'the details have the label, the ground with the words of the lab for the grounds of the kernel but none, and the switch Hidden, off', select !== undefined && hidden !== undefined && hidden.checked === false
+		&& Array.from( select.options ?? select.children ).map( function( o ) { return o.textContent.trim() } ).join() === [ T('looks/ground/none'), 'Default (base)', 'Offset (alt)', 'Tinted (tint)', 'Brand color (primary)', 'Dark (dark)' ].join()
+		&& text( pane ).indexOf( T('page/ground/help') ) !== -1 && text( pane ).indexOf( T('looks/hidden/help') ) !== -1 );
+	hidden.checked = true;
+	fire( hidden, 'change' );
+	check( 'the switch writes hidden: true into the entry of the style in the draft, and the list says it', pagePart( w ).looks.page.narrow.hidden === true && model.isDirty() === true );
+	hidden.checked = false;
+	fire( hidden, 'change' );
+	check( 'the switch back leaves the draft: the entry is the theme\'s', model.state.files['parts/page/part.json'] === undefined && model.isDirty() === false );
+	select.value = 'dark';
+	fire( select, 'change' );
+	check( 'a ground chosen is in the entry', pagePart( w ).looks.page.narrow.ground === 'dark' );
+}
+
+{
+	// The css of a style of the page is asked of the rule with its word; what it finds stays out of the draft, what it takes goes to the file of the style
+	const w = world();
+
+	w.open( PAGE_ANSWER( [ PAGE_NARROW() ] ), [ 'looks', 'page', 'page', 'narrow', 'css' ] );
+
+	const model = w.h.admin['theme-lab'].model;
+	const area = findAll( w.mount, function( n ) { return n.tagName === 'TEXTAREA' && n.dataset !== undefined && n.dataset.key === 'look-css-page-page-narrow' } )[0];
+
+	check( 'the field of the css of the style has the css of the file and can be typed in', area !== undefined && area.value === '.page--look-narrow .section { padding: 0; }\n' && area.readOnly !== true );
+	typeInto( area, '.section { padding: 1rem; }' );
+	w.rest();
+
+	const asked = w.requests.find( function( r ) { return r.action === 'theme-lab/css' } );
+
+	check( 'the rule is asked with the group, the word of the style and the css', asked !== undefined && JSON.stringify( asked.payload ) === JSON.stringify( { group : 'page', look : 'narrow', css : '.section { padding: 1rem; }' } ) );
+	w.reply( 'theme-lab/css', 200, { findings : [ { code : 'page-look', params : [ 'narrow', '.section' ], line : 1, text : 'has a selector that does not start with the class .page--look-narrow of its look: .section' } ] } );
+	check( 'a finding is said at the field in the words of the lab, with its line, and the css is not in the draft; Save waits', text( w.mount ).indexOf( w.h.ui.format( T('css/why/page-look'), 'narrow', '.section' ) ) !== -1 && model.state.files['parts/page/looks/page.narrow.css'] === undefined && Object.keys( model.state.blocks ).some( function( key ) { return model.state.blocks[key] !== '' } ) );
+	typeInto( area, '.page--look-narrow .section { padding: 1rem; }' );
+	w.rest();
+	w.reply( 'theme-lab/css', 200, { findings : [] } );
+	check( 'a css that keeps the rule goes into the draft as the file of the style', model.state.files['parts/page/looks/page.narrow.css'] === '.page--look-narrow .section { padding: 1rem; }' );
+
+	// The css of the base style of a group is asked as it was: no word of a style
+	const base = world();
+
+	base.open( PAGE_ANSWER( [ PAGE_NARROW() ], undefined, { partList : PART_LIST() } ), [ 'looks', 'section', 'section-wrap', 'band', 'css' ] );
+
+	const bandArea = findAll( base.mount, function( n ) { return n.tagName === 'TEXTAREA' && n.dataset !== undefined && n.dataset.key === 'look-css-section-section-wrap-band' } )[0];
+
+	base.rest();
+	base.requests.length = 0;
+	typeInto( bandArea, '.section-wrap--look-band { gap: 1rem; }' );
+	base.rest();
+	check( 'the css of a style of a component is asked with its group and no word of a look', JSON.stringify( base.requests.find( function( r ) { return r.action === 'theme-lab/css' } ).payload ) === JSON.stringify( { group : 'section', css : '.section-wrap--look-band { gap: 1rem; }' } ) );
+}
+
+{
+	// The standard style of the page: Make default writes standard.page, on the base style it takes the choice away
+	const w = world();
+
+	w.open( PAGE_ANSWER( [ PAGE_NARROW() ] ), [ 'looks', 'page' ] );
+	fire( styleItem( pageRow( w, 'narrow' ), T('looks/standard/set') ), 'click' );
+	check( 'Make default on a style writes standard.page in the part.json of the page', JSON.stringify( pagePart( w ).standard ) === JSON.stringify( { page : 'narrow' } ) && styleMarks( pageRow( w, 'narrow' ) ).join() === T('looks/mark/standard') );
+	fire( pageButton( w, 'standard', 'regular' ), 'click' );
+	check( '...and on the base style takes it away: the draft is the working theme\'s', w.h.admin['theme-lab'].model.state.files['parts/page/part.json'] === undefined && w.h.admin['theme-lab'].model.isDirty() === false );
+}
+
+{
+	// The preview is asked for the page in the style whose editor is open
+	const w = world();
+
+	w.open( PAGE_ANSWER( [ PAGE_NARROW() ] ), [ 'looks', 'page' ] );
+
+	const model = w.h.admin['theme-lab'].model;
+	const address = function() { return model.addressOf('nino-preview=tok') };
+	const frame = function() { return String( model.state.view.split.frame.attributes.src ?? model.state.view.split.frame.src ) };
+
+	w.rest();
+	w.answer( 200, { token : 'tok1', query : 'nino-preview=tok1', ttl : 900 } );
+
+	check( 'with the list of the styles open the preview is asked for no style: each page is drawn in its own choice', address() === '/site/?nino-preview=tok' && model.state.look === '' );
+	w.requests.length = 0;
+	w.h.router.go( 'theme-lab', [ 'looks', 'page', 'page', 'narrow' ] );
+	w.h.admin['theme-lab'].showCurrent();
+	check( 'the editor of a style asks for the page in that style: the query has nino-preview-look with its word', address() === '/site/?nino-preview=tok&nino-preview-look=narrow' && model.state.look === 'narrow' );
+	w.rest();
+	check( '...and the frame is loaded once more with it: the address of the frame has the query', frame().indexOf('nino-preview-look=narrow') !== -1 );
+	w.h.router.go( 'theme-lab', [ 'looks', 'page', 'page', 'regular' ] );
+	w.h.admin['theme-lab'].showCurrent();
+	check( 'the editor of the base style asks for regular: the page is drawn without a style of the page, whatever it chooses or the standard is', address() === '/site/?nino-preview=tok&nino-preview-look=regular' && model.state.look === 'regular' );
+	w.h.router.go( 'theme-lab', [ 'looks', 'page' ] );
+	w.h.admin['theme-lab'].showCurrent();
+	check( 'back to the list of the styles the preview asks for none', address() === '/site/?nino-preview=tok' && model.state.look === '' );
+	w.h.router.go( 'theme-lab', [ 'looks', 'page', 'page', 'narrow' ] );
+	w.h.admin['theme-lab'].showCurrent();
+	w.h.router.go( 'theme-lab', [ 'looks' ] );
+	w.h.admin['theme-lab'].showCurrent();
+	check( 'the table of the groups asks for none either', address() === '/site/?nino-preview=tok' );
+	w.h.router.go( 'theme-lab', [ 'looks', 'page', 'page', 'narrow' ] );
+	w.h.admin['theme-lab'].showCurrent();
+	w.h.router.go( 'theme-lab', [ 'details' ] );
+	w.h.admin['theme-lab'].showCurrent();
+	check( 'another area asks for none as well', address() === '/site/?nino-preview=tok' && model.state.look === '' );
+
+	// The editor of a style of a component shows its demo as before: no word for the page
+	w.h.router.go( 'theme-lab', [ 'looks', 'section', 'section-wrap', 'band' ] );
+	w.h.admin['theme-lab'].showCurrent();
+	check( 'the editor of a style of a component asks for no style of the page', model.addressOf('nino-preview=tok').indexOf('nino-preview-look') === -1 );
+
+	// The lab left in the editor of a style and read anew on the way back: the table is shown, and the preview is asked for no style of the page
+	const away = world();
+
+	away.open( PAGE_ANSWER( [ PAGE_NARROW() ] ), [ 'looks', 'page', 'page', 'narrow' ] );
+	away.rest();
+	away.answer( 200, { token : 'tok1', query : 'nino-preview=tok1', ttl : 900 } );
+	away.h.show( 'theme' );
+	away.h.router.go( 'theme', [] );
+	away.hide();
+	away.h.show( 'theme-lab' );
+	away.h.router.go( 'theme-lab', [] );
+	away.h.admin['theme-lab'].showCurrent();
+	away.reply( 'theme-lab/list', 200, PAGE_ANSWER( [ PAGE_NARROW() ] ) );
+	check( 'a lab that was left in the editor of a style of the page and is read anew on the way back shows the table, and the preview is asked for no style of the page', away.h.router.current().parts.join() === 'looks' && away.h.admin['theme-lab'].model.state.look === '' && away.h.admin['theme-lab'].model.addressOf('nino-preview=tok') === '/site/?nino-preview=tok' );
+
+	// A demo of a group has no page to ask it for
+	w.h.router.go( 'theme-lab', [ 'looks', 'page', 'page', 'narrow' ] );
+	w.h.admin['theme-lab'].showCurrent();
+	model.state.page = 'demo:hero';
+	check( 'the demo of a group is asked for with no style of the page', model.addressOf('nino-preview=tok') === '/site/?nino-demo=hero&nino-preview=tok' );
+}
+
+{
+	// Taking a style of the page away: a style no template names and that is not the standard is a plain question; the standard says the page goes back to the base style; one that is named is the hard change with the count
+	const w = world();
+
+	w.open( PAGE_ANSWER( [ PAGE_NARROW(), PAGE_DARK( { hidden : false } ) ], 'narrow', { uses : { known : true, looks : { page : { dark : NAMED( 2, [ 'page-a', 'page-b' ] ) } }, bare : {} } } ), [ 'looks', 'page' ] );
+
+	fire( pageButton( w, 'remove', 'narrow' ), 'click' );
+	check( 'Delete on the standard style that no template names and that no page carries (the finder counts none without a style) asks in the words of the page: the style, that it is the standard style, and that the pages go back to the base style; no tick', w.dialog() !== null && text( w.dialog() ).indexOf( w.h.ui.format( T('page/remove/message/standard'), 'narrow' ) ) !== -1 && fieldsOf( w.dialog() ).ticks.length === 0 );
+	w.press( T('looks/remove/yes') );
+
+	const sent = w.requests.find( function( r ) { return r.action === 'theme-lab/remove' } );
+
+	check( 'it is sent with the group page, the component page and the word, soft', sent !== undefined && JSON.stringify( sent.payload ) === JSON.stringify( { stamp : 'stamp-1', group : 'page', component : 'page', look : 'narrow', hard : false, maintenance : false } ) );
+	w.reply( 'theme-lab/remove', 200, { stamp : 'stamp-2', hard : false, state : '', maintenance : null, removed : { component : 'page', look : 'narrow' }, parts : { page : PAGE_PART( [ PAGE_DARK( { hidden : false } ) ] ) }, looks : PAGE_LOOKS( [ PAGE_DARK( { hidden : false } ) ] ), uses : { known : true, looks : { page : { dark : NAMED( 2, [ 'page-a', 'page-b' ] ) } }, bare : {} }, mode : { on : false, may : true } } );
+	check( 'the answer takes the style off the list, and the standard is the base style', pageRow( w, 'narrow' ) === undefined && styleMarks( pageRow( w, 'regular' ) ).join() === T('looks/mark/standard') );
+
+	fire( pageButton( w, 'remove', 'dark' ), 'click' );
+	check( 'Delete on a style that two templates name is the hard change: the style by its word, the count and the names, the tick, and the state saved first', w.dialog() !== null && text( w.dialog() ).indexOf( w.h.ui.format( T('looks/remove/used'), 'dark', 2, 'page-a, page-b' ) ) !== -1 && fieldsOf( w.dialog() ).ticks.length === 1 );
+	w.press( T('looks/remove/title') );
+
+	const hard = w.requests.filter( function( r ) { return r.action === 'theme-lab/remove' } ).pop();
+
+	check( '...and goes out with the hard flag and the tick', hard.payload.hard === true && hard.payload.maintenance === true && hard.payload.look === 'dark' && hard.payload.group === 'page' );
+
+	// The standard style that no template names and that pages carry - the pages that choose none - is a hard change with their count, as the standard style of a component is
+	const carried = world();
+
+	carried.open( PAGE_ANSWER( [ PAGE_NARROW(), PAGE_DARK( { hidden : false } ) ], 'narrow', { uses : { known : true, looks : { page : { dark : NAMED( 1, [ 'page-a' ] ) } }, bare : { page : NAMED( 3, [ 'page-home', 'page-contact', 'page-404' ] ) } } } ), [ 'looks', 'page' ] );
+	fire( pageButton( carried, 'remove', 'narrow' ), 'click' );
+	check( 'Delete on the standard style that three pages carry is the hard change: the count of the pages in the words of the page, the tick, and not the question of a routine removal', carried.dialog() !== null && text( carried.dialog() ).indexOf( carried.h.ui.format( T('page/remove/drawn'), 3, 'narrow' ) ) !== -1 && fieldsOf( carried.dialog() ).ticks.length === 1 && text( carried.dialog() ).indexOf( T('page/remove/message/standard').slice( 0, 30 ) ) === -1 );
+	carried.press( T('looks/remove/title') );
+
+	const carriedSent = carried.requests.find( function( r ) { return r.action === 'theme-lab/remove' } );
+
+	check( '...and goes out with the hard flag and the tick', carriedSent !== undefined && carriedSent.payload.hard === true && carriedSent.payload.maintenance === true && carriedSent.payload.look === 'narrow' && carriedSent.payload.group === 'page' );
+
+	// A style that is not the standard is not carried by the pages that choose none
+	fire( pageButton( carried, 'remove', 'dark' ), 'click' );
+	check( 'Delete on a style that is not the standard says the one template that names it and never the count of the pages that carry the standard', carried.dialog() !== null && text( carried.dialog() ).indexOf( carried.h.ui.format( T('looks/remove/used/one'), 'dark', 1, 'page-a' ) ) !== -1 && text( carried.dialog() ).indexOf( carried.h.ui.format( T('page/remove/drawn'), 3, 'dark' ) ) === -1 );
+
+	const unknown = world();
+
+	unknown.open( PAGE_ANSWER( [ PAGE_NARROW() ], undefined, { uses : { known : false, looks : {}, bare : {} } } ), [ 'looks', 'page' ] );
+	check( 'where nobody answers what the pages name nothing is said of it, and a removal is hard', text( unknown.mount ).indexOf( T('page/hits/unknown') ) !== -1 );
+	fire( pageButton( unknown, 'remove', 'narrow' ), 'click' );
+	check( '...and says it does not know the pages', unknown.dialog() !== null && text( unknown.dialog() ).indexOf( unknown.h.ui.format( T('looks/remove/unknown'), 'narrow' ) ) !== -1 );
+
+	// A draft that stands makes it wait
+	const dirty = world();
+
+	dirty.open( PAGE_ANSWER( [ PAGE_NARROW() ] ), [ 'looks', 'page' ] );
+	dirty.h.admin['theme-lab'].model.change( 'theme.css', '.x { color: red }\n' );
+	check( 'a draft that stands turns Delete of a style of the page off, with the reason at the button', pageButton( dirty, 'remove', 'narrow' ).disabled === true && pageButton( dirty, 'remove', 'narrow' ).title === T('looks/remove/wait') );
+}
+
+{
+	// Saving: the files are the part.json of the page and the css file of the style - no file for a style that is a label
+	const w = world();
+
+	w.open( PAGE_ANSWER( [] ), [ 'looks', 'page' ] );
+
+	const model = w.h.admin['theme-lab'].model;
+
+	fire( findAll( w.mount, function( n ) { return n.id === 'theme-lab-look-create-page-page' } )[0], 'click' );
+
+	const fields = fieldsOf( w.dialog() );
+
+	typeInto( fields.inputs[0], 'narrow' );
+	typeInto( fields.inputs[1], 'Narrow' );
+	typeInto( fields.inputs[2], 'Schmal' );
+	w.press( T('looks/create/submit') );
+	typeInto( pageField( w, 'narrow', 'radius' ), '1rem' );
+	w.rest();
+	w.answer( 200, { token : 'tok1', query : 'nino-preview=tok1', ttl : 900 } );
+	model.save( function() {} );
+
+	const saved = w.reply( 'theme-lab/save', 200, { stamp : 'stamp-2', parts : { page : '{}' }, looks : PAGE_LOOKS( [ PAGE_NARROW( { css : '' } ) ] ), uses : { known : true, looks : {}, bare : {} } } );
+
+	check( 'the save sends the part.json of the page with the style, its label and its token, and nothing else', Object.keys( saved.payload.files ).join() === 'parts/page/part.json' && JSON.parse( saved.payload.files['parts/page/part.json'] ).looks.page.narrow.tokens.radius === '1rem' );
+	check( 'the answer is the working theme: nothing is in the draft, and the style is a row of the list', model.isDirty() === false && pageRow( w, 'narrow' ) !== undefined );
+}
+
+{
+	// "Import from a theme" offers the styles of the page and no part of it
+	const w = world();
+
+	w.open( PAGE_ANSWER( [] ), [ 'looks', 'page' ] );
+	w.requests.length = 0;
+	findAll( w.mount, function( n ) { return n.id === 'theme-lab-bar-take' } )[0].click();
+	w.answer( 200, { sources : SOURCES() } );
+	choose( selectOf( w, 'source' ), 'own:stock' );
+	w.answer( 200, { source : { kind : 'own', key : 'stock', version : '1.1.0', name : 'Stock', license : '' }, mode : { on : false, may : true, design : false }, parts : [
+		{ group : 'page', label : '', known : true, has : false, mine : [], named : 0, contract : 'kernel@^2.0', tokens : 0, css : false, standard : { page : 'wide' }, looks : [ { component : 'page', look : 'wide', label : 'Wide', taken : false, refused : '' }, { component : 'page', look : 'old', label : 'Old', taken : true, refused : '' } ] },
+		{ group : 'section', label : 'Section', known : true, has : true, mine : [], named : 0, contract : 'basis@^1.0', tokens : 0, css : false, standard : {}, looks : [] },
+	] } );
+
+	const selects = [ selectOf( w, 'source' ), selectOf( w, 'what' ) ];
+
+	const options = Array.from( selects[1].options ?? selects[1].children ).map( function( o ) { return o.value } );
+
+	check( 'the choice of what is imported has the styles of the page, by component and word, and no part of the page', options.indexOf('look:page.wide') !== -1 && options.indexOf('look:page.old') !== -1 && options.indexOf('part:page') === -1 && options.indexOf('part:section') !== -1 );
+	choose( selects[1], 'look:page.wide' );
+	w.press( T('take/submit') );
+
+	const sent = w.requests.find( function( r ) { return r.action === 'theme-lab/take' } );
+
+	check( 'it is sent by its words - the group page, the component page and the word - and soft: no hard flag', sent !== undefined && sent.payload.group === 'page' && sent.payload.component === 'page' && sent.payload.look === 'wide' && sent.payload.hard === false && sent.payload.kind === 'own' && sent.payload.key === 'stock' );
 }
 
 // --- I2. the picture made of the preview -----------------------------------------------------------------------------------------

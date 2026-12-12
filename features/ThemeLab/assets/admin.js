@@ -32,6 +32,10 @@
  *										The css is held to the rule of the kernel (the action css) once the hand has rested. A style is added in a dialog (the word and the label) and is opened in its editor afterwards. Taking one away is the action
  *										remove, on the stamp: a style no page names is soft, one that is named - or that nobody could be asked about - is the hard change of the panel Theme, in its dialog (Nino.admin.theme.hard), with the pages named
  *										and the tick of the maintenance mode, and the server saves a state first. A draft that stands makes the removal wait. The standard style of a component is a choice in the list.
+ *										The page is a group of the list like the others: its one component, page, has the base style - its editor has the tabs Tokens and CSS, the CSS being the theme.css - and the styles of the page, which are added, duplicated,
+ *										made the standard style and taken away as those of a component are. A style of the page has the tabs Tokens (the tokens of the page), CSS (every selector starts with the class of the style, checked with the word of the style)
+ *										and Details, with the label, the ground and the switch Hidden - the Builder leaves a hidden style out where a page chooses its style. The preview shows the page in the style that is open - the query nino-preview-look, which names
+ *										the base style as regular - and each page in its own choice where no editor of the page is open. A style of the page has no place in the style pool.
  *										The area Blocks (admin-blocks.js) is a table of the blocks over the whole width. The variants of a block are a level under it as well: under() with no strip of tabs has the context bar alone. An area may have show() and hide(), which enter() calls for the area that is shown and for the others; Blocks uses them to bring its view back after the lab is read anew.
  *
  *										"Take from a theme" stands over the list and in the tab Part: a dialog asks for the theme to take from - the delivered one, the installed ones, the own ones, not the working theme -
@@ -86,6 +90,8 @@
 		stamp		: '',
 		files		: Object.create( null ),
 		page		: '',
+		// The look of the page that the preview is asked to draw: the style whose editor is open in the group Page - regular for the base style - and none where no such editor is open, where each page draws its own choice
+		look		: '',
 		width		: 'desktop',
 		area		: AREAS[0].key,
 		panel		: null,
@@ -454,7 +460,8 @@
 		S.panel.call( 'preview', { token : token, stamp : S.stamp, files : previewFiles() }, done );
 	};
 
-	// The address of the page of the preview with the query that asks for the draft: a page of this site and no other, or the demo of a group by its name
+	// The address of the page of the preview with the query that asks for the draft: a page of this site and no other, or the demo of a group by its name. Where the editor of a style of the page is open the query says the
+	// style as well (nino-preview-look, which the kernel reads in a request with a draft only): the page is drawn in it, and the base style is asked for as regular - a page that chooses a style of its own would be measured in that
 	const addressOf = function( query ) {
 
 		const dir = typeof Nino.dir === 'string' ? Nino.dir : '';
@@ -464,7 +471,19 @@
 		if( kind === 'demo:' && GROUP.test( value ) === true )
 			return dir+ '/?nino-demo='+ value+ '&'+ query;
 
-		return dir+ ( kind === 'page:' && /^\/(?![\/\\])/.test( value ) === true ? value : '/' )+ '?'+ query;
+		return dir+ ( kind === 'page:' && /^\/(?![\/\\])/.test( value ) === true ? value : '/' )+ '?'+ query+ ( S.look !== '' ? '&nino-preview-look='+ S.look : '' );
+	};
+
+	// The style of the page the preview is asked to draw: another one is a reload of the page, the draft is as it was
+	const lookShown = function( look ) {
+
+		if( S.look === look )
+			return;
+
+		S.look = look;
+
+		if( S.view !== null && S.loop !== null )
+			S.loop.reload();
 	};
 
 	// What the preview may show: the pages of the project - the pages of the client portal last and marked - then the demo of each group that has one
@@ -1553,6 +1572,22 @@
 		return { bar : bar.el, none : filter.none, list : list };
 	};
 
+	// The tokens of the page by heading, as the boxes of tokenArea() take them: the base style of the page and each style of it have the same fields
+	const pageBoxes = function() {
+
+		const group = T.groups.find( function( entry ) { return entry.group === 'page' } );
+		const specs = group === undefined ? [] : group.components.reduce( function( all, component ) { return all.concat( component.tokens ) }, [] );
+
+		return PAGE_SECTIONS.map( function( section ) {
+
+			const own = specs.filter( function( spec ) {
+				return section.keys === null ? PAGE_SECTIONS.every( function( one ) { return one.keys === null || one.keys.test( spec.key ) === false } ) : section.keys.test( spec.key );
+			} );
+
+			return { title : word( 'page/section/'+ section.key ), section : section.key, component : '', specs : own };
+		} ).filter( function( box ) { return box.specs.length > 0 } );
+	};
+
 	/**
 	 *	The tokens of the page under their headings, over them the search and the switch "Only set"
 	 *
@@ -1563,19 +1598,7 @@
 	 */
 	const renderPage = function( body, lab ) {
 
-		const group = T.groups.find( function( entry ) { return entry.group === 'page' } );
-		const specs = group === undefined ? [] : group.components.reduce( function( all, component ) { return all.concat( component.tokens ) }, [] );
-
-		const boxes = PAGE_SECTIONS.map( function( section ) {
-
-			const own = specs.filter( function( spec ) {
-				return section.keys === null ? PAGE_SECTIONS.every( function( one ) { return one.keys === null || one.keys.test( spec.key ) === false } ) : section.keys.test( spec.key );
-			} );
-
-			return { title : word( 'page/section/'+ section.key ), section : section.key, component : '', specs : own };
-		} ).filter( function( box ) { return box.specs.length > 0 } );
-
-		const area = tokenArea( 'page', boxes, { search : 'theme-lab-page-search', only : 'theme-lab-page-only' } );
+		const area = tokenArea( 'page', pageBoxes(), { search : 'theme-lab-page-search', only : 'theme-lab-page-only' } );
 
 		body.appendChild( area.bar );
 		body.appendChild( area.none );
@@ -1619,6 +1642,10 @@
 
 			component.own.forEach( function( own ) {
 				state.looks[component.component][own.look] = { label : own.label, ground : own.ground, tokens : lookTokens( own.tokens ), css : own.css, source : own.source === true };
+
+				// Only a style of the page can be hidden
+				if( entry.group === 'page' )
+					state.looks[component.component][own.look].hidden = own.hidden === true;
 			} );
 
 			if( component.standard !== 'regular' )
@@ -1662,7 +1689,7 @@
 
 				const was = working.looks[component]?.[look];
 
-				if( was !== undefined && stable( was.label ) === stable( draft.looks[component][look].label ) && was.ground === draft.looks[component][look].ground && stable( was.tokens ) === stable( draft.looks[component][look].tokens ) )
+				if( was !== undefined && stable( was.label ) === stable( draft.looks[component][look].label ) && was.ground === draft.looks[component][look].ground && stable( was.tokens ) === stable( draft.looks[component][look].tokens ) && was.hidden === draft.looks[component][look].hidden )
 					return;
 
 				const held = typeof looks[component] === 'object' && looks[component] !== null ? looks[component] : {};
@@ -1681,6 +1708,12 @@
 					entry.tokens = Object.assign( {}, draft.looks[component][look].tokens );
 				else
 					delete entry.tokens;
+
+				// A style of the page that is hidden says so; one that is not has no key
+				if( draft.looks[component][look].hidden === true )
+					entry.hidden = true;
+				else
+					delete entry.hidden;
 
 				held[look] = entry;
 				looks[component] = held;
@@ -1716,13 +1749,35 @@
 
 			Object.keys( state.looks ).forEach( function( component ) {
 				made[component] = {};
-				Object.keys( state.looks[component] ).forEach( function( look ) { made[component][look] = [ state.looks[component][look].label, state.looks[component][look].ground, state.looks[component][look].tokens ] } );
+				Object.keys( state.looks[component] ).forEach( function( look ) { made[component][look] = [ state.looks[component][look].label, state.looks[component][look].ground, state.looks[component][look].tokens, state.looks[component][look].hidden === true ] } );
 			} );
 
 			return { looks : made, standard : state.standard };
 		};
 
 		return stable( plain( draft ) ) === stable( plain( working ) );
+	};
+
+	/**
+	 *	The groups of the looks as the screen holds them. The page is a group like the others - one component, page, whose styles are the part.json of the page and the css files of its styles - and
+	 *	has its entry where the answer gives none; it is named in the words of the lab, as are its grounds, which the kernel names by their words
+	 *
+	 *	@param		{Array}		list						The looks of an answer
+	 *
+	 *	@return		{Array}
+	 */
+	const looksModel = function( list ) {
+
+		const groups = Array.isArray( list ) === true ? list : [];
+		const page = groups.find( function( one ) { return one.group === 'page' } ) ?? { group : 'page', label : '', contract : '', part : '', components : [ { component : 'page', label : '', standard : 'regular', grounds : [], schema : [], own : [] } ] };
+
+		page.components.forEach( function( component ) {
+
+			component.label = word('components/page');
+			component.grounds.forEach( function( ground ) { ground.label = word( 'page/ground/'+ ground.word ) } );
+		} );
+
+		return groups.indexOf( page ) === -1 ? groups.concat( [ page ] ) : groups;
 	};
 
 	// The css files of the looks of a group: one that says something other than the working theme's is in the draft, one that is back is not
@@ -1810,6 +1865,19 @@
 		state.looks[component][look] = { label : label, ground : '', tokens : {}, css : '', source : false };
 
 		return state.looks[component][look];
+	};
+
+	// A new entry of a style: the style of the page says whether it is hidden
+	const blankLook = function( group, label, source = undefined ) {
+
+		const entry = source === undefined
+			? { label : label, ground : '', tokens : {}, css : '', source : false }
+			: { label : label, ground : source.ground, tokens : copyOf( source.tokens ), css : source.css, source : false };
+
+		if( group === 'page' )
+			entry.hidden = false;
+
+		return entry;
 	};
 
 	// A style of the schema whose entry says nothing the schema does not say, and that the working theme has no entry of, is no entry: it goes from the draft, so that writing and taking back leaves no trace. True where it went
@@ -2062,6 +2130,14 @@
 	// How the places a standard look reaches are said: the calls that name no look, in the pages and the heads and foots that are known, and the templates that name a look that is none
 	const hitsOf = function( component ) {
 
+		// The page: what is said of it is the templates that name a style the theme does not have - no call of a page is "bare" in the finder, a page that names none draws the standard style
+		if( component.component === 'page' ) {
+
+			const lacking = L.uses.known !== true ? 0 : missingOf( component ).reduce( function( count, one ) { return count + namedBy( one.entry ) }, 0 );
+
+			return L.uses.known !== true ? word('page/hits/unknown') : ( lacking === 0 ? '' : many( 'page/hits/missing', lacking ) );
+		}
+
 		if( L.uses.known !== true )
 			return word('looks/hits/unknown');
 
@@ -2125,7 +2201,7 @@
 			key				: 'look',
 			type			: 'text',
 			label			: word('looks/word'),
-			help			: word('looks/word/help'),
+			help			: word( group === 'page' ? 'page/word/help' : 'looks/word/help' ),
 			required	: true,
 			maxLength	: LOOK_LENGTH,
 			placeholder	: 'band',
@@ -2141,7 +2217,7 @@
 					return word( 'looks/error/word', LOOK_LENGTH );
 
 				if( ( L.draft[group].looks[component.component] ?? {} )[typed] !== undefined )
-					return word( 'looks/error/exists', typed );
+					return group === 'page' ? word( 'page/error/exists', typed ) : word( 'looks/error/exists', typed );
 
 				return '';
 			},
@@ -2181,6 +2257,11 @@
 		return { fields : fields, locales : locales, labelled : labelled };
 	};
 
+	// What is said where the limit of the styles is reached: a component of a group, or the page
+	const limitText = function( group ) {
+		return word( group === 'page' ? 'page/limit' : 'looks/limit', L.limits.looks );
+	};
+
 	// The sentence that says a word is one of the schema's: a look with it colours the built-in look
 	const schemaNote = function( component, typed ) {
 		return component.schema.some( function( one ) { return one.look === typed } ) ? word( 'looks/colours', typed ) : '';
@@ -2207,7 +2288,7 @@
 
 		// Every way in - the button, a missing look made, a copy - ends here: a look over the limit would be refused at the save, and the draft could only be given up
 		if( atLimit( group, component ) === true ) {
-			Nino.adminUi.say( word( 'looks/limit', L.limits.looks ), { kind : 'info' } );
+			Nino.adminUi.say( limitText( group ), { kind : 'info' } );
 			return;
 		}
 
@@ -2216,7 +2297,7 @@
 
 		Nino.adminUi.formDialog( {
 			title		: word( 'looks/create/title', component.label !== '' ? component.label : component.component ),
-			message	: word( 'looks/create/message', component.component ),
+			message	: group === 'page' ? word('page/create/message') : word( 'looks/create/message', component.component ),
 			submit	: word('looks/create/submit'),
 			cancel	: Nino.content.getText('/_admin/common/label/cancel'),
 			size		: 'wide',
@@ -2232,8 +2313,8 @@
 
 				state.looks[component.component] = state.looks[component.component] ?? {};
 				state.looks[component.component][typed] = source === undefined
-					? { label : label, ground : '', tokens : {}, css : '', source : false }
-					: { label : label, ground : source.ground, tokens : copyOf( source.tokens ), css : reword( source.css, from, typed ), source : false };
+					? blankLook( group, label )
+					: Object.assign( blankLook( group, label, source ), { css : reword( source.css, from, typed ) } );
 				added = typed;
 				ctl.close();
 				lookDrafted( group );
@@ -2255,7 +2336,7 @@
 	const lookAnswer = function( answer ) {
 
 		if( Array.isArray( answer.looks ) === true ) {
-			L.groups = answer.looks;
+			L.groups = looksModel( answer.looks );
 			L.groups.forEach( function( entry ) {
 				L.working[entry.group] = stateOf( entry );
 				L.draft[entry.group] = copyOf( L.working[entry.group] );
@@ -2290,7 +2371,7 @@
 			return;
 		}
 
-		const name = component.component+ '.'+ look;
+		const name = group === 'page' ? look : component.component+ '.'+ look;
 		const used = L.uses.known === true ? ( L.uses.looks[component.component]?.[look] ?? { pages : 0, frames : 0, last : 0, calls : 0, templates : [], more : 0 } ) : null;
 		const hardTools = typeof Nino.admin.theme === 'object' && Nino.admin.theme !== null && typeof Nino.admin.theme.hard === 'object' ? Nino.admin.theme.hard : null;
 
@@ -2347,7 +2428,7 @@
 
 			Nino.adminUi.confirm( 'destructive', {
 				title		: title,
-				message	: reset === true ? word( standard === true ? 'looks/reset/message/standard' : 'looks/reset/message', name, hitsOf( component ) ) : standard === true ? word( 'looks/remove/message/standard', name, hitsOf( component ) ) : word( 'looks/remove/message', name ),
+				message	: reset === true ? word( standard === true ? 'looks/reset/message/standard' : 'looks/reset/message', name, hitsOf( component ) ) : standard === true ? ( group === 'page' ? word( 'page/remove/message/standard', name ) : word( 'looks/remove/message/standard', name, hitsOf( component ) ) ) : word( 'looks/remove/message', name ),
 				yes			: yes,
 				no			: cancel,
 				onChoose	: function( yes_ ) { if( yes_ === true ) send( {} ) },
@@ -2356,8 +2437,8 @@
 			return;
 		}
 
-		const said = used === null ? word( 'looks/'+ kind+ '/unknown', name ) : namedBy( used ) === 0 ? word( 'looks/'+ kind+ '/drawn', name, hitsOf( component ) ) : word( 'looks/'+ kind+ '/used'+ ( namedBy( used ) === 1 ? '/one' : '' ), name, namedBy( used ), namesOf( used ) );
-		const notes = standard === true && namedBy( used ?? { pages : 0, frames : 0, last : 0 } ) > 0 ? [ word( 'looks/'+ kind+ '/standard', hitsOf( component ) ) ] : [];
+		const said = used === null ? word( 'looks/'+ kind+ '/unknown', name ) : namedBy( used ) === 0 ? ( group === 'page' ? many( 'page/remove/drawn', drawn, name ) : word( 'looks/'+ kind+ '/drawn', name, hitsOf( component ) ) ) : word( 'looks/'+ kind+ '/used'+ ( namedBy( used ) === 1 ? '/one' : '' ), name, namedBy( used ), namesOf( used ) );
+		const notes = standard === true && namedBy( used ?? { pages : 0, frames : 0, last : 0 } ) > 0 ? [ group === 'page' ? word('page/remove/standard') : word( 'looks/'+ kind+ '/standard', hitsOf( component ) ) ] : [];
 
 		if( hardTools !== null ) {
 
@@ -2413,7 +2494,7 @@
 		} );
 
 		mine.forEach( function( look ) {
-			rows.push( { look : look, kind : 'own', text : textOf( own[look].label ), standard : standard === look, custom : false, used : named( look ), names : '' } );
+			rows.push( { look : look, kind : 'own', text : textOf( own[look].label ), standard : standard === look, custom : false, used : named( look ), names : '', hidden : own[look].hidden === true } );
 		} );
 
 		missingOf( component ).forEach( function( one ) {
@@ -2464,6 +2545,9 @@
 
 		if( row.kind === 'builtin' && row.custom === true )
 			badge( word('looks/mark/custom'), '' );
+
+		if( row.hidden === true )
+			badge( word('looks/mark/hidden'), 'muted' );
 
 		if( row.kind === 'own' && row.used > 0 ) {
 
@@ -2529,7 +2613,7 @@
 
 			if( atLimit( group, component ) === true ) {
 				make.disabled = true;
-				make.title = word( 'looks/limit', L.limits.looks );
+				make.title = limitText( group );
 			}
 
 			return [ make ];
@@ -2580,7 +2664,8 @@
 			addDialog( group, component, { word : copyWord( group, component, row.look ), label : L.draft[group].looks[component.component][row.look].label, from : row.look }, menu.button );
 		} } );
 
-		if( typeof lookPool() === 'object' )
+		// The styles of the page have no pool
+		if( typeof lookPool() === 'object' && group !== 'page' )
 			items.push( { label : word('looks/pool'), onClick : function() { toLookPool( group, component, row.look, menu.button ) } } );
 
 		const menu = Nino.adminUi.menuButton( { label : Nino.adminUi.text('/_admin/common/table/more'), small : true, items : items, id : id('more') } );
@@ -2607,7 +2692,7 @@
 		// The kernel holds a part to MAX_LOOKS looks of a component; the screen says it before the save does, and the kernel stays the one that decides
 		if( atLimit( group, component ) === true ) {
 			create.disabled = true;
-			create.title = word( 'looks/limit', L.limits.looks );
+			create.title = limitText( group );
 		}
 
 		// A group of one component has no heading over it: the head of the view says the name
@@ -2643,7 +2728,9 @@
 			},
 		} );
 
-		box.appendChild( el( 'p', 'theme-lab-look-hits', hitsOf( component ) ) );
+		// The page says what it has to say - a template that names a style the theme lacks - and nothing where there is none
+		if( hitsOf( component ) !== '' )
+			box.appendChild( el( 'p', 'theme-lab-look-hits', hitsOf( component ) ) );
 
 		return box;
 	};
@@ -2669,17 +2756,6 @@
 		view.tables = Object.create( null );
 		view.waited = isDirty();
 
-		// The page has the one style that is its tokens and its CSS: a table of one row, no button that adds a style and no menu Part
-		if( group === 'page' ) {
-
-			const only = el( 'div', 'theme-lab-tokens theme-lab-looks' );
-
-			only.appendChild( pageBox( view ) );
-			pane.appendChild( only );
-			focusBack( view );
-			return;
-		}
-
 		if( entry === undefined || entry.components.length === 0 ) {
 			pane.appendChild( Nino.adminUi.emptyState( word('component/none') ) );
 			return;
@@ -2687,7 +2763,7 @@
 
 		const list = el( 'div', 'theme-lab-tokens theme-lab-looks' );
 
-		pane.appendChild( Nino.adminUi.hint( word('looks/intro') ) );
+		pane.appendChild( Nino.adminUi.hint( word( group === 'page' ? 'page/looks/intro' : 'looks/intro' ) ) );
 		entry.components.forEach( function( component ) { list.appendChild( looksBox( group, entry, component, view ) ) } );
 		pane.appendChild( list );
 
@@ -2708,41 +2784,10 @@
 			view.tables[back.component].focusRow( back.look );
 	};
 
-	// The table of the page: its base style, with the button that opens the editor of it
-	const pageBox = function( view ) {
-
-		const box = el( 'div', 'theme-lab-component theme-lab-looks-component' );
-		const mount = el( 'div', 'theme-lab-looks-rows' );
-
-		box.dataset.component = 'page';
-		box.appendChild( mount );
-
-		view.tables.page = Nino.adminUi.table( {
-			mount			: mount,
-			rows			: [ { look : 'regular', text : word('looks/base') } ],
-			rowKey		: 'look',
-			cards			: true,
-			columns		: [ { key : 'look', label : word('looks/col/look'), primary : true, sortable : false, render : lookCell } ],
-			labels		: { empty : word('components/nomatch'), noMatch : word('components/nomatch') },
-			actions		: function( row ) {
-
-				const edit = Nino.adminUi.iconButton( 'pencil', word('looks/edit'), function() { editLook( 'page', PAGE_STYLE, row.look ) }, { small : true, id : 'theme-lab-look-edit-page-page-'+ row.look } );
-
-				edit.setAttribute( 'aria-label', word( 'looks/edit/title', row.look ) );
-
-				return [ edit ];
-			},
-			actionsInline	: 3,
-			onRowClick	: function( row ) { editLook( 'page', PAGE_STYLE, row.look ) },
-		} );
-
-		return box;
-	};
-
 	// The list of the group that is open says once more what waits for the draft: a button that works on the saved theme is off while a draft stands. Called where the draft changes
 	const waiting = function() {
 
-		if( CO.group === '' || CO.group === 'page' || CO.edit !== null || CO.views[CO.group] === undefined )
+		if( CO.group === '' || CO.edit !== null || CO.views[CO.group] === undefined )
 			return;
 
 		if( CO.views[CO.group].waited !== isDirty() )
@@ -2760,7 +2805,7 @@
 	const initLooks = function( lab ) {
 
 		L.lab = lab;
-		L.groups = Array.isArray( lab.data.looks ) === true ? lab.data.looks : [];
+		L.groups = looksModel( lab.data.looks );
 		L.draft = Object.create( null );
 		L.working = Object.create( null );
 		L.shown = Object.create( null );
@@ -2832,7 +2877,7 @@
 			const mine = L.draft;
 			const was = L.working;
 
-			L.groups = answer.looks;
+			L.groups = looksModel( answer.looks );
 			L.working = Object.create( null );
 			L.draft = Object.create( null );
 			L.uses = answer.uses ?? L.uses;
@@ -3234,7 +3279,8 @@
 			return;
 		}
 
-		S.panel.call( 'css', { group : row.group, css : text }, function( status, response ) {
+		// The css of a style of the page is held to the rule of its style, which the request names
+		S.panel.call( 'css', row.look === undefined ? { group : row.group, css : text } : { group : row.group, look : row.look, css : text }, function( status, response ) {
 
 			// Typing went on: that answer is about a css that is gone
 			if( seq !== row.seq ) {
@@ -3269,7 +3315,7 @@
 	 */
 	const cssRow = function( options ) {
 
-		const row = { group : options.group, key : options.key, errorId : options.errorId, blocked : options.blocked, working : options.working, take : options.take, field : null, area : null, box : el( 'div', 'theme-lab-findings-box' ), seq : 0, timer : null };
+		const row = { group : options.group, look : options.look, key : options.key, errorId : options.errorId, blocked : options.blocked, working : options.working, take : options.take, field : null, area : null, box : el( 'div', 'theme-lab-findings-box' ), seq : 0, timer : null };
 
 		row.field = Nino.adminUi.codeField( { key : options.id, label : options.label, help : options.help, value : options.value, rows : options.rows } );
 		row.area = row.field.querySelector('textarea');
@@ -3782,7 +3828,7 @@
 
 		const css = ( S.files['theme.css'] ?? C.working ?? '' ) !== '';
 
-		return [ { key : 'page', name : word('components/page'), components : '', looks : many( 'components/looks', 1 ), tokens : tokensText( 'page', css ), inactive : null } ].concat( componentList().map( function( one ) {
+		return [ { key : 'page', name : word('components/page'), components : '', looks : looksText( 'page' ), tokens : tokensText( 'page', css ), inactive : null } ].concat( componentList().map( function( one ) {
 
 			const count = componentsOf( one.group ).length;
 
@@ -3859,7 +3905,9 @@
 		const pane = editor.panes.tokens;
 		const owner = editor.owner;
 		const entry = T.groups.find( function( one ) { return one.group === editor.group } );
-		const component = entry === undefined ? undefined : entry.components.find( function( one ) { return one.component === editor.component } );
+
+		// The tokens of the page are the one component of its group that has no word
+		const component = entry === undefined ? undefined : entry.components.find( function( one ) { return one.component === ( editor.group === 'page' ? '' : editor.component ) } );
 
 		pane.innerHTML = '';
 		delete T.filters[owner.prefix];
@@ -3870,7 +3918,7 @@
 		}
 
 		const stem = editor.group+ '-'+ editor.component+ '-'+ editor.look;
-		const area = tokenArea( owner, [ { title : '', component : editor.component, specs : component.tokens } ], { search : 'theme-lab-tokens-search-'+ stem, only : 'theme-lab-tokens-only-'+ stem } );
+		const area = tokenArea( owner, editor.group === 'page' ? pageBoxes() : [ { title : '', component : editor.component, specs : component.tokens } ], { search : 'theme-lab-tokens-search-'+ stem, only : 'theme-lab-tokens-only-'+ stem } );
 
 		pane.appendChild( area.bar );
 		pane.appendChild( area.none );
@@ -3910,9 +3958,9 @@
 	// The component of a group by its word, and whether a style of it is one the editor can open: the base style, one of the schema and one the draft has
 	const editable = function( group, component, look ) {
 
-		// The page has the one style, its base style
+		// The page has one component, with the base style and the styles the draft has
 		if( group === 'page' )
-			return component === PAGE_STYLE.component && look === 'regular' ? PAGE_STYLE : null;
+			return component === PAGE_STYLE.component && ( look === 'regular' || L.draft.page?.looks[component]?.[look] !== undefined ) ? PAGE_STYLE : null;
 
 		const held = componentOf( group, component );
 
@@ -4054,10 +4102,12 @@
 			errorId		: 'theme-lab-look-css-error-'+ stem,
 			blocked		: word('looks/css/blocked'),
 			label			: word('looks/css'),
-			help			: word('looks/css/help'),
+			help			: group === 'page' ? word( 'page/css/help', look ) : word('looks/css/help'),
 			value			: css(),
 			rows			: 12,
-			editable	: P.groups.find( function( one ) { return one.group === group } )?.editable === true,
+			look			: group === 'page' ? look : undefined,
+			// The page is no group of the register: the css of its styles is always the lab's to write
+			editable	: group === 'page' || P.groups.find( function( one ) { return one.group === group } )?.editable === true,
 			working		: function() { return L.working[group]?.looks[component]?.[look]?.css ?? '' },
 			take			: function( text ) {
 
@@ -4169,8 +4219,36 @@
 
 		pane.appendChild( rows.el );
 
-		if( component.grounds.length === 0 )
-			return;
+		if( component.grounds.length > 0 )
+			groundField( editor, pane, component, held, stem );
+
+		// A style of the page can be hidden: the tool that offers the styles of the page - the dialog of a page in the Builder - leaves it out, and the pages that have it keep it
+		if( group === 'page' ) {
+
+			const hidden = Nino.adminUi.switchField( { key : 'theme-lab-look-hidden-'+ stem, checked : held.hidden === true, label : word('looks/hidden'), help : word('looks/hidden/help') } );
+			const input = hidden.querySelector('input');
+
+			input.id = 'theme-lab-look-hidden-'+ stem;
+			input.addEventListener( 'change', function() {
+
+				const entry = lookEntry( group, editor.component, look, true );
+
+				if( entry === null )
+					return;
+
+				entry.hidden = input.checked === true;
+				lookChanged( group, editor.component, look );
+			} );
+
+			pane.appendChild( hidden );
+		}
+	};
+
+	// The field of the ground in the tab Details of a style: the words the component offers, none, and a ground the file has that the component does not offer
+	const groundField = function( editor, pane, component, held, stem ) {
+
+		const group = editor.group;
+		const look = editor.look;
 
 		const options = [ { value : '', label : word('looks/ground/none') } ].concat( component.grounds.map( function( one ) { return { value : one.word, label : one.label !== '' ? one.label+ ' ('+ one.word+ ')' : one.word } } ) );
 
@@ -4178,7 +4256,7 @@
 		if( options.some( function( option ) { return option.value === held.ground } ) === false )
 			options.push( { value : held.ground, label : held.ground } );
 
-		pane.appendChild( Nino.adminUi.selectField( { key : 'theme-lab-look-ground-'+ stem, label : word('looks/ground'), help : word('looks/ground/help'), options : options, value : held.ground, onChange : function( value ) {
+		pane.appendChild( Nino.adminUi.selectField( { key : 'theme-lab-look-ground-'+ stem, label : word('looks/ground'), help : word( group === 'page' ? 'page/ground/help' : 'looks/ground/help' ), options : options, value : held.ground, onChange : function( value ) {
 
 			const entry = lookEntry( group, editor.component, look, true );
 
@@ -4442,6 +4520,10 @@
 			levelOf( group, options );
 			layout();
 		}
+
+		// The preview draws the page in the style whose editor is open - the base style as regular - and each page in its own choice where none is
+		if( group === 'page' )
+			lookShown( target === null ? '' : target.look );
 	};
 
 	/**
@@ -4491,6 +4573,7 @@
 		CO.group = '';
 		CO.edit = null;
 		hideLooks( group );
+		lookShown( '' );
 		unjump();
 
 		if( CO.level !== null ) {
@@ -4558,7 +4641,8 @@
 		}
 
 		if( rest.length >= 3 && editable( group, rest[1], rest[2] ) !== null ) {
-			openLook( group, rest[1], rest[2], options ?? {}, ( group === 'page' ? PAGE_SUBS : SUBS ).indexOf( rest[3] ) !== -1 ? rest[3] : SUBS[0] );
+			// The base style of the page has the tabs Tokens and CSS (its css is the theme.css); a style of the page has those of a style of a component
+			openLook( group, rest[1], rest[2], options ?? {}, ( group === 'page' && rest[2] === 'regular' ? PAGE_SUBS : SUBS ).indexOf( rest[3] ) !== -1 ? rest[3] : SUBS[0] );
 			return;
 		}
 
@@ -4889,8 +4973,11 @@
 					const group = part.label !== '' ? part.label : part.group;
 					const base = { kind : kind, key : key, from : from, group : part.group, groupLabel : group, known : part.known === true, mine : part.mine, named : part.named ?? 0 };
 
-					form.what['part:'+ part.group] = Object.assign( { component : '', look : '' }, base );
-					parts.push( { group : part.group, value : 'part:'+ part.group, label : word( 'take/what/part', group )+ ( part.known === true ? '' : ' '+ word('take/what/off') ) } );
+					// The part of the page is the area's of the page, not a part to replace: its styles are offered, and no part of it
+					if( part.group !== 'page' ) {
+						form.what['part:'+ part.group] = Object.assign( { component : '', look : '' }, base );
+						parts.push( { group : part.group, value : 'part:'+ part.group, label : word( 'take/what/part', group )+ ( part.known === true ? '' : ' '+ word('take/what/off') ) } );
+					}
 
 					part.looks.forEach( function( look ) {
 
@@ -6259,6 +6346,8 @@
 		S.on = true;
 		S.panel = panel;
 		S.data = data;
+		// A lab that is read once more has no editor open: the preview is asked for no style of the page, whatever editor the lab was left in
+		S.look = '';
 		S.gen++;
 		S.writes = 0;
 		S.stamp = data.stamp;

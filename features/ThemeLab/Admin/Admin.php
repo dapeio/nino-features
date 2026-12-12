@@ -337,15 +337,11 @@ namespace Nino\Modules\ThemeLab {
 			$data = \Nino\Admin\Admin::postData();
 			$group = \Nino\Admin\Admin::postString( $data, 'group' );
 
-			// The css of a look is held to the rule for a part, with the components of its group; the css of the theme to the rule for a theme
-			$problem = $group === '' ? Feature::cssProblem( \Nino\Admin\Admin::postString( $data, 'css' ) ) : self::_lookCss( $appData, $group, \Nino\Admin\Admin::postString( $data, 'css' ) );
+			// The css of a look is held to the rule for a part, with the components of its group, and the css of a look of the page - the request names the look - to the rule of a look of the page; the css of the theme to the rule for a theme
+			$problem = $group === '' ? Feature::cssProblem( \Nino\Admin\Admin::postString( $data, 'css' ) ) : self::_lookCss( $appData, $group, \Nino\Admin\Admin::postString( $data, 'css' ), \Nino\Admin\Admin::postString( $data, 'look' ) );
 
-			if( $problem !== null && $problem['code'] === 'theme-lab_path' ) {
-				self::_refused( $request, $problem );
-				return;
-			}
-
-			if( $problem !== null && $problem['code'] === 'theme-lab_css_large' ) {
+			// A css is judged by its findings; a path, a size or a word of a look that is none is a refusal of its own
+			if( $problem !== null && in_array( $problem['code'], [ 'theme-lab_path', 'theme-lab_css_large', 'theme-lab_look_regular', 'theme-lab_look_word' ], true ) === true ) {
 				self::_refused( $request, $problem );
 				return;
 			}
@@ -751,7 +747,8 @@ namespace Nino\Modules\ThemeLab {
 			$look = \Nino\Admin\Admin::postString( $data, 'look' );
 			$path = Feature::takePath( $group, $component, $look );
 
-			if( $path === null || $group === Feature::PAGE ) {
+			// The page has looks to take, never a part: the part of the page is no part of a group, and its tokens are the area's of the page
+			if( $path === null || ( $group === Feature::PAGE && $component !== Feature::PAGE ) ) {
 				\Nino\Http::fail( $request, 409, 'this cannot be taken from another theme', 'theme-lab_take_path', [ self::_shown( $path ?? $group, 120 ) ] );
 				return;
 			}
@@ -806,17 +803,22 @@ namespace Nino\Modules\ThemeLab {
 		}
 
 		/**
-		 *	What the rule of the kernel finds in the css of a look of a group, for the field of the look: the css of a group that the register does not have is refused
+		 *	What the rule of the kernel finds in the css of a look of a group, for the field of the look: the css of a group that the register does not have is refused. The page is a group
+		 *	of its own here: its css is the css of a look - the request names the word - and the page has no css besides
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		string		$group
 		 *	@param		string		$css
+		 *	@param		string		$look					The word of the look of the page; '' for none
 		 *
 		 *	@return 	array|null								As ThemeLab::lookCss() answers it; a refusal with the code theme-lab_path for a group that is none
 		 */
-		private static function _lookCss( array &$appData, string $group, string $css ): ?array {
+		private static function _lookCss( array &$appData, string $group, string $css, string $look ): ?array {
 
-			if( $group === Feature::PAGE || isset( \Nino\Components::groups( $appData )[$group] ) === false )
+			if( $group === Feature::PAGE )
+				return Feature::lookCssProblem( $appData, $group, Feature::PAGE, $look, $css );
+
+			if( isset( \Nino\Components::groups( $appData )[$group] ) === false )
 				return [ 'code' => 'theme-lab_path', 'params' => [ self::_shown( 'parts/'. $group, 120 ) ] ];
 
 			return Feature::lookCss( $appData, $group, $css );

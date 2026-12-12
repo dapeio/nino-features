@@ -24,6 +24,8 @@ namespace Nino\Modules {
 	 *										parts/<group>/looks/<component>.<look>.css and its entry in the part.json of the group - and the look that is drawn where a call names none (standard). looks() gives
 	 *										them to the screen, problem() holds what the screen writes of them - an entry of looks, a standard, the css of a look - to what the lab takes, and remove() makes the
 	 *										files of a look that is taken away. What the pages name of a look is Theme::uses() (the answer of the Builder), and a look that a page names is taken away by a hard change.
+										The page is a group of this list as well, with one component, page: its looks are looks.page.<look> and standard.page in parts/page/part.json - with hidden, which only a look of the page has - and a css file each,
+										parts/page/looks/page.<look>.css, held to the rule of a look of the page (pageLookCss()); they are saved, taken away and taken from a theme as the looks of a component are.
 	 *
 	 *										The area Parts is the part of each group of the register: where it came from (the source of its part.json, none for a part of the theme's own), its contract,
 	 *										whether it applies or rests - the report of the compiler, with the register of the project for a group whose feature is off - and its css (part.css), which the rule of the kernel for a
@@ -657,9 +659,9 @@ namespace Nino\Modules {
 
 		/**
 		 *	What is wrong with the files of a draft that is to be saved, the first fault: each file is the part.json of the page or of a group of the register, holds
-		 *	what the working theme's part holds and only its tokens differ - in a group its looks and its standard as well, which _looksProblem() holds to what the lab takes -, and each token that
+		 *	what the working theme's part holds and only its tokens, its looks and its standard differ - which _looksProblem() holds to what the lab takes, for the page as for a group -, and each token that
 		 *	differs from the working theme's is one of the project with a value its kind takes -
-		 *	\Nino\Components::validValue(), which is the check; the browser checks coarsely - or it is the css of a look of a component of a group (lookCssProblem()), or the theme.css, which the rule of the kernel for the css of a theme takes whole or
+		 *	\Nino\Components::validValue(), which is the check; the browser checks coarsely - or it is the css of a look of a component of a group or of a look of the page (lookCssProblem()), or the theme.css, which the rule of the kernel for the css of a theme takes whole or
 		 *	refuses with its findings, or the theme.json, whose key and source are the working theme's and whose brand is the working theme's, none, or what the project holds in Design
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
@@ -708,7 +710,7 @@ namespace Nino\Modules {
 
 				$group = preg_match( '#^parts/([a-z][a-z0-9]*(?:-[a-z0-9]+)*)/part\.json$#D', $path, $found ) === 1 ? $found[1] : '';
 
-				// The page has tokens and nothing else; a group is a group of the register, with tokens or with components that may have looks
+				// The page has tokens, looks and a standard look and no css of its own; a group is a group of the register, with tokens or with components that may have looks
 				if( $group === '' || ( $group !== self::PAGE && isset( \Nino\Components::groups( $appData )[$group] ) === false ) )
 					return [ 'code' => 'theme-lab_path', 'params' => [ $path ] ];
 
@@ -719,13 +721,13 @@ namespace Nino\Modules {
 				if( is_array( $json ) === false || ( array_is_list( $json ) === true && $json !== [] ) || is_array( $json['tokens'] ?? [] ) === false )
 					return [ 'code' => 'theme-lab_part', 'params' => [ $path ] ];
 
-				// What the screen changes of a part is its tokens, and in a group its looks and its standard: the rest of the file is the working theme's
-				$edits = $group === self::PAGE ? [ 'tokens' => 1 ] : array_flip( self::PART_EDITS );
+				// What the screen changes of a part is its tokens, its looks and its standard: the rest of the file is the working theme's
+				$edits = array_flip( self::PART_EDITS );
 
 				if( self::_sorted( array_diff_key( $json, $edits ) ) !== self::_sorted( array_diff_key( $held, $edits ) ) )
 					return [ 'code' => 'theme-lab_part', 'params' => [ $path ] ];
 
-				if( $group !== self::PAGE && ( $problem = self::_looksProblem( $appData, $group, $path, $json, $held ) ) !== null )
+				if( ( $problem = self::_looksProblem( $appData, $group, $path, $json, $held ) ) !== null )
 					return $problem;
 
 				$had = (array) ( $held['tokens'] ?? [] );
@@ -768,7 +770,7 @@ namespace Nino\Modules {
 		}
 
 		/**
-		 *	What is wrong with the looks and the standard of the part of a group that is to be saved: a look the working theme has stays - taking one away is remove(), which asks the pages
+		 *	What is wrong with the looks and the standard of the part of a group - or of the page, whose one component is page and whose looks have no schema, may be hidden and stand on any ground but none - that is to be saved: a look the working theme has stays - taking one away is remove(), which asks the pages
 		 *	first - and a look that is new or changed is an entry with a label, a ground and tokens and nothing else (the source of an entry is the working theme's), in a component of the group, with a word that
 		 *	\Nino\Components::NAME takes and that is not regular, a label of at most LABEL bytes in each language and, where it has a ground, a word of the attribute ground of the component but none; a standard that is new or changed is regular or a look the component has
 		 *	- of its schema or of the part. How many looks a component may have is the kernel's rule, which every write is held to: it is not asked here
@@ -783,8 +785,9 @@ namespace Nino\Modules {
 		 */
 		private static function _looksProblem( array &$appData, string $group, string $path, array $json, array $held ): ?array {
 
-			$components = array_map( 'strval', (array) \Nino\Components::groups( $appData )[$group]['components'] );
-			$schemas = \Nino\Components::components( $appData );
+			$page = $group === self::PAGE;
+			$components = $page === true ? [ self::PAGE ] : array_map( 'strval', (array) \Nino\Components::groups( $appData )[$group]['components'] );
+			$schemas = $page === true ? [] : \Nino\Components::components( $appData );
 			$looks = $json['looks'] ?? [];
 			$was = $held['looks'] ?? [];
 			$part = [ 'code' => 'theme-lab_part', 'params' => [ $path ] ];
@@ -809,7 +812,11 @@ namespace Nino\Modules {
 					if( is_array( $was[$component] ?? null ) === true && array_key_exists( $word, $was[$component] ) === true && self::_sorted( (array) $was[$component][$word] ) === self::_sorted( is_array( $entry ) === true ? $entry : [ $entry ] ) )
 						continue;
 
-					if( in_array( $component, $components, true ) === false || is_array( $entry ) === false || array_diff_key( $entry, [ 'label' => 1, 'ground' => 1, 'tokens' => 1, 'source' => 1 ] ) !== [] || is_array( $entry['tokens'] ?? [] ) === false )
+					if( in_array( $component, $components, true ) === false || is_array( $entry ) === false || array_diff_key( $entry, [ 'label' => 1, 'ground' => 1, 'tokens' => 1, 'source' => 1 ] + ( $page === true ? [ 'hidden' => 1 ] : [] ) ) !== [] || is_array( $entry['tokens'] ?? [] ) === false )
+						return $part;
+
+					// Only a look of the page can be hidden, with a true or a false
+					if( array_key_exists( 'hidden', $entry ) === true && is_bool( $entry['hidden'] ) === false )
 						return $part;
 
 					if( $word === 'regular' )
@@ -826,7 +833,7 @@ namespace Nino\Modules {
 						return [ 'code' => 'theme-lab_look_label', 'params' => [ $component. '.'. $word, self::LABEL ] ];
 
 					// The ground is a word the attribute ground of the component takes but none: a component without that attribute has no word, and none is said by leaving the key out
-					if( array_key_exists( 'ground', $entry ) === true && ( is_string( $entry['ground'] ) === false || in_array( $entry['ground'], self::_grounds( $schemas[$component] ?? [] ), true ) === false ) )
+					if( array_key_exists( 'ground', $entry ) === true && ( is_string( $entry['ground'] ) === false || in_array( $entry['ground'], $page === true ? array_values( array_diff( \Nino\Components::GROUNDS, [ 'none' ] ) ) : self::_grounds( $schemas[$component] ?? [] ), true ) === false ) )
 						return [ 'code' => 'theme-lab_look_ground', 'params' => [ $component. '.'. $word, self::_clean( is_string( $entry['ground'] ) === true ? $entry['ground'] : '', 40 ) ] ];
 
 					// The tokens of a look are judged as the tokens of the part are; the form (the component they belong to, none for regular) is the kernel's, asked when the file is written
@@ -899,7 +906,8 @@ namespace Nino\Modules {
 
 			$declared = $group === self::PAGE ? null : ( \Nino\Components::groups( $appData )[$group] ?? null );
 
-			if( $declared === null || in_array( $component, array_map( 'strval', (array) $declared['components'] ), true ) === false )
+			// The looks of the page are of its one component, page, and the page has no group of the register
+			if( $group === self::PAGE ? $component !== self::PAGE : ( $declared === null || in_array( $component, array_map( 'strval', (array) $declared['components'] ), true ) === false ) )
 				return [ 'code' => 'theme-lab_path', 'params' => [ 'parts/'. $group. '/looks/'. $component. '.'. $look. '.css' ] ];
 
 			if( $look === 'regular' )
@@ -908,7 +916,34 @@ namespace Nino\Modules {
 			if( strlen( $look ) > \Nino\Components::NAME_LENGTH || preg_match( \Nino\Components::NAME, $look ) !== 1 )
 				return [ 'code' => 'theme-lab_look_word', 'params' => [ self::_clean( $look, \Nino\Components::NAME_LENGTH ) ] ];
 
-			return self::lookCss( $appData, $group, $css );
+			return $group === self::PAGE ? self::pageLookCss( $css, $look ) : self::lookCss( $appData, $group, $css );
+		}
+
+		/**
+		 *	What the rule of the kernel finds in the css of a look of the page: the rule of a theme.css, and every selector starts with the class .page--look-<look> of the look
+		 *	(\Nino\Components::pageLookFindings()) - the findings with their codes and the words they put in, at most FINDINGS
+		 *
+		 *	@param		string		$css					The text of the file
+		 *	@param		string		$look					The word of the look
+		 *
+		 *	@return 	array|null								null where the css keeps the rule; else [ 'code', 'params', 'findings' ] with a finding as findings() makes it
+		 */
+		public static function pageLookCss( string $css, string $look ): ?array {
+
+			if( strlen( $css ) > \Nino\Packages::MAX_CSS )
+				return [ 'code' => 'theme-lab_css_large', 'params' => [ intdiv( \Nino\Packages::MAX_CSS, 1024 ) ], 'findings' => [] ];
+
+			$found = \Nino\Components::pageLookFindings( $css, $look );
+
+			if( $found === [] )
+				return null;
+
+			return [ 'code' => 'theme-lab_look_css', 'params' => [ count( $found ) ], 'findings' => array_map( static fn( array $one ): array => [
+				'code'		=> (string) $one['code'],
+				'params'	=> array_map( static fn( mixed $param ): string => self::_clean( (string) $param, 120 ), (array) $one['params'] ),
+				'line'		=> is_int( $one['line'] ) === true ? $one['line'] : null,
+				'text'		=> self::_clean( (string) $one['text'], 300 ),
+			], array_slice( $found, 0, self::FINDINGS ) ) ];
 		}
 
 		/**
@@ -1124,12 +1159,68 @@ namespace Nino\Modules {
 				$answer[] = [ 'group' => $group, 'label' => self::_clean( \Nino\Features::localized( $declared['label'] ?? '', $locale ), 120 ), 'contract' => self::contract( $appData, $group ), 'part' => $bytes, 'components' => $components ];
 			}
 
+			$answer[] = self::_pageLooks( $appData, $files, $locale );
+
 			return $answer;
 		}
 
 		/**
+		 *	The looks of the page for the screen, as the entry of a group with one component, page: the page is no group of the register, its looks are the part.json of the page - looks.page.<look>, the
+		 *	look it draws where a page chooses none (standard.page) - and the css file of each look. The page has no look of a schema, and a look of it can be hidden: the tool that offers the looks of the page
+		 *	leaves it out (the pages that name it keep it). The grounds are the words of the kernel's grounds but none
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array			$files				The files of the working theme
+		 *	@param		string		$locale				The language of the labels
+		 *
+		 *	@return 	array											As the entries of looks() are, with 'hidden' in each of the 'own' looks
+		 */
+		private static function _pageLooks( array &$appData, array $files, string $locale ): array {
+
+			$bytes = (string) ( $files[self::partPath( self::PAGE )] ?? '' );
+			$part = json_decode( $bytes, true );
+			$part = is_array( $part ) === true ? $part : [];
+			$own = [];
+
+			foreach( is_array( $part['looks'][self::PAGE] ?? null ) === true ? $part['looks'][self::PAGE] : [] as $word => $entry ) {
+
+				$word = (string) $word;
+				$label = is_array( $entry ) === true ? ( $entry['label'] ?? '' ) : '';
+
+				$own[] = [
+					'look'			=> $word,
+					'label'			=> is_array( $label ) === true ? array_map( static fn( mixed $text ): string => self::_clean( (string) $text, self::LABEL ), $label ) : self::_clean( (string) $label, self::LABEL ),
+					'text'			=> self::_clean( \Nino\Features::localized( $label, $locale ), 120 ),
+					'css'				=> (string) ( $files['parts/'. self::PAGE. '/looks/'. self::PAGE. '.'. $word. '.css'] ?? '' ),
+					'ground'		=> is_array( $entry ) === true && is_string( $entry['ground'] ?? null ) === true ? $entry['ground'] : '',
+					'tokens'		=> is_array( $entry ) === true && is_array( $entry['tokens'] ?? null ) === true ? $entry['tokens'] : [],
+					'source'		=> is_array( $entry ) === true && is_array( $entry['source'] ?? null ) === true,
+					'colours'		=> false,
+					'hidden'		=> is_array( $entry ) === true && ( $entry['hidden'] ?? false ) === true,
+				];
+			}
+
+			$standard = $part['standard'][self::PAGE] ?? 'regular';
+
+			return [
+				'group'				=> self::PAGE,
+				'label'				=> '',
+				'contract'		=> self::contract( $appData, self::PAGE ),
+				'part'				=> $bytes,
+				'components'	=> [ [
+					'component'	=> self::PAGE,
+					'label'			=> '',
+					'standard'	=> is_string( $standard ) === true ? $standard : 'regular',
+					'grounds'		=> array_map( static fn( string $word ): array => [ 'word' => $word, 'label' => '' ], array_values( array_diff( \Nino\Components::GROUNDS, [ 'none' ] ) ) ),
+					'schema'		=> [],
+					'own'				=> $own,
+				] ],
+			];
+		}
+
+		/**
 		 *	What the pages and the frames name of the looks and of the blocks, for the screen: the answer of the hook of Theme (Theme::uses()) cut to what the screen draws - for each component and look, for
-		 *	each component the calls that name no look, and for each block - with the names of the templates, at most NAMED of them. A look that a block of the working theme names is named by that
+		 *	each component the calls that name no look - for the page the pages that name no look of the page - and for each block - with the names of the templates, at most NAMED of them. A look that a block of the working theme names is named by that
 		 *	block, as one more place ('other', the name blocks/<key>): the pages that carry the block draw it. Nobody answering is said as it is: 'known' is false, and the lists are empty
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
@@ -1159,6 +1250,36 @@ namespace Nino\Modules {
 				foreach( is_array( $forms ) === true ? $forms : [] as $form => $entry )
 					$out['forms'][$key][self::_clean( (string) $form, \Nino\Components::NAME_LENGTH )] = self::_named( $entry );
 			}
+
+			// The pages that show the standard look of the page: those that draw the scaffold of the document - [template /templates/html-header], or a [frame] of the header, the way
+			// \Nino\Modules\Template::frameFiles() reads them - or call [page], and that choose no look the theme has (a look that is none is the standard too, as the kernel draws it). The finder counts
+			// calls and the scaffold is no call, so the routes and the source of each template are read here; a template without the scaffold has no <html> and no class
+			$part = json_decode( (string) ( \Nino\Modules\Theme::current( $appData )['files'][self::partPath( self::PAGE )] ?? '' ), true );
+			$held = array_keys( is_array( $part['looks'][self::PAGE] ?? null ) === true ? $part['looks'][self::PAGE] : [] );
+			$chosen = [];
+
+			foreach( is_array( $asked['looks']['page'] ?? null ) === true ? $asked['looks']['page'] : [] as $look => $entry )
+				foreach( is_array( $entry ) === true && is_array( $entry['templates'] ?? null ) === true ? $entry['templates'] : [] as $name => $when )
+					if( ( is_array( $when ) === false || ( $when['live'] ?? true ) !== false ) && ( (string) $look === 'regular' || in_array( (string) $look, array_map( 'strval', $held ), true ) === true ) )
+						$chosen[(string) $name] = true;
+
+			$bare = [];
+
+			foreach( \Nino\Pages::all( $appData ) as $page ) {
+
+				$name = $page['template'] ?? null;
+
+				if( is_string( $name ) === false || $name === '' || isset( $chosen[$name] ) === true || isset( $bare[$name] ) === true )
+					continue;
+
+				$source = \Nino\Filesystem::getFileContent( $appData, '/templates/'. $name. '.tpl', null );
+
+				if( is_string( $source ) === true && preg_match( '#\[template /templates/html-header[\] ]|\[frame /templates/frame-header(?:-[a-z0-9]+(?:-[a-z0-9]+)*)?[\] ]|\[page[ \]]#', $source ) === 1 )
+					$bare[$name] = [ 'live' => true, 'last' => false ];
+			}
+
+			if( $bare !== [] )
+				$out['bare'][self::PAGE] = self::_named( [ 'pages' => count( $bare ), 'templates' => $bare ] );
 
 			foreach( \Nino\Blocks::all( $appData ) as $key => $block )
 				if( (string) $block['origin'] === 'theme' )
@@ -1346,7 +1467,7 @@ namespace Nino\Modules {
 		 *	@param		string		$kind					shipped, installed or own
 		 *	@param		string		$key					The key of the source
 		 *
-		 *	@return 	array											'problem' => as Theme::sourceParts() says it; 'source' => [ 'kind', 'key', 'version', 'name' ]; 'parts' => [ [ 'group', 'label', 'known' => whether the project has the group,
+		 *	@return 	array											'problem' => as Theme::sourceParts() says it; 'source' => [ 'kind', 'key', 'version', 'name' ]; 'parts' => the part of the page first, where the source has one - its looks are of the component page, and the screen offers them and no part of it -, then [ [ 'group', 'label', 'known' => whether the project has the group,
 		 *																	'has' => whether the working theme has a part of it, 'mine' => the looks of that part as component.look, 'named' => how many places name them, 'contract', 'tokens', 'css', 'standard', 'looks' => [ [ 'component', 'look', 'label', 'taken' => whether the working theme has the word, 'refused' => '' or component (the group has no such component) or limit (the component has the most looks a part may) ], ... ] ], ... ]
 		 */
 		public static function sourceParts( array &$appData, string $locale, string $kind, string $key ): array {
@@ -1374,11 +1495,13 @@ namespace Nino\Modules {
 				foreach( $entry['looks'] as $own )
 					$counts[$entry['group']] = ( $counts[$entry['group']] ?? 0 ) + (int) $own['named'];
 
-			foreach( $read['parts'] as $part ) {
+			// The part of the page comes first: it has no group of the register - its one component is page - and the screen offers its looks and no part of it
+			foreach( array_merge( $read['page'] === null ? [] : [ $read['page'] ], $read['parts'] ) as $part ) {
 
 				$group = $part['group'];
+				$page = $group === self::PAGE;
 				$mine = json_decode( (string) ( $files[self::partPath( $group )] ?? '' ), true );
-				$components = isset( $groups[$group] ) === true ? array_map( 'strval', (array) $groups[$group]['components'] ) : null;
+				$components = $page === true ? [ self::PAGE ] : ( isset( $groups[$group] ) === true ? array_map( 'strval', (array) $groups[$group]['components'] ) : null );
 				$looks = [];
 
 				foreach( array_slice( $part['looks'], 0, self::SOURCES ) as $look ) {
@@ -1408,7 +1531,7 @@ namespace Nino\Modules {
 				$answer['parts'][] = [
 					'group'			=> self::_clean( $group, \Nino\Components::NAME_LENGTH ),
 					'label'			=> isset( $groups[$group] ) === true ? self::_clean( \Nino\Features::localized( $groups[$group]['label'] ?? '', $locale ), 120 ) : '',
-					'known'			=> isset( $groups[$group] ),
+					'known'			=> $page === true || isset( $groups[$group] ),
 					'has'				=> isset( $files[self::partPath( $group )] ),
 					'mine'			=> array_slice( $kept, 0, self::SOURCES ),
 					'named'			=> $counts[$group] ?? 0,
@@ -1535,7 +1658,7 @@ namespace Nino\Modules {
 			$path = self::partPath( $group );
 			$part = json_decode( (string) ( $files[$path] ?? '' ), true );
 
-			if( $group === self::PAGE || is_array( $part ) === false || is_array( $part['looks'][$component][$look] ?? null ) === false )
+			if( ( $group === self::PAGE ) !== ( $component === self::PAGE ) || is_array( $part ) === false || is_array( $part['looks'][$component][$look] ?? null ) === false )
 				return null;
 
 			unset( $part['looks'][$component][$look] );
