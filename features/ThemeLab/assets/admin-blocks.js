@@ -11,6 +11,12 @@
  *												in the menu of the row and Delete is the icon at its end: the button of a menu item is in the page only while it is pressed, and the dialogs it opens take it as their opener, which gives the focus
  *												back to the menu button of the row. The button New block stands in the bar of the lab, beside Import from pool.
  *
+ *												The block of a header or a footer is the one the website shows where theme.json names it under frames: Set as standard on one of its forms makes the form the header or the footer of the
+ *												website in the same write, and the standard form of that block is marked Standard of the website, in the list of the forms and in the table. A notice above the table says that the website has no
+ *												header or footer where theme.json names no block of the side or the working theme lacks it, and that it shows one of its own where the template of the side is the project's: Set as standard
+ *												on the form of the block named then asks first (Nino.admin.theme.hard) and replaces it, after a backup. Renaming the block of the website carries frames, taking it away asks and says that the
+ *												website has no header or footer afterwards, and the editor of its forms says that the website shows the form after saving.
+ *
  *												Import in the bar, at its left, opens in Blocks the block pool (admin-pool.js) as a window over the lab: the blocks of every source there is to import from, a tile for each
  *												form of a block. The window has no address; the step back of the browser closes it. An address that ends in a word behind blocks/ - the pool had one - shows the table.
  *
@@ -18,8 +24,8 @@
  *												block of a feature holds is made over it only after the dialog says that the feature's block is hidden. The editor of the Builder (Nino.admin.builder.editor) works on the
  *												sheet of a block: the two calls of the frame of the site round the block, drawn alone on a page of the lab (the draft is held by the kernel's preview), and saves
  *												through the action block-save, soft. The sheet is the level theme-lab-sheet beside the surface of the lab and carries .builder-hosted; its address is
- *												#theme-lab/blocks/<key>, the sheet of a variant #theme-lab/blocks/<key>/<variant> (a key is a key, never a word). Renaming a block that a template names is refused. Taking a block away is soft where no template names it, and a hard change - the state first, the
- *												pages named in the dialog, the tick of the maintenance mode (Nino.admin.theme.hard) - where one does or nobody can say. The lab is read anew after each change.
+ *												#theme-lab/blocks/<key>, the sheet of a variant #theme-lab/blocks/<key>/<variant> (a key is a key, never a word). Renaming a block that a template names is refused. Taking a block away is soft where no template names it and theme.json does not name it as the header or the footer, and a hard change - the state first, the
+ *												pages named in the dialog, the tick of the maintenance mode (Nino.admin.theme.hard) - where one does, where theme.json names it for a side, or nobody can say. The lab is read anew after each change.
  *
  *												A block is a list of forms that stand side by side: block.tpl - the base form - and up to eight variants, each a template of its own. One is the standard form, which is put in where a
  *												person makes no choice; the others can be hidden, which keeps them out of the choice in "Pages" and nowhere else. A press on a block opens its forms as a view of their own under the area (lab.under): the bar
@@ -75,13 +81,38 @@
 		return typeof Nino.admin.theme === 'object' && Nino.admin.theme !== null && typeof Nino.admin.theme.hard === 'object' ? Nino.admin.theme.hard : null;
 	};
 
-	// How many templates name a block, as the finder counts them
+	// How many templates name a block, as the finder counts them: the pages that choose a form of a header or a footer by its word name it too
 	const tally = function( entry ) {
-		return entry.pages + entry.frames + entry.last + ( entry.other ?? 0 );
+		return entry.pages + entry.frames + entry.last + ( entry.other ?? 0 ) + ( entry.words ?? 0 );
 	};
 
+	// The templates that name a block, and the pages that choose it as the header or the footer of the page
 	const namesOf = function( entry ) {
-		return entry.templates.join(', ')+ ( entry.more > 0 ? word( 'looks/more', entry.more ) : '' );
+
+		const names = entry.templates.join(', ')+ ( entry.more > 0 ? word( 'looks/more', entry.more ) : '' );
+		const pages = entry.words ?? 0;
+
+		if( pages === 0 )
+			return names;
+
+		return ( names === '' ? '' : names+ ', ' )+ word( pages === 1 ? 'blocks/used/words/one' : 'blocks/used/words', pages );
+	};
+
+	// What the website shows as the header or the footer of the block's side: { block, found, form, foreign } - null for a block of a page, which has no side of the website
+	const frameOf = function( entry ) {
+
+		if( entry.side !== 'header' && entry.side !== 'footer' )
+			return null;
+
+		return B.lab.data.frames?.[entry.side] ?? { block : '', found : false, form : '', foreign : false };
+	};
+
+	// Whether the website shows the block: theme.json names it for its side and the template of the side is the theme's own, not the project's
+	const siteBlock = function( entry ) {
+
+		const frame = frameOf( entry );
+
+		return frame !== null && frame.block === entry.key && frame.foreign === false;
 	};
 
 	// What the finder says of a block: null where nobody answers
@@ -325,6 +356,10 @@
 			B.open = key;
 			B.form = variant;
 			B.sheet = response;
+
+			// The preview of the editor draws the form on a page of the lab: the header or the footer of the website changes when the form is saved
+			if( response.side === 'header' || response.side === 'footer' )
+				level.insertBefore( el( 'p', 'nino-admin-hint theme-lab-block-site-note', word( 'blocks/sheet/site/'+ response.side ) ), level.firstChild );
 		} );
 	};
 
@@ -422,8 +457,8 @@
 		return cell;
 	};
 
-	// The cell of the mark: the standard form says so
-	const markCell = function( value, row ) {
+	// The cell of the mark: the standard form says so, and the standard form of the block that is the header or the footer of the website says that too
+	const markCell = function( entry, row ) {
 
 		const cell = el( 'span', 'theme-lab-block-form-marks' );
 
@@ -433,6 +468,14 @@
 
 			mark.setAttribute( 'data-state', 'ok' );
 			cell.appendChild( mark );
+
+			if( siteBlock( entry ) === true ) {
+
+				const site = el( 'span', 'nino-admin-badge theme-lab-block-form-site', word('blocks/forms/mark/site') );
+
+				site.setAttribute( 'data-state', 'ok' );
+				cell.appendChild( site );
+			}
 		}
 
 		return cell;
@@ -493,9 +536,18 @@
 
 		const id = row.fid;
 		const buttons = [];
+		const frame = frameOf( entry );
+		// The standard form of the block that the website shows is what it is; any other form, and the form of a block that is not the website's, can be made it. Where the template of the side is the
+		// project's own the standard form of the block that theme.json names takes it over
+		const settled = row.standard === true && ( frame === null || siteBlock( entry ) === true );
 
-		if( count < 2 )
+		if( count < 2 ) {
+
+			if( settled === false )
+				buttons.push( button( word('blocks/forms/standard/set'), function() { standardForm( entry, row ) }, 'theme-lab-variant-standard-'+ id, word( 'blocks/forms/standard/of', row.text ) ) );
+
 			return buttons;
+		}
 
 		const up = Nino.adminUi.iconButton( 'arrow-up', word('blocks/variants/up'), function() { moveVariant( entry, row.name, -1 ) }, { small : true, id : 'theme-lab-variant-up-'+ id } );
 		const down = Nino.adminUi.iconButton( 'arrow-down', word('blocks/variants/down'), function() { moveVariant( entry, row.name, 1 ) }, { small : true, id : 'theme-lab-variant-down-'+ id } );
@@ -506,7 +558,7 @@
 		down.disabled = row.name === PLAIN || row.index > count - 2;
 		buttons.push( up, down );
 
-		if( row.standard === false )
+		if( settled === false )
 			buttons.push( button( word('blocks/forms/standard/set'), function() { standardForm( entry, row ) }, 'theme-lab-variant-standard-'+ id, word( 'blocks/forms/standard/of', row.text ) ) );
 
 		buttons.push( button( word('blocks/variants/rename'), function() { renameVariantDialog( entry, row ) }, 'theme-lab-variant-rename-'+ id, word( 'blocks/variants/rename/of', row.text ) ) );
@@ -555,7 +607,7 @@
 			cards			: true,
 			columns		: [
 				{ key : 'text', label : word('blocks/forms/col/name'), primary : true, sortable : false, render : function( value, row ) { return formCell( entry, row ) } },
-				{ key : 'standard', label : word('blocks/forms/col/mark'), sortable : false, render : markCell },
+				{ key : 'standard', label : word('blocks/forms/col/mark'), sortable : false, render : function( value, row ) { return markCell( entry, row ) } },
 				{ key : 'concealed', label : word('blocks/forms/col/hidden'), sortable : false, render : function( value, row ) { return concealCell( entry, row ) } },
 				{ key : 'usedText', label : word('blocks/col/used'), sortable : false, cell : 'clamp' },
 			],
@@ -707,8 +759,10 @@
 
 		const forms = formsOfEntry( entry );
 		const ordered = forms.filter( function( form ) { return form.standard === true } ).concat( forms.filter( function( form ) { return form.standard !== true } ) );
+		const site = siteBlock( entry );
 
-		return word( 'blocks/col/variants/list', forms.length, ordered.map( formName ).join(', ') );
+		// The standard form of the block that the website shows as its header or footer says so in the list
+		return word( 'blocks/col/variants/list', forms.length, ordered.map( function( form ) { return site === true && form.standard === true ? word( 'blocks/forms/mark/site/of', formName( form ) ) : formName( form ) } ).join(', ') );
 	};
 
 	// Where the finder finds the block: the templates, or why it names none
@@ -802,6 +856,21 @@
 
 		if( B.lab.data.blockMeta?.shell === false )
 			B.main.appendChild( Nino.adminUi.notice( word('blocks/no-shell'), { kind : 'info' } ) );
+
+		// What the website shows as its header and its footer, where that is not a block of the theme: a side that the theme names no block for, or a block it has not, has none; a template of the
+		// project's own is shown in place of the theme's, until the standard form of a block takes the side over
+		[ 'header', 'footer' ].forEach( function( side ) {
+
+			const frame = B.lab.data.frames?.[side];
+
+			if( frame === undefined || frame === null )
+				return;
+
+			if( frame.foreign === true )
+				B.main.appendChild( Nino.adminUi.notice( word( 'blocks/frames/foreign/'+ side ), { kind : 'info' } ) );
+			else if( frame.block === '' || frame.found === false )
+				B.main.appendChild( Nino.adminUi.notice( word( 'blocks/frames/none/'+ side ), { kind : 'info' } ) );
+		} );
 
 		// New block in the bar opens the dialog that makes one, and is there only where the website has a page to show it on
 		B.lab.onLead( 'make', function() { makeDialog() }, 'blocks' );
@@ -1172,7 +1241,9 @@
 		} );
 	};
 
-	// A form is made the standard form: it is put in where a person makes no choice, and a form that was hidden is shown with it. block.tpl is the form named ''. Soft, on the stamp the screen read
+	// A form is made the standard form: it is put in where a person makes no choice, and a form that was hidden is shown with it. block.tpl is the form named ''. Soft, on the stamp the screen read.
+	// Of a block of the header or the footer it is also the one the website shows: theme.json names the block in the same write. Where the website shows a template of the project's own, that is
+	// replaced, and the question says so before - it asks anew where the template became the project's while the screen was open
 	const standardForm = function( entry, form ) {
 
 		if( B.lab.isDirty() === true ) {
@@ -1180,22 +1251,66 @@
 			return;
 		}
 
-		B.lab.call( 'variant-standard', { stamp : B.lab.stamp(), locale : Nino.admin.workLocale.current, key : entry.key, variant : form.name }, function( status, response ) {
+		const side = frameOf( entry ) === null ? '' : entry.side;
 
-			if( status === 200 ) {
-				Nino.adminUi.say( word( 'blocks/forms/standard/done', formName( form ) ) );
-				B.focus = 'theme-lab-variant-edit-'+ formId( entry, form );
-				panel().reload();
-				return;
-			}
+		const send = function( adopt ) {
 
-			if( response !== null && typeof response === 'object' && response.code === 'theme-lab_changed' ) {
-				B.lab.moved();
-				return;
-			}
+			const body = { stamp : B.lab.stamp(), locale : Nino.admin.workLocale.current, key : entry.key, variant : form.name };
 
-			Nino.adminUi.say( Nino.adminUi.api.errorText( status, response, '/_admin/theme-lab/error/block' ), { kind : 'error' } );
-		} );
+			// The word of the one who asked, said only where the question was answered
+			if( adopt === true )
+				body.adopt = true;
+
+			B.lab.call( 'variant-standard', body, function( status, response ) {
+
+				if( status === 200 ) {
+
+					if( response.backup !== undefined && response.backup !== '' )
+						Nino.adminUi.say( word( 'blocks/frames/taken/'+ side, formName( form ), response.backup ) );
+					else
+						Nino.adminUi.say( side === '' ? word( 'blocks/forms/standard/done', formName( form ) ) : word( 'blocks/forms/standard/done/'+ side, formName( form ) ) );
+
+					B.focus = 'theme-lab-variant-edit-'+ formId( entry, form );
+					panel().reload();
+					return;
+				}
+
+				if( response !== null && typeof response === 'object' && response.code === 'theme-lab_changed' ) {
+					B.lab.moved();
+					return;
+				}
+
+				if( response !== null && typeof response === 'object' && response.code === 'theme-lab_block_frame_foreign' ) {
+					takeQuestion( entry, form, side, send );
+					return;
+				}
+
+				Nino.adminUi.say( Nino.adminUi.api.errorText( status, response, '/_admin/theme-lab/error/block' ), { kind : 'error' } );
+			} );
+		};
+
+		if( side !== '' && frameOf( entry ).foreign === true ) {
+			takeQuestion( entry, form, side, send );
+			return;
+		}
+
+		send( false );
+	};
+
+	// The question before the header or the footer that the project wrote is replaced by a form of a block: the replacement cannot be undone but by the backup that is made first. No tick for the maintenance
+	// mode: a backup that is made in the mode would hold the mode
+	const takeQuestion = function( entry, form, side, send ) {
+
+		const tools = hardTools();
+		const title = word( 'blocks/frames/take/title/'+ side );
+		const message = word( 'blocks/frames/take/message/'+ side, entry.name+ ' · '+ formName( form ) );
+
+		if( tools !== null ) {
+			tools.dialog( { title : title, message : message, notes : [], design : false, mode : { may : false }, onYes : function() { send( true ) } } );
+			return;
+		}
+
+		Nino.adminUi.confirm( 'destructive', { title : title, message : message, yes : title, no : Nino.content.getText('/_admin/common/label/cancel'), onChoose : function( yes ) { if( yes === true ) send( true ) } } );
 	};
 
 	// The switch Hidden of a form was pressed: the form is left out of the choice in "Pages", or offered. The switch stands as the server answered: a refusal puts it back. Soft, on the stamp the screen read
@@ -1308,8 +1423,12 @@
 
 		const used = usedOf( entry.key );
 		const count = used === null ? 0 : tally( used );
-		const hard = used === null || count > 0;
+		// The block that theme.json names as the header or the footer: a hard change, as the website has none after it - or keeps the template of its own, where it shows one
+		const named = frameOf( entry )?.block === entry.key;
+		const hard = used === null || count > 0 || named === true;
 		const tools = hardTools();
+		// The block that the website shows as its header or footer: the website has none after it
+		const site = siteBlock( entry ) === true ? word( 'blocks/remove/site/'+ entry.side ) : '';
 
 		const send = function( ticks ) {
 
@@ -1333,7 +1452,7 @@
 				Nino.adminUi.say( Nino.adminUi.api.errorText( status, response, '/_admin/theme-lab/error/block' ), { kind : 'error' } );
 
 				// A block that is named after all, or a change that was refused after it began: the screen is read anew
-				if( response !== null && typeof response === 'object' && ( response.code === 'theme-lab_block_used' || response.state !== undefined ) )
+				if( response !== null && typeof response === 'object' && ( response.code === 'theme-lab_block_used' || response.code === 'theme-lab_block_frame' || response.state !== undefined ) )
 					panel().reload();
 			} );
 		};
@@ -1351,7 +1470,10 @@
 			return;
 		}
 
-		const message = used === null ? word( 'blocks/remove/unknown', entry.key ) : word( count === 1 ? 'blocks/remove/used/one' : 'blocks/remove/used', entry.key, count, namesOf( used ) );
+		// No template names a block that only theme.json does: the question says what the website has afterwards, and does not count nought templates
+		const only = used !== null && count === 0;
+		const message = only === true ? ( site === '' ? word( 'blocks/remove/frame/own', entry.key ) : site+ ' '+ word('blocks/remove/frame/backup') )
+			: ( used === null ? word( 'blocks/remove/unknown', entry.key ) : word( count === 1 ? 'blocks/remove/used/one' : 'blocks/remove/used', entry.key, count, namesOf( used ) ) )+ ( site === '' ? '' : ' '+ site );
 
 		if( tools !== null ) {
 

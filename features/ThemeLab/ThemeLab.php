@@ -1251,6 +1251,24 @@ namespace Nino\Modules {
 					$out['forms'][$key][self::_clean( (string) $form, \Nino\Components::NAME_LENGTH )] = self::_named( $entry );
 			}
 
+			// The pages that choose a form of a header or a footer by its word: the form of the word is named by them, as a template names it. The answerers of USES say the words as side => word => the number of
+			// pages; the map of the build says which block and which form a word is, and the word of a form that the map lacks names nothing that is here
+			$map = \Nino\Modules\Theme\Frames::map( $appData );
+
+			foreach( \Nino\Modules\Theme::SIDES as $side )
+				foreach( $map[$side]['words'] as $word => $form ) {
+
+					$count = $asked['words'][$side][$word] ?? null;
+					$count = is_array( $count ) === true ? ( $count['pages'] ?? 0 ) : $count;
+					$count = is_int( $count ) === true ? max( 0, $count ) : 0;
+
+					if( $count === 0 )
+						continue;
+
+					$out['blocks'][$form['block']] = self::_chosen( $out['blocks'][$form['block']] ?? self::_named( null ), $count );
+					$out['forms'][$form['block']][$form['variant']] = self::_chosen( $out['forms'][$form['block']][$form['variant']] ?? self::_named( null ), $count );
+				}
+
 			// The pages that show the standard look of the page: those that draw the scaffold of the document - [template /templates/html-header], or a [frame] of the header, the way
 			// \Nino\Modules\Template::frameFiles() reads them - or call [page], and that choose no look the theme has (a look that is none is the standard too, as the kernel draws it). The finder counts
 			// calls and the scaffold is no call, so the routes and the source of each template are read here; a template without the scaffold has no <html> and no class
@@ -1332,6 +1350,21 @@ namespace Nino\Modules {
 		}
 
 		/**
+		 *	An entry of the finder with the pages that choose the form by its word, as the header or the footer of the page: they name the form without a template of the folder that carries its marks
+		 *
+		 *	@param		array			$entry				As _named() makes it
+		 *	@param		int				$pages				How many pages choose the word
+		 *
+		 *	@return 	array
+		 */
+		private static function _chosen( array $entry, int $pages ): array {
+
+			$entry['words'] += $pages;
+
+			return $entry;
+		}
+
+		/**
 		 *	The entries of the forms of a block - block.tpl under '' and each variant under its name - as one: the counts added, the names of the templates once each
 		 *
 		 *	@param		array			$forms				form => the entry the hook answers
@@ -1379,6 +1412,7 @@ namespace Nino\Modules {
 				'frames'		=> $count( 'frames' ),
 				'last'			=> $count( 'last' ),
 				'other'			=> $count( 'other' ),
+				'words'			=> $count( 'words' ),
 				'calls'			=> $count( 'calls' ),
 				'templates'	=> array_map( static fn( string|int $name ): string => self::_clean( (string) $name, 80 ), array_slice( $names, 0, self::NAMED ) ),
 				'more'			=> max( 0, count( $names ) - self::NAMED ),
@@ -1431,6 +1465,73 @@ namespace Nino\Modules {
 			$uses = self::uses( $appData );
 
 			return $uses['known'] === false ? null : ( $uses['forms'][$key][$variant] ?? self::_named( null ) );
+		}
+
+		/**
+		 *	What the website shows as its header and its footer, for the screen: the block that theme.json names for the side, whether the working theme has it, the form it is shown in and whether the
+		 *	template of the side is the project's own - a file frame-<side>.tpl that no build of a theme wrote, which the website shows in place of the block until Theme::adoptFrames() takes it over. The
+		 *	owner of the file is the map of the last build (Theme\Frames::map(), the list of the files the build owns); nothing is read of the template
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *
+		 *	@return 	array											side => [ 'block' => the key theme.json names, '' for none, 'found' => whether the working theme has a block of that key and of the category of the side, 'form' => the name of the standard form of that block,
+		 *																'' for block.tpl, 'foreign' => whether the file frame-<side>.tpl is the project's ]
+		 */
+		public static function frames( array &$appData ): array {
+
+			$json = json_decode( (string) ( Theme::current( $appData )['files'][self::INFO] ?? '' ), true );
+			$named = is_array( $json ) === true && is_array( $json['frames'] ?? null ) === true ? $json['frames'] : [];
+			$owned = \Nino\Modules\Theme\Frames::map( $appData )['files'];
+			$blocks = \Nino\Blocks::all( $appData );
+			$out = [];
+
+			foreach( Theme::SIDES as $side ) {
+
+				$block = is_string( $named[$side] ?? null ) === true ? $named[$side] : '';
+				$entry = $block === '' ? null : ( $blocks[$block] ?? null );
+				$found = is_array( $entry ) === true && (string) $entry['origin'] === 'theme' && (string) $entry['category'] === $side;
+				$file = \Nino\Filesystem::path( $appData, '/templates/frame-'. $side. '.tpl' );
+
+				$out[$side] = [
+					'block'		=> $block,
+					'found'		=> $found,
+					'form'		=> $found === true ? (string) ( $entry['standard'] ?? '' ) : '',
+					'foreign'	=> ( is_file( $file ) === true || is_link( $file ) === true ) && in_array( 'frame-'. $side. '.tpl', $owned, true ) === false,
+				];
+			}
+
+			return $out;
+		}
+
+		/**
+		 *	The theme.json of the working theme with the blocks of its frames changed: for each side given the block of the website, or null to take the side away - and the key frames with the last of them. Everything
+		 *	else in the file is the file's own, key by key, in the form the lab writes it in
+		 *
+		 *	@param		array			$files				As Theme::current() answers them
+		 *	@param		array			$set					side => the key of the block, or null
+		 *
+		 *	@return 	string										The bytes of the new theme.json
+		 */
+		public static function framed( array $files, array $set ): string {
+
+			$json = json_decode( (string) ( $files[self::INFO] ?? '' ) );
+			$json = $json instanceof \stdClass ? $json : new \stdClass();
+			$frames = isset( $json->frames ) === true && $json->frames instanceof \stdClass ? $json->frames : new \stdClass();
+
+			foreach( $set as $side => $block ) {
+
+				if( $block === null )
+					unset( $frames->$side );
+				else
+					$frames->$side = $block;
+			}
+
+			if( get_object_vars( $frames ) === [] )
+				unset( $json->frames );
+			else
+				$json->frames = $frames;
+
+			return (string) json_encode( $json, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ). "\n";
 		}
 
 		/**
@@ -1638,7 +1739,7 @@ namespace Nino\Modules {
 		 */
 		public static function tally( array $entry ): int {
 
-			return $entry['pages'] + $entry['frames'] + $entry['last'] + $entry['other'];
+			return $entry['pages'] + $entry['frames'] + $entry['last'] + $entry['other'] + ( $entry['words'] ?? 0 );
 		}
 
 		/**

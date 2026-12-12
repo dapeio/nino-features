@@ -15,6 +15,8 @@ declare(strict_types=1);
  *												E. saving: block.json keeps its label, variants, source and rank; the words; a picture that was put aside lands in images/; the stamp; the details alone
  *												F. renaming: the files move, a block that is named is not renamed, the keys that are taken
  *												G. removing: unused is soft, used is hard - refused without the flag, with it a state is kept first and the pages stay as they are and draw -, where nobody answers it is hard
+ *												G2. the block of the website: renaming carries frames of theme.json, taking it away is hard - refused without the flag, with it a state first - and removes the entry and the template, a template of the project's own stays, pages that
+ *												   choose a form by its word make it hard
  *												H. the right: every action asks for it and writes nothing without it; a stale stamp is 409 for each
  *
  *	Usage: php features/ThemeLab/tests/theme-lab-blocks-smoke.php
@@ -466,6 +468,77 @@ check( 'the tick of the maintenance mode for a hard removal needs the right of t
 
 [ $status, $body ] = blkCall( $app, 'block-remove', [ 'key' => 'unasked', 'maintenance' => true ] );
 check( 'the maintenance tick is for a hard change only: a block no page names is taken away soft, whatever the tick says', $status === 200 && ( $body['hard'] ?? null ) === false && array_key_exists( 'maintenance', $body ) === true && $body['maintenance'] === null );
+
+echo "\nG2. The block of the website: renamed and taken away\n";
+
+$app = $project();
+$dir = ninoSandboxDir( $app );
+$templates = $dir. '/private/templates';
+$named = static function() use ( $working ): array {
+	return (array) ( json_decode( $working()['theme.json'] ?? '', true )['frames'] ?? [] );
+};
+
+blkCall( $app, 'block-make', [ 'name' => 'Top strip', 'category' => 'header', 'side' => 'header' ] );
+blkCall( $app, 'block-make', [ 'name' => 'Bottom strip', 'category' => 'footer', 'side' => 'footer' ] );
+blkCall( $app, 'variant-standard', [ 'key' => 'top-strip', 'variant' => '', 'locale' => 'de_DE', 'stamp' => Theme::stamp( $app ) ] );
+check( 'the block that is the header of the website is named by theme.json', $named()['header'] === 'top-strip' && ThemeLab::frames( $app )['header']['block'] === 'top-strip' && ThemeLab::frames( $app )['header']['found'] === true );
+$ids = $states();
+[ $status, $body ] = blkCall( $app, 'block-rename', [ 'key' => 'top-strip', 'to' => 'top-bar' ] );
+check( 'a block that is the header of the website is renamed soft and the website follows in the same write: theme.json names the new key, the template of the header is the source of the block, no state is kept', $status === 200 && $named()['header'] === 'top-bar' && $named()['footer'] === 'start-footer'
+	&& (string) file_get_contents( $templates. '/frame-header.tpl' ) === ( $working()['blocks/top-bar/block.tpl'] ?? null ) && $states() === $ids && ( $body['frames']['header']['block'] ?? '' ) === 'top-bar' && ( $body['frames']['header']['found'] ?? null ) === true );
+[ $status, $body ] = blkCall( $app, 'block-rename', [ 'key' => 'bottom-strip', 'to' => 'bottom-bar' ] );
+check( 'a block that is not named by theme.json leaves it as it is', $status === 200 && $named() === [ 'header' => 'top-bar', 'footer' => 'start-footer' ] );
+
+// The footer the project wrote: the standard form of a footer block is asked for first
+file_put_contents( $templates. '/frame-footer.tpl', '<footer>Meiner</footer>' );
+$mapFile = $dir. '/private/data/theme/live/frames.php';
+$map = (array) include $mapFile;
+$map['files'] = array_values( array_diff( $map['files'], [ 'frame-footer.tpl' ] ) );
+file_put_contents( $mapFile, '<?php return '. var_export( $map, true ). ';' );
+$tree = blkTree( $dir );
+[ $status, $body ] = blkCall( $app, 'variant-standard', [ 'key' => 'bottom-bar', 'variant' => '', 'stamp' => Theme::stamp( $app ) ] );
+$said['theme-lab_block_frame_foreign'] = $body['code'] ?? '';
+check( 'where the footer is the project\'s own the standard form of a footer block is refused until it is confirmed: 409, theme-lab_block_frame_foreign, nothing written', $status === 409 && ( $body['code'] ?? '' ) === 'theme-lab_block_frame_foreign' && blkTree( $dir ) === $tree && ThemeLab::frames( $app )['footer']['foreign'] === true );
+check( 'the block of the footer that theme.json names is not the website\'s: the footer is the project\'s - the lab says so, and the file stays through a rename of the block it names', ( function() use ( &$app, $named, $templates ): bool {
+
+	[ $status ] = blkCall( $app, 'block-rename', [ 'key' => 'start-footer', 'to' => 'start-foot' ] );
+
+	return $status === 200 && $named()['footer'] === 'start-foot' && (string) file_get_contents( $templates. '/frame-footer.tpl' ) === '<footer>Meiner</footer>' && ThemeLab::frames( $app )['footer']['foreign'] === true;
+} )() );
+
+// Taking it away: the website has none after it, so the change is hard - refused until the request says it knows, then a state first
+$ids = $states();
+$tree = blkTree( $dir );
+[ $status, $body ] = blkCall( $app, 'block-remove', [ 'key' => 'top-bar' ] );
+$said['theme-lab_block_frame'] = $body['code'] ?? '';
+check( 'a block that is the header of the website and no page chooses is refused without the word hard: 409, theme-lab_block_frame with the key, no count of templates as the reason, nothing written, no state', $status === 409 && ( $body['code'] ?? '' ) === 'theme-lab_block_frame' && ( $body['params'] ?? [] ) === [ 'top-bar' ]
+	&& blkTree( $dir ) === $tree && $states() === $ids && $named()['header'] === 'top-bar' );
+[ $status, $body ] = blkCall( $app, 'block-remove', [ 'key' => 'top-bar', 'hard' => true ] );
+check( 'with the word hard a state is kept first and theme.json names no header in the same change: the footer stays, the template of the header is gone, the lab says the website has none', $status === 200 && ( $body['hard'] ?? null ) === true && ( $body['state'] ?? '' ) !== '' && count( $states() ) === count( $ids ) + 1
+	&& array_key_exists( 'header', $named() ) === false && $named()['footer'] === 'start-foot' && is_file( $templates. '/frame-header.tpl' ) === false
+	&& ( $body['frames']['header'] ?? [] ) === [ 'block' => '', 'found' => false, 'form' => '', 'foreign' => false ] && ThemeLab::frames( $app )['header']['block'] === '' );
+
+// A block that pages choose forms of by their words is hard
+blkCall( $app, 'block-make', [ 'name' => 'Wide strip', 'category' => 'header', 'side' => 'header' ] );
+blkCall( $app, 'variant-standard', [ 'key' => 'wide-strip', 'variant' => '', 'stamp' => Theme::stamp( $app ) ] );
+$word = '';
+foreach( \Nino\Modules\Theme\Frames::map( $app )['header']['words'] as $found => $form )
+	if( $form['block'] === 'wide-strip' )
+		$word = (string) $found;
+
+$wordsOn = true;
+\Nino\Callbacks::registerCallback( $app, Theme::USES, static function( array &$appData, mixed &$answer = null ) use ( &$wordsOn, &$word ): array {
+
+	$answer = is_array( $answer ) === true ? $answer : [];
+
+	return $wordsOn === false ? $answer : $answer + [ 'words' => [ 'header' => [ $word => [ 'pages' => 4 ] ] ] ];
+} );
+$tree = blkTree( $dir );
+[ $status, $body ] = blkCall( $app, 'block-remove', [ 'key' => 'wide-strip' ] );
+check( 'a block of which pages choose a form by its word is hard: 409, theme-lab_block_used with the number of the pages, nothing written', $word !== '' && $status === 409 && ( $body['code'] ?? '' ) === 'theme-lab_block_used' && ( $body['params'] ?? [] ) === [ 'wide-strip', 4 ] && ( $body['used']['words'] ?? 0 ) === 4 && blkTree( $dir ) === $tree );
+[ $status, $body ] = blkCall( $app, 'block-remove', [ 'key' => 'wide-strip', 'hard' => true ] );
+check( 'with the word a state is kept first and theme.json stops naming the block in the same change', $status === 200 && ( $body['hard'] ?? null ) === true && ( $body['state'] ?? '' ) !== '' && array_key_exists( 'header', $named() ) === false && is_file( $templates. '/frame-header.tpl' ) === false );
+$wordsOn = false;
 
 echo "\nH. The right\n";
 

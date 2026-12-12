@@ -383,7 +383,7 @@ namespace Nino\Modules\ThemeLab {
 		 *																	second and its size are the same, and block.json written twice in a second with as many bytes - two variants that change places - is that (measured: the list
 		 *																	of the answer kept the order of the first write); the next read makes the file of the cache anew
 		 *
-		 *	@return 	array
+		 *	@return 	array											'stamp', 'blocks', 'uses' and 'frames' (what the website shows as its header and its footer: Feature::frames())
 		 */
 		private static function _screen( array &$appData, bool $written = false ): array {
 
@@ -392,7 +392,7 @@ namespace Nino\Modules\ThemeLab {
 
 			unset( $appData['./nino/blocks/state'] );
 
-			return [ 'stamp' => Theme::stamp( $appData ), 'blocks' => Sheet::listed( $appData, \Nino\Admin\Admin::sessionLocale( $appData ) ), 'uses' => Feature::uses( $appData ) ];
+			return [ 'stamp' => Theme::stamp( $appData ), 'blocks' => Sheet::listed( $appData, \Nino\Admin\Admin::sessionLocale( $appData ) ), 'uses' => Feature::uses( $appData ), 'frames' => Feature::frames( $appData ) ];
 		}
 
 		// --- the screen ---------------------------------------------------------------------------------------------------------
@@ -1196,7 +1196,7 @@ namespace Nino\Modules\ThemeLab {
 				return;
 			}
 
-			$files = Sheet::removal( $appData, $key );
+			$files = Sheet::removal( $appData, $key ) + self::_frames( $appData, $key, $to );
 
 			foreach( Sheet::folder( Theme::current( $appData )['files'], $key ) as $path => $bytes )
 				$files[Sheet::DIR. $to. '/'. $path] = $bytes;
@@ -1212,8 +1212,9 @@ namespace Nino\Modules\ThemeLab {
 		}
 
 		/**
-		 *	Take a block away from the working theme: the whole of blocks/<key>/. Soft where no template names the block; a hard change - the state first (Theme::change(), the occasion remove-block) -
-		 *	where a page or a frame does, or where nobody can say, which the request has to say it knows (hard, else theme-lab_block_used with what names the block). The pages that name it
+		 *	Take a block away from the working theme: the whole of blocks/<key>/. Soft where no template names the block and theme.json does not name it as the header or the footer of the website; a hard change - the state first (Theme::change(), the occasion remove-block) -
+		 *	where a page or a frame does, where theme.json names it for a side, or where nobody can say, which the request has to say it knows (hard, else theme-lab_block_used with what names the block, or theme-lab_block_frame
+		 *	where only theme.json names it). The pages that name it
 		 *	stay as they are and say that the block is not in the project. The website goes into the maintenance mode for a hard change where the request asks and the account may
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
@@ -1236,12 +1237,18 @@ namespace Nino\Modules\ThemeLab {
 			// What names the block is read here, outside the lock of Theme that the write below takes: a page that is saved between this reading and the write is not seen by a soft removal,
 			// and draws "not in this project" from then on, as every page does that names a block the project lacks
 			$used = Feature::blockUsed( $appData, $key );
-			$hard = $used === null || Feature::tally( $used ) > 0;
+			$named = self::_frames( $appData, $key, null ) !== [];
+			$hard = $used === null || Feature::tally( $used ) > 0 || $named === true;
 			$maintenance = ( $data['maintenance'] ?? false ) === true;
 
 			if( $hard === true && ( $data['hard'] ?? false ) !== true ) {
 
-				self::_fail( $request, 409, 'the block is named by templates', 'theme-lab_block_used', [ $key, $used === null ? 0 : Feature::tally( $used ) ] );
+				// A block that no template names and theme.json names as the header or the footer is refused for that: the website has none after it, and a count of nought is no reason
+				if( $used !== null && Feature::tally( $used ) === 0 )
+					self::_fail( $request, 409, 'the block is the header or the footer of the website', 'theme-lab_block_frame', [ $key ] );
+				else
+					self::_fail( $request, 409, 'the block is named by templates', 'theme-lab_block_used', [ $key, $used === null ? 0 : Feature::tally( $used ) ] );
+
 				$request['/nino/http/response']['body'] += [ 'used' => $used ];
 
 				return;
@@ -1253,7 +1260,8 @@ namespace Nino\Modules\ThemeLab {
 				return;
 			}
 
-			$files = Sheet::removal( $appData, $key );
+			// The website that has the block as its header or its footer has none after it: theme.json stops naming it in the same change
+			$files = Sheet::removal( $appData, $key ) + self::_frames( $appData, $key, null );
 			$done = $hard === true ? Theme::change( $appData, $files, $stamp, 'remove-block', $key, $maintenance ) : Theme::write( $appData, $files, $stamp ) + [ 'state' => '', 'maintenance' => null ];
 
 			if( $done['problem'] !== null ) {
@@ -1307,20 +1315,55 @@ namespace Nino\Modules\ThemeLab {
 		 *
 		 *	@param		array			$parts				As Sheet::partsOf() has them, changed
 		 *	@param		array			$more					What the answer says besides the screen
+		 *	@param		array			$with					Files of the working theme that are written in the same change: path => bytes
+		 *	@param		\Closure|null	$after				function(): array|false called when the write is done - what it answers is said by the answer besides $more, false after it answered the request; the write stays
 		 */
-		private static function _written( array &$appData, array &$request, array $call, array $parts, array $more ): void {
+		private static function _written( array &$appData, array &$request, array $call, array $parts, array $more, array $with = [], ?\Closure $after = null ): void {
 
 			if( self::_checked( $appData, $request, $call['key'], $parts ) === false )
 				return;
 
-			$done = Theme::write( $appData, Sheet::files( $appData, $call['key'], $parts ), $call['stamp'] );
+			$done = Theme::write( $appData, $with + Sheet::files( $appData, $call['key'], $parts ), $call['stamp'] );
 
 			if( $done['problem'] !== null ) {
 				self::_refused( $request, $done['problem'] );
 				return;
 			}
 
+			if( $after !== null ) {
+
+				$told = $after();
+
+				if( $told === false )
+					return;
+
+				$more += $told;
+			}
+
 			\Nino\Http::ok( $request, [ 'key' => $call['key'] ] + $more + self::_screen( $appData, true ) );
+		}
+
+		/**
+		 *	The theme.json for a change of the block of the website: where the working theme names the block as the header or the footer of the website, the file with that side given the new key - or taken
+		 *	away, with null -, so that the website follows the block in the same write
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$key					The block that is renamed or taken away
+		 *	@param		string|null	$to					Its new key, null for a block that goes
+		 *
+		 *	@return 	array											[ 'theme.json' => the bytes ] where the website has the block as a header or a footer, else []
+		 */
+		private static function _frames( array &$appData, string $key, ?string $to ): array {
+
+			$files = Theme::current( $appData )['files'];
+			$named = Feature::frames( $appData );
+			$set = [];
+
+			foreach( Theme::SIDES as $side )
+				if( $named[$side]['block'] === $key )
+					$set[$side] = $to;
+
+			return $set === [] ? [] : [ Feature::INFO => Feature::framed( $files, $set ) ];
 		}
 
 		/**
@@ -1535,6 +1578,10 @@ namespace Nino\Modules\ThemeLab {
 		 *	Make a form the standard form of the block: the one that is put in where a person makes no choice and that stands first in every list. block.tpl is '' (the key is left out of block.json); a
 		 *	hidden form that becomes the standard form is shown in the same write, since the standard form is always offered. No file is swapped. Soft, on the stamp the screen read
 		 *
+		 *	A block of the header or the footer is the one of the website as well: the same write makes theme.json name it for its side (frames), and the website shows the standard form of the block from the build
+		 *	that follows. Where the template of the side is the project's own - the website shows a header that no theme built - that is replaced, which cannot be undone but by the backup that is made first
+		 *	(Theme::adoptFrames()): the request has to say it knows (adopt), else theme-lab_block_frame_foreign with the side and nothing is written. The write comes first and the takeover after it (backup, the template becomes the build's, a build): a write that is refused takes nothing over and makes no backup, and a refusal of the backup after it leaves theme.json naming the block and the template the project's, said as the refusal of Theme. The maintenance mode is refused before the write
+		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		array 		&$request			(reference) Current server request
 		 *
@@ -1549,6 +1596,17 @@ namespace Nino\Modules\ThemeLab {
 				return;
 
 			$meta = $call['meta'];
+			$side = self::_side( $appData, $call['key'] );
+			$framed = in_array( $side, Theme::SIDES, true ) === true;
+
+			// The block of the header or the footer: the website takes it as its own, and a template of the side that the project wrote is not replaced without the word of the one who asks
+			if( $framed === true && Feature::frames( $appData )[$side]['foreign'] === true && ( $call['data']['adopt'] ?? false ) !== true ) {
+
+				self::_fail( $request, 409, 'the website shows a '. $side. ' of its own', 'theme-lab_block_frame_foreign', [ $side ] );
+				$request['/nino/http/response']['body'] += [ 'side' => $side ];
+
+				return;
+			}
 
 			if( $form === '' ) {
 				unset( $meta['standard'], $meta['hidden'] );
@@ -1558,7 +1616,38 @@ namespace Nino\Modules\ThemeLab {
 				unset( $meta['variants'][$form]['hidden'] );
 			}
 
-			self::_written( $appData, $request, $call, [ 'json' => json_encode( $meta, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ). "\n" ] + $call['old'], [ 'variant' => $form ] );
+			$with = $framed === true ? [ Feature::INFO => Feature::framed( Theme::current( $appData )['files'], [ $side => $call['key'] ] ) ] : [];
+			$foreign = $framed === true && Feature::frames( $appData )[$side]['foreign'] === true;
+
+			// The backup is refused in the maintenance mode: that is told before a byte is written
+			if( $foreign === true && Theme::maintenanceOn( $appData ) === true ) {
+
+				self::_refused( $request, [ 'code' => 'frames_mode', 'path' => '', 'params' => [] ] );
+				return;
+			}
+
+			// The write comes first, on the stamp the screen read: a change of somebody else makes it refuse and nothing is taken over, no backup is made. The build leaves the template of the project where it is.
+			// Then the backup, the template becomes the build's and the build writes it from the form. A refusal at that point leaves theme.json naming the block and the template the project's: the lab says so
+			$after = $foreign === false ? null : static function() use ( &$appData, &$request, $side ): array|false {
+
+				$taken = Theme::adoptFrames( $appData, [ $side ] );
+
+				if( $taken['problem'] !== null ) {
+					self::_refused( $request, $taken['problem'] );
+					return false;
+				}
+
+				$built = Theme::build( $appData, true );
+
+				if( $built['problem'] !== null ) {
+					self::_refused( $request, $built['problem'] );
+					return false;
+				}
+
+				return [ 'backup' => (string) $taken['backup'], 'taken' => $taken['adopted'] ];
+			};
+
+			self::_written( $appData, $request, $call, [ 'json' => json_encode( $meta, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ). "\n" ] + $call['old'], [ 'variant' => $form ], $with, $after );
 		}
 
 		/**

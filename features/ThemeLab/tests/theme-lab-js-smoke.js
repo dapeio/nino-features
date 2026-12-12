@@ -4849,6 +4849,219 @@ const openVariants = function( w, key ) { fire( idOf( w, 'theme-lab-block-varian
 	check( 'Delete on the standard form says that block.tpl is the standard afterwards', v.dialog() !== null && text( v.dialog() ).indexOf( T('blocks/variants/remove/standard') ) !== -1 );
 }
 
+// A header block with a second form, a footer block with one, and what the website shows of the two sides
+const SITE = function( frames, extra, uses ) {
+
+	const forms = [ FORM( '', 'Full' ), FORM( 'slim', 'Slim' ) ];
+
+	return BLOCKS( Object.assign( {
+		blocks : [ ENTRY( 'bottom-bar', 'footer' ), ENTRY( 'top-bar', 'header', { variants : 1, forms : forms } ), ENTRY( 'used-one', 'page' ) ],
+		frames : Object.assign( { header : { block : 'top-bar', found : true, form : '', foreign : false }, footer : { block : 'bottom-bar', found : true, form : '', foreign : false } }, frames ?? {} ),
+		uses : Object.assign( { known : true, looks : {}, bare : {}, blocks : {}, forms : {} }, uses ?? {} ),
+	}, extra ?? {} ) );
+};
+
+{
+	// The header and the footer of the website: the standard form of the block that the website shows says so in the list of the forms and in the table of the blocks; a form that is not the standard form of
+	// that block, and the standard form of a block that the website does not show, can be made the header or the footer of the website - the standard form of the block of a page leaves the website alone
+	const w = world();
+
+	w.h.Nino.admin.workLocale.current = 'en_US';
+	w.open( SITE(), [ 'blocks' ] );
+	check( 'the table of the blocks says the standard form of the block that the website shows - the header, the footer - in the list of its forms', cellsOf( rowOf( w, 'top-bar' ) )[2] === w.h.ui.format( T('blocks/col/variants/list'), 2, w.h.ui.format( T('blocks/forms/mark/site/of'), 'Full' )+ ', Slim' )
+		&& cellsOf( rowOf( w, 'bottom-bar' ) )[2] === w.h.ui.format( T('blocks/col/variants/list'), 1, w.h.ui.format( T('blocks/forms/mark/site/of'), T('blocks/forms/base') ) ) && cellsOf( rowOf( w, 'used-one' ) )[2].indexOf( T('blocks/forms/mark/site') ) === -1 );
+	check( '...and says nothing above the table where the website shows a block for both sides', text( w.mount ).indexOf( T('blocks/frames/none/header') ) === -1 && text( w.mount ).indexOf( T('blocks/frames/none/footer') ) === -1 && text( w.mount ).indexOf( T('blocks/frames/foreign/header') ) === -1 );
+	openVariants( w, 'top-bar' );
+	check( 'the list of the forms marks the standard form of the block of the website with the Standard and the Standard of the website, and no other form', cellsOf( formRows( w )[0] )[1] === T('blocks/forms/mark/standard')+ T('blocks/forms/mark/site') && cellsOf( formRows( w )[1] )[1] === '' );
+	check( '...the standard form of that block has no Set as standard: it is what it is; the other form has', idOf( w, 'theme-lab-variant-standard-top-bar' ) === undefined && ( fire( menuOf( rowOf( w, '-' ) ), 'click' ), itemsOf( rowOf( w, '-' ) ).filter( function( one ) { return flat( one ) === w.h.ui.format( T('blocks/forms/standard/of'), 'Full' ) } ).length === 0 )
+		&& pressForm( w, 'top-bar', 'slim', w.h.ui.format( T('blocks/forms/standard/of'), 'Slim' ) ) === true );
+
+	const set = w.requests.find( function( r ) { return r.action === 'theme-lab/variant-standard' } );
+
+	check( 'Set as standard on a form of a header block sends what it sent for a block of a page: the block and the form on the stamp the screen read - nothing says the website, the server knows the side', set !== undefined && JSON.stringify( set.payload ) === JSON.stringify( { stamp : 'stamp-1', locale : 'en_US', key : 'top-bar', variant : 'slim' } ) );
+
+	const said = [];
+
+	w.h.ui.say = function( words ) { said.push( words ) };
+	w.reply( 'theme-lab/variant-standard', 200, { stamp : 'stamp-2', key : 'top-bar', variant : 'slim' } );
+	check( '...and the answer says that the form is the standard form and the header of the website', said[said.length - 1] === w.h.ui.format( T('blocks/forms/standard/done/header'), 'Slim' ) );
+
+	// A block of the header that is not the one the website shows: its standard form can be made it
+	const x = world();
+
+	x.h.Nino.admin.workLocale.current = 'en_US';
+	x.open( SITE( { header : { block : '', found : false, form : '', foreign : false } } ), [ 'blocks' ] );
+	check( 'where the website has no header the lab says it above the table, and the footer it has says nothing', text( x.mount ).indexOf( T('blocks/frames/none/header') ) !== -1 && text( x.mount ).indexOf( T('blocks/frames/none/footer') ) === -1 && cellsOf( rowOf( x, 'top-bar' ) )[2].indexOf( T('blocks/forms/mark/site') ) === -1 );
+	check( '...a block that theme.json names and the working theme has not says the same', ( function() {
+
+		const y = world();
+
+		y.open( SITE( { footer : { block : 'gone', found : false, form : '', foreign : false } } ), [ 'blocks' ] );
+
+		return text( y.mount ).indexOf( T('blocks/frames/none/footer') ) !== -1 && text( y.mount ).indexOf( T('blocks/frames/none/header') ) === -1;
+	} )() );
+	openVariants( x, 'top-bar' );
+	check( '...the standard form of the block of the header has Set as standard, as the form of a block of a page has it where it is not the standard', pressForm( x, 'top-bar', '', x.h.ui.format( T('blocks/forms/standard/of'), 'Full' ) ) === true && x.requests.find( function( r ) { return r.action === 'theme-lab/variant-standard' } )?.payload.variant === '' );
+
+	// A block with no variant: its one form is the standard form, and where the block is not the website's it can be made it
+	const z = world();
+
+	z.h.Nino.admin.workLocale.current = 'en_US';
+	z.open( SITE( { footer : { block : '', found : false, form : '', foreign : false } } ), [ 'blocks' ] );
+	openVariants( z, 'bottom-bar' );
+	check( 'a footer block with one form: its row has Set as standard, and a press sends it', idOf( z, 'theme-lab-variant-standard-bottom-bar' ) !== undefined && ( fire( idOf( z, 'theme-lab-variant-standard-bottom-bar' ), 'click' ), z.requests.find( function( r ) { return r.action === 'theme-lab/variant-standard' } )?.payload.key === 'bottom-bar' ) );
+	check( '...the block of the website has no button on its one form', ( function() {
+
+		const y = world();
+
+		y.open( SITE(), [ 'blocks' ] );
+		openVariants( y, 'bottom-bar' );
+
+		return idOf( y, 'theme-lab-variant-standard-bottom-bar' ) === undefined && cellsOf( formRows( y )[0] )[1] === T('blocks/forms/mark/standard')+ T('blocks/forms/mark/site');
+	} )() );
+	check( '...and the standard form of a block of a page has none, as for any block of a page', ( function() {
+
+		const y = world();
+
+		y.open( SITE(), [ 'blocks' ] );
+		openVariants( y, 'used-one' );
+
+		return idOf( y, 'theme-lab-variant-standard-used-one' ) === undefined;
+	} )() );
+}
+
+{
+	// The header the project wrote: the website shows it and not the theme's. The lab says it, the standard form of the block that theme.json names takes it over after a question, and the request says it was asked
+	const foreign = { header : { block : 'top-bar', found : true, form : '', foreign : true } };
+	const w = world();
+
+	w.h.Nino.admin.workLocale.current = 'en_US';
+	w.open( SITE( foreign ), [ 'blocks' ] );
+	check( 'the lab says that the website shows a header of its own, above the table, and the standard form of the block is not marked as the website\'s', text( w.mount ).indexOf( T('blocks/frames/foreign/header') ) !== -1 && text( w.mount ).indexOf( T('blocks/frames/none/header') ) === -1 && cellsOf( rowOf( w, 'top-bar' ) )[2].indexOf( T('blocks/forms/mark/site') ) === -1 );
+	openVariants( w, 'top-bar' );
+	check( '...the standard form has Set as standard and no mark of the website: it takes the header over', cellsOf( formRows( w )[0] )[1] === T('blocks/forms/mark/standard') && pressForm( w, 'top-bar', '', w.h.ui.format( T('blocks/forms/standard/of'), 'Full' ) ) === true );
+	check( '...the press asks first and sends nothing: the question names the replacement and the backup, the button the act', w.requests.every( function( r ) { return r.action !== 'theme-lab/variant-standard' } ) && w.dialog() !== null && text( w.dialog() ).indexOf( w.h.ui.format( T('blocks/frames/take/message/header'), 'Name of top-bar · Full' ) ) !== -1 && text( w.dialog() ).indexOf( T('blocks/frames/take/title/header') ) !== -1 );
+	check( '...it has no tick for the maintenance mode: a backup that is made in the mode would hold the mode', fieldsOf( w.dialog() ).ticks.length === 0 );
+	w.press( 'Cancel' );
+	check( 'Cancel sends nothing', w.requests.every( function( r ) { return r.action !== 'theme-lab/variant-standard' } ) );
+	pressForm( w, 'top-bar', '', w.h.ui.format( T('blocks/forms/standard/of'), 'Full' ) );
+	w.press( T('blocks/frames/take/title/header') );
+
+	const sent = w.requests.find( function( r ) { return r.action === 'theme-lab/variant-standard' } );
+
+	check( 'the answer to the question sends the form with adopt', sent !== undefined && JSON.stringify( sent.payload ) === JSON.stringify( { stamp : 'stamp-1', locale : 'en_US', key : 'top-bar', variant : '', adopt : true } ) );
+
+	const said = [];
+
+	w.h.ui.say = function( words ) { said.push( words ) };
+	w.reply( 'theme-lab/variant-standard', 200, { stamp : 'stamp-2', key : 'top-bar', variant : '', backup : '2026-12-01-101500-manual', taken : [ 'header' ] } );
+	check( '...the answer says the backup', said[said.length - 1] === w.h.ui.format( T('blocks/frames/taken/header'), 'Full', '2026-12-01-101500-manual' ) );
+
+	// The footer says it with its own words; a project whose file became its own while the screen was open is asked at the answer
+	const x = world();
+
+	x.h.Nino.admin.workLocale.current = 'en_US';
+	x.open( SITE( { footer : { block : 'bottom-bar', found : true, form : '', foreign : true } } ), [ 'blocks' ] );
+	check( 'the footer says its own sentence', text( x.mount ).indexOf( T('blocks/frames/foreign/footer') ) !== -1 && text( x.mount ).indexOf( T('blocks/frames/foreign/header') ) === -1 );
+
+	const y = world();
+
+	y.h.Nino.admin.workLocale.current = 'en_US';
+	y.open( SITE(), [ 'blocks' ] );
+	openVariants( y, 'top-bar' );
+	pressForm( y, 'top-bar', 'slim', y.h.ui.format( T('blocks/forms/standard/of'), 'Slim' ) );
+	y.reply( 'theme-lab/variant-standard', 409, { error : 'x', code : 'theme-lab_block_frame_foreign', params : [], side : 'header' } );
+	check( 'a refusal that says the header became the project\'s own opens the same question', y.dialog() !== null && text( y.dialog() ).indexOf( y.h.ui.format( T('blocks/frames/take/message/header'), 'Name of top-bar · Slim' ) ) !== -1 );
+	y.press( T('blocks/frames/take/title/header') );
+	check( '...and its yes sends the form a second time, with adopt - the request that was answered has left the list', y.requests.filter( function( r ) { return r.action === 'theme-lab/variant-standard' } ).length === 1 && y.requests.find( function( r ) { return r.action === 'theme-lab/variant-standard' } ).payload.adopt === true );
+}
+
+{
+	// Taking the block of the website away: the question is hard and says that the website has no header afterwards; a block of a page says nothing of it
+	const w = world();
+
+	w.open( SITE(), [ 'blocks' ] );
+	pressRemove( w, 'top-bar' );
+	check( 'Delete on the block that is the header of the website says that the website has no header afterwards and that the theme is backed up, and counts no template', w.dialog() !== null && text( w.dialog() ).indexOf( T('blocks/remove/site/header') ) !== -1 && text( w.dialog() ).indexOf( T('blocks/remove/frame/backup') ) !== -1
+		&& text( w.dialog() ).indexOf( T('blocks/remove/message') ) === -1 && text( w.dialog() ).indexOf( w.h.ui.format( T('blocks/remove/used'), 'top-bar', 0, '' ) ) === -1 );
+	w.press( T('blocks/remove/yes') );
+	check( '...and sends the removal as a hard change', w.requests.find( function( r ) { return r.action === 'theme-lab/block-remove' } )?.payload.key === 'top-bar' && w.requests.find( function( r ) { return r.action === 'theme-lab/block-remove' } )?.payload.hard === true );
+
+	const x = world();
+
+	x.open( SITE(), [ 'blocks' ] );
+	pressRemove( x, 'bottom-bar' );
+	check( 'the footer says its own sentence', text( x.dialog() ).indexOf( T('blocks/remove/site/footer') ) !== -1 && text( x.dialog() ).indexOf( T('blocks/remove/site/header') ) === -1 );
+
+	const y = world();
+
+	y.open( SITE(), [ 'blocks' ] );
+	pressRemove( y, 'used-one' );
+	check( 'a block of a page says nothing of the website', y.dialog() !== null && text( y.dialog() ).indexOf( T('blocks/remove/site/header') ) === -1 && text( y.dialog() ).indexOf( T('blocks/remove/site/footer') ) === -1 );
+
+	// Where the website shows a header of its own the block is not its header, but theme.json names it: the change is hard and the question says that the website keeps its own
+	const z = world();
+
+	z.open( SITE( { header : { block : 'top-bar', found : true, form : '', foreign : true } } ), [ 'blocks' ] );
+	pressRemove( z, 'top-bar' );
+	check( 'where the header is the project\'s own, taking the block away says that the website keeps it, and does not say that it has none', z.dialog() !== null && text( z.dialog() ).indexOf( z.h.ui.format( T('blocks/remove/frame/own'), 'top-bar' ) ) !== -1 && text( z.dialog() ).indexOf( T('blocks/remove/site/header') ) === -1 );
+	z.press( T('blocks/remove/yes') );
+	check( '...and sends it as a hard change', z.requests.find( function( r ) { return r.action === 'theme-lab/block-remove' } )?.payload.hard === true );
+
+	// A block that theme.json does not name asked soft is still soft
+	const t = world();
+
+	t.open( SITE( {}, { blocks : [ ENTRY( 'bottom-bar', 'footer' ), ENTRY( 'top-bar', 'header' ), ENTRY( 'lone-one', 'page' ) ] } ), [ 'blocks' ] );
+	pressRemove( t, 'lone-one' );
+	check( 'a block that nothing names is deleted with the soft question', t.dialog() !== null && text( t.dialog() ).indexOf( t.h.ui.format( T('blocks/remove/message'), 'lone-one' ) ) !== -1 );
+	t.press( T('blocks/remove/yes') );
+	check( '...and sends no hard flag', t.requests.find( function( r ) { return r.action === 'theme-lab/block-remove' } )?.payload.hard === false );
+
+	// A block that pages choose by the word of a form: the pages are counted and named in the column and the question, and the change is hard
+	const u = world();
+
+	u.open( SITE( {}, {}, { blocks : { 'top-bar' : Object.assign( NAMEDBY( 0, [] ), { words : 3 } ) }, forms : { 'top-bar' : { slim : Object.assign( NAMEDBY( 0, [] ), { words : 3 } ) } } } ), [ 'blocks' ] );
+	check( 'the column Used in says the pages that choose a form of the block as their header or footer', cellsOf( rowOf( u, 'top-bar' ) )[3] === u.h.ui.format( T('blocks/used/words'), 3 ) );
+	pressRemove( u, 'top-bar' );
+	check( '...deleting it is a hard change with the pages counted - the number of them is the number of the templates that name it - and the site note', u.dialog() !== null && text( u.dialog() ).indexOf( u.h.ui.format( T('blocks/remove/used'), 'top-bar', 3, u.h.ui.format( T('blocks/used/words'), 3 ) ) ) !== -1 && text( u.dialog() ).indexOf( T('blocks/remove/site/header') ) !== -1 );
+	u.press( T('blocks/remove/yes') );
+	check( '...and sends the hard flag', u.requests.find( function( r ) { return r.action === 'theme-lab/block-remove' } )?.payload.hard === true );
+	openVariants( u, 'top-bar' );
+	check( 'a form that pages choose says it in its row, and one page says it in the singular', cellsOf( formRows( u )[1] )[3] === u.h.ui.format( T('blocks/used/words'), 3 ) && ( function() {
+
+		const v = world();
+
+		v.open( SITE( {}, {}, { forms : { 'top-bar' : { slim : Object.assign( NAMEDBY( 0, [] ), { words : 1 } ) } }, blocks : { 'top-bar' : Object.assign( NAMEDBY( 0, [] ), { words : 1 } ) } } ), [ 'blocks' ] );
+		openVariants( v, 'top-bar' );
+
+		return cellsOf( formRows( v )[1] )[3] === T('blocks/used/words/one');
+	} )() );
+}
+
+{
+	// The editor of the form of a header or a footer says that the website shows the form when it is saved; the editor of a block of a page does not
+	const sheetOf = function( side ) {
+
+		const w = world();
+		const sheet = element('div');
+		const known = w.h.doc.getElementById;
+
+		sheet.id = 'theme-lab-sheet';
+		w.h.doc.getElementById = function( id ) { return id === 'theme-lab-sheet' ? sheet : known( id ) };
+		w.h.Nino.admin.workLocale.current = 'en_US';
+		w.h.Nino.admin.builder = { editor : { open : function() { return true }, close : function() {}, state : function() { return { locale : 'en_US', extra : {} } } } };
+		w.open( SITE(), [ 'blocks' ] );
+		w.h.Nino.admin.router.go( 'theme-lab', [ 'blocks', side === 'page' ? 'used-one' : ( side === 'header' ? 'top-bar' : 'bottom-bar' ) ] );
+		w.h.admin['theme-lab'].blocks.follow();
+		w.reply( 'theme-lab/block-open', 200, { key : 'x', side : side, stamp : 'stamp-1', name : { en_US : 'X' }, template : 'page-home', contentLocale : 'en_US', tree : [] } );
+
+		return text( sheet );
+	};
+
+	check( 'the sheet of a block of the header says so above the editor, the footer with its own sentence, and the sheet of a block of a page nothing', sheetOf( 'header' ).indexOf( T('blocks/sheet/site/header') ) !== -1 && sheetOf( 'footer' ).indexOf( T('blocks/sheet/site/footer') ) !== -1
+		&& sheetOf( 'page' ).indexOf( T('blocks/sheet/site/header') ) === -1 && sheetOf( 'page' ).indexOf( T('blocks/sheet/site/footer') ) === -1 );
+}
+
 {
 	// Order: a step sends the whole list of the variants as it is to be
 	const w = world();

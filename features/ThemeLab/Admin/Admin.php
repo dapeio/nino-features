@@ -199,6 +199,7 @@ namespace Nino\Modules\ThemeLab {
 				'uses'		=> $website === true ? Feature::uses( $appData ) : [ 'known' => false, 'looks' => [], 'bare' => [], 'blocks' => [] ],
 				'blocks'	=> $website === true ? Sheet::listed( $appData, $locale ) : [],
 				'blockMeta'	=> $website === true ? Block::meta( $appData, $locale ) : [ 'categories' => [], 'limits' => [], 'shell' => false ],
+				'frames'	=> $website === true ? Feature::frames( $appData ) : [],
 				'partList'	=> $website === true ? Feature::partList( $appData, $locale ) : [],
 				'mode'		=> Theme\Admin::mode( $appData ),
 				'limits'	=> [ 'looks' => Feature::LOOKS, 'label' => Feature::LABEL ],

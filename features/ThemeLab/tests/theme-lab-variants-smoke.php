@@ -16,6 +16,9 @@ declare(strict_types=1);
  *												   is no sheet; a template that needs a feature that is off is greyed and no sheet
  *												F. removing: unused is soft and takes the texts and pictures only it read, used is hard - refused without the flag, with it a state is kept first, the files and the entry are gone,
  *												   the pages stay and draw, the block bar of the Builder says the variant is none of the block's -, where nobody answers it is hard, the last variant takes the label with it
+ *												F3. the standard form of a block of the header or the footer is the header or the footer of the website: theme.json and the template are written in the same request, a template
+ *												   of the project's own is replaced only with the word of the one who asks and after a backup, a block of a page leaves the website alone, pages that choose a form by its word
+ *												   keep it from being renamed or taken away soft
  *												G. the right: every action asks for it and writes nothing without it; a stale stamp is 409 for each
  *
  *	Usage: php features/ThemeLab/tests/theme-lab-variants-smoke.php
@@ -712,6 +715,135 @@ varCall( $app, 'variant-standard', [ 'key' => 'preise', 'variant' => 'vier' ] );
 varCall( $app, 'variant-hidden', [ 'key' => 'preise', 'variant' => '', 'hidden' => true ] );
 [ $status, $body ] = varCall( $app, 'variant-standard', [ 'key' => 'preise', 'variant' => '' ] );
 check( 'block.tpl made the standard form drops the key standard, and is shown', $status === 200 && array_key_exists( 'standard', $meta( 'preise' ) ) === false && array_key_exists( 'hidden', $meta( 'preise' ) ) === false );
+
+echo "\nF3. The standard form of a block of the header or the footer is the header or the footer of the website\n";
+
+$app = $project();
+$dir = ninoSandboxDir( $app );
+$templates = $dir. '/private/templates';
+$named = static function() use ( $working ): array {
+	return (array) ( json_decode( $working()['theme.json'] ?? '', true )['frames'] ?? [] );
+};
+$frames = static function() use ( &$app ): array {
+	return ThemeLab::frames( $app );
+};
+$owned = static function() use ( &$app ): array {
+	return \Nino\Modules\Theme\Frames::map( $app )['files'];
+};
+
+// A project that was a website before it had a theme: its footer is a file of its own, which no build wrote
+file_put_contents( $templates. '/frame-footer.tpl', '<footer>Meiner</footer>' );
+varCall( $app, 'block-make', [ 'name' => 'Top strip', 'category' => 'header', 'side' => 'header' ] );
+varCall( $app, 'variant-make', [ 'key' => 'top-strip', 'label' => 'Quiet', 'form' => 'Loud' ] );
+varCall( $app, 'block-make', [ 'name' => 'Preise', 'category' => 'offer' ] );
+varCall( $app, 'variant-make', [ 'key' => 'preise', 'label' => 'Vier', 'form' => 'Drei' ] );
+varCall( $app, 'block-make', [ 'name' => 'Bottom strip', 'category' => 'footer', 'side' => 'footer' ] );
+varFresh( $app );
+
+check( 'the theme names a header and a footer, the build wrote the header and the footer of the project is its own: the lab says so for each side', $named() === [ 'header' => 'start-header', 'footer' => 'start-footer' ]
+	&& $frames()['header'] === [ 'block' => 'start-header', 'found' => true, 'form' => '', 'foreign' => false ] && $frames()['footer'] === [ 'block' => 'start-footer', 'found' => true, 'form' => '', 'foreign' => true ]
+	&& in_array( 'frame-header.tpl', $owned(), true ) === true && in_array( 'frame-footer.tpl', $owned(), true ) === false );
+check( 'the list of the lab has what the website shows: the same map', ( function() use ( &$app, $frames ): bool { [ , $list ] = varCall( $app, 'block-list' ); return ( $list['frames'] ?? null ) === $frames(); } )() );
+
+// A form of a block of the header: the standard form of the block and the header of the website in one write
+$before = $states();
+[ $status, $body ] = varCall( $app, 'variant-standard', [ 'key' => 'top-strip', 'variant' => 'quiet' ] );
+check( 'a variant of a block of the header is made the standard form: 200, soft - no state, no backup -, block.json names it and theme.json names the block as the header, the footer stays', $status === 200 && ( $meta( 'top-strip' )['standard'] ?? '' ) === 'quiet' && $named() === [ 'header' => 'top-strip', 'footer' => 'start-footer' ]
+	&& $states() === $before && array_key_exists( 'backup', $body ) === false );
+check( 'the build wrote the template of the header from that form, byte for byte, and the answer says what the website shows', (string) file_get_contents( $templates. '/frame-header.tpl' ) === ( $working()['blocks/top-strip/variants/quiet.tpl'] ?? null )
+	&& ( $body['frames']['header'] ?? [] ) === [ 'block' => 'top-strip', 'found' => true, 'form' => 'quiet', 'foreign' => false ] && ( $body['frames']['footer']['foreign'] ?? null ) === true );
+check( 'the footer of the project that is its own is not touched by it', (string) file_get_contents( $templates. '/frame-footer.tpl' ) === '<footer>Meiner</footer>' );
+
+// block.tpl of the same block: the same header - the standard form changes
+[ $status, $body ] = varCall( $app, 'variant-standard', [ 'key' => 'top-strip', 'variant' => '' ] );
+check( 'block.tpl made the standard form: the header of the website is the template of block.tpl and the key standard is gone', $status === 200 && array_key_exists( 'standard', $meta( 'top-strip' ) ) === false && $named()['header'] === 'top-strip'
+	&& (string) file_get_contents( $templates. '/frame-header.tpl' ) === ( $working()['blocks/top-strip/block.tpl'] ?? null ) );
+
+// A form of a block of another category is the standard form and nothing more
+$ofFrames = static function() use ( $dir ): array {
+	return array_filter( varTree( $dir ), static fn( string $path ): bool => str_starts_with( $path, '/private/templates/' ) === true, ARRAY_FILTER_USE_KEY );
+};
+$framesBefore = $ofFrames();
+[ $status, $body ] = varCall( $app, 'variant-standard', [ 'key' => 'preise', 'variant' => 'vier' ] );
+check( 'a variant of a block of a page is made the standard form: theme.json and the templates of the frames stay as they were', $status === 200 && ( $meta( 'preise' )['standard'] ?? '' ) === 'vier' && $named() === [ 'header' => 'top-strip', 'footer' => 'start-footer' ]
+	&& $ofFrames() === $framesBefore );
+
+// The footer the project wrote: asked first, backed up, then replaced
+$tree = varTree( $dir );
+$backups = glob( $dir. '/private/.backups/*' ) ?: [];
+[ $status, $body ] = varCall( $app, 'variant-standard', [ 'key' => 'bottom-strip', 'variant' => '' ] );
+$said['theme-lab_block_frame_foreign'] = $body['code'] ?? '';
+check( 'the standard form of a footer block where the project has a footer of its own: 409, theme-lab_block_frame_foreign, the side in the answer, nothing written and no backup', $status === 409 && ( $body['code'] ?? '' ) === 'theme-lab_block_frame_foreign' && ( $body['side'] ?? '' ) === 'footer'
+	&& varTree( $dir ) === $tree && ( glob( $dir. '/private/.backups/*' ) ?: [] ) === $backups && $named()['footer'] === 'start-footer' );
+[ $status, $body ] = varCall( $app, 'variant-standard', [ 'key' => 'bottom-strip', 'variant' => '', 'adopt' => true ] );
+check( 'with adopt the backup of the project is made first and says its name, the footer of the block is the footer of the website and the file of the project is gone', $status === 200 && is_string( $body['backup'] ?? null ) === true && $body['backup'] !== '' && count( glob( $dir. '/private/.backups/*' ) ?: [] ) === count( $backups ) + 1
+	&& $named()['footer'] === 'bottom-strip' && (string) file_get_contents( $templates. '/frame-footer.tpl' ) === ( $working()['blocks/bottom-strip/block.tpl'] ?? null ) && in_array( 'frame-footer.tpl', $owned(), true ) === true && ( $body['frames']['footer']['foreign'] ?? null ) === false );
+$backups = glob( $dir. '/private/.backups/*' ) ?: [];
+[ $status, $body ] = varCall( $app, 'variant-standard', [ 'key' => 'bottom-strip', 'variant' => '', 'adopt' => true ] );
+check( 'the footer is the build\'s: the same request a second time makes no backup and says none', $status === 200 && array_key_exists( 'backup', $body ) === false && ( glob( $dir. '/private/.backups/*' ) ?: [] ) === $backups );
+
+// The screen of the lab (the action list) says what the website shows, as the list of the blocks does
+check( 'the list of the whole lab has what the website shows: frames, the same map', ( function() use ( &$app, $frames ): bool { [ $status, $list ] = varCall( $app, 'list' ); return $status === 200 && ( $list['frames'] ?? null ) === $frames() && ( $list['frames']['footer']['block'] ?? '' ) === 'bottom-strip'; } )() );
+
+// The footer of the project again, and the write of the working theme refused after the stamp was found right - another writer holds the lock, as one that saves while the backup is made does. Nothing is
+// taken over and no backup is made: the write comes first, and the file stays the project's
+file_put_contents( $templates. '/frame-footer.tpl', '<footer>Wieder meiner</footer>' );
+$mapFile = $dir. '/private/data/theme/live/frames.php';
+$map = (array) include $mapFile;
+$map['files'] = array_values( array_diff( $map['files'], [ 'frame-footer.tpl' ] ) );
+file_put_contents( $mapFile, '<?php return '. var_export( $map, true ). ';' );
+varFresh( $app );
+$tree = varTree( $dir );
+$backups = glob( $dir. '/private/.backups/*' ) ?: [];
+$mapBytes = (string) file_get_contents( $mapFile );
+$lockFile = \Nino\Filesystem::path( $app, '/data' ). '/.locks/'. sha1( \Nino\Filesystem::lockKey( $app, Theme::LOCK ) ). '.lock';
+$holder = fopen( $lockFile, 'c' );
+flock( $holder, LOCK_EX );
+[ $status, $body ] = varCall( $app, 'variant-standard', [ 'key' => 'bottom-strip', 'variant' => '', 'adopt' => true ] );
+flock( $holder, LOCK_UN );
+fclose( $holder );
+check( 'a write that is refused with adopt: the refusal says busy, theme.json and the map are as they were, the template is the project\'s and not the build\'s, no backup is made', $status >= 400 && ( $body['code'] ?? '' ) === 'theme_busy' && varTree( $dir ) === $tree
+	&& ( glob( $dir. '/private/.backups/*' ) ?: [] ) === $backups && (string) file_get_contents( $mapFile ) === $mapBytes && in_array( 'frame-footer.tpl', $owned(), true ) === false
+	&& (string) file_get_contents( $templates. '/frame-footer.tpl' ) === '<footer>Wieder meiner</footer>' );
+
+// The maintenance mode: the backup is refused, so nothing is written before it
+$app['/nino/maintenance/status'] = true;
+[ $status, $body ] = varCall( $app, 'variant-standard', [ 'key' => 'bottom-strip', 'variant' => '', 'adopt' => true ] );
+$app['/nino/maintenance/status'] = false;
+check( 'in the maintenance mode the takeover is refused with theme_frames_mode and nothing changes: no file, no backup, the template stays the project\'s', $status >= 400 && ( $body['code'] ?? '' ) === 'theme_frames_mode' && varTree( $dir ) === $tree
+	&& ( glob( $dir. '/private/.backups/*' ) ?: [] ) === $backups && in_array( 'frame-footer.tpl', $owned(), true ) === false );
+[ $status, $body ] = varCall( $app, 'variant-standard', [ 'key' => 'bottom-strip', 'variant' => '', 'adopt' => true ] );
+check( 'and with the mode off the same request takes it over: backup, the template is the build\'s from the form', $status === 200 && ( $body['backup'] ?? '' ) !== '' && in_array( 'frame-footer.tpl', $owned(), true ) === true
+	&& (string) file_get_contents( $templates. '/frame-footer.tpl' ) === ( $working()['blocks/bottom-strip/block.tpl'] ?? null ) );
+
+// What pages choose: the words of the hook. A form a page chooses is named by it, and taking it away is hard
+varCall( $app, 'variant-standard', [ 'key' => 'top-strip', 'variant' => 'quiet' ] );
+$word = '';
+foreach( \Nino\Modules\Theme\Frames::map( $app )['header']['words'] as $found => $form )
+	if( $form['block'] === 'top-strip' && $form['variant'] === 'quiet' )
+		$word = (string) $found;
+
+$wordsOn = true;
+\Nino\Callbacks::registerCallback( $app, Theme::USES, static function( array &$appData, mixed &$answer = null ) use ( &$wordsOn, &$word ): array {
+
+	$answer = is_array( $answer ) === true ? $answer : [];
+
+	return $wordsOn === false ? $answer : $answer + [ 'words' => [ 'header' => [ $word => 2, 'nobody' => 5 ], 'footer' => [ 'default' => 3 ] ] ];
+} );
+[ , $list ] = varCall( $app, 'block-list' );
+check( 'the pages that choose the word of a form name it: the entry of the form and the one of its block count them as words, and a word the map has not names nothing here', $word !== '' && ( $list['uses']['forms']['top-strip']['quiet']['words'] ?? 0 ) === 2 && ( $list['uses']['blocks']['top-strip']['words'] ?? 0 ) === 2
+	&& ( $list['uses']['forms']['top-strip']['']['words'] ?? 0 ) === 0 && ( $list['uses']['blocks']['bottom-strip']['words'] ?? 0 ) === 0 && ThemeLab::tally( $list['uses']['forms']['top-strip']['quiet'] ) === 2 );
+$tree = varTree( $dir );
+[ $status, $body ] = varCall( $app, 'variant-remove', [ 'key' => 'top-strip', 'variant' => 'quiet' ] );
+check( 'a form that pages choose is not taken away without the word: 409, theme-lab_block_variant_used with the number of the pages, nothing written', $status === 409 && ( $body['code'] ?? '' ) === 'theme-lab_block_variant_used' && ( $body['params'] ?? [] ) === [ 'quiet', 2 ] && varTree( $dir ) === $tree );
+[ $status, $body ] = varCall( $app, 'variant-rename', [ 'key' => 'top-strip', 'variant' => 'quiet', 'to' => 'calm' ] );
+check( 'nor is its key changed: 409, theme-lab_block_variant_used', $status === 409 && ( $body['code'] ?? '' ) === 'theme-lab_block_variant_used' && varTree( $dir ) === $tree );
+[ $status, $body ] = varCall( $app, 'block-rename', [ 'key' => 'top-strip', 'to' => 'top-bar', 'stamp' => Theme::stamp( $app ) ] );
+check( 'nor the key of its block: 409, theme-lab_block_used - the word of the form is made of it', $status === 409 && ( $body['code'] ?? '' ) === 'theme-lab_block_used' && varTree( $dir ) === $tree );
+[ $status, $body ] = varCall( $app, 'variant-remove', [ 'key' => 'top-strip', 'variant' => 'quiet', 'hard' => true ] );
+check( 'with the word a state is kept first, and the standard form that goes leaves block.tpl as the standard form - the header of the website is its template', $status === 200 && ( $body['hard'] ?? null ) === true && ( $body['state'] ?? '' ) !== '' && array_key_exists( 'standard', $meta( 'top-strip' ) ) === false
+	&& (string) file_get_contents( $templates. '/frame-header.tpl' ) === ( $working()['blocks/top-strip/block.tpl'] ?? null ) && $named()['header'] === 'top-strip' );
+$wordsOn = false;
 
 echo "\nG. The right\n";
 

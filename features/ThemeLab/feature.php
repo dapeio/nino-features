@@ -34,6 +34,10 @@ return [
 				'en_US' => 'The work surface for the working theme, with the block pool and a look pool of delivered and own looks, kept in data/theme-lab/; needs /_admin/theme-lab/manage, which no role has by default.',
 				'de_DE' => 'Die Arbeitsfläche für das Arbeits-Theme, mit Blockpool und einem Stilpool aus gelieferten und eigenen Stilen, in data/theme-lab/; braucht /_admin/theme-lab/manage, das keine Rolle von sich aus hat.',
 			],
+			'Header and footer of the website' => [
+				'en_US' => 'Set as standard on a form of a header or footer block makes it the header or footer of the website, asking first where the website shows one of its own.',
+				'de_DE' => 'Als Standard festlegen an der Form eines Kopf- oder Fußblocks macht sie zum Kopf- oder Fußbereich der Website und fragt vorher, wo die Website einen eigenen zeigt.',
+			],
 		],
 		'callbacks' => [
 			'/nino/http/request' => [
