@@ -4662,9 +4662,11 @@
 		const button = el( 'button', 'builder-tile-pick' );
 
 		// The variants of a block are chosen in the tile, beside its button: the picture shows the one that is chosen, and the button puts that one in
-		const forms = Array.isArray( entry.variants ) === true && entry.variants.length > 1 ? entry.variants : [];
-		// The first form that can be put in is chosen: block.tpl, unless it needs a feature that is off
-		const open = forms.find( function( form ) { return ( form[2] ?? [] ).length === 0 } );
+		const listed = Array.isArray( entry.variants ) === true ? entry.variants : [];
+		const forms = listed.length > 1 ? listed : [];
+		// The first form that can be put in is chosen: the standard form, which the server lists first, unless it needs a feature that is off. A block that is left with one form to choose
+		// puts that one in, whatever it is - block.tpl or a variant, whose root then carries its mark
+		const open = listed.find( function( form ) { return ( form[2] ?? [] ).length === 0 } );
 		let chosen = open === undefined ? '' : open[0];
 
 		thumb.dataset.block = entry.key;

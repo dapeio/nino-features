@@ -354,4 +354,32 @@ check( 'a frame whose block is put in as another variant keeps the picture it wa
 	$chosenVar === 200 && $ownFile !== false && ( $before['filename'] ?? '' ) === $ownFile && $switchStatus === 200 && $narrowStatus === 200 && ( $after['filename'] ?? '' ) === $ownFile && $real( $after ) === true
 	&& str_contains( (string) file_get_contents( $sandbox. '/private/templates/frame-header.tpl' ), $narrowRoot ) === true );
 
+// the frames of the head and the foot hide no form: a variant that block.json hides is listed with the others and is a form the frame is switched to
+file_put_contents( $sandbox. '/private/blocks/kopf-var/block.json', json_encode( [ 'name' => [ 'en_US' => 'Var head', 'de_DE' => 'Var Kopf' ], 'description' => [ 'en_US' => 'Var head', 'de_DE' => 'Var Kopf' ], 'category' => 'header', 'rank' => 900, 'images' => [ 'bild' => [ 'placeholder' => '/nino/placeholder/landscape', 'width' => 800, 'height' => 600, 'label' => [ 'en_US' => 'Picture', 'de_DE' => 'Bild' ] ] ],
+	'label' => [ 'en_US' => 'Plain', 'de_DE' => 'Schlicht' ], 'variants' => [ 'schmal' => [ 'label' => [ 'en_US' => 'Narrow', 'de_DE' => 'Schmal' ], 'hidden' => true ] ] ], JSON_PRETTY_PRINT ). "\n" );
+\Nino\Blocks::forget( $site );
+unset( $site['./nino/blocks/state'] );
+[ $hiddenStatus ] = fpCall( $site, 'builder/frame-variant', [ 'template' => 'frame-header', 'tree' => $opened['tree'], 'at' => $rootAt, 'name' => 'schmal', 'texts' => [], 'slots' => [], 'pictures' => [] ] );
+[ , $hiddenOpen ] = fpCall( $site, 'builder/frame-open', [ 'template' => 'frame-header' ] );
+[ , $hiddenBlocks ] = fpCall( $site, 'builder/frame-blocks', [ 'template' => 'frame-header' ] );
+$hiddenForms = array_column( $hiddenBlocks['blocks'] ?? [], 'variants', 'key' )['kopf-var'] ?? [];
+
+check( 'a frame is switched to a variant that block.json hides, 200, and the frame blocks list it',
+	$hiddenStatus === 200 && array_column( $hiddenForms, 0 ) === [ '', 'schmal' ] && is_array( $hiddenOpen ) === true );
+
+// a frame lists the forms of its block as block.json has them - the standard form is not put first - and its bar lists a hidden form beside the others
+file_put_contents( $sandbox. '/private/blocks/kopf-var/variants/breit.tpl', $tplOf( ' sticky' ) );
+file_put_contents( $sandbox. '/private/blocks/kopf-var/block.json', json_encode( [ 'name' => [ 'en_US' => 'Var head', 'de_DE' => 'Var Kopf' ], 'description' => [ 'en_US' => 'Var head', 'de_DE' => 'Var Kopf' ], 'category' => 'header', 'rank' => 900, 'images' => [ 'bild' => [ 'placeholder' => '/nino/placeholder/landscape', 'width' => 800, 'height' => 600, 'label' => [ 'en_US' => 'Picture', 'de_DE' => 'Bild' ] ] ],
+	'label' => [ 'en_US' => 'Plain', 'de_DE' => 'Schlicht' ], 'standard' => 'schmal', 'variants' => [ 'schmal' => [ 'label' => [ 'en_US' => 'Narrow', 'de_DE' => 'Schmal' ] ], 'breit' => [ 'label' => [ 'en_US' => 'Wide', 'de_DE' => 'Breit' ], 'hidden' => true ] ] ], JSON_PRETTY_PRINT ). "\n" );
+\Nino\Blocks::forget( $site );
+unset( $site['./nino/blocks/state'] );
+[ , $orderBlocks ] = fpCall( $site, 'builder/frame-blocks', [ 'template' => 'frame-header' ] );
+[ , $orderChoices ] = fpCall( $site, 'builder/framechoices', [ 'template' => 'frame-header' ] );
+[ , $orderOpen ] = fpCall( $site, 'builder/frame-open', [ 'template' => 'frame-header' ] );
+$orderOf = static fn( array $answer ): array => array_column( array_column( $answer['blocks'] ?? [], 'variants', 'key' )['kopf-var'] ?? [], 0 );
+$barOf = array_column( array_filter( $orderOpen['variants'] ?? [], static fn( array $entry ): bool => ( $entry['key'] ?? '' ) === 'kopf-var' ), 'items' )[0] ?? [];
+
+check( 'the lists of the frames keep the order of block.json, the standard form not first, and the bar of a frame lists the hidden form',
+	$orderOf( $orderBlocks ) === [ '', 'schmal', 'breit' ] && $orderOf( $orderChoices ) === [ '', 'schmal', 'breit' ] && array_column( $barOf, 0 ) === [ '', 'schmal', 'breit' ] );
+
 ninoDone( $site );

@@ -2222,6 +2222,21 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 
 		return thumb !== undefined && thumb.dataset.variant === 'on' && picked.length === 1 && picked[0] === 'on';
 	} )() );
+	check( 'J. a tile puts in the form it is listed with first - the standard form, a variant when it is one - without a choice, and a block that is left with one form to choose puts that form in, with the variant of it: no field, the picture and the button are that variant', ( function() {
+		const make = function( forms, picked ) { return opened().panel.model.tileOf( { key : 'k', name : 'K', description : 'K', origin : { label : 'x' }, own : false, variants : forms, hint : null, off : null }, function( entry, chosen ) { picked.push( chosen ) } ) };
+		const first = [];
+		const alone = [];
+		const standard = make( [ [ 'bee', labelled( 'Bee', 'Bee' ), [] ], [ '', labelled( 'Base', 'Base' ), [] ] ], first );
+		const single = make( [ [ 'bee', labelled( 'Bee', 'Bee' ), [] ] ], alone );
+		const select = findAll( standard, function( el ) { return el.tagName === 'SELECT' } )[0];
+		const thumbOf = function( tile ) { return findAll( tile, function( el ) { return /builder-tile-thumb/.test( el.className || '' ) } )[0] };
+
+		fire( findAll( standard, function( el ) { return el.tagName === 'BUTTON' && el.dataset.block === 'k' } )[0], 'click' );
+		fire( findAll( single, function( el ) { return el.tagName === 'BUTTON' && el.dataset.block === 'k' } )[0], 'click' );
+
+		return select !== undefined && select.value === 'bee' && thumbOf( standard ).dataset.variant === 'bee' && first.join() === 'bee'
+			&& findAll( single, function( el ) { return el.tagName === 'SELECT' } ).length === 0 && thumbOf( single ).dataset.variant === 'bee' && alone.join() === 'bee';
+	} )() );
 	check( 'J. the arrow keys of the menu of variants step over a form that is off: down from the one before it goes to the one behind it, up from the one behind it goes to the one before it, Home and End end on a form that can be chosen, and a menu with none that can be chosen leads nowhere', ( function() {
 		const step = opened().panel.model.stepOver;
 		const off = [ false, true, false ];

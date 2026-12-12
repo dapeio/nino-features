@@ -1468,6 +1468,84 @@ check( 'a block whose block.tpl needs a feature that is off is grey only in that
 \Nino\Blocks::forget( $site );
 unset( $site['./nino/blocks/state'] );
 
+// a block of three forms - block.tpl, B that is the standard form, C that is hidden - is offered without C and with B first, and a section that has C keeps C in its choice while no other section can change to it; a block
+// that is left with one form to choose offers that one
+$formWrap = static fn( string $id, string $more ): string => "[section-wrap id=\"". $id. "\"]\n\t[section-row]\n\t\t[section-col]\n\t\t\t[section-title ~title]\n". $more. "\t\t[/section-col]\n\t[/section-row]\n[/section-wrap]";
+$formText = [ 'en_US' => "{\"title\": \"T\"}\n", 'de_DE' => "{\"title\": \"T\"}\n" ];
+$formName = static fn( string $name ): array => [ 'en_US' => $name, 'de_DE' => $name ];
+$formWrote = \Nino\Modules\Builder\Custom::write( $site, 'tripled', [
+	'json'			=> json_encode( [ 'name' => $formName( 'Tripled' ), 'description' => $formName( 'Tripled' ), 'category' => 'content', 'rank' => 95, 'images' => new \stdClass(), 'label' => $formName( 'Base' ), 'standard' => 'bee',
+		'variants' => [ 'cee' => [ 'label' => $formName( 'Cee' ), 'hidden' => true ], 'bee' => [ 'label' => $formName( 'Bee' ) ] ] ] ). "\n",
+	'tpl'				=> $formWrap( 'tripled', '' ),
+	'variants'	=> [ 'cee' => $formWrap( 'tripled', "\t\t\t[section-title ~title]\n" ), 'bee' => $formWrap( 'tripled', "\t\t\t[section-title ~title]\n\t\t\t[section-title ~title]\n" ) ],
+	'texts'			=> $formText,
+] );
+$soloWrote = \Nino\Modules\Builder\Custom::write( $site, 'solo', [
+	'json'			=> json_encode( [ 'name' => $formName( 'Solo' ), 'description' => $formName( 'Solo' ), 'category' => 'content', 'rank' => 96, 'images' => new \stdClass(), 'label' => $formName( 'Base' ), 'standard' => 'bee', 'hidden' => true,
+		'variants' => [ 'bee' => [ 'label' => $formName( 'Bee' ) ] ] ] ). "\n",
+	'tpl'				=> $formWrap( 'solo', '' ),
+	'variants'	=> [ 'bee' => $formWrap( 'solo', "\t\t\t[section-title ~title]\n" ) ],
+	'texts'			=> $formText,
+] );
+\Nino\Blocks::forget( $site );
+unset( $site['./nino/blocks/state'] );
+[ , $formsListed ] = sourceCall( $site, 'builder/blocks' );
+$formsOffered = array_column( $formsListed['blocks'] ?? [], 'variants', 'key' );
+$formsTree = static function( string $form ) use ( &$site, $vTree, $splitAt ): array {
+
+	$tree = $vTree;
+	$tree[(int) $splitAt] = \Nino\Modules\Builder\Library::block( $site, 'tripled', $form )['tree'][0] ?? [];
+
+	return $tree;
+};
+$formsShown = static function( string $form ) use ( &$site, $formsTree ): array {
+
+	[ , $preview ] = sourceCall( $site, 'builder/preview', [ 'template' => 'page-variants', 'tree' => $formsTree( $form ), 'texts' => [], 'inserted' => [ 'tripled' => 'tripled'. ( $form === '' ? '' : '/'. $form ) ] ] );
+
+	return array_values( array_filter( $preview['variants'] ?? [], static fn( array $entry ): bool => ( $entry['key'] ?? '' ) === 'tripled' ) );
+};
+$onBase = $formsShown( '' );
+$onCee = $formsShown( 'cee' );
+[ $toCee, $toCeeBody ] = $choose( $formsTree( '' ), $splitAt, 'cee' );
+[ $toBee ] = $choose( $formsTree( '' ), $splitAt, 'bee' );
+[ $toBeeFromCee ] = $choose( $formsTree( 'cee' ), $splitAt, 'bee' );
+[ $toBase ] = $choose( $formsTree( 'cee' ), $splitAt, '' );
+[ $toSame ] = $choose( $formsTree( 'cee' ), $splitAt, 'cee' );
+$beeRoot = \Nino\Modules\Builder\Library::block( $site, 'tripled', 'bee' )['tree'][0]['a'] ?? [];
+
+// block.tpl hidden: a section that has it keeps it in its choice, behind the standard form, and no other section is set to it
+\Nino\Modules\Builder\Custom::drop( $site, 'tripled' );
+\Nino\Blocks::forget( $site );
+unset( $site['./nino/blocks/state'] );
+$formBase = \Nino\Modules\Builder\Custom::write( $site, 'tripled', [
+	'json'			=> json_encode( [ 'name' => $formName( 'Tripled' ), 'description' => $formName( 'Tripled' ), 'category' => 'content', 'rank' => 95, 'images' => new \stdClass(), 'label' => $formName( 'Base' ), 'standard' => 'bee', 'hidden' => true,
+		'variants' => [ 'cee' => [ 'label' => $formName( 'Cee' ) ], 'bee' => [ 'label' => $formName( 'Bee' ) ] ] ] ). "\n",
+	'tpl'				=> $formWrap( 'tripled', '' ),
+	'variants'	=> [ 'cee' => $formWrap( 'tripled', "\t\t\t[section-title ~title]\n" ), 'bee' => $formWrap( 'tripled', "\t\t\t[section-title ~title]\n\t\t\t[section-title ~title]\n" ) ],
+	'texts'			=> $formText,
+] );
+\Nino\Blocks::forget( $site );
+unset( $site['./nino/blocks/state'] );
+$baseHidden = $formsShown( '' );
+$baseHiddenOffered = array_column( ( sourceCall( $site, 'builder/blocks' )[1]['blocks'] ?? [] ), 'variants', 'key' )['tripled'] ?? [];
+[ $beeToBase ] = $choose( $formsTree( 'bee' ), $splitAt, '' );
+[ $baseToBase ] = $choose( $formsTree( '' ), $splitAt, '' );
+[ $ceeToBase, $ceeToBaseBody ] = $choose( $formsTree( 'cee' ), $splitAt, '' );
+
+check( 'a block whose block.tpl is hidden: the dialog offers bee and cee, a section that has block.tpl keeps it in its choice - bee, block.tpl, cee - and the section of another form is refused the switch to it (403, the code of a variant)',
+	isset( $formBase['key'] ) === true && array_column( $baseHiddenOffered, 0 ) === [ 'bee', 'cee' ] && count( $baseHidden ) === 1 && array_column( $baseHidden[0]['items'], 0 ) === [ 'bee', '', 'cee' ] && $baseHidden[0]['current'] === ''
+	&& $beeToBase === 403 && $ceeToBase === 403 && ( $ceeToBaseBody['code'] ?? '' ) === 'builder_variant' && $baseToBase === 200 );
+
+check( 'a block of three forms, bee the standard and cee hidden, is offered as bee first and the form of block.tpl - none for cee - and a block left with one visible form offers that one; a section that has cee keeps it in its choice, behind the standard form and block.tpl, and no section can be set to it (403, the code of a variant) - the section that has it is set to bee and to block.tpl, and to cee',
+	isset( $formWrote['key'] ) === true && isset( $soloWrote['key'] ) === true && array_column( $formsOffered['tripled'] ?? [], 0 ) === [ 'bee', '' ] && array_column( $formsOffered['solo'] ?? [], 0 ) === [ 'bee' ]
+	&& count( $onBase ) === 1 && array_column( $onBase[0]['items'], 0 ) === [ 'bee', '' ] && count( $onCee ) === 1 && array_column( $onCee[0]['items'], 0 ) === [ 'bee', '', 'cee' ] && $onCee[0]['current'] === 'cee'
+	&& $toCee === 403 && ( $toCeeBody['code'] ?? '' ) === 'builder_variant' && $toBee === 200 && $toBeeFromCee === 200 && $toBase === 200 && $toSame === 200
+	&& ( $beeRoot['block'] ?? '' ) === 'tripled' && ( $beeRoot['variant'] ?? '' ) === 'bee' );
+\Nino\Modules\Builder\Custom::drop( $site, 'tripled' );
+\Nino\Modules\Builder\Custom::drop( $site, 'solo' );
+\Nino\Blocks::forget( $site );
+unset( $site['./nino/blocks/state'] );
+
 // a block that is put in is a template with the marks of its block: block.tpl without a variant, a variant with its name, and what is none of them is no block
 $firsts = [];
 

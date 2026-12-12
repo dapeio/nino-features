@@ -60,8 +60,8 @@ return [
 				'de_DE' => 'Der Reiter für Kopf- und Fußbereich: Tabelle mit Suche, „Neuer Kopf-/Fußbereich“, „Auswählen“, „Umbenennen“, „Löschen“ und bei einem Bereich aus einem Block die Bearbeitung und „Als Block speichern“.',
 			],
 			'Variant' => [
-				'en_US' => 'A block with variants is one tile of the Insert block dialog; a section carries block and variant as marks, and its bar changes them for people who may build, its style for people who may design.',
-				'de_DE' => 'Ein Block mit Varianten ist eine Kachel im Dialog „Block einfügen“; eine Sektion enthält Block und Variante als Markierungen, und ihre Leiste wechselt sie beim Bauen, den Stil beim Gestalten.',
+				'en_US' => 'A block with variants is one tile of the Insert block dialog, standard form first, hidden forms left out; a section carries block and variant as marks, and its bar changes them.',
+				'de_DE' => 'Ein Block mit Varianten ist eine Kachel im Dialog „Block einfügen“, Standardform zuerst, ohne ausgeblendete; eine Sektion enthält Block und Variante als Markierungen, ihre Leiste wechselt sie.',
 			],
 			'Source' => [
 				'en_US' => 'Where the text, the address or the image of a component comes from: an existing or new text, a fixed text, a page, an address, an image slot or a field of the element of a loop.',
