@@ -4284,6 +4284,19 @@ const formRows = function( w ) { return findAll( findAll( w.mount, function( n )
 const formNameOf = function( row ) { return row.dataset.row === '-' ? '' : row.dataset.row };
 // A button of the row of a form: its id is the key of the block and the name of the variant; the buttons of the menu are in the row while their dialog is open - pressItem() presses one by its name
 const pressForm = function( w, key, form, name ) { return pressItem( w, form === '' ? '-' : form, name ) };
+// Set as standard is the button in the cell of the mark of the row of a form: its id is the key of the block and the name of the variant
+const pressStandard = function( w, key, form ) {
+
+	const one = idOf( w, 'theme-lab-variant-standard-'+ key+ ( form === '' ? '' : '-'+ form ) );
+
+	if( one !== undefined )
+		fire( one, 'click' );
+
+	return one !== undefined;
+};
+// The drawing of an icon: the names of the shapes it is made of with their coordinates. A button has the icon that is asked for where it has the drawing of that one
+const drawing = function( node ) { return findAll( node, function( n ) { return n.getAttribute !== undefined && String( n.tagName ).toLowerCase() !== 'svg' && n.parentNode !== undefined && String( n.parentNode.tagName ).toLowerCase() !== 'button' } ).map( function( n ) { return String( n.tagName ).toLowerCase()+ ':'+ [ 'd', 'x1', 'y1', 'cx', 'x', 'points' ].map( function( a ) { return n.getAttribute( a ) } ).join(',') } ).join('|') };
+const hasIcon = function( w, node, name ) { return drawing( node ) !== '' && drawing( node ) === drawing( w.h.Nino.adminUi.icon( name ) ) };
 const rowOf = function( w, key ) { return findAll( w.mount, function( n ) { return n.tagName === 'TR' && n.dataset !== undefined && n.dataset.row === key } )[0] };
 // The search over the table of the blocks
 const blockSearch = function( w ) { return findAll( findAll( w.mount, function( n ) { return String( n.className ).indexOf('theme-lab-blocks-table') !== -1 } )[0], function( n ) { return n.tagName === 'INPUT' && n.type === 'search' } )[0] };
@@ -4320,16 +4333,30 @@ const openVariants = function( w, key ) { fire( idOf( w, 'theme-lab-block-varian
 	const said = text( w.mount );
 	const heads = findAll( findAll( w.mount, function( n ) { return String( n.className ).indexOf('theme-lab-blocks-table') !== -1 } )[0], function( n ) { return n.tagName === 'TH' } ).map( flat ).filter( function( one ) { return one !== '' } );
 
-	check( 'the area Blocks is a table with the columns Name, Kind, Variants and Used in, one row for each block: the blocks of the pages, the headers, the footers', heads.join() === [ T('blocks/col/name'), T('blocks/col/kind'), T('blocks/col/variants'), T('blocks/col/used') ].join() && rowKeys( w ).join() === 'big-hero,used-one,top-bar,bottom-bar' );
-	check( '...the name of a block with its key under it, and its kind: the category of a block of a page, the header or the footer', cellsOf( rowOf( w, 'big-hero') )[0].indexOf( 'Name of big-hero' ) !== -1 && findAll( rowOf( w, 'big-hero' ), function( n ) { return n.tagName === 'CODE' && flat( n ) === 'big-hero' } ).length === 1 && cellsOf( rowOf( w, 'big-hero' ) )[1] === T('blocks/category/intro') && cellsOf( rowOf( w, 'top-bar' ) )[1] === T('blocks/category/header') );
-	check( '...what names it: not used for a block nothing names, the names of the templates for one that is named', cellsOf( rowOf( w, 'big-hero' ) )[3] === T('blocks/col/used/none') && cellsOf( rowOf( w, 'used-one' ) )[3] === 'page-home, page-contact' );
-	check( '...its forms: the number with block.tpl counted, and the labels - a block with no variant has the base form alone, block.tpl is first where it is the standard form', cellsOf( rowOf( w, 'big-hero' ) )[2] === w.h.ui.format( T('blocks/col/variants/list'), 1, T('blocks/forms/base') ) && ( function() {
+	check( 'the area Blocks is a table with the columns Name, Slug, Kind, Variants and Used in, one row for each block: the blocks of the pages, the headers, the footers', heads.join() === [ T('blocks/col/name'), T('blocks/col/slug'), T('blocks/col/kind'), T('blocks/col/variants'), T('blocks/col/used') ].join() && rowKeys( w ).join() === 'big-hero,used-one,top-bar,bottom-bar' );
+	check( '...the name of a block alone in its first cell, its slug in the second one as code, and its kind: the category of a block of a page, the header or the footer', cellsOf( rowOf( w, 'big-hero') )[0].indexOf( 'Name of big-hero' ) !== -1 && cellsOf( rowOf( w, 'big-hero') )[1] === 'big-hero' && findAll( rowOf( w, 'big-hero' ), function( n ) { return n.tagName === 'CODE' && flat( n ) === 'big-hero' } ).length === 1 && findAll( findAll( rowOf( w, 'big-hero' ), function( n ) { return n.tagName === 'TD' } )[0], function( n ) { return n.tagName === 'CODE' } ).length === 0 && findAll( findAll( rowOf( w, 'big-hero' ), function( n ) { return n.tagName === 'TD' } )[1], function( n ) { return n.tagName === 'CODE' && n.className === 'theme-lab-block-key' } ).length === 1 && cellsOf( rowOf( w, 'big-hero' ) )[2] === T('blocks/category/intro') && cellsOf( rowOf( w, 'top-bar' ) )[2] === T('blocks/category/header') );
+	check( '...the name has the form it has in the table of Styles: a strong .theme-lab-component-title in a .theme-lab-component-name, and in it the button that opens the forms - the hint that the block hides another stays in that cell', ( function() {
+
+		const name = findAll( findAll( rowOf( w, 'big-hero' ), function( n ) { return n.tagName === 'TD' } )[0], function( n ) { return n.className === 'theme-lab-component-name theme-lab-block-name' } )[0];
+		const title = name === undefined ? undefined : findAll( name, function( n ) { return n.tagName === 'STRONG' && n.className === 'theme-lab-component-title' } )[0];
+
+		return name !== undefined && title !== undefined && title.parentNode === name && flat( title ) === 'Name of big-hero' && idOf( w, 'theme-lab-block-variants-big-hero' ).parentNode === title && text( name ).indexOf( w.h.ui.format( T('blocks/hides'), 'Basic components' ) ) !== -1;
+	} )() );
+	check( '...the button in the name takes the type and the colour of that text, as the name in the table of Styles has them: the rule of the stylesheet says color, font and line-height inherit', ( function() {
+
+		const sheet = fs.readFileSync( path.join( featureDir, 'assets/admin.css' ), 'utf8' ).replace( /\/\*[\s\S]*?\*\//g, '' );
+		const rule = /#theme-lab-list \.theme-lab-component-title \.nino-admin-linkbutton\s*\{([^}]*)\}/.exec( sheet );
+
+		return rule !== null && /(?:^|;|\s)color:\s*inherit/.test( rule[1] ) && /(?:^|;|\s)font:\s*inherit/.test( rule[1] ) && /line-height:\s*inherit/.test( rule[1] );
+	} )() );
+	check( '...what names it: not used for a block nothing names, the names of the templates for one that is named', cellsOf( rowOf( w, 'big-hero' ) )[4] === T('blocks/col/used/none') && cellsOf( rowOf( w, 'used-one' ) )[4] === 'page-home, page-contact' );
+	check( '...its forms: the number with block.tpl counted, and the labels - a block with no variant has the base form alone, block.tpl is first where it is the standard form', cellsOf( rowOf( w, 'big-hero' ) )[3] === w.h.ui.format( T('blocks/col/variants/list'), 1, T('blocks/forms/base') ) && ( function() {
 
 		const x = world();
 
 		x.open( PREISE(), [ 'blocks' ] );
 
-		return cellsOf( rowOf( x, 'preise' ) )[2] === x.h.ui.format( T('blocks/col/variants/list'), 3, 'Three, Four, Three plus one' ) && cellsOf( rowOf( x, 'used-one' ) )[2] === w.h.ui.format( T('blocks/col/variants/list'), 1, T('blocks/forms/base') );
+		return cellsOf( rowOf( x, 'preise' ) )[3] === x.h.ui.format( T('blocks/col/variants/list'), 3, 'Three, Four, Three plus one' ) && cellsOf( rowOf( x, 'used-one' ) )[3] === w.h.ui.format( T('blocks/col/variants/list'), 1, T('blocks/forms/base') );
 	} )() );
 	check( '...the standard form stands first whichever it is, and block.tpl with no label is the base form: (3) B, Base form, C', ( function() {
 
@@ -4337,14 +4364,55 @@ const openVariants = function( w, key ) { fire( idOf( w, 'theme-lab-block-varian
 
 		x.open( PREISE( {}, [ FORM( '', '', [], { standard : false } ), FORM( 'b', 'B', [], { standard : true } ), FORM( 'c', 'C', [], { concealed : true } ) ] ), [ 'blocks' ] );
 
-		return cellsOf( rowOf( x, 'preise' ) )[2] === '(3) B, '+ T('blocks/forms/base')+ ', C';
+		return cellsOf( rowOf( x, 'preise' ) )[3] === '(3) B, '+ T('blocks/forms/base')+ ', C';
 	} )() );
 	check( '...and the hint that a block of the theme hides the block of a feature, with the feature\'s name', said.indexOf( w.h.ui.format( T('blocks/hides'), 'Basic components' ) ) !== -1 );
-	check( '...each block has Details, Copy to the block pool and Rename in its menu and Delete as the icon at the end of its row, named as the buttons are; there is no Edit and no Variants button: the name of the block is the button that opens its forms; New block stands in the bar of the lab beside Import from pool, and no button takes a block from a theme', [ 'edit', 'details', 'pool', 'rename' ].every( function( one ) { return idOf( w, 'theme-lab-block-'+ one +'-big-hero' ) === undefined } )
+	check( '...each block has Details, Copy to the block pool and Rename in its menu and Delete as the icon at the end of its row, named as the buttons are; there is no Variants button: the name of the block is the button that opens its forms; New block stands in the bar of the lab beside Import from pool, and no button takes a block from a theme', [ 'details', 'pool', 'rename' ].every( function( one ) { return idOf( w, 'theme-lab-block-'+ one +'-big-hero' ) === undefined } )
 		&& findAll( rowOf( w, 'big-hero' ), function( n ) { return n.id === 'theme-lab-block-remove-big-hero' } ).length === 1 && findAll( rowOf( w, 'big-hero' ), function( n ) { return n.id === 'theme-lab-block-remove-big-hero' } )[0].getAttribute('aria-label') === T('blocks/remove')
 		&& ( fire( menuOf( rowOf( w, 'big-hero' ) ), 'click' ), itemsOf( rowOf( w, 'big-hero' ) ).map( flat ).join() === [ T('blocks/details'), T('pool/copy/title'), T('blocks/rename') ].join() )
 		&& idOf( w, 'theme-lab-block-variants-big-hero' ).tagName === 'BUTTON' && flat( idOf( w, 'theme-lab-block-variants-big-hero' ) ) === 'Name of big-hero'
 		&& w.h.admin['theme-lab'].blocks.state.lab.lead('make') === idOf( w, 'theme-lab-bar-make' ) && flat( idOf( w, 'theme-lab-bar-make' ) ) === T('bar/make') && idOf( w, 'theme-lab-blocks-take' ) === undefined );
+	check( '...Edit is the pencil: its name and its tooltip are the word, with no block in it, and its icon is the pencil', ( function() {
+
+		const x = world();
+
+		x.open( BLOCKS(), [ 'blocks' ] );
+
+		const edit = idOf( x, 'theme-lab-block-edit-used-one' );
+
+		return edit !== undefined && edit.getAttribute('aria-label') === T('blocks/edit') && edit.title === T('blocks/edit') && hasIcon( x, edit, 'pencil' );
+	} )() );
+	check( '...the buttons of the row stand in the order Edit, the menu, Delete, all in view: there is no menu behind the menu', ( function() {
+
+		const x = world();
+
+		x.open( BLOCKS(), [ 'blocks' ] );
+
+		const row = rowOf( x, 'used-one' );
+		const order = findAll( row, function( n ) { return n.tagName === 'BUTTON' && n.getAttribute('role') !== 'menuitem' } ).map( function( n ) { return n.id !== '' ? n.id : n.getAttribute('aria-haspopup') } );
+
+		return order.join() === 'theme-lab-block-variants-used-one,theme-lab-block-edit-used-one,menu,theme-lab-block-remove-used-one';
+	} )() );
+	check( '...Edit opens what a press on the row opens: the view of the forms of the block, no editor', ( function() {
+
+		const x = world();
+
+		x.open( BLOCKS(), [ 'blocks' ] );
+		fire( idOf( x, 'theme-lab-block-edit-used-one' ), 'click' );
+
+		return findAll( x.mount, function( n ) { return String( n.className ).indexOf('theme-lab-blocks-view') !== -1 } )[0].hidden === false && x.h.router.current().parts.join('/') === 'blocks' && none( x, 'theme-lab/block-open' );
+	} )() );
+	check( '...Delete is last and the danger button, with the trash icon', ( function() {
+
+		const x = world();
+
+		x.open( BLOCKS(), [ 'blocks' ] );
+
+		const remove = idOf( x, 'theme-lab-block-remove-used-one' );
+		const row = findAll( rowOf( x, 'used-one' ), function( n ) { return n.tagName === 'BUTTON' } );
+
+		return row[row.length - 1] === remove && String( remove.className ).indexOf('nino-admin-btn-danger') !== -1 && hasIcon( x, remove, 'trash-2' );
+	} )() );
 	check( '...New block is in the bar where Blocks is shown and nowhere else: the area Styles hides it, as it hides Import from pool of the blocks', ( function() {
 
 		const x = world();
@@ -4386,6 +4454,13 @@ const openVariants = function( w, key ) { fire( idOf( w, 'theme-lab-block-varian
 	x.open( hidden, [ 'blocks' ] );
 	check( 'a block the kernel refuses says why in its row and has no Edit, no Variants and no Details, but it can be renamed and taken away - both in the row, as it has no menu', text( x.mount ).indexOf( w.h.ui.format( T('blocks/state/refused'), 'the root has no id' ) ) !== -1 && findAll( x.mount, function( n ) { return n.id === 'theme-lab-block-edit-dead-one' || n.id === 'theme-lab-block-variants-dead-one' } ).length === 0
 		&& findAll( x.mount, function( n ) { return n.id === 'theme-lab-block-remove-dead-one' || n.id === 'theme-lab-block-rename-dead-one' } ).length === 2 && menuOf( rowOf( x, 'dead-one' ) ) === undefined );
+	check( '...its name is the strong text of the name and no button, the sentence that says why stands under it in the same cell, and its slug is in the slug cell', ( function() {
+
+		const cell = findAll( rowOf( x, 'dead-one' ), function( n ) { return n.tagName === 'TD' } );
+		const title = findAll( cell[0], function( n ) { return n.tagName === 'STRONG' && n.className === 'theme-lab-component-title' } )[0];
+
+		return title !== undefined && flat( title ) === 'Name of dead-one' && findAll( title, function( n ) { return n.tagName === 'BUTTON' } ).length === 0 && flat( cell[0] ).indexOf( x.h.ui.format( T('blocks/state/refused'), 'the root has no id' ) ) !== -1 && flat( cell[1] ) === 'dead-one';
+	} )() );
 	check( '...a press on its row opens no editor', ( function() {
 
 		fire( rowOf( x, 'dead-one' ), 'click' );
@@ -4431,7 +4506,7 @@ const openVariants = function( w, key ) { fire( idOf( w, 'theme-lab-block-varian
 	const w = world();
 
 	w.open( BLOCKS( { uses : { known : false, looks : {}, bare : {}, blocks : {} } } ), [ 'blocks' ] );
-	check( 'where nobody answers what the pages name the block says it is not known - and not that no page names it', cellsOf( rowOf( w, 'used-one' ) )[3] === T('blocks/col/used/unknown') && text( w.mount ).indexOf( T('blocks/col/used/none') ) === -1 );
+	check( 'where nobody answers what the pages name the block says it is not known - and not that no page names it', cellsOf( rowOf( w, 'used-one' ) )[4] === T('blocks/col/used/unknown') && text( w.mount ).indexOf( T('blocks/col/used/none') ) === -1 );
 
 	pressRemove( w, 'top-bar' );
 	check( '...and Remove is the hard change that says it does not know the pages', w.dialog() !== null && text( w.dialog() ).indexOf( w.h.ui.format( T('blocks/remove/unknown'), 'top-bar' ) ) !== -1 );
@@ -4623,18 +4698,54 @@ const openVariants = function( w, key ) { fire( idOf( w, 'theme-lab-block-varian
 
 	check( 'a block with variants lists its forms as a table, in the order of the answer: block.tpl under its label, then the variants, each with its short name; the columns are Label, Mark, Hidden and Used in', heads.join() === [ T('blocks/forms/col/name'), T('blocks/forms/col/mark'), T('blocks/forms/col/hidden'), T('blocks/col/used') ].join() && rows.map( formNameOf ).join() === ',vier,drei-eins' && text( rows[0] ).indexOf( 'Three' ) !== -1 && text( rows[0] ).indexOf( T('blocks/forms/base') ) !== -1 && text( rows[1] ).indexOf( 'Four' ) !== -1 && text( rows[1] ).indexOf( 'vier' ) !== -1 && text( rows[2] ).indexOf( 'Three plus one' ) !== -1 );
 	check( '...what names a form: the templates for the one a page carries, not used for the one nothing names - block.tpl too', cellsOf( rows[1] )[3] === 'page-vier' && cellsOf( rows[2] )[3] === T('blocks/col/used/none') && cellsOf( rows[0] )[3] === T('blocks/col/used/none') );
-	check( '...the standard form is marked, and only it; its switch is off and locked, the others can be switched', cellsOf( rows[0] )[1] === T('blocks/forms/mark/standard') && cellsOf( rows[1] )[1] === '' && cellsOf( rows[2] )[1] === ''
+	check( '...the standard form is marked, and only it; the others have Set as standard in that cell, in view and not in the menu; its switch is off and locked, the others can be switched', cellsOf( rows[0] )[1] === T('blocks/forms/mark/standard') && cellsOf( rows[1] )[1] === T('blocks/forms/standard/set') && cellsOf( rows[2] )[1] === T('blocks/forms/standard/set')
 		&& idOf( w, 'theme-lab-variant-hidden-preise' ).disabled === true && idOf( w, 'theme-lab-variant-hidden-preise-vier' ).disabled === false && idOf( w, 'theme-lab-variant-hidden-preise-vier' ).checked === false );
 	check( '...a form that needs a feature that is off says which, and has no button to open its sheet; the others have one, the name of the form', text( rows[2] ).indexOf( w.h.ui.format( T('blocks/variants/off'), 'countdown' ) ) !== -1 && idOf( w, 'theme-lab-variant-edit-preise-drei-eins' ) === undefined && idOf( w, 'theme-lab-variant-edit-preise' ).tagName === 'BUTTON' && flat( idOf( w, 'theme-lab-variant-edit-preise-vier' ) ) === 'Four' && idOf( w, 'theme-lab-variant-edit-preise-vier' ).className.indexOf('nino-admin-linkbutton') !== -1 );
-	check( '...there is no Edit button in a row: a press on the row is Edit', findAll( rows[1], function( n ) { return n.tagName === 'BUTTON' && n.textContent.trim() === 'Edit' } ).length === 0 );
-	check( '...block.tpl has no Delete and cannot be moved; the first variant can go down only, the last one up only; Up and Down are icons in the row, Set as standard, Rename and Delete in the menu of a variant, Rename alone in the menu of block.tpl', ( function() {
+	check( '...Up and Down are the icons in view in every row, named with their word and with no form in the name; Up is disabled for block.tpl and the first variant and for nothing else, Down for block.tpl and the last variant', ( function() {
 
 		const named = function( one ) { return idOf( w, 'theme-lab-variant-'+ one ) };
 
-		return named('up-preise').disabled === true && named('down-preise').disabled === true && named('up-preise-vier').disabled === true && named('down-preise-vier').disabled === false && named('up-preise-drei-eins').disabled === false && named('down-preise-drei-eins').disabled === true
-			&& named('remove-preise') === undefined && named('rename-preise') === undefined && named('standard-preise-vier') === undefined
-			&& ( fire( menuOf( rows[0] ), 'click' ), itemsOf( rows[0] ).map( flat ).join() === w.h.ui.format( T('blocks/variants/rename/of'), 'Three' ) )
-			&& ( fire( menuOf( rows[1] ), 'click' ), itemsOf( rows[1] ).map( flat ).join() === [ w.h.ui.format( T('blocks/forms/standard/of'), 'Four' ), w.h.ui.format( T('blocks/variants/rename/of'), 'Four' ), w.h.ui.format( T('blocks/variants/remove/of'), 'Four' ) ].join() );
+		return [ 'preise', 'preise-vier', 'preise-drei-eins' ].every( function( one ) { return named('up-'+ one) !== undefined && named('down-'+ one) !== undefined && hasIcon( w, named('up-'+ one ), 'arrow-up' ) && hasIcon( w, named('down-'+ one ), 'arrow-down' ) } )
+			&& named('up-preise-vier').getAttribute('aria-label') === T('blocks/variants/up') && named('up-preise-vier').title === T('blocks/variants/up') && named('down-preise-vier').getAttribute('aria-label') === T('blocks/variants/down') && named('down-preise-vier').title === T('blocks/variants/down')
+			&& named('up-preise').disabled === true && named('up-preise-vier').disabled === true && named('up-preise-drei-eins').disabled === false
+			&& named('down-preise').disabled === true && named('down-preise-vier').disabled === false && named('down-preise-drei-eins').disabled === true
+			&& findAll( rows[1], function( n ) { return n.tagName === 'BUTTON' } ).map( function( n ) { return n.id } ).filter( function( id ) { return id !== '' } ).join() === 'theme-lab-variant-edit-preise-vier,theme-lab-variant-standard-preise-vier,theme-lab-variant-up-preise-vier,theme-lab-variant-down-preise-vier';
+	} )() );
+	check( '...Edit, Rename and Delete are in the menu, as the kernel keeps the first two buttons of a row in view and Up and Down are those: the entries are the words of the actions, Delete is last and the danger entry, block.tpl has no Delete, and a form that needs a feature that is off has no Edit', ( function() {
+
+		const items = function( row ) { fire( menuOf( row ), 'click' ); return itemsOf( row ); };
+		const first = items( rows[0] );
+		const second = items( rows[1] );
+		const third = items( rows[2] );
+
+		return first.map( flat ).join() === [ T('blocks/variants/edit'), T('blocks/variants/rename') ].join() && second.map( flat ).join() === [ T('blocks/variants/edit'), T('blocks/variants/rename'), T('blocks/variants/remove') ].join()
+			&& third.map( flat ).join() === [ T('blocks/variants/rename'), T('blocks/variants/remove') ].join() && String( second[2].className ).indexOf('nino-admin-menu-item--danger') !== -1
+			&& idOf( w, 'theme-lab-variant-pencil-preise-vier' ) === undefined && idOf( w, 'theme-lab-variant-remove-preise-vier' ) === undefined && idOf( w, 'theme-lab-variant-rename-preise-vier' ) === undefined;
+	} )() );
+	check( '...Edit in the menu does what a press on the row does: the address becomes that of the sheet of its form, for a variant and for block.tpl', ( function() {
+
+		const go = function( open ) {
+
+			const x = world();
+
+			x.open( PREISE(), [ 'blocks' ] );
+			openVariants( x, 'preise' );
+			open( x );
+
+			return x.h.router.current().parts.join('/');
+		};
+		const menu = function( form ) { return function( x ) { pressForm( x, 'preise', form, T('blocks/variants/edit') ) } };
+		const row = function( at ) { return function( x ) { fire( formRows( x )[at], 'click' ) } };
+
+		return go( menu('vier') ) === 'blocks/preise/vier' && go( menu('vier') ) === go( row( 1 ) ) && go( menu('') ) === 'blocks/preise' && go( menu('') ) === go( row( 0 ) );
+	} )() );
+	check( '...no button of the list names a form in its name, its tooltip or its entry of the menu: Set as standard has the word alone, and every action is the same word in every row', ( function() {
+
+		const names = [ 'Three', 'Four', 'Three plus one' ];
+		const said = findAll( w.mount, function( n ) { return n.tagName === 'BUTTON' && ( n.id || '' ).indexOf('theme-lab-variant-edit-') !== 0 && ( n.id || '' ).indexOf('theme-lab-variant-make-') !== 0 } ).concat( rows.reduce( function( all, row ) { return all.concat( itemsOf( row ) ) }, [] ) ).map( function( n ) { return [ n.getAttribute('aria-label') ?? '', n.title ?? '', flat( n ) ].join('|') } );
+		const standard = idOf( w, 'theme-lab-variant-standard-preise-vier' );
+
+		return said.length > 8 && said.every( function( one ) { return names.every( function( name ) { return one.indexOf( name ) === -1 } ) } ) && standard.getAttribute('aria-label') === null && flat( standard ) === T('blocks/forms/standard/set') && idOf( w, 'theme-lab-variant-standard-preise-drei-eins' ).getAttribute('aria-label') === null;
 	} )() );
 	check( '...the view has Make variant', idOf( w, 'theme-lab-variant-make-preise' ) !== undefined && said.indexOf( T('blocks/variants/none') ) === -1 );
 	check( '...a variant the finder cannot be asked about is not said to be unused', ( function() {
@@ -4717,8 +4828,8 @@ const openVariants = function( w, key ) { fire( idOf( w, 'theme-lab-block-varian
 
 	x.open( PREISE( {}, [] ), [ 'blocks' ] );
 	openVariants( x, 'preise' );
-	check( 'a block with no variants shows block.tpl first: it can be edited and not renamed, it has no order and no Delete, the view says there is none and offers Make variant', formRows( x ).map( formNameOf ).join() === ''
-		&& idOf( x, 'theme-lab-variant-edit-preise' ) !== undefined && idOf( x, 'theme-lab-variant-rename-preise' ) === undefined && idOf( x, 'theme-lab-variant-remove-preise' ) === undefined && text( x.mount ).indexOf( T('blocks/variants/none') ) !== -1 && idOf( x, 'theme-lab-variant-make-preise' ) !== undefined );
+	check( 'a block with no variants shows block.tpl first: it can be edited - the pencil is its one button, in view - and not renamed, it has no order and no Delete, the view says there is none and offers Make variant', formRows( x ).map( formNameOf ).join() === ''
+		&& idOf( x, 'theme-lab-variant-edit-preise' ) !== undefined && idOf( x, 'theme-lab-variant-pencil-preise' ) !== undefined && hasIcon( x, idOf( x, 'theme-lab-variant-pencil-preise' ), 'pencil' ) && idOf( x, 'theme-lab-variant-pencil-preise' ).getAttribute('aria-label') === T('blocks/variants/edit') && idOf( x, 'theme-lab-variant-pencil-preise' ).title === T('blocks/variants/edit') && idOf( x, 'theme-lab-variant-up-preise' ) === undefined && idOf( x, 'theme-lab-variant-down-preise' ) === undefined && idOf( x, 'theme-lab-variant-rename-preise' ) === undefined && idOf( x, 'theme-lab-variant-remove-preise' ) === undefined && menuOf( formRows( x )[0] ) === undefined && text( x.mount ).indexOf( T('blocks/variants/none') ) !== -1 && idOf( x, 'theme-lab-variant-make-preise' ) !== undefined );
 
 	// A block the kernel does not read has no view; the table is shown
 	const y = world();
@@ -4916,7 +5027,7 @@ const openVariants = function( w, key ) { fire( idOf( w, 'theme-lab-block-varian
 
 	w.open( PREISE(), [ 'blocks' ] );
 	openVariants( w, 'preise' );
-	pressForm( w, 'preise', 'vier', w.h.ui.format( T('blocks/variants/rename/of'), 'Four' ) );
+	pressForm( w, 'preise', 'vier', T('blocks/variants/rename') );
 
 	const keyField = findAll( w.dialog(), function( n ) { return n.tagName === 'INPUT' && n.value === 'vier' } )[0];
 
@@ -4933,7 +5044,7 @@ const openVariants = function( w, key ) { fire( idOf( w, 'theme-lab-block-varian
 
 	x.open( PREISE(), [ 'blocks' ] );
 	openVariants( x, 'preise' );
-	pressForm( x, 'preise', 'drei-eins', x.h.ui.format( T('blocks/variants/rename/of'), 'Three plus one' ) );
+	pressForm( x, 'preise', 'drei-eins', T('blocks/variants/rename') );
 	typeInto( findAll( x.dialog(), function( n ) { return n.tagName === 'INPUT' && n.value === 'drei-eins' } )[0], 'three-one' );
 	x.press( T('blocks/variants/rename/submit') );
 	check( 'a key that is another is sent as to', x.requests.find( function( r ) { return r.action === 'theme-lab/variant-rename' } )?.payload.to === 'three-one' );
@@ -4942,7 +5053,7 @@ const openVariants = function( w, key ) { fire( idOf( w, 'theme-lab-block-varian
 
 	y.open( PREISE(), [ 'blocks' ] );
 	openVariants( y, 'preise' );
-	pressForm( y, 'preise', '', y.h.ui.format( T('blocks/variants/rename/of'), 'Three' ) );
+	pressForm( y, 'preise', '', T('blocks/variants/rename') );
 	check( 'block.tpl has no key to change', findAll( y.dialog(), function( n ) { return n.tagName === 'INPUT' && n.value === 'vier' } ).length === 0 );
 	y.press( T('blocks/variants/rename/submit') );
 	check( '...its request names no variant', y.requests.find( function( r ) { return r.action === 'theme-lab/variant-rename' } )?.payload.variant === '' );
@@ -4955,20 +5066,15 @@ const openVariants = function( w, key ) { fire( idOf( w, 'theme-lab-block-varian
 	w.h.Nino.admin.workLocale.current = 'en_US';
 	w.open( PREISE(), [ 'blocks' ] );
 	openVariants( w, 'preise' );
-	pressForm( w, 'preise', 'vier', w.h.ui.format( T('blocks/forms/standard/of'), 'Four' ) );
+	pressStandard( w, 'preise', 'vier' );
 
 	const set = w.requests.find( function( r ) { return r.action === 'theme-lab/variant-standard' } );
 
 	check( 'Set as standard on a variant sends the block and the variant on the stamp the screen read, and nothing else', set !== undefined && JSON.stringify( set.payload ) === JSON.stringify( { stamp : 'stamp-1', locale : 'en_US', key : 'preise', variant : 'vier' } ) );
 	w.reply( 'theme-lab/variant-standard', 200, { stamp : 'stamp-2', key : 'preise', variant : 'vier' } );
 	w.reply( 'theme-lab/list', 200, PREISE( {}, [ FORM( '', 'Three', [], { standard : false } ), FORM( 'vier', 'Four', [], { standard : true } ), FORM( 'drei-eins', 'Three plus one', [ 'countdown' ] ) ] ) );
-	check( '...the lab is read anew: the mark moves to the variant, its switch is locked and the one of block.tpl is free', cellsOf( formRows( w )[1] )[1] === T('blocks/forms/mark/standard') && cellsOf( formRows( w )[0] )[1] === '' && idOf( w, 'theme-lab-variant-hidden-preise-vier' ).disabled === true && idOf( w, 'theme-lab-variant-hidden-preise' ).disabled === false );
-	check( '...and the menu of the standard form has no Set as standard', ( function() {
-
-		fire( menuOf( rowOf( w, 'vier' ) ), 'click' );
-
-		return itemsOf( rowOf( w, 'vier' ) ).filter( function( one ) { return flat( one ) === w.h.ui.format( T('blocks/forms/standard/of'), 'Four' ) } ).length === 0;
-	} )() );
+	check( '...the lab is read anew: the mark moves to the variant, its switch is locked and the one of block.tpl is free', cellsOf( formRows( w )[1] )[1] === T('blocks/forms/mark/standard') && cellsOf( formRows( w )[0] )[1] === T('blocks/forms/standard/set') && idOf( w, 'theme-lab-variant-hidden-preise-vier' ).disabled === true && idOf( w, 'theme-lab-variant-hidden-preise' ).disabled === false );
+	check( '...and the row of the standard form has no Set as standard, the row of block.tpl has it', idOf( w, 'theme-lab-variant-standard-preise-vier' ) === undefined && idOf( w, 'theme-lab-variant-standard-preise' ) !== undefined );
 
 	const y = world();
 
@@ -5023,7 +5129,7 @@ const openVariants = function( w, key ) { fire( idOf( w, 'theme-lab-block-varian
 	v.open( PREISE( {}, [ FORM( '', 'Three', [], { standard : false } ), FORM( 'vier', 'Four', [], { standard : true } ), FORM( 'c', 'C', [], { concealed : true } ) ] ), [ 'blocks' ] );
 	openVariants( v, 'preise' );
 	check( 'a form that is hidden has its switch on', idOf( v, 'theme-lab-variant-hidden-preise-c' ).checked === true );
-	pressForm( v, 'preise', 'vier', v.h.ui.format( T('blocks/variants/remove/of'), 'Four' ) );
+	pressForm( v, 'preise', 'vier', T('blocks/variants/remove') );
 	check( 'Delete on the standard form says that block.tpl is the standard afterwards', v.dialog() !== null && text( v.dialog() ).indexOf( T('blocks/variants/remove/standard') ) !== -1 );
 }
 
@@ -5046,13 +5152,13 @@ const SITE = function( frames, extra, uses ) {
 
 	w.h.Nino.admin.workLocale.current = 'en_US';
 	w.open( SITE(), [ 'blocks' ] );
-	check( 'the table of the blocks says the standard form of the block that the website shows - the header, the footer - in the list of its forms', cellsOf( rowOf( w, 'top-bar' ) )[2] === w.h.ui.format( T('blocks/col/variants/list'), 2, w.h.ui.format( T('blocks/forms/mark/site/of'), 'Full' )+ ', Slim' )
-		&& cellsOf( rowOf( w, 'bottom-bar' ) )[2] === w.h.ui.format( T('blocks/col/variants/list'), 1, w.h.ui.format( T('blocks/forms/mark/site/of'), T('blocks/forms/base') ) ) && cellsOf( rowOf( w, 'used-one' ) )[2].indexOf( T('blocks/forms/mark/site') ) === -1 );
+	check( 'the table of the blocks says the standard form of the block that the website shows - the header, the footer - in the list of its forms', cellsOf( rowOf( w, 'top-bar' ) )[3] === w.h.ui.format( T('blocks/col/variants/list'), 2, w.h.ui.format( T('blocks/forms/mark/site/of'), 'Full' )+ ', Slim' )
+		&& cellsOf( rowOf( w, 'bottom-bar' ) )[3] === w.h.ui.format( T('blocks/col/variants/list'), 1, w.h.ui.format( T('blocks/forms/mark/site/of'), T('blocks/forms/base') ) ) && cellsOf( rowOf( w, 'used-one' ) )[3].indexOf( T('blocks/forms/mark/site') ) === -1 );
 	check( '...and says nothing above the table where the website shows a block for both sides', text( w.mount ).indexOf( T('blocks/frames/none/header') ) === -1 && text( w.mount ).indexOf( T('blocks/frames/none/footer') ) === -1 && text( w.mount ).indexOf( T('blocks/frames/foreign/header') ) === -1 );
 	openVariants( w, 'top-bar' );
-	check( 'the list of the forms marks the standard form of the block of the website with the Standard and the Standard of the website, and no other form', cellsOf( formRows( w )[0] )[1] === T('blocks/forms/mark/standard')+ T('blocks/forms/mark/site') && cellsOf( formRows( w )[1] )[1] === '' );
-	check( '...the standard form of that block has no Set as standard: it is what it is; the other form has', idOf( w, 'theme-lab-variant-standard-top-bar' ) === undefined && ( fire( menuOf( rowOf( w, '-' ) ), 'click' ), itemsOf( rowOf( w, '-' ) ).filter( function( one ) { return flat( one ) === w.h.ui.format( T('blocks/forms/standard/of'), 'Full' ) } ).length === 0 )
-		&& pressForm( w, 'top-bar', 'slim', w.h.ui.format( T('blocks/forms/standard/of'), 'Slim' ) ) === true );
+	check( 'the list of the forms marks the standard form of the block of the website with the Standard and the Standard of the website, and no other form', cellsOf( formRows( w )[0] )[1] === T('blocks/forms/mark/standard')+ T('blocks/forms/mark/site') && cellsOf( formRows( w )[1] )[1] === T('blocks/forms/standard/set') );
+	check( '...the standard form of that block has no Set as standard: it is what it is; the other form has it in its cell of the mark', idOf( w, 'theme-lab-variant-standard-top-bar' ) === undefined
+		&& pressStandard( w, 'top-bar', 'slim' ) === true );
 
 	const set = w.requests.find( function( r ) { return r.action === 'theme-lab/variant-standard' } );
 
@@ -5069,7 +5175,7 @@ const SITE = function( frames, extra, uses ) {
 
 	x.h.Nino.admin.workLocale.current = 'en_US';
 	x.open( SITE( { header : { block : '', found : false, form : '', foreign : false } } ), [ 'blocks' ] );
-	check( 'where the website has no header the lab says it above the table, and the footer it has says nothing', text( x.mount ).indexOf( T('blocks/frames/none/header') ) !== -1 && text( x.mount ).indexOf( T('blocks/frames/none/footer') ) === -1 && cellsOf( rowOf( x, 'top-bar' ) )[2].indexOf( T('blocks/forms/mark/site') ) === -1 );
+	check( 'where the website has no header the lab says it above the table, and the footer it has says nothing', text( x.mount ).indexOf( T('blocks/frames/none/header') ) !== -1 && text( x.mount ).indexOf( T('blocks/frames/none/footer') ) === -1 && cellsOf( rowOf( x, 'top-bar' ) )[3].indexOf( T('blocks/forms/mark/site') ) === -1 );
 	check( '...a block that theme.json names and the working theme has not says the same', ( function() {
 
 		const y = world();
@@ -5079,7 +5185,7 @@ const SITE = function( frames, extra, uses ) {
 		return text( y.mount ).indexOf( T('blocks/frames/none/footer') ) !== -1 && text( y.mount ).indexOf( T('blocks/frames/none/header') ) === -1;
 	} )() );
 	openVariants( x, 'top-bar' );
-	check( '...the standard form of the block of the header has Set as standard, as the form of a block of a page has it where it is not the standard', pressForm( x, 'top-bar', '', x.h.ui.format( T('blocks/forms/standard/of'), 'Full' ) ) === true && x.requests.find( function( r ) { return r.action === 'theme-lab/variant-standard' } )?.payload.variant === '' );
+	check( '...the standard form of the block of the header has Set as standard, as the form of a block of a page has it where it is not the standard', pressStandard( x, 'top-bar', '' ) === true && x.requests.find( function( r ) { return r.action === 'theme-lab/variant-standard' } )?.payload.variant === '' );
 
 	// A block with no variant: its one form is the standard form, and where the block is not the website's it can be made it
 	const z = world();
@@ -5115,14 +5221,14 @@ const SITE = function( frames, extra, uses ) {
 
 	w.h.Nino.admin.workLocale.current = 'en_US';
 	w.open( SITE( foreign ), [ 'blocks' ] );
-	check( 'the lab says that the website shows a header of its own, above the table, and the standard form of the block is not marked as the website\'s', text( w.mount ).indexOf( T('blocks/frames/foreign/header') ) !== -1 && text( w.mount ).indexOf( T('blocks/frames/none/header') ) === -1 && cellsOf( rowOf( w, 'top-bar' ) )[2].indexOf( T('blocks/forms/mark/site') ) === -1 );
+	check( 'the lab says that the website shows a header of its own, above the table, and the standard form of the block is not marked as the website\'s', text( w.mount ).indexOf( T('blocks/frames/foreign/header') ) !== -1 && text( w.mount ).indexOf( T('blocks/frames/none/header') ) === -1 && cellsOf( rowOf( w, 'top-bar' ) )[3].indexOf( T('blocks/forms/mark/site') ) === -1 );
 	openVariants( w, 'top-bar' );
-	check( '...the standard form has Set as standard and no mark of the website: it takes the header over', cellsOf( formRows( w )[0] )[1] === T('blocks/forms/mark/standard') && pressForm( w, 'top-bar', '', w.h.ui.format( T('blocks/forms/standard/of'), 'Full' ) ) === true );
+	check( '...the standard form has Set as standard and no mark of the website: it takes the header over', cellsOf( formRows( w )[0] )[1] === T('blocks/forms/mark/standard')+ T('blocks/forms/standard/set') && pressStandard( w, 'top-bar', '' ) === true );
 	check( '...the press asks first and sends nothing: the question names the replacement and the backup, the button the act', w.requests.every( function( r ) { return r.action !== 'theme-lab/variant-standard' } ) && w.dialog() !== null && text( w.dialog() ).indexOf( w.h.ui.format( T('blocks/frames/take/message/header'), 'Name of top-bar · Full' ) ) !== -1 && text( w.dialog() ).indexOf( T('blocks/frames/take/title/header') ) !== -1 );
 	check( '...it has no tick for the maintenance mode: a backup that is made in the mode would hold the mode', fieldsOf( w.dialog() ).ticks.length === 0 );
 	w.press( 'Cancel' );
 	check( 'Cancel sends nothing', w.requests.every( function( r ) { return r.action !== 'theme-lab/variant-standard' } ) );
-	pressForm( w, 'top-bar', '', w.h.ui.format( T('blocks/forms/standard/of'), 'Full' ) );
+	pressStandard( w, 'top-bar', '' );
 	w.press( T('blocks/frames/take/title/header') );
 
 	const sent = w.requests.find( function( r ) { return r.action === 'theme-lab/variant-standard' } );
@@ -5147,7 +5253,7 @@ const SITE = function( frames, extra, uses ) {
 	y.h.Nino.admin.workLocale.current = 'en_US';
 	y.open( SITE(), [ 'blocks' ] );
 	openVariants( y, 'top-bar' );
-	pressForm( y, 'top-bar', 'slim', y.h.ui.format( T('blocks/forms/standard/of'), 'Slim' ) );
+	pressStandard( y, 'top-bar', 'slim' );
 	y.reply( 'theme-lab/variant-standard', 409, { error : 'x', code : 'theme-lab_block_frame_foreign', params : [], side : 'header' } );
 	check( 'a refusal that says the header became the project\'s own opens the same question', y.dialog() !== null && text( y.dialog() ).indexOf( y.h.ui.format( T('blocks/frames/take/message/header'), 'Name of top-bar · Slim' ) ) !== -1 );
 	y.press( T('blocks/frames/take/title/header') );
@@ -5199,7 +5305,7 @@ const SITE = function( frames, extra, uses ) {
 	const u = world();
 
 	u.open( SITE( {}, {}, { blocks : { 'top-bar' : Object.assign( NAMEDBY( 0, [] ), { words : 3 } ) }, forms : { 'top-bar' : { slim : Object.assign( NAMEDBY( 0, [] ), { words : 3 } ) } } } ), [ 'blocks' ] );
-	check( 'the column Used in says the pages that choose a form of the block as their header or footer', cellsOf( rowOf( u, 'top-bar' ) )[3] === u.h.ui.format( T('blocks/used/words'), 3 ) );
+	check( 'the column Used in says the pages that choose a form of the block as their header or footer', cellsOf( rowOf( u, 'top-bar' ) )[4] === u.h.ui.format( T('blocks/used/words'), 3 ) );
 	pressRemove( u, 'top-bar' );
 	check( '...deleting it is a hard change with the pages counted - the number of them is the number of the templates that name it - and the site note', u.dialog() !== null && text( u.dialog() ).indexOf( u.h.ui.format( T('blocks/remove/used'), 'top-bar', 3, u.h.ui.format( T('blocks/used/words'), 3 ) ) ) !== -1 && text( u.dialog() ).indexOf( T('blocks/remove/site/header') ) !== -1 );
 	u.press( T('blocks/remove/yes') );
@@ -5267,7 +5373,7 @@ const SITE = function( frames, extra, uses ) {
 	w.h.Nino.admin.workLocale.current = 'en_US';
 	w.open( PREISE(), [ 'blocks' ] );
 	openVariants( w, 'preise' );
-	pressForm( w, 'preise', 'drei-eins', w.h.ui.format( T('blocks/variants/remove/of'), 'Three plus one' ) );
+	pressForm( w, 'preise', 'drei-eins', T('blocks/variants/remove') );
 	check( 'Remove on a variant no template names asks the question of a removal and sends nothing', w.dialog() !== null && text( w.dialog() ).indexOf( w.h.ui.format( T('blocks/variants/remove/message'), 'Three plus one', 'preise' ) ) !== -1 && none( w, 'theme-lab/variant-remove' ) );
 	w.press( T('blocks/variants/remove/yes') );
 
@@ -5280,7 +5386,7 @@ const SITE = function( frames, extra, uses ) {
 	x.h.Nino.admin.workLocale.current = 'en_US';
 	x.open( PREISE(), [ 'blocks' ] );
 	openVariants( x, 'preise' );
-	pressForm( x, 'preise', 'vier', x.h.ui.format( T('blocks/variants/remove/of'), 'Four' ) );
+	pressForm( x, 'preise', 'vier', T('blocks/variants/remove') );
 
 	const asked = x.dialog();
 
@@ -5293,7 +5399,7 @@ const SITE = function( frames, extra, uses ) {
 
 	y.open( PREISE( { uses : { known : false, looks : {}, bare : {}, blocks : {}, forms : {} } } ), [ 'blocks' ] );
 	openVariants( y, 'preise' );
-	pressForm( y, 'preise', 'vier', y.h.ui.format( T('blocks/variants/remove/of'), 'Four' ) );
+	pressForm( y, 'preise', 'vier', T('blocks/variants/remove') );
 	check( 'where nobody answers what the pages name a variant is taken away as a named one: the dialog says it is not known', text( y.dialog() ).indexOf( y.h.ui.format( T('blocks/variants/remove/unknown'), 'Four' ) ) !== -1 );
 	y.press( T('blocks/variants/remove/yes') );
 	check( '...and the request is hard', y.requests.find( function( r ) { return r.action === 'theme-lab/variant-remove' } )?.payload.hard === true );
@@ -5306,12 +5412,12 @@ const SITE = function( frames, extra, uses ) {
 	w.h.Nino.admin.workLocale.current = 'en_US';
 	w.open( PREISE(), [ 'blocks' ] );
 	openVariants( w, 'preise' );
-	pressForm( w, 'preise', 'vier', w.h.ui.format( T('blocks/variants/rename/of'), 'Four' ) );
+	pressForm( w, 'preise', 'vier', T('blocks/variants/rename') );
 	w.press( T('blocks/variants/rename/submit') );
 	w.reply( 'theme-lab/variant-rename', 200, { stamp : 'stamp-2', key : 'preise', variant : 'vier' } );
 	w.reply( 'theme-lab/list', 200, PREISE() );
 	check( 'Rename on a variant done: the view stays and the focus is on the name of that variant', w.dialog() === null && idOf( w, 'theme-lab-variant-edit-preise-vier' ) !== undefined && w.h.doc.activeElement === idOf( w, 'theme-lab-variant-edit-preise-vier' ) );
-	pressForm( w, 'preise', 'drei-eins', w.h.ui.format( T('blocks/variants/remove/of'), 'Three plus one' ) );
+	pressForm( w, 'preise', 'drei-eins', T('blocks/variants/remove') );
 	w.press( T('blocks/variants/remove/yes') );
 	w.reply( 'theme-lab/variant-remove', 200, { stamp : 'stamp-3', hard : false } );
 	w.reply( 'theme-lab/list', 200, PREISE() );
@@ -5398,8 +5504,9 @@ const SITE = function( frames, extra, uses ) {
 	w.open( PREISE(), [ 'blocks' ] );
 	openVariants( w, 'preise' );
 	w.h.admin['theme-lab'].model.state.files['theme.css'] = 'x { }';
-	[ 'theme-lab-variant-make-preise', 'theme-lab-variant-rename-preise-vier', 'theme-lab-variant-remove-preise-vier', 'theme-lab-variant-down-preise-vier', 'theme-lab-variant-edit-preise-vier' ].forEach( function( id ) { fire( idOf( w, id ), 'click' ) } );
-	check( 'where a draft stands the area says to wait: no dialog, no request of the variants', w.dialog() === null && none( w, 'theme-lab/variant-make' ) && none( w, 'theme-lab/variant-order' ) && none( w, 'theme-lab/variant-remove' ) && none( w, 'theme-lab/block-open' ) );
+	[ 'theme-lab-variant-make-preise', 'theme-lab-variant-standard-preise-vier', 'theme-lab-variant-down-preise-vier', 'theme-lab-variant-up-preise-drei-eins', 'theme-lab-variant-edit-preise-vier' ].forEach( function( id ) { fire( idOf( w, id ), 'click' ) } );
+	[ 'blocks/variants/rename', 'blocks/variants/remove', 'blocks/variants/edit' ].forEach( function( word ) { pressForm( w, 'preise', 'vier', T( word ) ) } );
+	check( 'where a draft stands the area says to wait: no dialog, no request of the variants - for Up and Down in the row, the button in the cell of the mark and the entries of the menu', w.dialog() === null && none( w, 'theme-lab/variant-make' ) && none( w, 'theme-lab/variant-order' ) && none( w, 'theme-lab/variant-remove' ) && none( w, 'theme-lab/variant-standard' ) && none( w, 'theme-lab/block-open' ) && w.h.router.current().parts.join('/') === 'blocks' );
 }
 
 {

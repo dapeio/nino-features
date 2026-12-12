@@ -3,12 +3,12 @@
  *	Theme lab / Blocks		The area Blocks of the panel "Theme lab" (see admin.js beside this file): the blocks of the working theme - blocks/<key>/ - as a table over the whole width, made, edited in the
  *												editor of the Builder, renamed and taken away.
  *
- *												The table (Nino.adminUi.directory) has a row for each block: its name with its key under it, its kind (its category, or the header or the footer), its forms - their number, block.tpl
+ *												The table (Nino.adminUi.directory) has a row for each block: its name, its slug (the key), its kind (its category, or the header or the footer), its forms - their number, block.tpl
  *												counted, and their labels, the standard form first, block.tpl without a label as the base form - and on how many templates the finder of the Builder finds it (not known where nobody answers,
  *												which is not none) and which. A choice of the side - page, header or footer - and the search narrow it; what they and the order and the page hold is kept in B and outlives the reading of
  *												the lab anew. A block that the kernel does not read - a project block has its key, or the folder is no block - or that rests says why in its row and can be renamed or taken away; where the
- *												block has the key of a block of a feature it says that it hides that block. A press on a row, or on the name in it, opens the list of its forms. Details, Copy to the block pool and Rename are
- *												in the menu of the row and Delete is the icon at its end: the button of a menu item is in the page only while it is pressed, and the dialogs it opens take it as their opener, which gives the focus
+ *												block has the key of a block of a feature it says that it hides that block. A press on a row, or on the name in it or on Edit, opens the list of its forms. Details, Copy to the block pool and Rename are
+ *												in the menu of the row between Edit and Delete, which is the icon at its end: the button of a menu item is in the page only while it is pressed, and the dialogs it opens take it as their opener, which gives the focus
  *												back to the menu button of the row. The button New block stands in the bar of the lab, beside Import from pool.
  *
  *												The block of a header or a footer is the one the website shows where theme.json names it under frames: Set as standard on one of its forms makes the form the header or the footer of the
@@ -30,8 +30,8 @@
  *												A block is a list of forms that stand side by side: block.tpl - the base form - and up to eight variants, each a template of its own. One is the standard form, which is put in where a
  *												person makes no choice; the others can be hidden, which keeps them out of the choice in "Pages" and nowhere else. A press on a block opens its forms as a view of their own under the area (lab.under): the bar
  *												has the way back to Blocks, the block's name and its key, the strip of the areas is out of the way and the table is not in view. The view is a table with a row for each form, block.tpl first and
- *												then each variant in the order of block.json: its label, the mark Standard, the switch Hidden (off and locked for the standard form) and what names it. A press on a row edits the form; Up and Down,
- *												and in a menu Set as standard, Rename and Delete (not on block.tpl) work on it; New variant stands over the table. The view has no address of its own and the block is held in B, so that
+ *												then each variant in the order of block.json: its label, the mark Standard, the switch Hidden (off and locked for the standard form) and what names it. A press on a row edits the form, as does Edit in the menu of the row; Up and Down
+ *												stand in view, Rename and Delete (not on block.tpl) in the menu, and Set as standard is the button in the cell of the mark of every form that is not the standard form; New variant stands over the table. The view has no address of its own and the block is held in B, so that
  *												the view is back after the lab is read anew and after the sheet of a form is left. Each form is a sheet of its own in the editor and has its own save; the texts and the pictures
  *												are the block's. A form that needs a feature that is off rests: it says so and has no sheet. A variant a template names is not renamed by its key and is taken away only by a
  *												hard change, as a block is. A block with no variants has no form in the answer: the view shows block.tpl as the one form, the standard one, with no label to change.
@@ -457,7 +457,17 @@
 		return cell;
 	};
 
-	// The cell of the mark: the standard form says so, and the standard form of the block that is the header or the footer of the website says that too
+	// Whether a form is what it is: the standard form of the block that the website shows is the standard form, any other form, and the form of a block that is not the website's, can be made it. Where the
+	// template of the side is the project's own the standard form of the block that theme.json names takes it over
+	const settledOf = function( entry, row ) {
+
+		const frame = frameOf( entry );
+
+		return row.standard === true && ( frame === null || siteBlock( entry ) === true );
+	};
+
+	// The cell of the mark: the standard form says so, and the standard form of the block that is the header or the footer of the website says that too. A form that can be made the standard form has the
+	// button for it here, in view: it stands in the cell of the mark and not in the menu of the row, and it has no aria-label with the name of the form, as no button of the list has
 	const markCell = function( entry, row ) {
 
 		const cell = el( 'span', 'theme-lab-block-form-marks' );
@@ -477,6 +487,9 @@
 				cell.appendChild( site );
 			}
 		}
+
+		if( settledOf( entry, row ) === false )
+			cell.appendChild( button( word('blocks/forms/standard/set'), function() { standardForm( entry, row ) }, 'theme-lab-variant-standard-'+ row.fid, '' ) );
 
 		return cell;
 	};
@@ -530,46 +543,35 @@
 		return tally( used ) === 0 ? word('blocks/col/used/none') : namesOf( used );
 	};
 
-	// The buttons of the row of a form. Up and Down stand in the row of a block that has variants - block.tpl is the first form and stays it, the variants are ordered among themselves -, and the
-	// menu of the table takes the rest: Set as standard, Rename and Delete, which block.tpl has not. A block with no variants has no label to change and no order: its row has no button
+	// The buttons of the row of a form: Up, Down, Edit, Rename, Delete. Up, Down, Rename and Delete stand in the row of a block that has variants - block.tpl is the first form and stays it, the variants are
+	// ordered among themselves; it has no Delete -, a block with no variants has no label to change and no order: Edit alone, in view as the only button. Edit opens what a press on the row opens, so a form
+	// that needs a feature that is off has none. Set as standard is in the cell of the mark (markCell()). A row with more buttons than actionsInline allows (3 at most) has the first two in view and the rest
+	// behind More actions, the one that takes something away last (the kernel's _rowActionsMenu): David chose Up and Down for the two in view, so Edit comes after them and stands in the menu with Rename and
+	// Delete; a press on the row edits all the same. None of the buttons carries an aria-label with the name of the form - the name of a button is the word of the action, which is what the person reads, as
+	// the tooltip and as the entry of the menu: the menu names its entries by the aria-label first
 	const formButtons = function( entry, row, count ) {
 
 		const id = row.fid;
 		const buttons = [];
-		const frame = frameOf( entry );
-		// The standard form of the block that the website shows is what it is; any other form, and the form of a block that is not the website's, can be made it. Where the template of the side is the
-		// project's own the standard form of the block that theme.json names takes it over
-		const settled = row.standard === true && ( frame === null || siteBlock( entry ) === true );
+		const pencil = row.missing.length === 0 ? Nino.adminUi.iconButton( 'pencil', word('blocks/variants/edit'), function() { edit( entry.key, row.name ) }, { small : true, id : 'theme-lab-variant-pencil-'+ id } ) : null;
 
-		if( count < 2 ) {
-
-			if( settled === false )
-				buttons.push( button( word('blocks/forms/standard/set'), function() { standardForm( entry, row ) }, 'theme-lab-variant-standard-'+ id, word( 'blocks/forms/standard/of', row.text ) ) );
-
-			return buttons;
-		}
+		if( count < 2 )
+			return pencil === null ? buttons : [ pencil ];
 
 		const up = Nino.adminUi.iconButton( 'arrow-up', word('blocks/variants/up'), function() { moveVariant( entry, row.name, -1 ) }, { small : true, id : 'theme-lab-variant-up-'+ id } );
 		const down = Nino.adminUi.iconButton( 'arrow-down', word('blocks/variants/down'), function() { moveVariant( entry, row.name, 1 ) }, { small : true, id : 'theme-lab-variant-down-'+ id } );
 
-		up.setAttribute( 'aria-label', word( 'blocks/variants/up/of', row.text ) );
-		down.setAttribute( 'aria-label', word( 'blocks/variants/down/of', row.text ) );
 		up.disabled = row.index < 2;
 		down.disabled = row.name === PLAIN || row.index > count - 2;
 		buttons.push( up, down );
 
-		if( settled === false )
-			buttons.push( button( word('blocks/forms/standard/set'), function() { standardForm( entry, row ) }, 'theme-lab-variant-standard-'+ id, word( 'blocks/forms/standard/of', row.text ) ) );
+		if( pencil !== null )
+			buttons.push( pencil );
 
-		buttons.push( button( word('blocks/variants/rename'), function() { renameVariantDialog( entry, row ) }, 'theme-lab-variant-rename-'+ id, word( 'blocks/variants/rename/of', row.text ) ) );
+		buttons.push( button( word('blocks/variants/rename'), function() { renameVariantDialog( entry, row ) }, 'theme-lab-variant-rename-'+ id, '' ) );
 
-		if( row.name !== PLAIN ) {
-
-			const remove = Nino.adminUi.iconButton( 'trash-2', word('blocks/variants/remove'), function() { removeVariant( entry, row ) }, { small : true, danger : true, id : 'theme-lab-variant-remove-'+ id } );
-
-			remove.setAttribute( 'aria-label', word( 'blocks/variants/remove/of', row.text ) );
-			buttons.push( remove );
-		}
+		if( row.name !== PLAIN )
+			buttons.push( Nino.adminUi.iconButton( 'trash-2', word('blocks/variants/remove'), function() { removeVariant( entry, row ) }, { small : true, danger : true, id : 'theme-lab-variant-remove-'+ id } ) );
 
 		return buttons;
 	};
@@ -613,7 +615,7 @@
 			],
 			labels		: { search : word('blocks/search'), empty : word('blocks/none'), noMatch : word('blocks/nomatch') },
 			actions		: function( row ) { return formButtons( entry, row, forms.length ) },
-			actionsInline	: 2,
+			actionsInline	: 3,
 			onRowClick	: function( row ) {
 
 				if( row.missing.length === 0 )
@@ -779,18 +781,19 @@
 		return tally( used ) === 0 ? word('blocks/col/used/none') : namesOf( used );
 	};
 
-	// The cell of the name: the name - a button, which opens the forms of the block, where the kernel reads it -, under it the short name, and under that what is said of a block that is not drawn as a block of
-	// the site or that hides the block of a feature
+	// The cell of the name, as the table of Styles has it: the name in the strong text of the component name - where the kernel reads the block it is a button, which opens the forms of the block, in the type
+	// and the colour of that text (admin.css) - and under it what is said of a block that is not drawn as a block of the site or that hides the block of a feature. The short name has a column of its own
 	const nameCell = function( value, row ) {
 
-		const cell = el( 'span', 'theme-lab-block-name' );
+		const cell = el( 'span', 'theme-lab-component-name theme-lab-block-name' );
+		const title = el( 'strong', 'theme-lab-component-title' );
 
 		if( readable( row ) === true )
-			cell.appendChild( Nino.adminUi.button( value, function() { openVariants( row.key, { focus : true } ) }, { kind : 'link', id : 'theme-lab-block-variants-'+ row.key, className : 'theme-lab-block-title' } ) );
+			title.appendChild( Nino.adminUi.button( value, function() { openVariants( row.key, { focus : true } ) }, { kind : 'link', id : 'theme-lab-block-variants-'+ row.key } ) );
 		else
-			cell.appendChild( el( 'strong', 'theme-lab-block-title', value ) );
+			title.textContent = value;
 
-		cell.appendChild( el( 'code', 'theme-lab-block-key', row.key ) );
+		cell.appendChild( title );
 
 		if( row.hides.length > 0 )
 			cell.appendChild( el( 'span', 'theme-lab-block-hides', word( 'blocks/hides', hidesText( row ) ) ) );
@@ -801,14 +804,19 @@
 		return cell;
 	};
 
+	// The cell of the short name of a block, the word a page names it by
+	const slugCell = function( value, row ) {
+		return el( 'code', 'theme-lab-block-key', row.key );
+	};
+
 	// The block is copied into the own pool of the lab (admin-pool.js asks what there is to ask)
 	const toPool = function( entry ) {
 		// What gets the focus back is found when it is needed: the menu button of the row and the button of the view are there
 		panel().pool.copy( entry.key, entry.name, function() { return B.open === entry.key ? dc.getElementById( 'theme-lab-block-pool-view-'+ entry.key ) : menuButtonOf( B.main, entry.key ) } );
 	};
 
-	// The end of the row of a block: a menu of Details, Copy to the block pool and Rename, and Delete as the icon of a row, last. A block the kernel does not read has no menu - Rename stands in its row,
-	// named for the block. The dialogs the menu opens take its button as their opener, which gives the focus back to it
+	// The end of the row of a block: Edit, which opens what a press on the row opens, a menu of Details, Copy to the block pool and Rename, and Delete as the icon of a row, last. A block the kernel does not
+	// read has no Edit and no menu - Rename stands in its row, named for the block. The dialogs the menu opens take its button as their opener, which gives the focus back to it
 	const actionsOf = function( row ) {
 
 		const buttons = [];
@@ -822,7 +830,7 @@
 				{ label : word('blocks/rename'), onClick : function() { renameDialog( row, menu.button ) } },
 			] } );
 
-			buttons.push( menu.el );
+			buttons.push( Nino.adminUi.iconButton( 'pencil', word('blocks/edit'), function() { openVariants( row.key, { focus : true } ) }, { small : true, id : 'theme-lab-block-edit-'+ row.key } ), menu.el );
 		}
 		else {
 
@@ -901,6 +909,7 @@
 			rowKey	: 'key',
 			columns	: [
 				{ key : 'name', label : word('blocks/col/name'), primary : true, render : nameCell },
+				{ key : 'key', label : word('blocks/col/slug'), render : slugCell },
 				{ key : 'kind', label : word('blocks/col/kind') },
 				{ key : 'variantsText', label : word('blocks/col/variants'), cell : 'clamp', sortable : false },
 				{ key : 'usedText', label : word('blocks/col/used'), cell : 'clamp', sortable : false },
@@ -916,7 +925,8 @@
 			// The short name and the names in each language are read by the search besides what the cells say
 			searchText	: function( row ) { return row.key+ ' '+ Object.values( row.names ?? {} ).join(' ') },
 			actions			: actionsOf,
-			actionsInline	: 2,
+			// Edit, the menu and Delete stand in view: with two the kernel would put Delete behind the menu
+			actionsInline	: 3,
 			state				: B.held,
 			onState			: function( state ) { B.held = state },
 			onOpen			: function( row ) {

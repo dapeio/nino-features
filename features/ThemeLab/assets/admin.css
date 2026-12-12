@@ -442,12 +442,19 @@
 	display: none;
 }
 
-/* The cell of the name: the name, the short name and what is said of the block, one under the other. The sign that the row opens stands after it on the line of the first one, so the cell is a box of the line */
+/* The cell of the name: the name, the short name where the cell has one (the pool) and what is said of the block, one under the other. The sign that the row opens stands after it on the line of the first one, so the cell is a box of the line */
 #theme-lab-list .theme-lab-block-name,
 .theme-lab-pool-lightbox .theme-lab-block-name {
 	display: inline-grid;
 	gap: var(--nino-admin-space-1);
 	justify-items: start;
+}
+
+/* The name of a block reads as the name in the table of Styles (.theme-lab-component-title); the button inside it that opens the forms takes that text's type and colour and keeps its hover underline */
+#theme-lab-list .theme-lab-component-title .nino-admin-linkbutton {
+	color: inherit;
+	font: inherit;
+	line-height: inherit;
 }
 
 #theme-lab-list .theme-lab-block-key,
