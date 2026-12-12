@@ -126,7 +126,7 @@ namespace Nino\Modules\CrmMediareview {
 		}
 
 		/**
-		 *	The path of a page of the portal, as it is kept with a comment: one slash at the front, no scheme, no host, no query, no anchor, no control character, no more than 300 characters; '' for anything else
+		 *	The path of a page of the portal, as it is kept with a comment: one slash at the front, no scheme, no host, no anchor, no control character, no more than 300 characters; the query stays, because the page of a file needs it (the project and the file the portal names); '' for anything else
 		 *
 		 *	@param		string		$page
 		 *
@@ -134,7 +134,7 @@ namespace Nino\Modules\CrmMediareview {
 		 */
 		public static function pathOf( string $page ): string {
 
-			$path = (string) preg_replace( '/[?#].*$/Ds', '', $page );
+			$path = (string) preg_replace( '/#.*$/Ds', '', $page );
 
 			return strlen( $path ) <= 300 && \Nino\Http::isSitePath( $path ) === true && mb_check_encoding( $path, 'UTF-8' ) === true ? $path : '';
 		}

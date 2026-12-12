@@ -116,9 +116,9 @@ namespace Nino\Modules\CrmMediareview {
 			if( $account === null || $account['active'] !== true || filter_var( (string) $account['email'], FILTER_VALIDATE_EMAIL ) === false )
 				return 0;
 
-			// The page that showed the player when the comment was written, with the file named; a comment with no page leads to the site
+			// The page that showed the player when the comment was written, with its own query (the project and the file of the portal) and the file named; a comment with no page leads to the site
 			$page = (string) $answered['page'];
-			$link = \Nino\Html::absoluteUrl( $appData, $page === '' ? '' : $page. '?review='. $file['id'] );
+			$link = \Nino\Html::absoluteUrl( $appData, $page === '' ? '' : $page. ( str_contains( $page, '?' ) === true ? '&' : '?' ). 'review='. $file['id'] );
 			$about = 'the answer '. $answer['id']. ' on the file '. $file['id'];
 
 			if( $link === '' ) {

@@ -190,6 +190,28 @@ $quiet = cfProject( $web, (int) $ada['id'], 'Quiet' );
 $p = $get( 'ann', $base(). '?project='. $quiet['project']['id'] );
 check( 'the overview of a project that has no file to approve has no line about new files, where the project beside it has one', $p[0] === 200 && str_contains( (string) $p[2], 'crm-mr-need' ) === false && str_contains( (string) $get( 'ann', $base(). '?project='. $mix )[2], 'crm-mr-need' ) );
 
+echo "The link of the mail about an answer\n";
+
+// Ann writes on the file through the real route, the owner answers with a mail, and the link of that mail is followed as Ann follows it
+$mails = [];
+$sent = $post( 'ann', '/.crm/mediareview/comment', [ 'file' => $one, 'text' => 'Ann asks by the page' ] );
+$asked = cfRows( $web, 'SELECT id, page FROM media_comments WHERE text = :t', [ 't' => 'Ann asks by the page' ] )[0] ?? [ 'id' => '', 'page' => '' ];
+$reply = cfPost( $web, 'crm-mediareview/answer', [ 'file' => $one, 'parent' => $asked['id'], 'text' => 'The owner replies by mail', 'notify' => true ] );
+\Nino\Mail::deliverQueued( $web, 100 );
+$mail = $mails[0] ?? [];
+$href = preg_match( '~<a href="([^"]*)"~', (string) ( $mail['body'] ?? '' ), $found ) === 1 ? html_entity_decode( $found[1] ) : '';
+$tail = $asked['page']. '&review='. $one;
+$path = (string) preg_replace( '~^https://example\.org~', '', $href );
+// The site of the world lives in a directory of the host: the link carries it in front of the path the portal answers at
+$dir = str_ends_with( $path, $tail ) === true ? substr( $path, 0, -strlen( $tail ) ) : '?';
+$path = substr( $path, strlen( $dir ) );
+check( 'the comment of a member keeps the query of the page it was written on, and the owner\'s answer is mailed once', $sent[0] === 303 && $asked['page'] === strstr( (string) ( $sent[1]['Location'] ?? '' ), '&review=', true ) && str_contains( $asked['page'], '?project='. $mix. '&tab=preview&file='. $one ) && ( $reply[1]['mailed'] ?? 0 ) === 1 && count( $mails ) === 1 );
+check( 'the link of the mail is a path of the site with the page of the file and the file named once more: the project and the file of the page stay in it',
+	str_starts_with( $href, 'https://example.org/' ) === true && $dir !== '?' && \Nino\Http::isSitePath( $path ) === true && $path === $tail );
+$linked = $get( 'ann', $path );
+check( 'the link opens the page of the portal that shows the file with its player and the answer of the owner', $linked[0] === 200 && $has( $linked, 'data-mr-file="'. $one. '"' ) && $has( $linked, 'The owner replies by mail' ) && $has( $linked, 'Ann asks by the page' ) );
+check( 'a member of another client who follows the link sees neither the file nor the answer', $has( $get( 'dan', $path ), 'The owner replies by mail' ) === false );
+
 check( 'nothing of this said a thing to the log of PHP', ninoWarnings() === [] );
 
 echo "\n". $GLOBALS['ninoChecks']. " checks, ". $GLOBALS['ninoFailures']. " failed\n";

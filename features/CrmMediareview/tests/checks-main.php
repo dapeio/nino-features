@@ -117,7 +117,7 @@ cfAs( $web, 'ann' );
 $rows = mrRows( $web );
 check( 'a member of the client comments on a track at a second: a 303 to the page of the portal with the file and the state sent, and one row that holds the file, the member, the second, the text and the page',
 	$status === 303 && $location === $page. $song['id']. '&review='. $song['id']. '&review-state=sent' && count( $rows ) === 1 && $rows[0]['file'] === $song['id'] && $rows[0]['member_id'] === $ann['id'] && $rows[0]['author'] === 'member' && (float) $rows[0]['at'] === 62.0
-	&& $rows[0]['text'] === 'Nice  bass' && $rows[0]['page'] === '/portal/projects' && $rows[0]['parent'] === null && (int) $rows[0]['done'] === 0 );
+	&& $rows[0]['text'] === 'Nice  bass' && $rows[0]['page'] === '/portal/projects?project='. $mixId. '&tab=preview&file='. $song['id'] && $rows[0]['parent'] === null && (int) $rows[0]['done'] === 0 );
 $first = $rows[0]['id'];
 
 [ $status, $location ] = mrPost( $web, [ 'file' => $clip['id'], 'text' => 'Whole clip' ] );
@@ -221,12 +221,24 @@ $web['./cf/probe/page'] = '/portal/files?tab=a#top';
 \Nino\Callbacks::removeCallbacks( $web, \Nino\Modules\CrmFiles\Browser::PAGE );
 \Nino\Modules\CrmPageProbe::init( $web );
 [ , $anchored ] = mrPost( $web, [ 'file' => $song['id'], 'text' => 'Page with an anchor' ] );
-check( 'a page with a query and an anchor gets the file and the state in its own query, before the anchor, and the row keeps the path of the page', $anchored === '/portal/files?tab=a&review='. $song['id']. '&review-state=sent#top' && mrRows( $web )[count( mrRows( $web ) ) - 1]['page'] === '/portal/files' );
+check( 'a page with a query and an anchor gets the file and the state in its own query, before the anchor, and the row keeps the page with its query and without the anchor', $anchored === '/portal/files?tab=a&review='. $song['id']. '&review-state=sent#top' && mrRows( $web )[count( mrRows( $web ) ) - 1]['page'] === '/portal/files?tab=a' );
 unset( $web['./cf/probe/page'] );
 \Nino\Callbacks::removeCallbacks( $web, \Nino\Modules\CrmFiles\Browser::PAGE );
 \Nino\Callbacks::registerCallback( $web, \Nino\Modules\CrmFiles\Browser::PAGE, [ \Nino\Modules\CrmFiles\Browser::class, 'callbackPage' ] );
 [ , $location ] = mrPost( $web, [ 'file' => $song['id'], 'text' => 'Page with query' ] );
-check( 'the page of the real portal has a query of its own - the project and the tab - and the file and the state come after it, and what is stored of it is the path', $location === $page. $song['id']. '&review='. $song['id']. '&review-state=sent' && mrRows( $web )[count( mrRows( $web ) ) - 1]['page'] === '/portal/projects' );
+check( 'the page of the real portal has a query of its own - the project and the tab - and the file and the state come after it, and what is stored of it is the page with that query', $location === $page. $song['id']. '&review='. $song['id']. '&review-state=sent' && mrRows( $web )[count( mrRows( $web ) ) - 1]['page'] === $page. $song['id'] );
+
+// The path that is kept with a comment: the query stays, what could lead away from the site or break a header is none
+$paths = [
+	'/portal/projects?project=00001&tab=preview&file=abc' => '/portal/projects?project=00001&tab=preview&file=abc',
+	'/portal/projects?file=a#top' => '/portal/projects?file=a',
+	'/portal/projects' => '/portal/projects',
+	'//evil.example/x?a=1' => '', '/\\evil.example/x?a=1' => '', 'https://evil.example/x?a=1' => '', 'javascript:alert(1)' => '', '/javascript:alert(1)?a=1' => '', 'portal/x?a=1' => '',
+	"/portal?a=1\r\nSet-Cookie: x=1" => '', "/portal?a=1\x00" => '', '/portal?a=b c' => '', "/portal?a=\xff" => '',
+	'/portal?f='. str_repeat( 'a', 300 ) => '', '' => '',
+];
+$pathsGot = array_map( static fn( string $in ): string => \Nino\Modules\CrmMediareview\Comments::pathOf( $in ), array_keys( $paths ) );
+check( 'the path kept with a comment has its query and no anchor; a host, a scheme, a backslash, a control character, a blank, a byte that is no text and a path that is too long are none', array_values( $paths ) === $pathsGot );
 
 // --- Who gets the same answer -------------------------------------------------------------------------------------------------
 
@@ -402,7 +414,7 @@ $mail = $mails[0] ?? [];
 $body = (string) ( $mail['body'] ?? '' );
 check( 'it goes to the account that wrote the comment, in the project\'s mail template with its band, with the text of the answer escaped line by line and nothing of it run',
 	count( $mails ) === 1 && $mail['to'] === 'ann@example.org' && str_contains( $body, '&lt;script&gt;' ) === true && str_contains( $body, '<script>' ) === false && str_contains( $body, '[[/project/company/contact/email]]' ) === true && str_contains( $body, '[csrf]' ) === true && str_contains( $body, '[[link]] [[who]] [[file]] [[answer]] [[comment]]' ) === true
-	&& str_contains( $body, '0:30' ) === true && str_contains( $body, '?review='. $song['id'] ) === true && str_contains( $body, 'The Club' ) === true && preg_match_all( '/\[\[(heading|greeting|intro|label-time|time|cta|notice|closing)\]\]/', $body ) === 0 && substr_count( $body, '[[link]]' ) === 1 && substr_count( $body, '[[answer]]' ) === 1 );
+	&& str_contains( $body, '0:30' ) === true && str_contains( $body, '/portal/projects?project='. $mixId. '&amp;tab=preview&amp;file='. $song['id']. '&amp;review='. $song['id'] ) === true && str_contains( $body, 'The Club' ) === true && preg_match_all( '/\[\[(heading|greeting|intro|label-time|time|cta|notice|closing)\]\]/', $body ) === 0 && substr_count( $body, '[[link]]' ) === 1 && substr_count( $body, '[[answer]]' ) === 1 );
 
 check( 'the answer to an answer, or to a comment of the owner, mails nobody', cfPost( $web, 'crm-mediareview/answer', [ 'file' => $song['id'], 'parent' => $answerId, 'text' => 'More', 'notify' => true ] )[1]['mailed'] === 0 );
 
