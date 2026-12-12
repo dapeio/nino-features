@@ -510,6 +510,39 @@ namespace Nino\Modules\Theme {
 		}
 
 		/**
+		 *	Let the standard frames of sides stand as the project's: they are no more in the list of the files the build owns, so that the next build does not remove them, and the texts under
+		 *	/template/frame-<side>/ stay, since the build drops the texts of the files it removes only. The file is not touched: it is the last frame the build wrote, and the website keeps
+		 *	showing it. Under the lock of the working theme, before the build the caller makes (Theme::restore() for a state that holds no frame and whose theme names none of the side). A later takeover
+		 *	(Theme::adoptFrames()) finds the file foreign and makes its backup as it does for any file of the project
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array			$sides				The sides
+		 *
+		 *	@return 	array|null								The sides that were the build's and are released, in the order header, footer; null where the map could not be written
+		 */
+		public static function release( array &$appData, array $sides ): ?array {
+
+			$map = self::map( $appData );
+			$released = [];
+
+			foreach( Feature::SIDES as $side )
+				if( in_array( $side, $sides, true ) === true && in_array( 'frame-'. $side. '.tpl', $map['files'], true ) === true && is_file( \Nino\Filesystem::path( $appData, '/templates/frame-'. $side. '.tpl' ) ) === true
+					&& is_link( \Nino\Filesystem::path( $appData, '/templates/frame-'. $side. '.tpl' ) ) === false ) {
+
+					$map['files'] = array_values( array_diff( $map['files'], [ 'frame-'. $side. '.tpl' ] ) );
+					$released[] = $side;
+
+					if( $map[$side]['standard'] !== null )
+						$map[$side]['standard']['own'] = false;
+				}
+
+			if( $released === [] )
+				return [];
+
+			return self::_store( $appData, $map ) === true ? $released : null;
+		}
+
+		/**
 		 *	Give the standard frames of sides back to the project: the templates a state held (States::frames()) are written byte for byte, and the sides are no more the build's - the
 		 *	list of its files does not name them, so no build writes or removes them. The texts of a side that is laid are those the state held (States::frameTexts()): its keys of
 		 *	/template/frame-<side>/ in each language the state has texts of are those of the state; a state without texts leaves them as they are. Under the lock of the working theme, after

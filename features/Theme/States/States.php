@@ -17,7 +17,7 @@ namespace Nino\Modules\Theme {
 	 *
 	 *										private/data/theme/states/<time>-<n>/ holds theme/ (the files of the working theme that the list of \Nino\Packages knows, in the forms of the list), design.json
 	 *										(what \Nino\Modules\Design::values() answered), state.json (when, by what, which theme, which account) and, where the project owns the standard frame of a side at that
-	 *										moment, frames/frame-<side>.tpl (the template of the project, byte for byte: a file that is there, no link, within \Nino\Blocks::MAX_TEMPLATE, and none of the files the build of the
+	 *										moment, frames/frame-<side>.tpl (the template of the project, byte for byte: a file that is there, no link, within \Nino\Modules\Template::MAX_BYTES (what the kernel draws), and none of the files the build of the
 	 *										frames wrote - a state does not hold what a build writes anew) and, where the build of the frames owns files, built.json: the texts of every frame the build wrote (the standard
 	 *										frames and the forms of the words), as the text files of the project had them, so that putting the state back lays them over what the build writes from the form (a build
 	 *										that sets another form sets the texts of that form; the state is the way back to the texts a person made). A project that has no theme has a state with design.json
@@ -210,7 +210,7 @@ namespace Nino\Modules\Theme {
 
 				$file = $dir. '/frame-'. $side. '.tpl';
 
-				if( is_file( $file ) === true && is_link( $file ) === false && (int) filesize( $file ) <= \Nino\Blocks::MAX_TEMPLATE && ( $bytes = @file_get_contents( $file ) ) !== false )
+				if( is_file( $file ) === true && is_link( $file ) === false && (int) filesize( $file ) <= \Nino\Modules\Template::MAX_BYTES && ( $bytes = @file_get_contents( $file ) ) !== false )
 					$held[$side] = $bytes;
 			}
 
@@ -434,7 +434,7 @@ namespace Nino\Modules\Theme {
 
 				$file = \Nino\Filesystem::path( $appData, '/templates/frame-'. $side. '.tpl' );
 
-				if( is_file( $file ) === true && is_link( $file ) === false && in_array( 'frame-'. $side. '.tpl', $owned, true ) === false && (int) filesize( $file ) <= \Nino\Blocks::MAX_TEMPLATE && ( $bytes = @file_get_contents( $file ) ) !== false )
+				if( is_file( $file ) === true && is_link( $file ) === false && in_array( 'frame-'. $side. '.tpl', $owned, true ) === false && (int) filesize( $file ) <= \Nino\Modules\Template::MAX_BYTES && ( $bytes = @file_get_contents( $file ) ) !== false )
 					$held[$side] = $bytes;
 			}
 

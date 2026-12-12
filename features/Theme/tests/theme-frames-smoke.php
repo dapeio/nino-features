@@ -15,6 +15,9 @@ declare(strict_types=1);
  *													F. a block that is not there: an empty frame and the report says it
  *													G. the hook of the frames and the unmet words
  *													H. the pages: the website shows the header after each change, no page of the cache is stale, and the word none stays empty
+ *													I. the takeover by a restore, and the maintenance mode
+ *													J. the way back brings the header of the project
+ *													K. a state that holds no frame leaves the header and the footer of the project in place; a header of more than 16 KiB is held and laid
  *
  *	Usage: php features/Theme/tests/theme-frames-smoke.php
  *				 NINO_ROOT=../nino php features/Theme/tests/theme-frames-smoke.php
@@ -439,10 +442,73 @@ check( 'and the texts of the header of the project come back with it in each lan
 	( ftText( $appData, 'de_DE' )['[[/template/frame-header/hand/phone]]'] ?? '' ) === 'Tel 0123' && ( ftText( $appData, 'en_US' )['[[/template/frame-header/hand/phone]]'] ?? '' ) === 'Call 0123'
 	&& ( Theme\States::frameTexts( $appData, $took['state'] )['header']['de_DE']['[[/template/frame-header/hand/phone]]'] ?? '' ) === 'Tel 0123' );
 
-// A state that holds no such folder is put back as the theme of the state says: its theme names no header, so the file of the build goes
+// A state that holds no frame of a side and whose theme names none of it - every state of a project from before the frames were built - does not take the header and the footer of the
+// project with it: the files the build wrote stay as the project's, with their texts. (A restore that removed them, as the theme of such a state asks of the build, left the website with
+// no header and no footer and said nothing.)
+echo "\nK. A state that holds no frame leaves the header and the footer of the project in place\n";
+
+ftOwn( $private, 'ft-none', ftTheme( 'ft-none', 's', [] ) );
+$none = Theme::activate( $appData, 'own', 'ft-none', Theme::stamp( $appData ) );
+$one = Theme::activate( $appData, 'own', 'ft-one', Theme::stamp( $appData ) );
+$map = (array) @include $mapFile;
+check( 'the theme that names a header and a footer builds both, and the state of the activation holds the theme that names none', $none['problem'] === null && $one['problem'] === null && $one['state'] !== ''
+	&& (string) @file_get_contents( $templates. '/frame-header.tpl' ) === ftHeader() && (string) @file_get_contents( $templates. '/frame-footer.tpl' ) === ftFooter()
+	&& in_array( 'frame-header.tpl', $map['files'], true ) === true && in_array( 'frame-footer.tpl', $map['files'], true ) === true
+	&& ( (array) json_decode( (string) @file_get_contents( Theme\States::path( $appData, $one['state'] ). '/'. Theme\States::THEME. '/theme.json' ), true ) )['frames'] === [] );
+// The state is the one of a project from before the frames were built: no folder of frames, no texts of built frames
+ftRemove( Theme\States::path( $appData, $one['state'] ). '/frames' );
+@unlink( Theme\States::path( $appData, $one['state'] ). '/'. Theme\States::BUILT_TEXTS );
+\Nino\Features::mergeText( $appData, '/text/de_DE.php', [ '[[/template/frame-header/header/button]]' => 'Von Hand' ], true );
+$backups = count( glob( $private. '/.backups/*' ) ?: [] );
+$old = Theme::restore( $appData, $one['state'], Theme::stamp( $appData ) );
+$map = (array) @include $mapFile;
+$page = ftVisit( $sandbox, '/ft' );
+check( 'putting that state back: no problem, the answer names the sides that stay, nothing is taken over and no backup of the kernel is made', $old['problem'] === null && $old['kept'] === [ 'header', 'footer' ] && $old['adopted'] === [] && $old['backup'] === ''
+	&& count( glob( $private. '/.backups/*' ) ?: [] ) === $backups );
+check( 'the header and the footer stay byte for byte, as the project\'s: not in the list of the build, and the map names no standard frame', (string) @file_get_contents( $templates. '/frame-header.tpl' ) === ftHeader() && (string) @file_get_contents( $templates. '/frame-footer.tpl' ) === ftFooter()
+	&& in_array( 'frame-header.tpl', $map['files'], true ) === false && in_array( 'frame-footer.tpl', $map['files'], true ) === false && ( $map['header']['standard'] ?? null ) === null );
+check( 'the texts of the header stay, the one a person wrote in the panel too', ( ftText( $appData, 'de_DE' )['[[/template/frame-header/header/button]]'] ?? '' ) === 'Von Hand' && ( ftText( $appData, 'en_US' )['[[/template/frame-header/header/button]]'] ?? '' ) === 'Kontakt EN' );
+check( 'the website shows the header and the footer', str_contains( $page, 'id="header"' ) === true && str_contains( $page, 'Von Hand' ) === true && str_contains( $page, 'id="footer"' ) === true && str_contains( $page, 'FT-PAGE' ) === true );
+check( 'the forms of the blocks of the theme of the state are built as the theme says, whether the side is named or not', ( $map['header']['words'] ?? [] ) !== [] && array_filter( array_keys( $map['header']['words'] ), static fn( string $word ): bool => is_file( $templates. '/frame-header-'. $word. '.tpl' ) === false ) === [] );
+check( 'the files are foreign to the build: a theme that names them finds the project\'s', Theme\Frames::foreign( $appData, ftTheme( 'ft-one' ) ) === [ 'header', 'footer' ] );
+
+// The next activation of a theme that names them takes them over a second time, with the backup of the kernel
 $second = Theme::activate( $appData, 'own', 'ft-one', Theme::stamp( $appData ) );
-ftRemove( Theme\States::path( $appData, $second['state'] ). '/frames' );
-$old = Theme::restore( $appData, $second['state'], Theme::stamp( $appData ) );
-check( 'a state with no folder of frames is put back as the theme of the state says: the file of the build goes with the theme that names no header, and nothing is laid', $second['adopted'] === [ 'header' ] && $old['problem'] === null && is_file( $templates. '/frame-header.tpl' ) === false );
+$map = (array) @include $mapFile;
+check( 'the next activation of a theme that names the header and the footer takes them over a second time, with a backup of the kernel', $second['problem'] === null && $second['adopted'] === [ 'header', 'footer' ] && $second['backup'] !== ''
+	&& glob( $private. '/.backups/'. $second['backup']. '*' ) !== [] && in_array( 'frame-header.tpl', $map['files'], true ) === true && in_array( 'frame-footer.tpl', $map['files'], true ) === true );
+
+// A state that holds the frame of one side: that side is laid, the other stays; and a state that holds none of a project with no frame of the build keeps nothing
+Theme::activate( $appData, 'own', 'ft-none', Theme::stamp( $appData ) );
+$mixed = Theme::activate( $appData, 'own', 'ft-one', Theme::stamp( $appData ) );
+mkdir( Theme\States::path( $appData, $mixed['state'] ). '/'. Theme\States::FRAMES, 0755, true );
+file_put_contents( Theme\States::path( $appData, $mixed['state'] ). '/'. Theme\States::FRAMES. '/frame-header.tpl', '<header>Der Kopf des Projekts</header>' );
+$held = Theme\States::frames( $appData, $mixed['state'] );
+$back = Theme::restore( $appData, $mixed['state'], Theme::stamp( $appData ) );
+check( 'a state that holds the header of the project lays it, and the footer of the build the state does not hold stays: kept names the footer alone', $held === [ 'header' => '<header>Der Kopf des Projekts</header>' ] && $back['problem'] === null && $back['kept'] === [ 'footer' ]
+	&& (string) @file_get_contents( $templates. '/frame-header.tpl' ) === '<header>Der Kopf des Projekts</header>' && (string) @file_get_contents( $templates. '/frame-footer.tpl' ) === ftFooter() );
+$nothing = Theme::restore( $appData, $mixed['state'], Theme::stamp( $appData ) );
+check( 'a restore with nothing of the build to release names no side', $nothing['problem'] === null && $nothing['kept'] === [] );
+
+// A header of the project that is bigger than a block may be is held by the state and laid back (the kernel draws a template up to a megabyte)
+$big = '<header>'. str_repeat( 'Kopf ', 4000 ). '</header>';
+file_put_contents( $templates. '/frame-header.tpl', $big );
+$taken = Theme::activate( $appData, 'own', 'ft-two', Theme::stamp( $appData ) );
+$bigHeld = $taken['state'] !== '' ? Theme\States::frames( $appData, $taken['state'] ) : [];
+check( 'a header of the project of more than 16 KiB is held by the state of the activation that takes it over, byte for byte', strlen( $big ) > 16384 && $taken['problem'] === null && $taken['adopted'] === [ 'header', 'footer' ] && ( $bigHeld['header'] ?? null ) === $big );
+$laid = Theme::restore( $appData, $taken['state'], Theme::stamp( $appData ) );
+check( 'and putting the state back lays it: the header is there byte for byte and is no file of the build', $laid['problem'] === null && (string) @file_get_contents( $templates. '/frame-header.tpl' ) === $big && in_array( 'frame-header.tpl', ( (array) @include $mapFile )['files'] ?? [], true ) === false );
+
+// A state of a change that did not end builds nothing, so it releases nothing: the header and the footer the build owns stay in its list
+$built = Theme::activate( $appData, 'own', 'ft-one', Theme::stamp( $appData ) );
+file_put_contents( \Nino\Filesystem::path( $appData, Theme::UNFINISHED ), '<?php return [ \'at\' => 1 ];' );
+$half = Theme::activate( $appData, 'own', 'ft-one', Theme::stamp( $appData ) );
+$halfJson = Theme\States::path( $appData, $half['state'] ). '/'. Theme\States::THEME. '/theme.json';
+file_put_contents( $halfJson, $json( [ 'frames' => [] ] + (array) json_decode( (string) file_get_contents( $halfJson ), true ) ) );
+file_put_contents( \Nino\Filesystem::path( $appData, Theme::UNFINISHED ), '<?php return [ \'at\' => 1 ];' );
+$stopped = Theme::restore( $appData, $half['state'], Theme::stamp( $appData ) );
+$map = (array) @include $mapFile;
+check( 'the state of a change that did not end is put back with the mark set and releases no side: kept is empty and the build still lists the header and the footer',
+	$built['problem'] === null && $half['problem'] === null && $stopped['problem'] === null && $stopped['unfinished'] === true && $stopped['kept'] === [] && in_array( 'frame-header.tpl', $map['files'], true ) === true && in_array( 'frame-footer.tpl', $map['files'], true ) === true );
 
 ninoDone( $appData );

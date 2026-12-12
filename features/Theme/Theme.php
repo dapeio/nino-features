@@ -1566,7 +1566,8 @@ namespace Nino\Modules {
 		 *	Put a state back: the working theme is replaced by the theme of the state, as an activation replaces it, and built. Before that a state of the project as it is at that moment is
 		 *	saved, in the same request, and where it cannot be saved nothing is changed. The values of Design stay as they are, unless $design says that the values of the state come
 		 *	back with the theme (Design::restore()). The standard frames of the sides that the project owned when the state was saved (States::frames()) are laid back after the build as the
-		 *	project's - byte for byte, not in the map of the build, their texts untouched - and those sides are not taken over (no backup for them); a state that holds none is put back as the theme says.
+		 *	project's - byte for byte, not in the map of the build, their texts untouched - and those sides are not taken over (no backup for them); a state that holds none is put back as the theme says, except for a side the theme does not name: the frame the build wrote for it stays, as
+		 *	the project's, with its texts (Frames::release()), where the build would remove it.
 		 *	The texts of the frames the build writes (States::builtTexts()) are laid over what that build wrote, for the frames it owns after the change (Frames::relay()): the texts a person changed in the panel
 		 *	of the texts before the state was saved are back, and the stamps of the build stay, so that a later build that changes no form writes none. A state that was saved from a change that did not end puts back the folder as it was and sets the mark: nothing is built
 		 *	from it until a whole change has ended it. A state with no theme - the project had none - is refused: it holds only the values of Design
@@ -1579,11 +1580,11 @@ namespace Nino\Modules {
 		 *
 		 *	@return 	array											As activate() answers it, without 'source', and 'restored' => the name of the state put back; 'unmet', 'backup' and 'adopted' as there; 'unfinished' => whether the state is one of a change that did not end,
 		 *																the folder is that mix and the build refused it; 'design' => null where the values of Design were not asked for, else whether they were put back.
-		 *																'problem' is also nostate (there is no such state) and notheme (it holds none)
+		 *																'problem' is also nostate (there is no such state) and notheme (it holds none); 'kept' => the sides whose frame of the build stays as the project's, since the state holds none and its theme names none
 		 */
 		public static function restore( array &$appData, string $id, string $stamp, bool $design = false, bool $maintenance = false ): array {
 
-			$answer = [ 'problem' => null, 'restored' => $id, 'written' => [], 'removed' => [], 'stamp' => $stamp, 'report' => null, 'state' => '', 'maintenance' => null, 'unfinished' => false, 'design' => null, 'unmet' => [ 'blocks' => [], 'looks' => [] ], 'backup' => '', 'adopted' => [] ];
+			$answer = [ 'problem' => null, 'restored' => $id, 'written' => [], 'removed' => [], 'stamp' => $stamp, 'report' => null, 'state' => '', 'maintenance' => null, 'unfinished' => false, 'design' => null, 'unmet' => [ 'blocks' => [], 'looks' => [] ], 'backup' => '', 'adopted' => [], 'kept' => [] ];
 			$state = States::get( $appData, $id );
 
 			if( $state === null )
@@ -1613,6 +1614,15 @@ namespace Nino\Modules {
 			// A header or footer of the project that no theme wrote, where the theme of the state names one: see activate()
 			$adopt = $unfinished === true ? [] : array_values( array_diff( Frames::foreign( $appData, $files ), array_keys( $held ) ) );
 
+			// A side the state holds no frame of and whose block the theme of the state does not name - every state saved before the frames were built is one - is not put back as no frame: the
+			// file the build wrote, and its texts, stay as the project's, and the answer says which ('kept'). A side the theme names stays the build's: the build writes the block it names, or, where
+			// the file is the project's, the takeover below makes its backup first (a block that is named and not there is an empty frame, as it is for an activation). A state that holds the frame
+			// of the side lays it after the build. A project with no frame of the build has nothing to release, and a state that did not end builds nothing. Which of these files the build owns is
+			// read from the map under the lock, in the change
+			$theme = (array) json_decode( (string) ( $files['theme.json'] ?? '' ), true );
+			$named = is_array( $theme['frames'] ?? null ) === true ? $theme['frames'] : [];
+			$release = $unfinished === true ? [] : array_values( array_filter( self::SIDES, static fn( string $side ): bool => isset( $held[$side] ) === false && is_string( $named[$side] ?? null ) === false ) );
+
 			if( $adopt !== [] ) {
 
 				$adopted = self::adoptFrames( $appData, $adopt, false );
@@ -1624,16 +1634,25 @@ namespace Nino\Modules {
 				$answer['adopted'] = $adopted['adopted'];
 			}
 
-			$result = Store::under( $appData, static function() use ( &$appData, $files, $stamp, $answer, $id, $maintenance, $unfinished, $adopt, $held, $heldTexts, $builtTexts ): array {
+			$result = Store::under( $appData, static function() use ( &$appData, $files, $stamp, $answer, $id, $maintenance, $unfinished, $adopt, $release, $held, $heldTexts, $builtTexts ): array {
 
 				if( Store::stamp( $appData ) !== $stamp )
 					return [ 'problem' => [ 'code' => 'changed', 'path' => '', 'params' => [] ] ] + $answer;
 
-				return self::_hard( $appData, 'restore', $id, $maintenance, static function() use ( &$appData, $files, $unfinished, $adopt, $held, $heldTexts, $builtTexts ): array {
+				return self::_hard( $appData, 'restore', $id, $maintenance, static function() use ( &$appData, $files, $unfinished, $adopt, $release, $held, $heldTexts, $builtTexts ): array {
+
+					// After the state of the project is saved (_hard()), before the build, under the same lock: the sides are not in the list of the build when it runs, so it removes neither the file
+					// nor its texts. A change that fails after this leaves the file, the texts and the map as they are: the website shows the frame it showed and the side is the project's, which harms
+					// nothing - the next takeover of the side finds the file foreign and makes its backup - so the map is not put back
+					$kept = $release === [] ? [] : Frames::release( $appData, $release );
+
+					if( $kept === null )
+						return [ 'problem' => [ 'code' => 'laid', 'path' => ltrim( self::MAP, '/' ), 'params' => [] ], 'written' => [], 'removed' => [] ];
 
 					$old = \Nino\Packages::read( \Nino\Packages::THEME, Store::dir( $appData ) );
 
 					$made = self::_changed( $appData, $files + array_fill_keys( array_keys( array_diff_key( $old['files'], $files ) ), null ), true, $unfinished, $adopt );
+					$made['kept'] = $kept;
 
 					if( $made['problem'] === null && $held !== [] && Frames::lay( $appData, $held, $heldTexts ) === false )
 						$made['problem'] = [ 'code' => 'laid', 'path' => 'templates', 'params' => [] ];
