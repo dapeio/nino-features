@@ -21,6 +21,10 @@ return [
 			],
 		],
 		'panel' => [
+			'/crm page Exercises (#exercises)' => [
+				'en_US' => 'The page Exercises of the CRM: the library with a search and a switch for hidden exercises, and for each exercise its media, their links to share and the plans it is assigned to.',
+				'de_DE' => 'Die Seite Übungen im CRM: die Bibliothek mit Suche und einem Schalter für ausgeblendete Übungen, und je Übung ihre Medien, deren Links zum Teilen und die Pläne, denen sie zugewiesen ist.',
+			],
 			'elements/types, elements/list, elements/get, elements/save, elements/delete' => [
 				'en_US' => 'The CRM endpoint actions of the Elements panel, which also serve the exercises of the type crm-exercises: name, description and hidden.',
 				'de_DE' => 'Die Aktionen des CRM-Endpunkts für Elemente, die auch die Übungen des Typs crm-exercises bedienen: Name, Beschreibung und Ausgeblendet.',

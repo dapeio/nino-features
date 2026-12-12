@@ -1,0 +1,55 @@
+/* The exercises on the surface of the CRM: the rows of their list as cards on the phone, in the places the core names the cells of a card, the box of an upload with the lines of its progress, and the list of the media of an exercise */
+@media (max-width: 759px) {
+	.tbl.cards[data-cards="exercises"] tbody tr { grid-template-columns: minmax(0, 1fr) fit-content(50%); grid-template-areas: "id id" "sub who" }
+}
+#exercises-all-label { margin: 0 }
+#exercises .state-note.block { display: block; margin-top: 2px }
+#exercise-conflict:not(:empty), #exercise-note:not(:empty) { margin-bottom: 12px }
+#exercise-conflict h3 { margin-top: 0 }
+#exercise-conflict .kv dd > div + div { margin-top: 6px }
+#exercise-conflict .actions .btn { max-width: 100%; height: auto; min-height: 30px; white-space: normal; text-align: center; line-height: 1.3; padding-block: 5px }
+@media (max-width: 759px) {
+	#exercise-conflict .actions .btn { min-height: 44px }
+}
+#exercise-form, #exercise-media, #exercise-assigned { margin-bottom: 12px }
+#exercise-form .kv dd input[type="checkbox"] { width: 24px; height: 24px; accent-color: var(--accent) }
+#exercise-hidden:empty { display: none }
+.note a.exercise-back { display: inline-block; min-height: 24px; line-height: 24px }
+.upload-box { margin: 0 0 12px; padding: 12px; border: 1px dashed var(--line-strong); border-radius: var(--radius) }
+.upload-box.over { background: var(--accent-soft); border-color: var(--accent) }
+.upload-box p { margin: 0 0 8px }
+.upload-box .actions { flex-wrap: wrap; align-items: center }
+.upload-box input[type="file"] { max-width: 100%; min-width: 0; min-height: 32px }
+.upload-box input[type="file"]::file-selector-button { min-height: 28px; padding: 0 10px; margin-right: 8px; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--surface); color: var(--fg); font: inherit; cursor: pointer }
+.upload-box input[type="file"]::file-selector-button:hover { background: var(--surface-2) }
+.up-list { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px }
+.up-list[hidden] { display: none }
+.up-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px }
+.up-row strong { min-width: 0; overflow-wrap: anywhere; font-weight: 500 }
+.up-row small { min-width: 0; overflow-wrap: anywhere; color: var(--fg-2) }
+.up-row progress { width: 100%; height: 6px; accent-color: var(--accent) }
+.up-row[data-state="failed"] small { color: var(--bad) }
+.up-row[data-state="done"] small { color: var(--good) }
+.media-list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 10px }
+.media-row { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); min-width: 0 }
+.media-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0 }
+.media-name { font-weight: 500; overflow-wrap: anywhere; min-width: 0 }
+.media-view { margin: 0; min-width: 0 }
+.media-view.wrap { overflow-wrap: anywhere }
+.media-image { display: block; max-width: 100%; height: auto; max-height: 220px; width: auto; border-radius: 4px; background: var(--surface-2) }
+.media-player { display: block; max-width: 100%; width: 100% }
+video.media-player { max-height: 280px; background: var(--surface-2) }
+.media-links { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 4px }
+.media-links a, .media-view a { padding-block: 5px }
+.media-copy:empty { display: none }
+.media-copy { min-width: 0 }
+.media-copy input.media-link { width: 100%; min-height: 28px; border: 1px solid var(--control); border-radius: var(--radius); background: var(--surface); color: inherit; font: inherit; padding: 0 8px }
+.media-copy .state-note.block { display: block; margin-top: 4px }
+.media-actions { align-items: center; gap: 4px 6px }
+/* The button with an icon is a plain button of the browser: in the dark scheme its face is a grey the red of the bin does not hold 3:1 on (measured 2.2:1), so the buttons of this page have the face and the border of the surface */
+.media-actions .iconbtn, #exercise-delete { min-width: 32px; min-height: 32px; background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius); color: var(--fg); cursor: pointer }
+.media-actions .iconbtn:hover, #exercise-delete:hover { background: var(--surface-2) }
+.media-actions .iconbtn.danger, #exercise-delete.danger { color: var(--bad) }
+.media-actions .iconbtn[disabled] { opacity: .45; cursor: default }
+#media-tools .actions.top { margin-top: 8px }
+#exercise-assigned .list-mini li { justify-content: flex-start }

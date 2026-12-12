@@ -699,7 +699,7 @@ function mxCases( string $label, bool $files ): void {
 
 	$writes = [
 		'crm-exercises/media-upload' => [ 'exercise' => '00002', 'name' => 'a.pdf', 'size' => 10, 'upload' => '', 'index' => 0, 'count' => 1 ], 'crm-exercises/media-link' => [ 'exercise' => '00002', 'url' => 'https://example.org/x' ],
-		'crm-exercises/media-label' => [ 'id' => $pdf['id'], 'label' => 'x', 'was' => 'The scale' ], 'crm-exercises/media-move' => [ 'exercise' => '00002', 'ids' => [ $pdf['id'] ] ], 'crm-exercises/media-delete' => [ 'id' => $pdf['id'] ],
+		'crm-exercises/media-label' => [ 'id' => $pdf['id'], 'label' => 'x', 'was' => 'The scale' ], 'crm-exercises/media-move' => [ 'exercise' => '00002', 'ids' => [ $pdf['id'] ], 'was' => [ $pdf['id'] ] ], 'crm-exercises/media-delete' => [ 'id' => $pdf['id'] ],
 		'crm-exercises/share-make' => [ 'id' => $pdf['id'] ], 'crm-exercises/share-revoke' => [ 'id' => $pdf['id'] ],
 	];
 	$rights = [ 'crm' => [], 'files' => [], 'plain' => [], 'visitor' => [], 'token' => [] ];
@@ -883,14 +883,19 @@ function mxCases( string $label, bool $files ): void {
 	// --- order ---------------------------------------------------------------------------------------------------------------------------
 	$ids = array_column( $media( '00002' ), 'id' );
 	$turned = array_reverse( $ids );
-	$moved = mxBody( $where, $admin, 'crm-exercises/media-move', [ 'exercise' => '00002', 'ids' => $turned ] );
+	$moved = mxBody( $where, $admin, 'crm-exercises/media-move', [ 'exercise' => '00002', 'ids' => $turned, 'was' => $ids ] );
 	check( $cases( 'the media are put in the order that was sent: the answer and the list have it, and the positions are 0, 1, 2 ...' ), array_column( $moved['media'] ?? [], 'id' ) === $turned && array_column( $media( '00002' ), 'id' ) === $turned && array_column( $media( '00002' ), 'position' ) === range( 0, count( $turned ) - 1 ) );
-	[ $status, $body ] = mxPost( $where, $admin, 'crm-exercises/media-move', [ 'exercise' => '00002', 'ids' => array_slice( $ids, 1 ) ] );
+	[ $status, $body ] = mxPost( $where, $admin, 'crm-exercises/media-move', [ 'exercise' => '00002', 'ids' => array_slice( $ids, 1 ), 'was' => $turned ] );
 	check( $cases( 'an order that lacks a medium is a window that read an older list: 409, the media as they are, nothing written' ), $status === 409 && ( $body['code'] ?? '' ) === 'crm_exercises_media_changed' && array_column( $body['media'] ?? [], 'id' ) === $turned && array_column( $media( '00002' ), 'id' ) === $turned );
-	check( $cases( 'an order with a medium that is not the exercise\'s, with a medium twice, with an id that is none or that is no list is refused, and nothing is written' ), $code( $admin, 'crm-exercises/media-move', [ 'exercise' => '00002', 'ids' => array_merge( $ids, [ $named['id'] ] ) ] ) === '409 crm_exercises_media_changed'
-		&& $code( $admin, 'crm-exercises/media-move', [ 'exercise' => '00002', 'ids' => array_merge( $ids, [ $ids[0] ] ) ] ) === '400 crm_exercises_ids' && $code( $admin, 'crm-exercises/media-move', [ 'exercise' => '00002', 'ids' => [ 'a' ] ] ) === '400 crm_exercises_ids'
-		&& $code( $admin, 'crm-exercises/media-move', [ 'exercise' => '00002', 'ids' => 'all' ] ) === '400 crm_exercises_ids' && array_column( $media( '00002' ), 'id' ) === $turned );
-	check( $cases( 'the order given as texts is the same order' ), $code( $admin, 'crm-exercises/media-move', [ 'exercise' => '00002', 'ids' => array_map( 'strval', $ids ) ] ) === '200 -' && array_column( $media( '00002' ), 'id' ) === $ids );
+	check( $cases( 'an order with a medium that is not the exercise\'s, with a medium twice, with an id that is none or that is no list is refused, and nothing is written' ), $code( $admin, 'crm-exercises/media-move', [ 'exercise' => '00002', 'ids' => array_merge( $ids, [ $named['id'] ] ), 'was' => $turned ] ) === '409 crm_exercises_media_changed'
+		&& $code( $admin, 'crm-exercises/media-move', [ 'exercise' => '00002', 'ids' => array_merge( $ids, [ $ids[0] ] ), 'was' => $turned ] ) === '400 crm_exercises_ids' && $code( $admin, 'crm-exercises/media-move', [ 'exercise' => '00002', 'ids' => [ 'a' ], 'was' => $turned ] ) === '400 crm_exercises_ids'
+		&& $code( $admin, 'crm-exercises/media-move', [ 'exercise' => '00002', 'ids' => 'all', 'was' => $turned ] ) === '400 crm_exercises_ids' && array_column( $media( '00002' ), 'id' ) === $turned );
+	// Two windows that name the same media in an older order: the second must not write its own over the first
+	[ $status, $body ] = mxPost( $where, $admin, 'crm-exercises/media-move', [ 'exercise' => '00002', 'ids' => $ids, 'was' => $ids ] );
+	check( $cases( 'an order sent by a window that read an older order of the same media is a window that read an older list: 409, the media as they are, nothing written - the order of the first window stands' ), $status === 409 && ( $body['code'] ?? '' ) === 'crm_exercises_media_changed' && array_column( $body['media'] ?? [], 'id' ) === $turned && array_column( $media( '00002' ), 'id' ) === $turned );
+	check( $cases( 'an order sent with no order it was read in, or with one that is no list of ids, is refused as no order and nothing is written' ), $code( $admin, 'crm-exercises/media-move', [ 'exercise' => '00002', 'ids' => $ids ] ) === '400 crm_exercises_ids'
+		&& $code( $admin, 'crm-exercises/media-move', [ 'exercise' => '00002', 'ids' => $ids, 'was' => 'all' ] ) === '400 crm_exercises_ids' && $code( $admin, 'crm-exercises/media-move', [ 'exercise' => '00002', 'ids' => $ids, 'was' => [ 'a' ] ] ) === '400 crm_exercises_ids' && array_column( $media( '00002' ), 'id' ) === $turned );
+	check( $cases( 'the order given as texts is the same order' ), $code( $admin, 'crm-exercises/media-move', [ 'exercise' => '00002', 'ids' => array_map( 'strval', $ids ), 'was' => array_map( 'strval', $turned ) ] ) === '200 -' && array_column( $media( '00002' ), 'id' ) === $ids );
 
 	// --- who may have a file: the one rule ------------------------------------------------------------------------------------------
 	$ada = mxClient( $where, $admin, 'Ada Example' );

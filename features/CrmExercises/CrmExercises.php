@@ -23,8 +23,8 @@ namespace Nino\Modules {
 	 *										and where the index of Files cannot be read there is none to name - an index that is unreadable is not an index without the folder.
 	 *
 	 *										The package docks to the core with the places the core offers and calls of another package only what the package declares for others - of Files indexState(), folders(), files(), file(), path(), disposition(), upload(), deleteFile(), MANAGE_PERM and
-	 *										the data layer Store (addFolder(), deleteFile(), folder(), inline(), cleanName(), types()), of the portal Accounts::actor(), Gate::pending() and Slots::owned(): the schema (Db::addSchema), the element type (Values::addType, screen own), the four lines of the
-	 *										status - the type of the exercises is whole, the folder of the library is there, which Fix makes, the files no medium names, the media with no file - (Status), the actions of the library at the endpoint (Api), and what goes with a client that is deleted and with the test phase: the ticks, the
+	 *										the data layer Store (addFolder(), deleteFile(), folder(), inline(), cleanName(), types(), chunkBytes()), of the portal Accounts::actor(), Gate::pending() and Slots::owned(): the schema (Db::addSchema), the element type (Values::addType, screen own), the four lines of the
+	 *										status - the type of the exercises is whole, the folder of the library is there, which Fix makes, the files no medium names, the media with no file - (Status), the actions of the library at the endpoint (Api), the page of the library with its script, style sheet and part of the data block (Surface), and what goes with a client that is deleted and with the test phase: the ticks, the
 	 *										assignments and the plan of the client, in this order (Erasure). The library, the media, the links and the standard plans belong to no client and stay. Where the core or this package is off the package enters nothing.
 	 *
 	 *										THE MEDIA. A medium is a file of Files in the folder of the library or an address (Media); its bytes reach nobody through /.files/<id> - the folders of the group are withheld from every member and a file a medium names is held (Hold) - but through two
@@ -82,6 +82,11 @@ namespace Nino\Modules {
 
 			\Nino\Modules\Crm\Settings::add( $appData, [ $package + [ 'key' => \Nino\Modules\CrmExercises\Share::HITS, 'default' => (string) \Nino\Modules\CrmExercises\Share::DEFAULT_HITS, 'clean' => [ \Nino\Modules\CrmExercises\Share::class, 'cleanHits' ] ] ] );
 			\Nino\Modules\Crm\Api::add( $appData, \Nino\Modules\CrmExercises\Api::actions(), $package + [ 'files' => [ 'crm-exercises/media-upload' ], 'reads' => \Nino\Modules\CrmExercises\Api::reads() ] );
+
+			// The page of the library: its script, style sheet and part of the data block. The words are entered above, with those of the status
+			\Nino\Modules\Crm\Surface\Scripts::addStyle( $appData, 'crm-exercises.css', __DIR__. '/Surface/assets/crm-exercises.css', $package );
+			\Nino\Modules\Crm\Surface\Scripts::add( $appData, 'crm-exercises.js', __DIR__. '/Surface/assets/crm-exercises.js', $package );
+			\Nino\Modules\Crm\Surface\Data::add( $appData, [ \Nino\Modules\CrmExercises\Surface::class, 'data' ], $package );
 
 			// The bytes of a medium come through the two routes of the package and no other: the folder is withheld from every member and a file a medium names is held. The routes are open while the site is in maintenance, as those of the files of the CRM are,
 			// and every host answers them - the owner and the client use the same address - the host of the portal as the portal's own path

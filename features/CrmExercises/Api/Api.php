@@ -26,7 +26,7 @@ namespace Nino\Modules\CrmExercises {
 	 *
 	 *						DELETE of a medium is: the row and its link, COMMIT, then the file - and nothing holds the file by then (Hold). Where the file cannot be deleted after the row has gone, the answer says it stayed (file kept) and the status counts it.
 	 *
-	 *						TWO WINDOWS: media-move sends the whole order - the ids of every medium of the exercise - and media-label the label it was written over (was): where the set of the ids is not the set of the media, or the label is not the one that is there, nothing is
+	 *						TWO WINDOWS: media-move sends the whole order - the ids of every medium of the exercise - and the order it was read in (was, the ids in the order the window had them), and media-label the label it was written over (was): where the set of the ids is not the set of the media, or the order is not the one that is stored, or the label is not the one that is there, nothing is
 	 *						written and the answer is the 409 crm_exercises_media_changed with the list as it is.
 	 *
 	 *	@package						Dape/Nino
@@ -360,7 +360,7 @@ namespace Nino\Modules\CrmExercises {
 		}
 
 		/**
-		 *	Put the media of an exercise in another order: exercise and ids, the ids of every medium of the exercise in the new order
+		 *	Put the media of an exercise in another order: exercise, ids (the ids of every medium of the exercise in the new order) and was (the ids in the order the window read them)
 		 *
 		 *	@param		array 		&$appData
 		 *	@param		array 		&$request
@@ -380,38 +380,26 @@ namespace Nino\Modules\CrmExercises {
 				if( $exercise === null )
 					return;
 
-				$ids = [];
+				$ids = self::idList( $data['ids'] ?? null );
+				$was = self::idList( $data['was'] ?? null );
 
-				if( is_array( $data['ids'] ?? null ) === true && count( $data['ids'] ) <= self::ORDER )
-					foreach( $data['ids'] as $id ) {
-
-						$text = is_int( $id ) === true || is_string( $id ) === true ? (string) $id : '';
-
-						if( preg_match( Media::ID, $text ) !== 1 ) {
-							$ids = null;
-							break;
-						}
-
-						$ids[] = (int) $text;
-					}
-				else
-					$ids = null;
-
-				if( $ids === null || count( array_unique( $ids ) ) !== count( $ids ) ) {
-					\Nino\Http::fail( $request, 400, 'the order is a list of ids', 'crm_exercises_ids', [], 'ids' );
+				if( $ids === null || $was === null ) {
+					\Nino\Http::fail( $request, 400, 'the order is a list of ids', 'crm_exercises_ids', [], $ids === null ? 'ids' : 'was' );
 
 					return;
 				}
 
-				// The set of the ids is the set of the media the exercise has at that moment, asked under the lock: any other is a window that read an older list
-				$changed = Db::transaction( $appData, static function() use ( &$appData, $exercise, $ids ): bool {
+				// The set of the ids is the set of the media the exercise has at that moment, and `was` is the order they have: both asked under the lock, and any other is a window that read an older list - a window whose order is
+				// older than the one stored must not write its own over it, though it names the same media
+				$changed = Db::transaction( $appData, static function() use ( &$appData, $exercise, $ids, $was ): bool {
 
-					$have = array_map( 'intval', array_column( Db::rows( $appData, 'SELECT id FROM exercise_media WHERE exercise = :exercise', [ 'exercise' => $exercise ] ), 'id' ) );
+					$order = array_map( 'intval', array_column( Db::rows( $appData, 'SELECT id FROM exercise_media WHERE exercise = :exercise ORDER BY position, id', [ 'exercise' => $exercise ] ), 'id' ) );
+					$have = $order;
 					sort( $have );
 					$want = $ids;
 					sort( $want );
 
-					if( $have !== $want )
+					if( $have !== $want || $order !== $was )
 						return true;
 
 					foreach( $ids as $position => $id )
@@ -565,6 +553,33 @@ namespace Nino\Modules\CrmExercises {
 
 				\Nino\Http::ok( $request, [ 'id' => $id, 'revoked' => $revoked ] );
 			} );
+		}
+
+		/**
+		 *	A list of ids of media as an order has it
+		 *
+		 *	@param		mixed			$value
+		 *
+		 *	@return 	array|null								The ids as whole numbers; null for what is no list of at most ORDER ids that are ids, or has one twice
+		 */
+		private static function idList( mixed $value ): ?array {
+
+			if( is_array( $value ) === false || count( $value ) > self::ORDER )
+				return null;
+
+			$ids = [];
+
+			foreach( $value as $id ) {
+
+				$text = is_int( $id ) === true || is_string( $id ) === true ? (string) $id : '';
+
+				if( preg_match( Media::ID, $text ) !== 1 )
+					return null;
+
+				$ids[] = (int) $text;
+			}
+
+			return count( array_unique( $ids ) ) === count( $ids ) ? $ids : null;
 		}
 
 		/**
