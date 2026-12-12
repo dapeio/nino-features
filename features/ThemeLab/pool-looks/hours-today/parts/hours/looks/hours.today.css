@@ -1,0 +1,3 @@
+/*	Hours, today: the row of today has a tint of the accent behind it and its word is a badge in the accent; the bar and the weight of the regular hours stay	*/
+.hours--look-today .hours-row--today { background: color-mix( in srgb, var(--brand-accent) 16%, var(--brand-ground) ); }
+.hours--look-today .hours-mark { padding: 0 var(--page-space-1); border-radius: var(--page-radius); background: var(--brand-accent); color: var(--brand-on-accent); font-style: normal; }

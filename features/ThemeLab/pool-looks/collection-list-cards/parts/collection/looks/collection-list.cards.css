@@ -1,0 +1,3 @@
+/*	List, cards: no bullet, and each row is a card - a tint of the ink, a frame in the line colour and the corners of the page. The space between the cards is a value of a token, in the part.json of the look	*/
+.collection-list--look-cards { padding-inline-start: 0; list-style: none; }
+.collection-list--look-cards > .collection-list-row { padding: var(--page-space-3); border: var(--page-line) solid var(--brand-line); border-radius: var(--page-radius); background: color-mix( in srgb, var(--brand-ink) 5%, var(--brand-ground) ); }

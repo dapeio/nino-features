@@ -1,0 +1,13 @@
+{
+	"contract": "collections@^1.0",
+	"looks": {
+		"collection-list": {
+			"divided": {
+				"label": {
+					"de_DE": "Getrennt",
+					"en_US": "Divided"
+				}
+			}
+		}
+	}
+}

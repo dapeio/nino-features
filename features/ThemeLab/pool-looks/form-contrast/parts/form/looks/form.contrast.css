@@ -1,0 +1,5 @@
+/*	Form, contrast: the fields and the message are the ink with the ground as their writing, so that they stand out on every ground; the button is the ground in a frame of the ink; a field in use keeps the ring in the accent	*/
+.form--look-contrast .form-control { border-color: var(--brand-ink); background: var(--brand-ink); color: var(--brand-ground); }
+.form--look-contrast .form-control:focus-visible { outline-offset: calc( var(--page-line) * 2 ); }
+.form--look-contrast .form-submit { border: calc( var(--page-line) * 2 ) solid var(--brand-ink); background: var(--brand-ground); color: var(--brand-ink); }
+.form--look-contrast .form-message { border-inline-start-color: var(--brand-ground); background: var(--brand-ink); color: var(--brand-ground); }

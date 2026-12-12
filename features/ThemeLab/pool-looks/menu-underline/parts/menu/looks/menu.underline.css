@@ -1,0 +1,4 @@
+/*	Menu, underlined: every entry has a rule under its words in the accent, set off from the words; the chosen entry and the one under the pointer have a rule twice as thick, and the chosen one is in heavy type	*/
+.menu--look-underline .menu-link { text-decoration: underline; text-decoration-color: var(--brand-accent); text-decoration-thickness: calc( var(--page-line) * 2 ); text-underline-offset: var(--page-space-1); }
+.menu--look-underline .menu-link:hover, .menu--look-underline .menu-item--current > .menu-link { text-decoration-thickness: calc( var(--page-line) * 4 ); }
+.menu--look-underline .menu-item--current > .menu-link { font-weight: 700; }

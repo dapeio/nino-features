@@ -1,0 +1,16 @@
+{
+	"contract": "hours@^2.0",
+	"looks": {
+		"hours": {
+			"table": {
+				"label": {
+					"de_DE": "Tabelle",
+					"en_US": "Table"
+				},
+				"tokens": {
+					"hours.row-gap": "200%"
+				}
+			}
+		}
+	}
+}

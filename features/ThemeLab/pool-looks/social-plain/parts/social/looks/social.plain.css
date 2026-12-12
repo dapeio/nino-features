@@ -1,0 +1,3 @@
+/*	Social links, plain: the icons and the names in the quiet ink, not in the accent, and the accent only where the pointer is. The size of the icons is a value of a token, in the part.json of the look	*/
+.social--look-plain .social-link { color: var(--brand-ink-quiet); }
+.social--look-plain .social-link:hover { color: var(--brand-ink); }

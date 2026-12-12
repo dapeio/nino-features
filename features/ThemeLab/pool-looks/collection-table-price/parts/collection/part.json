@@ -1,0 +1,13 @@
+{
+	"contract": "collections@^1.0",
+	"looks": {
+		"collection-table": {
+			"price": {
+				"label": {
+					"de_DE": "Preisliste",
+					"en_US": "Price list"
+				}
+			}
+		}
+	}
+}

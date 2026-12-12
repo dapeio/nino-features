@@ -1,0 +1,10 @@
+/*	Form, compact: from a medium width on, each field is one line - the label at the start, the field beside it in twice the width - with lower fields, the note, the message and the button in line with the fields; below it the fields stand under their labels as they do in the regular form. The gap between the lines is a value of a token, in the part.json of the look	*/
+@media (min-width: 640px) {
+	.form--look-compact .form-field:not( .form-group ) { grid-template-columns: minmax( 0, 1fr ) minmax( 0, 2fr ); align-items: start; column-gap: var(--page-space-3); }
+	.form--look-compact .form-field:not( .form-group ) > .form-label { padding-block: var(--page-space-1); }
+	.form--look-compact .form-check { grid-column: 2; }
+	.form--look-compact .form-note, .form--look-compact .form-message { margin-inline-start: calc( ( 100% - var(--page-space-3) ) / 3 + var(--page-space-3) ); }
+	.form--look-compact .form-submit { margin-inline-start: calc( ( 100% - var(--page-space-3) ) / 3 + var(--page-space-3) ); }
+}
+.form--look-compact .form-control { min-height: 0; padding-block: var(--page-space-1); }
+.form--look-compact .form-textarea { min-height: calc( var(--form-size) * 5 ); }

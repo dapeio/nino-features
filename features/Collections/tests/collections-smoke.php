@@ -1109,14 +1109,16 @@ $demoWalk = static function( array $nodes ) use ( &$demoWalk, &$demoCalls ): voi
 };
 $demoWalk( $demoNodes );
 $demoLoops = array_values( array_filter( $demoCalls, static fn( array $call ): bool => $call['s'] === $demoType ) );
-check( '...it calls two lists, the first with no look and so in the standard look, and a table of the type, the table with at least three columns and at most four, and nothing of the project\'s',
-	array_column( $demoLoops, 'n' ) === [ 'collection-list', 'collection-list', 'collection-table' ] && count( array_filter( $demoCalls, static fn( array $call ): bool => $call['n'] === 'collection-col' ) ) >= 3
+check( '...it calls a table of the type first, so that the top of the picture shows it, and then two lists, the first with no look and so in the standard look, the table with at least three columns and at most four, and nothing of the project\'s',
+	array_column( $demoLoops, 'n' ) === [ 'collection-table', 'collection-list', 'collection-list' ] && count( array_filter( $demoCalls, static fn( array $call ): bool => $call['n'] === 'collection-col' ) ) >= 3
 	&& count( array_filter( $demoCalls, static fn( array $call ): bool => $call['n'] === 'collection-col' ) ) <= 4 && array_filter( $demoCalls, static fn( array $call ): bool => $call['s'] !== '' && $call['s'] !== $demoType && $call['s'][0] !== '.' ) === [] );
 
 $demoHtml = \Nino\Html::renderSource( $demoSite, $demoSource );
-check( 'drawn, it has one row of each of the two lists and one row of the table for each element of the type, a heading for each column and no bracket left in the page',
-	substr_count( $demoHtml, '<li class="collection-list-row"' ) === 2 * $demoElements && substr_count( $demoHtml, '<tr class="collection-table-row"' ) === $demoElements && $demoElements === 6
+check( 'drawn, it has one row of each of the two lists for each element of the type, the three first rows of the table, a heading for each column and no bracket left in the page',
+	substr_count( $demoHtml, '<li class="collection-list-row"' ) === 2 * $demoElements && substr_count( $demoHtml, '<tr class="collection-table-row"' ) === 3 && $demoElements === 6
 	&& substr_count( $demoHtml, '<th' ) >= count( array_filter( $demoCalls, static fn( array $call ): bool => $call['n'] === 'collection-col' ) ) && str_contains( $demoHtml, '[' ) === false && str_contains( $demoHtml, '[[' ) === false && ninoWarnings() === [] );
+$demoCols = array_values( array_filter( $demoCalls, static fn( array $call ): bool => $call['n'] === 'collection-col' ) );
+check( '...the price is the last column of the table, which is the one the look of the price list sets at the end of the row', $demoCols !== [] && end( $demoCols )['s'] === '.price' );
 check( '...whatever types the project has: with none of its own the demo is drawn the same',
 	( static function() use ( $demoSite, $demoSource, $demoHtml ): bool {
 

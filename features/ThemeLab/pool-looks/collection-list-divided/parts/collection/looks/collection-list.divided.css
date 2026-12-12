@@ -1,0 +1,4 @@
+/*	List, divided: no bullet and no gap; the rows are set apart by a rule in the line colour between them and by the space of the gap token above and below each one, so that the token still spaces the list	*/
+.collection-list--look-divided { gap: 0; padding-inline-start: 0; list-style: none; }
+.collection-list--look-divided > .collection-list-row { padding-block: var(--collection-list-gap); }
+.collection-list--look-divided > .collection-list-row + .collection-list-row { border-top: var(--page-line) solid var(--brand-line); }

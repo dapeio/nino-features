@@ -1,0 +1,13 @@
+{
+	"contract": "hours@^2.0",
+	"looks": {
+		"hours": {
+			"today": {
+				"label": {
+					"de_DE": "Heute markiert",
+					"en_US": "Today marked"
+				}
+			}
+		}
+	}
+}

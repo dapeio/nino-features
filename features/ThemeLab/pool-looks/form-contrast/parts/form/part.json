@@ -1,0 +1,13 @@
+{
+	"contract": "forms@^2.0",
+	"looks": {
+		"form": {
+			"contrast": {
+				"label": {
+					"de_DE": "Kontrast",
+					"en_US": "Contrast"
+				}
+			}
+		}
+	}
+}

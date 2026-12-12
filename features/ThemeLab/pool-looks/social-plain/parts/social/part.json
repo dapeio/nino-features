@@ -1,0 +1,16 @@
+{
+	"contract": "social@^2.0",
+	"looks": {
+		"social": {
+			"plain": {
+				"label": {
+					"de_DE": "Schlicht",
+					"en_US": "Plain"
+				},
+				"tokens": {
+					"social.size": "85%"
+				}
+			}
+		}
+	}
+}

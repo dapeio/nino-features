@@ -1,0 +1,16 @@
+{
+	"contract": "gallery@^2.0",
+	"looks": {
+		"gallery": {
+			"rounded": {
+				"label": {
+					"de_DE": "Abgerundet",
+					"en_US": "Rounded"
+				},
+				"tokens": {
+					"gallery.radius": "1.5rem"
+				}
+			}
+		}
+	}
+}

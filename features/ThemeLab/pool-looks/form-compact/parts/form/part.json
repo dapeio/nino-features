@@ -1,0 +1,16 @@
+{
+	"contract": "forms@^2.0",
+	"looks": {
+		"form": {
+			"compact": {
+				"label": {
+					"de_DE": "Kompakt",
+					"en_US": "Compact"
+				},
+				"tokens": {
+					"form.gap": "60%"
+				}
+			}
+		}
+	}
+}

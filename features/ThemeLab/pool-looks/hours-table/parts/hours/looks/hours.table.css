@@ -1,0 +1,2 @@
+/*	Hours, table: the week is a framed table with the corners of the page, a tint of the ink behind it and room between the frame and the words. The space between the rows is a value of a token, in the part.json of the look	*/
+.hours--look-table .hours-table { box-sizing: border-box; border-collapse: separate; border-spacing: 0; padding: var(--page-space-2) var(--page-space-3); border: var(--page-line) solid var(--brand-line); border-radius: var(--page-radius); background: color-mix( in srgb, var(--brand-ink) 5%, var(--brand-ground) ); }

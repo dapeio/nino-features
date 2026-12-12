@@ -1,0 +1,4 @@
+/*	Table, striped: every second row of the body is tinted with the ink and the row under the pointer a step more, and the rule between the rows of the body gives way to the tint. The padding of the cells is a value of a token, in the part.json of the look	*/
+.collection-table--look-striped .collection-table-row:nth-child( even ) { background: color-mix( in srgb, var(--brand-ink) 7%, var(--brand-ground) ); }
+.collection-table--look-striped .collection-table-row:hover { background: color-mix( in srgb, var(--brand-ink) 12%, var(--brand-ground) ); }
+.collection-table--look-striped .collection-table-row .collection-col { border-bottom-color: transparent; }

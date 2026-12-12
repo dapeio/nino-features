@@ -1,0 +1,16 @@
+{
+	"contract": "collections@^1.0",
+	"looks": {
+		"collection-table": {
+			"striped": {
+				"label": {
+					"de_DE": "Gestreift",
+					"en_US": "Striped"
+				},
+				"tokens": {
+					"collection-table.pad": "150%"
+				}
+			}
+		}
+	}
+}
