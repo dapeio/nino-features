@@ -1,0 +1,23 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"button": {
+			"fine": {
+				"label": {
+					"de_DE": "Fein",
+					"en_US": "Fine"
+				},
+				"directions": [
+					"fine"
+				],
+				"tokens": {
+					"button.radius": "0",
+					"button.size": "85%",
+					"button.tracking": "0.14em",
+					"button.transform": "uppercase",
+					"button.weight": "400"
+				}
+			}
+		}
+	}
+}

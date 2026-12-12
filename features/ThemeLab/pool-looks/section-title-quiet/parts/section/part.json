@@ -1,0 +1,21 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"section-title": {
+			"quiet": {
+				"label": {
+					"de_DE": "Zurückhaltend",
+					"en_US": "Quiet"
+				},
+				"directions": [
+					"clear",
+					"fine"
+				],
+				"tokens": {
+					"section-title.colour": "ink-quiet",
+					"section-title.weight": "400"
+				}
+			}
+		}
+	}
+}

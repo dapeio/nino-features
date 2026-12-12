@@ -1,0 +1,20 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"section-title": {
+			"accent": {
+				"label": {
+					"de_DE": "Akzentfarbe",
+					"en_US": "Accent colour"
+				},
+				"directions": [
+					"playful",
+					"modern"
+				],
+				"tokens": {
+					"section-title.colour": "accent"
+				}
+			}
+		}
+	}
+}

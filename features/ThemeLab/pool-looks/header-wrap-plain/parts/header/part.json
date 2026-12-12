@@ -1,0 +1,20 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"header-wrap": {
+			"plain": {
+				"label": {
+					"de_DE": "Ohne Linie",
+					"en_US": "No rule"
+				},
+				"directions": [
+					"clear",
+					"fine"
+				],
+				"tokens": {
+					"header-wrap.line": "0"
+				}
+			}
+		}
+	}
+}

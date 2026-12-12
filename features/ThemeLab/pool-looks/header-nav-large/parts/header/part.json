@@ -1,0 +1,22 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"header-nav": {
+			"large": {
+				"label": {
+					"de_DE": "Groß",
+					"en_US": "Large"
+				},
+				"directions": [
+					"editorial",
+					"poster"
+				],
+				"tokens": {
+					"header-nav.font": "title",
+					"header-nav.gap": "125%",
+					"header-nav.size": "125%"
+				}
+			}
+		}
+	}
+}

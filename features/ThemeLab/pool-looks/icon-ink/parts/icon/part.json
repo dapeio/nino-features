@@ -1,0 +1,20 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"icon": {
+			"ink": {
+				"label": {
+					"de_DE": "Tinte",
+					"en_US": "Ink"
+				},
+				"directions": [
+					"clear",
+					"fine"
+				],
+				"tokens": {
+					"icon.colour": "ink"
+				}
+			}
+		}
+	}
+}

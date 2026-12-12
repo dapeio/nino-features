@@ -1,0 +1,22 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"button": {
+			"big": {
+				"label": {
+					"de_DE": "Groß",
+					"en_US": "Large"
+				},
+				"directions": [
+					"poster",
+					"modern"
+				],
+				"tokens": {
+					"button.height": "125%",
+					"button.size": "115%",
+					"button.space-inline": "140%"
+				}
+			}
+		}
+	}
+}

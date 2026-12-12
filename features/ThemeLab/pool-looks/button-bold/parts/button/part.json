@@ -1,0 +1,21 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"button": {
+			"bold": {
+				"label": {
+					"de_DE": "Kräftig",
+					"en_US": "Bold"
+				},
+				"directions": [
+					"sharp",
+					"poster"
+				],
+				"tokens": {
+					"button.line": "300%",
+					"button.weight": "800"
+				}
+			}
+		}
+	}
+}

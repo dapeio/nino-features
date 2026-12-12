@@ -1,0 +1,21 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"text": {
+			"lead": {
+				"label": {
+					"de_DE": "Vorspann",
+					"en_US": "Lead"
+				},
+				"directions": [
+					"editorial",
+					"poster"
+				],
+				"tokens": {
+					"text.measure": "60ch",
+					"text.size": "130%"
+				}
+			}
+		}
+	}
+}

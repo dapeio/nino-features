@@ -1,0 +1,20 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"header-nav": {
+			"bold": {
+				"label": {
+					"de_DE": "Kräftig",
+					"en_US": "Bold"
+				},
+				"directions": [
+					"sharp",
+					"poster"
+				],
+				"tokens": {
+					"header-nav.weight": "700"
+				}
+			}
+		}
+	}
+}

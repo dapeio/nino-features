@@ -1,0 +1,21 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"header-wrap": {
+			"dark": {
+				"label": {
+					"de_DE": "Dunkel",
+					"en_US": "Dark"
+				},
+				"ground": "dark",
+				"directions": [
+					"poster",
+					"modern"
+				],
+				"tokens": {
+					"header-wrap.line": "0"
+				}
+			}
+		}
+	}
+}

@@ -1,0 +1,20 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"accordion-item": {
+			"plain": {
+				"label": {
+					"de_DE": "Ohne Zeichen",
+					"en_US": "No marker"
+				},
+				"directions": [
+					"editorial",
+					"fine"
+				],
+				"tokens": {
+					"accordion-item.marker": "none"
+				}
+			}
+		}
+	}
+}

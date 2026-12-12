@@ -1,0 +1,21 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"image": {
+			"square": {
+				"label": {
+					"de_DE": "Eckig",
+					"en_US": "Square"
+				},
+				"directions": [
+					"clear",
+					"sharp",
+					"editorial"
+				],
+				"tokens": {
+					"image.radius": "0"
+				}
+			}
+		}
+	}
+}

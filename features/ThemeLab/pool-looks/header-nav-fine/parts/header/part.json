@@ -1,0 +1,22 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"header-nav": {
+			"fine": {
+				"label": {
+					"de_DE": "Fein",
+					"en_US": "Fine"
+				},
+				"directions": [
+					"fine"
+				],
+				"tokens": {
+					"header-nav.size": "80%",
+					"header-nav.tracking": "0.16em",
+					"header-nav.transform": "uppercase",
+					"header-nav.weight": "300"
+				}
+			}
+		}
+	}
+}

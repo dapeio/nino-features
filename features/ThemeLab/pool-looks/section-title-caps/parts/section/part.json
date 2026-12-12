@@ -1,0 +1,27 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"section-title": {
+			"caps": {
+				"label": {
+					"de_DE": "Versalien",
+					"en_US": "Caps"
+				},
+				"directions": [
+					"clear",
+					"fine",
+					"technical"
+				],
+				"tokens": {
+					"section-title.size": "85%",
+					"section-title.size-l": "85%",
+					"section-title.size-s": "85%",
+					"section-title.size-xl": "85%",
+					"section-title.tracking": "0.08em",
+					"section-title.transform": "uppercase",
+					"section-title.weight": "600"
+				}
+			}
+		}
+	}
+}

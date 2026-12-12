@@ -1,0 +1,20 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"footer-wrap": {
+			"large": {
+				"label": {
+					"de_DE": "Große Schrift",
+					"en_US": "Large type"
+				},
+				"directions": [
+					"editorial",
+					"poster"
+				],
+				"tokens": {
+					"footer-wrap.size": "115%"
+				}
+			}
+		}
+	}
+}

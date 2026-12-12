@@ -1,0 +1,19 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"footer-logo": {
+			"large": {
+				"label": {
+					"de_DE": "Groß",
+					"en_US": "Large"
+				},
+				"directions": [
+					"poster"
+				],
+				"tokens": {
+					"footer-logo.height": "150%"
+				}
+			}
+		}
+	}
+}

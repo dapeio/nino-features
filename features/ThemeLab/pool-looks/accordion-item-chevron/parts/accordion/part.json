@@ -1,0 +1,21 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"accordion-item": {
+			"chevron": {
+				"label": {
+					"de_DE": "Pfeil",
+					"en_US": "Chevron"
+				},
+				"directions": [
+					"clear",
+					"classic",
+					"modern"
+				],
+				"tokens": {
+					"accordion-item.marker": "chevron"
+				}
+			}
+		}
+	}
+}

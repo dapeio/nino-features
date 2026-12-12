@@ -1,0 +1,25 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"section-title": {
+			"display": {
+				"label": {
+					"de_DE": "Plakat",
+					"en_US": "Display"
+				},
+				"directions": [
+					"sharp",
+					"poster"
+				],
+				"tokens": {
+					"section-title.leading": "1.05",
+					"section-title.size": "125%",
+					"section-title.size-l": "125%",
+					"section-title.size-xl": "130%",
+					"section-title.tracking": "-0.02em",
+					"section-title.weight": "800"
+				}
+			}
+		}
+	}
+}

@@ -1,0 +1,20 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"header-logo": {
+			"small": {
+				"label": {
+					"de_DE": "Klein",
+					"en_US": "Small"
+				},
+				"directions": [
+					"clear",
+					"technical"
+				],
+				"tokens": {
+					"header-logo.height": "75%"
+				}
+			}
+		}
+	}
+}

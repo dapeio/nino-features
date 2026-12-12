@@ -1,0 +1,23 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"accordion-item": {
+			"large": {
+				"label": {
+					"de_DE": "Große Frage",
+					"en_US": "Large question"
+				},
+				"directions": [
+					"editorial",
+					"fine",
+					"poster"
+				],
+				"tokens": {
+					"accordion-item.pad": "150%",
+					"accordion-item.size": "125%",
+					"accordion-item.weight": "400"
+				}
+			}
+		}
+	}
+}
