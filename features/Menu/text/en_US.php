@@ -79,7 +79,7 @@ return [
 	'[[/_admin/menu/msg/part-limit]]'	=> 'A column can hold at most %s parts.',
 	'[[/_admin/menu/hint/key]]'	=> 'Lower-case words joined by hyphens, starting with a letter, at most %s characters. "%s" is reserved for the site and can\'t be a menu.',
 	'[[/_admin/menu/hint/entries]]'	=> 'Entries appear in the order of the list. A menu has at most %s entries. If an entry has a panel, a button beside its link opens it.',
-	'[[/_admin/menu/hint/unshown]]'	=> 'No header shows a menu from this panel. The header shows the menu "main" from the Navigations panel. A menu from here only appears once you replace the component header-nav with "Menu with panels" in the header.',
+	'[[/_admin/menu/hint/unshown]]'	=> 'No header shows a menu from this panel. The header shows the menu "main" from the Navigations panel. A menu from here only appears once you replace the component "Menu" with "Menu with panels" in the header, in the Theme lab.',
 	'[[/_admin/menu/hint/problems]]'	=> 'These entries in the file aren\'t valid and aren\'t shown: %s. Saving the menu removes them.',
 	'[[/_admin/menu/hint/name]]'	=> 'The text of the entry, in every language of the website. Plain text only: text fills in double square brackets and shortcodes aren\'t processed. Without a text, a page shows its own name.',
 	'[[/_admin/menu/hint/kind]]'	=> 'A page of this site, or any address: a path, https, mailto or tel.',

@@ -19,8 +19,8 @@ return [
 				'de_DE' => 'Der Name, den ein Screenreader der Navigation gibt; ohne ihn das Wort der Website für die Hauptnavigation, im Fußbereich das für die Fußnavigation.',
 			],
 			'header-wrap, footer-col, header, footer' => [
-				'en_US' => 'Offered in the header, in the footer and in the columns of their rows - in no column of a page; in the header, swap header-nav for it in Pages.',
-				'de_DE' => 'Angeboten im Kopfbereich, im Fußbereich und in den Spalten ihrer Zeilen - in keiner Spalte einer Seite; im Kopfbereich tauschst Du header-nav in Seiten gegen sie.',
+				'en_US' => 'Offered in the header, in the footer and in the columns of their rows - in no column of a page; in the header, replace the component "Menu" with it in the Theme lab.',
+				'de_DE' => 'Angeboten im Kopfbereich, im Fußbereich und in den Spalten ihrer Zeilen - in keiner Spalte einer Seite; im Kopfbereich ersetzt Du im Theme-Lab die Komponente „Menü“ durch sie.',
 			],
 		],
 		'markup' => [

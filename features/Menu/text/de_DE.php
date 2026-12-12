@@ -79,7 +79,7 @@ return [
 	'[[/_admin/menu/msg/part-limit]]'	=> 'Eine Spalte kann höchstens %s Teile enthalten.',
 	'[[/_admin/menu/hint/key]]'	=> 'Kleingeschriebene Wörter mit Bindestrichen, am Anfang ein Buchstabe, höchstens %s Zeichen. „%s“ ist für die Website reserviert und kann kein Menü sein.',
 	'[[/_admin/menu/hint/entries]]'	=> 'Die Einträge erscheinen in der Reihenfolge der Liste. Ein Menü hat höchstens %s Einträge. Hat ein Eintrag ein Panel, öffnet es sich über einen Button neben seinem Link.',
-	'[[/_admin/menu/hint/unshown]]'	=> 'Kein Kopfbereich zeigt ein Menü aus diesem Panel an. Dort steht das Menü „main“ aus dem Panel „Navigationen“. Ein Menü von hier erscheint erst, wenn Du im Kopfbereich die Komponente header-nav durch „Menü mit Panels“ ersetzt.',
+	'[[/_admin/menu/hint/unshown]]'	=> 'Kein Kopfbereich zeigt ein Menü aus diesem Panel an. Dort steht das Menü „main“ aus dem Panel „Navigationen“. Ein Menü von hier erscheint erst, wenn Du im Theme-Lab im Kopfbereich die Komponente „Menü“ durch „Menü mit Panels“ ersetzt.',
 	'[[/_admin/menu/hint/problems]]'	=> 'Diese Einträge in der Datei sind ungültig und werden nicht angezeigt: %s. Beim Speichern des Menüs werden sie entfernt.',
 	'[[/_admin/menu/hint/name]]'	=> 'Der Text des Eintrags, in jeder Sprache der Website. Nur Text: Textfills in doppelten eckigen Klammern und Shortcodes werden nicht ausgewertet. Ohne Text zeigt eine Seite ihren eigenen Namen.',
 	'[[/_admin/menu/hint/kind]]'	=> 'Eine Seite dieser Website oder eine beliebige Adresse: ein Pfad, https, mailto oder tel.',

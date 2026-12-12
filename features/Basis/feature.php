@@ -174,8 +174,8 @@ return [
 				'de_DE' => 'header-nav.align richtet ein Menü direkt in header-wrap ab 768 px aus; in einer Spalte einer Zeile richtet die Spalte es mit ihrem align aus.',
 			],
 			'Tokens: header-actions' => [
-				'en_US' => 'The tokens of header-actions: display shows or hides the actions of a header that holds them straight in header-wrap (a header of rows is changed by hand or in the Builder), and gap.',
-				'de_DE' => 'Die Tokens von header-actions: display zeigt oder verbirgt die Aktionen eines Kopfs, der sie direkt in header-wrap hat (ein Kopf aus Zeilen wird von Hand oder im Builder geändert), und gap.',
+				'en_US' => 'The tokens of header-actions: display shows or hides the actions of a header that holds them straight in header-wrap (a header of rows is changed in the Theme lab), and gap.',
+				'de_DE' => 'Die Tokens von header-actions: display zeigt oder verbirgt die Aktionen eines Kopfs, der sie direkt in header-wrap hat (ein Kopf aus Zeilen wird im Theme-Lab geändert), und gap.',
 			],
 			'icons: accessibility to chef-hat' => [
 				'en_US' => 'Names: accessibility, activity, arrow-down, arrow-left, arrow-right, arrow-up, arrow-up-right, award, badge-check, banknote, beer, briefcase, cake, calendar, calendar-check, car, check, chef-hat.',

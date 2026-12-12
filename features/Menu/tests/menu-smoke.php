@@ -457,6 +457,36 @@ check( 'the list says it is drawn where the standard frame calls menu, or a name
 	&& $frames( [ 'frame-header' => $bare, 'frame-header-wide' => $header() ] ) === false && $frames( [ 'frame-header' => '[header-wrap][row][col][menu key="main"][/col][/row][/header-wrap]' ] ) === false );
 check( 'a call written with \\[ is text and no call, and a footer frame that calls menu is no header', $frames( [ 'frame-header' => '[header-wrap]\\[menu key="main"][/header-wrap]' ] ) === true
 	&& $frames( [ 'frame-header' => $bare, 'frame-footer' => $header() ] ) === true );
+// Where an answerer of the hook '/theme/uses' says which forms of the header the pages choose, only the standard frame and the named ones a page chooses count
+$chosen = static function( ?array $words ) use ( &$appData ): void {
+	unset( $appData['./nino/callbacks']['/theme/uses'] );
+
+	if( $words !== null )
+		\Nino\Callbacks::registerCallback( $appData, '/theme/uses', static function( array &$appData, mixed &$answer ) use ( $words ): array {
+			return [ 'blocks' => [], 'looks' => [], 'bare' => [], 'words' => [ 'header' => $words, 'footer' => [ 'slim' => 1 ] ] ];
+		} );
+};
+$withMenu = [ 'frame-header' => $bare, 'frame-header-wide' => $header() ];
+$chosen( [] );
+check( 'a form of the header with a menu that no page chooses, offered, is no place a menu is shown: the list says unshown', $frames( $withMenu ) === true );
+$chosen( [ 'wide' => 2 ] );
+check( 'the same form, chosen by a page, shows the menu: no notice', $frames( $withMenu ) === false );
+$chosen( [ 'other' => 1 ] );
+check( 'a form chosen by a page that has no menu leaves the form with a menu unchosen: the notice stays', $frames( $withMenu ) === true );
+$chosen( [ 'wide' => 0 ] );
+check( 'a word with no page is no choice: the notice stays', $frames( $withMenu ) === true );
+$chosen( [] );
+check( 'the standard frame with a menu shows it for every page that makes no choice, whatever the pages choose', $frames( [ 'frame-header' => $header() ] ) === false );
+$chosen( [ 'wide' => 1 ] );
+check( 'a form of the footer a page chooses is no form of the header', $frames( [ 'frame-header' => $bare, 'frame-header-slim' => $header() ] ) === true );
+// A word of digits only is an integer key in the answer of the hook
+$digits = [ 'frame-header' => $bare, 'frame-header-2025' => $header() ];
+$chosen( [ 2025 => 1 ] );
+check( 'a form whose word is made of digits only, chosen by a page, shows the menu: the word is an integer key of the answer', $frames( $digits ) === false );
+$chosen( [ 'other' => 1 ] );
+check( 'the same form, no page choosing it, shows none', $frames( $digits ) === true );
+$chosen( null );
+check( 'where nobody answers the hook, every form of the header counts, as the standard and the named ones are listed', $frames( $withMenu ) === false );
 $frames( [] );
 
 // A second menu is added to the file and the first stays

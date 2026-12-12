@@ -125,18 +125,27 @@ namespace Nino\Modules\Menu {
 		}
 
 		/**
-		 *	Whether no header frame of the project calls the component menu - the standard frame-header.tpl and the named
-		 *	ones, as \Nino\Modules\Template::frames() lists them - so that no menu of the data is drawn in a header. The calls are
-		 *	read from the tree, as a page reads them: one written with \[ is text. A call that a frame builds from a fill, or
-		 *	that stands in a template the frame includes, is not seen - a hint, no guarantee
+		 *	Whether no header frame a page shows calls the component menu, so that no menu of the data is drawn in a header. The frames are those \Nino\Modules\Template::frames() lists:
+		 *	the standard frame-header.tpl, which every page without a choice shows, and the named ones - of which only a word that at least one page chooses counts, as the answerers of
+		 *	the hook '/theme/uses' say it under 'words' => 'header' => word => the number of pages (a page that chooses the standard or no header names no word). A form that is offered and
+		 *	that no page chooses, or that is hidden, draws nothing. Where nobody answers the hook, every frame counts. The calls are read from the tree, as a page reads them: one
+		 *	written with \[ is text. A call that a frame builds from a fill, or that stands in a template the frame includes, is not seen - a hint, no guarantee
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *
-		 *	@return 	bool											True where no header frame calls menu
+		 *	@return 	bool											True where no header frame that is shown calls menu
 		 */
 		private static function _unshown( array &$appData ): bool {
 
+			// The hook is asked by its name: the feature that answers it is none this one requires. Nobody answering is no naming, and not the same as an answer that names nothing
+			$args = [];
+			$asked = \Nino\Callbacks::registered( $appData, '/theme/uses' ) === [] ? null : \Nino\Callbacks::doCallbacks( $appData, '/theme/uses', $args );
+			$chosen = is_array( $asked ) === true ? array_map( 'strval', array_keys( array_filter( is_array( $asked['words']['header'] ?? null ) === true ? $asked['words']['header'] : [], static fn( mixed $pages ): bool => is_int( $pages ) === true && $pages > 0 ) ) ) : null;
+
 			foreach( \Nino\Modules\Template::frames( $appData )['header'] as $word ) {
+
+				if( $chosen !== null && $word !== 'default' && in_array( (string) $word, $chosen, true ) === false )
+					continue;
 
 				$source = (string) \Nino\Filesystem::getFileContent( $appData, '/templates/frame-header'. ( $word === 'default' ? '' : '-'. $word ). '.tpl', '' );
 				$stack = \Nino\Html::tree( $appData, $source, false );
