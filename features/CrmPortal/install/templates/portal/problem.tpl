@@ -10,7 +10,7 @@
 			<p class="crm-field crm-problem__field"><label class="crm-field__label" for="crm-problem-text">[[/feature/crm-portal/problem/label]]</label><textarea class="crm-problem__input crm-field__input" id="crm-problem-text" name="text" rows="5" required minlength="[[min]]" maxlength="[[max]]" placeholder="[[/feature/crm-portal/problem/placeholder]]" data-problem-text></textarea></p>
 		</div>
 		<p class="crm-problem__foot">
-			<button type="submit" formmethod="dialog" formnovalidate class="crm-btn crm-btn--secondary" data-problem-cancel>[[icon:x]]<span>[[/feature/crm-portal/problem/cancel]]</span></button>
+			<button type="submit" formmethod="dialog" formnovalidate class="crm-btn crm-btn--secondary" data-problem-cancel>[[/feature/crm-portal/problem/cancel]]</button>
 			<button type="submit" class="crm-btn crm-btn--primary">[[icon:mail]]<span>[[/feature/crm-portal/problem/send]]</span></button>
 		</p>
 	</form>

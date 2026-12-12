@@ -478,6 +478,17 @@ $form = $formOf( $html, (int) $mine['id'], 'order' );
 check( 'the form of the order carries the sentence, the hash of what is shown and one box for each consent the client has not given, and the form of the payment stands at the invoice', $hashOf( $form ) !== '' && str_contains( $form, 'name="consent&#91;social]"' ) && str_contains( $form, 'name="consent&#91;archive]"' ) && str_contains( $form, 'name="agree"' )
 	&& $formOf( $html, (int) $bill['id'], 'payment' ) !== '' && $formOf( $html, (int) $mine['id'], 'decline' ) !== '' && $formOf( $html, (int) $bill['id'], 'order' ) === '' );
 
+// The icons of the actions: declining is no closing and no deleting, and every way to a file is the download
+$summary = preg_match( '~<summary class="crm-decline__summary.*?</summary>~s', $html, $opener ) === 1 ? $opener[0] : '';
+$declineForm = $formOf( $html, (int) $mine['id'], 'decline' );
+Db::exec( $web, 'UPDATE documents SET xml_path = :path WHERE id = :id', [ 'path' => 'probe.xml', 'id' => (int) $bill['id'] ] );
+$withXml = $rowOf( (string) $get( 'ann', '/portal/documents' )[2], (int) $bill['id'] );
+Db::exec( $web, 'UPDATE documents SET xml_path = \'\' WHERE id = :id', [ 'id' => (int) $bill['id'] ] );
+$xmlLink = preg_match( '~<a [^>]*crm-documents__xml[^>]*>.*?</a>~s', $withXml, $link ) === 1 ? $link[0] : '';
+
+check( 'the way to decline shows the icon of a refusal in its opener and its button, and no cross', str_contains( $summary, 'crm-icon--ban' ) && str_contains( $declineForm, 'crm-icon--ban' ) && str_contains( $summary. $declineForm, 'crm-icon--x' ) === false );
+check( 'the electronic invoice is a download: its link shows the download icon, as the link of the PDF does', str_contains( $xmlLink, 'crm-icon--download' ) && str_contains( $xmlLink, 'crm-icon--file-text' ) === false && str_contains( $withXml, 'crm-documents__download crm-btn' ) );
+
 $data = [ 'document' => (string) $mine['id'], 'shown' => $hashOf( $form ), 'agree' => '1', 'consent' => [ 'social' => '1' ] ];
 $bad = [ 'a hash that is not the one shown' => [ 'shown' => str_repeat( 'a', 64 ) ] + $data, 'no tick of the box' => [ 'agree' => '0' ] + $data, 'no hash' => [ 'shown' => '' ] + $data ];
 $states = [];

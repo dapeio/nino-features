@@ -156,8 +156,8 @@ return [
 		],
 		'install' => [
 			'crm-portal' => [
-				'en_US' => 'The privacy section, the pages with their parts, the welcome in both languages, the type of the greetings with their sentences and the place of the app icon; add-only.',
-				'de_DE' => 'Der Datenschutzabschnitt, die Seiten mit ihren Teilen, das Willkommen in beiden Sprachen, der Typ der Begrüßungen mit Sätzen und der Platz des App-Icons; nur ergänzend.',
+				'en_US' => 'The privacy section, the pages with their parts, the welcome, the type of the greetings and the place of the app icon; add-only, so a project copies changed templates by hand.',
+				'de_DE' => 'Der Datenschutzabschnitt, die Seiten mit ihren Teilen, das Willkommen, der Typ der Begrüßungen und der Platz des App-Icons; nur ergänzend, geänderte Vorlagen kopiert ein Projekt von Hand.',
 			],
 		],
 	],

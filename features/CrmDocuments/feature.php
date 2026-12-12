@@ -135,6 +135,10 @@ return [
 				'en_US' => 'Ten template parts for the PDF of a document (address, line items, totals and their rows), add-only, so the project can change them.',
 				'de_DE' => 'Zehn Vorlagenteile für das PDF eines Belegs (Anschrift, Positionen, Summen und ihre Zeilen), nur ergänzend, damit das Projekt sie ändern kann.',
 			],
+			'templates/crm-documents-portal/*.tpl' => [
+				'en_US' => 'The parts of the documents page in the portal, add-only: a project that has them keeps its own and copies changed templates by hand.',
+				'de_DE' => 'Die Teile der Belegseite im Portal, nur ergänzend: ein Projekt, das sie schon hat, behält seine eigenen und kopiert geänderte Vorlagen von Hand.',
+			],
 			'crm-items' => [
 				'en_US' => 'The element type for the items that fill a line of a document, with price, VAT rate and unit code, add-only.',
 				'de_DE' => 'Der Elementtyp für die Artikel, aus denen eine Zeile eines Belegs gefüllt wird, mit Preis, Steuersatz und Einheitencode, nur ergänzend.',

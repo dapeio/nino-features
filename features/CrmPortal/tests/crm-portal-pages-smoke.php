@@ -693,6 +693,8 @@ $given = ptAsk( $w, static function( array &$a ) use ( $ada, $wid ): mixed {
 } );
 $withConsent = $get( $adaSes, '/portal/my-data' );
 check( 'a consent is listed with its purpose, its day and the sentence it was given with - as text - and the form that takes it back', is_array( $given ) === true && $has( $withConsent, 'id="crm-consents"' ) && $has( $withConsent, 'data-purpose="social"' ) && $has( $withConsent, 'action="/.crm/portal/consent/revoke"' ) && $script( $withConsent ) === false && $has( $withConsent, '&lt;script&gt;alert(&quot;consent&quot;)' ) );
+$revokeForm = preg_match( '~<form class="crm-consent__form".*?</form>~s', (string) $withConsent[2], $found ) === 1 ? $found[0] : '';
+check( 'the button that takes a consent back shows the icon of taking back, and no cross', str_contains( $revokeForm, 'crm-icon--undo-2' ) && str_contains( $revokeForm, 'crm-icon--x' ) === false );
 $revoke = $post( $adaSes, '/.crm/portal/consent/revoke', $fill( $withConsent, '/.crm/portal/consent/revoke', [ 'id' => (string) ( $given['id'] ?? 0 ) ] ) );
 check( 'the revocation is a record of its own and the page lists the consent as taken back, without the form', $revoke[0] === 303 && count( ptRows( $w, 'SELECT id FROM records WHERE kind = \'revocation\'' ) ) === 1 && ( static function() use ( $get, $adaSes, $location, $revoke ): bool {
 
@@ -762,6 +764,8 @@ $problemHome = $get( $adaSes, '/portal' );
 $set( 'bug_report', 'nav' );
 check( 'with the mode data the page of the data holds the button and the form of the report and the bar does not; with the mode nav the bar holds them',
 	$has( $problemData, 'action="/.crm/portal/problem"' ) && $has( $problemData, 'crm-data__problem' ) && $has( $problemHome, 'action="/.crm/portal/problem"' ) === false && $has( $get( $adaSes, '/portal' ), 'action="/.crm/portal/problem"' ) );
+$cancel = preg_match( '~<button [^>]*data-problem-cancel[^>]*>.*?</button>~s', (string) $problemData[2], $found ) === 1 ? $found[0] : '';
+check( '...and the cancel of the report is its word alone: the dialog has no cross and the button no icon', $cancel !== '' && str_contains( $cancel, '<svg' ) === false );
 check( '...and the sheet opens the dialog that is the target of the address, so that the link works without a script', str_contains( $bundle, '.crm-problem:target' ) );
 
 // A database that another process holds from the beginning of the request: every page and every form of a client answers that it is busy - 503 with Retry-After, in the frame of the portal, a sentence - never 500, never 404; nothing is written, and the same request goes through after the other process lets go
