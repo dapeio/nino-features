@@ -1,0 +1,25 @@
+{
+	"name": {
+		"de_DE": "Leiste mit Linie",
+		"en_US": "Bar with a rule"
+	},
+	"description": {
+		"de_DE": "Logo, Menü und Button auf einer Leiste, die unten eine Linie abschließt. Die Grundform hat oben eine Kontaktzeile, Lite nur Logo und Menü.",
+		"en_US": "Logo, menu and button on a bar with a rule under it. The base form has a contact strip above it, Lite only the logo and the menu."
+	},
+	"category": "header",
+	"rank": 40,
+	"images": {},
+	"label": {
+		"de_DE": "Mit Kontaktzeile und Button",
+		"en_US": "With contact strip and button"
+	},
+	"variants": {
+		"lite": {
+			"label": {
+				"de_DE": "Lite",
+				"en_US": "Lite"
+			}
+		}
+	}
+}

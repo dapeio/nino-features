@@ -1,0 +1,21 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"header-wrap": {
+			"floating": {
+				"label": {
+					"de_DE": "Schwebend",
+					"en_US": "Floating"
+				}
+			}
+		},
+		"header-actions": {
+			"strip": {
+				"label": {
+					"de_DE": "Kontaktzeile",
+					"en_US": "Contact strip"
+				}
+			}
+		}
+	}
+}

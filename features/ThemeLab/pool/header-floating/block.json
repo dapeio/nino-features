@@ -1,0 +1,25 @@
+{
+	"name": {
+		"de_DE": "Schwebend",
+		"en_US": "Floating"
+	},
+	"description": {
+		"de_DE": "Eine runde, leicht durchscheinende Leiste mit Abstand zum Rand und die Links als Pillen. Die Grundform hat eine Kontaktzeile in der Leiste, Lite nur Logo und Menü.",
+		"en_US": "A rounded, slightly translucent bar with air around it and the links as pills. The base form has a contact strip in the bar, Lite only the logo and the menu."
+	},
+	"category": "header",
+	"rank": 41,
+	"images": {},
+	"label": {
+		"de_DE": "Mit Kontaktzeile und Button",
+		"en_US": "With contact strip and button"
+	},
+	"variants": {
+		"lite": {
+			"label": {
+				"de_DE": "Lite",
+				"en_US": "Lite"
+			}
+		}
+	}
+}

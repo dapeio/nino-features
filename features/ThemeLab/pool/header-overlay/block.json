@@ -1,0 +1,25 @@
+{
+	"name": {
+		"de_DE": "Menü über der Seite",
+		"en_US": "Menu over the page"
+	},
+	"description": {
+		"de_DE": "Logo und Menü-Knopf; das Menü öffnet sich über der ganzen Seite mit großen Links. Button und Kontaktzeile stehen im geöffneten Menü, Lite hat beides nicht.",
+		"en_US": "The logo and a menu button; the menu opens over the whole page with large links. The button and the contact strip are in the open menu, Lite has neither."
+	},
+	"category": "header",
+	"rank": 43,
+	"images": {},
+	"label": {
+		"de_DE": "Mit Kontaktzeile und Button",
+		"en_US": "With contact strip and button"
+	},
+	"variants": {
+		"lite": {
+			"label": {
+				"de_DE": "Lite",
+				"en_US": "Lite"
+			}
+		}
+	}
+}

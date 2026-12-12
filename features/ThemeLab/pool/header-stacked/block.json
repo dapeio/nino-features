@@ -1,0 +1,25 @@
+{
+	"name": {
+		"de_DE": "Gestapelt",
+		"en_US": "Stacked"
+	},
+	"description": {
+		"de_DE": "Das Logo steht in der Mitte über einer Zeile mit Menü und Button. Die Grundform hat oben eine Kontaktzeile, Lite nur Logo und Menü.",
+		"en_US": "The logo stands in the middle over a row with the menu and the button. The base form has a contact strip above it, Lite only the logo and the menu."
+	},
+	"category": "header",
+	"rank": 42,
+	"images": {},
+	"label": {
+		"de_DE": "Mit Kontaktzeile und Button",
+		"en_US": "With contact strip and button"
+	},
+	"variants": {
+		"lite": {
+			"label": {
+				"de_DE": "Lite",
+				"en_US": "Lite"
+			}
+		}
+	}
+}

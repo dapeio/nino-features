@@ -1,0 +1,21 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"header-wrap": {
+			"side-rail": {
+				"label": {
+					"de_DE": "Seitenleiste",
+					"en_US": "Side rail"
+				}
+			}
+		},
+		"header-actions": {
+			"strip": {
+				"label": {
+					"de_DE": "Kontaktzeile",
+					"en_US": "Contact strip"
+				}
+			}
+		}
+	}
+}

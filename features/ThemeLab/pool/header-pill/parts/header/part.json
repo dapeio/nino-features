@@ -1,0 +1,21 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"header-wrap": {
+			"pill-menu": {
+				"label": {
+					"de_DE": "Menü als Pille",
+					"en_US": "Pill menu"
+				}
+			}
+		},
+		"header-actions": {
+			"strip": {
+				"label": {
+					"de_DE": "Kontaktzeile",
+					"en_US": "Contact strip"
+				}
+			}
+		}
+	}
+}

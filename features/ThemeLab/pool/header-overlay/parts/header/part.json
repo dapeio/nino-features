@@ -1,0 +1,21 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"header-wrap": {
+			"overlay": {
+				"label": {
+					"de_DE": "Menü über der Seite",
+					"en_US": "Menu over the page"
+				}
+			}
+		},
+		"header-actions": {
+			"strip": {
+				"label": {
+					"de_DE": "Kontaktzeile",
+					"en_US": "Contact strip"
+				}
+			}
+		}
+	}
+}

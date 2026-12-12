@@ -1,0 +1,35 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"header-wrap": {
+			"line": {
+				"label": {
+					"de_DE": "Leiste mit Linie",
+					"en_US": "Bar with a rule"
+				}
+			}
+		},
+		"header-nav": {
+			"fade": {
+				"label": {
+					"de_DE": "Abblenden",
+					"en_US": "Fade"
+				}
+			},
+			"pill": {
+				"label": {
+					"de_DE": "Pille",
+					"en_US": "Pill"
+				}
+			}
+		},
+		"header-actions": {
+			"strip": {
+				"label": {
+					"de_DE": "Kontaktzeile",
+					"en_US": "Contact strip"
+				}
+			}
+		}
+	}
+}

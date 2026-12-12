@@ -1,0 +1,10 @@
+/*	Contact strip: from 768 px the group with the phone and the mail is a narrow strip over the whole width above the bar, in the ink of the ground with the ground as its writing, so that it is legible on every ground. Below 768 px the actions are hidden, as in the standard part, and a group with nothing in it takes no room. Floating: the first line inside the rounded bar, quiet, with a rule under it. Menu over the page: in the open menu, under the button, in the middle. Side rail: at the foot of the rail from 1024 px, the phone over the mail, under the button	*/
+.header-actions--look-strip { order: -1; flex: 1 0 100%; justify-content: flex-end; gap: var(--page-space-1) var(--page-space-4); margin-top: calc( -1 * var(--header-wrap-space) ); padding-block: var(--page-space-2); font-size: var(--page-text-1); color: var(--brand-ground); background-color: var(--brand-ink); box-shadow: 0 0 0 100vmax var(--brand-ink); clip-path: inset( 0 -100vmax ); }
+.header-actions--look-strip:not( :has( > * ) ) { display: none; }
+.header-wrap--look-floating .header-actions--look-strip { margin-top: 0; padding-block: 0 var(--page-space-2); color: var(--brand-ink-quiet); background-color: transparent; border-bottom: var(--header-wrap-line) solid var(--brand-line); box-shadow: none; clip-path: none; }
+.header-wrap--look-overlay .header-actions--look-strip { order: 1; flex-wrap: wrap; justify-content: center; margin-top: 0; padding-block: 0; color: inherit; background-color: transparent; box-shadow: none; clip-path: none; }
+.header-wrap--look-overlay:has( .header-nav-details[open] ) .header-wrap-inner .header-actions--look-strip:not( :has( > * ) ) { display: none; }
+@media (min-width: 1024px) {
+	.header-wrap--look-side-rail .header-wrap-inner .header-actions--look-strip { order: 1; flex: 0 0 auto; flex-direction: column; align-items: flex-start; gap: var(--page-space-1); margin: 0; padding: 0; color: var(--brand-ink-quiet); background-color: transparent; box-shadow: none; clip-path: none; }
+	.header-wrap--look-side-rail .header-wrap-inner .header-actions--look-strip:not( :has( > * ) ) { display: none; }
+}

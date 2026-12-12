@@ -1,0 +1,25 @@
+{
+	"name": {
+		"de_DE": "Seitenleiste",
+		"en_US": "Side rail"
+	},
+	"description": {
+		"de_DE": "Ab 1024 px eine Leiste am linken Fensterrand: Logo, Links untereinander, am Fuß Button und Kontaktzeile. Schmaler als 1024 px eine gewöhnliche Leiste. Lite nur Logo und Menü.",
+		"en_US": "From 1024 px a rail down the left edge: the logo, the links one below the other, the button and the contact strip at the foot. Narrower than 1024 px a plain bar. Lite has only the logo and the menu."
+	},
+	"category": "header",
+	"rank": 45,
+	"images": {},
+	"label": {
+		"de_DE": "Mit Kontaktzeile und Button",
+		"en_US": "With contact strip and button"
+	},
+	"variants": {
+		"lite": {
+			"label": {
+				"de_DE": "Lite",
+				"en_US": "Lite"
+			}
+		}
+	}
+}
