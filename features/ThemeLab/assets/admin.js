@@ -761,7 +761,7 @@
 
 	// What the screen holds of the tokens: the groups of the answer (the page first), the values each part has in the draft - the tokens of its part.json, by the
 	// key the file names them with -, the rows that are drawn, to repaint where the draft changes under them and to measure where the frame has loaded, and the search and the switch of each group that is drawn
-	const T = { groups : [], values : Object.create( null ), working : Object.create( null ), rows : [], filters : Object.create( null ), lab : null, invalid : Object.create( null ) };
+	const T = { groups : [], values : Object.create( null ), working : Object.create( null ), rows : [], filters : Object.create( null ), open : Object.create( null ), lab : null, invalid : Object.create( null ) };
 
 	// The text of a part as the working theme has it, read as a map; one that is no map is no part to write over
 	const partOf = function( text ) {
@@ -1358,6 +1358,7 @@
 		T.rows = [];
 		T.invalid = Object.create( null );
 		T.filters = Object.create( null );
+		T.open = Object.create( null );
 		T.lab = lab;
 
 		T.groups.forEach( function( entry ) {
@@ -1446,13 +1447,15 @@
 
 	// --- the fields of the tokens: the page and a component ---------------------------------------------------------------
 
-	// The headings of the tokens of the page and which keys stand under each; what no heading knows is "other", and a heading with no token is left out
-	const PAGE_SECTIONS = [
-		{ key : 'size', keys : /^(?:size|width|gutter)$/ },
-		{ key : 'space', keys : /^(?:space-1|space-spread|scroll-pad)$/ },
-		{ key : 'text', keys : /^(?:text-\d+|leading|weight-[a-z]+)$/ },
-		{ key : 'shape', keys : /^(?:radius|line|motion)$/ },
-		{ key : 'other', keys : null },
+	// The headings of the tokens - of the page and of a component - and what stands under each. A token of the page goes by its key. A token of a component goes by its kind where that is a text (a size of type,
+	// a font, a colour) or a time, else by the word of its key (what follows the dot: "radius" of "button.radius"), and a space the word leaves open by its kind: the size of a text is no measure, the height of
+	// an image, a space by its kind, is one. What no heading knows is "other", and a heading with no token is left out
+	const SECTIONS = [
+		{ key : 'size', kinds : [], keys : /^(?:size(?:-[a-z]+)?|height(?:-[a-z]+)?|width|gutter|narrow|wide|toggle|measure)$/, rest : [] },
+		{ key : 'space', kinds : [], keys : /^(?:space(?:-[a-z0-9]+)?|gap|pad|scroll-pad)$/, rest : [ 'space' ] },
+		{ key : 'text', kinds : [ 'text', 'font', 'colour' ], keys : /^(?:text-\d+|leading|weight(?:-[a-z]+)?|tracking|transform)$/, rest : [] },
+		{ key : 'shape', kinds : [ 'time' ], keys : /^(?:radius|line|rule|stroke|motion)$/, rest : [] },
+		{ key : 'other', kinds : [], keys : null, rest : [] },
 	];
 
 	// How many tokens of a group the draft has a value for
@@ -1476,7 +1479,11 @@
 	/**
 	 *	Narrow the fields of a group to what the search finds and, where the switch is on, to the tokens that are set. It is called where the search or the switch changes and after a save or
 	 *	a discard - and never from a field: a field that is typed in has a value that is set or not set from one key to the next, and a field that went out of view while the hand is in it would
-	 *	take what is typed with it
+	 *	take what is typed with it.
+	 *
+	 *	The headings with no field left go out of view. Where the headings are an accordion, a search - and the switch - opens the headings that have a field left and closes the others; the sections
+	 *	the hand had open (T.open, which a press on a head writes) come back when neither narrows, and what the hand opened and closed is not touched by a save or a discard: the sections are set
+	 *	only where the headings that are in view are not the ones they were last set for
 	 *
 	 *	@param		{string}		stem						The stem of the ids of the fields: the owner's prefix
 	 *
@@ -1502,8 +1509,27 @@
 		} );
 
 		filter.boxes.forEach( function( box ) {
-			box.el.hidden = box.entries.every( function( entry ) { return entry.holder.hidden } );
+
+			box.shown = box.entries.some( function( entry ) { return entry.holder.hidden === false } );
+
+			// The heading of a section of an accordion is the element that holds its head's button
+			if( filter.accordion === null )
+				box.el.hidden = box.shown === false;
+			else
+				filter.accordion.head( box.section ).parentNode.hidden = box.shown === false;
 		} );
+
+		if( filter.accordion !== null ) {
+
+			const hits = filter.boxes.filter( function( box ) { return box.shown } ).map( function( box ) { return box.section } );
+			const narrowed = query !== '' || filter.only === true;
+			const mark = ( narrowed ? 'hits' : 'open' )+ ':'+ hits.join();
+
+			if( mark !== filter.mark ) {
+				filter.mark = mark;
+				filter.accordion.set( narrowed ? hits : ( T.open[filter.owner.prefix] ?? [] ).filter( function( key ) { return hits.indexOf( key ) !== -1 } ) );
+			}
+		}
 
 		filter.none.hidden = shown > 0;
 	};
@@ -1514,19 +1540,20 @@
 
 	/**
 	 *	The fields of the tokens of an owner: over them the search and the switch "Only set", the line that says nothing fits, and a box for each part of it - the headings of the page, a component - with the fields
-	 *	of its tokens
+	 *	of its tokens. Where there are several boxes they are the sections of an accordion, any number of them open, the first at the start; a single box stands as it is, with its fields and no head
 	 *
 	 *	@param		{string|Object}	group				A group, or the owner of the values (baseOwner(), lookOwner())
-	 *	@param		{Array}			boxes						[ { title, section, component, specs } ] - title the heading of the box, section its mark for the page, component the component its tokens are of, specs the tokens
-	 *	@param		{Object}		ids							{ search, only } - the ids of the field of the search and of the switch
+	 *	@param		{Array}			boxes						[ { title, section, component, specs } ] - title the heading of the box, section its mark, component the component its tokens are of, specs the tokens
+	 *	@param		{Object}		ids							{ search, only, sections } - the ids of the field of the search, of the switch and of the accordion
 	 *
 	 *	@return		{Object}									{ bar, none, list }
 	 */
 	const tokenArea = function( group, boxes, ids ) {
 
 		const owner = typeof group === 'string' ? baseOwner( group ) : group;
-		const filter = { owner : owner, query : '', only : false, entries : [], boxes : [], none : null, chip : null };
+		const filter = { owner : owner, query : '', only : false, entries : [], boxes : [], none : null, chip : null, accordion : null, mark : '' };
 		const list = el( 'div', 'theme-lab-tokens' );
+		const folded = boxes.length > 1;
 
 		boxes.forEach( function( one ) {
 
@@ -1536,7 +1563,7 @@
 			if( one.section !== undefined )
 				box.dataset.section = one.section;
 
-			if( one.title !== '' )
+			if( one.title !== '' && folded === false )
 				box.appendChild( el( 'h5', 'theme-lab-component-title', one.title ) );
 
 			one.specs.forEach( function( spec ) {
@@ -1549,9 +1576,31 @@
 				filter.entries.push( entry );
 			} );
 
-			filter.boxes.push( { el : box, entries : entries } );
-			list.appendChild( box );
+			filter.boxes.push( { el : box, section : one.section, title : one.title, entries : entries, shown : true } );
+
+			if( folded === false )
+				list.appendChild( box );
 		} );
+
+		if( folded === true ) {
+
+			// What the hand had open stays over a new drawing of the fields: the first section is open until a press says otherwise
+			if( T.open[owner.prefix] === undefined )
+				T.open[owner.prefix] = [ filter.boxes[0].section ];
+
+			filter.accordion = Nino.adminUi.accordion( {
+				id			: ids.sections,
+				level		: 4,
+				multiple	: true,
+				open		: T.open[owner.prefix],
+				sections	: filter.boxes.map( function( box ) { return { key : box.section, label : box.title } } ),
+				onToggle	: function( open ) { T.open[owner.prefix] = open },
+			} );
+
+			// The fields are in the page whether their section is open or not: a section that was never opened has them as well, for the search and for whoever looks for a field by its id
+			filter.boxes.forEach( function( box ) { filter.accordion.body( box.section ).appendChild( box.el ) } );
+			list.appendChild( filter.accordion.el );
+		}
 
 		filter.chip = Nino.adminUi.chip( word( 'tokens/only', owner.count() ), {
 			id				: ids.only,
@@ -1572,20 +1621,35 @@
 		return { bar : bar.el, none : filter.none, list : list };
 	};
 
-	// The tokens of the page by heading, as the boxes of tokenArea() take them: the base style of the page and each style of it have the same fields
+	// The heading a token stands under: a token of the page by its key alone; a token of a component by its kind where that is a text or a time, else by the word of its key, else by its kind
+	const sectionOf = function( spec ) {
+
+		const dot = spec.key.lastIndexOf('.');
+		const name = spec.key.slice( dot + 1 );
+		const named = SECTIONS.find( function( one ) { return one.keys !== null && one.keys.test( name ) } );
+
+		if( dot === -1 )
+			return named ?? SECTIONS[SECTIONS.length - 1];
+
+		return SECTIONS.find( function( one ) { return one.kinds.indexOf( spec.kind ) !== -1 } )
+			?? named
+			?? SECTIONS.find( function( one ) { return one.rest.indexOf( spec.kind ) !== -1 } )
+			?? SECTIONS[SECTIONS.length - 1];
+	};
+
+	// Tokens by heading, as the boxes of tokenArea() take them: the base style of the page, each style of it and each component have the same fields
+	const boxesOf = function( specs, component ) {
+
+		return SECTIONS.map( function( section ) {
+			return { title : word( 'page/section/'+ section.key ), section : section.key, component : component, specs : specs.filter( function( spec ) { return sectionOf( spec ) === section } ) };
+		} ).filter( function( box ) { return box.specs.length > 0 } );
+	};
+
 	const pageBoxes = function() {
 
 		const group = T.groups.find( function( entry ) { return entry.group === 'page' } );
-		const specs = group === undefined ? [] : group.components.reduce( function( all, component ) { return all.concat( component.tokens ) }, [] );
 
-		return PAGE_SECTIONS.map( function( section ) {
-
-			const own = specs.filter( function( spec ) {
-				return section.keys === null ? PAGE_SECTIONS.every( function( one ) { return one.keys === null || one.keys.test( spec.key ) === false } ) : section.keys.test( spec.key );
-			} );
-
-			return { title : word( 'page/section/'+ section.key ), section : section.key, component : '', specs : own };
-		} ).filter( function( box ) { return box.specs.length > 0 } );
+		return boxesOf( group === undefined ? [] : group.components.reduce( function( all, component ) { return all.concat( component.tokens ) }, [] ), '' );
 	};
 
 	/**
@@ -1598,7 +1662,7 @@
 	 */
 	const renderPage = function( body, lab ) {
 
-		const area = tokenArea( 'page', pageBoxes(), { search : 'theme-lab-page-search', only : 'theme-lab-page-only' } );
+		const area = tokenArea( 'page', pageBoxes(), { search : 'theme-lab-page-search', only : 'theme-lab-page-only', sections : 'theme-lab-page-sections' } );
 
 		body.appendChild( area.bar );
 		body.appendChild( area.none );
@@ -2501,22 +2565,23 @@
 			rows.push( { look : one.look, kind : 'missing', text : '', standard : false, custom : false, used : namedBy( one.entry ), names : namesOf( one.entry ) } );
 		} );
 
-		return rows;
+		// The column Slug has the word of the style as its value: a cell with no value is drawn as empty
+		return rows.map( function( row ) { return Object.assign( { slug : row.look }, row ) } );
 	};
 
-	// The cell of the name of a look: what it is called and its word
+	// The cell of the name of a look: what it is called
 	const lookCell = function( value, row ) {
 
 		const cell = el( 'span', 'theme-lab-look-name' );
 
 		cell.appendChild( el( 'strong', 'theme-lab-look-label', row.text !== '' ? row.text : row.look ) );
 
-		if( row.text !== '' && row.text !== row.look ) {
-			cell.appendChild( dc.createTextNode(' ') );
-			cell.appendChild( el( 'code', 'theme-lab-look-word', row.look ) );
-		}
-
 		return cell;
+	};
+
+	// The cell of the slug of a look: its word, the one a template names it by - the base style has its own, regular
+	const slugCell = function( value, row ) {
+		return el( 'code', 'theme-lab-look-word', row.look );
 	};
 
 	// The cell of what is said of a look: the standard look, built in and adjusted, how many templates use an own look, a look the templates use that is none
@@ -2714,6 +2779,7 @@
 			cards			: true,
 			columns		: [
 				{ key : 'look', label : word('looks/col/look'), primary : true, sortable : false, render : lookCell },
+				{ key : 'slug', label : word('looks/col/slug'), sortable : false, render : slugCell },
 				{ key : 'kind', label : word('looks/col/marks'), sortable : false, render : marksCell },
 			],
 			labels		: { search : word('components/search'), empty : word('components/nomatch'), noMatch : word('components/nomatch') },
@@ -3749,24 +3815,6 @@
 		return S.files['parts/'+ group+ '/part.css'] ?? P.working[group] ?? '';
 	};
 
-	// The component words a group has: those of its tokens and those of its looks
-	const componentsOf = function( group ) {
-
-		const found = [];
-		const tokens = T.groups.find( function( one ) { return one.group === group } );
-		const looks = L.groups.find( function( one ) { return one.group === group } );
-
-		[ tokens, looks ].forEach( function( entry ) {
-
-			( entry === undefined ? [] : entry.components ).forEach( function( one ) {
-				if( one.component !== '' && found.indexOf( one.component ) === -1 )
-					found.push( one.component );
-			} );
-		} );
-
-		return found;
-	};
-
 	// The looks a group has in the draft, by component: the built-in look, those of the schema and its own
 	const looksOf = function( group ) {
 
@@ -3780,7 +3828,8 @@
 		} );
 	};
 
-	// The Styles column of a group: how many looks its components have, and the standard look where it is not the built-in one - by its word, with the component's where the group has several
+	// The Styles column of a group: how many looks its components have - with the number of the components first where the group has several, each of them a table in the list of the group -, and the standard look
+	// where it is not the built-in one - by its word, with the component's where the group has several
 	const looksText = function( group ) {
 
 		const held = looksOf( group );
@@ -3788,7 +3837,10 @@
 		if( held.length === 0 )
 			return '';
 
-		const said = [ many( 'components/looks', held.reduce( function( count, one ) { return count + one.count }, 0 ) ) ];
+		const count = held.reduce( function( sum, one ) { return sum + one.count }, 0 );
+
+		// Every component has the base style, so a group of several has more than one style as well: both numbers are plural
+		const said = [ held.length > 1 ? word( 'components/looks/groups', held.length, count ) : many( 'components/looks', count ) ];
 		const standard = held.filter( function( one ) { return one.standard !== 'regular' } ).map( function( one ) { return held.length > 1 ? one.component+ '.'+ one.standard : one.standard } );
 
 		if( standard.length > 0 )
@@ -3828,14 +3880,11 @@
 
 		const css = ( S.files['theme.css'] ?? C.working ?? '' ) !== '';
 
-		return [ { key : 'page', name : word('components/page'), components : '', looks : looksText( 'page' ), tokens : tokensText( 'page', css ), inactive : null } ].concat( componentList().map( function( one ) {
-
-			const count = componentsOf( one.group ).length;
+		return [ { key : 'page', name : word('components/page'), looks : looksText( 'page' ), tokens : tokensText( 'page', css ), inactive : null } ].concat( componentList().map( function( one ) {
 
 			return {
 				key				: one.group,
 				name			: one.name,
-				components	: count > 1 ? word( 'components/count', count ) : '',
 				looks			: looksText( one.group ),
 				tokens		: tokensText( one.group, cssOf( one.group ) !== '' ),
 				inactive	: inactiveOf( one.group ),
@@ -3899,7 +3948,7 @@
 			drawList();
 	};
 
-	// The tab Tokens of the editor of a style: the search and the switch over the one box of the tokens of its component, with the fields of them. The fields of a style read and write the tokens of that style
+	// The tab Tokens of the editor of a style: the search and the switch over the tokens of its component, which stand under heads where they fall under several headings - the page always does - and with no head where they fall under one. The fields of a style read and write the tokens of that style
 	const drawTokens = function( editor ) {
 
 		const pane = editor.panes.tokens;
@@ -3918,7 +3967,13 @@
 		}
 
 		const stem = editor.group+ '-'+ editor.component+ '-'+ editor.look;
-		const area = tokenArea( owner, editor.group === 'page' ? pageBoxes() : [ { title : '', component : editor.component, specs : component.tokens } ], { search : 'theme-lab-tokens-search-'+ stem, only : 'theme-lab-tokens-only-'+ stem } );
+		const boxes = editor.group === 'page' ? pageBoxes() : boxesOf( component.tokens, editor.component );
+
+		// A component whose tokens stand under one heading has nothing to choose between: its fields stand with no head
+		if( editor.group !== 'page' && boxes.length === 1 )
+			boxes[0].title = '';
+
+		const area = tokenArea( owner, boxes, { search : 'theme-lab-tokens-search-'+ stem, only : 'theme-lab-tokens-only-'+ stem, sections : 'theme-lab-tokens-sections-'+ stem } );
 
 		pane.appendChild( area.bar );
 		pane.appendChild( area.none );
@@ -4702,7 +4757,6 @@
 			rowKey	: 'key',
 			columns	: [
 				{ key : 'name', label : word('components/col/name'), primary : true, sortable : false, render : nameCell },
-				{ key : 'components', label : word('components/col/components'), sortable : false },
 				{ key : 'looks', label : word('components/col/looks'), sortable : false },
 				{ key : 'tokens', label : word('components/col/tokens'), sortable : false },
 			],

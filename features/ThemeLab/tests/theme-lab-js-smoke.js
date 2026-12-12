@@ -648,14 +648,20 @@ console.log( 'Theme lab - the frame, the draft and the preview\n' );
 	const byId = function( id ) { return findAll( w.mount, function( n ) { return n.id === id } )[0] };
 	const holders = function() { return findAll( area, function( n ) { return String( n.className ).split(' ').indexOf('theme-lab-token') !== -1 } ) };
 	const visible = function() { return holders().filter( function( n ) { return n.hidden !== true } ).length };
-	const headings = function() { return findAll( area, function( n ) { return String( n.className ).split(' ').indexOf('theme-lab-component-title') !== -1 } ).map( function( n ) { return n.textContent } ).join() };
-	const boxes = function() { return findAll( area, function( n ) { return n.dataset !== undefined && n.dataset.section !== undefined && n.hidden !== true } ).map( function( n ) { return n.dataset.section } ).join() };
+	// The headings of the tokens are the heads of an accordion: the head of a section is the button that controls the body its box stands in
+	const sectionBoxes = function() { return findAll( area, function( n ) { return n.dataset !== undefined && n.dataset.section !== undefined } ) };
+	const headButton = function( key ) { const box = sectionBoxes().find( function( n ) { return n.dataset.section === key } ); return box === undefined ? undefined : findAll( area, function( n ) { return n.tagName === 'BUTTON' && n.getAttribute('aria-controls') === box.parentNode.id } )[0] };
+	const headings = function() { return findAll( area, function( n ) { return String( n.className ).split(' ').indexOf('nino-admin-accordion-label') !== -1 } ).map( function( n ) { return n.textContent } ).join() };
+	const boxes = function() { return sectionBoxes().filter( function( n ) { return headButton( n.dataset.section )?.parentNode.hidden !== true } ).map( function( n ) { return n.dataset.section } ).join() };
+	const opened = function() { return sectionBoxes().filter( function( n ) { return headButton( n.dataset.section )?.getAttribute('aria-expanded') === 'true' } ).map( function( n ) { return n.dataset.section } ).join() };
+	const press = function( key ) { if( headButton( key ) !== undefined ) fire( headButton( key ), 'click' ) };
 	const search = byId('theme-lab-page-search');
 	const only = byId('theme-lab-page-only');
 	const none = findAll( area, function( n ) { return n.textContent === T('tokens/nomatch') } )[0];
 
-	check( 'the page has its tokens in an area of its own, in no accordion, under the headings Sizes, Spacing, Text and Shape and motion; Other stays out where every token has a heading', holders().length === 8 && headings() === [ 'Sizes', 'Spacing', 'Text', 'Shape and motion' ].join() && boxes() === 'size,space,text,shape'
-		&& findAll( area, function( n ) { return String( n.className ).indexOf('nino-admin-accordion') !== -1 } ).length === 0 );
+	check( 'the page has its tokens in an area of its own, under the headings Sizes, Spacing, Text and Shape and motion, which are the heads of one accordion; Other stays out where every token has a heading', holders().length === 8 && headings() === [ 'Sizes', 'Spacing', 'Text', 'Shape and motion' ].join() && boxes() === 'size,space,text,shape'
+		&& findAll( area, function( n ) { return String( n.className ).split(' ').indexOf('nino-admin-accordion') !== -1 } ).length === 1 && findAll( area, function( n ) { return String( n.className ).split(' ').indexOf('theme-lab-component-title') !== -1 } ).length === 0 );
+	check( '...the first section is open at the start and the others are closed, and the fields of a closed section are in the page all the same: the field of a token is found by its id whichever section it is in', opened() === 'size' && headButton('shape')?.getAttribute('aria-expanded') === 'false' && inputOf('page/radius') !== undefined && visible() === 8 );
 	check( '...the tokens of a heading stand under it, in the order of the list: size and gutter; space; text and weight; radius', findAll( area, function( n ) { return n.dataset !== undefined && n.dataset.section !== undefined } ).map( function( box ) { return box.dataset.section+ ':'+ findAll( box, function( n ) { return n.dataset !== undefined && n.dataset.key !== undefined && n.tagName === 'INPUT' } ).map( function( n ) { return n.dataset.key.replace( 'page/', '' ) } ).join('+') } ).join(' ') === 'size:size+gutter space:space-1+space-spread+scroll-pad text:weight-title+text-5 shape:radius' );
 	check( 'a token no heading knows is listed under Other, the last heading', ( function() {
 		const x = ANSWER();
@@ -665,7 +671,11 @@ console.log( 'Theme lab - the frame, the draft and the preview\n' );
 		const o = world();
 
 		o.open( x );
-		return findAll( o.mount, function( n ) { return n.dataset !== undefined && n.dataset.section === 'other' } ).length === 1 && text( findAll( o.mount, function( n ) { return n.dataset !== undefined && n.dataset.section === 'other' } )[0] ).indexOf( 'Other' ) !== -1;
+
+		const others = findAll( o.mount, function( n ) { return n.dataset !== undefined && n.dataset.section === 'other' } );
+		const labels = findAll( o.mount, function( n ) { return String( n.className ).split(' ').indexOf('nino-admin-accordion-label') !== -1 } ).map( function( n ) { return n.textContent } );
+
+		return others.length === 1 && labels[labels.length - 1] === 'Other' && findAll( others[0], function( n ) { return n.dataset !== undefined && n.dataset.key === 'page/odd' } ).length === 1;
 	} )() );
 	check( 'the switch says how many tokens of the page are set: none, and a search over the fields is there', only.textContent === 'Only set (0)' && search !== undefined && only.getAttribute('aria-pressed') === 'false' && visible() === 8 && none.hidden === true );
 
@@ -683,11 +693,32 @@ console.log( 'Theme lab - the frame, the draft and the preview\n' );
 	fire( search, 'input' );
 	check( 'an empty search shows all of them', visible() === 8 && none.hidden === true && boxes() === 'size,space,text,shape' );
 
+	// The sections are the hand's: a search opens those that have a hit and closes the others, and an empty search gives back what the hand had open
+	check( 'a search that found something and was emptied gives back the sections as they were: the first alone is open', opened() === 'size' );
+	press('space');
+	check( 'several sections are open at once: a press on a head opens its section and closes none', opened() === 'size,space' );
+	search.value = 'RADIUS';
+	fire( search, 'input' );
+	check( 'a search opens the section that has a hit, closes the ones that were open and leaves the headings with no hit out', boxes() === 'shape' && opened() === 'shape' && headButton('shape')?.getAttribute('aria-expanded') === 'true' );
+	search.value = 'a';
+	fire( search, 'input' );
+	check( '...and a search with a hit in several sections opens each of them: "a" is in the names of all four sections', boxes() === 'size,space,text,shape' && opened() === 'size,space,text,shape' );
+	search.value = '';
+	fire( search, 'input' );
+	check( 'an empty search gives back the sections the hand had open: size and space', boxes() === 'size,space,text,shape' && opened() === 'size,space' );
+	press('size');
+	press('text');
+	check( 'a press on an open head closes its section: space and text are open', opened() === 'space,text' );
+
 	// "Only set" counts the draft, narrows the fields to the set ones, and is applied where it changes - never while a field is typed in
 	buttonOf( 'More: Corner radius' ).click();
 	check( 'a value in the draft is counted at once, and nothing is narrowed by it', only.textContent === 'Only set (1)' && visible() === 8 );
 	fire( only, 'click' );
 	check( 'the switch narrows the fields to the ones that are set', only.getAttribute('aria-pressed') === 'true' && visible() === 1 && boxes() === 'shape' );
+	check( '...and opens the section that has the field that is left', opened() === 'shape' );
+	fire( only, 'click' );
+	check( 'the switch off gives back the sections the hand had open: space and text', visible() === 8 && boxes() === 'size,space,text,shape' && opened() === 'space,text' );
+	fire( only, 'click' );
 
 	const radius = inputOf('page/radius');
 
@@ -713,6 +744,23 @@ console.log( 'Theme lab - the frame, the draft and the preview\n' );
 	model.state.view.bar.save.click();
 	w.answer( 200, { stamp : 'stamp-2', parts : { page : JSON.stringify( { contract : 'kernel@^2.0', tokens : { 'space-1' : '1rem' } } ) } } );
 	check( 'a save applies the narrowing: the field that is stored is shown, the one that was cleared is not', visible() === 1 && text( holders().filter( function( n ) { return n.hidden !== true } )[0] ).indexOf( 'Space 1' ) !== -1 && only.textContent === 'Only set (1)' );
+
+	// What the hand opened and closed stays where the fields are drawn anew: a value, Default, a discard and a save do not set the sections
+	fire( only, 'click' );
+	check( 'with the switch off after a save the sections are the hand\'s: space and text', opened() === 'space,text' );
+	typeText( inputOf('page/size'), '110%' );
+	check( 'a value typed in a field of a closed section does not open or close a section', opened() === 'space,text' );
+	buttonOf( 'Reset Size of the page to the default' ).click();
+	check( 'Default does not either', inputOf('page/size').value === '' && opened() === 'space,text' );
+	typeText( inputOf('page/size'), '120%' );
+	model.discard();
+	check( 'nor does a discard of the draft', inputOf('page/size').value === '' && opened() === 'space,text' );
+	press('shape');
+	press('space');
+	check( 'a press after all of it is the hand\'s as well: text and shape are open', opened() === 'text,shape' );
+	model.state.view.bar.save.click();
+	w.answer( 200, { stamp : 'stamp-3', parts : { page : JSON.stringify( { contract : 'kernel@^2.0', tokens : { 'space-1' : '1rem' } } ) } } );
+	check( 'and a save does not touch them', opened() === 'text,shape' );
 }
 
 {
@@ -783,6 +831,106 @@ console.log( 'Theme lab - the frame, the draft and the preview\n' );
 	check( '...a press on - goes back by it: 1.2', inputOf('page/space-spread').value === '1.2' );
 }
 
+// --- the headings of the tokens: the page, and a component under the heads of an accordion ------------------------------------------------
+
+{
+	// The tokens of the delivered components with their kinds, as the server answers them, and the heading each stands under: by the word of its key, by its kind where that is a text or a time, a space the word leaves open by its kind
+	const pageSpecs = [ [ 'size', 'length' ], [ 'width', 'length' ], [ 'gutter', 'space' ], [ 'space-1', 'space' ], [ 'space-spread', 'number' ], [ 'text-1', 'text' ], [ 'text-2', 'text' ], [ 'text-3', 'text' ], [ 'text-4', 'text' ], [ 'text-5', 'text' ], [ 'text-6', 'text' ],
+		[ 'leading', 'number' ], [ 'weight-title', 'number' ], [ 'weight-text', 'number' ], [ 'radius', 'length' ], [ 'line', 'length' ], [ 'motion', 'time' ], [ 'scroll-pad', 'space' ] ];
+	const REAL = {
+		'button' : [ [ [ 'space', 'space' ], [ 'radius', 'length' ], [ 'size', 'text' ], [ 'size-s', 'text' ], [ 'size-l', 'text' ], [ 'height', 'length' ], [ 'height-s', 'length' ], [ 'height-l', 'length' ], [ 'space-inline', 'space' ], [ 'line', 'length' ], [ 'weight', 'number' ], [ 'transform', 'choice' ], [ 'tracking', 'length' ] ],
+			'size:height+height-s+height-l space:space+space-inline text:size+size-s+size-l+weight+transform+tracking shape:radius+line' ],
+		'header-nav' : [ [ [ 'gap', 'space' ], [ 'size', 'text' ], [ 'weight', 'number' ], [ 'transform', 'choice' ], [ 'tracking', 'length' ], [ 'align', 'choice' ], [ 'font', 'font' ], [ 'toggle', 'length' ], [ 'radius', 'length' ] ],
+			'size:toggle space:gap text:size+weight+transform+tracking+font shape:radius other:align' ],
+		'icon' : [ [ [ 'size-s', 'length' ], [ 'size', 'length' ], [ 'size-l', 'length' ], [ 'size-xl', 'length' ], [ 'stroke', 'number' ], [ 'colour', 'colour' ] ],
+			'size:size-s+size+size-l+size-xl text:colour shape:stroke' ],
+		'image' : [ [ [ 'radius', 'length' ], [ 'height', 'space' ], [ 'caption-size', 'text' ] ],
+			'size:height text:caption-size shape:radius' ],
+		'accordion-item' : [ [ [ 'pad', 'space' ], [ 'size', 'text' ], [ 'weight', 'number' ], [ 'marker', 'choice' ] ],
+			'space:pad text:size+weight other:marker' ],
+		'section-title' : [ [ [ 'space', 'space' ], [ 'size-s', 'text' ], [ 'size', 'text' ], [ 'size-l', 'text' ], [ 'size-xl', 'text' ], [ 'weight', 'number' ], [ 'leading', 'number' ], [ 'transform', 'choice' ], [ 'tracking', 'length' ], [ 'colour', 'colour' ], [ 'rule', 'length' ] ],
+			'space:space text:size-s+size+size-l+size-xl+weight+leading+transform+tracking+colour shape:rule' ],
+		'text' : [ [ [ 'size', 'text' ], [ 'gap', 'space' ], [ 'size-s', 'text' ], [ 'size-l', 'text' ], [ 'measure', 'length' ] ],
+			'size:measure space:gap text:size+size-s+size-l' ],
+		'section-row' : [ [ [ 'gap', 'space' ], [ 'narrow', 'length' ], [ 'wide', 'length' ] ],
+			'size:narrow+wide space:gap' ],
+	};
+	const spec = function( component, name, kind ) {
+		return Object.assign( { key : component+ '.'+ name, token : '--'+ component+ '-'+ name, label : name, kind : kind, default : kind === 'number' ? '1' : ( kind === 'time' ? '.2s' : '1rem' ) },
+			{ choice : { default : 'a', options : [ [ 'a', 'A' ], [ 'b', 'B' ] ] }, font : { default : 'title', options : [ [ 'title', '' ], [ 'text', '' ] ] }, colour : { default : 'ink', options : [ [ 'ink', '' ], [ 'accent', '' ] ] } }[kind] ?? {} );
+	};
+	const open = function( component, tokens ) {
+
+		const x = ANSWER( { looks : [ { group : 'section', label : 'Section', contract : 'basis@^1.0', part : JSON.stringify( { contract : 'basis@^1.0' } ), components : [
+			{ component : component, label : component, standard : 'regular', grounds : [], schema : [ { look : 'regular', label : '' } ], own : [] } ] } ] } );
+
+		x.tokens[1] = { group : 'section', label : 'Section', contract : 'basis@^1.0', part : JSON.stringify( { contract : 'basis@^1.0' } ), components : [
+			{ component : component, label : component, tokens : tokens.map( function( one ) { return spec( component, one[0], one[1] ) } ) } ] };
+
+		const w = world();
+
+		w.open( x, [ 'looks', 'section', component, 'regular' ] );
+
+		return { w : w, area : findAll( w.mount, function( n ) { return n.dataset !== undefined && n.dataset.component === component && n.dataset.look === 'regular' } )[0] };
+	};
+	const classes = function( n ) { return String( n.className ).split(' ') };
+	const byBox = function( view, component ) {
+		return findAll( view.area, function( n ) { return n.dataset !== undefined && n.dataset.section !== undefined } ).map( function( box ) {
+			return box.dataset.section+ ':'+ findAll( box, function( n ) { return n.dataset !== undefined && n.dataset.key !== undefined && ( n.tagName === 'INPUT' || n.tagName === 'SELECT' ) } ).map( function( n ) { return n.dataset.key.split('/').pop().replace( component+ '.', '' ) } ).join('+');
+		} ).join(' ');
+	};
+	const labels = function( view ) { return findAll( view.area, function( n ) { return classes( n ).indexOf('nino-admin-accordion-label') !== -1 } ).map( function( n ) { return n.textContent } ).join() };
+	const expanded = function( view ) { return findAll( view.area, function( n ) { return n.tagName === 'BUTTON' && n.getAttribute('aria-expanded') !== null } ).map( function( n ) { return n.getAttribute('aria-expanded') } ).join() };
+
+	Object.keys( REAL ).forEach( function( component ) {
+
+		const view = open( component, REAL[component][0] );
+
+		check( 'the tokens of '+ component+ ' stand under the headings its kinds and the words of its keys give: '+ REAL[component][1], byBox( view, component ) === REAL[component][1] );
+	} );
+
+	const title = open( 'section-title', REAL['section-title'][0] );
+	const nav = open( 'header-nav', REAL['header-nav'][0] );
+	const fields = function( view ) { return findAll( view.area, function( n ) { return n.dataset !== undefined && n.dataset.key !== undefined && ( n.tagName === 'INPUT' || n.tagName === 'SELECT' ) } ).length };
+
+	check( 'a component with its tokens under several headings has them as the heads of an accordion, the headings in the order of the page - Sizes, Spacing, Text, Shape and motion, Other - and a heading with no token is left out: Title has no Sizes, Navigation has all five', labels( title ) === 'Spacing,Text,Shape and motion' && labels( nav ) === 'Sizes,Spacing,Text,Shape and motion,Other' );
+	check( '...the first head is open and the others are closed, and every token of the component is a field in the page: none falls out', expanded( title ) === 'true,false,false' && expanded( nav ) === 'true,false,false,false,false' && fields( title ) === REAL['section-title'][0].length && fields( nav ) === REAL['header-nav'][0].length );
+	check( 'the heads of the sections are headings of the fourth level, under the third-level title of the editor: the title of the editor is an h3, the heading of each head an h4 and none is another level', findAll( title.w.mount, function( n ) { return n.tagName === 'H3' } ).length === 1 && findAll( title.area, function( n ) { return /^H[1-6]$/.test( n.tagName ) && classes( n ).indexOf('nino-admin-accordion-head') !== -1 } ).map( function( n ) { return n.tagName } ).join() === 'H4,H4,H4' && findAll( title.area, function( n ) { return /^H[1-6]$/.test( n.tagName ) && classes( n ).indexOf('nino-admin-accordion-head') === -1 } ).length === 0 );
+	check( '...the boxes of the sections have no heading of their own: the head says it', findAll( title.area, function( n ) { return classes( n ).indexOf('theme-lab-component-title') !== -1 } ).length === 0 );
+
+	const one = open( 'footer-logo', [ [ 'height', 'length' ] ] );
+	const flat = open( 'button-group', [ [ 'gap', 'space' ] ] );
+
+	check( 'a component whose tokens all stand under one heading has nothing to choose between: its fields stand with no head and no accordion, and the box has no heading', labels( one ) === '' && findAll( one.area, function( n ) { return classes( n ).indexOf('nino-admin-accordion') !== -1 } ).length === 0
+		&& fields( one ) === 1 && byBox( one, 'footer-logo' ) === 'size:height' && byBox( flat, 'button-group' ) === 'space:gap' && findAll( flat.area, function( n ) { return classes( n ).indexOf('theme-lab-component-title') !== -1 } ).length === 0 );
+
+	// The search of a component opens the heads that have a hit and leaves out the others
+	const search = findAll( nav.area, function( n ) { return n.tagName === 'INPUT' && n.type === 'search' } )[0];
+
+	search.value = 'tracking';
+	fire( search, 'input' );
+	check( 'the search of a component opens the section that has a hit and closes the one that was open: tracking is in Text', findAll( nav.area, function( n ) { return classes( n ).indexOf('nino-admin-accordion-head') !== -1 && n.hidden !== true } ).length === 1 && expanded( nav ).split(',').filter( function( on ) { return on === 'true' } ).length === 1
+		&& findAll( nav.area, function( n ) { return n.tagName === 'BUTTON' && n.getAttribute('aria-expanded') === 'true' } ).map( text ).join().indexOf( 'Text' ) !== -1 );
+	search.value = '';
+	fire( search, 'input' );
+	check( '...and with the search empty the first head is the one that is open, as it was at the start', expanded( nav ) === 'true,false,false,false,false' && findAll( nav.area, function( n ) { return classes( n ).indexOf('nino-admin-accordion-head') !== -1 && n.hidden !== true } ).length === 5 );
+
+	// The page, as the server answers it: the same headings as before
+	const real = ANSWER();
+
+	real.tokens[0].components[0].tokens = pageSpecs.map( function( one ) { return Object.assign( spec( 'page', one[0], one[1] ), { key : one[0], token : '--page-'+ one[0] } ) } );
+
+	const page = world();
+
+	page.open( real );
+
+	const pageArea = findAll( page.mount, function( n ) { return n.dataset !== undefined && n.dataset.group === 'page' } )[0];
+
+	check( 'the page has its tokens under the headings by their keys alone, as the server lists them: size, width, gutter; space-1, space-spread, scroll-pad; text-1 to 6, leading, weights; radius, line, motion - and none under Other', findAll( pageArea, function( n ) { return n.dataset !== undefined && n.dataset.section !== undefined } ).map( function( box ) {
+		return box.dataset.section+ ':'+ findAll( box, function( n ) { return n.dataset !== undefined && n.dataset.key !== undefined && n.tagName === 'INPUT' } ).map( function( n ) { return n.dataset.key.replace( 'page/', '' ) } ).join('+');
+	} ).join(' ') === 'size:size+width+gutter space:space-1+space-spread+scroll-pad text:text-1+text-2+text-3+text-4+text-5+text-6+leading+weight-title+weight-text shape:radius+line+motion' );
+}
+
 // --- H. the area Tokens ----------------------------------------------------------------------------------------------------------
 
 {
@@ -808,7 +956,9 @@ console.log( 'Theme lab - the frame, the draft and the preview\n' );
 			answered();
 	};
 
-	check( 'the row Page has a field for each token of the page; the tab Tokens of the base style of a component has the fields of that component, with no accordion', heads().length === 0 && text( w.mount ).indexOf( 'Section' ) !== -1 && inputOf('page/radius') !== undefined && inputOf('section/section-title.regular/section-title.size') !== undefined && w.h.router.current().parts.join() === 'looks,section,section-title,regular' );
+	check( 'the row Page has a field for each token of the page, under the three heads of its accordion; the tab Tokens of the base style of a component has the fields of that component, which stand under one heading and so have no head', heads().length === 3 && heads().every( function( n ) { return findAll( findAll( w.mount, function( one ) { return one.dataset !== undefined && one.dataset.group === 'page' } )[0], function( one ) { return one === n } ).length === 1 } )
+		&& text( w.mount ).indexOf( 'Section' ) !== -1 && inputOf('page/radius') !== undefined && inputOf('section/section-title.regular/section-title.size') !== undefined && findAll( findAll( w.mount, function( n ) { return n.dataset !== undefined && n.dataset.component === 'section-title' && n.dataset.look === 'regular' } )[0], function( n ) { return String( n.className ).indexOf('nino-admin-accordion') !== -1 } ).length === 0
+		&& w.h.router.current().parts.join() === 'looks,section,section-title,regular' );
 
 	check( 'the tab has a field for each token: the value of the working theme stands in it, a token with none is empty with its default as the hint', inputOf('section/section-title.regular/section-title.size') !== undefined && inputOf('section/section-title.regular/section-title.size').value === '120%' && inputOf('section/section-title.regular/section-title.tracking').value === ''
 		&& inputOf('section/section-title.regular/section-title.tracking').placeholder === '0em' && inputOf('page/radius').value === '' && inputOf('page/radius').placeholder === '.375rem' );
@@ -846,6 +996,12 @@ console.log( 'Theme lab - the frame, the draft and the preview\n' );
 			check( '...from the width of the settings column at which the workbench puts the name at the left, the line of the name is a grid of the name and the reset button with the measured value under them, and the spacing of the box is the grid\'s own',
 				wide !== null && /\.theme-lab-token-name\s*\{[^}]*display:\s*grid/.test( wide[1] ) && /\.theme-lab-token-name > \.nino-admin-reset\s*\{[^}]*grid-column:\s*2/.test( wide[1] ) && /\.theme-lab-token-name > \.theme-lab-measure\s*\{[^}]*grid-row:\s*2/.test( wide[1] )
 				&& /\.theme-lab-component\.nino-admin-fieldgrid\s*\{\s*gap:\s*0/.test( wide[1] ) );
+			// The rule of the line of the name: no gap between the name, the measured value and the reset button - flex - and no gap between the columns of the grid it is from that width on
+			const line = new RegExp( '(?:^|\\})\\s*#theme-lab-list \\.theme-lab-token-name\\s*\\{([^}]*)\\}' ).exec( sheet );
+			const lineWide = wide === null ? null : /\.theme-lab-token-name\s*\{([^}]*)\}/.exec( wide[1] );
+
+			check( '...the line of the name has no gap of its own, as a flex line and as a grid: its rule says neither gap nor column-gap',
+				line !== null && lineWide !== null && /display:\s*flex/.test( line[1] ) && /display:\s*grid/.test( lineWide[1] ) && /gap/.test( line[1] ) === false && /gap/.test( lineWide[1] ) === false );
 			check( '...and only the box of the tokens is touched: every rule of it names the fieldgrid, so the boxes of the looks and of the details keep their spacing; the line between tokens is drawn from the second visible token on',
 				wide !== null && wide[1].split('{').map( function( part ) { return part.split('}').pop().trim() } ).filter( function( selector ) { return selector.indexOf('theme-lab-component') !== -1 } ).every( function( selector ) { return /theme-lab-component\.nino-admin-fieldgrid/.test( selector ) } )
 				&& /\.theme-lab-token:not\(\[hidden\]\) ~ \.theme-lab-token:not\(\[hidden\]\)\s*\{[^}]*border-top:\s*1px solid/.test( wide[1] ) );
@@ -1687,6 +1843,10 @@ const styleRow = function( w, component, look ) {
 const styleCells = function( row ) {
 	return findAll( row, function( n ) { return n.tagName === 'TD' } ).map( function( cell ) { return [ cell ].concat( findAll( cell, function() { return true } ) ).map( function( n ) { return n.textContent } ).join('').trim() } );
 };
+// The name of a style in the first column: the label alone, which is its word where the style has no name
+const labelOf = function( row ) {
+	return findAll( row, function( n ) { return String( n.className ).split(' ').indexOf('theme-lab-look-label') !== -1 } )[0].textContent;
+};
 const styleMarks = function( row ) {
 	return findAll( row, function( n ) { return String( n.className ).indexOf('nino-admin-badge') !== -1 } ).map( function( n ) { return n.textContent } );
 };
@@ -1728,11 +1888,19 @@ const detailsOf = function( w ) {
 
 	check( 'the list of a group has a table for each component, with the name of the component over it', boxOf( w, 'section-wrap' ) !== undefined && boxOf( w, 'section-col' ) !== undefined && text( boxOf( w, 'section-wrap' ) ).indexOf( 'Wrap' ) !== -1 && text( boxOf( w, 'section-col' ) ).indexOf( 'Column' ) !== -1 && text( w.mount ).indexOf( T('looks/intro') ) !== -1 );
 	check( 'the rows are the base style first, then the built-in styles of the schema, then the theme\'s own: Grundstil, band for the wrap; the base style and the card for the column', styleRows( w, 'section-wrap' ).map( function( row ) { return row.dataset.row } ).join() === 'regular,band' && styleRows( w, 'section-col' ).map( function( row ) { return row.dataset.row } ).join() === 'regular,card' );
-	check( 'the base style is called the base style, with its word, and is the standard where no other style is', styleCells( styleRow( w, 'section-wrap', 'regular' ) )[0].indexOf( T('looks/base') ) === 0 && styleMarks( styleRow( w, 'section-wrap', 'regular' ) ).join() === T('looks/mark/standard') );
-	check( 'a built-in style is marked Built in; an own style of the theme says how many templates use it', styleMarks( styleRow( w, 'section-col', 'card' ) ).join() === T('looks/mark/builtin') && styleCells( styleRow( w, 'section-wrap', 'band' ) )[1] === w.h.ui.format( T('looks/used/one'), 1 ) && styleMarks( styleRow( w, 'section-wrap', 'band' ) ).length === 0 );
-	check( 'the heads of the columns are the style and its marks, and none of them sorts', ( function() {
+	check( 'the base style is called the base style and is the standard where no other style is', labelOf( styleRow( w, 'section-wrap', 'regular' ) ) === T('looks/base') && styleMarks( styleRow( w, 'section-wrap', 'regular' ) ).join() === T('looks/mark/standard') );
+	check( 'a built-in style is marked Built in; an own style of the theme says how many templates use it', styleMarks( styleRow( w, 'section-col', 'card' ) ).join() === T('looks/mark/builtin') && styleCells( styleRow( w, 'section-wrap', 'band' ) )[2] === w.h.ui.format( T('looks/used/one'), 1 ) && styleMarks( styleRow( w, 'section-wrap', 'band' ) ).length === 0 );
+	check( 'the second column is the slug: the word of the style, in a code element - regular for the base style, card for a built-in one, band for the own style that is called Band - and the first column has the name alone, with no word in it',
+		[ [ 'section-wrap', 'regular', T('looks/base') ], [ 'section-col', 'card', 'Card' ], [ 'section-wrap', 'band', 'Band' ] ].every( function( one ) {
+
+			const cells = findAll( styleRow( w, one[0], one[1] ), function( n ) { return n.tagName === 'TD' } );
+			const codes = function( cell ) { return findAll( cell, function( n ) { return n.tagName === 'CODE' } ) };
+
+			return labelOf( styleRow( w, one[0], one[1] ) ) === one[2] && codes( cells[0] ).length === 0 && text( cells[0] ).indexOf( one[1] ) === ( one[1] === one[2] ? 0 : -1 ) && codes( cells[1] ).length === 1 && codes( cells[1] )[0].textContent === one[1];
+		} ) );
+	check( 'the heads of the columns are the style, its slug and its marks, and none of them sorts', ( function() {
 		const heads = findAll( boxOf( w, 'section-wrap' ), function( n ) { return n.tagName === 'TH' && n.textContent.trim() !== '' } );
-		return heads.map( function( n ) { return n.textContent.trim() } ).join() === T('looks/col/look')+ ','+ T('looks/col/marks') && heads.every( function( n ) { return findAll( n, function( one ) { return one.tagName === 'BUTTON' } ).length === 0 } );
+		return heads.map( function( n ) { return n.textContent.trim() } ).join() === T('looks/col/look')+ ','+ T('looks/col/slug')+ ','+ T('looks/col/marks') && heads.every( function( n ) { return findAll( n, function( one ) { return one.tagName === 'BUTTON' } ).length === 0 } );
 	} )() );
 
 	// The buttons of a row, by the kind of style
@@ -2000,6 +2168,7 @@ const detailsOf = function( w ) {
 		said.indexOf( w.h.ui.format( T('looks/hits'), w.h.ui.format( T('looks/calls/one'), 1 ), w.h.ui.format( T('looks/places/one'), 1 ) ) ) !== -1 && said.indexOf( w.h.ui.format( T('looks/hits/missing'), 2 ) ) !== -1 && said.indexOf( w.h.ui.format( T('looks/hits/missing/one'), 1 ) ) !== -1 );
 	check( 'the missing styles are rows after the others: ghost for the wrap, solo for the column - and regular is no such style, band is the theme\'s', styleRows( w, 'section-wrap' ).map( function( row ) { return row.dataset.row } ).join() === 'regular,band,ghost' && styleRows( w, 'section-col' ).map( function( row ) { return row.dataset.row } ).join() === 'regular,card,solo' );
 	check( '...a missing style is marked missing with how many templates use it, and says which', styleMarks( styleRow( w, 'section-wrap', 'ghost' ) ).join() === w.h.ui.format( T('looks/mark/missing'), 2 ) && text( styleRow( w, 'section-wrap', 'ghost' ) ).indexOf( 'page-a, page-b' ) !== -1 && styleMarks( styleRow( w, 'section-col', 'solo' ) ).join() === w.h.ui.format( T('looks/mark/missing/one'), 1 ) );
+	check( '...its slug is its word, as it is its name where it has none: ghost in both columns', labelOf( styleRow( w, 'section-wrap', 'ghost' ) ) === 'ghost' && findAll( styleRow( w, 'section-wrap', 'ghost' ), function( n ) { return n.tagName === 'CODE' } ).map( function( n ) { return n.textContent } ).join() === 'ghost' );
 	check( '...and has one button, Create, and no edit', styleActions( styleRow( w, 'section-wrap', 'ghost' ) ).join() === 'make' && styleButton( w, 'edit', 'section-wrap', 'ghost' ) === undefined );
 	check( '...which is the plus icon button with the name Create look ghost, as Add is in a row', String( styleButton( w, 'make', 'section-wrap', 'ghost' ).className ).indexOf('nino-admin-btn-icon') !== -1 && styleButton( w, 'make', 'section-wrap', 'ghost' ).getAttribute('aria-label') === w.h.ui.format( T('looks/make/of'), 'ghost' ) );
 	fire( styleButton( w, 'make', 'section-wrap', 'ghost' ), 'click' );
@@ -2989,16 +3158,16 @@ const tabsOf = function( w, group ) {
 	check( 'the table has the whole width: the level is marked, and no strip of a component and no view of a group is shown', view.level.dataset.whole === 'true' && tabsOf( w, 'section' ).length === 0 );
 	check( 'the row Page is the first row, then a row for each group of the answer: the groups of the tokens, then those that only the looks or the parts have', rowsOf( w ).map( function( row ) { return row.dataset.row } ).join() === 'page,section,button,countdown,footer,header' );
 	check( 'a row has the name of the group - its label, else its key - and the row Page is called Page', rowsOf( w ).map( function( row ) { return findAll( row, function( n ) { return n.tagName === 'STRONG' } )[0].textContent } ).join() === 'Page,Section,Buttons,countdown,Footer,Header' );
-	check( 'the heads of the columns are Name, Components, Styles and Tokens, and no head is a button: no column sorts', ( function() {
+	check( 'the heads of the columns are Name, Styles and Tokens, and no head is a button: no column sorts', ( function() {
 		const heads = findAll( rowsOf( w )[0].parentNode.parentNode, function( n ) { return n.tagName === 'TH' && n.textContent.trim() !== '' } );
-		return heads.map( function( n ) { return n.textContent.trim() } ).join() === 'Name,Components,Looks,Tokens' && heads.every( function( n ) { return findAll( n, function( one ) { return one.tagName === 'BUTTON' } ).length === 0 } );
+		return heads.map( function( n ) { return n.textContent.trim() } ).join() === 'Name,Looks,Tokens' && heads.every( function( n ) { return findAll( n, function( one ) { return one.tagName === 'BUTTON' } ).length === 0 } );
 	} )() );
 	check( 'the only mark a row has is Inactive, where its part does not apply, with the reason beside it - no Customised and no Standard', rowsOf( w ).map( function( row ) { return rowText( row, 'badge' ) } ).join() === [ null, T('components/state/inactive'), null, T('components/state/inactive'), null, T('components/state/inactive') ].join()
 		&& text( rowsOf( w )[3] ).indexOf( T('components/why/absent') ) !== -1 && text( rowsOf( w )[5] ).indexOf( w.h.ui.format( T('components/why/version'), 'basis@^9.0' ) ) !== -1 && text( rowsOf( w )[1] ).indexOf( w.h.ui.format( T('components/why/feature'), 'nothing@^1.0' ) ) !== -1
 		&& text( w.mount ).indexOf( 'Customised' ) === -1 );
-	check( 'the Components column says how many components a group has where it has several, and none where it has one', tableCells( rowsOf( w )[1] )[1] === '3 components' && tableCells( rowsOf( w )[0] )[1] === '' && tableCells( rowsOf( w )[2] )[1] === '' );
-	check( 'the Styles column says how many styles the components of a group have - the built-in style, those of the schema and the own ones: Section has the built-in style and the card of its columns, the built-in one and the band of its wraps', tableCells( rowsOf( w )[1] )[2] === '4 looks' && tableCells( rowsOf( w )[0] )[2] === '1 look' && tableCells( rowsOf( w )[2] )[2] === '' );
-	check( 'the Tokens column says how many tokens are set, and that the part has css of its own', tableCells( rowsOf( w )[1] )[3] === w.h.ui.format( T('token/summary'), 1 ) && tableCells( rowsOf( w )[5] )[3] === T('components/summary/css') && tableCells( rowsOf( w )[0] )[3] === '' && tableCells( rowsOf( w )[4] )[3] === '' );
+	check( 'the table has no column of the number of components: the groups of a row say it in the Styles column, and the key of the column is no text of the lab', tableCells( rowsOf( w )[1] ).length === 3 && tableCells( rowsOf( w )[1] )[1] === '2 groups, 4 looks' && own.en['/_admin/theme-lab/components/col/components'] === undefined && own.en['/_admin/theme-lab/components/count'] === undefined && own.de['/_admin/theme-lab/components/col/components'] === undefined );
+	check( 'the Styles column says how many groups - the components, each a table in the list of the group - and how many styles a group of several components has, the built-in style, those of the schema and the own ones: Section has two components, the built-in style and the card of its columns, the built-in one and the band of its wraps', tableCells( rowsOf( w )[1] )[1] === w.h.ui.format( T('components/looks/groups'), 2, 4 ) && tableCells( rowsOf( w )[1] )[1] === '2 groups, 4 looks' && tableCells( rowsOf( w )[0] )[1] === '1 look' && tableCells( rowsOf( w )[2] )[1] === '' );
+	check( 'the Tokens column says how many tokens are set, and that the part has css of its own', tableCells( rowsOf( w )[1] )[2] === w.h.ui.format( T('token/summary'), 1 ) && tableCells( rowsOf( w )[5] )[2] === T('components/summary/css') && tableCells( rowsOf( w )[0] )[2] === '' && tableCells( rowsOf( w )[4] )[2] === '' );
 
 	// Every head that could be pressed is pressed: the row Page stays first
 	findAll( rowsOf( w )[0].parentNode.parentNode, function( n ) { return n.tagName === 'TH' } ).forEach( function( head ) {
@@ -3029,7 +3198,16 @@ const tabsOf = function( w, group ) {
 
 	looked.looks[0].components[0].standard = 'band';
 	other.open( looked, [ 'looks' ] );
-	check( 'the Styles column names the standard style where it is not the built-in one: with its component where the group has several', tableCells( rowsOf( other )[1] )[2] === '4 looks · Default: section-wrap.band' );
+	check( 'the Styles column names the standard style where it is not the built-in one: with its component where the group has several', tableCells( rowsOf( other )[1] )[1] === '2 groups, 4 looks · Default: section-wrap.band' );
+
+	// A group of three components says three groups, whatever the number of its styles, and a group of one says its styles alone
+	const three = world();
+	const triple = LISTED();
+
+	triple.looks[0].components.push( { component : 'section-title', label : 'Title', standard : 'regular', grounds : [], schema : [ { look : 'regular', label : '' } ], own : [] } );
+	three.open( triple, [ 'looks' ] );
+	check( 'the German text of the Styles column of a group of several components is groups and styles: "3 Gruppen, 5 Stile"', w.h.ui.format( own.de['/_admin/theme-lab/components/looks/groups'], 3, 5 ) === '3 Gruppen, 5 Stile' && w.h.ui.format( own.de['/_admin/theme-lab/looks/col/slug'] ) === 'Slug' );
+	check( 'the Styles column of a group of three components says 3 groups with all their styles: the built-in style of each, the card, the band', tableCells( rowsOf( three )[1] )[1] === '3 groups, 5 looks' && tableCells( rowsOf( three )[0] )[1] === '1 look' );
 
 	const single = world();
 	const one = LISTED();
@@ -3038,7 +3216,7 @@ const tabsOf = function( w, group ) {
 	one.looks[0].components[0].standard = 'band';
 	one.tokens.splice( 1, 1 );
 	single.open( one, [ 'looks' ] );
-	check( '...and with the word alone where the group has one component, and no count of components', tableCells( rowsOf( single )[1] )[2] === '2 looks · Default: band' && tableCells( rowsOf( single )[1] )[1] === '' );
+	check( '...and with the word alone where the group has one component, and no count of components', tableCells( rowsOf( single )[1] )[1] === '2 looks · Default: band' );
 
 	// The keyboard opens a row as a press does: a row with no control in it is a stop of the Tab key, and Enter on it opens its group
 	check( 'a row is a stop of the Tab key', rowOpen( w, 'footer' ).tabIndex === 0 );
@@ -3064,7 +3242,7 @@ const tabsOf = function( w, group ) {
 	check( 'the list of the styles of a group has no row of tabs and the menu Part beside its name: the level is the context bar, the surface and the bar of the draft - and the head keeps the three tabs of the areas', tabsOf( w, 'button' ).length === 0 && findAll( w.mount, function( n ) { return n.id === 'theme-lab-part-menu-button' } ).length === 1 && view.row === null
 		&& findAll( w.head, function( n ) { return n.getAttribute && n.getAttribute('role') === 'tab' && String( n.id ).indexOf('theme-lab-areas-') === 0 } ).length === 3 && view.level.children.map( function( child ) { return String( child.className ).split(' ')[0] } ).join() === 'nino-admin-contextbar,nino-admin-split,nino-admin-actionbar' );
 	check( 'in the level the head stays: its title and its strip of the areas are there, and the context bar of the level does not name the panel, which would take the head away (a bar with a panel name hides the head)', bar().dataset.panel === undefined && String( bar().getAttribute('data-panel') ?? '' ) === '' && findAll( w.head, function( n ) { return n.className === 'admin-panel-title' } ).length === 1 && findAll( w.head, function( n ) { return n.getAttribute && n.getAttribute('role') === 'tab' } ).length === 3 );
-	check( 'no inner tabs of the earlier area and no accordion are left in the view', findAll( w.mount, function( n ) { return String( n.id ).indexOf('theme-lab-components-') === 0 && n.getAttribute && n.getAttribute('role') === 'tab' } ).length === 0 && findAll( w.mount, function( n ) { return String( n.className ).indexOf('nino-admin-accordion') !== -1 } ).length === 0 );
+	check( 'no inner tabs of the earlier area and no accordion are left in the list of the styles', findAll( w.mount, function( n ) { return String( n.id ).indexOf('theme-lab-components-') === 0 && n.getAttribute && n.getAttribute('role') === 'tab' } ).length === 0 && findAll( w.mount, function( n ) { return String( n.className ).split(' ').indexOf('theme-lab-looks-view') !== -1 } ).every( function( list ) { return findAll( list, function( n ) { return String( n.className ).indexOf('nino-admin-accordion') !== -1 } ).length === 0 } ) );
 
 
 	// Back to the styles: the table is back with the whole width, the bar and the strip of the areas as they were
@@ -3337,7 +3515,7 @@ const tabsOf = function( w, group ) {
 	model.change( 'parts/button/part.css', '.button { gap: 1rem; }\n' );
 	w.h.router.go( 'theme-lab', [ 'looks' ] );
 	w.h.admin['theme-lab'].showCurrent();
-	check( 'a group whose part has css in the draft says so in the table when the table is drawn anew', tableCells( rowOpen( w, 'button' ) )[3] === T('components/summary/css') );
+	check( 'a group whose part has css in the draft says so in the table when the table is drawn anew', tableCells( rowOpen( w, 'button' ) )[2] === T('components/summary/css') );
 	visit( w, 'footer' );
 	model.state.view.strip.select('css');
 	w.h.router.go( 'theme-lab', [ 'details' ] );
@@ -3875,10 +4053,10 @@ const takeOf = function( w, group ) { return partItem( w, group === 'parts' || g
 	w.reply( 'theme-lab/css', 200, { findings : [] } );
 	w.h.router.go( 'theme-lab', [ 'looks' ] );
 	w.h.admin['theme-lab'].showCurrent();
-	check( 'the row Page says its own css where the css is in the draft', tableCells( rowOpen( w, 'page' ) )[3].indexOf( T('components/summary/css') ) !== -1 );
+	check( 'the row Page says its own css where the css is in the draft', tableCells( rowOpen( w, 'page' ) )[2].indexOf( T('components/summary/css') ) !== -1 );
 	model.save( function() {} );
 	w.reply( 'theme-lab/save', 200, { stamp : 'stamp-2', css : '.b { color: blue }\n', parts : {}, looks : LOOKS(), uses : USES() } );
-	check( '...and right after the save, with the table in view and no reload', model.isDirty() === false && tableCells( rowOpen( w, 'page' ) )[3].indexOf( T('components/summary/css') ) !== -1 );
+	check( '...and right after the save, with the table in view and no reload', model.isDirty() === false && tableCells( rowOpen( w, 'page' ) )[2].indexOf( T('components/summary/css') ) !== -1 );
 }
 
 {
