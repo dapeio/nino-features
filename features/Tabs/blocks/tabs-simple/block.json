@@ -1,0 +1,7 @@
+{
+	"name": { "de_DE": "Reiter", "en_US": "Tabs" },
+	"description": { "de_DE": "Zwei Reiter, in denen je ein Text steht. Die Titel stehen in der Leiste.", "en_US": "Two tabs with a text each. The titles stand in the bar." },
+	"category": "content",
+	"rank": 63,
+	"images": {}
+}

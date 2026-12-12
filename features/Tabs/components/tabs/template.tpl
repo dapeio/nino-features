@@ -1,0 +1,1 @@
+<div[[id]] class="[[class]]"><div class="tabs-bar">[[bar]]</div><div class="tabs-panels">[[content]]</div></div>

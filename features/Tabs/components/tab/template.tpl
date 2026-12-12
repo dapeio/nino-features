@@ -1,0 +1,1 @@
+<section[[id]] class="[[class]]"[[labelled]]><h3 class="tab-title">[[title]]</h3><div class="tab-body">[[content]]</div></section>

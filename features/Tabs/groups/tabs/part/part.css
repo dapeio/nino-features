@@ -1,0 +1,35 @@
+/*	tabs - the standard part: a bar of labels above fields. Without a script every field stands under its own title and the labels are links to them; with one only the chosen field shows. The rules under (scripting: enabled) hide what the script would hide before it has run, so that the page does not move when it arrives	*/
+:root {
+	--tabs-gap: var(--page-space-3);
+	--tabs-line: 2px;
+	--tab-pad: var(--page-space-2);
+	--tab-size: var(--page-text-2);
+	--tab-weight: 600;
+	--tab-radius: var(--page-radius);
+}
+/*	The set is as wide as its column and never wider: the bar rolls sideways where the labels do not fit, the page does not	*/
+.tabs { display: flex; flex-direction: column; align-self: stretch; gap: var(--tabs-gap); min-width: 0; max-width: 100%; color: var(--brand-ink); }
+/*	The line under the bar is the bar's own inset shadow, which stays put while the labels roll over it, and each label has a line of its own in the same place, transparent until it is the chosen one. Both are made of the ink of the ground, the bar's at a quarter: on the brand ground the line and the accent of the brand are one colour, and the chosen label would not stand out. Measured in Chromium (contrast of the chosen edge against the ground and against the line, ink 3 : 1 or better is the aim) on base, alt, tint, primary and dark: 16.9 and 9.9, 15.2 and 9.0, 14.5 and 8.6, 6.5 and 3.8, 15.4 and 7.3	*/
+.tabs-bar { display: flex; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; box-shadow: inset 0 calc( var(--tabs-line) * -1 ) 0 color-mix( in srgb, var(--brand-ink) 25%, transparent ); }
+.tabs-tab { flex: none; padding: var(--tab-pad); border-bottom: var(--tabs-line) solid transparent; border-radius: var(--tab-radius) var(--tab-radius) 0 0; font-size: var(--tab-size); font-weight: var(--tab-weight); color: inherit; text-decoration: none; white-space: nowrap; }
+.tabs-tab:hover { background: color-mix( in srgb, var(--brand-ink) 8%, transparent ); }
+/*	The ring lies inside the label: the bar rolls sideways and so cuts off anything that reaches out of it	*/
+.tabs-tab:focus-visible { outline: 2px solid var(--brand-ink); outline-offset: -2px; }
+.tabs-tab.tabs-tab-is-selected { border-bottom-color: var(--brand-ink); }
+.tabs-panels { display: flex; flex-direction: column; gap: var(--tabs-gap); min-width: 0; }
+.tab { min-width: 0; scroll-margin-top: var(--page-space-3); }
+.tab[hidden] { display: none; }
+.tab-title { margin: 0 0 var(--page-space-2); font-family: var(--brand-font-title); font-size: var(--page-text-4); font-weight: var(--page-weight-title); overflow-wrap: anywhere; }
+.tab-body { display: flex; flex-direction: column; align-items: flex-start; gap: var(--page-space-2); min-width: 0; }
+.tabs.tabs-is-ready .tab-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/*	A script is going to run: the fields after the first are out of the first frame already, and a link that names one (the address ends in its id) shows that one in the meantime. Once the script has run, the attribute hidden decides	*/
+@media (scripting: enabled) {
+	.tab-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+	.tabs:not(.tabs-is-ready) > .tabs-panels > .tab ~ .tab { display: none; }
+	.tabs:not(.tabs-is-ready) > .tabs-panels:has(> .tab:target) > .tab:not(:target) { display: none; }
+	.tabs:not(.tabs-is-ready) > .tabs-panels > .tab:target { display: block; }
+}
+@media (prefers-reduced-motion: no-preference) {
+	.tabs-bar { scroll-behavior: smooth; }
+	.tabs-tab { transition: background-color var(--page-motion); }
+}
