@@ -1,0 +1,13 @@
+{
+	"name": {
+		"de_DE": "Logo und Menü",
+		"en_US": "Logo and menu"
+	},
+	"description": {
+		"de_DE": "Fußbereich in einer Leiste: Logo links, Menü rechts in einer Zeile, darunter die Rechtstexte. Unter 768 Pixel Breite steht alles untereinander.",
+		"en_US": "Footer as a bar: the logo on the left, the menu on the right in one row and the legal links below. Under 768 pixels wide everything stacks."
+	},
+	"category": "footer",
+	"rank": 47,
+	"images": {}
+}

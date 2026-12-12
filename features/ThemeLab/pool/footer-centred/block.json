@@ -1,0 +1,25 @@
+{
+	"name": {
+		"de_DE": "Mittig gestapelt",
+		"en_US": "Centred stack"
+	},
+	"description": {
+		"de_DE": "Fußbereich, in dem alles mittig steht: Logo, Menü, bei „Mit Kontakt“ Telefon und E-Mail, dann die Rechtstexte. „Lite“ zeigt keine Kontaktdaten.",
+		"en_US": "Footer with everything in the middle: the logo, the menu, with contact the phone and the mail, then the legal links. Lite shows no contact details."
+	},
+	"category": "footer",
+	"rank": 42,
+	"images": {},
+	"label": {
+		"de_DE": "Mit Kontakt",
+		"en_US": "With contact"
+	},
+	"variants": {
+		"lite": {
+			"label": {
+				"de_DE": "Lite",
+				"en_US": "Lite"
+			}
+		}
+	}
+}

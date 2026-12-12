@@ -1,0 +1,25 @@
+{
+	"name": {
+		"de_DE": "Sitemap",
+		"en_US": "Sitemap"
+	},
+	"description": {
+		"de_DE": "Fußbereich für Websites mit vielen Seiten: Logo, Beschreibung und Kontakt links, das ganze Menü in Spalten daneben. „Lite“ zeigt links nur Logo und Beschreibung.",
+		"en_US": "Footer for sites with many pages: the logo, the description and the contact on the left, the whole menu in columns beside them. Lite shows only the logo and the description on the left."
+	},
+	"category": "footer",
+	"rank": 43,
+	"images": {},
+	"label": {
+		"de_DE": "Mit Kontakt",
+		"en_US": "With contact"
+	},
+	"variants": {
+		"lite": {
+			"label": {
+				"de_DE": "Lite",
+				"en_US": "Lite"
+			}
+		}
+	}
+}

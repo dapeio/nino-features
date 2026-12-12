@@ -1,0 +1,25 @@
+{
+	"name": {
+		"de_DE": "Marke mit Beschreibung",
+		"en_US": "Brand with a description"
+	},
+	"description": {
+		"de_DE": "Fußbereich mit Logo, einem Satz zur Firma und dem Menü in einer Reihe, darunter E-Mail und Telefon in einer kleinen Zeile und die Rechtstexte. „Lite“ zeigt keine Kontaktdaten.",
+		"en_US": "Footer with the logo, a sentence about the company and the menu in one row, the mail and the phone in a small line under it and the legal links. Lite shows no contact details."
+	},
+	"category": "footer",
+	"rank": 41,
+	"images": {},
+	"label": {
+		"de_DE": "Mit Kontakt",
+		"en_US": "With contact"
+	},
+	"variants": {
+		"lite": {
+			"label": {
+				"de_DE": "Lite",
+				"en_US": "Lite"
+			}
+		}
+	}
+}

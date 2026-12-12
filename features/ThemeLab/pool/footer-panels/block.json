@@ -1,0 +1,25 @@
+{
+	"name": {
+		"de_DE": "Zwei Felder",
+		"en_US": "Two panels"
+	},
+	"description": {
+		"de_DE": "Fußbereich auf dunklem Grund in zwei Feldern: links Logo und ein Satz zur Firma, rechts auf hellerem Feld Kontakt und Menü. „Lite“ zeigt im zweiten Feld nur das Menü.",
+		"en_US": "Footer on a dark ground in two panels: the logo and a sentence about the company on the left, contact and menu on a lighter panel on the right. Lite shows only the menu in the second panel."
+	},
+	"category": "footer",
+	"rank": 45,
+	"images": {},
+	"label": {
+		"de_DE": "Mit Kontakt",
+		"en_US": "With contact"
+	},
+	"variants": {
+		"lite": {
+			"label": {
+				"de_DE": "Lite",
+				"en_US": "Lite"
+			}
+		}
+	}
+}

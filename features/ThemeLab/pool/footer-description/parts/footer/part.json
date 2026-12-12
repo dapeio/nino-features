@@ -1,0 +1,13 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"footer-wrap": {
+			"description": {
+				"label": {
+					"de_DE": "Marke mit Beschreibung",
+					"en_US": "Brand with a description"
+				}
+			}
+		}
+	}
+}

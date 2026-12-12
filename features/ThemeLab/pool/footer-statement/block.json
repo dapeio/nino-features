@@ -1,0 +1,25 @@
+{
+	"name": {
+		"de_DE": "Aussage",
+		"en_US": "Statement"
+	},
+	"description": {
+		"de_DE": "Fußbereich auf dunklem Grund: Firmenname als Kicker, die Beschreibung als große Aussage, daneben die Kontaktdaten, das Menü über die ganze Breite. „Lite“ lässt die Kontaktspalte weg.",
+		"en_US": "Footer on a dark ground: the company name as a kicker, the description as a large statement, the contact details beside it and the menu over the whole width. Lite leaves out the contact column."
+	},
+	"category": "footer",
+	"rank": 44,
+	"images": {},
+	"label": {
+		"de_DE": "Mit Kontakt",
+		"en_US": "With contact"
+	},
+	"variants": {
+		"lite": {
+			"label": {
+				"de_DE": "Lite",
+				"en_US": "Lite"
+			}
+		}
+	}
+}

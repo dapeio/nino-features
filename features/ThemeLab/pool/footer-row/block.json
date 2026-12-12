@@ -1,0 +1,13 @@
+{
+	"name": {
+		"de_DE": "Eine Zeile",
+		"en_US": "One row"
+	},
+	"description": {
+		"de_DE": "Der kleinste Fußbereich: Copyright, Menü, Rechtstexte und Sprachen in einer Zeile, auf dem Handy untereinander.",
+		"en_US": "The smallest footer: the copyright, the menu, the legal links and the languages in one row, one below the other on a phone."
+	},
+	"category": "footer",
+	"rank": 46,
+	"images": {}
+}

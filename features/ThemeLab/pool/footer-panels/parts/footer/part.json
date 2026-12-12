@@ -1,0 +1,14 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"footer-wrap": {
+			"two-panels": {
+				"label": {
+					"de_DE": "Zwei Felder",
+					"en_US": "Two panels"
+				},
+				"ground": "dark"
+			}
+		}
+	}
+}

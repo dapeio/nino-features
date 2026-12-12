@@ -1,0 +1,13 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"footer-wrap": {
+			"bar": {
+				"label": {
+					"de_DE": "Logo und Menü",
+					"en_US": "Logo and menu"
+				}
+			}
+		}
+	}
+}

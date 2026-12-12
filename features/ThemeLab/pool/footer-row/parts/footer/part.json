@@ -1,0 +1,13 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"footer-wrap": {
+			"legal-row": {
+				"label": {
+					"de_DE": "Eine Zeile",
+					"en_US": "One row"
+				}
+			}
+		}
+	}
+}

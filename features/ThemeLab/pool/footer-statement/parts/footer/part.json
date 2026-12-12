@@ -1,0 +1,14 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"footer-wrap": {
+			"statement": {
+				"label": {
+					"de_DE": "Aussage",
+					"en_US": "Statement"
+				},
+				"ground": "dark"
+			}
+		}
+	}
+}
