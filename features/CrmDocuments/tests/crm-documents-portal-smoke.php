@@ -563,6 +563,75 @@ ninoCounterSet( $web, 'ratelimit', [] );
 $w0 = ninoWarnings();
 check( 'no request of this part said a thing to the log of PHP, but the one refusal of the cap of mails that the limit round caused, once', count( $w0 ) === 1 && str_contains( (string) $w0[0], 'refused by the cap of mails' ) );
 
+echo "The language of the account and the language of the session (e)\n";
+
+// An account reads the page in its own language whatever the session says, and the hash of what it read is made in that language: the order and the decline are made in the same language, in every pair of the language of the account and of the session.
+// The address of the company is another one in each language, as it is on a site with two languages - the hash covers it
+$words = [ 'en_US' => [ '[[/project/company/contact/address]]' => 'Street 1, 12345 City' ], 'de_DE' => [ '[[/project/company/contact/address]]' => 'Straße 1, 12345 Stadt' ],
+	'en_GB' => [ '[[/project/company/contact/address]]' => '1 Street, City 12345', '[[/feature/crm-documents/portal-order/sentence]]' => 'I order from {company}, in British wording, offer {number}.' ] ];
+$tongues = [ 'eve' => [ 'en_US', 'de_DE', 'binding order', 'Your order: offer' ], 'gus' => [ 'de_DE', 'en_US', 'verbindlich', 'Dein Auftrag: Angebot' ], 'ivy' => [ 'en_US', 'en_US', 'binding order', 'Your order: offer' ],
+	// A mail is written in a language the project has words of: the site has none for en_GB, so the mail to such an account is in the native language
+	'hal' => [ 'en_GB', 'de_DE', 'British wording', 'Dein Auftrag: Angebot' ], 'jon' => [ 'en_GB', 'en_US', 'British wording', 'Dein Auftrag: Angebot' ] ];
+$tongued = [];
+
+foreach( $tongues as $name => [ $account, $session ] ) {
+
+	dpSignIn( $web, 'admin@example.org' );
+	$client = dpClient( $web, [ 'name' => ucfirst( $name ). ' Example' ] );
+	$member = dpMember( $web, $mails, $name, dpGroup( $client ) );
+	dpSignIn( $web, 'admin@example.org' );
+	\Nino\Modules\CrmPortal\Accounts::link( $web, (int) $client['id'], $member['id'] );
+	$_SERVER['REMOTE_ADDR'] = '127.0.0.1';
+	$ordered = dpFinal( $web, 'offer', (int) $client['id'], [ 'title' => 'Tongue order' ] );
+	$declined = dpFinal( $web, 'offer', (int) $client['id'], [ 'title' => 'Tongue decline' ] );
+	$stale = dpFinal( $web, 'offer', (int) $client['id'], [ 'title' => 'Tongue stale' ] );
+	$tongueBill = dpFinal( $web, 'invoice', (int) $client['id'], [ 'title' => 'Tongue invoice' ] );
+	$staleDecline = dpFinal( $web, 'offer', (int) $client['id'], [ 'title' => 'Tongue stale decline' ] );
+
+	foreach( [ $ordered, $declined, $stale, $staleDecline, $tongueBill ] as $one )
+		dpAnswer( $web, 'crm-documents/release', [ 'id' => $one['id'], 'mail' => false ] );
+
+	dpSignIn( $web, 'admin@example.org' );
+	ninoCounterSet( $web, 'ratelimit', [] );
+
+	$o = [ 'locale' => $session, 'fills' => $words, 'set' => [ '/nino/locales/available' => [ 'de_DE', 'en_US', 'en_GB' ] ] ];
+	$saved = $post( $name, '/.crm/portal/language', [ 'locale' => $account ], $o );
+	$page = (string) $get( $name, '/portal/documents', $o )[2];
+	$orderForm = $formOf( $page, (int) $ordered['id'], 'order' );
+	$declineForm = $formOf( $page, (int) $declined['id'], 'decline' );
+	$staleForm = $formOf( $page, (int) $stale['id'], 'order' );
+	$staleDeclineForm = $formOf( $page, (int) $staleDecline['id'], 'decline' );
+	$mailsBefore = $sent();
+
+	// The session of the account is the same before and after the three posts: the language of the account is the language of the request and nothing more
+	$sessionBefore = serialize( $web['./dp/members'][$name] ?? null );
+	$order = $post( $name, '/.crm/documents/order', [ 'document' => (string) $ordered['id'], 'shown' => $hashOf( $orderForm ), 'agree' => '1' ], $o );
+	$decline = $post( $name, '/.crm/documents/decline', [ 'document' => (string) $declined['id'], 'shown' => $hashOf( $declineForm ), 'reason' => 'Too dear' ], $o );
+	$paid = $post( $name, '/.crm/documents/payment', [ 'document' => (string) $tongueBill['id'] ], $o );
+	$sessionAfter = serialize( $web['./dp/members'][$name] ?? null );
+	$orderRecords = dpRows( $web, 'SELECT * FROM records WHERE thing = \'document\' AND thing_id = :id AND kind = \'order\'', [ 'id' => (string) $ordered['id'] ] );
+	$declineRecords = dpRows( $web, 'SELECT * FROM records WHERE thing = \'document\' AND thing_id = :id AND kind = \'decline\'', [ 'id' => (string) $declined['id'] ] );
+	$toAccount = array_values( array_filter( array_slice( (array) $GLOBALS['dpMails'], $mailsBefore ), static fn( array $mail ): bool => str_contains( (string) ( $mail['to'] ?? '' ), $member['email'] ) ) );
+
+	// An offer that changed after the page was read is not what the account confirms, in whatever language the account reads
+	\Nino\Modules\Crm\Db::exec( $web, 'UPDATE documents SET title = :title WHERE id = :id', [ 'title' => 'Tongue stale, changed', 'id' => (int) $stale['id'] ] );
+	\Nino\Modules\Crm\Db::exec( $web, 'UPDATE documents SET title = :title WHERE id = :id', [ 'title' => 'Tongue stale decline, changed', 'id' => (int) $staleDecline['id'] ] );
+	$late = $post( $name, '/.crm/documents/order', [ 'document' => (string) $stale['id'], 'shown' => $hashOf( $staleForm ), 'agree' => '1' ], $o );
+	$lateDecline = $post( $name, '/.crm/documents/decline', [ 'document' => (string) $staleDecline['id'], 'shown' => $hashOf( $staleDeclineForm ), 'reason' => 'Too dear' ], $o );
+
+	$tongued[$name] = [
+		'saved' => $saved[0] === 303, 'read' => str_contains( $orderForm, $tongues[$name][2] ) || str_contains( $page, $tongues[$name][2] ), 'ordered' => str_contains( (string) ( $order[1]['Location'] ?? '' ), 'state=ordered' ), 'declined' => str_contains( (string) ( $decline[1]['Location'] ?? '' ), 'state=declined' ), 'paid' => str_contains( (string) ( $paid[1]['Location'] ?? '' ), 'state=paid' ), 'session' => $sessionBefore === $sessionAfter && str_contains( $sessionAfter, 'locales' ) === false,
+		'records' => [ count( $orderRecords ), count( $declineRecords ) ], 'kept' => str_contains( (string) ( $orderRecords[0]['shown'] ?? '' ), $tongues[$name][2] ) && str_contains( (string) ( $orderRecords[0]['shown'] ?? '' ), $words[$account]['[[/project/company/contact/address]]'] ),
+		'mail' => count( $toAccount ) === 1 && str_contains( (string) $toAccount[0]['subject'], $tongues[$name][3] ), 'late' => str_contains( (string) ( $late[1]['Location'] ?? '' ), 'state=changed' ) && dpRow( $web, (int) $stale['id'] )['state'] === 'open' && str_contains( (string) ( $lateDecline[1]['Location'] ?? '' ), 'state=changed' ) && dpRow( $web, (int) $staleDecline['id'] )['state'] === 'open',
+	];
+}
+
+foreach( $tongued as $name => $got )
+	check( 'the account '. $name. ' ('. $tongues[$name][0]. ', the session '. $tongues[$name][1]. ') orders and declines: one record each, the answers say ordered, declined and paid, the session of the account is the same after the three posts, what was kept is the sentence and the address it read, the mail to the account is in its language, and an offer that changed after the page, to order or to decline, is answered changed and stays open',
+		$got === [ 'saved' => true, 'read' => true, 'ordered' => true, 'declined' => true, 'paid' => true, 'session' => true, 'records' => [ 1, 1 ], 'kept' => true, 'mail' => true, 'late' => true ] );
+
+check( 'the posts of the accounts said nothing to the log of PHP', ninoWarnings() === [] );
+
 echo "A site without the portal\n";
 
 [ $off, $offWhere ] = dpWorld( 'dp-portal-off', [ 'basis', 'members', 'crm', 'pdf', 'crm-documents' ] );

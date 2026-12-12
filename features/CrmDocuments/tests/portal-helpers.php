@@ -383,7 +383,7 @@ function dpFinish( array $spawned ): array {
  *	@param		string		$uri
  *	@param		string		$method
  *	@param		array 		$post					What the form posts; the token of the session is added unless 'token' is false
- *	@param		array 		$o						token, locale, host, set
+ *	@param		array 		$o						token, locale, host, set, fills (locale => the words of the project in that language)
  *
  *	@return 	array											[ status, headers, body, the app data of the request ]
  */
@@ -419,6 +419,16 @@ function dpPage( string $where, array &$web, string $who, string $uri, string $m
 		\Nino\Html::addFills( $appData, (array) include $GLOBALS['root']. '/_admin/install/library/base/text/global.php', '*' );
 
 	\Nino\Html::addFills( $appData, [ '[[/project/website/general/url]]' => 'example.org/club', '[[/project/company/contact/email]]' => 'owner@example.org', '[[/project/company/general/name]]' => 'The Club', '[[/project/mail/address/envelope]]' => 'club@example.org' ], '*' );
+
+	// The words of the project in one language: locale => fills. A fill of no language wins over one of a language, so the keys named here leave the fills of no language
+	foreach( (array) ( $o['fills'] ?? [] ) as $tongue => $fills ) {
+
+		foreach( array_keys( (array) $fills ) as $key )
+			unset( $appData['./nino/html/fills']['*'][$key] );
+
+		\Nino\Html::addFills( $appData, (array) $fills, (string) $tongue );
+	}
+
 	\Nino\Csrf::init( $appData );
 	\Nino\Auth::init( $appData );
 	\Nino\Callbacks::registerCallback( $appData, \Nino\Mail::TRANSPORT, static function( array &$appData, array &$mail ): void {

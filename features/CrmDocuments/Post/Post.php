@@ -13,7 +13,7 @@ namespace Nino\Modules\CrmDocuments {
 	 *	Post		The three posts of the customer's page - POST /.crm/documents/order, /decline and /payment on the host of the portal, entered only where the portal is on. Each asks in one order and stops at the first that says no:
 	 *							1. the token of the form (a post the guard refused goes back to the page with the state 'expired'), 2. the account (a visitor and an account of no client are told 404), 3. the gate of the portal (a client with a step pending is sent to
 	 *							the page of the step and nothing is written), 4. the document (the client's, released and finalised: another client's, a draft, one whose release was taken back and one that is none are told 404, all the same), 5. the step
-	 *							(Orders::order(), ::decline(), ::payment()), whose refusals go back to the page with a state. A database another process holds is the 503 of the portal with Retry-After; nothing was written then.
+	 *							(Orders::order(), ::decline(), ::payment()), whose refusals go back to the page with a state. The language of the account is the language of the request from the first step on (Language::adopt()): the hash of what the page showed is made of the text in the language the page was read in, and what is kept and mailed is in it. A database another process holds is the 503 of the portal with Retry-After; nothing was written then.
 	 *
 	 *	@package						Dape/Nino
 	 */
@@ -71,6 +71,8 @@ namespace Nino\Modules\CrmDocuments {
 			}
 
 			try {
+				// The page was read in the language of the account, and the hash of what it showed is made of the text in that language: the step is computed in it, whatever language the session has
+				\Nino\Modules\CrmPortal\Language::adopt( $appData, $request );
 				self::answer( $appData, $request, $step );
 			}
 			catch( \PDOException $e ) {

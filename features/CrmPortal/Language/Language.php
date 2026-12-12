@@ -10,7 +10,7 @@ namespace Nino\Modules\CrmPortal {
 	 *									none of the site's - a text with markup, an array, nothing - is a 400 and writes nothing; else the language is written for the account that posted and the answer is the redirect to the block with ?language=saved.
 	 *
 	 *									While an account that has a language is signed in, every page of the portal and every answer of its routes is in it (callbackLocale(), '/nino/http/response' after the gate of Members and after the choice of the language the
-	 *									visitor made with the picker; the pages of the site outside the portal follow the picker, and the workbench keeps its own language): the language is set for the request alone and is never written into the session, so
+	 *									visitor made with the picker; the pages of the site outside the portal follow the picker, and the workbench keeps its own language; the posts of the offers of CrmDocuments, whose routes lie outside the portal, take it with adopt()): the language is set for the request alone and is never written into the session, so
 	 *									that the next account that signs in on the same browser reads its own. The mails to the account are in it as well: callbackMail() answers '/members/language', which Members and the packages that mail an account ask
 	 *									(Members::mailLocale()). A page for a visitor never opens the database.
 	 *
@@ -79,6 +79,20 @@ namespace Nino\Modules\CrmPortal {
 
 			if( Pages::inside( $route ) === false && str_starts_with( $route, '/.crm/portal/' ) === false )
 				return;
+
+			self::adopt( $appData, $request );
+		}
+
+		/**
+		 *	The language of the account is the language of the request: for a member who is signed in and has a language, the language of the request is the one of the account and the response says so (the kernel puts the language back to the one the response
+		 *	names). A route outside the portal that answers an account and works on what the account read - the order of an offer, which holds the hash of the page the account read - asks for it before it computes anything. Nothing is written to the session
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		array 		&$request
+		 *
+		 *	@return 	void
+		 */
+		public static function adopt( array &$appData, array &$request ): void {
 
 			if( \Nino\Modules\Crm::featureOn( $appData, 'members' ) === false )
 				return;
