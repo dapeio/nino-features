@@ -1,0 +1,14 @@
+/*	Classic frames - with a contact strip: from 768 px the first of two action groups - the phone and the mail - is a narrow strip over the whole width above the bar, in the ink of the ground with the ground as its writing, so that it is legible on every ground. Below 768 px the actions are hidden, as in the standard part. The links take the line in the accent that grows under them	*/
+.header-wrap--look-top-bar { padding-top: 0; border-bottom: var(--header-wrap-line) solid var(--brand-line); }
+.header-wrap--look-top-bar .header-wrap-inner { row-gap: var(--header-wrap-space); }
+.header-wrap--look-top-bar .header-actions:first-of-type:not( :last-of-type ) { order: -1; flex: 1 0 100%; justify-content: flex-end; gap: var(--page-space-1) var(--page-space-4); padding-block: var(--page-space-2); font-size: var(--page-text-1); color: var(--brand-ground); background-color: var(--brand-ink); box-shadow: 0 0 0 100vmax var(--brand-ink); clip-path: inset( 0 -100vmax ); }
+@media (min-width: 768px) {
+	@supports selector( ::details-content ) {
+		.header-wrap--look-top-bar .header-nav:not( .header-nav--collapse-always ) .header-nav-list a { position: relative; padding-inline: var(--page-space-1); letter-spacing: .04em; text-decoration: none; }
+		.header-wrap--look-top-bar .header-nav:not( .header-nav--collapse-always ) .header-nav-list a::after { content: ""; position: absolute; inset-inline: 0; bottom: 0; height: 2px; background-color: var(--brand-accent); transform: scaleX( 0 ); transform-origin: right; transition: transform .2s ease; }
+		.header-wrap--look-top-bar .header-nav:not( .header-nav--collapse-always ) .header-nav-list a:is( :hover, :focus-visible, [aria-current] )::after { transform: scaleX( 1 ); transform-origin: left; }
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.header-wrap--look-top-bar .header-nav-list a::after { transition: none; }
+}

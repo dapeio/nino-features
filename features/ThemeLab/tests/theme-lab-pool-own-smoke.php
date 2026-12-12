@@ -558,7 +558,7 @@ rename( $keep, $own );
 
 echo "\nG. A block that brings looks\n";
 
-$classic = ownFilesOf( dirname( __DIR__, 2 ). '/ThemeLab/pool/classic-header' );
+$classic = ownFilesOf( __DIR__. '/fixtures/pool/seven-forms-header' );
 $classicParts = array_filter( $classic, static fn( string $path ): bool => str_starts_with( $path, 'parts/' ), ARRAY_FILTER_USE_KEY );
 ownRemove( $own );
 ownPut( $own. '/looks-src', $classic );

@@ -1,0 +1,12 @@
+/*	Classic frames - the bar with a rule: the bar on its ground with the rule of the header under it, and from 768 px a line in the accent that grows under the link the pointer, the focus or the current page is on	*/
+.header-wrap--look-line { border-bottom: var(--header-wrap-line) solid var(--brand-line); }
+@media (min-width: 768px) {
+	@supports selector( ::details-content ) {
+		.header-wrap--look-line .header-nav:not( .header-nav--collapse-always ) .header-nav-list a { position: relative; padding-inline: var(--page-space-1); letter-spacing: .04em; text-decoration: none; }
+		.header-wrap--look-line .header-nav:not( .header-nav--collapse-always ) .header-nav-list a::after { content: ""; position: absolute; inset-inline: 0; bottom: 0; height: 2px; background-color: var(--brand-accent); transform: scaleX( 0 ); transform-origin: right; transition: transform .2s ease; }
+		.header-wrap--look-line .header-nav:not( .header-nav--collapse-always ) .header-nav-list a:is( :hover, :focus-visible, [aria-current] )::after { transform: scaleX( 1 ); transform-origin: left; }
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.header-wrap--look-line .header-nav-list a::after { transition: none; }
+}

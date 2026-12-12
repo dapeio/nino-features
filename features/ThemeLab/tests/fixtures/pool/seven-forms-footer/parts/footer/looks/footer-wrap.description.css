@@ -1,0 +1,11 @@
+/*	Classic frames - brand with a description: the logo, a sentence about the company in the quiet ink and the menu in one row from 1024 px, the mail and the phone in a small line under it, then the legal line. The talkative one	*/
+.footer-wrap--look-description .footer-wrap-inner { align-items: center; }
+.footer-wrap--look-description .footer-col:first-child + .footer-col > div { max-width: 32rem; color: var(--brand-ink-quiet); }
+.footer-wrap--look-description .footer-col:last-child { flex-direction: row; flex-wrap: wrap; gap: var(--page-space-1) var(--page-space-3); padding-top: var(--page-space-3); border-top: var(--page-line) solid var(--brand-line); color: var(--brand-ink-quiet); font-size: .8rem; }
+.footer-wrap--look-description .footer-legal { margin-top: var(--page-space-2); padding-top: 0; border-top: 0; font-size: .8rem; }
+.footer-wrap--look-description a:is( :hover, :focus-visible ) { color: var(--brand-accent); text-decoration: underline; text-underline-offset: .25em; }
+@media (min-width: 1024px) {
+	.footer-wrap--look-description .footer-col:first-child + .footer-col { align-items: center; text-align: center; }
+	.footer-wrap--look-description .footer-col:first-child + .footer-col + .footer-col { align-items: flex-end; }
+	.footer-wrap--look-description .footer-nav ul { justify-content: flex-end; }
+}

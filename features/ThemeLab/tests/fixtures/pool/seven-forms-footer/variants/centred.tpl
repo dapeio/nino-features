@@ -1,0 +1,7 @@
+[footer-wrap id="footer" look="centred"]
+	[footer-col]
+		[footer-logo /logo decorative]
+		[footer-nav]
+	[/footer-col]
+	[footer-legal]
+[/footer-wrap]

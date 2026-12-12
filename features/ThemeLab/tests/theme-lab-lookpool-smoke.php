@@ -388,15 +388,17 @@ check( 'an own entry of a key the feature does not deliver is own and covers non
 check( 'the entry that covers is read from the own folder, the delivered folder keeps what it had', LookPool::entry( $appData, 'button-pill' )['own'] === true && lookFilesOf( $delivered. '/button-pill' ) === array_replace( [], ( static function( array $files ): array { ksort( $files ); return $files; } )( $deliveredEntries['button-pill'] ) ) );
 
 // The two pools do not read one another's folders: pool/ is the block pool's, pool-looks/ the look pool's
-check( 'the list of the looks reads pool-looks/ and never pool/: the block classic-header, which has looks of its own below parts/, is no entry, and no entry has the group header', is_dir( $features. '/ThemeLab/pool/classic-header/parts' ) === true
-	&& array_diff( [ 'classic-header', 'classic-footer' ], $keysOf( $entries ) ) === [ 'classic-header', 'classic-footer' ] && array_filter( $entries, static fn( array $one ): bool => $one['group'] === 'header' ) === [] );
+$deliveredBlocks = array_values( array_filter( array_diff( (array) scandir( $features. '/ThemeLab/pool' ), [ '.', '..' ] ), static fn( string $name ): bool => is_dir( $features. '/ThemeLab/pool/'. $name ) === true ) );
+$blocksWithParts = array_values( array_filter( $deliveredBlocks, static fn( string $name ): bool => is_dir( $features. '/ThemeLab/pool/'. $name. '/parts' ) === true ) );
+check( 'the list of the looks reads pool-looks/ and never pool/: a block of pool/ with looks of its own below parts/ is no entry, and no entry has the group header', $blocksWithParts !== []
+	&& array_intersect( $deliveredBlocks, $keysOf( $entries ) ) === [] && array_filter( $entries, static fn( array $one ): bool => $one['group'] === 'header' ) === [] );
 lookPut( $dir. '/private/data/theme-lab/pool/own-block', [ 'block.json' => "{}\n", 'parts/button/part.json' => (string) json_encode( [ 'contract' => 'basis@^1.0' ] ) ] );
 [ , $list2 ] = $call( 'lookpool-list' );
 check( 'a folder of the own block pool is no entry of the look pool either', $keysOf( $list2['entries'] ) === $keysOf( $entries ) );
 lookRemove( $dir. '/private/data/theme-lab/pool' );
 [ , $blocks ] = lookCall( $appData, 'pool-list' );
 $poolKeys = array_map( static fn( array $block ): string => $block['key'], array_filter( $blocks['blocks'] ?? [], static fn( array $block ): bool => $block['source']['kind'] === 'pool' ) );
-check( 'the list of the blocks never reads pool-looks/: no entry of the look pool is a block of the pool, though the list has the blocks the feature delivers', in_array( 'classic-header', $poolKeys, true ) === true && array_intersect( $poolKeys, $keysOf( $entries ) ) === [] && array_diff( array_keys( \Nino\Blocks::all( $appData ) ), [ 'x' ] ) !== [] );
+check( 'the list of the blocks never reads pool-looks/: no entry of the look pool is a block of the pool, though the list has the blocks the feature delivers', $deliveredBlocks !== [] && array_diff( $deliveredBlocks, $poolKeys ) === [] && array_intersect( $poolKeys, $keysOf( $entries ) ) === [] && array_diff( array_keys( \Nino\Blocks::all( $appData ) ), [ 'x' ] ) !== [] );
 
 // Falle: the kernel reads nothing of pool-looks/ - not as a part or a look of the feature, not in the css of the website, not in the register of the looks of a component
 $siteBefore = lookSite( $appData );

@@ -1,0 +1,14 @@
+/*	Classic frames - pill menu: a plain bar whose menu sits in one rounded, tinted group from 768 px, the current page filled in the accent. The group stands where the token header-nav.align puts it. Below 768 px and in a menu that is always folded the list is the one of the standard part	*/
+.header-wrap--look-pill-menu { border-bottom: var(--header-wrap-line) solid var(--brand-line); }
+@media (min-width: 768px) {
+	@supports selector( ::details-content ) {
+		.header-wrap--look-pill-menu .header-nav:not( .header-nav--collapse-always ) .header-nav-details::details-content { display: flex; justify-content: var(--header-nav-align); }
+		.header-wrap--look-pill-menu .header-nav:not( .header-nav--collapse-always ) .header-nav-list { width: fit-content; margin-inline-start: 0; gap: .25rem; padding: .3rem; border-radius: 999rem; background-color: color-mix( in srgb, var(--brand-ink) 7%, var(--brand-ground) ); }
+		.header-wrap--look-pill-menu .header-nav:not( .header-nav--collapse-always ) .header-nav-list a { padding: .4rem .9rem; border-radius: 999rem; text-decoration: none; transition: background-color .18s ease, color .18s ease; }
+		.header-wrap--look-pill-menu .header-nav:not( .header-nav--collapse-always ) .header-nav-list a:is( :hover, :focus-visible ) { background-color: var(--brand-ground); }
+		.header-wrap--look-pill-menu .header-nav:not( .header-nav--collapse-always ) .header-nav-list a[aria-current] { background-color: var(--brand-accent); color: var(--brand-on-accent); }
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.header-wrap--look-pill-menu .header-nav-list a { transition: none; }
+}

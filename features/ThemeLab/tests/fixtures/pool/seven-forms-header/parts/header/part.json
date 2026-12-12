@@ -1,0 +1,63 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"header-wrap": {
+			"line": {
+				"label": {
+					"de_DE": "Leiste mit Linie",
+					"en_US": "Bar with a rule"
+				}
+			},
+			"floating": {
+				"label": {
+					"de_DE": "Schwebend",
+					"en_US": "Floating"
+				}
+			},
+			"pill-menu": {
+				"label": {
+					"de_DE": "Menü als Pille",
+					"en_US": "Pill menu"
+				}
+			},
+			"stacked": {
+				"label": {
+					"de_DE": "Gestapelt",
+					"en_US": "Stacked"
+				}
+			},
+			"top-bar": {
+				"label": {
+					"de_DE": "Mit Kontaktzeile",
+					"en_US": "With a contact strip"
+				}
+			},
+			"overlay": {
+				"label": {
+					"de_DE": "Menü über der Seite",
+					"en_US": "Menu over the page"
+				}
+			},
+			"side-rail": {
+				"label": {
+					"de_DE": "Seitenleiste",
+					"en_US": "Side rail"
+				}
+			}
+		},
+		"header-nav": {
+			"fade": {
+				"label": {
+					"de_DE": "Abblenden",
+					"en_US": "Fade"
+				}
+			},
+			"pill": {
+				"label": {
+					"de_DE": "Pille",
+					"en_US": "Pill"
+				}
+			}
+		}
+	}
+}

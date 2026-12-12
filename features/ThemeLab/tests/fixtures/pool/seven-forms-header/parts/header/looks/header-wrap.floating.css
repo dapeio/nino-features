@@ -1,0 +1,14 @@
+/*	Classic frames - floating: a rounded, slightly translucent bar with air around it, at most 92rem wide, and the links as pills from 768 px. The header itself is see-through, so that the page shows round the bar; the bar is drawn on the ground the header names. An open menu lies over the whole window and takes the ground of the header	*/
+.header-wrap--look-floating { padding: var(--page-space-2); background-color: transparent; border-bottom: 0; }
+.header-wrap--look-floating > .header-wrap-inner { box-sizing: border-box; width: min( 100%, 92rem ); padding: var(--page-space-2) var(--page-space-4); background-color: color-mix( in srgb, var(--brand-ground) 88%, transparent ); border: var(--header-wrap-line) solid var(--brand-line); border-radius: max( var(--page-radius), 1rem ); box-shadow: 0 .5rem 1.5rem rgb( 0 0 0 / .12 ); backdrop-filter: blur( .75rem ); }
+.header-wrap--look-floating:has( .header-nav-details[open] ) { background-color: var(--brand-ground); }
+@media (min-width: 768px) {
+	@supports selector( ::details-content ) {
+		.header-wrap--look-floating .header-nav:not( .header-nav--collapse-always ) .header-nav-list { gap: var(--page-space-1); }
+		.header-wrap--look-floating .header-nav:not( .header-nav--collapse-always ) .header-nav-list a { padding: .55rem .8rem; border-radius: 999px; text-decoration: none; transition: background-color .18s ease, color .18s ease; }
+		.header-wrap--look-floating .header-nav:not( .header-nav--collapse-always ) .header-nav-list a:is( :hover, :focus-visible, [aria-current] ) { background-color: var(--brand-accent); color: var(--brand-on-accent); }
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.header-wrap--look-floating .header-nav-list a { transition: none; }
+}

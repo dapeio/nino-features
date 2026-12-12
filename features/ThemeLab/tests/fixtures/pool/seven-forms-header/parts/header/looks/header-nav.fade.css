@@ -1,0 +1,12 @@
+/*	Classic frames - fade: from 768 px the other links dim to 60 % while the pointer or the focus is on one of them; the one it is on stays whole, and the current page is set in the accent. It replaces the line that grows under a link in the bar with a rule, stacked and with a contact strip	*/
+@media (min-width: 768px) {
+	@supports selector( ::details-content ) {
+		.header-nav.header-nav--look-fade:not( .header-nav--collapse-always ) .header-nav-list a { text-decoration: none; transition: opacity .2s ease; }
+		.header-nav.header-nav--look-fade:not( .header-nav--collapse-always ) .header-nav-list a::after { content: none; }
+		.header-nav.header-nav--look-fade:not( .header-nav--collapse-always ) .header-nav-list a[aria-current] { color: var(--brand-accent); }
+		.header-nav.header-nav--look-fade:not( .header-nav--collapse-always ) .header-nav-list:has( a:is( :hover, :focus-visible ) ) a:not( :hover, :focus-visible, [aria-current] ) { opacity: .6; }
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.header-nav--look-fade .header-nav-list a { transition: none; }
+}

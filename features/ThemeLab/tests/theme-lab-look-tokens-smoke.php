@@ -495,7 +495,7 @@ echo "\nF. A block of the pool that brings looks of tokens\n";
 
 $fresh();
 $pooled = $dir. '/private/data/theme-lab/pool/tok-footer';
-lookCopy( dirname( __DIR__, 2 ). '/ThemeLab/pool/classic-footer', $pooled );
+lookCopy( __DIR__. '/fixtures/pool/seven-forms-footer', $pooled );
 lookRemove( $pooled. '/parts' );
 lookPut( $pooled, [ 'parts/button/part.json' => (string) json_encode( [ 'contract' => 'basis@^1.0', 'looks' => [ 'button' => [
 	'round'		=> [ 'label' => 'Round', 'tokens' => $tokens ],

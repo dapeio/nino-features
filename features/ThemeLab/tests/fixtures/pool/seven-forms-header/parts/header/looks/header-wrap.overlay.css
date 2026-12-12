@@ -1,0 +1,16 @@
+/*	Classic frames - menu over the page: the logo and a menu button and nothing else; the menu opens over the whole window, the links large in the font of the titles, in the middle, the one under the pointer and the current page in the accent. The button turns into a cross while the menu is open. The block folds the menu always (collapse="always"), and the actions are only shown in the open menu, and there they follow the token header-actions.display	*/
+.header-wrap--look-overlay { border-bottom-color: transparent; }
+.header-wrap--look-overlay .header-nav-toggle { border-color: transparent; }
+.header-wrap--look-overlay .header-nav-toggle span { transition: background-color .2s ease; }
+.header-wrap--look-overlay .header-nav-toggle span::before, .header-wrap--look-overlay .header-nav-toggle span::after { transition: transform .25s ease, top .25s ease; }
+.header-wrap--look-overlay .header-nav-details[open] .header-nav-toggle span { background-color: transparent; }
+.header-wrap--look-overlay .header-nav-details[open] .header-nav-toggle span::before { top: 0; transform: rotate( 45deg ); }
+.header-wrap--look-overlay .header-nav-details[open] .header-nav-toggle span::after { top: 0; transform: rotate( -45deg ); }
+.header-wrap--look-overlay .header-actions { display: none; }
+.header-wrap--look-overlay:has( .header-nav-details[open] ) .header-actions { display: var(--header-actions-display); flex: 1 0 100%; justify-content: center; }
+.header-wrap--look-overlay .header-nav-details[open] > .header-nav-list { align-items: center; justify-content: center; gap: clamp( .25rem, 1.2vh, .8rem ); min-height: 60vh; margin-top: var(--page-space-5); text-align: center; }
+.header-wrap--look-overlay .header-nav-details[open] > .header-nav-list a { padding: .15em .3em; font-family: var(--brand-font-title); font-size: clamp( 2rem, 8vw, 3.6rem ); font-weight: var(--page-weight-title); line-height: 1.05; letter-spacing: -.03em; text-decoration: none; }
+.header-wrap--look-overlay .header-nav-details[open] > .header-nav-list a:is( :hover, :focus-visible, [aria-current] ) { color: var(--brand-accent); }
+@media (prefers-reduced-motion: reduce) {
+	.header-wrap--look-overlay .header-nav-toggle span, .header-wrap--look-overlay .header-nav-toggle span::before, .header-wrap--look-overlay .header-nav-toggle span::after { transition: none; }
+}

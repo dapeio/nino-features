@@ -9,6 +9,7 @@ declare(strict_types=1);
  *
  *																				A. the check: a block of a feature is valid, a block that names no place and one whose block.json says nothing are not
  *																				B. the folder pool/ of the feature: what is in it, and each block of it - valid, listed without a reason, not in the register of the blocks of the project
+ *																				C. the looks of each block that has a parts/ folder: its part.json holds the contract and the looks, each look file belongs to a look it names, no part.css
  *
  *	Usage: php features/ThemeLab/tests/theme-lab-pool-delivered-smoke.php
  *				 NINO_ROOT=../nino php features/ThemeLab/tests/theme-lab-pool-delivered-smoke.php
@@ -138,35 +139,43 @@ foreach( $names as $name ) {
 				$told[$name] = $key;
 }
 
-check( 'the list says of each form of a delivered block whether it is the standard form and whether it is hidden, as its block.json does'. ( $told !== [] ? ': '. json_encode( $told ) : '' ), $names !== [] && $told === [] && ( $rows['classic-header']['forms'][0]['standard'] ?? null ) === true );
+check( 'the list says of each form of a delivered block whether it is the standard form and whether it is hidden, as its block.json does'. ( $told !== [] ? ': '. json_encode( $told ) : '' ), $names !== [] && $told === [] && array_filter( $names, static fn( string $name ): bool => ( $rows[$name]['forms'][0]['key'] ?? null ) !== '' ) === [] );
 check( 'every block the feature delivers - '. count( $names ). ' - is a block to the kernel'. ( $invalid !== [] ? ': '. json_encode( $invalid ) : '' ), $status === 200 && $invalid === [] );
 check( 'the list of the pool has each of them, as the feature\'s and with no reason, and no other block of the pool is listed', $unlisted === [] && array_diff( array_keys( array_filter( $rows, static fn( array $row ): bool => $row['own'] === false ) ), $names ) === [] );
 check( 'none of them is a block of the register of the project: it reads no place that is not the project, the working theme or a feature with a folder of blocks, and the folder pool/ is none', array_diff( $origins, $places ) === [] && in_array( 'theme-lab', $origins, true ) === false );
 echo "\nC. The looks the delivered blocks bring\n";
 
-$classic = [ 'classic-header' => [ 'header' => [ 'header-wrap' => 7, 'header-nav' => 2 ] ], 'classic-footer' => [ 'footer' => [ 'footer-wrap' => 7 ] ] ];
+$withParts = array_values( array_filter( $names, static fn( string $name ): bool => array_filter( array_keys( dlvFilesOf( $pool. '/'. $name ) ), static fn( string $path ): bool => str_starts_with( $path, 'parts/' ) === true ) !== [] ) );
 
-foreach( $classic as $name => $groups ) {
+if( $withParts === [] )
+	echo "  --  no block the feature delivers brings parts/, so there is no look to hold to its part.json\n";
+
+foreach( $withParts as $name ) {
 
 	$files = dlvFilesOf( $pool. '/'. $name );
-	$parts = \Nino\Modules\ThemeLab\BlockPool::parts( $files );
-	$counts = [];
-
-	foreach( $parts as $part )
-		foreach( $part['looks'] as $look )
-			$counts[$part['group']][$look['component']] = ( $counts[$part['group']][$look['component']] ?? 0 ) + 1;
-
-	ksort( $counts );
-	ksort( $groups[array_key_first( $groups )] );
+	$named = [];
 	$extra = [];
+	$stray = [];
 
 	foreach( $files as $path => $bytes )
-		if( str_starts_with( $path, 'parts/' ) === true && str_ends_with( $path, '/part.json' ) === true && array_diff( array_keys( (array) json_decode( $bytes, true ) ), [ 'contract', 'looks' ] ) !== [] )
-			$extra[] = $path;
+		if( preg_match( '#^parts/([a-z-]+)/part\.json$#D', $path, $found ) === 1 ) {
 
-	check( $name. ' brings the looks '. json_encode( $groups ), $counts === $groups );
+			$json = (array) json_decode( $bytes, true );
+
+			if( array_diff( array_keys( $json ), [ 'contract', 'looks' ] ) !== [] )
+				$extra[] = $path;
+
+			foreach( (array) ( $json['looks'] ?? [] ) as $component => $looks )
+				foreach( array_keys( (array) $looks ) as $look )
+					$named['parts/'. $found[1]. '/looks/'. $component. '.'. $look. '.css'] = true;
+		}
+
+	foreach( array_keys( $files ) as $path )
+		if( str_starts_with( $path, 'parts/' ) === true && str_ends_with( $path, '/part.json' ) === false && isset( $named[$path] ) === false )
+			$stray[] = $path;
+
 	check( $name. ': a part.json holds the contract and the looks and no more, and the list of the pool has no reason for the block with its looks', $extra === [] && ( $rows[$name]['reason'] ?? 'not listed' ) === '' );
-	check( $name. ': every look file is stylesheet text of a look the part names, and no part.css is delivered', array_filter( array_keys( $files ), static fn( string $path ): bool => str_ends_with( $path, '/part.css' ) === true ) === [] && count( array_filter( array_keys( $files ), static fn( string $path ): bool => preg_match( '#^parts/[a-z-]+/looks/[a-z-]+\.[a-z-]+\.css$#D', $path ) === 1 ) ) === array_sum( $groups[array_key_first( $groups )] ) );
+	check( $name. ': every look file belongs to a look the part.json of its part names, and no part.css is delivered'. ( $stray !== [] ? ': '. json_encode( $stray ) : '' ), $stray === [] && array_filter( array_keys( $files ), static fn( string $path ): bool => str_ends_with( $path, '/part.css' ) === true ) === [] );
 }
 
 check( 'it ended without a warning', ninoWarnings() === [] );

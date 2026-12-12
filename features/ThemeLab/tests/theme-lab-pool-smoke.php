@@ -271,14 +271,18 @@ check( 'a block that needs a feature that is off has no draft: the answer says o
 [ $status, $refused ] = poolCall( $appData, 'pool-tile', [ 'kind' => 'pool', 'key' => 'pool', 'block' => 'bad-one' ] );
 check( 'a block the kernel does not read has no draft: the answer says refused and why', $status === 200 && ( $refused['state'] ?? '' ) === 'refused' && ( $refused['reason'] ?? '' ) === $rows['pool']['bad-one']['reason'] );
 
-// A block that brings looks: its parts are read and checked, and its tile is drawn with the looks the working theme has not
-$classic = poolFilesOf( dirname( __DIR__, 2 ). '/ThemeLab/pool/classic-header' );
+// A block that brings looks: its parts are read and checked, and its tile is drawn with the looks the working theme has not. The block is the fixture of a header with seven forms and nine looks
+$classic = poolFilesOf( __DIR__. '/fixtures/pool/seven-forms-header' );
 $ownLooks = $dir. '/private/data/theme-lab/pool';
 $partJson = (array) json_decode( $classic['parts/header/part.json'], true );
 poolPut( $ownLooks. '/look-header', $classic );
 poolPut( $ownLooks. '/look-broken', array_merge( $classic, [ 'parts/header/looks/header-wrap.pill-menu.css' => "body { color: red; }\n" ] ) );
 poolPut( $ownLooks. '/look-extra', array_merge( $classic, [ 'parts/header/part.json' => (string) json_encode( $partJson + [ 'tokens' => [ 'header-nav' => [ 'align' => 'center' ] ] ] ) ] ) );
 poolPut( $ownLooks. '/look-stray', array_merge( $classic, [ 'parts/header/part.css' => "a { color: red; }\n" ] ) );
+// A key of part.json that the kernel itself reads - the tokens, here none - is still no key of the part of a block: the pool holds the contract and the looks
+// A file of a look that part.json does not name is no look of the block
+poolPut( $ownLooks. '/look-ghost', array_merge( $classic, [ 'parts/header/looks/header-wrap.ghost.css' => ".header-wrap--look-ghost { margin: 0; }\n" ] ) );
+poolPut( $ownLooks. '/look-values', array_merge( $classic, [ 'parts/header/part.json' => (string) json_encode( $partJson + [ 'tokens' => [] ] ) ] ) );
 
 [ , $list ] = poolCall( $appData, 'pool-list' );
 $lookRows = [];
@@ -291,6 +295,8 @@ check( 'the limit of looks the lab holds is the limit of the kernel: the private
 check( 'a block with looks is listed with no reason, and the files of its parts do not make it a block the kernel refuses', ( $lookRows['look-header']['reason'] ?? 'not listed' ) === '' && $lookRows['look-header']['variants'] === 6 );
 check( 'a look whose css the kernel refuses is the reason of the block, and so is a part.json that holds more than the contract and the looks', str_contains( (string) ( $lookRows['look-broken']['reason'] ?? '' ), 'pill-menu' ) === true
 	&& str_contains( (string) ( $lookRows['look-extra']['reason'] ?? '' ), 'parts/header/part.json' ) === true );
+check( 'a part.json that holds a key the kernel reads as well - tokens - is refused by the pool all the same: the reason says the part holds a contract and looks and no more', str_contains( (string) ( $lookRows['look-values']['reason'] ?? '' ), 'parts/header/part.json: the part of a block has a contract and looks and no more' ) === true );
+check( 'a look file that the part.json of its part does not name is the reason of the block, with the file', str_contains( (string) ( $lookRows['look-ghost']['reason'] ?? '' ), 'header-wrap.ghost.css' ) === true );
 check( 'a file of a part that is none of the contract and the looks - a part.css - is not read: the block has no reason, and the files the pool reads of it have none', ( $lookRows['look-stray']['reason'] ?? 'not listed' ) === '' && isset( \Nino\Modules\ThemeLab\BlockPool::block( $appData, 'look-stray' )['folder']['parts/header/part.css'] ) === false );
 
 $treeLooks = poolTree( $dir );
