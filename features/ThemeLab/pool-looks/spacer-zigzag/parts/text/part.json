@@ -1,0 +1,16 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"spacer": {
+			"zigzag": {
+				"label": {
+					"de_DE": "Zickzack",
+					"en_US": "Zigzag"
+				},
+				"directions": [
+					"playful"
+				]
+			}
+		}
+	}
+}

@@ -1,0 +1,17 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"text": {
+			"dropcap": {
+				"label": {
+					"de_DE": "Initiale",
+					"en_US": "Drop cap"
+				},
+				"directions": [
+					"editorial",
+					"fine"
+				]
+			}
+		}
+	}
+}

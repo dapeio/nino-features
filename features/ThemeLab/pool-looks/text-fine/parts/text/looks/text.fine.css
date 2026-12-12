@@ -1,0 +1,2 @@
+/*	Text, fine print: the text in the quiet ink, so that the smaller size of its token reads as a footnote and not as the body of the page	*/
+.text--look-fine { color: var(--brand-ink-quiet); }

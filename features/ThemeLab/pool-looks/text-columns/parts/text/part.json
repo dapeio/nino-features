@@ -1,0 +1,19 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"text": {
+			"columns": {
+				"label": {
+					"de_DE": "Zweispaltig",
+					"en_US": "Two columns"
+				},
+				"directions": [
+					"editorial"
+				],
+				"tokens": {
+					"text.measure": "170%"
+				}
+			}
+		}
+	}
+}

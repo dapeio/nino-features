@@ -1,0 +1,7 @@
+/*	Spacer, zigzag: a zigzag line in the accent across the middle of the space. Two gradients of one tile, which is two steps of the small space wide and one high: the first draws the falling stroke in the left half of the tile, the second the rising stroke in the right half, each as a stripe a third and two thirds across the diagonal, as thick as twice the line of the page	*/
+.spacer--look-zigzag {
+	background-image: linear-gradient( 45deg, transparent calc( 100% / 3 - var(--page-line) ), var(--brand-accent) calc( 100% / 3 - var(--page-line) ), var(--brand-accent) calc( 100% / 3 + var(--page-line) ), transparent calc( 100% / 3 + var(--page-line) ) ), linear-gradient( 135deg, transparent calc( 200% / 3 - var(--page-line) ), var(--brand-accent) calc( 200% / 3 - var(--page-line) ), var(--brand-accent) calc( 200% / 3 + var(--page-line) ), transparent calc( 200% / 3 + var(--page-line) ) );
+	background-repeat: repeat-x;
+	background-position: 0 50%;
+	background-size: calc( var(--page-space-2) * 2 ) var(--page-space-2);
+}

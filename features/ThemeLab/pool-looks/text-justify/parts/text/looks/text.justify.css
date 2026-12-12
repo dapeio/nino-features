@@ -1,0 +1,2 @@
+/*	Text, justified: the lines of the text are set flush at both edges and long words break at a syllable, which needs the language of the page	*/
+.text--look-justify { text-align: justify; hyphens: auto; }

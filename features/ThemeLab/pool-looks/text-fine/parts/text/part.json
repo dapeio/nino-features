@@ -1,0 +1,20 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"text": {
+			"fine": {
+				"label": {
+					"de_DE": "Kleingedrucktes",
+					"en_US": "Fine print"
+				},
+				"directions": [
+					"technical",
+					"classic"
+				],
+				"tokens": {
+					"text.size": "85%"
+				}
+			}
+		}
+	}
+}

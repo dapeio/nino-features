@@ -1,0 +1,17 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"text": {
+			"note": {
+				"label": {
+					"de_DE": "Hinweis",
+					"en_US": "Note"
+				},
+				"directions": [
+					"soft",
+					"classic"
+				]
+			}
+		}
+	}
+}

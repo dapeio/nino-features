@@ -1,0 +1,3 @@
+/*	Spacer, accent bar: a short bar in the accent in the middle of the space, one and a half times the largest step of the space wide; the spacer is a flex box that centres it both ways	*/
+.spacer--look-bar { display: flex; align-items: center; justify-content: center; }
+.spacer--look-bar::before { content: ""; width: calc( var(--page-space-6) * 1.5 ); height: calc( var(--page-line) * 6 ); background-color: var(--brand-accent); }

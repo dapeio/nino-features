@@ -1,0 +1,2 @@
+/*	Text, note: a tinted panel with the radius of the page around the text, mixed from the ink and the ground it stands on, so it reads on every ground and keeps the ink of the text	*/
+.text--look-note { padding: var(--page-space-3) var(--page-space-4); background-color: color-mix( in srgb, var(--brand-ink) 7%, var(--brand-ground) ); border-radius: var(--page-radius); }

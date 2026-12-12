@@ -1,0 +1,17 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"spacer": {
+			"bar": {
+				"label": {
+					"de_DE": "Akzentbalken",
+					"en_US": "Accent bar"
+				},
+				"directions": [
+					"poster",
+					"classic"
+				]
+			}
+		}
+	}
+}

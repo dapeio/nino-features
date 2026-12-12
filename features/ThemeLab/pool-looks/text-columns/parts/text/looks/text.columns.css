@@ -1,0 +1,4 @@
+/*	Text, two columns: from a tablet the text runs in two columns with the large space between them; the wider measure of its token gives each column a readable width. A phone keeps one column	*/
+@media (min-width: 768px) {
+	.text--look-columns { column-count: 2; column-gap: var(--page-space-4); }
+}

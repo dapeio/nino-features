@@ -1,0 +1,2 @@
+/*	Spacer, divider: a line in the line colour across the middle of the space, twice the line of the page so that it holds at every size of the space; a gradient of one colour with a hard stop	*/
+.spacer--look-line { background-image: linear-gradient( var(--brand-line), var(--brand-line) ); background-repeat: no-repeat; background-position: 0 50%; background-size: 100% calc( var(--page-line) * 2 ); }

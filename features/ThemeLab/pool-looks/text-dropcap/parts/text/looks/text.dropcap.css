@@ -1,0 +1,2 @@
+/*	Text, drop cap: the first letter of the text in the title font and the accent, three lines high and floated to the start, so the lines beside it wrap around it	*/
+.text--look-dropcap::first-letter { float: left; margin-inline-end: var(--page-space-2); font-family: var(--brand-font-title); font-size: calc( var(--text-size) * 4.2 ); font-weight: var(--page-weight-title); line-height: .8; color: var(--brand-accent); }

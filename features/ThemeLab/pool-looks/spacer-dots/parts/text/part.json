@@ -1,0 +1,17 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"spacer": {
+			"dots": {
+				"label": {
+					"de_DE": "Drei Punkte",
+					"en_US": "Three dots"
+				},
+				"directions": [
+					"editorial",
+					"fine"
+				]
+			}
+		}
+	}
+}

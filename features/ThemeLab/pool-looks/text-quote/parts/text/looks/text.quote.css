@@ -1,0 +1,2 @@
+/*	Text, quote: a bar in the accent at the start, three times the line of the page, the middle space between bar and words, and italic type; the larger size comes from its token	*/
+.text--look-quote { padding-inline-start: var(--page-space-4); border-inline-start: calc( var(--page-line) * 3 ) solid var(--brand-accent); font-style: italic; }

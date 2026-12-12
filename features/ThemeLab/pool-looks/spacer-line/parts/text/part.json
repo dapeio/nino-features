@@ -1,0 +1,18 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"spacer": {
+			"line": {
+				"label": {
+					"de_DE": "Trennlinie",
+					"en_US": "Divider"
+				},
+				"directions": [
+					"clear",
+					"editorial",
+					"classic"
+				]
+			}
+		}
+	}
+}

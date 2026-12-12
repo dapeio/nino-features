@@ -1,0 +1,17 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"text": {
+			"justify": {
+				"label": {
+					"de_DE": "Blocksatz",
+					"en_US": "Justified"
+				},
+				"directions": [
+					"editorial",
+					"classic"
+				]
+			}
+		}
+	}
+}

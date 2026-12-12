@@ -391,7 +391,10 @@ $said = [
 	'social-plain' => [ 'social.size' => '85%' ],
 	'tabs-boxed' => [ 'tabs.line' => '0' ],
 	'tabs-pills' => [ 'tabs.line' => '0' ],
+	'text-columns' => [ 'text.measure' => '170%' ],
+	'text-fine' => [ 'text.size' => '85%' ],
 	'text-lead' => [ 'text.measure' => '60ch', 'text.size' => '130%' ],
+	'text-quote' => [ 'text.size' => '125%' ],
 ];
 
 check( 'the looks of values are the ones planned and say the values planned: no other look has a value', array_filter( array_map( static fn( array $look ): array => $look['tokens'], $looks ) ) === $said );
@@ -604,10 +607,20 @@ $directions = [
 	'section-wrap-stripe' => [ 'sharp', 'classic' ],
 	'slider-cards' => [ 'classic', 'modern' ],
 	'social-plain' => [ 'clear', 'fine' ],
+	'spacer-bar' => [ 'poster', 'classic' ],
+	'spacer-dots' => [ 'editorial', 'fine' ],
+	'spacer-line' => [ 'clear', 'editorial', 'classic' ],
+	'spacer-zigzag' => [ 'playful' ],
 	'tabs-boxed' => [ 'technical', 'classic' ],
 	'tabs-pills' => [ 'soft', 'modern' ],
 	'tabs-underline' => [ 'clear', 'classic' ],
+	'text-columns' => [ 'editorial' ],
+	'text-dropcap' => [ 'editorial', 'fine' ],
+	'text-fine' => [ 'technical', 'classic' ],
+	'text-justify' => [ 'editorial', 'classic' ],
 	'text-lead' => [ 'editorial', 'poster' ],
+	'text-note' => [ 'soft', 'classic' ],
+	'text-quote' => [ 'editorial', 'fine' ],
 ];
 
 check( 'every delivered look carries directions the kernel accepts: one to three different words of its list, in its order', array_keys( array_filter( $looks, static fn( array $look ): bool => \Nino\Components::directionsValid( $look['directions'] ) === false ) ) === [] );

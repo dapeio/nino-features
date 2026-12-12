@@ -1,0 +1,3 @@
+/*	Spacer, three dots: three bullets in the accent in the middle of the space, drawn large and spaced out, the margin takes back the space after the last bullet so the three stand in the middle; the line height is zero so that the glyphs do not push the height of the space	*/
+.spacer--look-dots { display: flex; align-items: center; justify-content: center; }
+.spacer--look-dots::before { content: "•••"; font-size: var(--page-text-6); line-height: 0; letter-spacing: var(--page-space-3); margin-inline-end: calc( var(--page-space-3) * -1 ); color: var(--brand-accent); }
