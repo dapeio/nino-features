@@ -60,12 +60,12 @@ const palette = function( accent, source ) {
 	};
 };
 
-const DEFAULTS = { 'color-1' : '#1c5db8', 'color-2' : '#17233a', tone : 'neutral', mode : 'auto', 'font-title' : 'system-sans', 'font-text' : 'system-sans', 'font-button' : 'system-sans' };
+const DEFAULTS = { 'color-1' : '#1c5db8', 'color-2' : '#17233a', tone : 'neutral', mode : 'auto', 'font-title' : 'system-sans', 'font-text' : 'system-sans', 'font-button' : 'system-sans', 'font-mono' : 'system-mono' };
 
 const OPEN = {
 	values : {}, stamp : 'stamp-0', suggested : {}, defaults : DEFAULTS,
 	sizes : { size : [ 'small', 'medium', 'large' ], text : [ 'small', 'medium', 'large' ], space : [ 'small', 'medium', 'large' ] },
-	fonts : [ { key : 'system-sans', name : 'system-sans', system : true }, { key : 'system-serif', name : 'system-serif', system : true }, { key : 'system-mono', name : 'system-mono', system : true }, { key : 'open-sans', name : 'Open Sans', system : false } ],
+	fonts : [ { key : 'system-sans', name : 'system-sans', system : true, mono : false }, { key : 'system-serif', name : 'system-serif', system : true, mono : false }, { key : 'system-mono', name : 'system-mono', system : true, mono : true }, { key : 'open-sans', name : 'Open Sans', system : false, mono : false }, { key : 'zeta-mono', name : 'Zeta Mono', system : false, mono : true } ],
 	pages : [ { path : '/', title : 'Home' }, { path : '/about', title : '' } ],
 	effective : DEFAULTS, named : [], unavailable : [], palette : palette( '#1c5db8' ),
 };
@@ -247,7 +247,7 @@ const wanted = new Set();
 	} );
 
 	// What the script puts together: a word for each value, section, tone, mode, size, font of the system and role of the palette, the hint of each section, and the load of the panel
-	[ 'color-1', 'color-2', 'tone', 'mode', 'font-title', 'font-text', 'font-button', 'size', 'text', 'space' ].forEach( function( key ) { wanted.add( 'label/'+ key ) } );
+	[ 'color-1', 'color-2', 'tone', 'mode', 'font-title', 'font-text', 'font-button', 'font-mono', 'size', 'text', 'space' ].forEach( function( key ) { wanted.add( 'label/'+ key ) } );
 	[ 'colours', 'type', 'mode', 'sizes', 'logo' ].forEach( function( key ) { wanted.add( 'word/'+ key ) } );
 	[ 'colour', 'type', 'mode', 'sizes' ].forEach( function( key ) { wanted.add( 'hint/'+ key ) } );
 	[ 'warm', 'neutral', 'cool' ].forEach( function( key ) { wanted.add( 'word/tone-'+ key ) } );
@@ -310,7 +310,7 @@ const wanted = new Set();
 	check( 'B. the five sections are Colours, Type, Mode, Sizes and Logo, in this order, and say that no value of theirs is the project\'s own - but the logo, which says its two places',
 		labels.join() === [ W('word/colours'), W('word/type'), W('word/mode'), W('word/sizes'), W('word/logo') ].join() && summaries.join() === [ W('msg/own-none'), W('msg/own-none'), W('msg/own-none'), W('msg/own-none'), '/logo · /logo/dark' ].join() );
 	check( 'B. a value the project has not set shows the standard and no Reset: the colours, the tone, the mode, the fonts and the three sizes',
-		[ 'color-1', 'color-2', 'tone', 'mode', 'font-title', 'font-text', 'font-button', 'size', 'text', 'space' ].every( function( key ) {
+		[ 'color-1', 'color-2', 'tone', 'mode', 'font-title', 'font-text', 'font-button', 'font-mono', 'size', 'text', 'space' ].every( function( key ) {
 			return rowOf( w, key ).reset.disabled === true;
 		} ) && byId( w.mount, 'design-color-1' ).value === '#1c5db8' && byId( w.mount, 'design-color-2' ).value === '#17233a' );
 
@@ -326,7 +326,16 @@ const wanted = new Set();
 
 	const fonts = findAll( byId( w.mount, 'design-font-title' ), function( node ) { return node.tagName === 'OPTION' } ).map( function( option ) { return option.textContent } );
 
-	check( 'B. the fonts are the three of the system, named in words, and the folders of the project, named as their font.json names them', fonts.join() === [ W('word/font-system-sans'), W('word/font-system-serif'), W('word/font-system-mono'), 'Open Sans' ].join() );
+	check( 'B. the fonts are the three of the system, named in words, and the folders of the project, named as their font.json names them', fonts.join() === [ W('word/font-system-sans'), W('word/font-system-serif'), W('word/font-system-mono'), 'Open Sans', 'Zeta Mono' ].join() );
+
+	// The fourth font is the font of the code: a row of its own after the buttons, and its choice has the fonts of equal width first, each group in the order of the answer
+	const selects = findAll( w.mount, function( node ) { return node.tagName === 'SELECT' && String( node.id ).indexOf('design-font-') === 0 } );
+	const optionsOf = function( id ) { return findAll( byId( w.mount, id ), function( node ) { return node.tagName === 'OPTION' } ).map( function( option ) { return option.value } ).join() };
+
+	check( 'B. the type has four rows - titles, text, buttons, mono - and the mono row says "Mono font"', selects.map( function( select ) { return select.id } ).join() === 'design-font-title,design-font-text,design-font-button,design-font-mono'
+		&& byId( w.mount, 'design-font-mono' ).value === 'system-mono' && said( rowOf( w, 'font-mono' ).end.parentNode.children[ rowOf( w, 'font-mono' ).end.parentNode.children.indexOf( rowOf( w, 'font-mono' ).end ) + 1 ] ).indexOf( W('label/font-mono') ) === 0 );
+	check( 'B. the choice of the mono font lists the fonts of equal width first and the others after them, none left out; the other three choices stay in the order of the answer',
+		optionsOf( 'design-font-mono' ) === 'system-mono,zeta-mono,system-sans,system-serif,open-sans' && [ 'design-font-title', 'design-font-text', 'design-font-button' ].every( function( id ) { return optionsOf( id ) === 'system-sans,system-serif,system-mono,open-sans,zeta-mono' } ) );
 	check( 'B. the palette is the eight colours of each mode, with the sentence of its contrast and the list of every pair behind a head', colours( w, 'design-role' ).length === 16
 		&& text( w.mount ).indexOf( 'design-least' ) === -1 && within( pairsPart( w ), 'design-least' ).map( function( node ) { return node.textContent } ).join().indexOf('4.4') !== -1
 		&& within( pairsPart( w ), 'design-pair' ).length === 9 );
@@ -372,6 +381,7 @@ const wanted = new Set();
 	fire( byId( titled.mount, 'design-font-text' ), 'change' );
 	byId( titled.mount, 'design-font-title' ).value = 'system-serif';
 	fire( byId( titled.mount, 'design-font-title' ), 'change' );
+	check( 'B. the mono font does not follow the titles: it is the standard of the page, and its Reset is off', byId( titled.mount, 'design-font-mono' ).value === 'system-mono' && rowOf( titled, 'font-mono' ).reset.disabled === true );
 	check( 'B. ...a font of the text that the project set stays where the titles change, and the buttons that it did not set follow', byId( titled.mount, 'design-font-text' ).value === 'system-mono' && byId( titled.mount, 'design-font-button' ).value === 'system-serif' );
 
 	// The project's own values: Reset is there, and names the value it goes back to
@@ -606,6 +616,59 @@ const wanted = new Set();
 }
 
 {
+	// The mono font in the conflict: this tab set it to Zeta Mono, the other tab saved Open Sans - both changed it
+	const w = world();
+
+	w.open();
+	w.preview();
+	byId( w.mount, 'design-font-mono' ).value = 'zeta-mono';
+	fire( byId( w.mount, 'design-font-mono' ), 'change' );
+	w.requests.length = 0;
+	fire( byId( w.mount, 'design-bar-save' ), 'click' );
+	w.answer( 409, { error : 'x', code : 'design_changed', field : 'values' } );
+	w.answer( 200, Object.assign( copy( OPEN ), { values : { 'font-mono' : 'open-sans' }, stamp : 'stamp-9' } ) );
+
+	const dialog = w.dialog();
+
+	check( 'E. the question names the mono font where both tabs set it to a value of their own', dialog !== null && text( dialog ).indexOf( W('msg/both').replace( '%s', W('label/font-mono') ) ) !== -1 );
+}
+
+{
+	// This tab changed a colour, the other tab saved the mono font: Overwrite keeps the mono font of the other tab, and the field shows it
+	const w = world();
+
+	w.open();
+	w.preview();
+	type( w, 'design-color-1', '#112233' );
+	w.requests.length = 0;
+	fire( byId( w.mount, 'design-bar-save' ), 'click' );
+	w.answer( 409, { error : 'x', code : 'design_changed', field : 'values' } );
+	w.answer( 200, Object.assign( copy( OPEN ), { values : { 'font-mono' : 'open-sans' }, stamp : 'stamp-9' } ) );
+	w.press( workbench['/_admin/common/conflict/overwrite'] );
+
+	const second = w.requests[0];
+
+	check( 'E. Overwrite sends the mono font the other tab saved, with this tab\'s colour, and does not take it back to the standard', second.action === 'design/save' && second.payload.values['font-mono'] === 'open-sans' && second.payload.values['color-1'] === '#112233' );
+	check( 'E. ...and the field of the mono font shows it as an own value', byId( w.mount, 'design-font-mono' ).value === 'open-sans' && rowOf( w, 'font-mono' ).reset.disabled === false );
+}
+
+{
+	// The section Type counts the mono font as its own value and says that it changed
+	const w = world();
+
+	w.open();
+	w.preview();
+
+	const head = function() { return byId( w.mount, 'design-acc-1-head' ) };
+	const part = function( name ) { return findAll( head(), function( node ) { return String( node.className ).split(' ').indexOf( 'nino-admin-accordion-'+ name ) !== -1 } )[0] };
+
+	check( 'B. the head of the section Type says no custom values and no change before anything is set', part('summary').textContent === W('msg/own-none') && part('badge').hidden !== false );
+	byId( w.mount, 'design-font-mono' ).value = 'zeta-mono';
+	fire( byId( w.mount, 'design-font-mono' ), 'change' );
+	check( 'B. a mono font that is set is one custom value of the section Type, and the head says that it changed', part('summary').textContent === W('msg/own-one') && part('badge').hidden !== true && part('badge').textContent === W('state/changed-mark') );
+}
+
+{
 	// Reload drops this tab's work and draws what is saved; Cancel leaves everything as it is
 	const w = world();
 
@@ -808,7 +871,7 @@ const wanted = new Set();
 		findAll( w.mount, function( node ) { return /(^| )design-chip(-wide)?( |$)/.test( String( node.className ) ) } ).length === 0
 		&& Array.from( asked ).filter( function( key ) { return key.indexOf('/_admin/design/chip/') === 0 } ).length === 0 );
 	const field = function( key ) { return rowOf( w, key ).field };
-	const keys = [ 'color-1', 'color-2', 'tone', 'mode', 'font-title', 'font-text', 'font-button', 'size', 'text', 'space' ];
+	const keys = [ 'color-1', 'color-2', 'tone', 'mode', 'font-title', 'font-text', 'font-button', 'font-mono', 'size', 'text', 'space' ];
 	const classes = function( node ) { return String( node.className ).split(' ') };
 
 	keys.forEach( function( key ) {
@@ -825,7 +888,7 @@ const wanted = new Set();
 
 	// The label of a colour and of a font names its control: without a target of its own a label takes the first control in it for one, which is the reset button, and a
 	// press on the words would reset the value
-	[ 'color-1', 'color-2', 'font-title', 'font-text', 'font-button' ].forEach( function( key ) {
+	[ 'color-1', 'color-2', 'font-title', 'font-text', 'font-button', 'font-mono' ].forEach( function( key ) {
 
 		const label = rowOf( w, key ).end.parentNode;
 

@@ -548,7 +548,7 @@ function packageEntry( array &$appData, string $kind, string $key, array $files,
 		// The stacks of the system are no fonts of a repository: which they are, the feature that draws the brand says
 		$fonts = [];
 
-		foreach( [ 'font-title', 'font-text', 'font-button' ] as $role ) {
+		foreach( [ 'font-title', 'font-text', 'font-button', 'font-mono' ] as $role ) {
 
 			$font = ( (array) ( $json['brand'] ?? [] ) )[$role] ?? null;
 

@@ -1,6 +1,6 @@
 /**
  *	Nino features
- *	Design						The panel "Design" (#design, see Modules\Design\Admin): the colours, the tone, the mode and the three fonts of the brand, the three
+ *	Design						The panel "Design" (#design, see Modules\Design\Admin): the colours, the tone, the mode and the four fonts of the brand, the three
  *										sizes, the way to the image places of the logo and the palette that is worked out of the colours - beside the website as the draft
  *										would draw it, and the bar of a work surface that saves it as a whole.
  *
@@ -21,11 +21,11 @@
 
 	// The values of the brand and of the sizes, and the sections they stand in
 	const FOLLOWING		= [ 'font-text', 'font-button' ];
-	const BRAND_KEYS	= [ 'color-1', 'color-2', 'tone', 'mode', 'font-title', 'font-text', 'font-button' ];
+	const BRAND_KEYS	= [ 'color-1', 'color-2', 'tone', 'mode', 'font-title', 'font-text', 'font-button', 'font-mono' ];
 	const SIZE_KEYS		= [ 'size', 'text', 'space' ];
 	// The sentence behind the (?) of a section, where it has one: the key of the hint
 	const HELP				= { colours : 'colour', type : 'type', mode : 'mode', sizes : 'sizes' };
-	const SECTIONS		= [ [ 'colours', [ 'color-1', 'color-2', 'tone' ] ], [ 'type', [ 'font-title', 'font-text', 'font-button' ] ], [ 'mode', [ 'mode' ] ], [ 'sizes', SIZE_KEYS ], [ 'logo', [] ] ];
+	const SECTIONS		= [ [ 'colours', [ 'color-1', 'color-2', 'tone' ] ], [ 'type', [ 'font-title', 'font-text', 'font-button', 'font-mono' ] ], [ 'mode', [ 'mode' ] ], [ 'sizes', SIZE_KEYS ], [ 'logo', [] ] ];
 	const TONES				= [ 'warm', 'neutral', 'cool' ];
 	const MODES				= [ 'light', 'dark', 'auto' ];
 	const SIZES				= [ 'small', 'medium', 'large' ];
@@ -458,7 +458,9 @@
 	// The options of a font: the stacks of the system and the folders of public/fonts/ the answer names, and the value where it is none of them
 	const fontOptions = function( key ) {
 
-		const options = S.data.fonts.map( function( font ) { return { value : font.key, label : fontName( font.key ) } } );
+		// The font of the code is offered the fonts of equal width first, each group in the order of the answer; no font is left out
+		const fonts = key === 'font-mono' ? S.data.fonts.filter( function( font ) { return font.mono === true } ).concat( S.data.fonts.filter( function( font ) { return font.mono !== true } ) ) : S.data.fonts;
+		const options = fonts.map( function( font ) { return { value : font.key, label : fontName( font.key ) } } );
 		const shown = valueOf( key );
 
 		// A font that is named and is no folder any more is still the value: it is shown as it is, with a word that it is not there, and the site draws the stack
@@ -739,7 +741,7 @@
 		}
 
 		if( key === 'type' )
-			[ 'font-title', 'font-text', 'font-button' ].forEach( function( font ) { body.appendChild( row( font, fontField( font ) ) ) } );
+			[ 'font-title', 'font-text', 'font-button', 'font-mono' ].forEach( function( font ) { body.appendChild( row( font, fontField( font ) ) ) } );
 		else if( key === 'sizes' )
 			SIZE_KEYS.forEach( function( size ) { body.appendChild( row( size, choiceField( size, SIZES ) ) ) } );
 		else
@@ -1005,10 +1007,10 @@
 	} );
 
 	/**
-	 *	The folders of public/fonts/ changed on the tab Fonts: the three fonts of the brand are offered what is there, the values as they are typed. Nothing
+	 *	The folders of public/fonts/ changed on the tab Fonts: the fonts of the brand are offered what is there, the values as they are typed. Nothing
 	 *	is done where the panel was not shown yet - it asks for the fonts itself then
 	 *
-	 *	@param		{Array}		fonts					[ { key, name, system }, ... ] as the API of the fonts says them
+	 *	@param		{Array}		fonts					[ { key, name, system, mono }, ... ] as the API of the fonts says them
 	 *
 	 *	@return		{void}
 	 */
@@ -1019,7 +1021,7 @@
 
 		S.data.fonts.splice( 0, S.data.fonts.length, ...fonts );
 
-		[ 'font-title', 'font-text', 'font-button' ].forEach( function( key ) {
+		[ 'font-title', 'font-text', 'font-button', 'font-mono' ].forEach( function( key ) {
 
 			if( S.made[key] !== undefined && typeof S.made[key].options === 'function' )
 				S.made[key].options();

@@ -12,7 +12,7 @@ Ein Theme ist ein Ordner aus einfachen Dateien und enthält keinen Code. Es sagt
 - *Stile*, benannte Aussehen einer Komponente oder der Seite, jeder eine Klasse mit dem CSS, das ihn zeichnet, und den *Standardstil*, den eine Komponente oder die Seite nimmt, wo eine Seite keinen nennt;
 - eigenes CSS, in `theme.css` und im CSS eines Teils;
 - *Blocks*, Stücke einer Seite, die man mit dem Seitenbauer einsetzt, jeder mit *Varianten*, den Formen, in denen er vorkommt;
-- einen Vorschlag für die Marke: zwei Farben, eine Tönung, einen Modus und drei Schriften.
+- einen Vorschlag für die Marke: zwei Farben, eine Tönung, einen Modus und vier Schriften.
 
 Ein Theme enthält weder die Worte noch die Bilder einer Seite, und es besitzt die Marke nicht. Farben, Schriften und Größen einer Website gehören dem Projekt (das Feature `design` setzt sie); ein Theme schlägt Farben und Schriften nur vor, und der Vorschlag gilt dort, wo das Projekt nichts Eigenes gesetzt hat.
 
@@ -242,7 +242,7 @@ Die Schlüssel, die eine Datei tragen darf:
 | --- | --- | --- |
 | `theme.json` | `Packages::THEME_KEYS` | `key`, `version`, `name`, `description`, `license`, `brand`, `frames`, `source` |
 | `part.json` | `Packages::PART_KEYS` | `contract`, `tokens`, `looks`, `standard`, `source` |
-| `brand` in `theme.json` | `Brand::KEYS` | `color-1`, `color-2`, `tone`, `mode`, `font-title`, `font-text`, `font-button` |
+| `brand` in `theme.json` | `Brand::KEYS` | `color-1`, `color-2`, `tone`, `mode`, `font-title`, `font-text`, `font-button`, `font-mono` |
 | `category` in `block.json` | `Blocks::CATEGORIES` | `intro`, `content`, `trust`, `offer`, `action`, `contact`, `header`, `footer` |
 
 Ein Stil in `looks` trägt `label`, `ground`, `directions`, `tokens` und `source`, wobei `directions` ein bis drei der Richtungen des Kernels in deren Reihenfolge sind; ein Stil der Seite, `looks.page.<look>`, trägt zusätzlich `hidden` und keine `directions`. Ein Stil nur aus Werten, ohne Datei, zählt zu den acht Stilen seiner Komponente, und die Seite hat höchstens acht Stile.
@@ -256,13 +256,13 @@ Eine Gruppe von Komponenten bietet Tokens an: einen Namen `<component>.<name>`, 
 | --- | --- | --- |
 | alle Arten | `Components::KINDS` | `space`, `text`, `length`, `number`, `time`, `choice`, `colour`, `font` |
 | die Rollen einer Farbe | `Components::COLOURS` | `ink`, `ink-quiet`, `accent`, `second`, `line`, `ground` |
-| die Worte einer Schrift | `Components::FONTS` | `title`, `text`, `button` |
+| die Worte einer Schrift | `Components::FONTS` | `title`, `text`, `button`, `mono` |
 | die Gründe | `Components::GROUNDS` | `none`, `base`, `alt`, `tint`, `primary`, `dark` |
 
 - `space`, `text`, `length` nehmen einen Anteil des Standards, `120%` (1% bis 1000%), oder eine Länge mit Einheit: `rem`, `px`, `em`, `ch`, `vw`, `vh` oder `0`. Ein Anteil verhält sich wie der Standard: ein fließender Standard bleibt fließend. Bei einem Token `space` oder `text` wächst eine Länge in `rem`, `px`, `ch`, `vw` oder `vh` mit den Größen des Projekts; `em` bleibt, wie geschrieben. Ein Token `length`, das als vorzeichenfähig gekennzeichnet ist, darf ein Minus nehmen, `-0.02em`. Nichts anderes ist ein Wert: kein `calc()`, kein `var()`.
 - `number` nimmt eine Zahl innerhalb der Grenzen des Tokens, auf seinen Schritten; `time` nimmt `0.3s` oder `150ms`; `choice` nimmt eines der Worte, die das Token aufführt.
 - `colour` nimmt eine Rolle der Marke, als Wort allein geschrieben (`accent`), nie eine Farbe; das Stylesheet schreibt `var(--brand-accent)`. Ein Farb-Token wird auch auf jedem Grund gesetzt, damit es mit der Schriftfarbe dieses Grundes ausgerechnet wird.
-- `font` nimmt `title`, `text` oder `button`.
+- `font` nimmt `title`, `text`, `button` oder `mono`.
 
 Die Tokens der Seite gehören dem Kernel. Der Teil der Seite nennt sie ohne `--page-`; die dritte Spalte ist der Standard:
 
@@ -292,7 +292,7 @@ Die Tokens der Seite gehören dem Kernel. Der Teil der Seite nennt sie ohne `--p
 
 Das Theme-Lab zeigt sie mit den Bezeichnungen des Kernels, zum Beispiel **Rundung**.
 
-Der Markenvorschlag in `theme.json` nennt `color-1` und `color-2` als sechsstellige Farben (`#a8542b`), `tone` als eine der Tönungen, `mode` als einen der Modi und `font-title`, `font-text` und `font-button` als eine Schrift des Systems oder des Projekts:
+Der Markenvorschlag in `theme.json` nennt `color-1` und `color-2` als sechsstellige Farben (`#a8542b`), `tone` als eine der Tönungen, `mode` als einen der Modi und `font-title`, `font-text`, `font-button` und `font-mono` als eine Schrift des Systems oder des Projekts; fehlt `font-mono`, gilt die Schrift des Systems:
 
 <!-- table: constants -->
 | Der Marke | Konstante | Worte |

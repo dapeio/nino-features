@@ -52,7 +52,7 @@ const asked = new Set();
 const W = function( key, ...params ) { return String( words.en['/_admin/design/fonts/'+ key] ).replace( /%[sdn]/g, function() { return String( params.shift() ) } ) };
 const E = function( code, ...params ) { return String( words.en['/_admin/error/'+ code] ).replace( /%[sdn]/g, function() { return String( params.shift() ) } ) };
 
-const FONTS = [ { key : 'system-sans', name : 'system-sans', system : true }, { key : 'system-serif', name : 'system-serif', system : true }, { key : 'system-mono', name : 'system-mono', system : true } ];
+const FONTS = [ { key : 'system-sans', name : 'system-sans', system : true, mono : false }, { key : 'system-serif', name : 'system-serif', system : true, mono : false }, { key : 'system-mono', name : 'system-mono', system : true, mono : true } ];
 
 /** An installed family as the API says it */
 function installed( key, name, change ) {
@@ -69,7 +69,7 @@ function view( change ) {
 	return Object.assign( { installed : [], repository : { state : 'ready', host : 'fonts.example.test', ownKey : true, settings : true }, available : null, fonts : FONTS.slice() }, change ?? {} );
 }
 
-const DEFAULTS = { 'color-1' : '#1c5db8', 'color-2' : '#17233a', tone : 'neutral', mode : 'auto', 'font-title' : 'system-sans', 'font-text' : 'system-sans', 'font-button' : 'system-sans' };
+const DEFAULTS = { 'color-1' : '#1c5db8', 'color-2' : '#17233a', tone : 'neutral', mode : 'auto', 'font-title' : 'system-sans', 'font-text' : 'system-sans', 'font-button' : 'system-sans', 'font-mono' : 'system-mono' };
 
 /** What design/open answers: the screen of the panel, with the fonts there are */
 function open( change ) {
@@ -235,7 +235,7 @@ function world( options ) {
 	const alone = world( { panel : false } );
 
 	alone.show();
-	alone.answer( 200, view( { fonts : FONTS.concat( [ { key : 'inter', name : 'Inter', system : false } ] ) } ) );
+	alone.answer( 200, view( { fonts : FONTS.concat( [ { key : 'inter', name : 'Inter', system : false, mono : true } ] ) } ) );
 	check( 'A. a tab that is shown before the panel ever was draws all the same: there is no list of the brand to put the fonts into yet, and the panel asks for its own when it is shown', alone.byTag( alone.box(), 'section' ).length === 2 && alone.panel.data === null );
 }
 
@@ -504,7 +504,7 @@ function world( options ) {
 	const available = function( change ) { return { fetched : 1794816000, stale : false, families : list.map( function( one ) { return Object.assign( {}, one, change[one.slug] ?? {} ) } ) } };
 
 	w.show();
-	w.answer( 200, view( { available : available( {} ), installed : [ installed( 'fraunces', 'Fraunces', { version : '0.9', used : [ 'font-title' ] } ) ], fonts : FONTS.concat( [ { key : 'fraunces', name : 'Fraunces', system : false } ] ) } ) );
+	w.answer( 200, view( { available : available( {} ), installed : [ installed( 'fraunces', 'Fraunces', { version : '0.9', used : [ 'font-title' ] } ) ], fonts : FONTS.concat( [ { key : 'fraunces', name : 'Fraunces', system : false, mono : false } ] ) } ) );
 
 	const row = function( slug ) { return w.byClass( w.box(), 'design-fonts-row' ).find( function( one ) { return one.dataset.slug === slug } ) };
 	const button = w.button( row('inter'), W('available/install') );
@@ -528,23 +528,23 @@ function world( options ) {
 	own.value = 'fraunces';
 	fire( own, 'change' );
 
-	check( 'D. before the install the three fonts of the panel are offered what the tab knew: the stacks of the system and the family that is installed', [ 'font-title', 'font-text', 'font-button' ].every( function( key ) { return w.optionsOf( key ) === 'system-sans,system-serif,system-mono,fraunces' } ) && own.value === 'fraunces' );
+	check( 'D. before the install the fonts of the panel are offered what the tab knew: the stacks of the system and the family that is installed', [ 'font-title', 'font-text', 'font-button' ].every( function( key ) { return w.optionsOf( key ) === 'system-sans,system-serif,system-mono,fraunces' } ) && w.optionsOf( 'font-mono' ) === 'system-mono,system-sans,system-serif,fraunces' && own.value === 'fraunces' );
 
 	fire( button, 'click' );
 	w.answer( 200, Object.assign( { result : { slug : 'inter', updated : false } }, view( { available : available( { inter : { installed : '1.0' } } ), installed : [ installed( 'fraunces', 'Fraunces', { version : '0.9', used : [ 'font-title' ] } ), installed( 'inter', 'Inter', { version : '1.0' } ) ],
-		fonts : FONTS.concat( [ { key : 'fraunces', name : 'Fraunces', system : false }, { key : 'inter', name : 'Inter', system : false } ] ) } ) ) );
+		fonts : FONTS.concat( [ { key : 'fraunces', name : 'Fraunces', system : false, mono : false }, { key : 'inter', name : 'Inter', system : false, mono : true } ] ) } ) ) );
 
 	check( 'D. a family that is installed is said, has its card among the installed, and the focus is on the name of that card', w.said() === W( 'msg/installed', 'Inter' ) && w.byClass( w.box(), 'design-fonts-card' ).map( function( one ) { return one.dataset.font } ).join() === 'fraunces,inter' && w.doc.getElementById('design-fonts-title-inter').focused === true );
 	check( 'D. the brand is offered the family at once: the list of fonts the panel holds - the one the brand picks from - is the one of the answer, in place', w.panel.data.fonts === brandList && brandList.map( function( font ) { return font.key } ).join() === 'system-sans,system-serif,system-mono,fraunces,inter' );
-	check( 'D. ...and the three fonts of the panel are offered the family, whatever the person has typed there and not saved stays as it is', [ 'font-title', 'font-text', 'font-button' ].every( function( key ) { return w.optionsOf( key ) === 'system-sans,system-serif,system-mono,fraunces,inter' } ) && own.value === 'fraunces' && w.select('font-title') === own );
+	check( 'D. ...and the fonts of the panel are offered the family, whatever the person has typed there and not saved stays as it is', [ 'font-title', 'font-text', 'font-button' ].every( function( key ) { return w.optionsOf( key ) === 'system-sans,system-serif,system-mono,fraunces,inter' } ) && w.optionsOf( 'font-mono' ) === 'system-mono,inter,system-sans,system-serif,fraunces' && own.value === 'fraunces' && w.select('font-title') === own );
 	check( 'D. the row of the list says that it is installed and has no button any more', w.text( row('inter') ).indexOf( W('available/installed') ) !== -1 && w.byTag( row('inter'), 'button' ).length === 0 );
 
 	const update = w.button( row('fraunces'), W( 'available/update', '2.0' ) );
 
 	fire( update, 'click' );
 	w.answer( 200, Object.assign( { result : { slug : 'fraunces', updated : true } }, view( { available : available( { inter : { installed : '1.0' }, fraunces : { installed : '2.0' } } ), installed : [ installed( 'fraunces', 'Fraunces', { version : '2.0', used : [ 'font-title' ] } ), installed( 'inter', 'Inter', { version : '1.0' } ) ],
-		fonts : FONTS.concat( [ { key : 'fraunces', name : 'Fraunces', system : false }, { key : 'inter', name : 'Inter', system : false } ] ) } ) ) );
-	check( 'D. an answer that leaves the fonts as they were - an update - leaves the fonts of the panel as they were', [ 'font-title', 'font-text', 'font-button' ].every( function( key ) { return w.optionsOf( key ) === 'system-sans,system-serif,system-mono,fraunces,inter' } ) && own.value === 'fraunces' );
+		fonts : FONTS.concat( [ { key : 'fraunces', name : 'Fraunces', system : false, mono : false }, { key : 'inter', name : 'Inter', system : false, mono : true } ] ) } ) ) );
+	check( 'D. an answer that leaves the fonts as they were - an update - leaves the fonts of the panel as they were', [ 'font-title', 'font-text', 'font-button' ].every( function( key ) { return w.optionsOf( key ) === 'system-sans,system-serif,system-mono,fraunces,inter' } ) && w.optionsOf( 'font-mono' ) === 'system-mono,inter,system-sans,system-serif,fraunces' && own.value === 'fraunces' );
 	check( 'D. an update of a family the brand uses says that the stylesheet of the website has the faces as they were until it is built once more', w.said() === W( 'msg/updated-used', 'Fraunces' ) && W( 'msg/updated-used', 'x' ) !== W( 'msg/updated', 'x' ) );
 }
 
@@ -554,7 +554,7 @@ function world( options ) {
 	const w = world();
 
 	w.show();
-	w.answer( 200, view( { installed : [ installed( 'inter', 'Inter' ), installed( 'open-sans', 'Open Sans' ) ], fonts : FONTS.concat( [ { key : 'inter', name : 'Inter', system : false }, { key : 'open-sans', name : 'Open Sans', system : false } ] ) } ) );
+	w.answer( 200, view( { installed : [ installed( 'inter', 'Inter' ), installed( 'open-sans', 'Open Sans' ) ], fonts : FONTS.concat( [ { key : 'inter', name : 'Inter', system : false, mono : true }, { key : 'open-sans', name : 'Open Sans', system : false, mono : false } ] ) } ) );
 
 	const card = function( key ) { return w.byClass( w.box(), 'design-fonts-card' ).find( function( one ) { return one.dataset.font === key } ) };
 	const remove = w.button( card('inter'), W('installed/remove') );
@@ -580,10 +580,10 @@ function world( options ) {
 
 	const brandList = w.panel.data.fonts;
 
-	w.answer( 200, Object.assign( { result : { slug : 'inter' } }, view( { installed : [ installed( 'open-sans', 'Open Sans' ) ], fonts : FONTS.concat( [ { key : 'open-sans', name : 'Open Sans', system : false } ] ) } ) ) );
+	w.answer( 200, Object.assign( { result : { slug : 'inter' } }, view( { installed : [ installed( 'open-sans', 'Open Sans' ) ], fonts : FONTS.concat( [ { key : 'open-sans', name : 'Open Sans', system : false, mono : false } ] ) } ) ) );
 	check( 'E. a family that is deleted is said, its card is gone, the focus is on the heading of the installed - and the brand is not offered it any more', w.said() === W( 'msg/removed', 'Inter' ) && card('inter') === undefined && card('open-sans') !== undefined
 		&& w.doc.getElementById('design-fonts-installed-title').focused === true && w.panel.data.fonts === brandList && brandList.map( function( font ) { return font.key } ).join() === 'system-sans,system-serif,system-mono,open-sans'
-		&& [ 'font-title', 'font-text', 'font-button' ].every( function( key ) { return w.optionsOf( key ) === 'system-sans,system-serif,system-mono,open-sans' } ) );
+		&& [ 'font-title', 'font-text', 'font-button' ].every( function( key ) { return w.optionsOf( key ) === 'system-sans,system-serif,system-mono,open-sans' } ) && w.optionsOf( 'font-mono' ) === 'system-mono,system-sans,system-serif,open-sans' );
 
 	const show = w.button( card('open-sans'), W('installed/license-show') );
 
@@ -624,28 +624,28 @@ function world( options ) {
 	const list = [ family( 'inter', 'Inter' ) ];
 
 	w.show();
-	w.answer( 200, view( { available : { fetched : 1794816000, stale : false, families : list }, installed : [ installed( 'open-sans', 'Open Sans' ) ], fonts : FONTS.concat( [ { key : 'open-sans', name : 'Open Sans', system : false } ] ) } ) );
+	w.answer( 200, view( { available : { fetched : 1794816000, stale : false, families : list }, installed : [ installed( 'open-sans', 'Open Sans' ) ], fonts : FONTS.concat( [ { key : 'open-sans', name : 'Open Sans', system : false, mono : false } ] ) } ) );
 
 	// An install that is done and whose stylesheet is not: the answer is a failure that holds the view as it is
 	fire( w.button( w.byClass( w.box(), 'design-fonts-row' )[0], W('available/install') ), 'click' );
 	w.answer( 500, Object.assign( { error : 'the stylesheet of the brand could not be written', code : 'design_fonts_build', params : [], field : '' }, view( {
 		available : { fetched : 1794816000, stale : false, families : [ family( 'inter', 'Inter', { installed : '1.0' } ) ] }, installed : [ installed( 'open-sans', 'Open Sans' ), installed( 'inter', 'Inter', { version : '1.0' } ) ],
-		fonts : FONTS.concat( [ { key : 'inter', name : 'Inter', system : false }, { key : 'open-sans', name : 'Open Sans', system : false } ] ) } ) ) );
+		fonts : FONTS.concat( [ { key : 'inter', name : 'Inter', system : false, mono : true }, { key : 'open-sans', name : 'Open Sans', system : false, mono : false } ] ) } ) ) );
 
 	const card = function( key ) { return w.byClass( w.box(), 'design-fonts-card' ).find( function( one ) { return one.dataset.font === key } ) };
 
 	check( 'E2. an install whose stylesheet could not be built is said as a failure and the screen is drawn from the view the answer holds: the family is among the installed, its row has no button, and the focus is on its card',
 		w.said() === E('design_fonts_build') && card('inter') !== undefined && w.byTag( w.byClass( w.box(), 'design-fonts-row' )[0], 'button' ).length === 0 && w.doc.getElementById('design-fonts-title-inter').focused === true );
-	check( 'E2. ...and the three fonts of the panel are offered the family', [ 'font-title', 'font-text', 'font-button' ].every( function( key ) { return w.optionsOf( key ) === 'system-sans,system-serif,system-mono,inter,open-sans' } ) );
+	check( 'E2. ...and the fonts of the panel are offered the family', [ 'font-title', 'font-text', 'font-button' ].every( function( key ) { return w.optionsOf( key ) === 'system-sans,system-serif,system-mono,inter,open-sans' } ) && w.optionsOf( 'font-mono' ) === 'system-mono,inter,system-sans,system-serif,open-sans' );
 
 	// A delete that is done and whose stylesheet is not
 	fire( w.button( card('inter'), W('installed/remove') ), 'click' );
 	w.choose( W('installed/remove') );
-	w.answer( 500, Object.assign( { error : 'the stylesheet of the brand could not be written', code : 'design_fonts_build', params : [], field : '' }, view( { installed : [ installed( 'open-sans', 'Open Sans' ) ], fonts : FONTS.concat( [ { key : 'open-sans', name : 'Open Sans', system : false } ] ) } ) ) );
+	w.answer( 500, Object.assign( { error : 'the stylesheet of the brand could not be written', code : 'design_fonts_build', params : [], field : '' }, view( { installed : [ installed( 'open-sans', 'Open Sans' ) ], fonts : FONTS.concat( [ { key : 'open-sans', name : 'Open Sans', system : false, mono : false } ] ) } ) ) );
 
 	check( 'E2. a delete whose stylesheet could not be built is said as a failure and the screen is drawn from the view the answer holds: the card is gone and the panel is offered the fonts that are left',
 		w.said() === E('design_fonts_build') && card('inter') === undefined && card('open-sans') !== undefined && w.doc.getElementById('design-fonts-installed-title').focused === true
-		&& [ 'font-title', 'font-text', 'font-button' ].every( function( key ) { return w.optionsOf( key ) === 'system-sans,system-serif,system-mono,open-sans' } ) );
+		&& [ 'font-title', 'font-text', 'font-button' ].every( function( key ) { return w.optionsOf( key ) === 'system-sans,system-serif,system-mono,open-sans' } ) && w.optionsOf( 'font-mono' ) === 'system-mono,system-sans,system-serif,open-sans' );
 }
 
 // --- F. the settings ----------------------------------------------------------------------------------------------------------
@@ -1129,7 +1129,7 @@ function world( options ) {
 	// What the script puts together: the sentence of a state of the repository, the name of a category, a role of the brand, why a family cannot be installed, and the tab
 	[ 'off', 'internal', 'unsupported', 'badkey' ].forEach( function( state ) { wanted.add( '/_admin/design/fonts/available/'+ state ) } );
 	[ 'all', 'sans', 'serif', 'display', 'handwriting', 'mono', 'other' ].forEach( function( category ) { wanted.add( '/_admin/design/fonts/category/'+ category ) } );
-	[ 'font-title', 'font-text', 'font-button' ].forEach( function( role ) { wanted.add( '/_admin/design/fonts/role/'+ role ) } );
+	[ 'font-title', 'font-text', 'font-button', 'font-mono' ].forEach( function( role ) { wanted.add( '/_admin/design/fonts/role/'+ role ) } );
 	[ 'family', 'system' ].forEach( function( problem ) { wanted.add( '/_admin/design/fonts/available/problem-'+ problem ) } );
 	[ 'msg/updated', 'msg/updated-used', 'available/from', 'available/from-own', 'tab/fonts' ].forEach( function( key ) { wanted.add( '/_admin/design/fonts/'+ key ) } );
 

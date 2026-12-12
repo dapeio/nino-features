@@ -86,7 +86,7 @@ namespace Nino\Modules\Design {
 		private const array FALLBACKS = [ 'sans' => 'sans-serif', 'serif' => 'serif', 'display' => 'sans-serif', 'handwriting' => 'sans-serif', 'mono' => 'monospace', 'other' => 'sans-serif' ];
 
 		// The keys of the brand that name a font, in the order of their roles
-		private const array ROLES = [ 'font-title', 'font-text', 'font-button' ];
+		private const array ROLES = [ 'font-title', 'font-text', 'font-button', 'font-mono' ];
 
 		// The tab of the pane of the panel: after the panel's own screen, before the tab of the settings
 		public static function nav(): array {
@@ -295,14 +295,14 @@ namespace Nino\Modules\Design {
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *
-		 *	@return 	array											A list of { key, name, system }
+		 *	@return 	array											A list of { key, name, system, mono }
 		 */
 		public static function fonts( array &$appData ): array {
 
 			$fonts = [];
 
 			foreach( Brand::fonts( $appData ) as $slug => $font )
-				$fonts[] = [ 'key' => $slug, 'name' => $font['name'], 'system' => $font['system'] ];
+				$fonts[] = [ 'key' => $slug, 'name' => $font['name'], 'system' => $font['system'], 'mono' => $font['mono'] ];
 
 			return $fonts;
 		}

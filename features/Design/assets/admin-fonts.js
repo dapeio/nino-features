@@ -247,7 +247,7 @@
 
 	/**
 	 *	The fonts the brand picks from are what the answer says: the panel Design is given the list, and where it holds one that is another than
-	 *	this, its three fonts are offered what is in public/fonts/ at once. The panel holds none until it was shown once, and asks for the fonts
+	 *	this, its fonts of the brand are offered what is in public/fonts/ at once. The panel holds none until it was shown once, and asks for the fonts
 	 *	itself then
 	 *
 	 *	@param		{Object}		response

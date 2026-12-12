@@ -173,7 +173,7 @@ function themeFiles( string $key, string $version = '1.0.0', string $mark = 'v1'
 	$blockJson['source'] = [ 'theme' => 'nino', 'name' => 'Nino', 'version' => '1.0.0' ];
 
 	return themeForm( [
-		'theme.json'	=> $json( [ 'key' => $key, 'version' => $version, 'name' => $words( 'Probe '. $key, 'Probe '. $key ), 'description' => $words( 'Ein Theme zum Prüfen.', 'A theme to test.' ), 'license' => 'MIT', 'brand' => [ 'color-1' => '#9a4b1d', 'mode' => 'dark', 'font-title' => 'system-serif' ] ] ),
+		'theme.json'	=> $json( [ 'key' => $key, 'version' => $version, 'name' => $words( 'Probe '. $key, 'Probe '. $key ), 'description' => $words( 'Ein Theme zum Prüfen.', 'A theme to test.' ), 'license' => 'MIT', 'brand' => [ 'color-1' => '#9a4b1d', 'mode' => 'dark', 'font-title' => 'system-serif', 'font-mono' => 'system-serif' ] ] ),
 		'theme.css'		=> ".theme-note { color: var(--brand-ink); }\n/* ". $mark. " */\n",
 		'preview.webp'	=> (string) base64_decode( 'UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA==' ),
 		'LICENSE.txt'	=> "MIT\n",
@@ -504,12 +504,12 @@ themeRemove( $private. '/data/theme/live' );
 $put = Theme::write( $appData, themeFiles( 'probe-one' ), Theme::stamp( $appData ) );
 check( 'the working theme is made anew, with no folder before it', $put['problem'] === null && themeTree( $current ) === themeFiles( 'probe-one' ) );
 
-$unsorted = $json( [ 'source' => [ 'version' => '1.0.0', 'name' => $words( 'Nino', 'Nino' ), 'theme' => 'nino' ], 'brand' => [ 'font-title' => 'system-serif', 'color-1' => '#9a4b1d' ], 'license' => 'MIT', 'description' => [ 'en_US' => 'A theme to test.', 'de_DE' => 'Ein Theme zum Prüfen.' ], 'name' => [ 'en_US' => 'Probe', 'de_DE' => 'Probe' ], 'version' => '1.0.0', 'key' => 'probe-one' ] );
+$unsorted = $json( [ 'source' => [ 'version' => '1.0.0', 'name' => $words( 'Nino', 'Nino' ), 'theme' => 'nino' ], 'brand' => [ 'font-mono' => 'system-mono', 'font-button' => 'system-serif', 'font-title' => 'system-serif', 'color-1' => '#9a4b1d' ], 'license' => 'MIT', 'description' => [ 'en_US' => 'A theme to test.', 'de_DE' => 'Ein Theme zum Prüfen.' ], 'name' => [ 'en_US' => 'Probe', 'de_DE' => 'Probe' ], 'version' => '1.0.0', 'key' => 'probe-one' ] );
 $part = (string) json_encode( [ 'standard' => [ 'section-wrap' => 'band' ], 'looks' => [ 'section-wrap' => [ 'band' => [ 'source' => [ 'version' => '1.0.0', 'theme' => 'nino', 'name' => 'Nino' ], 'label' => [ 'en_US' => 'Band', 'de_DE' => 'Band' ] ] ] ], 'tokens' => [ 'section-wrap.space' => '3rem', 'section-col.radius' => '150%' ], 'contract' => 'basis@^1.0' ], JSON_UNESCAPED_SLASHES );
 $wrote = Theme::write( $appData, [ 'theme.json' => $unsorted, 'parts/section/part.json' => $part ], Theme::stamp( $appData ) );
 $text = (string) file_get_contents( $current. '/theme.json' );
 check( 'a json file is written in one form: the keys of its kind in their order, the maps of words and tokens sorted, the indentation of php, slashes and umlauts as they are, a line feed at the end', $wrote['problem'] === null
-	&& array_keys( (array) json_decode( $text, true ) ) === [ 'key', 'version', 'name', 'description', 'license', 'brand', 'source' ] && array_keys( (array) json_decode( $text, true )['brand'] ) === [ 'color-1', 'font-title' ] && array_keys( (array) json_decode( $text, true )['source'] ) === [ 'theme', 'name', 'version' ]
+	&& array_keys( (array) json_decode( $text, true ) ) === [ 'key', 'version', 'name', 'description', 'license', 'brand', 'source' ] && array_keys( (array) json_decode( $text, true )['brand'] ) === [ 'color-1', 'font-title', 'font-button', 'font-mono' ] && array_keys( (array) json_decode( $text, true )['source'] ) === [ 'theme', 'name', 'version' ]
 	&& str_contains( $text, "\n    \"key\": \"probe-one\",\n" ) === true && str_contains( $text, 'Prüfen' ) === true && str_ends_with( $text, "}\n" ) === true && array_keys( (array) json_decode( $text, true )['name'] ) === [ 'de_DE', 'en_US' ]
 	&& array_keys( (array) json_decode( (string) file_get_contents( $current. '/parts/section/part.json' ), true ) ) === [ 'contract', 'tokens', 'looks', 'standard' ]
 	&& array_keys( (array) json_decode( (string) file_get_contents( $current. '/parts/section/part.json' ), true )['tokens'] ) === [ 'section-col.radius', 'section-wrap.space' ]
@@ -936,7 +936,7 @@ $brandCss = static fn(): string => is_file( $private. '/assets/brand.css' ) === 
 check( 'a project that sets one colour of its own has it in brand.css, and the working theme suggests nothing yet', Theme::brand( $appData ) === [] && str_contains( $brandCss(), '--brand-color-1: #112233;' ) === true && str_contains( $brandCss(), '--brand-scheme' ) === false );
 
 Theme::write( $appData, themeFiles( 'probe-one' ), Theme::stamp( $appData ) );
-check( 'the brand of the working theme is its suggestion, held to what Design takes', Theme::brand( $appData ) === [ 'color-1' => '#9a4b1d', 'mode' => 'dark', 'font-title' => 'system-serif' ] );
+check( 'the brand of the working theme is its suggestion, held to what Design takes', Theme::brand( $appData ) === [ 'color-1' => '#9a4b1d', 'mode' => 'dark', 'font-title' => 'system-serif', 'font-mono' => 'system-serif' ] );
 $values = \Nino\Filesystem::getFileContent( $appData, \Nino\Modules\Design::VALUES, [] );
 
 $activated = Theme::activate( $appData, 'shipped', 'probe-ship', Theme::stamp( $appData ) );
@@ -944,7 +944,7 @@ check( 'activating a theme changes the suggestion: the mode the theme suggests i
 	$activated['problem'] === null && Theme::brand( $appData ) === [ 'mode' => 'light' ] && str_contains( $brandCss(), '--brand-scheme: light;' ) === true && str_contains( $brandCss(), '--brand-color-1: #112233;' ) === true && str_contains( $brandCss(), '#9a4b1d' ) === false
 	&& \Nino\Filesystem::getFileContent( $appData, \Nino\Modules\Design::VALUES, [] ) === $values && \Nino\Modules\Design::values( $appData ) === [ 'color-1' => '#112233' ] );
 Theme::activate( $appData, 'own', 'probe-one', Theme::stamp( $appData ) );
-check( 'and the next theme changes it again; values of the project stay', str_contains( $brandCss(), '--brand-scheme: dark;' ) === true && str_contains( $brandCss(), '--brand-font-title: Georgia' ) === true && \Nino\Modules\Design::values( $appData ) === [ 'color-1' => '#112233' ] );
+check( 'and the next theme changes it; values of the project stay', str_contains( $brandCss(), '--brand-scheme: dark;' ) === true && str_contains( $brandCss(), '--brand-font-title: Georgia' ) === true && str_contains( $brandCss(), '--brand-font-mono: Georgia' ) === true && \Nino\Modules\Design::values( $appData ) === [ 'color-1' => '#112233' ] );
 
 $bad = themeFiles( 'probe-one' );
 $bad['theme.json'] = $json( [ 'key' => 'probe-one', 'version' => '1.0.0', 'name' => $words( 'Probe', 'Probe' ), 'description' => $words( 'Ein Theme.', 'A theme.' ), 'brand' => [ 'mode' => 'blue', 'color-1' => '#9a4b1d' ] ] );
@@ -1861,7 +1861,7 @@ check( '...and it is deleted', Theme::removeState( $sts, (string) $bare['id'] )[
 // The first theme, and the values of Design of the project
 check( 'theme A is the working theme', themePut( $sts, $themes['st-a'] )['problem'] === null && Theme::report( $sts )['theme']['key'] === 'st-a' );
 themeRestart( $sts );
-$valuesOne = [ 'color-1' => '#112233', 'font-title' => 'system-serif' ];
+$valuesOne = [ 'color-1' => '#112233', 'font-title' => 'system-serif', 'font-mono' => 'system-serif' ];
 \Nino\Modules\Design::restore( $sts, $valuesOne );
 $wasFiles = Store::read( $sts )['files'];
 $wasDesign = $bytes( $stsDesign );
@@ -1951,6 +1951,16 @@ $lost = $toLight['state'];
 unlink( $stsStates. '/'. $lost. '/design.json' );
 $noDesign = Theme::restore( $sts, $lost, Theme::stamp( $sts ), true );
 check( 'a state that has lost its design.json is put back as far as it goes, and the answer says the values did not come back', $noDesign['problem'] === null && $noDesign['design'] === false && Theme::report( $sts )['theme']['key'] === $stateJson( $lost )['theme']['key'] && \Nino\Modules\Design::values( $sts ) === $valuesOne );
+
+// A state whose design.json has no font-mono brings the other values back and the mono font goes to the standard of the page
+$older = Theme::activate( $sts, 'own', 'st-c', Theme::stamp( $sts ) )['state'];
+$olderValues = \Nino\Modules\Design::values( $sts );
+$olderJson = (array) json_decode( (string) file_get_contents( $stsStates. '/'. $older. '/design.json' ), true );
+unset( $olderJson['font-mono'] );
+file_put_contents( $stsStates. '/'. $older. '/design.json', Store::form( 'design.json', (string) json_encode( $olderJson ) ) );
+$noMono = Theme::restore( $sts, $older, Theme::stamp( $sts ), true );
+check( 'a state with no font-mono in its design.json is put back with its other values, and the font of the code is not set: the standard of the page', $olderValues['font-mono'] === 'system-serif' && $noMono['problem'] === null && $noMono['design'] === true
+	&& \Nino\Modules\Design::values( $sts ) === [ 'color-1' => '#112233', 'font-title' => 'system-serif' ] && str_contains( $bytes( $stsBrand ), '--brand-font-title: Georgia' ) === true && str_contains( $bytes( $stsBrand ), '--brand-font-mono' ) === false );
 
 // A stale stamp: two people at once
 $stampBefore = Theme::stamp( $sts );

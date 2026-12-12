@@ -161,7 +161,8 @@ echo "\nB. The brand\n";
 $appData = designSite( 'design-brand' );
 $sandbox = ninoSandboxDir( $appData );
 
-check( 'the seven keys of the brand and the stacks of the system are what the other features read', Brand::KEYS === [ 'color-1', 'color-2', 'tone', 'mode', 'font-title', 'font-text', 'font-button' ]
+check( 'the keys of the brand and the stacks of the system are what the other features read: four fonts, the mono font last, system-mono as its default', Brand::KEYS === [ 'color-1', 'color-2', 'tone', 'mode', 'font-title', 'font-text', 'font-button', 'font-mono' ]
+	&& Brand::DEFAULTS['font-mono'] === 'system-mono' && array_keys( Brand::DEFAULTS ) === Brand::KEYS
 	&& array_keys( Brand::SYSTEM ) === [ 'system-sans', 'system-serif', 'system-mono' ] && Brand::SYSTEM['system-sans'] === Brand::fonts( $appData )['system-sans']['stack'] );
 
 $clean = Brand::clean( $appData, [ 'color-1' => '#9A4B1D' ] );
@@ -175,6 +176,7 @@ $wrong = [
 	'font-title'	=> [ 'nope', '../x', 'Open Sans', 'open-sans/../..', str_repeat( 'a', 300 ), 'system-sans ', 'OPEN-SANS', 'open-sans;', '', null, 5, [] ],
 	'font-text'		=> [ '../../etc/passwd', 'https://evil.example/f.css' ],
 	'font-button'	=> [ "system-sans\0" ],
+	'font-mono'		=> [ "system-mono\0", '../x' ],
 	'tone'			=> [ 'hot', 'Warm', null, '' ],
 	'mode'			=> [ 'blue', 'dark ', 'Auto', 1 ],
 ];
@@ -183,20 +185,23 @@ foreach( $wrong as $key => $values )
 	foreach( $values as $value )
 		$refused[] = Brand::clean( $appData, [ $key => $value ] ) === $key;
 
-check( 'a value the key does not take is refused by name, whatever it holds: '. count( $refused ). ' colours, fonts, tones and modes that are none, among them a colour with a semicolon, a path in a font, a url, a null byte', count( $refused ) === 41 && array_values( array_unique( $refused ) ) === [ true ] );
-check( 'and so is a key that is not one of the seven - a logo among them - and an input that is no map', Brand::clean( $appData, [ 'logo' => 'x.svg' ] ) === 'logo' && Brand::clean( $appData, [ 'color-1' => '#123456', 'favicon' => 'x' ] ) === 'favicon' && Brand::clean( $appData, 'no' ) === '' && Brand::clean( $appData, [ 'size' => 'large' ] ) === 'size' );
+check( 'a value the key does not take is refused by name, whatever it holds: '. count( $refused ). ' colours, fonts, tones and modes that are none, among them a colour with a semicolon, a path in a font, a url, a null byte', count( $refused ) === 43 && array_values( array_unique( $refused ) ) === [ true ] );
+check( 'and so is a key that is not one of the brand - a logo among them - and an input that is no map', Brand::clean( $appData, [ 'logo' => 'x.svg' ] ) === 'logo' && Brand::clean( $appData, [ 'color-1' => '#123456', 'favicon' => 'x' ] ) === 'favicon' && Brand::clean( $appData, 'no' ) === '' && Brand::clean( $appData, [ 'size' => 'large' ] ) === 'size' );
 
-check( 'a suggestion is a map of the seven keys with a value each takes, and a font of it is not looked for - it may be installed later', Brand::suggestion( [ 'color-1' => '#9A4B1D', 'font-title' => 'not-installed-yet', 'mode' => 'dark' ] ) === [ 'color-1' => '#9a4b1d', 'font-title' => 'not-installed-yet', 'mode' => 'dark' ]
+check( 'a suggestion is a map of the keys of the brand with a value each takes, and a font of it is not looked for - it may be installed later', Brand::suggestion( [ 'color-1' => '#9A4B1D', 'font-title' => 'not-installed-yet', 'mode' => 'dark', 'font-mono' => 'mono-not-installed-yet' ] ) === [ 'color-1' => '#9a4b1d', 'font-title' => 'not-installed-yet', 'mode' => 'dark', 'font-mono' => 'mono-not-installed-yet' ]
 	&& Brand::suggestion( [] ) === [] );
 check( '...and anything else is the key that is wrong: a value, a key there is none of, a font that is a path, an answer that is no map', Brand::suggestion( [ 'color-1' => 'red' ] ) === 'color-1' && Brand::suggestion( [ 'size' => 'large' ] ) === 'size' && Brand::suggestion( [ 'font-text' => '../x' ] ) === 'font-text'
 	&& Brand::suggestion( 'dark' ) === 'brand' && Brand::suggestion( null ) === 'brand' && Brand::suggestion( [ 'mode' => 'blue' ] ) === 'mode' );
 
+check( 'the font of the code is its own: it does not follow the font of the titles, and it is system-mono where nothing says otherwise, the own or the suggested font before that',
+	Brand::effective( [ 'font-title' => 'system-serif' ], [] )['font-mono'] === 'system-mono' && Brand::effective( [ 'font-title' => 'system-serif', 'font-mono' => 'system-sans' ], [] )['font-mono'] === 'system-sans'
+	&& Brand::effective( [], [ 'font-mono' => 'system-serif' ] )['font-mono'] === 'system-serif' && Brand::effective( [ 'font-mono' => 'system-sans' ], [ 'font-mono' => 'system-serif' ] )['font-mono'] === 'system-sans' && Brand::named( [ 'font-title' => 'system-serif' ], [] ) === [ 'font-title' ] );
 check( 'the value of every key: the own one, else the suggestion, else the default of Nino.css - and the keys that are named are those with an own value or a suggestion',
-	Brand::effective( [ 'color-1' => '#111111' ], [ 'color-1' => '#222222', 'tone' => 'warm' ] ) === [ 'color-1' => '#111111', 'color-2' => '#18191b', 'tone' => 'warm', 'mode' => 'auto', 'font-title' => 'system-sans', 'font-text' => 'system-sans', 'font-button' => 'system-sans' ]
+	Brand::effective( [ 'color-1' => '#111111' ], [ 'color-1' => '#222222', 'tone' => 'warm' ] ) === [ 'color-1' => '#111111', 'color-2' => '#18191b', 'tone' => 'warm', 'mode' => 'auto', 'font-title' => 'system-sans', 'font-text' => 'system-sans', 'font-button' => 'system-sans', 'font-mono' => 'system-mono' ]
 	&& Brand::named( [ 'mode' => 'dark' ], [ 'tone' => 'warm', 'mode' => 'light' ] ) === [ 'tone', 'mode' ] && Brand::named( [], [] ) === [] );
 check( 'the font of the text and of the buttons is the font of the titles where nothing else says - as it is in Nino.css - the own or suggested font of the titles included, and their own value or suggestion before that',
 	Brand::effective( [ 'font-title' => 'system-serif' ], [] )['font-text'] === 'system-serif' && Brand::effective( [], [ 'font-title' => 'system-mono' ] )['font-button'] === 'system-mono'
-	&& Brand::effective( [ 'font-title' => 'system-serif', 'font-text' => 'system-mono' ], [ 'font-button' => 'system-mono' ] ) === [ 'color-1' => '#1c5db8', 'color-2' => '#17233a', 'tone' => 'neutral', 'mode' => 'auto', 'font-title' => 'system-serif', 'font-text' => 'system-mono', 'font-button' => 'system-mono' ]
+	&& Brand::effective( [ 'font-title' => 'system-serif', 'font-text' => 'system-mono' ], [ 'font-button' => 'system-mono' ] ) === [ 'color-1' => '#1c5db8', 'color-2' => '#17233a', 'tone' => 'neutral', 'mode' => 'auto', 'font-title' => 'system-serif', 'font-text' => 'system-mono', 'font-button' => 'system-mono', 'font-mono' => 'system-mono' ]
 	&& Brand::effective( [], [] )['font-text'] === 'system-sans' && Brand::named( [ 'font-title' => 'system-serif' ], [] ) === [ 'font-title' ] );
 check( 'there is a palette to work out where a colour is named, or a tone that is not the neutral one, and not otherwise', Brand::colours( [ 'tone' => 'neutral' ], [ 'color-2' ] ) === true && Brand::colours( [ 'tone' => 'warm' ], [ 'tone' ] ) === true
 	&& Brand::colours( [ 'tone' => 'neutral' ], [ 'tone', 'mode' ] ) === false && Brand::colours( [ 'tone' => 'neutral' ], [] ) === false );
@@ -224,6 +229,11 @@ foreach( [
 
 $fonts = Brand::fonts( $appData );
 check( 'a font is a folder of public/fonts/ with a font.json that says a name without a quote, a fallback of the three, faces of a weight, a style and a .woff2 file of the folder that is there: of nine folders, one is a font', array_keys( $fonts ) === [ 'system-sans', 'system-serif', 'system-mono', 'good-font' ] && $fonts['good-font']['stack'] === '"Good Font", Georgia, serif' );
+designFont( $appData, 'zeta-mono', 'Zeta Mono', 'monospace' );
+$fonts = Brand::fonts( $appData );
+check( 'a font says whether its letters are of equal width: system-mono, and a folder whose fallback is monospace - the others are not', array_map( static fn( array $font ): bool => ( $font['mono'] ?? null ) === true, $fonts ) === [ 'system-sans' => false, 'system-serif' => false, 'system-mono' => true, 'good-font' => false, 'zeta-mono' => true ]
+	&& $fonts['zeta-mono']['stack'] === '"Zeta Mono", ui-monospace, monospace' );
+\Nino\Filesystem::removeDir( \Nino\Filesystem::path( $appData, '/fonts/zeta-mono' ) );
 
 // a folder that is a link is no font, though what it points at is one
 mkdir( $sandbox. '/font-elsewhere' );
@@ -316,8 +326,8 @@ foreach( $notSuggestions as $what => $bad ) {
 
 check( 'an answer that is none counts as none, with one warning that names the hook: '. implode( ', ', array_keys( $notSuggestions ) ), array_values( array_unique( $counted ) ) === [ true ] && count( $counted ) === count( $notSuggestions ) );
 
-// Per value: the own one, else the suggestion, else nothing - for each of the seven keys and in every mix of the three states
-$sample = [ 'color-1' => [ '#aa0000', '#bb0000' ], 'color-2' => [ '#00aa00', '#00bb00' ], 'tone' => [ 'warm', 'cool' ], 'mode' => [ 'dark', 'light' ], 'font-title' => [ 'open-sans', 'system-serif' ], 'font-text' => [ 'open-sans', 'system-mono' ], 'font-button' => [ 'system-serif', 'open-sans' ] ];
+// Per value: the own one, else the suggestion, else nothing - for each of the keys and in every mix of the three states
+$sample = [ 'color-1' => [ '#aa0000', '#bb0000' ], 'color-2' => [ '#00aa00', '#00bb00' ], 'tone' => [ 'warm', 'cool' ], 'mode' => [ 'dark', 'light' ], 'font-title' => [ 'open-sans', 'system-serif' ], 'font-text' => [ 'open-sans', 'system-mono' ], 'font-button' => [ 'system-serif', 'open-sans' ], 'font-mono' => [ 'open-sans', 'system-serif' ] ];
 $mixes = [];
 
 foreach( $sample as $key => [ $mine, $theirs ] )
@@ -329,9 +339,9 @@ foreach( $sample as $key => [ $mine, $theirs ] )
 		$mixes[$key. ' '. $state] = $effective[$key] === $expected && $named === ( $state === 'none' ? [] : [ $key ] );
 	}
 
-check( 'for each of the seven values and each of the four states - own, suggested, both, none - the value is the own one, else the suggestion, else the default, and it is named where there is an own value or a suggestion: '. count( $mixes ). ' mixes', array_values( array_unique( $mixes ) ) === [ true ] && count( $mixes ) === 28 );
+check( 'for each of the values and each of the four states - own, suggested, both, none - the value is the own one, else the suggestion, else the default, and it is named where there is an own value or a suggestion: '. count( $mixes ). ' mixes', array_values( array_unique( $mixes ) ) === [ true ] && count( $mixes ) === 32 );
 
-// The same, as the stylesheet the build writes through the hook: all seven values in one go, three parts of them own, two suggested, two of both
+// The same, as the stylesheet the build writes through the hook: all values in one go, three parts of them own, two suggested, two of both
 $all = [ 'color-1' => '#aa0000', 'tone' => 'warm', 'font-title' => 'open-sans', 'font-button' => 'system-serif' ];
 $suggested = [ 'color-1' => '#bb0000', 'color-2' => '#00bb00', 'mode' => 'dark', 'font-title' => 'system-mono', 'font-text' => 'open-sans' ];
 $answer['value'] = $suggested;
@@ -369,7 +379,7 @@ $cases = [
 	'colour 2 alone'	=> [ [ 'color-2' => '#112233' ], [] ],
 	'a tone'				=> [ [ 'tone' => 'warm' ], [] ],
 	'the mode'			=> [ [ 'mode' => 'light' ], [ 'mode' => 'dark' ] ],
-	'fonts'					=> [ [ 'font-title' => 'open-sans', 'font-text' => 'lora', 'font-button' => 'open-sans' ], [] ],
+	'fonts'					=> [ [ 'font-title' => 'open-sans', 'font-text' => 'lora', 'font-button' => 'open-sans', 'font-mono' => 'lora' ], [] ],
 	'sizes'					=> [ [ 'size' => 'large', 'text' => 'small', 'space' => 'large' ], [] ],
 	'everything'		=> [ [ 'color-1' => '#9a4b1d', 'color-2' => '#112233', 'tone' => 'cool', 'mode' => 'auto', 'font-title' => 'lora', 'font-text' => 'open-sans', 'font-button' => 'system-mono', 'size' => 'small', 'text' => 'large', 'space' => 'small' ], [] ],
 	'a suggestion'	=> [ [ 'size' => 'large' ], [ 'color-1' => '#bb0000', 'tone' => 'warm', 'font-title' => 'lora' ] ],
@@ -441,6 +451,18 @@ check( 'a font named has its stack and a face for each file of its folder, once 
 	&& substr_count( $fontCss, '@font-face' ) === 3 && str_contains( $fontCss, '@font-face { font-family: "Open Sans"; font-style: normal; font-weight: 700; font-display: swap; src: url("[[/nino/public]]/fonts/open-sans/open-sans-700.woff2") format("woff2"); }' ) === true
 	&& str_starts_with( $fontCss, '@font-face' ) === true );
 check( 'a system font has its stack and no face', Design::css( $appData, [ 'font-title' => 'system-serif' ], [] ) === ":root {\n\t--brand-font-title: ". Brand::SYSTEM['system-serif']. ";\n}\n" );
+
+// The font of the code: a line of its own with its face, and the stack of equal width of the system where its folder is gone
+designFont( $appData, 'zeta-mono', 'Zeta Mono', 'monospace' );
+$monoCss = Design::css( $appData, [ 'font-mono' => 'zeta-mono' ], [] );
+check( 'the font of the code has its stack on --brand-font-mono and a face for its folder, and the font of the titles is not written for it', designRoot( $monoCss ) === [ '--brand-font-mono' => '"Zeta Mono", ui-monospace, monospace' ] && substr_count( $monoCss, '@font-face' ) === 1
+	&& str_contains( $monoCss, 'url("[[/nino/public]]/fonts/zeta-mono/zeta-mono-400.woff2")' ) === true && designRoot( Design::css( $appData, [ 'font-mono' => 'system-serif' ], [] ) ) === [ '--brand-font-mono' => Brand::SYSTEM['system-serif'] ]
+	&& designRoot( Design::css( $appData, [ 'font-title' => 'zeta-mono' ], [] ) ) === [ '--brand-font-title' => '"Zeta Mono", ui-monospace, monospace' ] );
+Design::restore( $appData, [ 'font-mono' => 'zeta-mono' ] );
+\Nino\Filesystem::removeDir( \Nino\Filesystem::path( $appData, '/fonts/zeta-mono' ) );
+check( 'a font of the code whose folder is gone is the system stack of equal width with no face for it, not the one of the titles, and the value stays what the project set', Design::build( $appData ) === true && designRoot( (string) file_get_contents( $cssFile ) ) === [ '--brand-font-mono' => Brand::SYSTEM['system-mono'] ]
+	&& str_contains( (string) file_get_contents( $cssFile ), '@font-face' ) === false && Design::values( $appData ) === [ 'font-mono' => 'zeta-mono' ] );
+Design::restore( $appData, [] );
 
 // A font that is named and whose folder is gone: the stack of the system, no face, and the value stays the project's own
 Design::restore( $appData, [ 'font-title' => 'lora', 'font-text' => 'open-sans' ] );
@@ -555,15 +577,15 @@ $appData['/nino/modules'] = (array) ( \Nino\Filesystem::getFileContent( $appData
 designFont( $appData, 'open-sans', 'Open Sans' );
 check( 'the feature puts its values back itself at a restore, once however often it starts, and hands nothing over for a backup', \Nino\Callbacks::registered( $appData, '/nino/admin/restore' ) === [ [ Design::class, 'callbackRestore' ] ] && \Nino\Callbacks::registered( $appData, '/nino/admin/backup' ) === [] );
 
-$kept = [ 'color-1' => '#9a4b1d', 'font-title' => 'open-sans', 'text' => 'large' ];
+$kept = [ 'color-1' => '#9a4b1d', 'font-title' => 'open-sans', 'font-mono' => 'open-sans', 'text' => 'large' ];
 Design::restore( $appData, $kept );
 $files = [ 'design' => $sandbox. '/private/data/design/design.json', 'brand' => $sandbox. '/private/assets/brand.css', 'font' => $sandbox. '/public/fonts/open-sans/font.json' ];
 $read = static fn(): array => array_map( static fn( string $path ): string|false => is_file( $path ) === true ? (string) file_get_contents( $path ) : false, $files );
 $state = $read();
 $id = \Nino\Modules\Backups::now( $appData );
-check( 'a backup is made of the project with its values, its stylesheet and its font', is_string( $id ) === true && $state['design'] !== false && $state['brand'] !== false && str_contains( $state['brand'], '--brand-color-1: #9a4b1d;' ) === true );
+check( 'a backup is made of the project with its values, its stylesheet and its font', is_string( $id ) === true && $state['design'] !== false && $state['brand'] !== false && str_contains( $state['brand'], '--brand-color-1: #9a4b1d;' ) === true && str_contains( $state['brand'], '--brand-font-mono: "Open Sans"' ) === true );
 
-Design::restore( $appData, [ 'color-1' => '#112233', 'mode' => 'dark', 'size' => 'small' ] );
+Design::restore( $appData, [ 'color-1' => '#112233', 'mode' => 'dark', 'font-mono' => 'system-serif', 'size' => 'small' ] );
 unlink( $sandbox. '/public/fonts/open-sans/font.json' );
 check( 'the values and the stylesheet are changed after it - and the stylesheet follows the values', $read()['design'] !== $state['design'] && $read()['brand'] !== $state['brand'] && str_contains( $read()['brand'], '--brand-scheme: dark;' ) === true && Design::values( $appData )['size'] === 'small' );
 
@@ -617,15 +639,15 @@ $site['/nino/http/routes']['GET://data.json'] = [ 'uri' => '/data.json', 'body' 
 check( 'open answers the pages a preview may show: the paths of the routes that answer html, with no wildcard and none that answers an error', $status === 200 && array_column( $open['pages'], 'path' ) === [ '/', '/about' ] && $open['pages'][1]['title'] === '' );
 check( 'open answers what nothing is set: no value, the stamp of none, no suggestion, the standard of Nino.css, three sizes of three steps, the fonts of the system and of the folder, and the palette of the page as it is',
 	$status === 200 && $open['values'] === [] && $open['stamp'] === Design::stamp( [] ) && $open['suggested'] === [] && $open['defaults'] === Brand::DEFAULTS && $open['sizes'] === [ 'size' => [ 'small', 'medium', 'large' ], 'text' => [ 'small', 'medium', 'large' ], 'space' => [ 'small', 'medium', 'large' ] ]
-	&& array_column( $open['fonts'], 'key' ) === [ 'system-sans', 'system-serif', 'system-mono', 'open-sans' ] && $open['fonts'][3] === [ 'key' => 'open-sans', 'name' => 'Open Sans', 'system' => false ] && $open['named'] === [] && $open['effective'] === Brand::DEFAULTS
+	&& array_column( $open['fonts'], 'key' ) === [ 'system-sans', 'system-serif', 'system-mono', 'open-sans' ] && $open['fonts'][3] === [ 'key' => 'open-sans', 'name' => 'Open Sans', 'system' => false, 'mono' => false ] && array_column( $open['fonts'], 'mono' ) === [ false, false, true, false ] && $open['named'] === [] && $open['effective'] === Brand::DEFAULTS
 	&& $open['palette']['source'] === 'reset' && $open['palette']['colors']['color-1'] === '#1c5db8' && $open['unavailable'] === [] && is_array( $open['pages'] ) === true );
 
 // A suggestion, from a registered callback: what the screen shows where the project set nothing
-$answer = [ 'value' => [ 'color-1' => '#aa0000', 'mode' => 'dark', 'font-text' => 'open-sans' ] ];
+$answer = [ 'value' => [ 'color-1' => '#aa0000', 'mode' => 'dark', 'font-text' => 'open-sans', 'font-mono' => 'system-serif' ] ];
 \Nino\Callbacks::registerCallback( $site, Design::SUGGESTION, static function( array &$appData, mixed &$args ) use ( &$answer ): mixed { return $answer['value']; } );
 [ , $open ] = designCall( $site, 'design/open' );
 check( 'with a suggestion the answer carries it apart from the values, the effective values follow it, the palette is the one of the suggested colour, and the palette says where it comes from',
-	$open['values'] === [] && $open['suggested'] === $answer['value'] && $open['effective']['color-1'] === '#aa0000' && $open['effective']['font-title'] === 'system-sans' && $open['named'] === [ 'color-1', 'mode', 'font-text' ]
+	$open['values'] === [] && $open['suggested'] === $answer['value'] && $open['effective']['color-1'] === '#aa0000' && $open['effective']['font-title'] === 'system-sans' && $open['effective']['font-mono'] === 'system-serif' && $open['named'] === [ 'color-1', 'mode', 'font-text', 'font-mono' ]
 	&& $open['palette']['source'] === 'brand' && $open['palette']['colors']['color-1'] === '#aa0000' && $open['palette']['contrast']['primary'] > 4.5 );
 
 // Each action: with the right, without any right, and with the right of the other tab only
@@ -694,12 +716,12 @@ check( 'a value that is none is refused with 400 design_values and the key: '. i
 check( 'a key that is none stands in the sentence of the refusal cut to 60 characters and with no control character', $status === 400 && $bad['params'] === [ 'logo' ] && $long['params'] === [ str_repeat( 'k', 60 ) ] );
 
 // A font of the project whose folder is gone stays the value: a save that leaves it alone is no request to change it
-designCall( $site, 'design/save', [ 'values' => [ 'font-title' => 'open-sans', 'color-1' => '#112233' ], 'base' => $forced['stamp'] ] );
+designCall( $site, 'design/save', [ 'values' => [ 'font-title' => 'open-sans', 'font-mono' => 'open-sans', 'color-1' => '#112233' ], 'base' => $forced['stamp'] ] );
 \Nino\Filesystem::removeDir( \Nino\Filesystem::path( $site, '/fonts/open-sans' ) );
 [ , $open ] = designCall( $site, 'design/open' );
 [ $status, $kept ] = designCall( $site, 'design/save', [ 'values' => $open['values'] + [ 'size' => 'small' ], 'base' => $open['stamp'] ] );
 check( 'a font that is the stored value or the suggested one and has no folder is said as unavailable, the stored one stays through a save of other values, and both are drawn as the system font in the stylesheet',
-	$open['unavailable'] === [ 'font-title', 'font-text' ] && $status === 200 && $kept['values']['font-title'] === 'open-sans' && designRoot( (string) file_get_contents( $brandFile ) )['--brand-font-title'] === Brand::SYSTEM['system-sans'] && designRoot( (string) file_get_contents( $brandFile ) )['--brand-font-text'] === Brand::SYSTEM['system-sans'] );
+	$open['unavailable'] === [ 'font-title', 'font-text', 'font-mono' ] && $status === 200 && $kept['values']['font-title'] === 'open-sans' && designRoot( (string) file_get_contents( $brandFile ) )['--brand-font-title'] === Brand::SYSTEM['system-sans'] && designRoot( (string) file_get_contents( $brandFile ) )['--brand-font-text'] === Brand::SYSTEM['system-sans'] && designRoot( (string) file_get_contents( $brandFile ) )['--brand-font-mono'] === Brand::SYSTEM['system-mono'] );
 [ $status ] = designCall( $site, 'design/save', [ 'values' => [ 'font-text' => 'open-sans' ], 'base' => $kept['stamp'] ] );
 check( 'while a font that is not the stored value and has no folder is refused', $status === 400 );
 
@@ -889,8 +911,8 @@ $appData['/nino/modules'] = (array) ( \Nino\Filesystem::getFileContent( $appData
 \Nino\Modules::callModules( $appData, 'init' );
 check( 'the unit has put the empty map there, and nothing is built from it', trim( (string) file_get_contents( $sandbox. '/private/data/design/design.json' ) ) === '{}' && Design::values( $appData ) === [] && is_file( $sandbox. '/private/assets/brand.css' ) === false );
 $id = \Nino\Modules\Backups::now( $appData );
-Design::restore( $appData, [ 'color-1' => '#112233', 'size' => 'small' ] );
-check( 'values are set after the backup', is_string( $id ) === true && Design::values( $appData ) === [ 'color-1' => '#112233', 'size' => 'small' ] && is_file( $sandbox. '/private/assets/brand.css' ) === true );
+Design::restore( $appData, [ 'color-1' => '#112233', 'font-mono' => 'system-serif', 'size' => 'small' ] );
+check( 'values are set after the backup, the font of the code among them', is_string( $id ) === true && Design::values( $appData ) === [ 'color-1' => '#112233', 'font-mono' => 'system-serif', 'size' => 'small' ] && is_file( $sandbox. '/private/assets/brand.css' ) === true );
 
 // The files the restore may sweep are older than the second it is made in
 foreach( [ '/private/assets/brand.css', '/private/data/design/design.json', '/private/assets/style.css' ] as $made )

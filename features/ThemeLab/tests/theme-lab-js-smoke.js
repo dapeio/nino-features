@@ -857,7 +857,7 @@ console.log( 'Theme lab - the frame, the draft and the preview\n' );
 	};
 	const spec = function( component, name, kind ) {
 		return Object.assign( { key : component+ '.'+ name, token : '--'+ component+ '-'+ name, label : name, kind : kind, default : kind === 'number' ? '1' : ( kind === 'time' ? '.2s' : '1rem' ) },
-			{ choice : { default : 'a', options : [ [ 'a', 'A' ], [ 'b', 'B' ] ] }, font : { default : 'title', options : [ [ 'title', '' ], [ 'text', '' ] ] }, colour : { default : 'ink', options : [ [ 'ink', '' ], [ 'accent', '' ] ] } }[kind] ?? {} );
+			{ choice : { default : 'a', options : [ [ 'a', 'A' ], [ 'b', 'B' ] ] }, font : { default : 'title', options : [ [ 'title', '' ], [ 'text', '' ], [ 'button', '' ], [ 'mono', '' ] ] }, colour : { default : 'ink', options : [ [ 'ink', '' ], [ 'accent', '' ] ] } }[kind] ?? {} );
 	};
 	const open = function( component, tokens ) {
 
@@ -897,6 +897,11 @@ console.log( 'Theme lab - the frame, the draft and the preview\n' );
 	check( '...the first head is open and the others are closed, and every token of the component is a field in the page: none falls out', expanded( title ) === 'true,false,false' && expanded( nav ) === 'true,false,false,false,false' && fields( title ) === REAL['section-title'][0].length && fields( nav ) === REAL['header-nav'][0].length );
 	check( 'the heads of the sections are headings of the fourth level, under the third-level title of the editor: the title of the editor is an h3, the heading of each head an h4 and none is another level', findAll( title.w.mount, function( n ) { return n.tagName === 'H3' } ).length === 1 && findAll( title.area, function( n ) { return /^H[1-6]$/.test( n.tagName ) && classes( n ).indexOf('nino-admin-accordion-head') !== -1 } ).map( function( n ) { return n.tagName } ).join() === 'H4,H4,H4' && findAll( title.area, function( n ) { return /^H[1-6]$/.test( n.tagName ) && classes( n ).indexOf('nino-admin-accordion-head') === -1 } ).length === 0 );
 	check( '...the boxes of the sections have no heading of their own: the head says it', findAll( title.area, function( n ) { return classes( n ).indexOf('theme-lab-component-title') !== -1 } ).length === 0 );
+
+	const fontSelect = findAll( nav.area, function( n ) { return n.tagName === 'SELECT' && n.dataset !== undefined && n.dataset.key !== undefined && n.dataset.key.split('/').pop() === 'header-nav.font' } )[0];
+
+	check( 'a token of the kind font lists the words of the fonts of the brand - titles, text, buttons and mono - each with the name the panel says it by', fontSelect !== undefined
+		&& findAll( fontSelect, function( n ) { return n.tagName === 'OPTION' } ).map( function( n ) { return n.textContent } ).join() === [ T('font/title'), T('font/text'), T('font/button'), T('font/mono') ].join() && T('font/mono') === 'Mono font' );
 
 	const one = open( 'footer-logo', [ [ 'height', 'length' ] ] );
 	const flat = open( 'button-group', [ [ 'gap', 'space' ] ] );
@@ -1303,7 +1308,7 @@ console.log( 'Theme lab - the frame, the draft and the preview\n' );
 
 const INFO = JSON.stringify( { key : 'nino', source : 'shipped', name : 'Nino', version : '1.0.0', description : 'A theme', license : 'MIT', brand : { tone : 'neutral' } }, null, '\t' )+ '\n';
 const FULL = function( extra ) {
-	return ANSWER( Object.assign( { css : '.a { color: red }\n', info : INFO, locales : [ 'en_US', 'de_DE' ], project : { 'color-1' : '#9a4b1d' }, brandKeys : [ 'color-1', 'color-2', 'tone', 'mode', 'font-title', 'font-text', 'font-button' ], picture : '' }, extra ?? {} ) );
+	return ANSWER( Object.assign( { css : '.a { color: red }\n', info : INFO, locales : [ 'en_US', 'de_DE' ], project : { 'color-1' : '#9a4b1d' }, brandKeys : [ 'color-1', 'color-2', 'tone', 'mode', 'font-title', 'font-text', 'font-button', 'font-mono' ], picture : '' }, extra ?? {} ) );
 };
 const typeInto = function( node, value ) { node.value = value; fire( node, 'input' ) };
 const buttonOf = function( root, label ) { return findAll( root, function( n ) { return n.tagName === 'BUTTON' && ( n.textContent.trim() === label || n.getAttribute('aria-label') === label ) } )[0] };
@@ -1428,10 +1433,10 @@ const buttonOf = function( root, label ) { return findAll( root, function( n ) {
 
 {
 	// The button merges key by key: a key the project sets wins, a key it does not set keeps the theme's value, a key that is no key of the brand goes
-	const info = JSON.stringify( { key : 'nino', source : 'shipped', name : 'Nino', version : '1.0.0', description : 'A theme', license : 'MIT', brand : { tone : 'neutral', mode : 'dark', 'font-title' : 'system-serif', 'color-1' : '#000000', size : 'big' } }, null, '\t' )+ '\n';
+	const info = JSON.stringify( { key : 'nino', source : 'shipped', name : 'Nino', version : '1.0.0', description : 'A theme', license : 'MIT', brand : { tone : 'neutral', mode : 'dark', 'font-title' : 'system-serif', 'font-mono' : 'system-mono', 'color-1' : '#000000', size : 'big' } }, null, '\t' )+ '\n';
 	const w = world();
 
-	w.open( FULL( { info : info, project : { 'color-1' : '#9a4b1d' } } ), [ 'details' ] );
+	w.open( FULL( { info : info, project : { 'color-1' : '#9a4b1d', 'font-mono' : 'zeta-mono' } } ), [ 'details' ] );
 	w.rest();
 	w.requests.length = 0;
 
@@ -1441,7 +1446,7 @@ const buttonOf = function( root, label ) { return findAll( root, function( n ) {
 
 	const brand = JSON.parse( model.state.files['theme.json'] ).brand;
 
-	check( 'the brand of the draft is the theme\'s own with the project\'s colour over it: the colour of the project, and the mode, the tone and the font of the theme', JSON.stringify( brand, Object.keys( brand ).sort() ) === JSON.stringify( { 'color-1' : '#9a4b1d', 'font-title' : 'system-serif', mode : 'dark', tone : 'neutral' } ) );
+	check( 'the brand of the draft is the theme\'s own with the project\'s colour over it: the colour and the mono font of the project, and the mode, the tone and the font of the titles of the theme', JSON.stringify( brand, Object.keys( brand ).sort() ) === JSON.stringify( { 'color-1' : '#9a4b1d', 'font-mono' : 'zeta-mono', 'font-title' : 'system-serif', mode : 'dark', tone : 'neutral' } ) );
 }
 
 {

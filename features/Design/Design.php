@@ -17,13 +17,13 @@ namespace Nino\Modules {
 	/**
 	 *	Nino							A compact filesystembased php framework
 	 *	Design						The look that belongs to the project: the brand - two colours, the tone of the grounds, the mode of
-	 *										the page and a font for the titles, the text and the buttons - and three sizes, one for the page, one for the
+	 *										the page and a font for the titles, the text, the buttons and the code - and three sizes, one for the page, one for the
 	 *										text and one for the space between things
 	 *
 	 *										The values the project set are kept in private/data/design/design.json as a flat map of only those:
 	 *										{ "color-1": "#9a4b1d", "size": "large" }. A size is small or large; medium is the standard of the page and
 	 *										is not kept. What a value is where the project set none comes from a suggestion, which this feature asks for
-	 *										by the hook /design/suggestion whenever it builds: an answer is a map of the seven values of the brand or
+	 *										by the hook /design/suggestion whenever it builds: an answer is a map of the values of the brand or
 	 *										nothing, and a feature that answers it never writes an own value. Per value: the own one, else the suggestion,
 	 *										else nothing - and what is nothing is not written, so the page keeps what its stylesheets say. The one exception is
 	 *										the second colour: where the first is named and the second is not, the stylesheet sets the second to initial in a rule
@@ -479,13 +479,14 @@ namespace Nino\Modules {
 
 			$fonts = null;
 
-			foreach( [ 'title', 'text', 'button' ] as $role ) {
+			foreach( [ 'title', 'text', 'button', 'mono' ] as $role ) {
 
 				if( in_array( 'font-'. $role, $named, true ) === false )
 					continue;
 
 				$fonts ??= Brand::fonts( $appData );
-				$slug = isset( $fonts[$effective['font-'. $role]] ) === true ? $effective['font-'. $role] : 'system-sans';
+				// A font that no folder has is the stack of the system of its kind: the stack of the code is the one of equal width
+				$slug = isset( $fonts[$effective['font-'. $role]] ) === true ? $effective['font-'. $role] : ( $role === 'mono' ? 'system-mono' : 'system-sans' );
 				$lines['--brand-font-'. $role] = $fonts[$slug]['stack'];
 
 				if( $fonts[$slug]['system'] === false && isset( $faces[$slug] ) === false )

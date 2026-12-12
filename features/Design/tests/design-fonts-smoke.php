@@ -315,14 +315,14 @@ foreach( $words as $locale => $fills ) {
 
 	// The words the script puts together: a state of the repository, a category, a role of the brand, why a family cannot be installed
 	foreach( array_merge( array_map( static fn( string $kind ): string => 'available/'. $kind, array_diff( Repository::REFUSALS, [ 'unreachable', 'signature', 'parse' ] ) ), array_map( static fn( string $category ): string => 'category/'. $category, Repository::CATEGORIES ),
-		[ 'role/font-title', 'role/font-text', 'role/font-button', 'available/problem-family', 'available/problem-system', 'tab/fonts' ] ) as $key )
+		[ 'role/font-title', 'role/font-text', 'role/font-button', 'role/font-mono', 'available/problem-family', 'available/problem-system', 'tab/fonts' ] ) as $key )
 		if( trim( (string) ( $fills['[[/_admin/design/fonts/'. $key. ']]'] ?? '' ) ) === '' )
 			$missing[] = $locale. ' '. $key;
 }
 
 // No word waits for a reader that is gone: each is asked for by the script, put together by it, the word of the tab, or the sentence of a failure
 preg_match_all( '#/_admin/design/fonts/([a-z-]+/[a-z-]+)#', $script, $named );
-$read = array_merge( $said[1], $named[1], array_map( static fn( string $kind ): string => 'available/'. $kind, Repository::REFUSALS ), array_map( static fn( string $category ): string => 'category/'. $category, Repository::CATEGORIES ), [ 'role/font-title', 'role/font-text', 'role/font-button', 'available/problem-family', 'available/problem-system', 'tab/fonts', 'msg/updated', 'msg/updated-used', 'available/from', 'available/from-own' ] );
+$read = array_merge( $said[1], $named[1], array_map( static fn( string $kind ): string => 'available/'. $kind, Repository::REFUSALS ), array_map( static fn( string $category ): string => 'category/'. $category, Repository::CATEGORIES ), [ 'role/font-title', 'role/font-text', 'role/font-button', 'role/font-mono', 'available/problem-family', 'available/problem-system', 'tab/fonts', 'msg/updated', 'msg/updated-used', 'available/from', 'available/from-own' ] );
 $unread = [];
 
 foreach( array_keys( $words['en_US'] ) as $key )
@@ -851,7 +851,7 @@ $mine = $body['installed'][0];
 $panel = fontsCall( $site, 'design/open' )[1];
 check( 'D. the view lists the family as installed, from here, with its licence and unused - and the font is in the choice of the brand at once: the answer of the install names it among the fonts, as the answer of the panel does',
 	count( $body['installed'] ) === 1 && $mine['key'] === 'open-sans' && count( $mine['faces'] ) === 3 && $mine['license'] === 'OFL-1.1' && $mine['licensed'] === true && $mine['version'] === '1.2' && $mine['made'] === true && $mine['used'] === []
-	&& $body['available']['families'][0]['installed'] === '1.2' && in_array( [ 'key' => 'open-sans', 'name' => 'Open Sans', 'system' => false ], $body['fonts'], true ) === true && $body['fonts'] === $panel['fonts'] );
+	&& $body['available']['families'][0]['installed'] === '1.2' && in_array( [ 'key' => 'open-sans', 'name' => 'Open Sans', 'system' => false, 'mono' => false ], $body['fonts'], true ) === true && $body['fonts'] === $panel['fonts'] );
 
 // the axis of a weight, and what the stylesheet makes of both
 fontsCall( $site, 'design/fonts-install', [ 'slug' => 'fraunces' ] );
@@ -1255,6 +1255,15 @@ $usedThen = $usedOf( fontsCall( $site, 'design/fonts' )[1] )['open-sans'];
 [ $status, $body ] = fontsCall( $site, 'design/fonts-remove', [ 'slug' => 'open-sans' ] );
 check( 'F. a family that the suggestion names - the project set no font of its own - is used by the brand: the tab says for the titles and the buttons, and it is not deleted, 409; where nobody suggests it, it is used by nothing',
 	$unusedBefore === [] && $usedThen === [ 'font-title', 'font-button' ] && $status === 409 && $body['code'] === 'design_fonts_used' && is_file( $folder. '/font.json' ) === true );
+
+// a family that only the font of the code uses is used all the same
+$hook['value'] = null;
+Design::restore( $site, [ 'font-mono' => 'open-sans' ] );
+$monoUsed = $usedOf( fontsCall( $site, 'design/fonts' )[1] )['open-sans'];
+[ $status, $body ] = fontsCall( $site, 'design/fonts-remove', [ 'slug' => 'open-sans' ] );
+check( 'F. a family that no role but the mono font names is used by the brand: the tab says for the code, and it is not deleted, 409',
+	$monoUsed === [ 'font-mono' ] && $status === 409 && $body['code'] === 'design_fonts_used' && is_file( $folder. '/font.json' ) === true );
+Design::restore( $site, [] );
 
 // the value of the project stands before the suggestion for its role, and only for its role
 Design::restore( $site, [ 'font-title' => 'fraunces', 'font-text' => 'system-serif' ] );

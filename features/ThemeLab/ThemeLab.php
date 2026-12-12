@@ -1982,7 +1982,7 @@ namespace Nino\Modules {
 		}
 
 		/**
-		 *	What the project holds of the brand in Design: the seven values of the brand, never the controls of size, text and space, which a brand is not (Design\Brand::KEYS)
+		 *	What the project holds of the brand in Design: the values of the brand, never the controls of size, text and space, which a brand is not (Design\Brand::KEYS)
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *

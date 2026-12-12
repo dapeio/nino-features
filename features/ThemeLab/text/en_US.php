@@ -73,6 +73,7 @@ return [
 	'[[/_admin/theme-lab/font/title]]'	=> 'Heading font',
 	'[[/_admin/theme-lab/font/text]]'	=> 'Text font',
 	'[[/_admin/theme-lab/font/button]]'	=> 'Button font',
+	'[[/_admin/theme-lab/font/mono]]'	=> 'Mono font',
 	'[[/_admin/theme-lab/error/save]]'	=> 'The changes couldn\'t be saved.',
 
 	// The preview: its name, what it shows besides the pages of the project, and the draft that went with it

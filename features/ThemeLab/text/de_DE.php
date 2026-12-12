@@ -73,6 +73,7 @@ return [
 	'[[/_admin/theme-lab/font/title]]'	=> 'Schrift für Überschriften',
 	'[[/_admin/theme-lab/font/text]]'	=> 'Schrift für Text',
 	'[[/_admin/theme-lab/font/button]]'	=> 'Schrift für Buttons',
+	'[[/_admin/theme-lab/font/mono]]'	=> 'Mono-Schrift',
 	'[[/_admin/theme-lab/error/save]]'	=> 'Die Änderungen konnten nicht gespeichert werden.',
 
 	// The preview: its name, what it shows besides the pages of the project, and the draft that went with it

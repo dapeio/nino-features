@@ -12,7 +12,7 @@ A theme is a folder of plain files and holds no code. It tells a website how its
 - *looks*, named styles of a component or of the page, each a class with the CSS that draws it, and the *standard look* a component or the page takes where a page names none;
 - CSS of its own, in `theme.css` and in the CSS of a part;
 - *blocks*, pieces of a page that a person puts in with the page builder, each with *variants*, the forms it comes in;
-- a proposal for the brand: two colours, a tone, a mode and three fonts.
+- a proposal for the brand: two colours, a tone, a mode and four fonts.
 
 A theme does not hold the words and the pictures of a page, and it does not own the brand. The colours, fonts and sizes of a website belong to the project (the feature `design` sets them); a theme only proposes colours and fonts, and the proposal applies where the project has set nothing of its own.
 
@@ -242,7 +242,7 @@ The keys a file may carry:
 | --- | --- | --- |
 | `theme.json` | `Packages::THEME_KEYS` | `key`, `version`, `name`, `description`, `license`, `brand`, `frames`, `source` |
 | `part.json` | `Packages::PART_KEYS` | `contract`, `tokens`, `looks`, `standard`, `source` |
-| `brand` of `theme.json` | `Brand::KEYS` | `color-1`, `color-2`, `tone`, `mode`, `font-title`, `font-text`, `font-button` |
+| `brand` of `theme.json` | `Brand::KEYS` | `color-1`, `color-2`, `tone`, `mode`, `font-title`, `font-text`, `font-button`, `font-mono` |
 | `category` of `block.json` | `Blocks::CATEGORIES` | `intro`, `content`, `trust`, `offer`, `action`, `contact`, `header`, `footer` |
 
 A look in `looks` carries `label`, `ground`, `directions`, `tokens` and `source`, where `directions` are one to three of the directions of the kernel, in their order; a look of the page, `looks.page.<look>`, carries `hidden` as well and no `directions`. A look of values alone, with no file, counts among the eight looks of its component, and the looks of the page are eight at most.
@@ -256,13 +256,13 @@ A group of components offers tokens: a name `<component>.<name>`, such as `secti
 | --- | --- | --- |
 | all kinds | `Components::KINDS` | `space`, `text`, `length`, `number`, `time`, `choice`, `colour`, `font` |
 | the roles of a colour | `Components::COLOURS` | `ink`, `ink-quiet`, `accent`, `second`, `line`, `ground` |
-| the words of a font | `Components::FONTS` | `title`, `text`, `button` |
+| the words of a font | `Components::FONTS` | `title`, `text`, `button`, `mono` |
 | the grounds | `Components::GROUNDS` | `none`, `base`, `alt`, `tint`, `primary`, `dark` |
 
 - `space`, `text`, `length` take a share of the default, `120%` (1% to 1000%), or a length with its unit: `rem`, `px`, `em`, `ch`, `vw`, `vh`, or `0`. A share behaves as the default does: a fluid default stays fluid. On a `space` or a `text` token a length in `rem`, `px`, `ch`, `vw` or `vh` grows with the sizes of the project; `em` stays as written. A `length` token that is marked signed may take a minus, `-0.02em`. Nothing else is a value: no `calc()`, no `var()`.
 - `number` takes a number within the limits of the token, on its steps; `time` takes `0.3s` or `150ms`; `choice` takes one of the words the token lists.
 - `colour` takes a role of the brand, written as the word alone (`accent`), never a colour; the stylesheet writes `var(--brand-accent)`. A colour token is set on every ground as well, so that it is worked out with the ink of that ground.
-- `font` takes `title`, `text` or `button`.
+- `font` takes `title`, `text`, `button` or `mono`.
 
 The tokens of the page belong to the kernel. The part of the page names them without `--page-`; the third column is the default:
 
@@ -292,7 +292,7 @@ The tokens of the page belong to the kernel. The part of the page names them wit
 
 The Theme lab shows these with the labels of the kernel, for example **Corner radius**.
 
-The brand proposal in `theme.json` names `color-1` and `color-2` as six-digit colours (`#a8542b`), `tone` as one of the tones, `mode` as one of the modes and `font-title`, `font-text` and `font-button` as a font of the system or of the project:
+The brand proposal in `theme.json` names `color-1` and `color-2` as six-digit colours (`#a8542b`), `tone` as one of the tones, `mode` as one of the modes and `font-title`, `font-text`, `font-button` and `font-mono` as a font of the system or of the project; a theme without `font-mono` has the font of the system for it:
 
 <!-- table: constants -->
 | Of the brand | Constant | Words |

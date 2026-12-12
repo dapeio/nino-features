@@ -14,7 +14,7 @@ namespace Nino\Modules\Design {
 	/**
 	 *	Nino							A compact filesystembased php framework
 	 *	Modules\Design\Brand	The brand of the project: two colours, the tone of the grounds, the mode of the page and a font for
-	 *										the titles, the text and the buttons - and the fonts there are
+	 *										the titles, the text, the buttons and the code - and the fonts there are
 	 *
 	 *										Every value is either the project's own or follows a suggestion that is asked for when the stylesheet is
 	 *										built: an own value wins over a suggestion until it is taken back. The values the project set are kept as
@@ -32,12 +32,12 @@ namespace Nino\Modules\Design {
 	class Brand {
 
 		// The values of the brand, what each may be, and what the page says where nothing else does (the defaults of Nino.css; its font of the text and of
-		// the buttons is the font of the titles, which effective() follows)
-		public const array KEYS = [ 'color-1', 'color-2', 'tone', 'mode', 'font-title', 'font-text', 'font-button' ];
+		// the buttons is the font of the titles, which effective() follows; the font of the code, the mono font, is its own)
+		public const array KEYS = [ 'color-1', 'color-2', 'tone', 'mode', 'font-title', 'font-text', 'font-button', 'font-mono' ];
 		public const array MODES = [ 'auto', 'light', 'dark' ];
 		public const array DEFAULTS = [
 			'color-1' => '#1c5db8', 'color-2' => '#17233a', 'tone' => 'neutral', 'mode' => 'auto',
-			'font-title' => 'system-sans', 'font-text' => 'system-sans', 'font-button' => 'system-sans',
+			'font-title' => 'system-sans', 'font-text' => 'system-sans', 'font-button' => 'system-sans', 'font-mono' => 'system-mono',
 		];
 
 		// The stacks of the system: what the browser has, in the order a page of that kind asks for it
@@ -78,14 +78,14 @@ namespace Nino\Modules\Design {
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *
-		 *	@return 	array											slug => [ 'name' => ..., 'stack' => ..., 'system' => bool, 'faces' => [ [ weight, style, file ] ] ]
+		 *	@return 	array											slug => [ 'name' => ..., 'stack' => ..., 'system' => bool, 'mono' => bool, 'faces' => [ [ weight, style, file ] ] ]
 		 */
 		public static function fonts( array &$appData ): array {
 
 			$fonts = [];
 
 			foreach( self::SYSTEM as $slug => $stack )
-				$fonts[$slug] = [ 'name' => $slug, 'stack' => $stack, 'system' => true, 'faces' => [] ];
+				$fonts[$slug] = [ 'name' => $slug, 'stack' => $stack, 'system' => true, 'mono' => $slug === 'system-mono', 'faces' => [] ];
 
 			$dir = \Nino\Filesystem::path( $appData, '/fonts' );
 			$found = is_dir( $dir ) === true ? glob( $dir. '/*', GLOB_ONLYDIR ) : [];
@@ -156,7 +156,7 @@ namespace Nino\Modules\Design {
 				$faces[] = [ $face['weight'], $face['style'], $face['file'] ];
 			}
 
-			return [ 'name' => $declared['name'], 'stack' => '"'. $declared['name']. '", '. self::FALLBACKS[$declared['fallback']], 'system' => false, 'faces' => $faces ];
+			return [ 'name' => $declared['name'], 'stack' => '"'. $declared['name']. '", '. self::FALLBACKS[$declared['fallback']], 'system' => false, 'mono' => $declared['fallback'] === 'monospace', 'faces' => $faces ];
 		}
 
 		/**

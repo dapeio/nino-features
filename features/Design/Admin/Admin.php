@@ -14,7 +14,7 @@ namespace Nino\Modules\Design {
 
 	/**
 	 *	Nino							A compact filesystembased php framework
-	 *	Design\Admin			The panel "Design": the colours, the tone, the mode and the three fonts of the brand, the three sizes, the way to the
+	 *	Design\Admin			The panel "Design": the colours, the tone, the mode and the four fonts of the brand, the three sizes, the way to the
 	 *										image places of the logo and the palette that is worked out of the colours - beside a preview of the site that
 	 *										shows the draft, and one bar that saves it as a whole
 	 *
@@ -265,7 +265,7 @@ namespace Nino\Modules\Design {
 
 			// The fonts that are named and that no folder has: they stay the value, and the stylesheet draws the stack of the system for them
 			$fonts = Brand::fonts( $appData );
-			$unavailable = array_values( array_filter( [ 'font-title', 'font-text', 'font-button' ], static fn( string $key ): bool => in_array( $key, $named, true ) === true && isset( $fonts[$effective[$key]] ) === false ) );
+			$unavailable = array_values( array_filter( [ 'font-title', 'font-text', 'font-button', 'font-mono' ], static fn( string $key ): bool => in_array( $key, $named, true ) === true && isset( $fonts[$effective[$key]] ) === false ) );
 
 			return [
 				'effective'		=> $effective,
@@ -285,14 +285,14 @@ namespace Nino\Modules\Design {
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *
-		 *	@return 	array											[ [ 'key' => ..., 'name' => ..., 'system' => bool ], ... ]
+		 *	@return 	array											[ [ 'key' => ..., 'name' => ..., 'system' => bool, 'mono' => bool ], ... ]
 		 */
 		private static function _fonts( array &$appData ): array {
 
 			$list = [];
 
 			foreach( Brand::fonts( $appData ) as $slug => $font )
-				$list[] = [ 'key' => $slug, 'name' => $font['name'], 'system' => $font['system'] ];
+				$list[] = [ 'key' => $slug, 'name' => $font['name'], 'system' => $font['system'], 'mono' => $font['mono'] ];
 
 			return $list;
 		}

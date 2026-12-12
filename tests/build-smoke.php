@@ -434,7 +434,7 @@ check( 'a theme with a block that has a variant is read with the template of the
 // Which fonts a theme names are fonts of a repository is the feature Design's to say: a stack of the system is none, and without the feature the repository cannot tell.
 // The process of its own has the features of this repository, among them the feature Theme that a theme requires, so that the entry is built and its fonts can be read
 $branded = $theme( $named, $wrap( ' height="60"', '' ) );
-$branded['theme.json'] = json_encode( [ 'key' => 'probe', 'version' => '1.0.0', 'name' => $words( 'Probe' ), 'description' => $words( 'Probe' ), 'brand' => [ 'font-title' => 'system-serif', 'font-text' => 'Inter', 'font-button' => 'system-mono' ] ] );
+$branded['theme.json'] = json_encode( [ 'key' => 'probe', 'version' => '1.0.0', 'name' => $words( 'Probe' ), 'description' => $words( 'Probe' ), 'brand' => [ 'font-title' => 'system-serif', 'font-text' => 'Inter', 'font-button' => 'system-mono', 'font-mono' => 'Zeta' ] ] );
 file_put_contents( $work. '/branded.ser', serialize( $branded ) );
 file_put_contents( $work. '/branded.php', "<?php\ndefine( 'NINO_FEATURES_DIR', ". var_export( dirname( __DIR__ ). '/features', true ). " );\nrequire ". var_export( $root. '/tests/harness.php', true ). ";\nrequire ". var_export( dirname( __DIR__ ). '/bin/packages.php', true ). ";\n"
 	. "[ \$all ] = readFeatures( NINO_FEATURES_DIR );\n[ \$register ] = packageRegister( \$all );\n"
@@ -442,8 +442,8 @@ file_put_contents( $work. '/branded.php', "<?php\ndefine( 'NINO_FEATURES_DIR', "
 $withDesign = (array) json_decode( (string) shell_exec( 'env -u TMPDIR '. escapeshellarg( PHP_BINARY ). ' '. escapeshellarg( $work. '/branded.php' ). ' 2>/dev/null' ), true );
 [ , $withoutDesign ] = packageEntry( $register, 'theme', 'probe', $branded, $repoFeatures );
 
-check( 'a theme that names a font of the system and one of a repository requires only the second where the feature Design is there, and is a problem line where it is not',
-	( $withDesign[0] ?? null ) === [ 'Inter' ] && ( $withDesign[1] ?? null ) === []
+check( 'a theme that names a font of the system and fonts of a repository, the mono font among them, requires only the others where the feature Design is there, and is a problem line where it is not',
+	( $withDesign[0] ?? null ) === [ 'Inter', 'Zeta' ] && ( $withDesign[1] ?? null ) === []
 	&& count( array_filter( $withoutDesign, static fn( string $line ): bool => str_contains( $line, 'names the font "system-serif" and this repository has no feature Design' ) ) ) === 1 );
 
 echo "\n";

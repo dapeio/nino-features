@@ -155,6 +155,15 @@ check( 'the project is a theme website with the delivered theme as its working t
 $sentences = [ 'en_US' => array_keys( (array) include dirname( __DIR__ ). '/text/en_US.php' ), 'de_DE' => array_keys( (array) include dirname( __DIR__ ). '/text/de_DE.php' ) ];
 $said = [];
 
+// The name of each word a token of the kind font takes: a sentence in both languages for each word of the fonts of the brand
+$fontWords = [];
+
+foreach( $sentences as $locale => $keys )
+	foreach( \Nino\Components::FONTS as $word )
+		$fontWords[$locale. ' '. $word] = in_array( '[[/_admin/theme-lab/font/'. $word. ']]', $keys, true ) === true;
+
+check( 'each word of a font - title, text, button, mono - has a name in both languages, for the options of a token of the kind font', array_values( array_unique( $fontWords ) ) === [ true ] && count( $fontWords ) === 2 * count( \Nino\Components::FONTS ) && in_array( 'mono', \Nino\Components::FONTS, true ) === true );
+
 echo "\nB. The list\n";
 
 // The kernel keeps the register of the blocks as a cache file the first time it is asked for: a site that is in use has it, and looking is no write
@@ -462,6 +471,7 @@ $cases = [
 	[ 'section', 'section-title.colour', 'accent', true, '--section-title-colour: var(--brand-accent);' ],
 	[ 'section', 'section-title.colour', '#ff0000', false, '' ],
 	[ 'header', 'header-nav.font', 'title', true, '--header-nav-font: var(--brand-font-title);' ],
+	[ 'header', 'header-nav.font', 'mono', true, '--header-nav-font: var(--brand-font-mono);' ],
 	[ 'header', 'header-nav.font', 'Comic Sans', false, '' ],
 	[ 'page', 'motion', '0.3s', true, '--page-motion: 0.3s;' ],
 	[ 'page', 'motion', '3', false, '' ],
@@ -786,26 +796,26 @@ $withBrand['brand'] = [ 'color-1' => '#9a4b1d' ];
 $said['theme-lab_brand'] = $body['code'] ?? '';
 check( 'a brand the project does not hold in Design is refused with 400 and the code theme-lab_brand; nothing is written', $status === 400 && ( $body['code'] ?? '' ) === 'theme-lab_brand' && labTree( $dir ) === $treeInfo );
 
-\Nino\Filesystem::writeAtomic( $design, (string) json_encode( [ 'color-1' => '#9a4b1d', 'font-title' => 'system-serif', 'text' => 'large', 'space' => 'small' ] ) );
+\Nino\Filesystem::writeAtomic( $design, (string) json_encode( [ 'color-1' => '#9a4b1d', 'font-title' => 'system-serif', 'font-mono' => 'system-serif', 'text' => 'large', 'space' => 'small' ] ) );
 $designSet = (string) file_get_contents( $design );
 [ $status, $body ] = $put( [ 'theme.json' => (string) json_encode( $withBrand ) ] );
 check( 'a brand that is only a part of the values of the project is refused as well', $status === 400 && ( $body['code'] ?? '' ) === 'theme-lab_brand' && ( $info()['brand'] ?? null ) === $brandBefore );
 [ , $list ] = labCall( $app, 'list' );
 check( 'the project holds the controls of size too, and the list answers the colours and fonts of the brand and none of the controls', array_key_exists( 'text', \Nino\Modules\Design::values( $app ) ) === true && array_key_exists( 'space', \Nino\Modules\Design::values( $app ) ) === true
-	&& array_keys( $list['project'] ) === [ 'color-1', 'font-title' ] );
+	&& array_keys( $list['project'] ) === [ 'color-1', 'font-title', 'font-mono' ] && $list['brandKeys'] === \Nino\Modules\Design\Brand::KEYS && in_array( 'font-mono', $list['brandKeys'], true ) === true );
 $withAll = $withBrand;
 $withAll['brand'] = \Nino\Modules\Design::values( $app );
 [ $status, $body ] = $put( [ 'theme.json' => (string) json_encode( $withAll ) ] );
 check( 'a brand that holds the controls of size is refused: the brand is never the controls', $status === 400 && ( $body['code'] ?? '' ) === 'theme-lab_brand' && ( $info()['brand'] ?? null ) === $brandBefore );
 // The theme has keys the project does not set: the project's values alone are no suggestion that keeps them
-$projectAlone = [ 'font-title' => 'system-serif', 'color-1' => '#9a4b1d' ];
+$projectAlone = [ 'font-title' => 'system-serif', 'font-mono' => 'system-serif', 'color-1' => '#9a4b1d' ];
 $withBrand['brand'] = $projectAlone;
 [ $status, $body ] = $put( [ 'theme.json' => (string) json_encode( $withBrand ) ] );
 check( 'a brand that is the values of the project alone, where the theme has other keys, is refused with theme-lab_brand and nothing is written', array_diff_key( $brandBefore, $projectAlone ) !== [] && $status === 400 && ( $body['code'] ?? '' ) === 'theme-lab_brand' && ( $info()['brand'] ?? null ) === $brandBefore );
 // The suggestion of the theme with the project's values laid over it, key by key
 $sorted = static function( array $map ): array { ksort( $map ); return $map; };
 $merged = ThemeLab::taken( $brandBefore, $projectAlone );
-check( 'taken() is the theme\'s brand with the values of the project laid over it: the project wins a key it sets, the theme keeps any other', $merged['color-1'] === '#9a4b1d' && $merged['font-title'] === 'system-serif' && array_diff_key( $brandBefore, $projectAlone, $merged ) === [] && count( $merged ) > count( $projectAlone ) );
+check( 'taken() is the theme\'s brand with the values of the project laid over it: the project wins a key it sets, the theme keeps any other', $merged['color-1'] === '#9a4b1d' && $merged['font-title'] === 'system-serif' && $merged['font-mono'] === 'system-serif' && array_diff_key( $brandBefore, $projectAlone, $merged ) === [] && count( $merged ) > count( $projectAlone ) );
 check( 'taken() holds both sides to the keys of the brand: a key of the theme that is none and a control of size of the project are left out', ThemeLab::taken( $brandBefore + [ 'size' => 'big' ], $projectAlone + [ 'text' => 'large' ] ) === $merged );
 $withBrand['brand'] = $merged;
 [ $status, $body ] = $put( [ 'theme.json' => (string) json_encode( $withBrand ) ] );
