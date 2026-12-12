@@ -24,7 +24,7 @@ namespace Nino\Modules {
 	 *
 	 *										The package docks to the core with the places the core offers and calls of another package only what the package declares for others - of Files indexState(), folders(), files(), file(), path(), disposition(), upload(), deleteFile(), MANAGE_PERM and
 	 *										the data layer Store (addFolder(), deleteFile(), folder(), inline(), cleanName(), types(), chunkBytes()), of the portal Accounts::actor(), Accounts::accountsDetailed(), Gate::pending(), Greeting::zone() and clock() and Slots::owned(): the schema (Db::addSchema), the element type (Values::addType, screen own), the five lines of the
-	 *										status - the type of the exercises is whole, the folder of the library is there, which Fix makes, the files no medium names, the media with no file, the assignments whose exercise is gone - (Status), the actions of the library at the endpoint (Api), the page of the library with its script, style sheet and part of the data block (Surface), and what goes with a client that is deleted and with the test phase: the ticks, the
+	 *										status - the type of the exercises is whole, the folder of the library is there, which Fix makes, the files no medium names, the media with no file, the assignments whose exercise is gone - (Status), the actions of the library at the endpoint (Api), the page of the library and the tab Exercises of the card of a client, with their scripts, style sheet and part of the data block (Surface), and what goes with a client that is deleted and with the test phase: the ticks, the
 	 *										assignments and the plan of the client, in this order (Erasure), and the ticks of an account that is deleted. The library, the media, the links and the standard plans belong to no client and stay. Where the core or this package is off the package enters nothing.
 	 *
 	 *										THE PLAN. The plan of a client is read and kept by the owner over the endpoint (PlanApi), and the answer is one form (Plan): the view and the text of the page, the assignments in their order with the title of their exercise, and the stand of each account of the
@@ -97,6 +97,7 @@ namespace Nino\Modules {
 			// The page of the library: its script, style sheet and part of the data block. The words are entered above, with those of the status
 			\Nino\Modules\Crm\Surface\Scripts::addStyle( $appData, 'crm-exercises.css', __DIR__. '/Surface/assets/crm-exercises.css', $package );
 			\Nino\Modules\Crm\Surface\Scripts::add( $appData, 'crm-exercises.js', __DIR__. '/Surface/assets/crm-exercises.js', $package );
+			\Nino\Modules\Crm\Surface\Scripts::add( $appData, 'crm-exercises-plan.js', __DIR__. '/Surface/assets/crm-exercises-plan.js', $package );
 			\Nino\Modules\Crm\Surface\Data::add( $appData, [ \Nino\Modules\CrmExercises\Surface::class, 'data' ], $package );
 
 			// The bytes of a medium come through the two routes of the package and no other: the folder is withheld from every member and a file a medium names is held. The routes are open while the site is in maintenance, as those of the files of the CRM are,

@@ -53,3 +53,42 @@ video.media-player { max-height: 280px; background: var(--surface-2) }
 .media-actions .iconbtn[disabled] { opacity: .45; cursor: default }
 #media-tools .actions.top { margin-top: 8px }
 #exercise-assigned .list-mini li { justify-content: flex-start }
+/* The tab Exercises of the card of a client: the page's own card, the assignments in a list, each with its fields in a grid that is one column on the phone, and the stand of the accounts */
+#client-exercises > * + * { margin-top: 12px }
+#plan-conflict:empty { display: none }
+#plan-conflict h4 { margin: 0 0 8px }
+#plan-conflict .kv dd > div + div { margin-top: 6px }
+#plan-conflict .actions .btn { max-width: 100%; height: auto; min-height: 30px; white-space: normal; text-align: center; line-height: 1.3; padding-block: 5px }
+#plan-head .field select { max-width: 280px }
+#plan-head textarea, .plan-item textarea { resize: vertical; min-height: 56px }
+.plan-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px }
+.plan-bar h3 { margin: 0 }
+.plan-list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 10px }
+.plan-item { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); min-width: 0 }
+.plan-item[data-state="missing"] { border-color: var(--bad) }
+.plan-top { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0 }
+.plan-no { color: var(--fg-2); font-variant-numeric: tabular-nums }
+.plan-title { min-width: 0; overflow-wrap: anywhere; font-weight: 500 }
+.plan-top .grow { flex: 1 1 0 }
+.plan-actions { align-items: center; gap: 4px 6px }
+/* The buttons with an icon take the face of the surface: in the dark scheme the grey of a plain button is one the red of the bin does not hold 3:1 on, and their edge is the colour of the edge of a field (measured 1.8:1 with the colour of a line) */
+.plan-actions .iconbtn { min-width: 32px; min-height: 32px; background: var(--surface); border: 1px solid var(--control); border-radius: var(--radius); color: var(--fg); cursor: pointer }
+.plan-actions .iconbtn:hover { background: var(--surface-2) }
+.plan-actions .iconbtn.danger { color: var(--bad) }
+.plan-actions .iconbtn[disabled] { opacity: .45; cursor: default }
+.plan-fields { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 12px }
+.plan-fields .field { margin-top: 8px; min-width: 0 }
+.plan-fields input:disabled, .plan-fields select:disabled { opacity: .6 }
+.plan-stand { list-style: none; margin: 0; padding: 8px 0 0; border-top: 1px solid var(--line); display: grid; gap: 2px; color: var(--fg-2); overflow-wrap: anywhere }
+.plan-stand[hidden] { display: none }
+#plan-add { white-space: normal }
+.plan-save { align-items: center }
+#plan-problem:empty { display: none }
+.plan-picker-list { list-style: none; margin: 8px 0 0; padding: 0; max-height: 40vh; overflow: auto; display: grid; gap: 0 }
+.plan-picker-list li[hidden], #plan-picker-none[hidden] { display: none }
+.plan-picker-list .check { display: flex; align-items: center; gap: 8px; min-height: 36px; overflow-wrap: anywhere }
+.plan-picker-list input[type="checkbox"] { flex: none; width: 24px; height: 24px; accent-color: var(--accent) }
+@media (min-width: 760px) {
+	.plan-fields { grid-template-columns: repeat(4, minmax(0, 1fr)) }
+	.plan-fields .plan-wide { grid-column: 1 / -1 }
+}

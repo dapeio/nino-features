@@ -1,7 +1,7 @@
 /**
  *	Nino features
  *	crm-exercises-js-smoke.js		What the script of the package crm-exercises does on the surface of the CRM, over the stand-in of the kernel's tests/harness.js: the real files of the surface (Crm/Surface/assets), the real script
- *									of the package, the real words of both, the answers of the actions as the server of the package gives them - the library, the media, the actions elements/* of the endpoint, the upload.
+ *									of the package and the one of its tab, the real words of both, the answers of the actions as the server of the package gives them - the library, the media, the actions elements/* of the endpoint, the upload.
  *
  *									A. the script and what it registers: a page with its addresses, an entry of the rail
  *									B. the list: the exercises with their media and assignments, the switch for the hidden ones, the search, a name that the tables have and the type has not, the states of a library that cannot be read
@@ -10,6 +10,8 @@
  *									E. the media: the row of each kind, what is looked at and played, the label, the order, the link to share and its copy, the way to delete, what an account without the permission of Files sees
  *									F. the upload: the chunks, the progress, each refusal of Files in the sentence of the package, the web server that takes no large request, the session that ended
  *									G. the short names 00002 and 2, both languages, and what a person typed - markup, brackets and all - that stays text
+ *									H. the tab Exercises of the card of a client, with the real script of the tab: the plan with its rows, the stand of each account, the fields that are off without a day, the one Save and its writes in order, up and down,
+ *									   taking out with and without a question, adding with a search and more than one choice, the two windows (409), a type that cannot be read, a client that is gone, both languages, and text that stays text
  *
  *	Usage: node features/CrmExercises/tests/crm-exercises-js-smoke.js
  *	       NINO_ROOT=../nino node features/CrmExercises/tests/crm-exercises-js-smoke.js
@@ -36,7 +38,7 @@ const featureDir = path.join( __dirname, '..' );
 const coreDir = path.join( featureDir, '../Crm' );
 const OWN = path.relative( root, path.join( coreDir, 'Surface' ) )+ '/';
 const SCRIPTS = [ 'crm-format.js', 'crm-kit.js', 'crm-points.js', 'crm-screens.js', 'crm-boot.js' ];
-const PACKAGE = path.relative( root, path.join( featureDir, 'Surface/assets/crm-exercises.js' ) );
+const PACKAGES = [ 'crm-exercises.js', 'crm-exercises-plan.js' ].map( function( name ) { return path.relative( root, path.join( featureDir, 'Surface/assets/'+ name ) ) } );
 
 /**
  *	@param		{string}	file
@@ -84,6 +86,7 @@ const texts = Object.assign( {}, wordsIn( path.join( coreDir, 'Surface/text/de_D
 const textsEn = Object.assign( {}, wordsIn( path.join( coreDir, 'Surface/text/en_US.php' ) ), own.en_US );
 const serverWords = { de_DE : serverWordsOf( 'de_DE' ), en_US : serverWordsOf( 'en_US' ) };
 const script = fs.readFileSync( path.join( featureDir, 'Surface/assets/crm-exercises.js' ), 'utf8' );
+const planScript = fs.readFileSync( path.join( featureDir, 'Surface/assets/crm-exercises-plan.js' ), 'utf8' );
 const sheet = fs.readFileSync( path.join( featureDir, 'Surface/assets/crm-exercises.css' ), 'utf8' );
 
 // --- the world: the page, the browser and the endpoint as stand-ins ------------------------------------------------
@@ -148,6 +151,14 @@ function world( options ) {
 			const press = el.click;
 			el.click = function() { downloads.push( el.getAttribute( 'href' ) ); return press === undefined ? undefined : press.call( el ) };
 		}
+
+		// The node that takes the focus is the one the page names as its active element, as in a browser
+		const take = el.focus;
+
+		el.focus = function() {
+			take();
+			page.activeElement = el;
+		};
 
 		// A node that is appended where it already stands elsewhere moves, as in a browser
 		const attach = el.appendChild;
@@ -273,7 +284,7 @@ function world( options ) {
 	SCRIPTS.forEach( function( name ) { load( OWN+ 'assets/'+ name, context ) } );
 
 	// A test that plays a script of a package gives it here, to run after the core and before the page starts
-	load( PACKAGE, context );
+	PACKAGES.forEach( function( name ) { load( name, context ) } );
 
 	if( typeof opts.package === 'function' )
 		opts.package( win, context );
@@ -502,7 +513,7 @@ const medium = function( id, kind, more ) {
 
 const MEDIA = [
 	medium( 11, 'image', { label : 'Notenblatt', name : 'tone.png', size : 3145728, width : 640, height : 480 } ),
-	medium( 12, 'pdf', { name : 'plan.pdf', share : { path : '/.crm/exercises/shared/'+ LINK.split( '/' ).pop(), url : LINK } } ),
+	medium( 12, 'pdf', { name : 'exercises.plan-pdf', share : { path : '/.crm/exercises/shared/'+ LINK.split( '/' ).pop(), url : LINK } } ),
 	medium( 13, 'video', { label : 'Vorspiel', name : 'clip.mp4', size : 52428800 } ),
 	medium( 14, 'audio', { name : 'take.mp3' } ),
 	medium( 15, 'link', { url : 'https://example.org/a?b=[c]', label : '' } ),
@@ -689,6 +700,171 @@ const buttonOf = function( w, id, act ) { return all( inMain( w, '#media-list li
 const yes = function( dialog ) { return all( dialog, 'button' ).pop() };
 const no = function( dialog ) { return all( dialog, 'button' )[0] };
 const clip = function( copied ) { return { writeText : function( text ) { copied.push( text ); return Promise.resolve() } } };
+
+
+// --- what the server of the package answers for the plan of a client ----------------------------------------------------
+
+const ACCOUNTS = [ { id : 'm1', name : 'Anna', email : 'anna@example.org', state : 'signed' }, { id : 'm2', name : '', email : 'ben@example.org', state : 'signed' } ];
+
+const TITLES = { '00001' : 'Tonleitern', '00002' : 'Atmung', '00003' : 'Alte Übung', '2' : 'Zwei', '00007' : '<b>[[x]]</b> [y]' };
+const HIDDEN = [ '00003' ];
+
+const standOf = function( accounts, over ) {
+	return accounts.map( function( account ) { return Object.assign( { member : account.id, whole : false, whole_at : '', done : 0, due : 0, last_day : '', last_at : '' }, ( over || {} )[account.id] || {} ) } );
+};
+
+/**
+ *	@param		{number}	id
+ *	@param		{string}	exercise
+ *	@param		{Object}	[more]
+ *
+ *	@return		{Object}									An assignment as the server keeps it (the stand is what the server worked out)
+ */
+const assignment = function( id, exercise, more ) {
+	return Object.assign( { id : id, exercise : exercise, text : '', day : '', rhythm : 'once', times : 0, mode : 'check', ticks : 0, stand : standOf( ACCOUNTS ) }, more || {} );
+};
+
+const PLAN_ITEMS = [
+	assignment( 1, '00001', { text : 'Langsam [[x]] <b>fett</b>', day : '2026-12-01', rhythm : 'daily', times : 7, ticks : 4, stand : standOf( ACCOUNTS, { m1 : { done : 3, due : 7, last_day : '2026-12-10', last_at : '2026-12-10T18:00:00Z' }, m2 : { due : 7 } } ) } ),
+	assignment( 2, '00002', { ticks : 1, stand : standOf( ACCOUNTS, { m1 : { whole : true, whole_at : '2026-12-03T09:00:00Z' } } ) } ),
+	assignment( 3, '2', { day : '2026-12-20', rhythm : 'weekly', mode : 'permanent', stand : null } ),
+	assignment( 4, '00009', { text : 'Rest' } ),
+	assignment( 5, '00003' ),
+];
+
+/**
+ *	The plan of client 1 as the actions of the plan answer it, with the state they change. A write that does not carry the state of the plan as it is gets the 409 with the plan; what is posted is kept in `calls` of the world
+ *
+ *	@param		{Object}	[start]					Parts of the state: today, view, text, items, accounts, type (false: the exercises cannot be read), client (false: no such client)
+ *
+ *	@return		{Object}									answers and state
+ */
+const plan = function( start ) {
+
+	const state = Object.assign( { today : '2031-05-17', view : 'list', text : 'Hallo [[x]] <b>Anna</b>', stamp : 0, changed : 'S0', next : 6, type : true, client : true, accounts : clone( ACCOUNTS ), items : clone( PLAN_ITEMS ), saved : [] }, start || {} );
+	const stamp = function() { return 'S'+ ( ++state.stamp ) };
+	const body = function() {
+
+		return {
+			client : 1, today : state.today, plan : { view : state.view, text : state.text, changed : state.changed },
+			items : state.items.map( function( item ) {
+				const missing = TITLES[item.exercise] === undefined;
+				return { id : item.id, exercise : item.exercise, title : TITLES[item.exercise] ?? '', missing : missing, hidden : HIDDEN.includes( item.exercise ), text : item.text, day : item.day, rhythm : item.rhythm, times : item.times, mode : item.mode, ticks : item.ticks, stand : item.stand };
+			} ),
+			accounts : state.accounts,
+		};
+	};
+	const ok = function() { return [ 200, clone( body() ) ] };
+	const guarded = function( data, run ) {
+
+		if( state.client === false )
+			return [ 404, { error : 'x', code : 'crm_exercises_client', field : 'client' } ];
+
+		if( state.type === false )
+			return [ 503, { error : 'x', code : 'crm_exercises_type' } ];
+
+		if( data.was !== state.changed )
+			return [ 409, Object.assign( { error : 'x', code : 'crm_exercises_changed' }, clone( body() ) ) ];
+
+		const refused = run();
+
+		if( refused !== undefined )
+			return refused;
+
+		state.changed = stamp();
+
+		return ok();
+	};
+	const find = function( id ) { return state.items.find( function( item ) { return item.id === id } ) };
+	const answers = {
+		'crm-exercises/plan' : function() {
+			return state.client === false ? [ 404, { error : 'x', code : 'crm_exercises_client', field : 'client' } ] : ( state.type === false ? [ 503, { error : 'x', code : 'crm_exercises_type' } ] : ok() );
+		},
+		'crm-exercises/plan-save' : function( data ) {
+			return guarded( data, function() {
+				state.saved.push( 'plan' );
+				state.view = data.view;
+				state.text = data.text;
+			} );
+		},
+		'crm-exercises/item-save' : function( data ) {
+			return guarded( data, function() {
+
+				const item = find( data.id );
+
+				if( item === undefined )
+					return [ 404, { error : 'x', code : 'crm_exercises_item', field : 'id' } ];
+
+				if( data.rhythm !== 'once' && data.day === '' )
+					return [ 400, { error : 'x', code : 'crm_exercises_rhythm_day', field : 'rhythm' } ];
+
+				state.saved.push( data.id );
+				Object.assign( item, { text : data.text, day : data.day, rhythm : data.rhythm, times : data.times, mode : data.mode } );
+				item.stand = data.mode === 'permanent' ? null : ( item.stand ?? standOf( state.accounts ) );
+			} );
+		},
+		'crm-exercises/item-move' : function( data ) {
+			return guarded( data, function() {
+
+				if( data.ids.slice().sort().join() !== state.items.map( function( item ) { return item.id } ).sort().join() )
+					return [ 400, { error : 'x', code : 'crm_exercises_order', field : 'ids' } ];
+
+				state.items = data.ids.map( find );
+			} );
+		},
+		'crm-exercises/item-add' : function( data ) {
+			return guarded( data, function() {
+
+				for( const name of data.exercises ) {
+
+					if( TITLES[name] === undefined )
+						return [ 404, { error : 'x', code : 'crm_exercises_unknown', field : 'exercises' } ];
+
+					if( HIDDEN.includes( name ) === true )
+						return [ 409, { error : 'x', code : 'crm_exercises_hidden', field : 'exercises' } ];
+				}
+
+				data.exercises.forEach( function( name ) { state.items.push( assignment( state.next++, name, { stand : standOf( state.accounts ) } ) ) } );
+			} );
+		},
+		'crm-exercises/item-remove' : function( data ) {
+			return guarded( data, function() {
+
+				if( find( data.id ) === undefined )
+					return [ 404, { error : 'x', code : 'crm_exercises_item', field : 'id' } ];
+
+				state.items = state.items.filter( function( item ) { return item.id !== data.id } );
+			} );
+		},
+	};
+
+	return { answers : answers, state : state, body : body };
+};
+
+/**
+ *	A world on the card of client 1 at its tab Exercises, with the plan and the library of the tests
+ *
+ *	@param		{Object}	[start]					The state of the plan
+ *	@param		{Object}	[over]					Answers that take the place of the ones of the plan
+ *	@param		{Object}	[options]				Options of the world
+ *
+ *	@return		{Object}									The world, and plan: the server of the plan
+ */
+const planned = function( start, over, options ) {
+
+	const server_ = plan( start );
+	const lib = library( Object.assign( {}, server_.answers, over || {} ), { elements : clone( ELEMENTS ).concat( [ { uri : '00007', label : 'x', values : { title : TITLES['00007'], description : '', hidden : false } } ] ) } );
+	const w = world( Object.assign( { hash : '#client-1-exercises', answers : lib.answers, packages : packages_() }, options || {} ) );
+
+	w.plan = server_;
+
+	return w;
+};
+
+const rowsOfPlan = function( w ) { return inMain( w, '.plan-item' ) };
+const rowOf = function( w, id ) { return rowsOfPlan( w ).find( function( one ) { return one.dataset.id === String( id ) } ) };
+const rowButton = function( w, id, act ) { return all( rowOf( w, id ), 'button' ).find( function( one ) { return one.dataset.act === act } ) };
+const field = function( w, name, id ) { return inMain( w, '#plan-'+ name+ '-'+ id )[0] };
 
 /**
  *	A file the person chose: what the script reads of it - its name, its size and the bytes of a part
@@ -923,7 +1099,7 @@ const file = function( name, size ) {
 	// === E. the media
 	const rows = function( world_ ) { return inMain( world_, '#media-list li' ) };
 	check( 'each medium is a row of the list, in the order the server gave them, with its kind in a word and its name: the label, else the name of the file, else the address', rows( w ).map( function( row ) { return row.dataset.id+ ':'+ row.dataset.kind } ).join() === '11:image,12:pdf,13:video,14:audio,15:link,16:video,17:pdf'
-		&& texts_of( inMain( w, '.media-name' ) ).join( '|' ) === [ 'Notenblatt', 'plan.pdf', 'Vorspiel', 'take.mp3', 'https://example.org/a?b=[c]', 'lost.mp4', 'away.pdf' ].join( '|' ) && hasText( rows( w )[0], texts['exercises.kind-image'] ) && hasText( rows( w )[1], texts['exercises.kind-pdf'] ) && hasText( rows( w )[2], texts['exercises.kind-video'] ) );
+		&& texts_of( inMain( w, '.media-name' ) ).join( '|' ) === [ 'Notenblatt', 'exercises.plan-pdf', 'Vorspiel', 'take.mp3', 'https://example.org/a?b=[c]', 'lost.mp4', 'away.pdf' ].join( '|' ) && hasText( rows( w )[0], texts['exercises.kind-image'] ) && hasText( rows( w )[1], texts['exercises.kind-pdf'] ) && hasText( rows( w )[2], texts['exercises.kind-video'] ) );
 	check( '...a medium with a label says the name of its file and its size beside it', hasText( rows( w )[0], 'tone.png · 3 MB' ) && hasText( rows( w )[2], 'clip.mp4 · 50 MB' ) );
 	const image = all( rows( w )[0], 'img' )[0];
 	check( 'an image is shown where it is: from the route of the package for the owner, lazy, with the size the server measured - so that the page does not jump - and its name as the text for a reader', image.getAttribute( 'src' ) === '/.crm/exercises/file/11' || image.src === '/.crm/exercises/file/11' );
@@ -1214,11 +1390,11 @@ const file = function( name, size ) {
 	check( 'the sentences say Workbench, as the terms of the surface have it, and never Werkstatt', Object.keys( own.de_DE ).every( function( key ) { return own.de_DE[key].indexOf( 'Werkstatt' ) === -1 } ) );
 	check( 'both languages have the same keys, none of them empty, and every word the script asks for is one of them', Object.keys( own.de_DE ).join() === Object.keys( own.en_US ).join() && Object.keys( own.de_DE ).every( function( key ) { return own.de_DE[key] !== '' && own.en_US[key] !== '' } ) && ( function() {
 		const asked = new Set();
-		( script.match( /\bt\( '([a-z0-9.-]+)'/g ) || [] ).forEach( function( one ) { asked.add( one.slice( 4, -1 ) ) } );
-		( script.match( /'(exercises\.[a-z0-9-]+|nav\.exercises)'/g ) || [] ).forEach( function( one ) { asked.add( one.slice( 1, -1 ) ) } );
+		( ( script+ planScript ).match( /\bt\( '([a-z0-9.-]+)'/g ) || [] ).forEach( function( one ) { asked.add( one.slice( 4, -1 ) ) } );
+		( ( script+ planScript ).match( /'(exercises\.[a-z0-9-]+|nav\.exercises)'/g ) || [] ).forEach( function( one ) { asked.add( one.slice( 1, -1 ) ) } );
 		return Array.from( asked ).filter( function( key ) { return key.endsWith( '-' ) === false } ).every( function( key ) { return typeof texts[key] === 'string' && typeof textsEn[key] === 'string' } );
 	} )() );
-	check( 'every word of the package for the page - those of the status and of the refusals aside - is read by the script: by its name, or by the beginning of a name it puts together', Object.keys( own.de_DE ).filter( function( key ) { return /^(exercises\.(?!files-|folder-|held-|library-|lost-|type-|veto-|gone$)|nav\.exercises)/.test( key ) } ).every( function( key ) { return script.indexOf( "'"+ key+ "'" ) !== -1 || script.indexOf( "'"+ key.replace( /[a-z0-9]+$/, '' ) ) !== -1 } ) );
+	check( 'every word of the package for the page - those of the status and of the refusals aside - is read by the script: by its name, or by the beginning of a name it puts together', Object.keys( own.de_DE ).filter( function( key ) { return /^(exercises\.(?!files-|folder-|held-|library-|lost-|type-|veto-|gone$)|nav\.exercises)/.test( key ) } ).every( function( key ) { return ( script+ planScript ).indexOf( "'"+ key+ "'" ) !== -1 || ( script+ planScript ).indexOf( "'"+ key.replace( /[a-z0-9]+$/, '' ) ) !== -1 } ) );
 
 	// Brackets, tags and shortcodes in every field a person types stay what they are
 	const evil = [ 'x [[/project/company/general/name]] [elementvalues] <img src=x onerror=alert(1)> <b>b</b>', '[', '<' ];
@@ -1305,7 +1481,394 @@ const file = function( name, size ) {
 	await settle();
 	check( 'the sentence of a veto is text, whatever the package wrote in it', hasText( inMain( vetoed, '#exercise-veto' )[0], 'Die Übung <b>[[x]]</b> wird gebraucht.' ) && all( inMain( vetoed, '#exercise-note' )[0], 'b' ).length === 0 );
 
-	check( 'nothing the script did raised an error in the page, in any of the worlds', [ logPage, logEn, boot, empty, onlyHidden, broken, noRight, fresh, refused, w, free, gone, del, lost, unread, noElements, odd, nomedia, board, origin, noClip, refusedClip, noFiles, sender, small, nothing_, out, lost_, drop, english, englishOne, hostileConflict, vetoed ].every( function( one ) { return one.errors.length === 0 } ) );
+	// === H. the tab Exercises of the card of a client
+	check( 'the script of the tab compiles, builds no markup from data and runs no text as code', ( function() { try { new vm.Script( planScript, { filename : 'crm-exercises-plan.js' } ); return true; } catch( error ) { return false; } } )() && /innerHTML|insertAdjacentHTML|outerHTML|document\.write|\beval\(|new Function|setAttribute\( *'style'|\.style\.|cssText|setAttribute\( *'on|Number\( *item\.exercise|Number\( *one\.id/.test( planScript ) === false );
+	check( 'the style sheet names no colour of its own in the rules of the tab', /#[0-9a-fA-F]{3,6}\b|rgb\(/.test( sheet ) === false );
+
+	const tabbed = planned();
+	await settle();
+	const clientTabs = tabbed.win.Nino.crm.cards.tabs( 'client' );
+	check( 'the card of a client has the tab Exercises once, with its word, and no other tab has its rank', clientTabs.filter( function( tab ) { return tab.key === 'exercises' } ).length === 1 && clientTabs.filter( function( tab ) { return tab.key === 'exercises' } )[0].rank === 400 && clientTabs.filter( function( tab ) { return tab.rank === 400 } ).length === 1 && texts_of( inMain( tabbed, '.tabs button' ) ).some( function( word ) { return word === texts['exercises.plan-tab'] } ) );
+	check( 'the tab asks for the plan of that client once, the id of the client as text, and nothing else of the plan', tabbed.all( 'crm-exercises/plan' ).length === 1 && tabbed.last( 'crm-exercises/plan' ).data.client === '1' && tabbed.sent().filter( function( name ) { return name.startsWith( 'crm-exercises/' ) } ).length === 1 );
+	check( 'it draws a row for each assignment in the order of the plan: the title of the exercise, a number, and the exercise that is hidden marked as hidden', rowsOfPlan( tabbed ).map( function( row ) { return row.dataset.id } ).join() === '1,2,3,4,5' && rowsOfPlan( tabbed ).map( function( row ) { return all( row, '.plan-title' )[0].textContent } ).join( '|' ) === [ 'Tonleitern', 'Atmung', 'Zwei', texts['exercises.missing-title'].replace( '%s', '00009' ), 'Alte Übung' ].join( '|' )
+		&& rowOf( tabbed, 5 ).dataset.state === 'hidden' && hasText( rowOf( tabbed, 5 ), texts['exercises.f-hidden'] ) && rowOf( tabbed, 1 ).dataset.state === 'ok' && all( rowOf( tabbed, 2 ), '.plan-no' )[0].textContent === '2.' );
+	check( 'the exercise 2 and the exercise 00002 are two exercises in the plan: each row keeps the short name as text', rowOf( tabbed, 3 ).dataset.exercise === '2' && rowOf( tabbed, 2 ).dataset.exercise === '00002' && rowOf( tabbed, 3 ).querySelectorAll( '.plan-title' )[0].textContent === 'Zwei' );
+	check( 'the day is the server\'s: "today" is the day of the answer, in the form of the surface - not the one of the clock of the browser', textOf( inMain( tabbed, '#plan-today' )[0] ) === texts['exercises.plan-today'].replace( '%s', '17.05.2031' ) );
+	check( 'the page of the plan has its view and its text as the server holds them: the text is the value of a field - markup and brackets in it are what they are', inMain( tabbed, '#plan-view' )[0].value === 'list' && inMain( tabbed, '#plan-text' )[0].value === 'Hallo [[x]] <b>Anna</b>' && all( inMain( tabbed, '#plan-head' )[0], 'b' ).length === 0 );
+	check( 'a row holds the text, the day, the rhythm, the number of times (empty is endless, and says so) and the kind as the server holds them', field( tabbed, 'text', 1 ).value === 'Langsam [[x]] <b>fett</b>' && field( tabbed, 'day', 1 ).value === '2026-12-01' && field( tabbed, 'rhythm', 1 ).value === 'daily' && field( tabbed, 'times', 1 ).value === '7' && field( tabbed, 'mode', 1 ).value === 'check'
+		&& field( tabbed, 'times', 2 ).value === '' && field( tabbed, 'times', 2 ).placeholder === texts['exercises.plan-endless'] && field( tabbed, 'mode', 3 ).value === 'permanent' && field( tabbed, 'rhythm', 3 ).value === 'weekly' );
+	check( 'a text with a shortcode, brackets and a tag in it is text in the row: no element is made of it', all( rowOf( tabbed, 1 ), 'b' ).length === 0 && all( inMain( tabbed, '#plan-items' )[0], 'b' ).length === 0 );
+	check( 'rhythm and number of times are off where the assignment has no day, and on where it has one', field( tabbed, 'rhythm', 2 ).disabled === true && field( tabbed, 'times', 2 ).disabled === true && field( tabbed, 'rhythm', 1 ).disabled !== true && field( tabbed, 'times', 1 ).disabled !== true && field( tabbed, 'day', 2 ).disabled !== true );
+	check( 'each account of the client has its stand at each assignment that is to be checked off: its name, or its address where it has none - "3 of 7, last on" with a day, "done on" or "open" without', textOf( inMain( tabbed, '#plan-stand-1' )[0] ) === texts['exercises.plan-stand-last'].replace( '%s', 'Anna' ).replace( '%s', '3' ).replace( '%s', '7' ).replace( '%s', '10.12.2026' ) + texts['exercises.plan-stand-count'].replace( '%s', 'ben@example.org' ).replace( '%s', '0' ).replace( '%s', '7' )
+		&& textOf( inMain( tabbed, '#plan-stand-2' )[0] ) === texts['exercises.plan-stand-done'].replace( '%s', 'Anna' ).replace( '%s', '03.12.2026' ) + texts['exercises.plan-stand-open'].replace( '%s', 'ben@example.org' ) );
+	check( 'an assignment that is permanent has no stand', inMain( tabbed, '#plan-stand-3' ).length === 0 );
+	check( 'the number at the row says nothing of an account the client has no more: the stand has the accounts the server named, and no sentence of "no account" stands where there are some', inMain( tabbed, '#plan-no-accounts' ).length === 0 && all( inMain( tabbed, '#plan-stand-1' )[0], 'li' ).length === 2 );
+	check( 'the row of an exercise that is gone says so, with the short name, and can be taken out like any other', rowOf( tabbed, 4 ).dataset.state === 'missing' && hasText( rowOf( tabbed, 4 ), texts['exercises.exercise-gone'] ) && rowButton( tabbed, 4, 'remove' ) !== undefined && field( tabbed, 'text', 4 ).value === 'Rest' );
+	check( 'each row has its actions as buttons with an icon and a name that says what they do and for which exercise - up, down and, last, the bin in red - and the first row cannot go up, the last cannot go down', all( rowOf( tabbed, 2 ), 'button' ).map( function( b ) { return b.dataset.act } ).join() === 'up,down,remove' && all( rowOf( tabbed, 2 ), 'button' ).every( function( b ) { return all( b, 'svg' ).length === 1 && b.getAttribute( 'aria-label' ) === b.title && b.textContent === '' } )
+		&& rowButton( tabbed, 2, 'up' ).getAttribute( 'aria-label' ) === texts['exercises.action-of'].replace( '%s', texts['exercises.media-up'] ).replace( '%s', 'Atmung' ) && rowButton( tabbed, 2, 'remove' ).classList.contains( 'danger' ) === true && rowButton( tabbed, 1, 'up' ).disabled === true && rowButton( tabbed, 5, 'down' ).disabled === true && rowButton( tabbed, 1, 'down' ).disabled !== true );
+	check( 'the controls of a row are named by their label and described by the title of the exercise', field( tabbed, 'day', 2 ).getAttribute( 'aria-describedby' ) === 'plan-title-2' && inMain( tabbed, '#plan-title-2' )[0].textContent === 'Atmung' && all( rowOf( tabbed, 2 ), 'label' ).length === 5 );
+	check( 'the button that adds is there, with an icon and its word', textOf( inMain( tabbed, '#plan-add' )[0] ) === texts['exercises.plan-add'] && all( inMain( tabbed, '#plan-add' )[0], 'svg' ).length === 1 && inMain( tabbed, '#plan-save' )[0].classList.contains( 'primary' ) === true );
+
+	// What is typed in a row changes the row and nothing else
+	const asked_ = tabbed.sent().length;
+	type( field( tabbed, 'day', 2 ), '2026-12-14' );
+	check( 'a day typed in a row turns rhythm and number of times on, and asks nothing of the server', field( tabbed, 'rhythm', 2 ).disabled !== true && field( tabbed, 'times', 2 ).disabled !== true && tabbed.sent().length === asked_ );
+	type( field( tabbed, 'day', 1 ), '' );
+	check( 'a day taken away turns them off again and puts the rhythm to once and the number to endless: a plan that repeats has a day', field( tabbed, 'rhythm', 1 ).disabled === true && field( tabbed, 'times', 1 ).disabled === true && field( tabbed, 'rhythm', 1 ).value === 'once' && field( tabbed, 'times', 1 ).value === '' );
+	type( field( tabbed, 'mode', 1 ), 'permanent' );
+	check( 'the kind permanent takes the stand of the row away at once, check brings it back', inMain( tabbed, '#plan-stand-1' )[0].hidden === true && ( function() { type( field( tabbed, 'mode', 1 ), 'check' ); return inMain( tabbed, '#plan-stand-1' )[0].hidden !== true; } )() );
+
+	// Save: the page and each assignment that was changed, one after the other, each with the state the answer before gave
+	const saving = planned();
+	await settle();
+	check( 'a Save with nothing changed sends nothing and says so', ( function() { click( saving, inMain( saving, '#plan-save' )[0] ); return saving.sent().filter( function( name ) { return name.startsWith( 'crm-exercises/' ) && name !== 'crm-exercises/plan' } ).length === 0 && hasText( saving.toast, texts['exercises.no-changes'] ); } )() );
+	type( inMain( saving, '#plan-view' )[0], 'calendar' );
+	type( inMain( saving, '#plan-text' )[0], 'Neu <i>[[y]]</i>\nzweite Zeile', false );
+	type( field( saving, 'text', 2 ), 'Ruhig [[a]]', false );
+	type( field( saving, 'day', 2 ), '2026-12-14' );
+	type( field( saving, 'rhythm', 2 ), 'weekly' );
+	type( field( saving, 'times', 2 ), '4' );
+	type( field( saving, 'mode', 3 ), 'check' );
+	click( saving, inMain( saving, '#plan-save' )[0] );
+	await settle();
+	const saves = saving.calls.filter( function( call ) { return call.action === 'crm-exercises/plan-save' || call.action === 'crm-exercises/item-save' } );
+	check( 'it writes the page first and then each assignment that was changed, in the order of the plan, and no assignment that was not', saves.map( function( call ) { return call.action+ ':'+ ( call.data.id ?? '' ) } ).join() === 'crm-exercises/plan-save:,crm-exercises/item-save:2,crm-exercises/item-save:3' );
+	check( 'the page is sent with its view and its text as typed, the client as text and the state it was read in', JSON.stringify( saves[0].data ) === JSON.stringify( { client : '1', was : 'S0', view : 'calendar', text : 'Neu <i>[[y]]</i>\nzweite Zeile' } ) );
+	check( 'an assignment is sent as a whole - the five fields, the exercise as it is stored (text), the number of times a number - and each write carries the state the answer before it gave, never the one the page was read in', JSON.stringify( saves[1].data ) === JSON.stringify( { client : '1', was : 'S1', id : 2, exercise : '00002', text : 'Ruhig [[a]]', day : '2026-12-14', rhythm : 'weekly', times : 4, mode : 'check' } )
+		&& JSON.stringify( saves[2].data ) === JSON.stringify( { client : '1', was : 'S2', id : 3, exercise : '2', text : '', day : '2026-12-20', rhythm : 'weekly', times : 0, mode : 'check' } ) );
+	check( 'what the server holds afterwards is what was typed, the page says it is saved, the Save is free, and the form is clean: a second Save sends nothing', saving.plan.state.view === 'calendar' && saving.plan.state.items[1].times === 4 && saving.plan.state.items[2].mode === 'check' && hasText( saving.toast, texts['exercises.plan-saved'] ) && inMain( saving, '#plan-save' )[0].disabled !== true && ( function() { click( saving, inMain( saving, '#plan-save' )[0] ); return saving.calls.filter( function( call ) { return call.action === 'crm-exercises/item-save' } ).length === 2; } )() );
+	check( 'the row of the assignment that became one to check off has its stand now', inMain( saving, '#plan-stand-3' ).length === 1 );
+	check( 'Ctrl+S is the Save of the tab: with a change it writes, and nothing is written twice', ( function() { type( field( saving, 'text', 1 ), 'Mit Strg+S', false ); press( saving, 's', field( saving, 'text', 1 ), { ctrlKey : true } ); return true; } )() );
+	await settle();
+	check( '...the change is stored', saving.plan.state.items[0].text === 'Mit Strg+S' && saving.calls.filter( function( call ) { return call.action === 'crm-exercises/item-save' } ).length === 3 );
+
+	// A field that is wrong is said before anything is sent
+	const wrong = planned();
+	await settle();
+	type( field( wrong, 'times', 1 ), '12x', false );
+	click( wrong, inMain( wrong, '#plan-save' )[0] );
+	await settle();
+	check( 'a number of times that is no number is said at the field and in the line of the Save, nothing is sent, and the field has the focus and keeps what was typed', wrong.all( 'crm-exercises/item-save' ).length === 0 && textOf( inMain( wrong, '#plan-problem' )[0] ) === texts['exercises.plan-problem-times'] && field( wrong, 'times', 1 ).value === '12x' && field( wrong, 'times', 1 ).focused === true );
+	type( field( wrong, 'times', 1 ), '', false );
+	type( field( wrong, 'day', 1 ), '2026-12-04' );
+	field( wrong, 'day', 1 ).validity = { badInput : true };
+	click( wrong, inMain( wrong, '#plan-save' )[0] );
+	await settle();
+	check( 'a day that is half typed is no day, and is not sent as none', wrong.all( 'crm-exercises/item-save' ).length === 0 && textOf( inMain( wrong, '#plan-problem' )[0] ) === texts['exercises.plan-problem-day'] );
+
+	// The server refuses a field: the sentence is said, and what was typed stays
+	const refusing_ = planned( {}, { 'crm-exercises/item-save' : function() { return [ 400, { error : 'x', code : 'crm_exercises_text_long', params : [ 1000 ], field : 'text' } ] } } );
+	await settle();
+	type( field( refusing_, 'text', 2 ), 'zu lang', false );
+	click( refusing_, inMain( refusing_, '#plan-save' )[0] );
+	await settle();
+	check( 'a refusal of the server is a sentence in the line of the Save and in the toast, the field keeps what was typed, and the Save is free', textOf( inMain( refusing_, '#plan-problem' )[0] ) === texts['error.crm_exercises_text_long'].replace( '%s', '1000' )+ ' '+ texts['exercises.plan-stopped'].replace( '%s', '2' ).replace( '%s', 'Atmung' ) && hasText( refusing_.toast, texts['error.crm_exercises_text_long'].replace( '%s', '1000' ) ) );
+	check( '...the text stays in the field, and the Save is free', field( refusing_, 'text', 2 ).value === 'zu lang' && inMain( refusing_, '#plan-save' )[0].disabled !== true );
+
+	// The tab is the one a page leaves with a question where something was typed
+	const leaving = planned();
+	await settle();
+	type( field( leaving, 'text', 1 ), 'nicht gespeichert', false );
+	leaving.location.hash = '#clients';
+	await settle();
+	check( 'a plan with input that was not saved is not left without a question: the address is put back and the question is asked', leaving.dialogs.length === 1 && hasText( leaving.dialogs[0], texts['leave.title'] ) && leaving.location.hash === '#client-1-exercises' && field( leaving, 'text', 1 ).value === 'nicht gespeichert' );
+	click( leaving, no( leaving.dialogs[0] ) );
+	await settle();
+	const quiet_ = planned();
+	await settle();
+	quiet_.location.hash = '#clients';
+	await settle();
+	check( 'and a plan with nothing typed is left without one', quiet_.dialogs.length === 0 && quiet_.location.hash === '#clients' );
+
+	// Moving: the whole order, with the state
+	const moving = planned();
+	await settle();
+	click( moving, rowButton( moving, 3, 'up' ) );
+	await settle();
+	check( 'up sends the ids of all the assignments in the new order and the state the page was read in, the client as text', JSON.stringify( moving.last( 'crm-exercises/item-move' ).data ) === JSON.stringify( { client : '1', was : 'S0', ids : [ 1, 3, 2, 4, 5 ] } ) );
+	check( '...the page shows the order the server has, says so, and the focus stays on the button that was pressed', rowsOfPlan( moving ).map( function( row ) { return row.dataset.id } ).join() === '1,3,2,4,5' && hasText( moving.toast, texts['exercises.moved'] ) && rowButton( moving, 3, 'up' ).focused === true );
+	click( moving, rowButton( moving, 3, 'up' ) );
+	await settle();
+	check( 'a second step goes on from the state the first gave, and the assignment that is first cannot go up - the focus is on the other way then, never on nothing', JSON.stringify( moving.last( 'crm-exercises/item-move' ).data.ids ) === JSON.stringify( [ 3, 1, 2, 4, 5 ] ) && moving.last( 'crm-exercises/item-move' ).data.was === 'S1' && rowButton( moving, 3, 'up' ).disabled === true && rowButton( moving, 3, 'down' ).focused === true );
+	click( moving, rowButton( moving, 5, 'up' ) );
+	await settle();
+	click( moving, rowButton( moving, 5, 'down' ) );
+	await settle();
+	check( 'up sends the order with the assignment one place earlier, and down with it one place later', JSON.stringify( moving.all( 'crm-exercises/item-move' )[2].data.ids ) === JSON.stringify( [ 3, 1, 2, 5, 4 ] ) && JSON.stringify( moving.last( 'crm-exercises/item-move' ).data.ids ) === JSON.stringify( [ 3, 1, 2, 4, 5 ] ) );
+	type( field( moving, 'text', 2 ), 'während des Verschiebens getippt', false );
+	click( moving, rowButton( moving, 2, 'down' ) );
+	await settle();
+	check( 'what was typed in a row is still in it after a move: moving writes the order and nothing else', field( moving, 'text', 2 ).value === 'während des Verschiebens getippt' && moving.plan.state.items.find( function( item ) { return item.id === 2 } ).text === '' );
+
+	// Taking out: with no tick at once, with ticks after a question
+	const taking = planned();
+	await settle();
+	click( taking, rowButton( taking, 5, 'remove' ) );
+	await settle();
+	check( 'an assignment with no tick is taken out at once: the id and the state are sent, the row is gone, and the focus is on the list', taking.dialogs.length === 0 && JSON.stringify( taking.last( 'crm-exercises/item-remove' ).data ) === JSON.stringify( { client : '1', was : 'S0', id : 5 } ) && rowOf( taking, 5 ) === undefined && rowsOfPlan( taking ).length === 4 && hasText( taking.toast, texts['exercises.plan-removed'] ) && inMain( taking, '#plan-items-title' )[0].focused === true );
+	click( taking, rowButton( taking, 1, 'remove' ) );
+	await settle();
+	check( 'an assignment with ticks is asked about first, with its title and the number of ticks that go with it, and nothing is sent before the answer', taking.dialogs.length === 1 && hasText( taking.dialogs[0], texts['exercises.plan-remove-ticks-many'].replace( '%s', 'Tonleitern' ).replace( '%s', '4' ) ) && taking.all( 'crm-exercises/item-remove' ).length === 1 );
+	click( taking, no( taking.dialogs[0] ) );
+	await settle();
+	check( '...a no takes nothing out', taking.all( 'crm-exercises/item-remove' ).length === 1 && rowOf( taking, 1 ) !== undefined );
+	click( taking, rowButton( taking, 2, 'remove' ) );
+	await settle();
+	check( '...one tick says it in the singular', hasText( taking.dialogs[1], texts['exercises.plan-remove-ticks-one'].replace( '%s', 'Atmung' ) ) );
+	click( taking, no( taking.dialogs[1] ) );
+	await settle();
+	click( taking, rowButton( taking, 1, 'remove' ) );
+	await settle();
+	click( taking, yes( taking.dialogs[2] ) );
+	await settle();
+	check( '...a yes takes it out, with the state of the plan as it is now', taking.all( 'crm-exercises/item-remove' ).length === 2 && taking.last( 'crm-exercises/item-remove' ).data.id === 1 && taking.last( 'crm-exercises/item-remove' ).data.was === 'S1' && rowOf( taking, 1 ) === undefined );
+	click( taking, rowButton( taking, 4, 'remove' ) );
+	await settle();
+	check( 'the assignment whose exercise is gone is taken out like another: no question where it has no tick', rowOf( taking, 4 ) === undefined && taking.all( 'crm-exercises/item-remove' ).length === 3 );
+	type( field( taking, 'text', 3 ), 'bleibt', false );
+	click( taking, rowButton( taking, 2, 'remove' ) );
+	await settle();
+	click( taking, yes( taking.dialogs[taking.dialogs.length - 1] ) );
+	await settle();
+	check( 'the input of the other rows stays where an assignment was taken out', field( taking, 'text', 3 ).value === 'bleibt' && rowsOfPlan( taking ).map( function( row ) { return row.dataset.id } ).join() === '3' );
+	click( taking, rowButton( taking, 3, 'remove' ) );
+	await settle();
+	check( 'with the last one gone the plan says it has none, and the focus is on the button that adds', rowsOfPlan( taking ).length === 0 && textOf( inMain( taking, '#plan-empty' )[0] ) === texts['exercises.plan-empty'] && inMain( taking, '#plan-add' )[0].focused === true );
+
+	// Adding: the exercises that are not hidden, a search, more than one
+	const adding = planned();
+	await settle();
+	click( adding, inMain( adding, '#plan-add' )[0] );
+	await settle();
+	check( 'the button that adds asks the type for its exercises, the language of the site, and opens a dialog', adding.last( 'elements/list' ).data.type === 'crm-exercises' && adding.last( 'elements/list' ).data.locale === 'de_DE' && adding.dialogs.length === 1 && hasText( adding.dialogs[0], texts['exercises.plan-picker-title'] ) );
+	const picked = function() { return all( adding.dialogs[0], 'input' ).filter( function( one ) { return one.type === 'checkbox' } ) };
+	check( 'it offers each exercise that is not hidden, by name, with a box - the one that is hidden is not there - and the short names 2 and 00002 are two boxes', picked().map( function( one ) { return one.value } ).join() === '00007,00002,00001,2' && all( adding.dialogs[0], '.plan-picker-list li' ).length === 4 && all( adding.dialogs[0], '.plan-picker-list li' ).every( function( one ) { return one.hidden !== true } ) );
+	check( 'a title with markup and brackets is text in the list', all( adding.dialogs[0], 'b' ).length === 0 && hasText( adding.dialogs[0], '<b>[[x]]</b> [y]' ) );
+	type( all( adding.dialogs[0], 'input' ).find( function( one ) { return one.id === 'plan-picker-search' } ), 'ton', false );
+	check( 'the search narrows the list to what it finds, by name, and says nothing was found where nothing is', all( adding.dialogs[0], '.plan-picker-list li' ).filter( function( one ) { return one.hidden !== true } ).map( function( one ) { return one.dataset.id } ).join() === '00001' && all( adding.dialogs[0], '#plan-picker-none' )[0].hidden === true );
+	type( all( adding.dialogs[0], 'input' ).find( function( one ) { return one.id === 'plan-picker-search' } ), 'zzz', false );
+	check( '...and says it where nothing is found', all( adding.dialogs[0], '#plan-picker-none' )[0].hidden !== true && textOf( all( adding.dialogs[0], '#plan-picker-none' )[0] ) === texts['exercises.none'] );
+	type( all( adding.dialogs[0], 'input' ).find( function( one ) { return one.id === 'plan-picker-search' } ), '', false );
+	click( adding, yes( adding.dialogs[0] ) );
+	await settle();
+	check( 'the choice of none is a sentence in the dialog, which stays open, and nothing is sent', adding.all( 'crm-exercises/item-add' ).length === 0 && adding.dialogs[0].open === true && textOf( all( adding.dialogs[0], '#dlg-problem' )[0] ) === texts['exercises.plan-picker-choose'] );
+	const choose_ = function( id ) { const box = picked().find( function( one ) { return one.value === id } ); box.checked = true; fire( box, 'change', { target : box } ); };
+	choose_( '2' );
+	choose_( '00002' );
+	choose_( '00001' );
+	check( 'the dialog counts what is chosen', textOf( all( adding.dialogs[0], '#plan-picker-count' )[0] ) === texts['exercises.plan-picker-count'].replace( '%s', '3' ) );
+	click( adding, yes( adding.dialogs[0] ) );
+	await settle();
+	check( 'the exercises that were chosen are sent as text in the order they were chosen, with the client and the state of the plan: 2 and 00002 are not the same', JSON.stringify( adding.last( 'crm-exercises/item-add' ).data ) === JSON.stringify( { client : '1', was : 'S0', exercises : [ '2', '00002', '00001' ] } ) );
+	check( '...they stand at the end of the plan, in that order, with their default fields, the dialog is closed, and the page says how many were added', rowsOfPlan( adding ).map( function( row ) { return row.dataset.exercise } ).join() === '00001,00002,2,00009,00003,2,00002,00001' && adding.dialogs[0].open !== true && hasText( adding.toast, texts['exercises.plan-added-many'].replace( '%s', '3' ) ) && field( adding, 'mode', 6 ).value === 'check' && field( adding, 'day', 6 ).value === '' && field( adding, 'text', 6 ).focused === true );
+	type( field( adding, 'text', 1 ), 'noch nicht gespeichert', false );
+	click( adding, inMain( adding, '#plan-add' )[0] );
+	await settle();
+	const picked2 = all( adding.dialogs[1], 'input' ).filter( function( one ) { return one.type === 'checkbox' } );
+	picked2[0].checked = true;
+	fire( picked2[0], 'change', { target : picked2[0] } );
+	click( adding, yes( adding.dialogs[1] ) );
+	await settle();
+	check( 'one exercise is said in the singular, and what was typed in a row stays where exercises are added', hasText( adding.toast, texts['exercises.plan-added-one'] ) && field( adding, 'text', 1 ).value === 'noch nicht gespeichert' && rowsOfPlan( adding ).length === 9 );
+	const noList = planned( {}, { 'elements/list' : function() { return [ 200, { columns : [], elements : [ { uri : '00003', label : 'x', values : { title : 'Alte Übung', hidden : true } } ] } ] } } );
+	await settle();
+	click( noList, inMain( noList, '#plan-add' )[0] );
+	await settle();
+	check( 'with nothing to offer the dialog says so and where the exercises are made - it does not offer an empty list', noList.dialogs.length === 1 && hasText( noList.dialogs[0], texts['exercises.plan-picker-empty'] ) && all( noList.dialogs[0], 'a' ).some( function( one ) { return one.getAttribute( 'href' ) === '#exercises' } ) && all( noList.dialogs[0], 'input' ).length === 0 );
+	const noPermission = planned( {}, {}, { packages : packages_( { elements : false } ) } );
+	await settle();
+	check( 'an account without the permission of the Elements panel has the plan - the titles come with it - but no button that adds, and is told what is missing', rowsOfPlan( noPermission ).length === 5 && inMain( noPermission, '#plan-add' ).length === 0 && textOf( inMain( noPermission, '#plan-denied' )[0] ) === texts['exercises.denied-elements'] );
+	const listFails = planned( {}, { 'elements/list' : function() { return [ 500, { error : 'x', code : 'crm_database' } ] } } );
+	await settle();
+	click( listFails, inMain( listFails, '#plan-add' )[0] );
+	await settle();
+	check( 'exercises that cannot be read are a sentence at the plan and no dialog with an empty list', listFails.dialogs.length === 0 && textOf( inMain( listFails, '#plan-problem' )[0] ) !== '' );
+	const refusedAdd = planned( {}, { 'crm-exercises/item-add' : function() { return [ 409, { error : 'x', code : 'crm_exercises_hidden', field : 'exercises' } ] } } );
+	await settle();
+	click( refusedAdd, inMain( refusedAdd, '#plan-add' )[0] );
+	await settle();
+	{
+		const boxes = all( refusedAdd.dialogs[0], 'input' ).filter( function( one ) { return one.type === 'checkbox' } );
+		boxes[0].checked = true;
+		fire( boxes[0], 'change', { target : boxes[0] } );
+		click( refusedAdd, yes( refusedAdd.dialogs[0] ) );
+		await settle();
+	}
+	check( 'a refusal of the add is a sentence in the dialog, which stays open with its choice', refusedAdd.dialogs[0].open === true && textOf( all( refusedAdd.dialogs[0], '#dlg-problem' )[0] ) === texts['error.crm_exercises_hidden'] && rowsOfPlan( refusedAdd ).length === 5 );
+
+	// Two windows
+	const first = planned();
+	await settle();
+	type( field( first, 'text', 2 ), 'meine Fassung <i>[[m]]</i>', false );
+	type( inMain( first, '#plan-text' )[0], 'mein Seitentext', false );
+	first.plan.state.items[1].text = 'ihre Fassung <b>[[t]]</b>';
+	first.plan.state.items[0].text = 'in der anderen Sitzung geändert';
+	first.plan.state.changed = 'S9';
+	click( first, inMain( first, '#plan-save' )[0] );
+	await settle();
+	check( 'a save that finds the plan changed by another window writes nothing and says so in one sentence, in a box with a title', first.plan.state.saved.length === 0 && inMain( first, '#plan-conflict-text' ).length === 1 && textOf( inMain( first, '#plan-conflict-text' )[0] ) === texts['exercises.plan-conflict-kept'] && textOf( inMain( first, '#plan-conflict-title' )[0] ) === texts['exercises.plan-conflict-title'] && inMain( first, '#plan-conflict-title' )[0].focused === true );
+	check( '...the plan shows what is stored now, the input is not dropped - it stays in the fields it was typed in', field( first, 'text', 1 ).value === 'in der anderen Sitzung geändert' && field( first, 'text', 2 ).value === 'meine Fassung <i>[[m]]</i>' && inMain( first, '#plan-text' )[0].value === 'mein Seitentext' );
+	check( '...and the box says for each field that differs what is stored and what was typed - as text', hasText( inMain( first, '#plan-conflict' )[0], 'ihre Fassung <b>[[t]]</b>' ) && hasText( inMain( first, '#plan-conflict' )[0], 'meine Fassung <i>[[m]]</i>' ) && all( inMain( first, '#plan-conflict' )[0], 'b' ).length === 0 && all( inMain( first, '#plan-conflict' )[0], 'i' ).length === 0 && hasText( inMain( first, '#plan-conflict' )[0], 'mein Seitentext' ) );
+	click( first, inMain( first, '#plan-conflict-mine' )[0] );
+	await settle();
+	check( 'keeping the input closes the box and leaves everything as it is', inMain( first, '#plan-conflict-text' ).length === 0 && field( first, 'text', 2 ).value === 'meine Fassung <i>[[m]]</i>' && first.plan.state.saved.length === 0 );
+	click( first, inMain( first, '#plan-save' )[0] );
+	await settle();
+	check( '...and the next save is a decision about the stored version: it carries its state, and writes the input over it', first.plan.state.saved.join() === 'plan,2' && first.plan.state.items[1].text === 'meine Fassung <i>[[m]]</i>' && first.plan.state.text === 'mein Seitentext' && first.last( 'crm-exercises/plan-save' ).data.was === 'S9' && first.last( 'crm-exercises/item-save' ).data.was === 'S1' );
+	const taken = planned();
+	await settle();
+	type( field( taken, 'text', 2 ), 'verwerfen', false );
+	taken.plan.state.items[1].text = 'gespeichert';
+	taken.plan.state.changed = 'S9';
+	click( taken, inMain( taken, '#plan-save' )[0] );
+	await settle();
+	click( taken, inMain( taken, '#plan-conflict-take' )[0] );
+	await settle();
+	check( 'taking the stored version drops what was typed, closes the box, and the plan is clean: a Save sends nothing', field( taken, 'text', 2 ).value === 'gespeichert' && inMain( taken, '#plan-conflict-text' ).length === 0 && ( function() { const n = taken.calls.length; click( taken, inMain( taken, '#plan-save' )[0] ); return taken.calls.length === n; } )() );
+	const moveClash = planned();
+	await settle();
+	moveClash.plan.state.changed = 'S9';
+	moveClash.plan.state.items.reverse();
+	click( moveClash, rowButton( moveClash, 2, 'down' ) );
+	await settle();
+	check( 'a move that finds the plan changed writes nothing, shows the stored order and says the one sentence - with no input there is nothing to keep, so the box has no buttons', moveClash.plan.state.changed === 'S9' && rowsOfPlan( moveClash ).map( function( row ) { return row.dataset.id } ).join() === '5,4,3,2,1' && textOf( inMain( moveClash, '#plan-conflict-text' )[0] ) === texts['exercises.plan-conflict-text'] && inMain( moveClash, '#plan-conflict-mine' ).length === 0 );
+	click( moveClash, rowButton( moveClash, 2, 'up' ) );
+	await settle();
+	check( '...the person asks again, with the state they have now, and it goes through, and the box is gone', moveClash.plan.state.items.map( function( item ) { return item.id } ).join() === '5,4,2,3,1' && inMain( moveClash, '#plan-conflict-text' ).length === 0 );
+	const goneItem = planned();
+	await settle();
+	goneItem.plan.state.items = goneItem.plan.state.items.filter( function( item ) { return item.id !== 2 } );
+	goneItem.plan.state.changed = 'S9';
+	type( field( goneItem, 'text', 2 ), 'für nichts', false );
+	type( field( goneItem, 'text', 1 ), 'bleibt', false );
+	click( goneItem, inMain( goneItem, '#plan-save' )[0] );
+	await settle();
+	check( 'an assignment another window took out is not in the plan after a conflict, and what was typed in the others stays', rowOf( goneItem, 2 ) === undefined && field( goneItem, 'text', 1 ).value === 'bleibt' );
+
+	// An assignment that is gone where the save finds it, a plan that cannot be read, a client that is gone
+	const vanished = planned( {}, { 'crm-exercises/item-save' : function( data ) { vanished.plan.state.items = vanished.plan.state.items.filter( function( item ) { return item.id !== 2 } ); return [ 404, { error : 'x', code : 'crm_exercises_item', field : 'id' } ] } } );
+	await settle();
+	type( field( vanished, 'text', 2 ), 'weg', false );
+	type( field( vanished, 'text', 1 ), 'bleibt', false );
+	click( vanished, inMain( vanished, '#plan-save' )[0] );
+	await settle();
+	check( 'an assignment that is gone where it is saved is a sentence, the plan is read again, and what was typed in the other rows stays', textOf( inMain( vanished, '#plan-problem' )[0] ) === texts['error.crm_exercises_item']+ ' '+ texts['exercises.plan-stopped'].replace( '%s', '1' ).replace( '%s', 'Tonleitern' ) + ' '+ texts['exercises.plan-stopped-rest'] && rowOf( vanished, 2 ) === undefined && field( vanished, 'text', 1 ).value === 'bleibt' && vanished.all( 'crm-exercises/plan' ).length === 2 );
+	const unreadable_ = planned( { type : false } );
+	await settle();
+	check( 'a type that cannot be read is a sentence of its own and a button to try again: no plan, no rows, no "no exercises"', textOf( inMain( unreadable_, '#plan-state' )[0] ) === texts['exercises.plan-type'] && inMain( unreadable_, '#plan-state' )[0].dataset.state === 'type' && rowsOfPlan( unreadable_ ).length === 0 && inMain( unreadable_, '#plan-empty' ).length === 0 && inMain( unreadable_, '#plan-save' ).length === 0 && inMain( unreadable_, '#plan-retry' ).length === 1 );
+	unreadable_.plan.state.type = true;
+	click( unreadable_, inMain( unreadable_, '#plan-retry' )[0] );
+	await settle();
+	check( '...the button reads the plan again and it is there', unreadable_.all( 'crm-exercises/plan' ).length === 2 && rowsOfPlan( unreadable_ ).length === 5 && inMain( unreadable_, '#plan-state' ).length === 0 );
+	const noClient = planned( { client : false } );
+	await settle();
+	check( 'a client that is gone is another sentence, and no plan', textOf( inMain( noClient, '#plan-state' )[0] ) === texts['exercises.plan-client-gone'] && inMain( noClient, '#plan-state' )[0].dataset.state === 'client-gone' && rowsOfPlan( noClient ).length === 0 );
+	const hurt = planned( {}, { 'crm-exercises/item-move' : function() { return [ 503, { error : 'x', code : 'crm_exercises_type_saved' } ] } } );
+	await settle();
+	click( hurt, rowButton( hurt, 1, 'down' ) );
+	await settle();
+	check( 'a plan that was written and cannot be read is the sentence that it cannot be read, and no plan stands in its place', textOf( inMain( hurt, '#plan-state' )[0] ) === texts['exercises.plan-type'] && rowsOfPlan( hurt ).length === 0 );
+	const notRead = planned( {}, { 'crm-exercises/item-move' : function() { return [ 503, { error : 'x', code : 'crm_exercises_type' } ] } } );
+	await settle();
+	type( field( notRead, 'text', 2 ), 'bleibt', false );
+	click( notRead, rowButton( notRead, 1, 'down' ) );
+	await settle();
+	check( 'a write that was refused because the type cannot be read changes nothing on the page and keeps what was typed', rowsOfPlan( notRead ).length === 5 && field( notRead, 'text', 2 ).value === 'bleibt' && textOf( inMain( notRead, '#plan-problem' )[0] ) === texts['error.crm_exercises_type'] );
+
+	// Nobody: a client with no account in the portal
+	const alone = planned( { accounts : [], items : clone( PLAN_ITEMS ).map( function( item ) { return Object.assign( item, { stand : item.stand === null ? null : [] } ) } ) } );
+	await settle();
+	check( 'a client with no account in the portal gets one sentence that says so, and no stand at any assignment', textOf( inMain( alone, '#plan-no-accounts' )[0] ) === texts['exercises.plan-no-accounts'] && all( inMain( alone, '#plan-items' )[0], 'li' ).filter( function( one ) { return one.dataset.member !== undefined } ).length === 0 );
+	const nameless = planned( { accounts : [ { id : 'm9', name : '', email : '', state : 'signed' } ], items : [ assignment( 1, '00001', { stand : standOf( [ { id : 'm9' } ] ) } ) ] } );
+	await settle();
+	check( 'an account with neither name nor address is shown by its id: a stand is never a sentence with nobody in it', hasText( inMain( nameless, '#plan-stand-1' )[0], 'm9' ) );
+
+	// Both languages, the names of digits, and hostile text
+	const planEnglish = planned( {}, {}, { locale : 'en_US' } );
+	await settle();
+	check( 'in English the tab, the plan and the stand are in English, and the day is written the way that language writes it', texts_of( inMain( planEnglish, '.tabs button' ) ).includes( own.en_US['exercises.plan-tab'] ) && textOf( inMain( planEnglish, '#plan-today' )[0] ) === own.en_US['exercises.plan-today'].replace( '%s', '05/17/2031' ) && textOf( inMain( planEnglish, '#plan-stand-1' )[0] ).startsWith( 'Anna: 3 of 7, last on 12/10/2026' ) );
+	check( '...the labels, the rhythms and the kinds are the words of that language', hasText( rowOf( planEnglish, 1 ), own.en_US['exercises.plan-f-rhythm'] ) && hasText( rowOf( planEnglish, 1 ), own.en_US['exercises.plan-rhythm-weekly'] ) && hasText( rowOf( planEnglish, 1 ), own.en_US['exercises.plan-mode-permanent'] ) && hasText( inMain( planEnglish, '#plan-stand-2' )[0], own.en_US['exercises.plan-stand-open'].replace( '%s', 'ben@example.org' ) ) );
+	const wildest = '<img src=x onerror=1>[[/x]] [b]';
+	const planWild = planned( { text : wildest, items : [ assignment( 1, '00007', { text : wildest } ), assignment( 2, '00001', { text : wildest } ) ], accounts : [ { id : 'm1', name : wildest, email : '', state : 'signed' } ] } );
+	await settle();
+	check( 'a title, a text and a name of an account with markup and brackets in them are text: nothing but what the script made is in the tab', all( planWild.main, 'img' ).length === 0 && hasText( rowOf( planWild, 1 ), '<b>[[x]]</b> [y]' ) && field( planWild, 'text', 1 ).value === wildest && inMain( planWild, '#plan-text' )[0].value === wildest && hasText( rowOf( planWild, 2 ), wildest ) );
+	// Two windows that change different fields of one assignment: what the other window changed stays
+	const fields_ = planned();
+	await settle();
+	type( field( fields_, 'text', 2 ), 'mein Text', false );
+	fields_.plan.state.items[1].day = '2026-12-14';
+	fields_.plan.state.items[1].rhythm = 'weekly';
+	fields_.plan.state.items[1].times = 3;
+	fields_.plan.state.changed = 'S9';
+	click( fields_, inMain( fields_, '#plan-save' )[0] );
+	await settle();
+	check( 'after a 409 an assignment is the stored one with the fields that were typed: the fields the other window changed show its day, rhythm and times, the typed text stays', field( fields_, 'day', 2 ).value === '2026-12-14' && field( fields_, 'rhythm', 2 ).value === 'weekly' && field( fields_, 'times', 2 ).value === '3' && field( fields_, 'text', 2 ).value === 'mein Text' && field( fields_, 'rhythm', 2 ).disabled !== true );
+	check( '...the box names the text only: a field that was not typed is not "your version"', inMain( fields_, '#plan-conflict .kv dt' ).length === 1 && hasText( inMain( fields_, '#plan-conflict .kv' )[0], texts['exercises.plan-f-text'] ) && hasText( inMain( fields_, '#plan-conflict .kv' )[0], 'mein Text' ) && hasText( inMain( fields_, '#plan-conflict' )[0], texts['exercises.plan-f-day'] ) === false );
+	click( fields_, inMain( fields_, '#plan-conflict-mine' )[0] );
+	click( fields_, inMain( fields_, '#plan-save' )[0] );
+	await settle();
+	check( 'keeping the input and saving writes the typed text and leaves the day, the rhythm and the times of the other window as they are', JSON.stringify( fields_.last( 'crm-exercises/item-save' ).data ) === JSON.stringify( { client : '1', was : 'S9' === fields_.last( 'crm-exercises/item-save' ).data.was ? 'S9' : fields_.last( 'crm-exercises/item-save' ).data.was, id : 2, exercise : '00002', text : 'mein Text', day : '2026-12-14', rhythm : 'weekly', times : 3, mode : 'check' } ) && fields_.plan.state.items[1].day === '2026-12-14' && fields_.plan.state.items[1].rhythm === 'weekly' && fields_.plan.state.items[1].text === 'mein Text' );
+	const sameField = planned();
+	await settle();
+	type( field( sameField, 'text', 2 ), 'meiner', false );
+	sameField.plan.state.items[1].text = 'ihrer';
+	sameField.plan.state.changed = 'S9';
+	click( sameField, inMain( sameField, '#plan-save' )[0] );
+	await settle();
+	check( 'a field both windows changed is listed with the stored text and the typed one', hasText( inMain( sameField, '#plan-conflict .kv' )[0], 'ihrer' ) && hasText( inMain( sameField, '#plan-conflict .kv' )[0], 'meiner' ) );
+
+	const equal_ = planned();
+	await settle();
+	type( field( equal_, 'text', 2 ), 'gleich', false );
+	equal_.plan.state.items[1].text = 'gleich';
+	equal_.plan.state.changed = 'S9';
+	click( equal_, inMain( equal_, '#plan-save' )[0] );
+	await settle();
+	check( 'a field the other window made the very text that was typed is no input of the person any more: the box has nothing to keep, and a Save sends nothing', inMain( equal_, '#plan-conflict-mine' ).length === 0 && inMain( equal_, '#plan-conflict .kv' ).length === 0 && ( function() { const n = equal_.all( 'crm-exercises/item-save' ).length; click( equal_, inMain( equal_, '#plan-save' )[0] ); return equal_.all( 'crm-exercises/item-save' ).length === n; } )() );
+
+	// A Save of several assignments that is refused from the second step on
+	const stop400 = planned( {}, { 'crm-exercises/item-save' : function( data ) { return data.id === 2 ? [ 400, { error : 'x', code : 'crm_exercises_text_long', params : [ 1000 ], field : 'text' } ] : stop400.plan.answers['crm-exercises/item-save']( data ) } } );
+	await settle();
+	type( inMain( stop400, '#plan-text' )[0], 'Seitentext neu', false );
+	type( field( stop400, 'text', 1 ), 'eins', false );
+	type( field( stop400, 'text', 2 ), 'zwei', false );
+	type( field( stop400, 'text', 3 ), 'drei', false );
+	click( stop400, inMain( stop400, '#plan-save' )[0] );
+	await settle();
+	check( 'a Save that is refused at the third step has written the page and the first assignment and sent nothing after the one that was refused', stop400.plan.state.saved.join() === 'plan,1' && stop400.all( 'crm-exercises/item-save' ).map( function( call ) { return call.data.id } ).join() === '1,2' );
+	check( '...it says which assignment was not saved - its place and its title - that what was saved before is saved, and that the rest is not', textOf( inMain( stop400, '#plan-problem' )[0] ) === texts['error.crm_exercises_text_long'].replace( '%s', '1000' )+ ' '+ [ texts['exercises.plan-stopped'].replace( '%s', '2' ).replace( '%s', 'Atmung' ), texts['exercises.plan-stopped-saved'], texts['exercises.plan-stopped-rest'] ].join( ' ' ) );
+	check( '...what was saved shows as saved and what was not is still typed in the fields', field( stop400, 'text', 1 ).value === 'eins' && field( stop400, 'text', 2 ).value === 'zwei' && field( stop400, 'text', 3 ).value === 'drei' && inMain( stop400, '#plan-text' )[0].value === 'Seitentext neu' );
+	click( stop400, inMain( stop400, '#plan-save' )[0] );
+	await settle();
+	check( 'the next Save does not send again what was saved: the page and the first assignment are not in it, and the state it carries is the one the last write gave', stop400.all( 'crm-exercises/plan-save' ).length === 1 && stop400.all( 'crm-exercises/item-save' ).map( function( call ) { return call.data.id } ).join() === '1,2,2' && stop400.all( 'crm-exercises/item-save' )[2].data.was === 'S2' );
+	let tripped = false;
+	const stop409 = planned( {}, { 'crm-exercises/item-save' : function( data ) { if( data.id === 2 && tripped === false ) { tripped = true; stop409.plan.state.changed = 'S9'; } return stop409.plan.answers['crm-exercises/item-save']( data ) } } );
+	await settle();
+	type( field( stop409, 'text', 1 ), 'eins', false );
+	type( field( stop409, 'text', 2 ), 'zwei', false );
+	type( field( stop409, 'text', 3 ), 'drei', false );
+	click( stop409, inMain( stop409, '#plan-save' )[0] );
+	await settle();
+	check( 'a 409 at the second step stops there: the first is written, the third is not sent, the box says which assignment it was and that the rest is not saved, and the typed fields are kept', stop409.plan.state.saved.join() === '1' && stop409.all( 'crm-exercises/item-save' ).length === 2 && hasText( inMain( stop409, '#plan-conflict-stopped' )[0], texts['exercises.plan-stopped'].replace( '%s', '2' ).replace( '%s', 'Atmung' ) ) && hasText( inMain( stop409, '#plan-conflict-stopped' )[0], texts['exercises.plan-stopped-saved'] ) && hasText( inMain( stop409, '#plan-conflict-stopped' )[0], texts['exercises.plan-stopped-rest'] ) && field( stop409, 'text', 2 ).value === 'zwei' && field( stop409, 'text', 3 ).value === 'drei' && field( stop409, 'text', 1 ).value === 'eins' );
+
+	// The focus stays where the person was
+	const focus_ = planned();
+	await settle();
+	type( field( focus_, 'text', 2 ), 'Strg+S im Feld', false );
+	field( focus_, 'text', 2 ).focus();
+	press( focus_, 's', field( focus_, 'text', 2 ), { ctrlKey : true } );
+	await settle();
+	check( 'after Ctrl+S in a field the plan is drawn anew and the focus is in the same field, not on the page', focus_.plan.state.items[1].text === 'Strg+S im Feld' && field( focus_, 'text', 2 ).focused === true );
+	click( focus_, inMain( focus_, '#plan-save' )[0] );
+	type( field( focus_, 'text', 1 ), 'noch mal', false );
+	inMain( focus_, '#plan-save' )[0].focus();
+	click( focus_, inMain( focus_, '#plan-save' )[0] );
+	await settle();
+	check( 'after the button the focus is on the button', inMain( focus_, '#plan-save' )[0].focused === true );
+
+	check( 'nothing the script of the tab did raised an error in the page, in any of the worlds', [ fields_, sameField, stop400, stop409, focus_, tabbed, saving, wrong, refusing_, leaving, quiet_, moving, taking, adding, noList, noPermission, listFails, refusedAdd, first, taken, moveClash, goneItem, vanished, unreadable_, noClient, hurt, notRead, alone, nameless, planEnglish, planWild ].every( function( one ) { return one.errors.length === 0 } ) );
+
+	check( 'nothing the script did raised an error in the page, in any of the worlds', [ logPage, logEn, boot, empty, onlyHidden, broken, noRight, fresh, refused, w, free, gone, del, lost, unread, noPermission, odd, nomedia, board, origin, noClip, refusedClip, noFiles, sender, small, nothing_, out, lost_, drop, planEnglish, englishOne, hostileConflict, vetoed ].every( function( one ) { return one.errors.length === 0 } ) );
 
 	} catch( error ) {
 		check( 'the suite ran to its end: '+ ( error && error.stack ? String( error.stack ).split( '\n' ).slice( 0, 4 ).join( ' | ' ) : String( error ) ), false );

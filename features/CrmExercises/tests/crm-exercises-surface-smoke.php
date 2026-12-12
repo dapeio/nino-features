@@ -3,9 +3,9 @@ declare(strict_types=1);
 
 /**
  *	Nino features
- *	crm-exercises-surface-smoke.php		The test of the feature CrmExercises, the page of the library on the surface of the CRM: what the package puts into the page - its script and its style sheet, linked by the hash of their content and served as the bytes of the
+ *	crm-exercises-surface-smoke.php		The test of the feature CrmExercises, the page of the library and the tab of the card of a client on the surface of the CRM: what the package puts into the page - its two scripts and its style sheet, linked by the hash of their content and served as the bytes of the
  *																	files of the feature, its words in the language of the request, its part of the data block with what the account may do (the permission of the Elements panel, the permission of the panel of Files), the language the exercises are
- *																	written in and the size of a chunk as Files wants it - for an owner who holds both permissions, one who holds one of them, one who holds none, and a visitor, who is given nothing of it. The script of the page is run by its own suite,
+ *																	written in and the size of a chunk as Files wants it - for an owner who holds both permissions, one who holds one of them, one who holds none, and a visitor, who is given nothing of it. The scripts of the page are run by their own suite,
  *																	which this suite starts. Every request goes the way a request of the site goes, with the app data of a request of its own. It travels with the feature and runs against the checkout three levels up, or the one NINO_ROOT names.
  *
  *	Usage: php features/CrmExercises/tests/crm-exercises-surface-smoke.php
@@ -202,7 +202,7 @@ $a = sxRequest( $where, $s['admin@example.org'] );
 $chunk = \Nino\Modules\Files\Store::chunkBytes( $a );
 
 $scripts = array_values( array_filter( \Nino\Modules\Crm\Surface\Scripts::entries( $a ), static fn( array $one ): bool => $one['package'] === 'crm-exercises' ) );
-check( 'the style sheet and the script of the package are on the list of the page, the style first, each of the package and in its folder, and none was refused', array_column( $scripts, 'name' ) === [ 'crm-exercises.css', 'crm-exercises.js' ] && \Nino\Modules\Crm\Surface\Scripts::refused( $a ) === []
+check( 'the style sheet and the script of the package are on the list of the page, the style first, each of the package and in its folder, and none was refused', array_column( $scripts, 'name' ) === [ 'crm-exercises.css', 'crm-exercises.js', 'crm-exercises-plan.js' ] && \Nino\Modules\Crm\Surface\Scripts::refused( $a ) === []
 	&& array_filter( $scripts, static fn( array $one ): bool => str_starts_with( (string) realpath( $one['file'] ), (string) realpath( $one['folder'] ) ) === false ) === [] );
 $data = \Nino\Modules\Crm\Register::all( $a, './crm/surface/data' )['crm-exercises'] ?? [];
 check( 'the data of the page are the package\'s: its key, its own method', ( $data['package'] ?? '' ) === 'crm-exercises' && ( $data['source'] ?? null ) === [ \Nino\Modules\CrmExercises\Surface::class, 'data' ] );
@@ -239,8 +239,8 @@ $page = sxGet( $where, '/crm', $s['crm@example.org'] );
 $block = sxBlock( $page[1] );
 check( 'the words of the package are in the page: the title, the sentences of the permissions that are missing, and the refusals of Files that say where to change what', ( $block['texts']['exercises.title'] ?? '' ) === 'Übungen' && ( $block['texts']['exercises.denied-elements'] ?? '' ) !== '' && ( $block['texts']['exercises.denied-files'] ?? '' ) !== ''
 	&& ( $block['texts']['error.crm_exercises_files_quota'] ?? '' ) !== '' && ( $block['texts']['error.crm_exercises_files_type'] ?? '' ) !== '' && ( $block['texts']['error.crm_exercises_files_size'] ?? '' ) !== '' );
-preg_match_all( '~/crm/assets/([0-9a-f]+-crm-exercises\.(?:js|css))~', (string) $page[1], $assets );
-check( 'the page links the style sheet and the script of the package by the hash of their content, and the files are served: the bytes of the files of the feature', count( $assets[1] ) === 2 && ( static function() use ( $where, $s, $assets, $features ): bool {
+preg_match_all( '~/crm/assets/([0-9a-f]+-crm-exercises(?:-plan)?\.(?:js|css))~', (string) $page[1], $assets );
+check( 'the page links the style sheet and the two scripts of the package, the library and the tab of the card of a client, by the hash of their content, and the files are served: the bytes of the files of the feature', count( $assets[1] ) === 3 && ( static function() use ( $where, $s, $assets, $features ): bool {
 
 	foreach( $assets[1] as $asset ) {
 
