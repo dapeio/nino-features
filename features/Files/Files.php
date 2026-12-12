@@ -786,7 +786,9 @@ namespace Nino\Modules {
 		 *
 		 *	A form post with no script is the same request with one chunk that is the whole file and no name or size of
 		 *	its own: the file carries them. It is answered with a redirect (303) to the page it was posted from, with
-		 *	?files=sent, or the code of the refusal
+		 *	?files=sent, or the code of the refusal. A form post above post_max_size has no body when it arrives (php drops all of it, the token with it) and the
+		 *	guard refuses it as such (the code 'post_too_large' of \Nino\Auth::blockedRefusal()): that one is answered with the redirect to the page of
+		 *	its Referer - where that is a page of this site, else the front page - with ?files=files_post, the sentence of a file that is too large for a form without script
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		array 		&$request			(reference) Current server request
@@ -795,8 +797,16 @@ namespace Nino\Modules {
 		 */
 		public static function callbackUpload( array &$appData, array &$request ): void {
 
-			if( \Nino\Form::blocked( $request ) === true )
+			if( \Nino\Form::blocked( $request ) === true ) {
+
+				// A post above post_max_size reaches here with no body at all: php dropped the fields and the file, the folder and the 'return' with them, and the guard
+				// refused it for the token it lacks. The form without script that posted it is sent back to the page it came from with the sentence of the file that is too large;
+				// a post with a body, and any other refusal of the guard, is left as the guard answers it (measured with php -S -d post_max_size=3M: a 3.5 MB file ended on a bare "false")
+				if( $_POST === [] && ( \Nino\Auth::blockedRefusal( $request )['code'] ?? '' ) === 'post_too_large' )
+					\Nino\Http::redirect( $appData, $request, self::_returnPath( self::_referer( $appData, $request ) ). '?files=files_post', 303 );
+
 				return;
+			}
 
 			$plain = array_key_exists( 'name', $_POST ) === false;
 			$return = $plain === true ? self::_returnPath( self::_posted( 'return' ) ) : '';
@@ -1913,6 +1923,46 @@ namespace Nino\Modules {
 		private static function _posted( string $name ): string {
 
 			return is_string( $_POST[$name] ?? null ) === true ? $_POST[$name] : '';
+		}
+
+		/**
+		 *	The path of the page a post came from, below the directory of the project: the path of the Referer where it is an address of this very
+		 *	site - its scheme, host and port the ones the request was made to - and '' for anything else (no Referer, another site, credentials, a
+		 *	space, a control character or a backslash, a path outside the directory). The caller has _returnPath() judge it
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array 		$request			Current server request
+		 *
+		 *	@return 	string
+		 */
+		private static function _referer( array &$appData, array $request ): string {
+
+			$header = $request['/nino/http/request']['header'] ?? [];
+			$from = $header['Referer'] ?? '';
+			$host = $header['Host'] ?? '';
+
+			if( is_string( $from ) === false || is_string( $host ) === false || $from === '' || $host === '' || strlen( $from ) > 2048 || preg_match( '/[\x00-\x20\x7f\\\\]/', $from. $host ) === 1 )
+				return '';
+
+			$scheme = ( $appData['/nino/session/force-secure-cookie'] ?? false ) === true || ( ( $_SERVER['HTTPS'] ?? '' ) !== '' && ( $_SERVER['HTTPS'] ?? '' ) !== 'off' ) ? 'https' : 'http';
+			$own = parse_url( $scheme. '://'. $host );
+			$url = parse_url( $from );
+
+			if( is_array( $own ) === false || is_array( $url ) === false || isset( $own['host'], $url['host'], $url['scheme'] ) === false || isset( $url['user'] ) === true || isset( $url['pass'] ) === true )
+				return '';
+
+			$port = static fn( array $parts, string $with ): int => (int) ( $parts['port'] ?? ( $with === 'https' ? 443 : 80 ) );
+
+			if( strtolower( $url['scheme'] ) !== $scheme || strtolower( $url['host'] ) !== strtolower( $own['host'] ) || $port( $url, $scheme ) !== $port( $own, $scheme ) )
+				return '';
+
+			$path = (string) ( $url['path'] ?? '/' );
+			$dir = rtrim( \Nino\Filesystem::getDir( $appData ), '/' );
+
+			if( $dir === '' )
+				return $path;
+
+			return $path === $dir ? '/' : ( str_starts_with( $path, $dir. '/' ) === true ? substr( $path, strlen( $dir ) ) : '' );
 		}
 
 		/**

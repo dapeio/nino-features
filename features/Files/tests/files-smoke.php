@@ -1637,6 +1637,66 @@ check( 'the page the plain post goes back to is a path of this site and no endpo
 
 $noFile = filesServe( $appData, '/.files/upload', 'POST', [ 'folder' => $room['id'], 'count' => '1', 'return' => '/club/files' ] )['/nino/http/response'];
 check( 'a plain post with no file in it is a refusal like the others, not an error', $noFile['statusCode'] === 303 && str_starts_with( $noFile['header']['Location'], '/club/files?files=files_' ) === true && ninoWarnings() === [] );
+
+// A form without script that posts above post_max_size reaches the route with no body at all - php drops the fields, the file and the token - and the guard refuses it for the token
+// it lacks: the visitor is sent back to the page they came from with the sentence of a file that is too large, not left on a bare 'false'
+$postMax = \Nino\Images::limits()['post'];
+$filesBefore = count( \Nino\Modules\Files::files( $appData, $room['id'] ) );
+$tooBig = static function( string $referer, int $length, array $post = [], bool $csrf = false ) use ( &$appData ): array {
+	$server = [ 'CONTENT_LENGTH' => (string) $length, 'HTTP_HOST' => 'example.org' ] + ( $referer === '' ? [] : [ 'HTTP_REFERER' => $referer ] );
+	$response = filesServe( $appData, '/.files/upload', 'POST', $post, $csrf, [], $server )['/nino/http/response'];
+	$GLOBALS['tooBigHeader'] = $response['header'] ?? [];
+	return [ $response['statusCode'], (string) ( $response['header']['Location'] ?? '' ), $response['body'] ?? '' ];
+};
+
+if( $postMax > 0 ) {
+
+	$over = $postMax + 1;
+	$triesBefore = ninoCounter( $appData, 'files-tries' );
+	$home = $tooBig( 'http://example.org/club/files?x=1#top', $over );
+	check( 'a plain post above post_max_size - no body, the guard\'s refusal is 413 post_too_large - is a redirect (303) to the page of its Referer with ?files=files_post, the sentence of the file that is too large, and nothing is written - it is no try of the visitor: the counter of the tries is what it was',
+		$home === [ 303, '/club/files?files=files_post', '' ] && count( \Nino\Modules\Files::files( $appData, $room['id'] ) ) === $filesBefore && ninoWarnings() === [] && ninoCounter( $appData, 'files-tries' ) === $triesBefore );
+
+	filesVisitor();
+	$visitor = $tooBig( 'http://example.org/club/files', $over );
+	check( '...for a visitor who is no member as for a member: there is nothing in the post to ask them about - and the answer makes no session for them: no cookie is set, no token is made, the session is empty',
+		$visitor === [ 303, '/club/files?files=files_post', '' ] && array_filter( array_keys( $GLOBALS['tooBigHeader'] ), static fn( string $name ): bool => strcasecmp( $name, 'Set-Cookie' ) === 0 ) === [] && $_SESSION === [] );
+	filesAs( 'ada' );
+
+	// The Referer is the visitor's to write: it is followed only where it is a page of this very site, and never to another host
+	$elsewhere = [];
+
+	foreach( [ 'another host' => 'http://evil.example/club/files', 'another port' => 'http://example.org:8080/club/files', 'another scheme' => 'https://example.org/club/files', 'credentials' => 'http://user:pass@example.org/club/files',
+		'host in the credentials' => 'http://example.org@evil.example/club/files', 'a backslash' => 'http://example.org/\\evil.example', 'a space' => 'http://example.org/a b', 'a control character' => "http://example.org/a\nb",
+		'no host' => '/club/files', 'a path that is not one' => 'club/files', 'not an address' => 'http://', 'a module endpoint' => 'http://example.org/.members/login', 'a scheme in the path' => 'http://example.org/javascript:alert(1)',
+		'too long' => 'http://example.org/'. str_repeat( 'a', 2100 ), 'none' => '' ] as $why => $referer )
+		$elsewhere[$why] = $tooBig( $referer, $over );
+
+	check( '...any other Referer - another host, port or scheme, credentials, a space or a control character, a module endpoint, none - is the front page of the site: a path of its own, never a Location that leaves it',
+		array_values( array_unique( array_map( static fn( array $answer ): string => $answer[0]. ' '. $answer[1], $elsewhere ) ) ) === [ '303 /?files=files_post' ] );
+
+	// The same under a directory: the Referer carries it and the redirect adds it once
+	$appData['/nino/dir'] = '/club';
+	$inside = $tooBig( 'http://example.org/club/files', $over );
+	$outside = $tooBig( 'http://example.org/other/files', $over );
+	$atDir = $tooBig( 'http://example.org/club', $over );
+	$appData['/nino/dir'] = '';
+	check( '...a site in a directory is sent back to the page below it with the directory in front once; a Referer outside the directory, or the directory itself, is the front page of the site',
+		[ $inside[1], $outside[1], $atDir[1] ] === [ '/club/files?files=files_post', '/club/?files=files_post', '/club/?files=files_post' ] );
+
+	// What else the guard refuses is left as it answers
+	$small = $tooBig( 'http://example.org/club/files', 100 );
+	$wrongToken = $tooBig( 'http://example.org/club/files', $over, [ 'folder' => $room['id'], '_csrf' => 'wrong' ] );
+	$script = $tooBig( 'http://example.org/club/files', $over, [ 'folder' => $room['id'], 'name' => 'a.txt', 'size' => '3', 'upload' => '', 'index' => '0', 'count' => '1' ] );
+	check( '...a post with a small body that lacks the token, a post that carries fields and a token that is wrong, and a chunk of the script with no token, are the guard\'s 403 and the empty body, as they are for any other',
+		[ $small, $wrongToken, $script ] === [ [ 403, '', false ], [ 403, '', false ], [ 403, '', false ] ] );
+
+	$chunk = filesMemberSend( $appData, [ 'folder' => $room['id'], 'name' => 'Big.txt', 'size' => 3, 'upload' => '', 'index' => 0, 'count' => 1 ], filesPart( $appData, 'abc' ) );
+	check( '...and the chunk of the script, which carries its token and a body that php took, is taken as it is whatever length the post claims', $chunk[0] === 200 && ( $chunk[1]['size'] ?? 0 ) === 3 );
+}
+else
+	check( 'post_max_size is not set: no post is too large for the server, and the kernel answers none as such', $postMax === 0 );
+
 filesVisitor();
 
 echo "\n";
