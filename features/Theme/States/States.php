@@ -49,6 +49,12 @@ namespace Nino\Modules\Theme {
 		// The folder of the standard frames that the project owned when the state was saved
 		public const string FRAMES = 'frames';
 
+		/** The texts of the standard frames a state holds: side => locale => key => text, the keys of /template/frame-<side>/ as the text files had them */
+		public const string FRAME_TEXTS = 'frames.json';
+
+		/** The most bytes of the file of the texts of the frames a state is read with */
+		private const int MAX_FRAME_TEXTS = 1048576;
+
 		// The most bytes of a state.json that is read
 		private const int MAX_JSON = 1048576;
 
@@ -207,7 +213,38 @@ namespace Nino\Modules\Theme {
 		}
 
 		/**
-		 *	Write a state of the project as it is at that moment: the working theme as the list reads it, the standard frames the project owns, the values of Design and the state.json. The caller holds the lock of the working
+		 *	The texts of the standard frames that a state holds, as the text files of the project had them when it was saved: only the sides it holds a template of, only keys of
+		 *	/template/frame-<side>/, only strings. A state saved before they were held has none
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$id
+		 *
+		 *	@return 	array											side => locale => key => text; [] where the state holds none
+		 */
+		public static function frameTexts( array &$appData, string $id ): array {
+
+			$state = self::path( $appData, $id );
+			$file = $state. '/'. self::FRAME_TEXTS;
+			$sides = array_keys( self::frames( $appData, $id ) );
+
+			if( $state === '' || $sides === [] || is_file( $file ) === false || is_link( $file ) === true || (int) filesize( $file ) > self::MAX_FRAME_TEXTS )
+				return [];
+
+			$read = json_decode( (string) @file_get_contents( $file ), true );
+			$texts = [];
+
+			foreach( $sides as $side )
+				foreach( is_array( $read[$side] ?? null ) === true ? $read[$side] : [] as $locale => $words )
+					if( is_string( $locale ) === true && preg_match( '/^[a-z]{2}_[A-Z]{2}$/D', $locale ) === 1 && is_array( $words ) === true )
+						foreach( $words as $key => $text )
+							if( is_string( $key ) === true && str_starts_with( $key, '[[/template/frame-'. $side. '/' ) === true && str_ends_with( $key, ']]' ) === true && is_string( $text ) === true )
+								$texts[$side][$locale][$key] = $text;
+
+			return $texts;
+		}
+
+		/**
+		 *	Write a state of the project as it is at that moment: the working theme as the list reads it, the standard frames the project owns with their texts, the values of Design and the state.json. The caller holds the lock of the working
 		 *	theme (Store::under()). Nothing is removed: prune() does that, after the change the state is for
 		 *
 		 *	A folder is made first beside its place and renamed into it, so that a state is there whole or not at all. Where the states cannot be written - the folder is no
@@ -275,6 +312,9 @@ namespace Nino\Modules\Theme {
 
 			if( $problem === null && $held !== [] && ( $made = Package::write( $stage. '/'. self::FRAMES, array_combine( array_map( static fn( string $side ): string => 'frame-'. $side. '.tpl', array_keys( $held ) ), $held ) ) ) !== null )
 				$problem = self::FRAMES. '/'. $made['path'];
+
+			if( $problem === null && $held !== [] && @file_put_contents( $stage. '/'. self::FRAME_TEXTS, $form( self::_heldTexts( $appData, array_keys( $held ) ) ) ) === false )
+				$problem = self::FRAME_TEXTS;
 
 			if( $problem === null && @file_put_contents( $stage. '/'. self::DESIGN, $form( \Nino\Modules\Design::stored( \Nino\Modules\Design::values( $appData ) ) ) ) === false )
 				$problem = self::DESIGN;
@@ -356,6 +396,27 @@ namespace Nino\Modules\Theme {
 			}
 
 			return $held;
+		}
+
+		/**
+		 *	The texts of the standard frames of the sides the project owns at this moment, from the text file of each language of the project
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array			$sides				The sides held
+		 *
+		 *	@return 	array											side => locale => key => text
+		 */
+		private static function _heldTexts( array &$appData, array $sides ): array {
+
+			$texts = array_fill_keys( $sides, [] );
+
+			foreach( array_unique( array_merge( \Nino\Locales::getAvailableLocales( $appData ), \Nino\Locales::getTextLocales( $appData ) ) ) as $locale )
+				foreach( (array) \Nino\Filesystem::getFileContent( $appData, '/text/'. $locale. '.php', [] ) as $key => $text )
+					foreach( $sides as $side )
+						if( is_string( $text ) === true && str_starts_with( (string) $key, '[[/template/frame-'. $side. '/' ) === true )
+							$texts[$side][(string) $locale][(string) $key] = $text;
+
+			return $texts;
 		}
 
 		/**

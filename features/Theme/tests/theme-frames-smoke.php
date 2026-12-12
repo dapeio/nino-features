@@ -420,6 +420,8 @@ echo "\nJ. The way back brings the header of the project\n";
 // The project has a header of its own (the working theme names none): an activation that names the header takes it over, and the state it made holds the file
 $own = '<header>Eigener Kopf</header>';
 file_put_contents( $templates. '/frame-header.tpl', $own );
+\Nino\Features::mergeText( $appData, '/text/de_DE.php', [ '[[/template/frame-header/hand/phone]]' => 'Tel 0123' ], true );
+\Nino\Features::mergeText( $appData, '/text/en_US.php', [ '[[/template/frame-header/hand/phone]]' => 'Call 0123' ], true );
 $map = (array) @include $mapFile;
 $owned = in_array( 'frame-header.tpl', $map['files'] ?? [], true );
 $took = Theme::activate( $appData, 'own', 'ft-one', Theme::stamp( $appData ) );
@@ -433,6 +435,9 @@ $page = ftVisit( $sandbox, '/ft' );
 check( 'the way back brings the header of the project: the file is there byte for byte, the build does not own it, nothing was taken over and no backup was made', $back['problem'] === null && $back['adopted'] === [] && $back['backup'] === '' && (string) @file_get_contents( $templates. '/frame-header.tpl' ) === $own
 	&& in_array( 'frame-header.tpl', $map['files'], true ) === false && ( $map['header']['standard'] ?? null ) === null );
 check( 'and the page shows the header of the project', str_contains( $page, 'Eigener Kopf' ) === true && str_contains( $page, 'FT-PAGE' ) === true );
+check( 'and the texts of the header of the project come back with it in each language, held by the state as the project had them',
+	( ftText( $appData, 'de_DE' )['[[/template/frame-header/hand/phone]]'] ?? '' ) === 'Tel 0123' && ( ftText( $appData, 'en_US' )['[[/template/frame-header/hand/phone]]'] ?? '' ) === 'Call 0123'
+	&& ( Theme\States::frameTexts( $appData, $took['state'] )['header']['de_DE']['[[/template/frame-header/hand/phone]]'] ?? '' ) === 'Tel 0123' );
 
 // A state that holds no such folder is put back as the theme of the state says: its theme names no header, so the file of the build goes
 $second = Theme::activate( $appData, 'own', 'ft-one', Theme::stamp( $appData ) );

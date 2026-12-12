@@ -1603,6 +1603,7 @@ namespace Nino\Modules {
 			// The standard frames the project owned when the state was saved come back as the project's after the build, so the sides they are for are not taken over; a state saved before
 			// they were held has none and takes over what activate() does
 			$held = $unfinished === true ? [] : States::frames( $appData, $id );
+			$heldTexts = $unfinished === true ? [] : States::frameTexts( $appData, $id );
 
 			// A header or footer of the project that no theme wrote, where the theme of the state names one: see activate()
 			$adopt = $unfinished === true ? [] : array_values( array_diff( Frames::foreign( $appData, $files ), array_keys( $held ) ) );
@@ -1618,18 +1619,18 @@ namespace Nino\Modules {
 				$answer['adopted'] = $adopted['adopted'];
 			}
 
-			$result = Store::under( $appData, static function() use ( &$appData, $files, $stamp, $answer, $id, $maintenance, $unfinished, $adopt, $held ): array {
+			$result = Store::under( $appData, static function() use ( &$appData, $files, $stamp, $answer, $id, $maintenance, $unfinished, $adopt, $held, $heldTexts ): array {
 
 				if( Store::stamp( $appData ) !== $stamp )
 					return [ 'problem' => [ 'code' => 'changed', 'path' => '', 'params' => [] ] ] + $answer;
 
-				return self::_hard( $appData, 'restore', $id, $maintenance, static function() use ( &$appData, $files, $unfinished, $adopt, $held ): array {
+				return self::_hard( $appData, 'restore', $id, $maintenance, static function() use ( &$appData, $files, $unfinished, $adopt, $held, $heldTexts ): array {
 
 					$old = \Nino\Packages::read( \Nino\Packages::THEME, Store::dir( $appData ) );
 
 					$made = self::_changed( $appData, $files + array_fill_keys( array_keys( array_diff_key( $old['files'], $files ) ), null ), true, $unfinished, $adopt );
 
-					if( $made['problem'] === null && $held !== [] && Frames::lay( $appData, $held ) === false )
+					if( $made['problem'] === null && $held !== [] && Frames::lay( $appData, $held, $heldTexts ) === false )
 						$made['problem'] = [ 'code' => 'laid', 'path' => 'templates', 'params' => [] ];
 
 					// The mark that the state sets is no refusal of the way back: the folder is what the state held, and the build says that it is not built

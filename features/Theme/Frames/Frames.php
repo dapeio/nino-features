@@ -511,15 +511,17 @@ namespace Nino\Modules\Theme {
 
 		/**
 		 *	Give the standard frames of sides back to the project: the templates a state held (States::frames()) are written byte for byte, and the sides are no more the build's - the
-		 *	list of its files does not name them, so no build writes or removes them. The texts are not touched. Under the lock of the working theme, after the build of the change that
-		 *	put the state back, which may have removed a file of a side the theme of the state does not name, or written one from a block
+		 *	list of its files does not name them, so no build writes or removes them. The texts of a side that is laid are those the state held (States::frameTexts()): its keys of
+		 *	/template/frame-<side>/ in each language the state has texts of are those of the state; a state without texts leaves them as they are. Under the lock of the working theme, after
+		 *	the build of the change that put the state back, which may have removed a file of a side the theme of the state does not name, or written one from a block
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		array			$held					side => bytes
+		 *	@param		array			$texts				side => locale => key => text, as States::frameTexts() answers it
 		 *
 		 *	@return 	bool											Whether the templates and the map are written; a side whose place is a link is left as it is and is no failure of the others
 		 */
-		public static function lay( array &$appData, array $held ): bool {
+		public static function lay( array &$appData, array $held, array $texts = [] ): bool {
 
 			$map = self::map( $appData );
 			$files = $map['files'];
@@ -553,6 +555,34 @@ namespace Nino\Modules\Theme {
 				return true;
 
 			$map['files'] = $files;
+			$back = [];
+
+			foreach( $texts as $side => $perLocale )
+				if( is_string( $held[$side] ?? null ) === true && is_link( \Nino\Filesystem::path( $appData, '/templates/frame-'. $side. '.tpl' ) ) === false )
+					foreach( $perLocale as $locale => $words )
+						$back[$locale][$side] = $words;
+
+			foreach( $back as $locale => $sides ) {
+
+				$done = \Nino\Filesystem::mutate( $appData, '/text/'. $locale. '.php', static function( mixed $content ) use ( $sides ): array {
+
+					$content = is_array( $content ) === true ? $content : [];
+
+					foreach( $sides as $side => $words ) {
+
+						foreach( array_keys( $content ) as $key )
+							if( str_starts_with( (string) $key, '[[/template/frame-'. $side. '/' ) === true )
+								unset( $content[$key] );
+
+						$content = $words + $content;
+					}
+
+					return $content;
+				} );
+
+				if( $done === false )
+					return false;
+			}
 
 			// The pages that are kept hold the frame that was there before
 			\Nino\Modules\Cache::drop( $appData );
