@@ -210,6 +210,14 @@ const palettePart = function( w, name ) {
 const within = function( part, name ) { return part.body === null ? [] : findAll( part.body, function( node ) { return node.className === name } ) };
 const pairsPart = function( w ) { return palettePart( w, 'pairs' ) };
 const colourPart = function( w ) { return palettePart( w, 'palette' ) };
+// The nodes of a class in the palette: its colours are the body of an accordion that starts closed and is made when it is first opened, so the head is pressed here where it is closed
+const colours = function( w, name ) {
+
+	if( colourPart( w ).open === false )
+		fire( colourPart( w ).head, 'click' );
+
+	return findAll( w.mount, function( node ) { return node.className === name } );
+};
 
 const draft = function( w ) { return w.requests.filter( function( request ) { return request.action === 'design/preview' } ).pop() };
 
@@ -319,7 +327,7 @@ const wanted = new Set();
 	const fonts = findAll( byId( w.mount, 'design-font-title' ), function( node ) { return node.tagName === 'OPTION' } ).map( function( option ) { return option.textContent } );
 
 	check( 'B. the fonts are the three of the system, named in words, and the folders of the project, named as their font.json names them', fonts.join() === [ W('word/font-system-sans'), W('word/font-system-serif'), W('word/font-system-mono'), 'Open Sans' ].join() );
-	check( 'B. the palette is the eight colours of each mode, with the sentence of its contrast and the list of every pair behind a head', findAll( w.mount, function( node ) { return node.className === 'design-role' } ).length === 16
+	check( 'B. the palette is the eight colours of each mode, with the sentence of its contrast and the list of every pair behind a head', colours( w, 'design-role' ).length === 16
 		&& text( w.mount ).indexOf( 'design-least' ) === -1 && within( pairsPart( w ), 'design-least' ).map( function( node ) { return node.textContent } ).join().indexOf('4.4') !== -1
 		&& within( pairsPart( w ), 'design-pair' ).length === 9 );
 	check( 'B. a pair that falls short is said in words and with a mark, and the others reach', findAll( w.mount, function( node ) { return node.className === 'design-pair' && node.dataset.state === 'error' } ).length === 1
@@ -517,7 +525,7 @@ const wanted = new Set();
 
 	// What the answer says is what the screen shows: the palette of the draft
 	w.preview( 'b'.repeat( 32 ), { palette : palette( '#223344', 'brand' ) } );
-	check( 'D. the palette of the answer is drawn: its first colour is the draft\'s', findAll( w.mount, function( node ) { return node.className === 'design-role-swatch' } )[6].style.backgroundColor === '#223344' );
+	check( 'D. the palette of the answer is drawn: its first colour is the draft\'s', colours( w, 'design-role-swatch' )[6].style.backgroundColor === '#223344' );
 
 	// The page the preview shows: another of the site's
 	const select = findAll( findAll( w.mount, function( node ) { return node.className === 'nino-admin-previewtools' } )[0], function( node ) { return node.tagName === 'SELECT' } )[0];
@@ -556,7 +564,7 @@ const wanted = new Set();
 	// The server stores what it makes of them: the colour as it keeps it, the size, the next stamp
 	w.answer( 200, { values : { 'color-1' : '#112233', size : 'large' }, stamp : 'stamp-1', suggested : {}, effective : Object.assign( {}, DEFAULTS, { 'color-1' : '#112233' } ), named : [ 'color-1' ], unavailable : [], palette : palette( '#112233', 'brand' ) } );
 
-	check( 'E. the answer is what is saved from then on: the screen is clean, a toast says it, the stamp is the new one and the palette is the answered one', w.dirty.entries.design.isDirty() === false && w.toasts.join() === workbench['/_admin/common/msg/saved'] && findAll( w.mount, function( node ) { return node.className === 'design-role-swatch' } )[6].style.backgroundColor === '#112233' );
+	check( 'E. the answer is what is saved from then on: the screen is clean, a toast says it, the stamp is the new one and the palette is the answered one', w.dirty.entries.design.isDirty() === false && w.toasts.join() === workbench['/_admin/common/msg/saved'] && colours( w, 'design-role-swatch' )[6].style.backgroundColor === '#112233' );
 	type( w, 'design-color-1', '#445566' );
 	w.requests.length = 0;
 	fire( save, 'click' );
@@ -882,15 +890,15 @@ const wanted = new Set();
 	};
 
 	const w = start( ok );
-	const colours = colourPart( w );
+	const head = colourPart( w );
 	const pairs = pairsPart( w );
 
 	check( 'J. the palette and the contrast of the pairs are two accordions with one section each: the heads "Palette" and "Contrast of the text pairs", the title without the number of pairs',
-		findAll( w.mount, function( node ) { return node.className === 'nino-admin-accordion' } ).length === 3 && colours.label === W('label/palette') && pairs.label === W('label/pairs') && pairs.label === 'Contrast of the text pairs'
+		findAll( w.mount, function( node ) { return node.className === 'nino-admin-accordion' } ).length === 3 && head.label === W('label/palette') && pairs.label === W('label/pairs') && pairs.label === 'Contrast of the text pairs'
 		&& /\d/.test( pairs.label ) === false && text( w.mount ).indexOf( W('hint/palette') ) !== -1
 		&& findAll( w.mount, function( node ) { return /^design-(palette|pairs)-acc-\d+-head$/.test( node.id ) } ).length === 2 );
-	check( 'J. the palette is open at the start with its eight colours of each mode, and a press on its head closes it and a second opens it (collapsible)',
-		colours.open === true && findAll( colours.body, function( node ) { return node.className === 'design-role' } ).length === 16 && ( fire( colours.head, 'click' ), colourPart( w ).open === false ) && ( fire( colours.head, 'click' ), colourPart( w ).open === true ) );
+	check( 'J. the palette is closed at the start, and a press on its head opens it with its eight colours of each mode and a second closes it (collapsible)',
+		head.open === false && ( fire( head.head, 'click' ), colourPart( w ).open === true && within( colourPart( w ), 'design-role' ).length === 16 ) && ( fire( head.head, 'click' ), colourPart( w ).open === false ) );
 	check( 'J. where every pair reaches the chip says "OK" in the tone of a good state and the head is closed',
 		pairs.chip === 'OK' && pairs.chip === W('state/pairs-ok') && pairs.tone === 'ok' && pairs.open === false );
 
@@ -901,10 +909,15 @@ const wanted = new Set();
 		&& within( pairsPart( w ), 'design-least' ).map( function( node ) { return node.textContent } ).join().indexOf('4.6') !== -1 );
 
 	// A press is kept where the palette is recalculated
-	fire( colours.head, 'click' );
+	fire( head.head, 'click' );
 	redraw( w, { palette : copy( ok ) } );
-	check( 'J. what the person opened and closed stays so when a new value brings a new palette: the pairs stay open, the palette stays closed',
-		pairsPart( w ).open === true && colourPart( w ).open === false && pairsPart( w ).chip === 'OK' && byId( w.mount, 'design-color-1' ).value === '#334455' );
+	check( 'J. what the person opened stays so when a new value brings a new palette: the pairs stay open, the palette stays open',
+		pairsPart( w ).open === true && colourPart( w ).open === true && pairsPart( w ).chip === 'OK' && byId( w.mount, 'design-color-1' ).value === '#334455' );
+
+	// What was closed stays closed: the head is pressed on the redrawn screen, and the next palette leaves it so
+	fire( colourPart( w ).head, 'click' );
+	redraw( w, { palette : copy( ok ) } );
+	check( 'J. what the person closed stays so when a new value brings a new palette', colourPart( w ).open === false && pairsPart( w ).open === true );
 
 	// The verdict changes: a pair falls short, and the pairs open of themselves, in words
 	redraw( w, { palette : copy( weak ) } );
@@ -924,6 +937,14 @@ const wanted = new Set();
 	check( 'J. ...and the verdict that turns to "OK" is said at once, the head closed', pairsPart( second ).chip === 'OK' && pairsPart( second ).open === false );
 	redraw( second, { palette : copy( weak ) } );
 	check( 'J. ...and a pair that falls short after a verdict of "OK" opens them of themselves, the press given up with the old verdict', pairsPart( second ).open === true && pairsPart( second ).chip === '2 too weak' );
+
+	// A palette that was opened is closed where the screen is opened anew
+	const third = start( ok );
+
+	fire( colourPart( third ).head, 'click' );
+	third.open( Object.assign( copy( OPEN ), { palette : copy( ok ) } ) );
+	third.preview( undefined, { palette : copy( ok ) } );
+	check( 'J. a screen that is opened anew starts with the palette closed, whatever was pressed on the screen before', colourPart( third ).open === false );
 }
 
 // --- G. every word the screens asked for ---------------------------------------------------------------------------------------

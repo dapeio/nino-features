@@ -786,7 +786,7 @@
 
 		const row = el( 'li', 'design-fonts-row' );
 		const text = el( 'div', 'design-fonts-row-text' );
-		const name = el( 'strong', '', entry.family );
+		const name = el( 'strong', 'nino-admin-hint', entry.family );
 		const weights = entry.weights.map( weightOf ).join(', ')+ ( entry.styles.indexOf('italic') !== -1 ? ' '+ word('installed/italic') : '' );
 
 		row.dataset.slug = entry.slug;
@@ -1009,13 +1009,17 @@
 		const run = F.run;
 		const line = el( 'p', 'nino-admin-hint design-fonts-say', '' );
 		const content = el( 'div', '' );
+		const frame = el( 'div', 'design-fonts-frame' );
+		const inner = el( 'div', 'design-fonts-inner' );
 
 		line.id = 'design-fonts-say';
 		line.setAttribute( 'role', 'status' );
 		content.id = 'design-fonts-box';
 		mount.innerHTML = '';
-		mount.appendChild( line );
-		mount.appendChild( content );
+		inner.appendChild( line );
+		inner.appendChild( content );
+		frame.appendChild( inner );
+		mount.appendChild( frame );
 
 		call( 'fonts', {}, function( status, response ) {
 

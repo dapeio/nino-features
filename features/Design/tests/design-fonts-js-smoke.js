@@ -736,6 +736,11 @@ function world( options ) {
 		&& [ w.doc.getElementById('design-fonts-load'), w.doc.getElementById('design-fonts-search'), w.byTag( halves[1], 'select' )[0], w.byClass( halves[1], 'design-fonts-pager' )[0], w.byClass( halves[1], 'design-fonts-tools' )[0] ].every( function( node ) { return node !== undefined && node !== null && inside( regions[1], node ) === false && inside( halves[1], node ) === true } )
 		&& w.byClass( regions[0], 'design-fonts-card' ).length === 2 && w.byClass( regions[1], 'design-fonts-row' ).length === 24 && w.byClass( regions[0], 'design-fonts-row' ).length === 0 );
 
+	// The name of a family of the list is set as the hint of the workbench is, a strong with its class
+	const names = w.byClass( w.box(), 'design-fonts-row-text' ).map( function( text ) { return text.children[0] } );
+
+	check( 'H. the name of a family in the list of the repository is a strong of the class of the hints, and says the family', names.length === 24 && names.every( function( name ) { return name.tagName === 'STRONG' && name.className === 'nino-admin-hint' } ) && w.text( names[0] ) === 'Family 01' );
+
 	// A list that is drawn once more - an install - stays where it was scrolled to; a page or a search starts at the top
 	regions[0].scrollTop = 120;
 	regions[1].scrollTop = 340;
@@ -750,6 +755,189 @@ function world( options ) {
 
 	fire( w.button( w.box(), W('page/next') ), 'click' );
 	check( 'H. the next page of the list starts at the top of its region', w.byClass( w.box(), 'design-fonts-scroll' )[1].scrollTop === 0 );
+}
+
+// --- K. the height of a half, where the two lists stand side by side ---------------------------------------------------------------
+
+{
+	// The root font size of the workbench is 15px
+	const REM = 15;
+
+	// The declarations of a sheet by their selectors, the blocks of an at-rule nested: { head, decls, kids }
+	const blocksOf = function( css ) {
+
+		const root = { head : '', decls : {}, kids : [] };
+		const stack = [ root ];
+		let text = '';
+
+		css = css.replace( /\/\*[\s\S]*?\*\//g, '' );
+
+		for( const char of css ) {
+			if( char === '{' ) {
+				const block = { head : text.trim(), decls : {}, kids : [] };
+
+				stack[stack.length - 1].kids.push( block );
+				stack.push( block );
+				text = '';
+			}
+			else if( char === '}' ) {
+				stack.pop();
+				text = '';
+			}
+			else if( char === ';' ) {
+				const at = text.indexOf(':');
+
+				if( at !== -1 )
+					stack[stack.length - 1].decls[ text.slice( 0, at ).trim() ] = text.slice( at + 1 ).trim();
+
+				text = '';
+			}
+			else
+				text += char;
+		}
+
+		return root;
+	};
+	const flat = function( block, trail, into ) {
+
+		block.kids.forEach( function( kid ) {
+			if( Object.keys( kid.decls ).length > 0 )
+				into.push( { trail : trail, selector : kid.head, decls : kid.decls } );
+
+			flat( kid, trail.concat( [ kid.head ] ), into );
+		} );
+
+		return into;
+	};
+
+	// A length of the sheets in pixels: calc(), max(), min(), var() with its fallback, + - * /, px, rem, dvh and a number
+	const lengthOf = function( source, vars, vh ) {
+
+		let text = source.trim();
+
+		for( let guard = 0; guard < 20 && text.indexOf('var(') !== -1; guard++ ) {
+			text = text.replace( /var\(\s*(--[a-z0-9-]+)\s*(?:,\s*([^()]*|[^()]*\([^()]*\)[^()]*))?\)/, function( all, name, fallback ) {
+				return vars[name] !== undefined ? '('+ vars[name]+ ')' : '('+ ( fallback ?? 'NaN' )+ ')';
+			} );
+		}
+
+		const tokens = text.match( /[a-z]+\(|\)|,|[+*/-]|-?\d*\.?\d+[a-z]*|\(/g ) ?? [];
+		let at = 0;
+
+		const unit = function( token ) {
+			const number = parseFloat( token );
+			const name = token.replace( /^-?[\d.]+/, '' );
+
+			return name === 'rem' ? number * REM : name === 'dvh' ? number * vh / 100 : name === 'px' || name === '' ? number : NaN;
+		};
+		const sum = function() {
+
+			let value = product();
+
+			while( tokens[at] === '+' || tokens[at] === '-' ) {
+				const sign = tokens[at++];
+				const next = product();
+
+				value = sign === '+' ? value + next : value - next;
+			}
+
+			return value;
+		};
+		const product = function() {
+
+			let value = atom();
+
+			while( tokens[at] === '*' || tokens[at] === '/' ) {
+				const sign = tokens[at++];
+				const next = atom();
+
+				value = sign === '*' ? value * next : value / next;
+			}
+
+			return value;
+		};
+		const atom = function() {
+
+			const token = tokens[at++];
+
+			if( token === '-' )
+				return -atom();
+
+			if( token === '(' || token === 'calc(' ) {
+				const value = sum();
+
+				at++;
+
+				return value;
+			}
+
+			if( token === 'max(' || token === 'min(' ) {
+				const list = [ sum() ];
+
+				while( tokens[at] === ',' ) {
+					at++;
+					list.push( sum() );
+				}
+
+				at++;
+
+				return token === 'max(' ? Math.max( ...list ) : Math.min( ...list );
+			}
+
+			return unit( token );
+		};
+
+		return sum();
+	};
+
+	const sheet = flat( blocksOf( fs.readFileSync( path.join( featureDir, 'assets/admin-fonts.css' ), 'utf8' ) ), [], [] );
+	const kernel = fs.readFileSync( path.join( root, '_admin/assets/style.css' ), 'utf8' );
+	const vars = {};
+
+	kernel.replace( /(--nino-admin-[a-z0-9-]+)\s*:\s*([^;]+);/g, function( all, name, value ) { if( vars[name] === undefined ) vars[name] = value.trim(); return all } );
+
+	const inMedia = function( rule ) { return rule.trail.some( function( head ) { return head.indexOf('@media') === 0 } ) };
+	const inContainer = function( rule ) { return rule.trail.some( function( head ) { return head.indexOf('@container') === 0 } ) };
+	const rulesOf = function( ending ) { return sheet.filter( function( rule ) { return rule.selector.slice( -ending.length ) === ending } ) };
+
+	// The frame that holds the line and the two halves: its height is the rule, in the container that holds the halves side by side and below 64rem inside the media query that makes the rail a bar
+	const heights = rulesOf('.design-fonts-inner').filter( function( rule ) { return rule.decls.height !== undefined } );
+	const wide = heights.find( function( rule ) { return inContainer( rule ) && inMedia( rule ) === false } );
+	const narrow = heights.find( inMedia );
+	const stacked = rulesOf('.design-fonts-half').find( function( rule ) { return rule.trail.length === 1 } );
+	const inner = rulesOf('.design-fonts-half').find( function( rule ) { return inContainer( rule ) && inMedia( rule ) === false } );
+
+	// The room the frame leaves below it in a window of the height vh: the window less the context bar, the space of the pane above it, the rail where it is a bar, the frame itself
+	const left = function( rule, vh, rail ) {
+		return vh - lengthOf( vars['--nino-admin-contextbar-height'], vars, vh ) - lengthOf( vars['--nino-admin-space-6'], vars, vh ) - rail - lengthOf( rule.decls.height, vars, vh );
+	};
+	// The room the pane keeps below its content: the room of a bar and the space-8, and below 64rem the space-7 (the workbench's own rules, 6036 of its sheet)
+	const kept = function( space ) { return lengthOf( vars['--nino-admin-actionbar-height'], vars, 900 ) + lengthOf( vars[space], vars, 900 ) };
+
+	check( 'K. the rules of the frame are found: the one beside another and the one below 64rem, and the halves one under the other', stacked !== undefined && wide !== undefined && narrow !== undefined && wide !== narrow );
+	check( 'K. side by side the frame reaches down to the foot of the window - what it leaves below is at most a line of the pane - at the heights of a laptop, a desktop and a tall window',
+		wide !== undefined && [ 700, 900, 1200 ].every( function( vh ) { return left( wide, vh, 0 ) >= 0 && left( wide, vh, 0 ) <= REM } ) );
+	check( 'K. ...and below 64rem, where the rail is a bar of 8rem at the head of the page, the same', narrow !== undefined && [ 700, 900, 1200 ].every( function( vh ) { return left( narrow, vh, 8 * REM ) >= 0 && left( narrow, vh, 8 * REM ) <= REM } ) );
+	check( 'K. the frame is never lower than 26rem, however short the window', wide !== undefined && lengthOf( wide.decls.height, vars, 300 ) === 26 * REM && narrow !== undefined && lengthOf( narrow.decls.height, vars, 300 ) === 26 * REM );
+	check( 'K. the frame takes back the room the pane keeps below its content, the one of the workbench\'s wide pane and the one of its pane below 64rem: it does not stand out of the pane and make it scroll',
+		wide !== undefined && narrow !== undefined && wide.decls['margin-block-end'] !== undefined && narrow.decls['margin-block-end'] !== undefined
+		&& lengthOf( wide.decls['margin-block-end'], vars, 900 ) === -kept('--nino-admin-space-8') && lengthOf( narrow.decls['margin-block-end'], vars, 900 ) === -kept('--nino-admin-space-7') );
+	check( 'K. one under the other, a half is as high as 40rem or nine tenths of the window', stacked !== undefined && lengthOf( stacked.decls['max-height'], vars, 900 ) === 40 * REM && lengthOf( stacked.decls['max-height'], vars, 600 ) === 540 );
+
+	// What stands in the frame is the line that says what was done and the box of the halves, so that the line takes its height from the frame's and not from the window's: the halves are
+	// what is left of it (a flex column that may shrink, and a half as high as its row at most)
+	const w = world();
+	const flexed = rulesOf('#design-fonts-box').find( function( rule ) { return inContainer( rule ) && inMedia( rule ) === false } );
+	const cols = rulesOf('.design-fonts-cols').find( function( rule ) { return inContainer( rule ) && inMedia( rule ) === false } );
+
+	w.show();
+	w.answer( 200, view() );
+	check( 'K. the line that says what was done and the box of the halves are the two children of the frame, which sits in the container that measures the tab',
+		w.doc.getElementById('design-fonts-say').parentNode === w.doc.getElementById('design-fonts-box').parentNode && w.doc.getElementById('design-fonts-box').parentNode.className === 'design-fonts-inner' && w.doc.getElementById('design-fonts-box').parentNode.parentNode.className === 'design-fonts-frame'
+		&& rulesOf('.design-fonts-frame').some( function( rule ) { return rule.decls.container === 'design-fonts / inline-size' } ) );
+	check( 'K. ...and the halves are what the line leaves: the frame, the box and the columns are columns that may shrink, and a half is as high as its row at most',
+		wide !== undefined && wide.decls.display === 'flex' && wide.decls['flex-direction'] === 'column' && flexed !== undefined && flexed.decls.display === 'flex' && flexed.decls['min-height'] === '0' && flexed.decls.flex === '1 1 auto'
+		&& cols !== undefined && cols.decls['min-height'] === '0' && cols.decls.flex === '1 1 auto' && cols.decls['grid-template-rows'] === 'minmax( 0, 1fr )' && inner !== undefined && inner.decls['max-height'] === '100%' );
 
 }
 

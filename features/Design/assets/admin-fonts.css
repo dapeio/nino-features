@@ -13,9 +13,9 @@
 
 @layer nino.tool {
 
-/* The box of the tab measures its own width and not the window's: the rail takes a part of the pane. From 46 rem - the width from which the workbench lets
+/* The frame of the tab measures its own width and not the window's: the rail takes a part of the pane. From 46 rem - the width from which the workbench lets
    a view put two columns side by side, as split() does for its settings - the two halves stand beside one another, below it one under the other */
-#design-fonts-list #design-fonts-box {
+#design-fonts-list .design-fonts-frame {
 	container: design-fonts / inline-size;
 }
 
@@ -30,9 +30,12 @@
 }
 
 /* A half is a column of its own height: what stands above its list (the title, the bar that loads, the search) keeps its height, and the list takes what is left
-   and scrolls. Side by side the halves are as high as the window leaves room for - the window less what the shell holds above and below the pane (the context bar,
-   the room of the action bar and the space of the pane, and below 64rem the rail as well) and a line for what the tab says - and never lower than 26rem, so that
-   a short window scrolls its page and not a list of a row or two. One under the other each half has its own height, which leaves the second in sight */
+   and scrolls. Side by side the inner frame - the line that says what was done and the two halves - reaches down to the foot of the window: the window less what the
+   shell holds above the pane (the context bar and the space of the pane, and below 64rem the rail as well) and a margin - the tab of the fonts
+   has no action bar of its own, and the room a bar takes is no token of the workbench's sheet (tests/panels-smoke.php); it is never lower than 26rem, so that a short window scrolls its page and not a list of a row or two. The halves are what the line leaves
+   of that height (a flex column, not a sum of lengths), so that a line of one or of several rows costs the page nothing. The pane keeps room for an action bar below
+   its content whether one stands or not: the frame takes that room back, so that a frame that fills the window does not make the page scroll. One under the other
+   each half has its own height, which leaves the second in sight */
 #design-fonts-list .design-fonts-half {
 	display: flex;
 	flex-direction: column;
@@ -42,22 +45,42 @@
 
 @container design-fonts (min-width: 46rem) {
 
+	#design-fonts-list .design-fonts-inner {
+		display: flex;
+		flex-direction: column;
+		height: max( 26rem, calc( 100dvh - var(--nino-admin-contextbar-height) - var(--nino-admin-space-6) - .5rem ) );
+		margin-block-end: calc( -1 * ( var(--nino-admin-actionbar-height) + var(--nino-admin-space-8) ) );
+	}
+
+	#design-fonts-list #design-fonts-box {
+		display: flex;
+		flex: 1 1 auto;
+		flex-direction: column;
+		min-height: 0;
+	}
+
 	#design-fonts-list .design-fonts-cols {
+		flex: 1 1 auto;
 		grid-template-columns: repeat( 2, minmax( 0, 1fr ) );
+		grid-template-rows: minmax( 0, 1fr );
+		min-height: 0;
 	}
 
 	#design-fonts-list .design-fonts-half {
-		max-height: max( 26rem, calc( 100dvh - var(--nino-admin-contextbar-height) - var(--nino-admin-space-6) - var(--nino-admin-actionbar-height) - var(--nino-admin-space-8) - 2rem ) );
+		max-height: 100%;
 	}
 }
 
-/* Below 64rem the rail is a bar at the head of the page, which the script of the workbench measures at 7.7rem: the halves leave that much more of the window */
+/* Below 64rem the rail is a bar at the head of the page, which the script of the workbench measures at 7.7rem: the frame leaves that much more of the window.
+   The pane there keeps the room of an action bar and the space-7, not the space-8, below its content: the frame takes back that much and no more, or it would
+   stand out of the pane and make it scroll (measured in Chromium at 1000x800 and 800x900: 3px) */
 @media (max-width: 63.99rem) {
 
 	@container design-fonts (min-width: 46rem) {
 
-		#design-fonts-list .design-fonts-half {
-			max-height: max( 26rem, calc( 100dvh - 8rem - var(--nino-admin-contextbar-height) - var(--nino-admin-space-6) - var(--nino-admin-actionbar-height) - var(--nino-admin-space-8) - 2rem ) );
+		#design-fonts-list .design-fonts-inner {
+			height: max( 26rem, calc( 100dvh - 8rem - var(--nino-admin-contextbar-height) - var(--nino-admin-space-6) - .5rem ) );
+			margin-block-end: calc( -1 * ( var(--nino-admin-actionbar-height) + var(--nino-admin-space-7) ) );
 		}
 	}
 }

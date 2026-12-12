@@ -55,9 +55,9 @@
 		second	: true,
 		view		: null,
 		loop		: null,
-		// What the person did with the two accordions of the palette, kept over a redraw of them: the palette is open at the start, and the pairs are
+		// What the person did with the two accordions of the palette, kept over a redraw of them: the palette is closed at the start, and the pairs are
 		// open of themselves where one falls short (null: the person has not pressed them since the verdict last changed)
-		paletteOpen	: true,
+		paletteOpen	: false,
 		pairsOpen		: null,
 		pairsShort	: null,
 	};
@@ -902,7 +902,7 @@
 
 		S.loop = null;
 		S.view = null;
-		S.paletteOpen = true;
+		S.paletteOpen = false;
 		S.pairsOpen = null;
 		S.pairsShort = null;
 		S.rows = {};
