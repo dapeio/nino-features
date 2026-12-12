@@ -1078,11 +1078,11 @@
 				row.appendChild( bar );
 
 				if( entry.state === 'waiting' && busy === false )
-					row.appendChild( Nino.adminUi.iconButton( 'x', Nino.adminUi.format( w('label/take-out'), entry.file.name ), function() {
+					row.appendChild( Nino.adminUi.iconButton( 'trash-2', Nino.adminUi.format( w('label/take-out'), entry.file.name ), function() {
 						queue.splice( queue.indexOf( entry ), 1 );
 						draw();
 						field.button.focus();
-					}, { small : true } ) );
+					}, { danger : true, small : true } ) );
 
 				entry.line = { status : status, bar : bar };
 

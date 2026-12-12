@@ -555,6 +555,11 @@ function words( key ) { return english[key] }
 	check( 'H. a file the limits refuse - a type that is not taken, an empty one, one over the largest - is said by name at the field and left out; the rest is the list', rows.length === 1 && rows[0].children[0].textContent === 'Take.mp3'
 		&& [ 'a.exe', 'empty.mp3', 'big.mp3' ].every( function( name ) { return text( dialog.body ).indexOf( name ) !== -1 } ) );
 
+	const takeOut = byClass( rows[0], 'nino-admin-btn-icon' );
+
+	check( 'H. a waiting file has one icon button to take it out of the list: the icon trash-2 in red, small, named for the file', takeOut.length === 1 && takeOut[0].attributes['aria-label'] === fmt( W('label/take-out'), 'Take.mp3' ) && takeOut[0].title === takeOut[0].attributes['aria-label']
+		&& takeOut[0].textContent === '' && hasClass( takeOut[0], 'nino-admin-btn-danger' ) && hasClass( takeOut[0], 'nino-admin-btn-icon--small' ) && iconOf( takeOut[0] ) === drawn( w.h.ui, 'trash-2' ) );
+
 	let made = w.controller();
 
 	dialog.onSubmit( {}, made.ctl );
