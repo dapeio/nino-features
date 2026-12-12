@@ -1,0 +1,17 @@
+/*	counter - the standard part: a number in the type of the titles, a label under it, and a copy of the final value that only a screen reader meets. Without a script the final value stands there, written by the server; the script counts toward it and puts it back at the end	*/
+:root {
+	--counter-size: var(--page-text-6);
+	--counter-weight: var(--page-weight-title);
+	--counter-colour: var(--brand-ink);
+	--counter-label-size: var(--page-text-2);
+	--counter-gap: var(--page-space-1);
+}
+/*	The counter takes the alignment of the column it stands in: a column that centres its content centres the number and the label, one that does not leaves both at the start	*/
+.counter { position: relative; display: flex; flex-direction: column; align-items: inherit; gap: var(--counter-gap); min-width: 0; max-width: 100%; }
+/*	The ink of the ground is the colour of the number, which the token can replace: it is the one colour that reads on base, alt, tint, primary and dark, where the line and the accent of the brand are one colour on the brand ground. The digits are as wide as each other, so the number does not breathe while it counts, and the line never breaks: the number is where the width is held	*/
+.counter-value { font-family: var(--brand-font-title); font-size: var(--counter-size); font-weight: var(--counter-weight); line-height: 1.1; color: var(--counter-colour); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/*	While the script counts it gives the number the width of the final value, which is the widest it gets: the number is a box of that width whose digits are aligned as the text around it is, so that the text before and after it, and the label, stay where they are	*/
+.counter-number { display: inline-block; }
+.counter-label { font-size: var(--counter-label-size); color: var(--brand-ink-quiet); overflow-wrap: anywhere; }
+/*	The copy for a screen reader: out of the eye's way and still read, as the title of a tab is	*/
+.counter-said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

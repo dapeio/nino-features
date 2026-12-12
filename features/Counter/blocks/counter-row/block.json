@@ -1,0 +1,7 @@
+{
+	"name": { "de_DE": "Zähler in einer Reihe", "en_US": "Counters in a row" },
+	"description": { "de_DE": "Drei Zähler nebeneinander, jeder mit einer Beschriftung darunter. Sie zählen hoch, sobald sie im Bild sind.", "en_US": "Three counters side by side, each with a label below. They count up as soon as they come into view." },
+	"category": "content",
+	"rank": 65,
+	"images": {}
+}

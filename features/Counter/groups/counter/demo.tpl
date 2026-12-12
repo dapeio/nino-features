@@ -1,0 +1,8 @@
+[section-wrap ground="base"]
+	[section-row width="narrow"]
+		[section-col]
+			[counter to="1250.5" suffix=" m²" label="Area"]
+			[counter to="98" suffix=" %" label="Satisfied customers" duration="short"]
+		[/section-col]
+	[/section-row]
+[/section-wrap]
