@@ -1,0 +1,2 @@
+/*	Title, label: the title is set in the ground colour (the token) on a bar in the ink colour, as wide as its words, with an inner space round the words	*/
+.section-title--look-label { width: fit-content; padding: var(--page-space-1) var(--page-space-3); background-color: var(--brand-ink); }

@@ -1,0 +1,18 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"section-row": {
+			"ruled": {
+				"label": {
+					"de_DE": "Haarlinien-Raster",
+					"en_US": "Hairline grid"
+				},
+				"directions": [
+					"clear",
+					"editorial",
+					"technical"
+				]
+			}
+		}
+	}
+}

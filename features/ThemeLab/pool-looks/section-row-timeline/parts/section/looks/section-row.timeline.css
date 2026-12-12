@@ -1,0 +1,6 @@
+/*	Row, timeline: the columns stand one below the other, set off from a vertical line that runs the height of the row; each column carries a dot on the line. A column that is a card clips what leaves its box, so its dot stands inside the card, at the start of its padding. The columns take the width of the row, as the share the part gives them is a height in a column	*/
+.section-row--look-timeline { flex-direction: column; flex-wrap: nowrap; padding-inline-start: var(--page-space-5); }
+.section-row--look-timeline::before { content: ""; position: absolute; inset-block: 0; inset-inline-start: calc( var(--page-space-5) / 2 - var(--page-line) ); width: calc( var(--page-line) * 2 ); background-color: var(--brand-line); }
+.section-row--look-timeline > .section-col { position: relative; flex: 0 0 auto; width: 100%; }
+.section-row--look-timeline > .section-col::before { content: ""; position: absolute; top: var(--page-space-1); inset-inline-start: calc( ( var(--page-space-5) + var(--page-space-3) ) / -2 ); box-sizing: border-box; width: var(--page-space-3); height: var(--page-space-3); border: calc( var(--page-line) * 2 ) solid var(--brand-ground); border-radius: 50%; background-color: var(--brand-accent); }
+.section-row--look-timeline > .section-col--look-card::before { inset-inline-start: var(--page-space-2); top: var(--page-space-3); }

@@ -1,0 +1,17 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"section-row": {
+			"timeline": {
+				"label": {
+					"de_DE": "Zeitstrahl",
+					"en_US": "Timeline"
+				},
+				"directions": [
+					"editorial",
+					"classic"
+				]
+			}
+		}
+	}
+}

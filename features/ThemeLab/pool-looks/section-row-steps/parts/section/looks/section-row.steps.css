@@ -1,0 +1,4 @@
+/*	Row, steps: every column of the row gets a number in an accent circle above its content; the counter is reset on the row, so rows of one section count from one each	*/
+.section-row--look-steps { counter-reset: step; }
+.section-row--look-steps > .section-col { counter-increment: step; }
+.section-row--look-steps > .section-col::before { content: counter( step ); display: flex; flex: none; align-items: center; justify-content: center; width: var(--page-space-5); height: var(--page-space-5); border-radius: 50%; background-color: var(--brand-accent); color: var(--brand-on-accent); font-family: var(--brand-font-title); font-weight: var(--page-weight-title); line-height: 1; }

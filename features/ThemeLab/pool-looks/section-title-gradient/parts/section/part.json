@@ -1,0 +1,16 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"section-title": {
+			"gradient": {
+				"label": {
+					"de_DE": "Verlaufstext",
+					"en_US": "Gradient text"
+				},
+				"directions": [
+					"modern"
+				]
+			}
+		}
+	}
+}

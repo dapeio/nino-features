@@ -1,0 +1,2 @@
+/*	Title, bar: a short thick bar in the accent below the title, as wide as the fifth step of the space of the page and four times the line of the page high, with the third step of the space between the words and the bar	*/
+.section-title--look-bar::after { content: ""; display: block; width: var(--page-space-5); height: calc( var(--page-line) * 4 ); margin-top: var(--page-space-3); background-color: var(--brand-accent); }

@@ -1,0 +1,2 @@
+/*	Row, panel: the whole row is one surface, a faint tint of the ink over the ground, with a line of the page around it, the radius of the page and an inner space; the width of the row stays what the part gives it	*/
+.section-row--look-panel { box-sizing: border-box; padding: var(--page-space-4); border: var(--page-line) solid var(--brand-line); border-radius: var(--page-radius); background-color: color-mix( in srgb, var(--brand-ink) 5%, var(--brand-ground) ); }

@@ -1,0 +1,17 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"section-title": {
+			"lined": {
+				"label": {
+					"de_DE": "Linie daneben",
+					"en_US": "Rule beside"
+				},
+				"directions": [
+					"editorial",
+					"fine"
+				]
+			}
+		}
+	}
+}

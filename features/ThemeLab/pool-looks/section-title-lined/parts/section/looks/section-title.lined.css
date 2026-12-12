@@ -1,0 +1,3 @@
+/*	Title, lined: the words stand at the start and a line fills the rest of the width up to the edge of the column; the title takes the whole column (a title is only as wide as its words in a column, which would leave the line no width)	*/
+.section-title--look-lined { display: flex; align-self: stretch; align-items: center; gap: var(--page-space-3); }
+.section-title--look-lined::after { content: ""; flex: 1 1 auto; height: calc( var(--page-line) * 2 ); background-color: var(--brand-accent); }

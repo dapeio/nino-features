@@ -1,0 +1,17 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"section-title": {
+			"highlight": {
+				"label": {
+					"de_DE": "Textmarker",
+					"en_US": "Highlighter"
+				},
+				"directions": [
+					"editorial",
+					"playful"
+				]
+			}
+		}
+	}
+}

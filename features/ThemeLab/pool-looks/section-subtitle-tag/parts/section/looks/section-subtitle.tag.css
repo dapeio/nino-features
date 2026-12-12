@@ -1,0 +1,2 @@
+/*	Subtitle, tag: a small pill with a faint tint of the accent over the ground, as wide as its words, fully rounded with the largest space of the page, with an inner space; the writing is the accent, which the token gives	*/
+.section-subtitle--look-tag { width: fit-content; padding: var(--page-space-1) var(--page-space-3); border-radius: var(--page-space-6); background-color: color-mix( in srgb, var(--brand-accent) 8%, var(--brand-ground) ); }

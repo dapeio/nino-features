@@ -1,0 +1,22 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"section-subtitle": {
+			"lined": {
+				"label": {
+					"de_DE": "Mit Strichen",
+					"en_US": "With rules"
+				},
+				"directions": [
+					"fine",
+					"classic"
+				],
+				"tokens": {
+					"section-subtitle.size": "85%",
+					"section-subtitle.tracking": "0.1em",
+					"section-subtitle.transform": "uppercase"
+				}
+			}
+		}
+	}
+}

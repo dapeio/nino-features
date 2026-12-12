@@ -1,0 +1,17 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"section-row": {
+			"panel": {
+				"label": {
+					"de_DE": "Tafel",
+					"en_US": "Panel"
+				},
+				"directions": [
+					"soft",
+					"classic"
+				]
+			}
+		}
+	}
+}

@@ -1,0 +1,2 @@
+/*	Title, outline: only the outline of the letters, a stroke of one and a half lines of the page in the colour of the title (the token for the colour) with a see-through fill; it reads at the large sizes, and the heavy weight of the token keeps the strokes whole	*/
+.section-title--look-outline { -webkit-text-fill-color: transparent; -webkit-text-stroke: calc( var(--page-line) * 1.5 ) currentColor; }

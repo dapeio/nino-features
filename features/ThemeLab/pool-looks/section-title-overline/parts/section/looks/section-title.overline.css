@@ -1,0 +1,2 @@
+/*	Title, overline: a strong line in the ink above the title, three times the line of the page, across the whole column, with a space between the line and the words	*/
+.section-title--look-overline { align-self: stretch; padding-top: var(--page-space-2); border-top: calc( var(--page-line) * 3 ) solid var(--brand-ink); }

@@ -1,0 +1,17 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"section-title": {
+			"bar": {
+				"label": {
+					"de_DE": "Balken darunter",
+					"en_US": "Bar below"
+				},
+				"directions": [
+					"poster",
+					"classic"
+				]
+			}
+		}
+	}
+}

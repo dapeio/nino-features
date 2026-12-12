@@ -1,0 +1,20 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"section-title": {
+			"outline": {
+				"label": {
+					"de_DE": "Kontur",
+					"en_US": "Outline"
+				},
+				"directions": [
+					"poster",
+					"modern"
+				],
+				"tokens": {
+					"section-title.weight": "800"
+				}
+			}
+		}
+	}
+}

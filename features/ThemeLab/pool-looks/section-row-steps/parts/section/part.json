@@ -1,0 +1,17 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"section-row": {
+			"steps": {
+				"label": {
+					"de_DE": "Schritte",
+					"en_US": "Steps"
+				},
+				"directions": [
+					"classic",
+					"modern"
+				]
+			}
+		}
+	}
+}

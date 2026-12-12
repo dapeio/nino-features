@@ -1,0 +1,17 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"section-title": {
+			"overline": {
+				"label": {
+					"de_DE": "Linie darüber",
+					"en_US": "Rule above"
+				},
+				"directions": [
+					"sharp",
+					"editorial"
+				]
+			}
+		}
+	}
+}

@@ -1,0 +1,22 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"section-subtitle": {
+			"tag": {
+				"label": {
+					"de_DE": "Marke",
+					"en_US": "Tag"
+				},
+				"directions": [
+					"soft",
+					"modern"
+				],
+				"tokens": {
+					"section-subtitle.colour": "accent",
+					"section-subtitle.size": "80%",
+					"section-subtitle.weight": "600"
+				}
+			}
+		}
+	}
+}

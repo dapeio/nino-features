@@ -1,0 +1,17 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"section-subtitle": {
+			"italic": {
+				"label": {
+					"de_DE": "Kursiv",
+					"en_US": "Italic"
+				},
+				"directions": [
+					"editorial",
+					"fine"
+				]
+			}
+		}
+	}
+}
