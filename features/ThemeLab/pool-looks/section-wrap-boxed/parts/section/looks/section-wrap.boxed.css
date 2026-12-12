@@ -1,0 +1,2 @@
+/*	Section, boxed: the surface is set in from the sides of the page by its gutter and from the sections above and below by the middle space, with the corners of twice the radius of the page; what stands in it, a picture of the section too, is cut at the corners	*/
+.section-wrap--look-boxed { margin: var(--page-space-3) var(--page-gutter); border-radius: calc( var(--page-radius) * 2 ); overflow: hidden; }

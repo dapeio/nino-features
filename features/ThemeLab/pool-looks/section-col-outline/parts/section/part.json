@@ -1,0 +1,16 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"section-col": {
+			"outline": {
+				"label": {
+					"de_DE": "Rahmenlinie",
+					"en_US": "Outline"
+				},
+				"tokens": {
+					"section-col.line": "200%"
+				}
+			}
+		}
+	}
+}

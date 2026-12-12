@@ -45,4 +45,20 @@ $result = \Nino\Features::readComponents( $show, 'show', $builtOn );
 check( '...a name that is no component of the feature or of Basis is refused with a sentence, and the group stays', is_array( $result ) === true && array_keys( $result['rejected'] ) === [ 'demo show' ] && str_contains( $result['rejected']['demo show'], 'calls "form"' ) === true
 	&& $result['groups']['show']['demo'] === '' );
 
-ninoDone( ninoSandbox( 'basis-demo' ) );
+echo "\nThe demo of the group section\n";
+
+$appData = ninoSandbox( 'basis-demo-section' );
+\Nino\Features::activate( $appData, 'basis' );
+\Nino\Features::registerComponents( $appData );
+\Nino\Html::init( $appData );
+$drawn = \Nino\Html::renderSource( $appData, (string) ( \Nino\Components::groups( $appData )['section']['demo'] ?? '' ), \Nino\Html::context( $appData ) );
+
+// A look that is a line across the top of a section (the divider) shows in the picture of the demo only between two sections: a short one stands above the first with a card
+preg_match_all( '/<section class="section-wrap[^"]*"/', $drawn, $wraps, PREG_OFFSET_CAPTURE );
+$first = (int) ( $wraps[0][0][1] ?? -1 );
+$second = (int) ( $wraps[0][1][1] ?? -1 );
+$card = strpos( $drawn, 'section-col--look-card' );
+check( 'the demo of the group section opens with a short section - one column, no card - and a second section follows before the first card', $first >= 0 && $second > $first && $card !== false && $second < $card
+	&& substr_count( substr( $drawn, $first, $second - $first ), 'class="section-col' ) === 1 );
+
+ninoDone( $appData );

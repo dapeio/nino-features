@@ -1,0 +1,13 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"section-title": {
+			"marker": {
+				"label": {
+					"de_DE": "Akzentstrich",
+					"en_US": "Marker"
+				}
+			}
+		}
+	}
+}

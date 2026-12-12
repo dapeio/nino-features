@@ -1,0 +1,2 @@
+/*	Section, divider: a line across the top of the section in the line colour of its ground, twice the width of the line of the page, that parts it from the section above	*/
+.section-wrap--look-divider { border-top: calc( var(--page-line) * 2 ) solid var(--brand-line); }

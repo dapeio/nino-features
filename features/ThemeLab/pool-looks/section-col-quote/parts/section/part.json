@@ -1,0 +1,16 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"section-col": {
+			"quote": {
+				"label": {
+					"de_DE": "Zitat",
+					"en_US": "Quote"
+				},
+				"tokens": {
+					"section-col.line": "300%"
+				}
+			}
+		}
+	}
+}

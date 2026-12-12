@@ -1,0 +1,2 @@
+/*	Column, shadow: a surface on the ground base that floats over its section - a soft shadow of the ink, as far below as the small space and as wide as the middle one - with the corners of the token. The ground is what lifts the column off a section that is not the base; the padding is the one the ground gives	*/
+.section-col--look-shadow { border-radius: var(--section-col-radius); box-shadow: 0 var(--page-space-1) var(--page-space-3) color-mix( in srgb, var(--brand-ink) 20%, transparent ); }

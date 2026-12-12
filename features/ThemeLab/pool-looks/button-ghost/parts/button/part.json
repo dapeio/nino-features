@@ -1,0 +1,13 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"button": {
+			"ghost": {
+				"label": {
+					"de_DE": "Transparent",
+					"en_US": "Ghost"
+				}
+			}
+		}
+	}
+}

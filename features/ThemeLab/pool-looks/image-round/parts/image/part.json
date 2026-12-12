@@ -1,0 +1,16 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"image": {
+			"round": {
+				"label": {
+					"de_DE": "Rund",
+					"en_US": "Round"
+				},
+				"tokens": {
+					"image.radius": "999px"
+				}
+			}
+		}
+	}
+}

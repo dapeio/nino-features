@@ -1,0 +1,6 @@
+/*	Button, arrow: an arrow after the words, the middle space from them, that moves on a little at the pointer. The arrow is a character of the content, not a picture	*/
+.button--look-arrow::after { content: "→"; margin-inline-start: var(--page-space-2); transition: transform var(--page-motion); }
+.button--look-arrow:hover::after { transform: translateX( var(--page-space-1) ); }
+@media (prefers-reduced-motion: reduce) {
+	.button--look-arrow::after { transition: none; }
+}

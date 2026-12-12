@@ -1,0 +1,13 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"section-col": {
+			"stat": {
+				"label": {
+					"de_DE": "Kennzahl",
+					"en_US": "Key figure"
+				}
+			}
+		}
+	}
+}

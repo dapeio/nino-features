@@ -1,0 +1,16 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"section-title": {
+			"rule": {
+				"label": {
+					"de_DE": "Linie darunter",
+					"en_US": "Rule below"
+				},
+				"tokens": {
+					"section-title.rule": "0.125rem"
+				}
+			}
+		}
+	}
+}

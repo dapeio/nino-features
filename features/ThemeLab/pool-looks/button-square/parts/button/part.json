@@ -1,0 +1,16 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"button": {
+			"square": {
+				"label": {
+					"de_DE": "Eckig",
+					"en_US": "Square"
+				},
+				"tokens": {
+					"button.radius": "0"
+				}
+			}
+		}
+	}
+}

@@ -1,0 +1,14 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"section-col": {
+			"shadow": {
+				"label": {
+					"de_DE": "Schatten",
+					"en_US": "Shadow"
+				},
+				"ground": "base"
+			}
+		}
+	}
+}

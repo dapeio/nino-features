@@ -1,0 +1,3 @@
+/*	Button, ghost: no fill, whatever the tone is, and a frame of twice the line in the ink of the ground; the pointer tints the inside with the ink. Two classes, so that the colours of the tones give way	*/
+.button.button--look-ghost { border-width: calc( var(--button-line) * 2 ); border-color: var(--brand-ink); background-color: transparent; color: var(--brand-ink); }
+.button.button--look-ghost:hover { background-color: color-mix( in srgb, var(--brand-ink) 10%, transparent ); filter: none; }

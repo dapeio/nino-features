@@ -1,0 +1,17 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"section-wrap": {
+			"slim": {
+				"label": {
+					"de_DE": "Schmales Band",
+					"en_US": "Slim band"
+				},
+				"ground": "alt",
+				"tokens": {
+					"section-wrap.space": "40%"
+				}
+			}
+		}
+	}
+}

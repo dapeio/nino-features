@@ -1,0 +1,2 @@
+/*	Title, marker: a bar in the accent at the start of the title, as high as its lines and four times the width of the line of the page, with the middle space between the bar and the words	*/
+.section-title--look-marker { padding-inline-start: var(--page-space-3); border-inline-start: calc( var(--page-line) * 4 ) solid var(--brand-accent); }

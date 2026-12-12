@@ -1,0 +1,2 @@
+/*	Column, highlighted: a surface in the colour of the brand - the ground the look names - with the corners of the token, and more padding than a column has, which is the token of the look. Its words are in the ink of that ground, which the kernel sets; a ring in the line colour of that ground keeps it apart from a section that is in the brand colour as well	*/
+.section-col--look-feature { border-radius: var(--section-col-radius); box-shadow: 0 0 0 var(--section-col-line) var(--brand-line); }

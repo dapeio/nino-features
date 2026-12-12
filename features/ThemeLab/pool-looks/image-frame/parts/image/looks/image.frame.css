@@ -1,0 +1,2 @@
+/*	Image, mat: a mat round the picture and its caption - the middle space of padding, a fill that is a tint of the ink of the ground and a line in the line colour. The square corners are a value of a token, in the part.json of the look	*/
+.image--look-frame { padding: var(--page-space-3); border: var(--page-line) solid var(--brand-line); background-color: color-mix( in srgb, var(--brand-ink) 6%, var(--brand-ground) ); }

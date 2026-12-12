@@ -1,0 +1,16 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"image": {
+			"frame": {
+				"label": {
+					"de_DE": "Passepartout",
+					"en_US": "Mat"
+				},
+				"tokens": {
+					"image.radius": "0"
+				}
+			}
+		}
+	}
+}

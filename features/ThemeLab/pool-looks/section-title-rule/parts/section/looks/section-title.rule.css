@@ -1,0 +1,2 @@
+/*	Title, rule: a line in the accent under the title at every size - the part draws it under the large ones alone - as thick as the token for the rule says, which the look sets, and as far below the words as three times that; the line is as wide as the column	*/
+.section-title--look-rule { align-self: stretch; padding-bottom: calc( var(--section-title-rule) * 3 ); border-bottom: var(--section-title-rule) solid var(--brand-accent); }

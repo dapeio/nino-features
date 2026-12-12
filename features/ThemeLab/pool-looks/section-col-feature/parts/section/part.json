@@ -1,0 +1,17 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"section-col": {
+			"feature": {
+				"label": {
+					"de_DE": "Hervorgehoben",
+					"en_US": "Highlighted"
+				},
+				"ground": "primary",
+				"tokens": {
+					"section-col.pad": "150%"
+				}
+			}
+		}
+	}
+}

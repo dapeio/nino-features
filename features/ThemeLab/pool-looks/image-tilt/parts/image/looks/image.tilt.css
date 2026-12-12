@@ -1,0 +1,6 @@
+/*	Image, tilted: the picture and its caption turned a little to one side, straight at the pointer. An angle is no length and no token holds one, so it stands here as it is; the motion is left out where the reader asks for none	*/
+.image--look-tilt { transform: rotate( -2deg ); transition: transform var(--page-motion); }
+.image--look-tilt:hover { transform: none; }
+@media (prefers-reduced-motion: reduce) {
+	.image--look-tilt { transition: none; }
+}

@@ -1,0 +1,23 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"section-title": {
+			"eyebrow": {
+				"label": {
+					"de_DE": "Dachzeile",
+					"en_US": "Eyebrow"
+				},
+				"tokens": {
+					"section-title.colour": "accent",
+					"section-title.size": "50%",
+					"section-title.size-l": "45%",
+					"section-title.size-s": "65%",
+					"section-title.size-xl": "40%",
+					"section-title.tracking": "0.12em",
+					"section-title.transform": "uppercase",
+					"section-title.weight": "600"
+				}
+			}
+		}
+	}
+}

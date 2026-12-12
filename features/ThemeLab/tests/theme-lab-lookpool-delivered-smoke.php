@@ -230,12 +230,22 @@ $said = [
 	'button-caps' => [ 'button.radius' => '0', 'button.transform' => 'uppercase' ],
 	'button-offset' => [ 'button.radius' => '0' ],
 	'button-pill' => [ 'button.radius' => '999px', 'button.space-inline' => '125%' ],
+	'button-square' => [ 'button.radius' => '0' ],
 	'button-underline' => [ 'button.radius' => '0', 'button.space-inline' => '0' ],
 	'form-bold' => [ 'form.radius' => '0' ],
+	'image-frame' => [ 'image.radius' => '0' ],
+	'image-round' => [ 'image.radius' => '999px' ],
+	'section-col-feature' => [ 'section-col.pad' => '150%' ],
+	'section-col-outline' => [ 'section-col.line' => '200%' ],
+	'section-col-quote' => [ 'section-col.line' => '300%' ],
+	'section-title-eyebrow' => [ 'section-title.colour' => 'accent', 'section-title.size' => '50%', 'section-title.size-l' => '45%', 'section-title.size-s' => '65%', 'section-title.size-xl' => '40%', 'section-title.tracking' => '0.12em', 'section-title.transform' => 'uppercase', 'section-title.weight' => '600' ],
+	'section-title-rule' => [ 'section-title.rule' => '0.125rem' ],
+	'section-wrap-slim' => [ 'section-wrap.space' => '40%' ],
 ];
 
 check( 'the looks of values are the ones planned and say the values planned: no other look has a value', array_filter( array_map( static fn( array $look ): array => $look['tokens'], $looks ) ) === $said );
-check( 'a look that has nothing left for its css has no css: the pill', array_keys( array_filter( $looks, static fn( array $look ): bool => $look['css'] === null ) ) === [ 'button-pill' ] );
+check( 'the looks that stand on a ground are the ones planned, each on the ground planned: no other look has one', array_filter( array_map( static fn( array $look ): ?string => $look['ground'], $looks ) ) === [ 'section-col-feature' => 'primary', 'section-col-shadow' => 'base', 'section-col-tile' => 'tint', 'section-wrap-boxed' => 'tint', 'section-wrap-slim' => 'alt' ] );
+check( 'a look that has nothing left for its css has no css: the pill, the square button, the round image, the eyebrow and the slim band', array_keys( array_filter( $looks, static fn( array $look ): bool => $look['css'] === null ) ) === [ 'button-pill', 'button-square', 'image-round', 'section-title-eyebrow', 'section-wrap-slim' ] );
 
 $files = Theme::current( $appData )['files'];
 $travelled = [];

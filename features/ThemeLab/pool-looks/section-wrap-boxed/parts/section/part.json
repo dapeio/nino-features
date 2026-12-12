@@ -1,0 +1,14 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"section-wrap": {
+			"boxed": {
+				"label": {
+					"de_DE": "Kasten",
+					"en_US": "Boxed"
+				},
+				"ground": "tint"
+			}
+		}
+	}
+}
