@@ -187,10 +187,14 @@ namespace Nino\Modules\CrmDocuments {
 					continue;
 
 				$language = \Nino\Modules\Members::mailLocale( $appData, (string) $id );
-				$before = Mail::speak( $appData, $language !== '' ? $language : \Nino\Locales::getNativeLocale( $appData ) );
+
+				// The words are read in the language the project has words of, and the days are written in that language. Asked a second time, speak() answers the language the first call set
+				$wanted = $language !== '' ? $language : \Nino\Locales::getNativeLocale( $appData );
+				$before = Mail::speak( $appData, $wanted );
+				$spoken = Mail::speak( $appData, $wanted );
 
 				try {
-					$mails[] = self::one( $appData, $document, $account, $release, $part, $markup, $parts, $link, $reply, $download === true ? $project : null, $note );
+					$mails[] = self::one( $appData, $document, $account, $release, $part, $markup, $parts, $link, $reply, $download === true ? $project : null, $note, $spoken );
 				}
 				finally {
 					Mail::resume( $appData, $before );
@@ -203,16 +207,18 @@ namespace Nino\Modules\CrmDocuments {
 		/**
 		 *	One mail of compose(), in the words the caller has set
 		 *
+		 *	@param		string		$locale				The language the words are read in: the days of the mail are written in it
+		 *
 		 *	@return 	array											to, subject, body and replyTo
 		 */
-		private static function one( array &$appData, array $document, array $account, bool $release, string $part, string $markup, array $parts, string $link, string $reply, ?array $project, string $note ): array {
+		private static function one( array &$appData, array $document, array $account, bool $release, string $part, string $markup, array $parts, string $link, string $reply, ?array $project, string $note, string $locale ): array {
 
 			$words = static function( string $name, string ...$params ) use ( &$appData ): string { return Mail::text( $appData, self::WORDS. $name, ...$params ); };
 			$name = self::line( (string) $document['title'] !== '' ? (string) $document['title'] : (string) $document['number'] );
 			$about = $words( 'mail-release/line', $words( 'mail-release/kind-'. $document['category'] ), $name );
-			$told = $release === true ? self::told( $appData, $document, $words ) : null;
+			$told = $release === true ? self::told( $appData, $document, $words, $locale ) : null;
 			$owner = Settings::ownerName( $appData );
-			$due = $release === true ? '' : Render::day( (string) ( $document['due_date'] ?? '' ) );
+			$due = $release === true ? '' : Render::day( (string) ( $document['due_date'] ?? '' ), $locale );
 			$greeting = $words( 'mail-release/greeting', (string) $account['name'] !== '' ? (string) $account['name'] : (string) $account['email'] );
 			$intro = $release === true ? $words( 'mail-release/intro' ) : self::remindIntro( $document, $due, $owner, $words );
 			$values = [
@@ -259,9 +265,11 @@ namespace Nino\Modules\CrmDocuments {
 		/**
 		 *	What the mail of a released document says in its own words, by the kind of the document: the subject (one line: a title is typed by the owner), the button and the sentence of the body
 		 *
+		 *	@param		string		$locale				The language the words are read in: the days are written in it
+		 *
 		 *	@return 	array											subject, button and detail, all plain text
 		 */
-		private static function told( array &$appData, array $document, \Closure $words ): array {
+		private static function told( array &$appData, array $document, \Closure $words, string $locale ): array {
 
 			$category = (string) $document['category'];
 			$kind = $words( 'mail-release/kind-'. $category );
@@ -270,7 +278,7 @@ namespace Nino\Modules\CrmDocuments {
 			$id = in_array( $category, Documents::PLAIN, true ) === true ? ( $title !== '' ? $title : $number ) : ( $number !== '' ? $number : $title );
 			$head = $id === '' ? $kind : $words( 'mail-release/subject-head', $kind, $id );
 			$gross = is_int( $document['gross'] ?? null ) === true && in_array( $category, [ 'offer', 'invoice' ], true ) === true ? Money::format( $document['gross'], Settings::get( $appData, 'currency' ) ) : '';
-			$day = Render::day( (string) ( $category === 'offer' ? ( $document['valid_until'] ?? '' ) : ( $document['due_date'] ?? '' ) ) );
+			$day = Render::day( (string) ( $category === 'offer' ? ( $document['valid_until'] ?? '' ) : ( $document['due_date'] ?? '' ) ), $locale );
 			$facts = [];
 
 			if( $category === 'offer' ) {
@@ -437,7 +445,9 @@ namespace Nino\Modules\CrmDocuments {
 					$mails[] = self::made( 'the order of '. $name, static function() use ( &$appData, $document, $record, $owner, $escape, $name, $who, $purposes, $link ): array {
 
 						$language = (string) ( $record['member_id'] ?? '' ) === '' ? '' : \Nino\Modules\Members::mailLocale( $appData, (string) $record['member_id'] );
-						$before = Mail::speak( $appData, $language !== '' ? $language : \Nino\Locales::getNativeLocale( $appData ) );
+						$wanted = $language !== '' ? $language : \Nino\Locales::getNativeLocale( $appData );
+						$before = Mail::speak( $appData, $wanted );
+						$spoken = Mail::speak( $appData, $wanted );
 
 						try {
 							$words = static function( string $key, string ...$params ) use ( &$appData ): string { return Mail::text( $appData, self::WORDS. 'mail-order/'. $key, ...$params ); };
@@ -452,7 +462,7 @@ namespace Nino\Modules\CrmDocuments {
 							$values = [
 								'[[heading]]'        => $words( 'confirm-title' ),
 								'[[greeting]]'       => $words( 'greeting', $who ),
-								'[[intro]]'          => $words( 'confirm-intro', $owned, Render::day( substr( (string) $record['at'], 0, 10 ) ) ),
+								'[[intro]]'          => $words( 'confirm-intro', $owned, Render::day( substr( (string) $record['at'], 0, 10 ), $spoken ) ),
 								'[[offer]]'          => $words( 'confirm-offer', $name ),
 								'[[link]]'           => $link,
 								'[[cta]]'            => $words( $project === '' ? 'confirm-button-documents' : 'confirm-button-project' ),

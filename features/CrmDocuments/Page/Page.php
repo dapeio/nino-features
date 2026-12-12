@@ -323,7 +323,7 @@ namespace Nino\Modules\CrmDocuments {
 
 			$state = self::stateOf( $document );
 			$id = (string) $document['id'];
-			$locale = $english === true ? 'en_US' : 'de_DE';
+			$locale = \Nino\Locales::getCurrentLocale( $appData );
 			$number = View::esc( $document['number'] !== '' ? $document['number'] : $document['title'] );
 			$links = View::draw( $appData, 'document-download', [ '[[href]]' => View::esc( Host::href( $appData, Download::PDF. $id. '?download=1' ) ), '[[number]]' => $number ], [], self::DIRECTORY );
 
@@ -433,7 +433,7 @@ namespace Nino\Modules\CrmDocuments {
 			$sums .= self::sum( $appData, 'gross', View::text( $appData, Notify::WORDS. 'portal-offer/gross' ), Money::format( $totals['gross'], $currency, $english ) );
 			$note = (string) $full['vat_mode'] === 'small_business' ? View::draw( $appData, 'offer-note', [ '[[text]]' => View::text( $appData, Notify::WORDS. 'portal-offer/small-business' ) ], [], self::DIRECTORY ) : ( (bool) $full['reverse_charge'] === true ? View::draw( $appData, 'offer-note', [ '[[text]]' => View::text( $appData, Notify::WORDS. 'portal-offer/reverse' ) ], [], self::DIRECTORY ) : '' );
 			$until = (string) ( $full['valid_until'] ?? '' );
-			$valid = $until === '' ? View::draw( $appData, 'offer-valid-none', [], [], self::DIRECTORY ) : View::draw( $appData, 'offer-valid', [ '[[iso]]' => View::esc( $until ), '[[date]]' => View::esc( Render::day( $until, $english === true ? 'en_US' : 'de_DE' ) ) ], [], self::DIRECTORY );
+			$valid = $until === '' ? View::draw( $appData, 'offer-valid-none', [], [], self::DIRECTORY ) : View::draw( $appData, 'offer-valid', [ '[[iso]]' => View::esc( $until ), '[[date]]' => View::esc( Render::day( $until, \Nino\Locales::getCurrentLocale( $appData ) ) ) ], [], self::DIRECTORY );
 
 			return View::draw( $appData, 'offer', [ '[[id]]' => View::esc( (string) $document['id'] ), '[[state]]' => View::esc( (string) $document['state'] ), '[[lines]]' => $lines, '[[sums]]' => $sums, '[[note]]' => $note, '[[validnote]]' => $document['state'] === 'accepted' || $document['state'] === 'declined' ? '' : $valid, '[[order]]' => self::order( $appData, $client, $full, $records ) ], [], self::DIRECTORY );
 		}
@@ -497,7 +497,7 @@ namespace Nino\Modules\CrmDocuments {
 			return View::draw( $appData, $template, [
 				'[[id]]'   => View::esc( (string) $record['thing_id'] ),
 				'[[iso]]'  => View::esc( $day ),
-				'[[date]]' => View::esc( Render::day( $day, Render::english( \Nino\Locales::getCurrentLocale( $appData ) ) === true ? 'en_US' : 'de_DE' ) ),
+				'[[date]]' => View::esc( Render::day( $day, \Nino\Locales::getCurrentLocale( $appData ) ) ),
 				'[[name]]' => View::esc( $name ),
 			], [], self::DIRECTORY );
 		}
@@ -571,7 +571,7 @@ namespace Nino\Modules\CrmDocuments {
 			if( isset( $records[Orders::PAYMENT] ) === true ) {
 
 				$day = substr( (string) $records[Orders::PAYMENT]['at'], 0, 10 );
-				$notice = View::draw( $appData, 'pay-noticed', [ '[[id]]' => View::esc( (string) $document['id'] ), '[[sentence]]' => View::text( $appData, Notify::WORDS. 'portal-pay/noticed', [ '{date}' => Render::day( $day, $english === true ? 'en_US' : 'de_DE' ) ] ) ], [], self::DIRECTORY );
+				$notice = View::draw( $appData, 'pay-noticed', [ '[[id]]' => View::esc( (string) $document['id'] ), '[[sentence]]' => View::text( $appData, Notify::WORDS. 'portal-pay/noticed', [ '{date}' => Render::day( $day, \Nino\Locales::getCurrentLocale( $appData ) ) ] ) ], [], self::DIRECTORY );
 			}
 			elseif( Orders::payable( $document ) === true )
 				$notice = View::draw( $appData, 'pay-notice', [ '[[action]]' => View::esc( Host::href( $appData, Post::PAYMENT ) ), '[[id]]' => View::esc( (string) $document['id'] ) ], [], self::DIRECTORY );
