@@ -1,0 +1,2 @@
+/*	Form, wide: the button takes the width of the form	*/
+.form--look-wide .form-submit { justify-self: stretch; }

@@ -1,0 +1,17 @@
+{
+	"contract": "forms@^2.0",
+	"looks": {
+		"form": {
+			"wide": {
+				"label": {
+					"de_DE": "Breiter Knopf",
+					"en_US": "Wide button"
+				},
+				"directions": [
+					"poster",
+					"modern"
+				]
+			}
+		}
+	}
+}

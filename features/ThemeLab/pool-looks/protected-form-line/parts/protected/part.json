@@ -1,0 +1,20 @@
+{
+	"contract": "protected@^2.0",
+	"looks": {
+		"protected-form": {
+			"line": {
+				"label": {
+					"de_DE": "Linie",
+					"en_US": "Rule"
+				},
+				"directions": [
+					"clear",
+					"fine"
+				],
+				"tokens": {
+					"protected-form.radius": "0"
+				}
+			}
+		}
+	}
+}

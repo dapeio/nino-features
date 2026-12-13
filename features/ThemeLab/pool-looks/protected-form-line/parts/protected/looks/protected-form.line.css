@@ -1,0 +1,4 @@
+/*	Password form, line: a field is a rule under the words, no fill and no corner; a field in use thickens the rule and holds the ring off it	*/
+.protected-form--look-line .protected-form-input { padding-inline: 0; border-width: 0 0 var(--page-line); background: transparent; min-height: calc( var(--page-space-1) * 11 ); }
+.protected-form--look-line .protected-form-input:focus-visible { border-bottom-width: calc( var(--page-line) * 2 ); outline-offset: var(--page-space-1); }
+.protected-form--look-line .protected-form-button { min-height: calc( var(--page-space-1) * 11 ); }

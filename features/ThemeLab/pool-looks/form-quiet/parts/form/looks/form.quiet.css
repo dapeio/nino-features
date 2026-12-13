@@ -1,0 +1,2 @@
+/*	Form, quiet: the names of the fields are small, in the quiet ink and of the weight of the text, so that the field speaks and not its name	*/
+.form--look-quiet .form-label { font-size: var(--page-text-1); font-weight: var(--page-weight-text); color: var(--brand-ink-quiet); }

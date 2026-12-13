@@ -1,0 +1,5 @@
+/*	Form, columns: from a wide page two fields stand side by side; a field with several lines, the note, the button and the message take both columns. The :has() is the only way to tell such a field, since it has no class of its own	*/
+@media ( min-width: 768px ) {
+	.form--look-columns { grid-template-columns: repeat( 2, minmax( 0, 1fr ) ); column-gap: var(--form-gap); }
+	.form--look-columns .form-field:has( .form-textarea ), .form--look-columns .form-group, .form--look-columns .form-note, .form--look-columns .form-submit, .form--look-columns .form-message { grid-column: 1 / -1; }
+}

@@ -1,0 +1,17 @@
+{
+	"contract": "forms@^2.0",
+	"looks": {
+		"form": {
+			"columns": {
+				"label": {
+					"de_DE": "Zweispaltig",
+					"en_US": "Two columns"
+				},
+				"directions": [
+					"classic",
+					"modern"
+				]
+			}
+		}
+	}
+}

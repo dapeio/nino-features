@@ -1,0 +1,17 @@
+{
+	"contract": "forms@^2.0",
+	"looks": {
+		"form": {
+			"card": {
+				"label": {
+					"de_DE": "Kasten",
+					"en_US": "Box"
+				},
+				"directions": [
+					"classic",
+					"modern"
+				]
+			}
+		}
+	}
+}

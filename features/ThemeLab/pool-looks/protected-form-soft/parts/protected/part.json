@@ -1,0 +1,17 @@
+{
+	"contract": "protected@^2.0",
+	"looks": {
+		"protected-form": {
+			"soft": {
+				"label": {
+					"de_DE": "Weich",
+					"en_US": "Soft"
+				},
+				"directions": [
+					"soft",
+					"modern"
+				]
+			}
+		}
+	}
+}

@@ -1,0 +1,20 @@
+{
+	"contract": "forms@^2.0",
+	"looks": {
+		"form": {
+			"offset": {
+				"label": {
+					"de_DE": "Versetzter Schatten",
+					"en_US": "Offset shadow"
+				},
+				"directions": [
+					"sharp",
+					"playful"
+				],
+				"tokens": {
+					"form.radius": "0"
+				}
+			}
+		}
+	}
+}

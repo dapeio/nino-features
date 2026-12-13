@@ -1,0 +1,3 @@
+/*	Form, pill: the fields, the button and the message are as round as the token allows, with more room at the sides of a field; a field of several lines and the message are rounded by three times the radius of the page, since a full round would make a stadium of them	*/
+.form--look-pill .form-control { padding-inline: calc( var(--page-space-3) * 1.25 ); }
+.form--look-pill .form-textarea, .form--look-pill .form-message { border-radius: calc( var(--page-radius) * 3 ); }

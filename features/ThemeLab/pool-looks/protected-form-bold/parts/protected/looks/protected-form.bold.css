@@ -1,0 +1,6 @@
+/*	Password form, bold: the fields in a frame of twice the line in the ink of the ground, the labels in small capitals and the button in the ink with the ground as its writing; a field in use takes the frame in the accent. The square corners are the value of a token, in the part.json of the look	*/
+.protected-form--look-bold .protected-form-label { font-size: var(--page-text-1); text-transform: uppercase; letter-spacing: calc( var(--page-text-2) * .08 ); }
+.protected-form--look-bold .protected-form-input { border: calc( var(--page-line) * 2 ) solid var(--brand-ink); min-height: calc( var(--page-space-1) * 11 ); }
+.protected-form--look-bold .protected-form-input:focus-visible { border-color: var(--brand-accent); }
+.protected-form--look-bold .protected-form-button { border-color: var(--brand-ink); background: var(--brand-ink); color: var(--brand-ground); text-transform: uppercase; letter-spacing: calc( var(--page-text-2) * .08 ); min-height: calc( var(--page-space-1) * 11 ); }
+.protected-form--look-bold .protected-form-button:hover { background: var(--brand-ink); color: var(--brand-ground); }
