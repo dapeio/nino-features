@@ -1,0 +1,7 @@
+/*	Pager, joined: the links touch as one bar, each on a faint tint of the ink, with a single line between two of them (the next link steps back by a line) and the radius only at the two outer ends; the hovered and the focused link rise above their neighbours so the whole ring and frame show	*/
+.posts-pager--look-joined .posts-pager-link { position: relative; border-radius: 0; background: color-mix( in srgb, var(--brand-ink) 8%, var(--brand-ground) ); }
+.posts-pager--look-joined .posts-pager-item--current .posts-pager-link { background: var(--brand-accent); }
+.posts-pager--look-joined .posts-pager-item + .posts-pager-item .posts-pager-link { margin-inline-start: calc( var(--page-line) * -1 ); }
+.posts-pager--look-joined .posts-pager-item:first-child .posts-pager-link { border-start-start-radius: var(--posts-pager-radius); border-end-start-radius: var(--posts-pager-radius); }
+.posts-pager--look-joined .posts-pager-item:last-child .posts-pager-link { border-start-end-radius: var(--posts-pager-radius); border-end-end-radius: var(--posts-pager-radius); }
+.posts-pager--look-joined .posts-pager-link:hover, .posts-pager--look-joined .posts-pager-link:focus-visible { z-index: 1; }

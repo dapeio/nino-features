@@ -1,0 +1,18 @@
+{
+	"contract": "posts@^2.0",
+	"looks": {
+		"posts-pager": {
+			"plain": {
+				"label": {
+					"de_DE": "Nur Zahlen",
+					"en_US": "Numbers only"
+				},
+				"directions": [
+					"clear",
+					"editorial",
+					"fine"
+				]
+			}
+		}
+	}
+}

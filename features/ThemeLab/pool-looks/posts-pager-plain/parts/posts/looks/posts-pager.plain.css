@@ -1,0 +1,5 @@
+/*	Pager, numbers only: the frame of every link is clear and the current page carries a straight line of the accent below it, twice as thick as a line, with the page number in the ink and no filled box; the radius is cut so the line does not bend, and the pointer draws its own line because the transparent frame hides the one of the standard part	*/
+.posts-pager--look-plain .posts-pager-link { border-color: transparent; border-radius: 0; }
+.posts-pager--look-plain .posts-pager-item--current .posts-pager-link { border-bottom-color: var(--brand-accent); border-bottom-width: calc( var(--page-line) * 2 ); background: transparent; color: var(--brand-ink); }
+.posts-pager--look-plain .posts-pager-link:hover { border-bottom-color: var(--brand-ink-quiet); }
+.posts-pager--look-plain .posts-pager-item--current .posts-pager-link:hover { border-bottom-color: var(--brand-accent); }

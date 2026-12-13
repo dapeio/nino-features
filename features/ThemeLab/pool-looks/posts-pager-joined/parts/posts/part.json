@@ -1,0 +1,20 @@
+{
+	"contract": "posts@^2.0",
+	"looks": {
+		"posts-pager": {
+			"joined": {
+				"label": {
+					"de_DE": "Verbunden",
+					"en_US": "Joined"
+				},
+				"directions": [
+					"technical",
+					"classic"
+				],
+				"tokens": {
+					"posts-pager.gap": "0"
+				}
+			}
+		}
+	}
+}
