@@ -1463,6 +1463,7 @@
 		const spots = points();
 
 		// The call of the head or of the foot that the page has lost: a row says so where it stood, for the one who designs, with the button that puts it back
+		// The action keeps the icon `plus`: its word, "insert", adds the call to the page, and the tree draws an action only as an icon, with no button with a word
 		const lost = missingFrames().map( function( which ) {
 			return { id : '@missing-'+ which, label : word( 'frame/missing-'+ which ), detail : '', icon : which === 'footer' ? 'panel-bottom' : 'panel-top', locked : false, actions : [ { key : 'restore-'+ which, icon : ACTION_ICONS.insert, name : word( 'frame/restore-'+ which ) } ] };
 		} );
@@ -3300,7 +3301,7 @@
 					return;
 
 				const number = list.filter( function( one ) { return one.dataset.action === 'row' } ).length + 1;
-				const button = tool( 'rows-2', wide === true ? String( number ) : '', word( 'label/edit-row', String( number ) ), '' );
+				const button = tool( 'pencil', wide === true ? String( number ) : '', word( 'label/edit-row', String( number ) ), '' );
 				const show = function( on ) {
 
 					const entry = on === true ? aims().find( function( candidate ) { return candidate.path === path } ) : undefined;
@@ -10120,7 +10121,8 @@
 				return;
 			}
 
-			const rename = Nino.adminUi.iconButton( 'pencil', word( 'ident/change-of', id ), function() { edit( id ) }, { small : true } );
+			// Renaming has no icon of its own (docs/admin-ui.md, standard actions): a small button with the word, named for the section by its aria-label
+			const rename = Nino.adminUi.button( Nino.adminUi.text('/_admin/common/label/rename'), function() { edit( id ) }, { small : true, name : word( 'ident/change-of', id ) } );
 
 			rename.dataset.key = 'root:id-rename';
 			cell.appendChild( rename );

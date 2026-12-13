@@ -622,7 +622,10 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 			const section = open( x, 'root' );
 			const sectionHeads = names( section.dialog );
 			const texts = findAll( section.dialog, function( el ) { return el.tagName === 'CODE' && String( el.className ).indexOf('builder-id-text') !== -1 } );
-			const rename = findAll( section.dialog, function( el ) { return el.dataset !== undefined && el.dataset.key === 'root:id-rename' } ).length;
+			const renames = findAll( section.dialog, function( el ) { return el.dataset !== undefined && el.dataset.key === 'root:id-rename' } );
+			const rename = renames.length;
+			const worded = rename === 1 && renames[0].tagName === 'BUTTON' && textOf( renames[0] ) === workbench['/_admin/common/label/rename'] && renames[0].getAttribute('aria-label') === W( 'ident/change-of', 'team' )
+				&& renames[0].title === W( 'ident/change-of', 'team' ) && findAll( renames[0], function( el ) { return el.tagName === 'svg' || el.tagName === 'SVG' } ).length === 0;
 			const inputs = findAll( section.dialog, function( el ) { return el.tagName === 'INPUT' && el.dataset.key !== undefined && /:id$/.test( el.dataset.key ) } ).length;
 
 			section.close();
@@ -633,7 +636,7 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 			poor.close();
 
 			return belowHeads.indexOf( W('box/advanced') ) === -1 && belowText.indexOf( W('field/read-id') ) === -1 && belowId === 0 && columnHeads.indexOf( W('box/advanced') ) === -1
-				&& sectionHeads.length === 0 && texts.length === 1 && textOf( texts[0] ) === 'team' && rename === 1 && inputs === 0 && none === true;
+				&& sectionHeads.length === 0 && texts.length === 1 && textOf( texts[0] ) === 'team' && rename === 1 && worded === true && inputs === 0 && none === true;
 		} )() );
 
 	check( 'E. a value that is changed in the lightbox is in the draft at once and is one step of the undo, the lightbox has nothing to apply - Close is its only button - and the undo takes the changes back one by one', ( function() {
