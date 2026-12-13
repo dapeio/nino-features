@@ -1,0 +1,12 @@
+/*	Footer bar: the logo on the left and the menu on the right in one row from 768 px, the legal line under them, one below the other under 768 px	*/
+.footer-wrap--look-bar .footer-wrap-inner { align-items: center; row-gap: var(--page-space-2); }
+.footer-wrap--look-bar .footer-nav ul { gap: var(--page-space-1) var(--page-space-4); }
+.footer-wrap--look-bar .footer-legal { margin-top: var(--page-space-2); font-size: .8rem; }
+.footer-wrap--look-bar a:is( :hover, :focus-visible ) { text-decoration: underline; text-underline-offset: .25em; }
+@media (min-width: 768px) {
+	.footer-wrap--look-bar .footer-wrap-inner { flex-wrap: nowrap; justify-content: space-between; }
+	.footer-wrap--look-bar .footer-col { flex: 0 1 auto; }
+	.footer-wrap--look-bar .footer-col:first-child { flex-shrink: 0; }
+	.footer-wrap--look-bar .footer-col + .footer-col { align-items: flex-end; }
+	.footer-wrap--look-bar .footer-nav ul { justify-content: flex-end; }
+}

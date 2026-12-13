@@ -1,0 +1,8 @@
+/*	Classic frames - centred stack: one column down the middle - the logo, the menu, the copyright, the legal pages and the languages - the same on every width of the screen	*/
+.footer-wrap--look-centred .footer-wrap-inner { justify-content: center; }
+.footer-wrap--look-centred .footer-col { align-items: center; gap: var(--page-space-3); text-align: center; }
+.footer-wrap--look-centred .footer-nav ul { justify-content: center; gap: var(--page-space-1) var(--page-space-4); }
+.footer-wrap--look-centred .footer-legal { flex-direction: column; justify-content: center; gap: var(--page-space-2); margin-top: var(--page-space-3); padding-top: 0; border-top: 0; text-align: center; }
+.footer-wrap--look-centred .footer-legal-copyright { margin-inline-end: 0; }
+.footer-wrap--look-centred .footer-legal ul { justify-content: center; }
+.footer-wrap--look-centred a:is( :hover, :focus-visible ) { text-decoration: underline; text-underline-offset: .25em; }

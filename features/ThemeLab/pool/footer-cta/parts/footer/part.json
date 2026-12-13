@@ -1,0 +1,13 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"footer-wrap": {
+			"centred": {
+				"label": {
+					"de_DE": "Mittig gestapelt",
+					"en_US": "Centred stack"
+				}
+			}
+		}
+	}
+}

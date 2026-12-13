@@ -244,6 +244,7 @@ $expect = [
 	'footer-brand' => [ 'footer', 'footer-wrap', 'brand-contact', true ], 'footer-description' => [ 'footer', 'footer-wrap', 'description', true ], 'footer-centred' => [ 'footer', 'footer-wrap', 'centred', true ],
 	'footer-sitemap' => [ 'footer', 'footer-wrap', 'sitemap', true ], 'footer-statement' => [ 'footer', 'footer-wrap', 'statement', true ], 'footer-panels' => [ 'footer', 'footer-wrap', 'two-panels', true ],
 	'footer-row' => [ 'footer', 'footer-wrap', 'legal-row', false ], 'footer-bar' => [ 'footer', 'footer-wrap', 'bar', false ],
+	'footer-cta' => [ 'footer', 'footer-wrap', 'centred', true ], 'footer-newsletter' => [ 'footer', 'footer-wrap', 'bar', true ],
 ];
 // The blocks of pages: key => [ category, the names of its variants in the order of block.json ]; the root of every form is a section wrap whose id is the key
 $pages = [
@@ -302,9 +303,9 @@ foreach( $expect as $name => [ $category, $root, $look, $lite ] ) {
 }
 
 $listed = array_merge( array_keys( $expect ), array_keys( $pages ) );
-check( 'the pool holds the fourteen blocks of heads and feet, the blocks of pages, and no other'. ( array_diff( $names, $listed ) !== [] ? ': '. json_encode( array_values( array_diff( $names, $listed ) ) ) : '' ), count( $names ) === 14 + count( $pages ) && array_diff( $names, $listed ) === [] && array_diff( $listed, $names ) === [] );
-check( 'each block has its category and its forms: the standard form, and Lite where it has contact details to leave out'. ( $told !== [] ? ': '. json_encode( $told ) : '' ), $told === [] && count( $expect ) === 14 );
-check( 'the root of each form of each block is the header or footer wrap with the look of its block'. ( array_filter( $rootLooks ) !== $rootLooks ? ': '. json_encode( array_keys( array_filter( $rootLooks, static fn( bool $ok ): bool => $ok === false ) ) ) : '' ), count( $rootLooks ) === 26 && array_filter( $rootLooks ) === $rootLooks );
+check( 'the pool holds the sixteen blocks of heads and feet, the blocks of pages, and no other'. ( array_diff( $names, $listed ) !== [] ? ': '. json_encode( array_values( array_diff( $names, $listed ) ) ) : '' ), count( $names ) === 16 + count( $pages ) && array_diff( $names, $listed ) === [] && array_diff( $listed, $names ) === [] );
+check( 'each block has its category and its forms: the standard form, and Lite where it has contact details to leave out'. ( $told !== [] ? ': '. json_encode( $told ) : '' ), $told === [] && count( $expect ) === 16 );
+check( 'the root of each form of each block is the header or footer wrap with the look of its block'. ( array_filter( $rootLooks ) !== $rootLooks ? ': '. json_encode( array_keys( array_filter( $rootLooks, static fn( bool $ok ): bool => $ok === false ) ) ) : '' ), count( $rootLooks ) === 30 && array_filter( $rootLooks ) === $rootLooks );
 $pageTold = [];
 
 foreach( $pages as $name => [ $category, $variants ] ) {

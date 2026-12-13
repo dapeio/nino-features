@@ -1,0 +1,25 @@
+{
+	"name": {
+		"de_DE": "Newsletter-Anmeldung",
+		"en_US": "Newsletter sign-up"
+	},
+	"description": {
+		"de_DE": "Fußbereich mit einer Anmeldung zum Newsletter: Überschrift und Feld mit Button links, Logo, Menü und bei „Mit Kontakt“ die E-Mail rechts, darunter die Rechtstexte. „Lite“ zeigt keine Kontaktdaten.",
+		"en_US": "Footer with a newsletter sign-up: a headline and a field with a button on the left, the logo, the menu and, with contact, the mail on the right, the legal links below. Lite shows no contact details."
+	},
+	"category": "footer",
+	"rank": 49,
+	"images": {},
+	"label": {
+		"de_DE": "Mit Kontakt",
+		"en_US": "With contact"
+	},
+	"variants": {
+		"lite": {
+			"label": {
+				"de_DE": "Lite",
+				"en_US": "Lite"
+			}
+		}
+	}
+}

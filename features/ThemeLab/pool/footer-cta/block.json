@@ -1,0 +1,25 @@
+{
+	"name": {
+		"de_DE": "Kontakt-Aufruf",
+		"en_US": "Call to contact"
+	},
+	"description": {
+		"de_DE": "Fußbereich mit Aufruf zum Kontakt: Überschrift, Text und Button, darunter Logo, Menü und Telefon und E-Mail, dann die Rechtstexte. Alles steht mittig. „Lite“ zeigt keine Kontaktdaten.",
+		"en_US": "Footer with a call to get in touch: a headline, a text and a button, below them the logo, the menu, the phone and the mail, then the legal links. All in the middle. Lite shows no contact details."
+	},
+	"category": "footer",
+	"rank": 48,
+	"images": {},
+	"label": {
+		"de_DE": "Mit Aufruf und Kontakt",
+		"en_US": "With call and contact"
+	},
+	"variants": {
+		"lite": {
+			"label": {
+				"de_DE": "Lite",
+				"en_US": "Lite"
+			}
+		}
+	}
+}
