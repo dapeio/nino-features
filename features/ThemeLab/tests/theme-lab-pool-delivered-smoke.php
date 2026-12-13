@@ -408,7 +408,7 @@ check( 'the blocks of the pool together bring at most '. \Nino\Modules\ThemeLab\
 
 // The blocks of pages share a short list of looks; one more look needs the word of the owner of the pool. Heads and feet are not held to it
 $budget = [
-	'section-col' => [ 'outline', 'shadow', 'feature', 'quote', 'stat' ], 'section-title' => [ 'eyebrow' ], 'image' => [ 'round' ], 'section-wrap' => [ 'slim' ],
+	'section-col' => [ 'outline', 'shadow', 'feature', 'quote', 'stat' ], 'section-row' => [ 'ruled' ], 'section-title' => [ 'eyebrow' ], 'image' => [ 'round' ], 'section-wrap' => [ 'slim' ],
 	'accordion' => [ 'boxed' ], 'icon' => [ 'circle' ], 'tabs' => [ 'pills' ], 'slider' => [ 'cards' ], 'counter' => [ 'tile' ],
 ];
 $beyond = [];

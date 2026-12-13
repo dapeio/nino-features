@@ -1,19 +1,17 @@
 {
 	"contract": "basis@^1.0",
 	"looks": {
-		"section-col": {
-			"outline": {
+		"section-row": {
+			"ruled": {
 				"label": {
-					"de_DE": "Rahmenlinie",
-					"en_US": "Outline"
+					"de_DE": "Haarlinien-Raster",
+					"en_US": "Hairline grid"
 				},
 				"directions": [
 					"clear",
+					"editorial",
 					"technical"
-				],
-				"tokens": {
-					"section-col.line": "200%"
-				}
+				]
 			}
 		},
 		"section-wrap": {

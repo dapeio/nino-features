@@ -27,6 +27,19 @@
 				]
 			}
 		},
+		"section-row": {
+			"ruled": {
+				"label": {
+					"de_DE": "Haarlinien-Raster",
+					"en_US": "Hairline grid"
+				},
+				"directions": [
+					"clear",
+					"editorial",
+					"technical"
+				]
+			}
+		},
 		"section-title": {
 			"eyebrow": {
 				"label": {
