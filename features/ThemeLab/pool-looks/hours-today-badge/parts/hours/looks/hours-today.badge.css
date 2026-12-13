@@ -1,0 +1,2 @@
+/*	Hours today, badge: the line of today as a pill on a tint of the accent, as wide as its words; the ink stays the ink of the page, so the words keep their contrast on every ground	*/
+.hours-today--look-badge { width: fit-content; max-width: 100%; padding: var(--page-space-1) var(--page-space-3); border-radius: var(--page-width); background: color-mix( in srgb, var(--brand-accent) 12%, var(--brand-ground) ); }

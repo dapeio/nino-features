@@ -1,0 +1,17 @@
+{
+	"contract": "gallery@^2.0",
+	"looks": {
+		"gallery": {
+			"strip": {
+				"label": {
+					"de_DE": "Filmstreifen",
+					"en_US": "Film strip"
+				},
+				"directions": [
+					"editorial",
+					"modern"
+				]
+			}
+		}
+	}
+}

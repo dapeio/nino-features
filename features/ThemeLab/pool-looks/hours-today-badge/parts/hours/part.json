@@ -1,0 +1,17 @@
+{
+	"contract": "hours@^2.0",
+	"looks": {
+		"hours-today": {
+			"badge": {
+				"label": {
+					"de_DE": "Marke",
+					"en_US": "Badge"
+				},
+				"directions": [
+					"soft",
+					"modern"
+				]
+			}
+		}
+	}
+}

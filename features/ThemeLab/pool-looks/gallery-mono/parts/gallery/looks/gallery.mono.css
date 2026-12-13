@@ -1,0 +1,6 @@
+/*	Gallery, black and white: the thumbnails are drained of colour and the pointer or the keyboard focus brings the colour of that one picture back, so the resting state is the look. The fade runs only where the reader has not asked for less motion	*/
+.gallery--look-mono .gallery-thumb { filter: grayscale( 1 ); }
+.gallery--look-mono .gallery-link:hover .gallery-thumb, .gallery--look-mono .gallery-link:focus-visible .gallery-thumb { filter: none; }
+@media (prefers-reduced-motion: no-preference) {
+	.gallery--look-mono .gallery-thumb { transition: transform var(--page-motion) ease, filter var(--page-motion) ease; }
+}

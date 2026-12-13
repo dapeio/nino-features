@@ -1,0 +1,17 @@
+{
+	"contract": "hours@^2.0",
+	"looks": {
+		"hours-today": {
+			"dot": {
+				"label": {
+					"de_DE": "Mit Punkt",
+					"en_US": "With dot"
+				},
+				"directions": [
+					"clear",
+					"modern"
+				]
+			}
+		}
+	}
+}

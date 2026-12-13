@@ -1,0 +1,2 @@
+/*	Hours today, with dot: a dot in the accent in front of the line, the same whether the place is open or closed	*/
+.hours-today--look-dot::before { content: ""; display: inline-block; width: var(--page-space-2); height: var(--page-space-2); margin-inline-end: var(--page-space-2); border-radius: 50%; background: var(--brand-accent); vertical-align: middle; }

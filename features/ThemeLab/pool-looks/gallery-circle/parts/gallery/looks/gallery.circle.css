@@ -1,0 +1,2 @@
+/*	Gallery, circles: every picture is cropped to a circle; the token rounds the link, the square ratio on the link keeps it a circle whatever size the album gives its thumbnails	*/
+.gallery--look-circle .gallery-link { aspect-ratio: 1; }

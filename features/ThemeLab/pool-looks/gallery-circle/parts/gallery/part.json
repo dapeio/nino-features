@@ -1,0 +1,20 @@
+{
+	"contract": "gallery@^2.0",
+	"looks": {
+		"gallery": {
+			"circle": {
+				"label": {
+					"de_DE": "Kreise",
+					"en_US": "Circles"
+				},
+				"directions": [
+					"soft",
+					"playful"
+				],
+				"tokens": {
+					"gallery.radius": "999px"
+				}
+			}
+		}
+	}
+}
