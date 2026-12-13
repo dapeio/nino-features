@@ -13,7 +13,7 @@ namespace Nino\Modules\Crm {
 	 *								A client that a package refuses to lose is not deleted (see Erasure); its number is not given again.
 	 *
 	 *								A write answers the client as list() has it, or a string: 'wiping' (add() only: a run of the test phase is not finished), 'empty' (neither company nor name), 'email:email', 'long:<field>' or 'format:<field>' (the field a value was refused for - a control
-	 *								character (the line break of the notes excepted), a text that is no UTF-8 and a country that is none of COUNTRIES are 'format:'; format:business for a flag that is none) or 'unknown'
+	 *								character (the line break of the notes excepted), a text that is no UTF-8 and a country that is none of COUNTRIES are 'format:'; format:business for a flag that is none, format:division for a division that is no key of Divisions::known() and not the one the client has) or 'unknown'
 	 *								(no such client). A database failure is a \PDOException the caller answers.
 	 *
 	 *	@package						Dape/Nino
@@ -459,14 +459,14 @@ namespace Nino\Modules\Crm {
 		 *	a client had is not given to another, even where the client with the highest id was deleted, so that what was written for it at the wrong moment is nobody's. The write lock is taken first, and the number, the id, the row and the line of the logbook are one step
 		 *
 		 *	@param		array 		&$appData
-		 *	@param		array 		$input				Any of FIELDS, and business (a boolean)
+		 *	@param		array 		$input				Any of FIELDS, business (a boolean) and division (a key of Divisions::known(), or '' for none; not a field of FIELDS)
 		 *	@param		array 		$posted				What the forms of the packages posted for the client, key of the package => values: the hook ADDED hands it on
 		 *
 		 *	@return 	array|string							The client with packages (what the listeners answered, key => values; none where none did); or why not, see the class
 		 */
 		public static function add( array &$appData, array $input, array $posted = [] ): array|string {
 
-			$values = self::clean( $input );
+			$values = self::clean( $appData, $input );
 
 			if( is_string( $values ) === true )
 				return $values;
@@ -496,8 +496,8 @@ namespace Nino\Modules\Crm {
 				// for it at the wrong moment stays nobody's
 				$id = (int) $pdo->query( 'SELECT MAX( COALESCE( ( SELECT next FROM sequences WHERE category = \''. self::CATEGORY. '\' AND year = '. self::ID_YEAR. ' ), 1 ), COALESCE( ( SELECT MAX( id ) FROM clients ), 0 ) + 1 )' )->fetchColumn();
 
-				$statement = $pdo->prepare( 'INSERT INTO clients ( id, number, company, name, street, zip, city, country, email, phone, vat_id, buyer_reference, business, notes, active, created, updated )
-					VALUES ( :id, :number, :company, :name, :street, :zip, :city, :country, :email, :phone, :vat_id, :buyer_reference, :business, :notes, 1, :now, :now )' );
+				$statement = $pdo->prepare( 'INSERT INTO clients ( id, number, company, name, street, zip, city, country, email, phone, vat_id, buyer_reference, business, notes, active, created, updated, division )
+					VALUES ( :id, :number, :company, :name, :street, :zip, :city, :country, :email, :phone, :vat_id, :buyer_reference, :business, :notes, 1, :now, :now, :division )' );
 				$statement->execute( [ 'id' => $id, 'number' => $number, 'now' => $now ] + $values );
 				$pdo->prepare( 'INSERT INTO sequences ( category, year, next ) VALUES ( :category, :year, :next ) ON CONFLICT( category, year ) DO UPDATE SET next = MAX( next, excluded.next )' )->execute( [ 'category' => self::CATEGORY, 'year' => self::ID_YEAR, 'next' => $id + 1 ] );
 
@@ -598,7 +598,7 @@ namespace Nino\Modules\Crm {
 		 *
 		 *	@param		array 		&$appData
 		 *	@param		int				$id
-		 *	@param		array 		$input				Any of FIELDS, and business (a boolean)
+		 *	@param		array 		$input				Any of FIELDS, business (a boolean) and division (a key of Divisions::known(), the key the client has, or '' for none)
 		 *	@param		array 		$posted				What the forms of the packages posted, see add()
 		 *
 		 *	@return 	array|string
@@ -622,14 +622,14 @@ namespace Nino\Modules\Crm {
 				}
 
 				$sent = array_map( 'strval', array_keys( $input ) );
-				$values = self::clean( $input + $current, (string) $current['country'], $sent );
+				$values = self::clean( $appData, $input + $current, (string) $current['country'], $sent, (string) $current['division'] );
 
 				if( is_string( $values ) === true ) {
 					$pdo->exec( 'ROLLBACK' );
 					return $values;
 				}
 
-				$columns = array_values( array_intersect( array_merge( array_keys( self::FIELDS ), [ 'business' ] ), $sent ) );
+				$columns = array_values( array_intersect( array_merge( array_keys( self::FIELDS ), [ 'business', 'division' ] ), $sent ) );
 				$params = [ 'id' => $id, 'now' => gmdate( self::TIME ) ];
 
 				foreach( $columns as $column )
@@ -698,13 +698,15 @@ namespace Nino\Modules\Crm {
 		/**
 		 *	Trim and check the fields of a client
 		 *
+		 *	@param		array 		&$appData
 		 *	@param		array 		$input
 		 *	@param		string		$country			The code the client has already, which stays valid besides the countries
 		 *	@param		array|null	$sent					The fields the caller sent; the others are what the client holds and are not looked at - null for all
+		 *	@param		string		$division			The key the client has already, which stays valid besides the keys of the divisions - also where its element is gone
 		 *
 		 *	@return 	array|string							name => value for every field; or why not
 		 */
-		private static function clean( array $input, string $country = '', ?array $sent = null ): array|string {
+		private static function clean( array &$appData, array $input, string $country = '', ?array $sent = null, string $division = '' ): array|string {
 
 			$values = [];
 
@@ -762,13 +764,28 @@ namespace Nino\Modules\Crm {
 
 			$values['business'] = $business === true || $business === 1 ? 1 : 0;
 
+			// The division sits beside FIELDS (a text of the master data the client's own portal form could post is no place for it): '', a key of a division, or - where the caller did not send it - the key the
+			// client has, whose element may be gone; one that is sent and is another key that no element has is refused
+			$key = $input['division'] ?? '';
+
+			if( is_string( $key ) === false )
+				return 'format:division';
+
+			if( $sent !== null && in_array( 'division', $sent, true ) === false )
+				$key = $division;
+
+			if( $key !== '' && $key !== $division && Divisions::known( $appData, $key ) === false )
+				return 'format:division';
+
+			$values['division'] = $key;
+
 			return $values;
 		}
 
 		/**
 		 *	@param		array 		$row
 		 *
-		 *	@return 	array											The row with id as a number, active and business as flags and title, how the client is called
+		 *	@return 	array											The row with id as a number, active and business as flags and title, how the client is called (division is the key as it is stored)
 		 */
 		private static function shape( array $row ): array {
 

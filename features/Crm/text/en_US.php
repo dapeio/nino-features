@@ -132,6 +132,7 @@ return [
 	'[[/_admin/error/crm_clients_email]]' => 'The email address is invalid.',
 	'[[/_admin/error/crm_clients_long]]' => 'The value can be at most %s characters long.',
 	'[[/_admin/error/crm_clients_format]]' => 'The value is invalid.',
+	'[[/_admin/error/crm_clients_division]]' => 'This division doesn\'t exist.',
 	'[[/_admin/error/crm_clients_write]]' => 'A package couldn\'t apply the change, so the client stays as it was.',
 	'[[/_admin/error/crm_clients_delete_confirm]]' => 'The number you typed doesn\'t match %s.',
 	'[[/_admin/error/crm_clients_delete_perm]]' => 'You can\'t delete this client because your account lacks a permission for %s.',

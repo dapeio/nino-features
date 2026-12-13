@@ -1047,6 +1047,18 @@ check( '...and a form that changes nothing mails nobody', ( function() use ( $da
 	$dataPost( $bobSes, [ 'street' => 'Side 2' ] + $bobData );
 	return count( $ownerMails() ) === $before;
 } )() );
+// The division of the client is the owner's: the form of the data is not a place for it, whatever the visitor posts
+ptAsk( $gate, static function( array &$a ) use ( $gb ): void {
+	\Nino\Elements::save( $a, 'crm-divisions', 'alpha', 'de_DE', [ 'title' => 'Alpha', 'order' => 10 ], [ 'new' => true ] );
+	\Nino\Elements::save( $a, 'crm-divisions', 'beta', 'de_DE', [ 'title' => 'Beta', 'order' => 20 ], [ 'new' => true ] );
+	\Nino\Modules\Crm\Clients::change( $a, (int) $gb['id'], [ 'division' => 'alpha' ] );
+} );
+$mailsBefore = count( $ownerMails() );
+$posts = [ $dataPost( $bobSes, [ 'street' => 'Side 2', 'division' => 'beta' ] + $bobData ), $dataPost( $bobSes, [ 'street' => 'Side 2', 'division' => '' ] + $bobData ), $dataPost( $bobSes, [ 'street' => 'Side 2', 'division' => 'no-such-division' ] + $bobData ) ];
+check( 'a member who posts a division with the form of the data does not change the division of its client - not to another key, not to none, and a key no division has does not make the form invalid - and nobody is mailed',
+	$clientNow( (int) $gb['id'] )['division'] === 'alpha' && array_map( static fn( array $post ): bool => str_contains( (string) ( $post[1]['Location'] ?? '' ), 'state=saved' ), $posts ) === [ true, true, true ] && count( $ownerMails() ) === $mailsBefore );
+$clientsDivision = ptAsk( $gate, static fn( array &$a ): array => \Nino\Modules\Crm\Db::rows( $a, 'SELECT id, division FROM clients ORDER BY id' ) );
+check( 'the division of the other clients is as it was: only the client of the account was written', array_column( $clientsDivision, 'division', 'id' ) === [ (int) $ga['id'] => '', (int) $gb['id'] => 'alpha' ] );
 ptAsk( $gate, static fn( array &$a ): mixed => \Nino\Modules\Members::change( $a, $bobAcc['id'], [ 'name' => '' ] ) );
 $dataPost( $bobSes, [ 'name' => 'Robert', 'street' => 'Side 2' ] + $bobData );
 check( 'the name of the client is the name of an account that has none: an account without a name is given the name the client wrote, and one that has a name keeps it',

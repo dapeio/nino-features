@@ -1614,7 +1614,7 @@ try {
 [ $project, $where, $a ] = domWorld( 'clients' );
 domSignIn( $a, 'crm@example.org' );
 
-check( 'no client yet: the list is empty and no deletion is waiting', domBody( $a, 'crm-clients/list' ) === [ 'clients' => [], 'erasing' => [], 'wiping' => false ] );
+check( 'no client yet: the list is empty and no deletion is waiting', domBody( $a, 'crm-clients/list' ) === [ 'clients' => [], 'divisions' => [], 'erasing' => [], 'wiping' => false ] );
 
 check( 'Db::begin() while another process holds the write lock for longer than the connection waits throws the lock of SQLite (code 5), opens no transaction and joins no savepoint it has no lock for, and Db::transaction() does not run its work; with the lock let go it begins, and where a transaction is open it joins it', ( static function() use ( &$a ): bool {
 

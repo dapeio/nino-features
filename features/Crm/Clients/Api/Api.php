@@ -5,6 +5,7 @@ namespace Nino\Modules\Crm\Clients {
 
 	use Nino\Modules\Crm\Api as Endpoint;
 	use Nino\Modules\Crm\Clients;
+	use Nino\Modules\Crm\Divisions;
 	use Nino\Modules\Crm\Erasure;
 	use Nino\Modules\Crm\Register;
 	use Nino\Modules\Crm\Wipe;
@@ -43,7 +44,7 @@ namespace Nino\Modules\Crm\Clients {
 				return;
 
 			Endpoint::run( $request, static function() use ( &$appData, &$request ): void {
-				\Nino\Http::ok( $request, [ 'clients' => array_map( [ self::class, 'shown' ], Clients::views( $appData, Clients::list( $appData ) ) ), 'erasing' => Erasure::pending( $appData ), 'wiping' => \Nino\Modules\Crm\Wipe::unfinished( $appData ) ] );
+				\Nino\Http::ok( $request, [ 'clients' => array_map( [ self::class, 'shown' ], Clients::views( $appData, Clients::list( $appData ) ) ), 'divisions' => Divisions::list( $appData ), 'erasing' => Erasure::pending( $appData ), 'wiping' => \Nino\Modules\Crm\Wipe::unfinished( $appData ) ] );
 			}, true );
 		}
 
@@ -60,7 +61,7 @@ namespace Nino\Modules\Crm\Clients {
 				$client = self::client( $appData, $request, \Nino\Modules\Crm\Values::posted() );
 
 				if( $client !== null )
-					\Nino\Http::ok( $request, [ 'client' => self::shown( Clients::view( $appData, $client ) ) ] );
+					\Nino\Http::ok( $request, [ 'client' => self::shown( Clients::view( $appData, $client ) ), 'divisions' => Divisions::list( $appData ) ] );
 			}, true );
 		}
 
@@ -97,6 +98,17 @@ namespace Nino\Modules\Crm\Clients {
 				}
 
 				$input['business'] = $data['business'];
+			}
+
+			// The division is a key, a text beside the fields of the master data; Clients checks that it is one of the divisions or the one the client has
+			if( array_key_exists( 'division', $data ) === true ) {
+
+				if( is_string( $data['division'] ) === false ) {
+					\Nino\Http::fail( $request, 400, 'the division is no text', 'crm_clients_division', [], 'division' );
+					return;
+				}
+
+				$input['division'] = $data['division'];
 			}
 
 			$posted = self::packages( $request, $data );
@@ -414,7 +426,7 @@ namespace Nino\Modules\Crm\Clients {
 				'empty'   => \Nino\Http::fail( $request, 400, 'a client needs a company or a name', 'crm_clients_empty', [], 'company' ),
 				'email'   => \Nino\Http::fail( $request, 400, 'the address is not valid', 'crm_clients_email', [], 'email' ),
 				'long'    => \Nino\Http::fail( $request, 400, 'the value is too long', 'crm_clients_long', [ Clients::FIELDS[$field] ?? 0 ], $field ),
-				'format'  => \Nino\Http::fail( $request, 400, 'the value has a wrong format', 'crm_clients_format', [], $field ),
+				'format'  => $field === 'division' ? \Nino\Http::fail( $request, 400, 'there is no such division', 'crm_clients_division', [], 'division' ) : \Nino\Http::fail( $request, 400, 'the value has a wrong format', 'crm_clients_format', [], $field ),
 				default   => \Nino\Http::fail( $request, 404, 'there is no such client', 'crm_clients_unknown', [], 'id' ),
 			};
 		}

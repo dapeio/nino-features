@@ -632,7 +632,11 @@ check( 'opening the link changes nothing', wsRows( $where, 'SELECT * FROM worksh
 check( 'a link of another event, one that is none and one nobody has are the page of the event with the sentence, 404 and no data', wsVisit( $where, 'GET', '/events/'. $other. '/r/'. $token, [], [ 'set' => $NOW ] )[0] === 404 && wsVisit( $where, 'GET', '/events/'. $uid. '/r/'. str_repeat( 'A', 43 ), [], [ 'set' => $NOW ] )[0] === 404 && str_contains( wsVisit( $where, 'GET', '/events/'. $other. '/r/'. $token, [], [ 'set' => $NOW ] )[1], 'anna' ) === false );
 
 // The escaping of what a person types: a bracket, a tag, a quote and a fill
-$typed = [ 'do' => 'complete', 'name' => 'A[b] <i>"x"</i> {{n}} [[/project/company/general/name]]', 'company' => 'F<b>', 'street' => 'Str 1', 'zip' => '12345', 'city' => 'Ort', 'country' => 'DE', 'terms' => '1', 'terms_shown' => hash( 'sha256', 'Bitte pünktlich' ) ];
+// A division of the CRM exists, and the form posts it: the person makes no choice of it
+$divisions = wsRequest( $where );
+\Nino\Elements::save( $divisions, 'crm-divisions', 'alpha', 'de_DE', [ 'title' => 'Alpha', 'order' => 10 ], [ 'new' => true ] );
+\Nino\Modules\Crm\Db::close( $divisions );
+$typed = [ 'do' => 'complete', 'name' => 'A[b] <i>"x"</i> {{n}} [[/project/company/general/name]]', 'company' => 'F<b>', 'street' => 'Str 1', 'zip' => '12345', 'city' => 'Ort', 'country' => 'DE', 'terms' => '1', 'division' => 'alpha', 'terms_shown' => hash( 'sha256', 'Bitte pünktlich' ) ];
 [ , , , , $session ] = wsVisit( $where, 'GET', '/events/'. $uid. '/r/'. $token, [], [ 'set' => $NOW ] );
 [ $status, $html ] = wsVisit( $where, 'POST', '/events/'. $uid. '/r/'. $token, $typed, [ 'set' => $NOW, 'session' => $session ] );
 check( 'a form without the box of the privacy policy is shown a second time with what was typed, escaped, and makes no sign-up', $status === 409 && str_contains( $html, 'aria-invalid' ) === true && str_contains( $html, '&lt;i&gt;' ) === true && str_contains( $html, '&#91;b]' ) === true && str_contains( $html, '<i>' ) === false && str_contains( $html, '[[/project' ) === false && wsRows( $where, "SELECT state FROM workshop_registrations WHERE email_key = 'anna@example.org'" )[0]['state'] === 'pending' );
@@ -651,6 +655,7 @@ $a = wsRequest( $where );
 $records = \Nino\Modules\Crm\Records::of( $a, (int) $row['client_id'], 'privacy' );
 check( 'the proof of the privacy policy is a record of the client: the text shown, the address, the origin of the package', count( $records ) === 1 && $records[0]['shown'] === 'Wir speichern Name und Adresse.' && $records[0]['origin'] === 'crm-workshops' && $records[0]['member_email'] === 'Anna@Example.org' );
 $client = \Nino\Modules\Crm\Clients::get( $a, (int) $row['client_id'] );
+check( 'the client a sign-up makes has no division, whatever the form posted: the division of a client is the owner\'s', is_array( $client ) === true && $client['division'] === '' && \Nino\Modules\Crm\Divisions::known( $a, 'alpha' ) === true );
 check( 'the client has the name as it was typed and the line of the logbook says signed-up', is_array( $client ) === true && $client['name'] === $typed['name'] && \Nino\Modules\Crm\Logbook::find( $a, 'crm-workshops', 'signed-up', [ 'ref' => (string) $row['uid'] ] ) !== [] );
 $sent = wsMailsSince( $where, $mails - 0 );
 $confirmed = array_values( array_filter( $sent, static fn( array $m ): bool => str_contains( (string) $m['subject'], 'dabei' ) === true ) );
@@ -1072,6 +1077,12 @@ $a = wsRequest( $where );
 $wordUid = wsMake( $where, [ 'title' => 'Wort <i>w</i> {deadline}', 'capacity' => 5 ] );
 [ , $wordMail ] = wsWay( $where, $wordUid, 'word@example.org', '10.12.9.3', 'de_DE', 'Name <b>y</b>' );
 check( 'a sentence the owner worded with the name and the title has what the visitor and the owner typed in them as typed and escaped, a place of the template among it left alone', str_contains( (string) $wordMail['body'], 'Name &lt;b&gt;y&lt;/b&gt;, sag bitte für Wort &lt;i&gt;w&lt;/i&gt; {deadline} bis '. $dayOf( wsOn( 13, '12:00' ), 'de_DE' ). ' ab.' ) === true && str_contains( (string) $wordMail['body'], '<b>y</b>' ) === false );
+
+// A person that is made a client has no division, whatever the values name: the division of a client is the owner's
+$a = wsRequest( $where );
+$person = \Nino\Modules\CrmWorkshops\Persons::make( $a, 'division-person@example.org', [ 'name' => 'Division Person', 'division' => 'alpha' ] );
+check( 'Persons::make() makes the client with the division none, also where the values it is handed name a division that exists', is_array( $person ) === true && \Nino\Modules\Crm\Clients::get( $a, (int) $person['id'] )['division'] === '' );
+\Nino\Modules\Crm\Db::close( $a );
 
 foreach( $GLOBALS['wsSandboxes'] as $dir )
 	wsRemove( $dir );

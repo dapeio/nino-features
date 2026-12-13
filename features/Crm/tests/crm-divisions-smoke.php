@@ -7,7 +7,8 @@ declare(strict_types=1);
  *														version 2 have the same columns in the same order), the class Divisions - list(), keys(), known(), title() with the form of a key that no element has, used() and the hook HOLDS - and the two doors of every
  *														rule over an element of the type: the endpoint of the CRM and \Nino\Elements::save() and remove() as the Elements panel of the workbench calls them. The key, the title and the order of a division, the name that
  *														does not change, and the deletion that is refused - with the numbers - while a client, a project, a phase or a package names the division, and refused for a listener that throws or answers in no form. The
- *														test phase leaves the divisions. The keys of the divisions in this test are invented: the core knows none. One pin for each behaviour, over the structure and never the words. It travels with the feature and runs
+ *														division of a client: written and read at the endpoint and by Clients::add() and change(), none and a key that no division has, a key whose element is gone (kept while the request does not send it, valid when it is sent
+ *														a second time, refused for another key). The test phase leaves the divisions. The keys of the divisions in this test are invented: the core knows none. One pin for each behaviour, over the structure and never the words. It travels with the feature and runs
  *														against the checkout three levels up, or the one NINO_ROOT names.
  *
  *	Usage: php features/Crm/tests/crm-divisions-smoke.php
@@ -656,6 +657,122 @@ try {
 }
 catch( \Throwable $e ) {
 	dvCrashed( 'a key that no element has', $e );
+}
+
+// The division of a client
+try {
+
+	echo "The division of a client\n";
+
+	[ $home, $a ] = dvWorld( 'divisions-client' );
+
+	// A project with no division: the answers carry the key as none and the list as empty, and the endpoint takes '' and refuses a key
+	$bare = dvBody( $a, 'crm-clients/save', [ 'name' => 'No Division' ] );
+	$bareId = (int) ( $bare['client']['id'] ?? 0 );
+	$list = dvBody( $a, 'crm-clients/list' );
+	$card = dvBody( $a, 'crm-clients/get', [ 'id' => (string) $bareId ] );
+
+	check( 'without an element of the type a client is made with the division none, and the card and the list answer the key as none and divisions as an empty list', ( $bare['client']['division'] ?? null ) === '' && ( $list['divisions'] ?? null ) === [] && ( $list['clients'][0]['division'] ?? null ) === '' && ( $card['divisions'] ?? null ) === [] && ( $card['client']['division'] ?? null ) === '' );
+	check( 'without an element of the type a key is refused as a field of the client at the endpoint, on a new client and on one that is made, and what is refused is not written', dvAnswer( $a, 'crm-clients/save', [ 'name' => 'Refused', 'division' => 'alpha' ] ) === '400 crm_clients_division' && dvCount( $a, 'clients' ) === 1
+		&& dvAnswer( $a, 'crm-clients/save', [ 'id' => (string) $bareId, 'division' => 'alpha' ] ) === '400 crm_clients_division' && dvCount( $a, 'clients', 'division = \'\'' ) === 1 );
+	check( 'the key none is a value the endpoint takes where there is no division', dvAnswer( $a, 'crm-clients/save', [ 'id' => (string) $bareId, 'division' => '' ] ) === '200 -' );
+
+	dvMake( $a, 'alpha', 'Alpha', 10 );
+	dvMake( $a, 'beta', 'Beta', 20 );
+
+	check( 'the division is no field of the master data: it is not in Clients::FIELDS', array_key_exists( 'division', \Nino\Modules\Crm\Clients::FIELDS ) === false );
+
+	// The endpoint, a new client
+	$made = dvBody( $a, 'crm-clients/save', [ 'name' => 'Ada Example', 'division' => 'alpha' ] );
+	$id = (int) ( $made['client']['id'] ?? 0 );
+
+	check( 'a client made at the endpoint with a division has it: the answer, the row and the card say it', ( $made['client']['division'] ?? null ) === 'alpha' && \Nino\Modules\Crm\Db::row( $a, 'SELECT division FROM clients WHERE id = :id', [ 'id' => $id ] )['division'] === 'alpha'
+		&& ( dvBody( $a, 'crm-clients/get', [ 'id' => (string) $id ] )['client']['division'] ?? null ) === 'alpha' );
+
+	$list = dvBody( $a, 'crm-clients/list' );
+	$byId = array_column( (array) ( $list['clients'] ?? [] ), 'division', 'id' );
+
+	check( 'the list carries the division of each client and the divisions in the order of their field order, next to the clients', ( $byId[$id] ?? null ) === 'alpha' && ( $byId[$bareId] ?? null ) === ''
+		&& ( $list['divisions'] ?? null ) === \Nino\Modules\Crm\Divisions::list( $a ) && array_column( (array) ( $list['divisions'] ?? [] ), 'key' ) === [ 'alpha', 'beta' ] && ( $card['divisions'] ?? null ) === [] );
+	check( 'the card carries the divisions too', array_column( (array) ( dvBody( $a, 'crm-clients/get', [ 'id' => (string) $id ] )['divisions'] ?? [] ), 'key' ) === [ 'alpha', 'beta' ] );
+
+	// The endpoint, a client that is there
+	check( 'a save that sends another division writes it', dvAnswer( $a, 'crm-clients/save', [ 'id' => (string) $id, 'division' => 'beta' ] ) === '200 -' && \Nino\Modules\Crm\Db::row( $a, 'SELECT division FROM clients WHERE id = :id', [ 'id' => $id ] )['division'] === 'beta' );
+	check( 'a save that sends no division leaves the one the client has, and the fields it sends are written', dvAnswer( $a, 'crm-clients/save', [ 'id' => (string) $id, 'city' => 'Ort' ] ) === '200 -'
+		&& \Nino\Modules\Crm\Db::row( $a, 'SELECT division, city FROM clients WHERE id = :id', [ 'id' => $id ] ) === [ 'division' => 'beta', 'city' => 'Ort' ] );
+	check( 'a save that sends a division and no field of the master data writes the division', dvAnswer( $a, 'crm-clients/save', [ 'id' => (string) $id, 'division' => 'alpha' ] ) === '200 -' && \Nino\Modules\Crm\Db::row( $a, 'SELECT division FROM clients WHERE id = :id', [ 'id' => $id ] )['division'] === 'alpha' );
+
+	$before = \Nino\Modules\Crm\Db::row( $a, 'SELECT * FROM clients WHERE id = :id', [ 'id' => $id ] );
+	$refused = [ dvAnswer( $a, 'crm-clients/save', [ 'id' => (string) $id, 'division' => 'gamma', 'city' => 'Anderswo' ] ), dvAnswer( $a, 'crm-clients/save', [ 'id' => (string) $id, 'division' => 7 ] ), dvAnswer( $a, 'crm-clients/save', [ 'id' => (string) $id, 'division' => [ 'alpha' ] ] ),
+		dvAnswer( $a, 'crm-clients/save', [ 'id' => (string) $id, 'division' => 'Alpha' ] ), dvAnswer( $a, 'crm-clients/save', [ 'id' => (string) $id, 'division' => ' alpha' ] ) ];
+
+	check( 'a key that no division has - another letter case and a blank around a key included - and a value that is no text are 400 crm_clients_division at the endpoint, and nothing of the request is written', $refused === array_fill( 0, 5, '400 crm_clients_division' ) && \Nino\Modules\Crm\Db::row( $a, 'SELECT * FROM clients WHERE id = :id', [ 'id' => $id ] ) === $before );
+	check( 'a new client with a key that no division has is refused and not made', dvAnswer( $a, 'crm-clients/save', [ 'name' => 'Nobody', 'division' => 'gamma' ] ) === '400 crm_clients_division' && dvCount( $a, 'clients' ) === 2 );
+	check( 'the key none sets a client back to none', dvAnswer( $a, 'crm-clients/save', [ 'id' => (string) $id, 'division' => '' ] ) === '200 -' && \Nino\Modules\Crm\Db::row( $a, 'SELECT division FROM clients WHERE id = :id', [ 'id' => $id ] )['division'] === '' );
+
+	// The calls a package makes
+	$added = \Nino\Modules\Crm\Clients::add( $a, [ 'name' => 'By Package', 'division' => 'beta' ] );
+	$pid = (int) ( $added['id'] ?? 0 );
+
+	check( 'Clients::add() takes a division: the client it answers and the row have it', is_array( $added ) === true && $added['division'] === 'beta' && \Nino\Modules\Crm\Db::row( $a, 'SELECT division FROM clients WHERE id = :id', [ 'id' => $pid ] )['division'] === 'beta' );
+	check( 'Clients::add() without a division makes the division none', ( \Nino\Modules\Crm\Clients::add( $a, [ 'name' => 'Plain' ] )['division'] ?? null ) === '' );
+	check( 'Clients::add() refuses a key that no division has and a value that is no text, and makes no client', \Nino\Modules\Crm\Clients::add( $a, [ 'name' => 'x', 'division' => 'gamma' ] ) === 'format:division' && \Nino\Modules\Crm\Clients::add( $a, [ 'name' => 'x', 'division' => 5 ] ) === 'format:division' && dvCount( $a, 'clients' ) === 4 );
+
+	$changed = \Nino\Modules\Crm\Clients::change( $a, $pid, [ 'division' => 'alpha' ] );
+
+	check( 'Clients::change() writes a division: the client it answers and the row have it, and the master data stay', is_array( $changed ) === true && $changed['division'] === 'alpha' && $changed['name'] === 'By Package' && \Nino\Modules\Crm\Db::row( $a, 'SELECT division FROM clients WHERE id = :id', [ 'id' => $pid ] )['division'] === 'alpha' );
+	check( 'Clients::change() with a key that no division has is format:division and writes nothing', \Nino\Modules\Crm\Clients::change( $a, $pid, [ 'division' => 'gamma', 'name' => 'Renamed' ] ) === 'format:division' && \Nino\Modules\Crm\Db::row( $a, 'SELECT division, name FROM clients WHERE id = :id', [ 'id' => $pid ] ) === [ 'division' => 'alpha', 'name' => 'By Package' ] );
+	check( 'Clients::change() with the fields and no division keeps the division', is_array( \Nino\Modules\Crm\Clients::change( $a, $pid, [ 'name' => 'Renamed' ] ) ) === true && \Nino\Modules\Crm\Db::row( $a, 'SELECT division, name FROM clients WHERE id = :id', [ 'id' => $pid ] ) === [ 'division' => 'alpha', 'name' => 'Renamed' ] );
+
+	// What the packages are told
+	$told = [];
+	$listener = static function( array &$appData, mixed &$argument ) use ( &$told ): void { $told[] = $argument['client']['division'] ?? 'missing'; };
+	\Nino\Callbacks::registerCallback( $a, \Nino\Modules\Crm\Clients::ADDED, $listener );
+	\Nino\Callbacks::registerCallback( $a, \Nino\Modules\Crm\Clients::CHANGED, $listener );
+	\Nino\Modules\Crm\Clients::add( $a, [ 'name' => 'Told', 'division' => 'beta' ] );
+	\Nino\Modules\Crm\Clients::change( $a, $pid, [ 'division' => 'beta' ] );
+
+	check( 'the hooks ADDED and CHANGED carry the client with its division, and Clients::view() has it', $told === [ 'beta', 'beta' ] && ( \Nino\Modules\Crm\Clients::view( $a, (array) \Nino\Modules\Crm\Clients::get( $a, $pid ) )['division'] ?? null ) === 'beta' );
+}
+catch( \Throwable $e ) {
+	dvCrashed( 'the division of a client', $e );
+}
+
+// A division that is stored and has no element, on a client
+try {
+
+	echo "A client with a key that no element has\n";
+
+	[ $home, $a ] = dvWorld( 'divisions-client-orphan' );
+	dvMake( $a, 'alpha', 'Alpha', 10 );
+	dvMake( $a, 'beta', 'Beta', 20 );
+	$one = (int) ( dvBody( $a, 'crm-clients/save', [ 'name' => 'Orphan One', 'division' => 'alpha' ] )['client']['id'] ?? 0 );
+	$two = (int) ( dvBody( $a, 'crm-clients/save', [ 'name' => 'Orphan Two', 'division' => 'beta' ] )['client']['id'] ?? 0 );
+
+	// The elements go with no veto: the feature was off while the owner deleted them in the Elements panel, a package did not answer - the kernel is asked of the veto of nobody
+	$kept = $a['./nino/callbacks']['/nino/elements/delete/crm-divisions'] ?? null;
+	unset( $a['./nino/callbacks']['/nino/elements/delete/crm-divisions'] );
+	$removed = [ \Nino\Elements::remove( $a, 'crm-divisions', 'alpha', [] ), \Nino\Elements::remove( $a, 'crm-divisions', 'beta', [] ) ];
+
+	if( $kept !== null )
+		$a['./nino/callbacks']['/nino/elements/delete/crm-divisions'] = $kept;
+
+	\Nino\Modules\Crm\Divisions::forget( $a );
+	dvMake( $a, 'delta', 'Delta', 30 );
+
+	check( 'the elements are gone and the rows still name them', ( $removed[0]['ok'] ?? null ) === true && ( $removed[1]['ok'] ?? null ) === true && \Nino\Modules\Crm\Divisions::keys( $a ) === [ 'delta' ] && dvCount( $a, 'clients', 'division IN ( \'alpha\', \'beta\' )' ) === 2 );
+	check( 'a client whose division has no element is saved while the request does not send the division: the key stays and the other fields are written', dvAnswer( $a, 'crm-clients/save', [ 'id' => (string) $one, 'city' => 'Ort' ] ) === '200 -' && \Nino\Modules\Crm\Db::row( $a, 'SELECT division, city FROM clients WHERE id = :id', [ 'id' => $one ] ) === [ 'division' => 'alpha', 'city' => 'Ort' ] );
+	check( 'the card and the list say the key as it is stored, and the title says unknown', ( dvBody( $a, 'crm-clients/get', [ 'id' => (string) $one ] )['client']['division'] ?? null ) === 'alpha' && \Nino\Modules\Crm\Divisions::title( $a, 'alpha' ) === 'Unbekannt (alpha)' );
+	check( 'the key the client has is a valid value when it is sent a second time, at the endpoint and in Clients::change()', dvAnswer( $a, 'crm-clients/save', [ 'id' => (string) $one, 'division' => 'alpha', 'city' => 'Anderswo' ] ) === '200 -' && is_array( \Nino\Modules\Crm\Clients::change( $a, $one, [ 'division' => 'alpha' ] ) ) === true
+		&& \Nino\Modules\Crm\Db::row( $a, 'SELECT division, city FROM clients WHERE id = :id', [ 'id' => $one ] ) === [ 'division' => 'alpha', 'city' => 'Anderswo' ] );
+	check( 'another key that has no element is refused - also one that another client has - and nothing is written', dvAnswer( $a, 'crm-clients/save', [ 'id' => (string) $one, 'division' => 'beta', 'city' => 'Nirgends' ] ) === '400 crm_clients_division' && \Nino\Modules\Crm\Clients::change( $a, $one, [ 'division' => 'beta' ] ) === 'format:division'
+		&& \Nino\Modules\Crm\Db::row( $a, 'SELECT division, city FROM clients WHERE id = :id', [ 'id' => $one ] ) === [ 'division' => 'alpha', 'city' => 'Anderswo' ] );
+	check( 'a new client cannot be given a key that has no element', dvAnswer( $a, 'crm-clients/save', [ 'name' => 'New', 'division' => 'alpha' ] ) === '400 crm_clients_division' && \Nino\Modules\Crm\Clients::add( $a, [ 'name' => 'New', 'division' => 'beta' ] ) === 'format:division' );
+	check( 'a key that has an element, and none, are valid for a client with a key that has no element, and the client is as the new key says', dvAnswer( $a, 'crm-clients/save', [ 'id' => (string) $one, 'division' => 'delta' ] ) === '200 -' && dvAnswer( $a, 'crm-clients/save', [ 'id' => (string) $two, 'division' => '' ] ) === '200 -'
+		&& dvCount( $a, 'clients', 'division = \'delta\'' ) === 1 && dvCount( $a, 'clients', 'division = \'\'' ) === 1 );
+}
+catch( \Throwable $e ) {
+	dvCrashed( 'a client with a key that no element has', $e );
 }
 
 // The test phase

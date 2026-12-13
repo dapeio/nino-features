@@ -132,6 +132,7 @@ return [
 	'[[/_admin/error/crm_clients_email]]' => 'Die E-Mail-Adresse ist ungültig.',
 	'[[/_admin/error/crm_clients_long]]' => 'Der Wert darf höchstens %s Zeichen lang sein.',
 	'[[/_admin/error/crm_clients_format]]' => 'Der Wert ist ungültig.',
+	'[[/_admin/error/crm_clients_division]]' => 'Diese Sparte gibt es nicht.',
 	'[[/_admin/error/crm_clients_write]]' => 'Ein Paket konnte die Änderung nicht übernehmen, deshalb bleibt der Kunde, wie er war.',
 	'[[/_admin/error/crm_clients_delete_confirm]]' => 'Die eingegebene Nummer stimmt nicht mit %s überein.',
 	'[[/_admin/error/crm_clients_delete_perm]]' => 'Du darfst diesen Kunden nicht löschen, weil Deinem Konto ein Recht für %s fehlt.',
