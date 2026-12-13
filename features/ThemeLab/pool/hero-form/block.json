@@ -1,0 +1,35 @@
+{
+	"name": {
+		"de_DE": "Hero mit Formular",
+		"en_US": "Hero with form"
+	},
+	"description": {
+		"de_DE": "Einstieg mit Überschrift und Text und daneben ein Formular auf einer Karte. Der Grund ist eine Fläche oder ein Bild.",
+		"en_US": "Opening section with a headline and text and a form on a card beside them. The ground is a surface or a picture."
+	},
+	"category": "intro",
+	"rank": 50,
+	"images": {
+		"background": {
+			"placeholder": "/nino/placeholder/landscape",
+			"width": 1920,
+			"height": 1080,
+			"label": {
+				"de_DE": "Hintergrundbild",
+				"en_US": "Background picture"
+			}
+		}
+	},
+	"label": {
+		"de_DE": "Auf Fläche",
+		"en_US": "On a surface"
+	},
+	"variants": {
+		"on-image": {
+			"label": {
+				"de_DE": "Auf Bild",
+				"en_US": "On a picture"
+			}
+		}
+	}
+}

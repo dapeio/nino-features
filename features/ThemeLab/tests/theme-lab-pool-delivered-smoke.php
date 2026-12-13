@@ -245,6 +245,12 @@ $expect = [
 	'footer-sitemap' => [ 'footer', 'footer-wrap', 'sitemap', true ], 'footer-statement' => [ 'footer', 'footer-wrap', 'statement', true ], 'footer-panels' => [ 'footer', 'footer-wrap', 'two-panels', true ],
 	'footer-row' => [ 'footer', 'footer-wrap', 'legal-row', false ], 'footer-bar' => [ 'footer', 'footer-wrap', 'bar', false ],
 ];
+// The blocks of pages: key => [ category, the names of its variants in the order of block.json ]; the root of every form is a section wrap whose id is the key
+$pages = [
+	'hero-split' => [ 'intro', [ 'image-left', 'image-full', 'trust-line' ] ],
+	'hero-form' => [ 'intro', [ 'on-image' ] ],
+	'cta-band' => [ 'action', [ 'split', 'on-image', 'card' ] ],
+];
 $containers = \Nino\Components::containers( $appData );
 $parse = static fn( string $source ): array => \Nino\Markup::parse( $source, $containers );
 $folders = [];
@@ -272,9 +278,32 @@ foreach( $expect as $name => [ $category, $root, $look, $lite ] ) {
 	}
 }
 
-check( 'the pool holds these fourteen blocks and no other'. ( array_diff( $names, array_keys( $expect ) ) !== [] ? ': '. json_encode( array_values( array_diff( $names, array_keys( $expect ) ) ) ) : '' ), count( $names ) === 14 && array_diff( $names, array_keys( $expect ) ) === [] && array_diff( array_keys( $expect ), $names ) === [] );
+$listed = array_merge( array_keys( $expect ), array_keys( $pages ) );
+check( 'the pool holds the fourteen blocks of heads and feet, the blocks of pages, and no other'. ( array_diff( $names, $listed ) !== [] ? ': '. json_encode( array_values( array_diff( $names, $listed ) ) ) : '' ), count( $names ) === 14 + count( $pages ) && array_diff( $names, $listed ) === [] && array_diff( $listed, $names ) === [] );
 check( 'each block has its category and its forms: the standard form, and Lite where it has contact details to leave out'. ( $told !== [] ? ': '. json_encode( $told ) : '' ), $told === [] && count( $expect ) === 14 );
 check( 'the root of each form of each block is the header or footer wrap with the look of its block'. ( array_filter( $rootLooks ) !== $rootLooks ? ': '. json_encode( array_keys( array_filter( $rootLooks, static fn( bool $ok ): bool => $ok === false ) ) ) : '' ), count( $rootLooks ) === 26 && array_filter( $rootLooks ) === $rootLooks );
+$pageTold = [];
+
+foreach( $pages as $name => [ $category, $variants ] ) {
+
+	$json = (array) json_decode( $folders[$name]['block.json'] ?? '', true );
+	$forms = array_keys( (array) ( $json['variants'] ?? [] ) );
+
+	if( ( $json['category'] ?? null ) !== $category )
+		$pageTold[$name] = 'category '. json_encode( $json['category'] ?? null );
+	elseif( $forms !== $variants )
+		$pageTold[$name] = 'forms '. json_encode( $forms );
+
+	foreach( array_merge( [ 'block.tpl' ], array_map( static fn( string $form ): string => 'variants/'. $form. '.tpl', $variants ) ) as $path ) {
+
+		$wrap = array_values( array_filter( $parse( $folders[$name][$path] ?? '' ), static fn( array $node ): bool => isset( $node['n'] ) === true ) );
+
+		if( count( $wrap ) !== 1 || $wrap[0]['n'] !== 'section-wrap' || ( $wrap[0]['a']['id'] ?? '' ) !== $name )
+			$pageTold[$name. ':'. $path] = 'root';
+	}
+}
+
+check( 'each block of pages has its category and its forms, and the root of each form is a section wrap with the key as its id'. ( $pageTold !== [] ? ': '. json_encode( $pageTold ) : '' ), $pageTold === [] );
 check( 'no key of the pool is a key of the register of the blocks', array_intersect( $names, array_keys( \Nino\Blocks::all( $appData ) ) ) === [] );
 
 // The contact strip: the base form of a head has exactly one header-actions with the look strip and exactly one button, the lite form has no header-actions

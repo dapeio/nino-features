@@ -1,0 +1,47 @@
+{
+	"name": {
+		"de_DE": "Aufruf zum Handeln",
+		"en_US": "Call to action"
+	},
+	"description": {
+		"de_DE": "Ein Band mit Überschrift, kurzem Text und einem Button. Der Text steht mittig, neben dem Button, auf einem Bild oder auf einer Karte.",
+		"en_US": "A band with a headline, a short text and a button. The text stands in the middle, beside the button, on a picture or on a card."
+	},
+	"category": "action",
+	"rank": 10,
+	"images": {
+		"background": {
+			"placeholder": "/nino/placeholder/landscape",
+			"width": 1920,
+			"height": 1080,
+			"label": {
+				"de_DE": "Hintergrundbild",
+				"en_US": "Background picture"
+			}
+		}
+	},
+	"label": {
+		"de_DE": "Mittig",
+		"en_US": "Centred"
+	},
+	"variants": {
+		"split": {
+			"label": {
+				"de_DE": "Text links, Button rechts",
+				"en_US": "Text left, button right"
+			}
+		},
+		"on-image": {
+			"label": {
+				"de_DE": "Auf Bild",
+				"en_US": "On a picture"
+			}
+		},
+		"card": {
+			"label": {
+				"de_DE": "Als Karte",
+				"en_US": "As a card"
+			}
+		}
+	}
+}

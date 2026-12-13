@@ -1,0 +1,74 @@
+{
+	"name": {
+		"de_DE": "Hero: Text und Bild",
+		"en_US": "Hero: text and picture"
+	},
+	"description": {
+		"de_DE": "Einstieg mit Überschrift, Text und einem Button neben einem Bild. Das Bild steht rechts, links, bis an den Rand oder über einer Zeile mit Partnern.",
+		"en_US": "Opening section with a headline, text and a button beside a picture. The picture stands on the right, on the left, to the edge of the window or above a line of partners."
+	},
+	"category": "intro",
+	"rank": 40,
+	"images": {
+		"picture": {
+			"placeholder": "/nino/placeholder/landscape",
+			"width": 1600,
+			"height": 1200,
+			"label": {
+				"de_DE": "Bild neben dem Text",
+				"en_US": "Picture beside the text"
+			}
+		},
+		"mark-a": {
+			"placeholder": "/nino/placeholder/mark",
+			"width": 160,
+			"height": 160,
+			"label": {
+				"de_DE": "Logo 1",
+				"en_US": "Logo 1"
+			}
+		},
+		"mark-b": {
+			"placeholder": "/nino/placeholder/mark",
+			"width": 160,
+			"height": 160,
+			"label": {
+				"de_DE": "Logo 2",
+				"en_US": "Logo 2"
+			}
+		},
+		"mark-c": {
+			"placeholder": "/nino/placeholder/mark",
+			"width": 160,
+			"height": 160,
+			"label": {
+				"de_DE": "Logo 3",
+				"en_US": "Logo 3"
+			}
+		}
+	},
+	"label": {
+		"de_DE": "Bild rechts",
+		"en_US": "Picture right"
+	},
+	"variants": {
+		"image-left": {
+			"label": {
+				"de_DE": "Bild links",
+				"en_US": "Picture left"
+			}
+		},
+		"image-full": {
+			"label": {
+				"de_DE": "Bild bis zum Rand",
+				"en_US": "Picture to the edge"
+			}
+		},
+		"trust-line": {
+			"label": {
+				"de_DE": "Mit Vertrauenszeile",
+				"en_US": "With trust line"
+			}
+		}
+	}
+}

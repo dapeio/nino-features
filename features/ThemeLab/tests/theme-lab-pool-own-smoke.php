@@ -310,6 +310,24 @@ check( 'a block that calls a component of a feature that is off is duplicated: 2
 ownRemove( $delivered. '/cmp-off' );
 ownRemove( $own. '/cmp-off-2' );
 
+// A component of a feature that is not installed is the case of a feature that is off - and a fault that the kernel names first, with the same component in the template, is still a fault
+$gadgetFiles = [ 'block.json' => "{\n\t\"name\": { \"en_US\": \"Gadget\" },\n\t\"description\": { \"en_US\": \"A block with a component nobody has.\" },\n\t\"category\": \"content\",\n\t\"rank\": 50,\n\t\"images\": {}\n}\n", 'block.tpl' => "[section-wrap id=\"gadget-copy\"]\n\t[gadget size=\"~x\"]\n[/section-wrap]", 'text/en_US.json' => "{\n\t\"x\": \"One\"\n}\n" ];
+ownPut( $delivered. '/gadget-copy', $gadgetFiles );
+[ $status, $body ] = ownCall( $appData, 'pool-duplicate', [ 'kind' => 'pool', 'key' => 'pool', 'block' => 'gadget-copy', 'names' => [ 'en_US' => 'Gadget copy' ] ] );
+check( 'a block that calls a component of a feature that is not installed is duplicated: 200, and the copy is in the own pool', $status === 200 && ( $body['key'] ?? '' ) === 'gadget-copy-2' && is_file( $own. '/gadget-copy-2/block.tpl' ) === true );
+ownRemove( $delivered. '/gadget-copy' );
+ownRemove( $own. '/gadget-copy-2' );
+$faulty = [ 'block.json' => str_replace( '"name": { "en_US": "Gadget" }', '"name": { "en_US": "Gadget", "de_DE": "Dings" }', $gadgetFiles['block.json'] ) ] + $gadgetFiles;
+$faultRead = \Nino\Blocks::validate( $appData, 'gadget-fault', Theme::blockParts( $faulty ) );
+ownPut( $delivered. '/gadget-fault', $faulty );
+[ $status, $body ] = ownCall( $appData, 'pool-duplicate', [ 'kind' => 'pool', 'key' => 'pool', 'block' => 'gadget-fault', 'names' => [ 'en_US' => 'Gadget fault' ] ] );
+check( 'a block with that component and another fault, which the kernel names first - '. ( is_string( $faultRead ) === true ? substr( $faultRead, 0, 60 ) : 'valid' ). ' - is refused when it is duplicated: 400 invalid, and no copy', is_string( $faultRead ) === true && str_contains( $faultRead, 'unknown (gadget)' ) === false && $status === 400 && is_dir( $own. '/gadget-fault-2' ) === false );
+ownRemove( $delivered. '/gadget-fault' );
+ownPut( $own. '/gadget-fault', $faulty );
+[ $status, $body ] = ownCall( $appData, 'pool-download' );
+check( '...and it stops the file of the pool: 400 theme-lab_block_invalid naming the block', $status === 400 && ( $body['code'] ?? '' ) === 'theme-lab_block_invalid' && str_starts_with( (string) ( $body['params'][0] ?? '' ), 'gadget-fault: ' ) === true );
+ownRemove( $own. '/gadget-fault' );
+
 $long = str_repeat( 'a', 38 ). '-b';
 ownPut( $own. '/'. $long, $heroFull );
 [ , $cut ] = ownCall( $appData, 'pool-duplicate', [ 'kind' => 'pool', 'key' => 'pool', 'block' => $long, 'names' => [ 'en_US' => 'Long' ] ] );
@@ -435,6 +453,14 @@ ownPut( $own. '/compare-off', $compare );
 $readOff = ownRead( $withOff, 'pool' );
 check( 'a block the kernel refuses only because the feature of its component is off - '. ( is_string( $refused ) === true ? substr( $refused, 0, 60 ) : 'valid' ). ' - is in the file: no refusal, and its files are packed', $status === 200 && is_array( $readOff ) === true && isset( $readOff['compare-off/block.tpl'] ) === true );
 ownRemove( $own. '/compare-off' );
+// A component no feature of the project brings - the feature is not installed, and the kernel knows nothing of its name - is the same case as a feature that is off: the file packs the block
+$gadget = [ 'block.json' => "{\n\t\"name\": { \"en_US\": \"Gadget\" },\n\t\"description\": { \"en_US\": \"A block with a component nobody has.\" },\n\t\"category\": \"content\",\n\t\"rank\": 50,\n\t\"images\": {}\n}\n", 'block.tpl' => "[section-wrap id=\"gadget-block\"]\n\t[gadget size=\"~x\"]\n[/section-wrap]", 'text/en_US.json' => "{\n\t\"x\": \"One\"\n}\n" ];
+$unknown = \Nino\Blocks::validate( $appData, 'gadget-block', Theme::blockParts( $gadget ) );
+ownPut( $own. '/gadget-block', $gadget );
+[ $status, $withUnknown ] = ownCall( $appData, 'pool-download' );
+$readUnknown = ownRead( $withUnknown, 'pool' );
+check( 'a block that calls a component of a feature that is not installed - '. ( is_string( $unknown ) === true ? substr( $unknown, 0, 60 ) : 'valid' ). ' - is in the file: no refusal, and its files are packed', is_string( $unknown ) === true && str_contains( $unknown, 'unknown (gadget)' ) === true && $status === 200 && is_array( $readUnknown ) === true && isset( $readUnknown['gadget-block/block.tpl'] ) === true );
+ownRemove( $own. '/gadget-block' );
 check( '...the folder of the feature and the own pool are as they were: a download changes nothing', ownTree( $delivered ) === $deliveredTree );
 [ , $second ] = ownCall( $appData, 'pool-download' );
 check( 'the same pool is the same bytes', $second === $bytes );

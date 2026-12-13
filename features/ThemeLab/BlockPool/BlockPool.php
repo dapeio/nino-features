@@ -1187,14 +1187,17 @@ namespace Nino\Modules\ThemeLab {
 		}
 
 		/**
-		 *	Whether a template of a block calls a component that a feature which is off brings: a name the kernel knows an owner of and has no schema of
+		 *	Whether the kernel refused a block only because a template calls a component the register does not have: the feature that brings it is off, or it is not installed. A feature that is
+		 *	off is known by the folders components/<name>/ it keeps; the name of a component of a feature that is not installed is known nowhere, and the kernel says "unknown (<name>)" of it.
+		 *	Measured with Forms and Hours uninstalled: the download of a pool with a block that calls [form] was refused for it
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		array			$folder				path below the folder of the block => bytes
+		 *	@param		string		$read					The sentence the kernel refused the block with
 		 *
 		 *	@return 	bool
 		 */
-		private static function _callsOff( array &$appData, array $folder ): bool {
+		private static function _callsOff( array &$appData, array $folder, string $read ): bool {
 
 			$absent = [];
 
@@ -1208,7 +1211,7 @@ namespace Nino\Modules\ThemeLab {
 			foreach( $folder as $path => $bytes )
 				if( ( $path === 'block.tpl' || str_starts_with( (string) $path, 'variants/' ) === true ) && preg_match_all( '/\[([a-z][a-z0-9-]*)[\s\]\/]/', $bytes, $found ) > 0 )
 					foreach( $found[1] as $name )
-						if( isset( $absent[$name] ) === true && isset( $appData[\Nino\Components::REGISTRY][$name] ) === false )
+						if( isset( $appData[\Nino\Components::REGISTRY][$name] ) === false && ( isset( $absent[$name] ) === true || str_contains( $read, 'unknown ('. $name. ')' ) === true ) )
 							return true;
 
 			return false;
@@ -1589,8 +1592,8 @@ namespace Nino\Modules\ThemeLab {
 
 				$read = \Nino\Blocks::validate( $appData, $as, Theme::blockParts( $folder ) );
 
-				// As in the file: a block that calls a component of a feature that is off may be refused by the kernel for want of the schema, and is duplicated all the same
-				if( is_string( $read ) === true && self::_callsOff( $appData, $folder ) === false )
+				// As in the file: a block that calls a component the register has not (the feature is off or not installed) may be refused by the kernel for want of the schema, and is duplicated all the same
+				if( is_string( $read ) === true && self::_callsOff( $appData, $folder, $read ) === false )
 					return [ 'code' => 'invalid', 'reason' => $read ];
 
 				return [ 'code' => self::write( $appData, self::OWN, $as, $folder, self::_isBlock( ... ) ), 'key' => $as ];
@@ -1694,9 +1697,9 @@ namespace Nino\Modules\ThemeLab {
 
 				$read = \Nino\Blocks::validate( $appData, $key, Theme::blockParts( $found['folder'] ) );
 
-				// A block that calls a component of a feature that is off is packed all the same: the kernel cannot read its attributes without the schema and may refuse it for that, and a file
+				// A block that calls a component the register has not (the feature is off or not installed) is packed all the same: the kernel cannot read the call without the schema and refuses it for that, and a file
 				// that left it out would delete it from the repository. What is refused for another reason stays refused
-				if( is_string( $read ) === true && self::_callsOff( $appData, $found['folder'] ) === false ) {
+				if( is_string( $read ) === true && self::_callsOff( $appData, $found['folder'], $read ) === false ) {
 					\Nino\Http::fail( $request, 400, 'the block is not valid: '. $read, 'theme-lab_block_invalid', [ Take::shown( $key. ': '. $read, 300 ) ], 'block' );
 					return;
 				}
