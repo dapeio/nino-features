@@ -1,0 +1,17 @@
+{
+	"eyebrow": "Leistungen",
+	"title": "Was wir anbieten",
+	"text": "Von der ersten Frage bis zum fertigen Ergebnis begleiten wir Ihr Vorhaben Schritt für Schritt.",
+	"a-title": "Beratung",
+	"a-text": "Wir hören zu, klären Ihre Wünsche und zeigen, was sich umsetzen lässt.",
+	"b-title": "Planung",
+	"b-text": "Aus den Ergebnissen wird ein klarer Ablauf mit Terminen und Zuständigkeiten.",
+	"c-title": "Umsetzung",
+	"c-text": "Unser Team erledigt die Arbeit sorgfältig und hält Sie auf dem Laufenden.",
+	"d-title": "Betreuung",
+	"d-text": "Auch nach der Übergabe bleiben wir für Fragen und Anpassungen erreichbar.",
+	"a-button": "Anfrage stellen",
+	"a-link": "page:/contact",
+	"b-button": "Anfrage stellen",
+	"b-link": "page:/contact"
+}

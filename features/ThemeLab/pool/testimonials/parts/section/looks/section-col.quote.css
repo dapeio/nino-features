@@ -1,0 +1,3 @@
+/*	Column, quote: a bar in the accent at the start, as wide as the token for the line says, the words in italics and a quotation mark in the accent above them that is as large as the largest text of the page. The mark is a character of the content, not a picture	*/
+.section-col--look-quote { padding-block: calc( var(--section-col--inset) / 2 ); padding-inline-start: var(--section-col--inset); border-inline-start: var(--section-col-line) solid var(--brand-accent); font-size: var(--page-text-3); font-style: italic; }
+.section-col--look-quote::before { content: "“"; font-size: var(--page-text-6); font-style: normal; line-height: .8; color: var(--brand-accent); }

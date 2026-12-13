@@ -250,6 +250,9 @@ $pages = [
 	'hero-split' => [ 'intro', [ 'image-left', 'image-full', 'trust-line' ] ],
 	'hero-form' => [ 'intro', [ 'on-image' ] ],
 	'cta-band' => [ 'action', [ 'split', 'on-image', 'card' ] ],
+	'services-cards' => [ 'offer', [ 'icons-3', 'icons-4', 'wide-2', 'list' ] ],
+	'testimonials' => [ 'trust', [ 'single', 'portrait' ] ],
+	'stats-row' => [ 'trust', [ 'beside-text' ] ],
 ];
 $containers = \Nino\Components::containers( $appData );
 $parse = static fn( string $source ): array => \Nino\Markup::parse( $source, $containers );

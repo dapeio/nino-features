@@ -1,0 +1,25 @@
+{
+	"name": {
+		"de_DE": "Zahlen im Überblick",
+		"en_US": "Figures at a glance"
+	},
+	"description": {
+		"de_DE": "Vier Kennzahlen mit Beschriftung nebeneinander, mit Überschrift darüber oder drei davon neben einem kurzen Text.",
+		"en_US": "Four key figures with captions side by side, with a headline above them, or three of them beside a short text."
+	},
+	"category": "trust",
+	"rank": 80,
+	"images": {},
+	"label": {
+		"de_DE": "Vier Zahlen",
+		"en_US": "Four figures"
+	},
+	"variants": {
+		"beside-text": {
+			"label": {
+				"de_DE": "Drei neben Text",
+				"en_US": "Three beside text"
+			}
+		}
+	}
+}

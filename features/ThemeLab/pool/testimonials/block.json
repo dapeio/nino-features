@@ -1,0 +1,41 @@
+{
+	"name": {
+		"de_DE": "Kundenstimmen",
+		"en_US": "Testimonials"
+	},
+	"description": {
+		"de_DE": "Überschrift und darunter Zitate von Kundinnen und Kunden, zu dritt als Karten, als ein großes Zitat oder mit rundem Porträt.",
+		"en_US": "A headline with quotes from customers below it, three as cards, one large quote or one with a round portrait."
+	},
+	"category": "trust",
+	"rank": 70,
+	"images": {
+		"portrait": {
+			"placeholder": "/nino/placeholder/mark",
+			"width": 160,
+			"height": 160,
+			"label": {
+				"de_DE": "Porträt",
+				"en_US": "Portrait"
+			}
+		}
+	},
+	"label": {
+		"de_DE": "Drei Karten",
+		"en_US": "Three cards"
+	},
+	"variants": {
+		"single": {
+			"label": {
+				"de_DE": "Ein großes Zitat",
+				"en_US": "One large quote"
+			}
+		},
+		"portrait": {
+			"label": {
+				"de_DE": "Mit Porträt",
+				"en_US": "With portrait"
+			}
+		}
+	}
+}

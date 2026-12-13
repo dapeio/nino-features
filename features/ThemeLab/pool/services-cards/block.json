@@ -1,0 +1,71 @@
+{
+	"name": {
+		"de_DE": "Leistungen als Karten",
+		"en_US": "Services as cards"
+	},
+	"description": {
+		"de_DE": "Überschrift mit Einleitung und darunter die Leistungen als Karten mit Bild oder Icon, zu zweit breit oder als Liste.",
+		"en_US": "A headline with an introduction and the services below it as cards with a picture or an icon, two wide or as a list."
+	},
+	"category": "offer",
+	"rank": 10,
+	"images": {
+		"a-picture": {
+			"placeholder": "/nino/placeholder/landscape",
+			"width": 800,
+			"height": 600,
+			"label": {
+				"de_DE": "Bild der ersten Karte",
+				"en_US": "Picture of the first card"
+			}
+		},
+		"b-picture": {
+			"placeholder": "/nino/placeholder/landscape",
+			"width": 800,
+			"height": 600,
+			"label": {
+				"de_DE": "Bild der zweiten Karte",
+				"en_US": "Picture of the second card"
+			}
+		},
+		"c-picture": {
+			"placeholder": "/nino/placeholder/landscape",
+			"width": 800,
+			"height": 600,
+			"label": {
+				"de_DE": "Bild der dritten Karte",
+				"en_US": "Picture of the third card"
+			}
+		}
+	},
+	"label": {
+		"de_DE": "Drei mit Bild",
+		"en_US": "Three with picture"
+	},
+	"variants": {
+		"icons-3": {
+			"label": {
+				"de_DE": "Drei mit Icon",
+				"en_US": "Three with icon"
+			}
+		},
+		"icons-4": {
+			"label": {
+				"de_DE": "Vier mit Icon",
+				"en_US": "Four with icon"
+			}
+		},
+		"wide-2": {
+			"label": {
+				"de_DE": "Zwei breit",
+				"en_US": "Two wide"
+			}
+		},
+		"list": {
+			"label": {
+				"de_DE": "Liste",
+				"en_US": "List"
+			}
+		}
+	}
+}

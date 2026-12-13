@@ -1,0 +1,33 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"section-col": {
+			"stat": {
+				"label": {
+					"de_DE": "Kennzahl",
+					"en_US": "Key figure"
+				},
+				"directions": [
+					"poster",
+					"classic"
+				]
+			}
+		},
+		"section-wrap": {
+			"slim": {
+				"label": {
+					"de_DE": "Schmales Band",
+					"en_US": "Slim band"
+				},
+				"ground": "alt",
+				"directions": [
+					"clear",
+					"technical"
+				],
+				"tokens": {
+					"section-wrap.space": "40%"
+				}
+			}
+		}
+	}
+}
