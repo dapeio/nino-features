@@ -1,0 +1,21 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"button-group": {
+			"joined": {
+				"label": {
+					"de_DE": "Verbunden",
+					"en_US": "Joined"
+				},
+				"directions": [
+					"clear",
+					"technical",
+					"modern"
+				],
+				"tokens": {
+					"button-group.gap": "0"
+				}
+			}
+		}
+	}
+}

@@ -1,0 +1,2 @@
+/*	Button, ink: the fill in the ink of the ground and the words in the colour of the ground, whatever the tone is, so that the button stays quiet beside a loud brand colour	*/
+.button--look-ink { border-color: var(--brand-ink); background-color: var(--brand-ink); color: var(--brand-ground); }

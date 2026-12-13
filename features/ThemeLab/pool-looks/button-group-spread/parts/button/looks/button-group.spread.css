@@ -1,0 +1,2 @@
+/*	Button group, spread: the first button at the start edge, the last at the end edge and the rest between them; the group stretches itself over the column, which a group is not otherwise, and the alignment of the group gives way	*/
+.button-group--look-spread { justify-content: space-between; align-self: stretch; }

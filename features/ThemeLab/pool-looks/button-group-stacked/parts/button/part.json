@@ -1,0 +1,16 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"button-group": {
+			"stacked": {
+				"label": {
+					"de_DE": "Untereinander",
+					"en_US": "Stacked"
+				},
+				"directions": [
+					"classic"
+				]
+			}
+		}
+	}
+}

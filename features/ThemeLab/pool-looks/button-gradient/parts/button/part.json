@@ -1,0 +1,16 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"button": {
+			"gradient": {
+				"label": {
+					"de_DE": "Verlauf",
+					"en_US": "Gradient"
+				},
+				"directions": [
+					"modern"
+				]
+			}
+		}
+	}
+}

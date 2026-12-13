@@ -1,0 +1,2 @@
+/*	Button, slanted: the whole button, frame and words, leans to the right by ten degrees. The square corners, the capital letters and the heavy weight are values of tokens, in the part.json of the look	*/
+.button--look-slant { transform: skewX( -10deg ); }

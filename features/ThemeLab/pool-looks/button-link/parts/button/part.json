@@ -1,0 +1,22 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"button": {
+			"link": {
+				"label": {
+					"de_DE": "Textlink",
+					"en_US": "Text link"
+				},
+				"directions": [
+					"clear",
+					"editorial",
+					"modern"
+				],
+				"tokens": {
+					"button.radius": "0",
+					"button.space-inline": "0"
+				}
+			}
+		}
+	}
+}

@@ -1,0 +1,6 @@
+/*	Button, brackets: no fill and no frame, the words in the ink of the ground between two square brackets in the accent; the pointer turns the words to the accent. The brackets are characters of the content, not pictures. The square corners and the half side padding are values of tokens, in the part.json of the look	*/
+.button--look-bracket { border-color: transparent; background-color: transparent; color: var(--brand-ink); }
+.button--look-bracket::before, .button--look-bracket::after { color: var(--brand-accent); }
+.button--look-bracket::before { content: "["; margin-inline-end: var(--page-space-2); }
+.button--look-bracket::after { content: "]"; margin-inline-start: var(--page-space-2); }
+a.button--look-bracket:hover { color: var(--brand-accent); filter: none; }

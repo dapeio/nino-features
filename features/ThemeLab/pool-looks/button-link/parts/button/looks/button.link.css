@@ -1,0 +1,8 @@
+/*	Button, text link: no fill and no frame, the words in the accent and an arrow after them that the pointer moves on; where motion is not wanted the pointer underlines the words. The arrow is a character of the content, not a picture. The square corners and the sides without padding are values of tokens, in the part.json of the look	*/
+.button--look-link { border-color: transparent; background-color: transparent; color: var(--brand-accent); }
+.button--look-link::after { content: "→"; margin-inline-start: var(--page-space-2); }
+a.button--look-link:hover { text-decoration: underline; filter: none; }
+@media (prefers-reduced-motion: no-preference) {
+	.button--look-link::after { transition: transform var(--page-motion); }
+	a.button--look-link:hover::after { transform: translateX( var(--page-space-1) ); }
+}

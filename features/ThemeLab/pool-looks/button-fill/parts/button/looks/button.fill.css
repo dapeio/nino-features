@@ -1,0 +1,6 @@
+/*	Button, fills: a frame and the words in the accent, and a bar of four times the line at the start edge; the pointer widens the bar over the whole button, from the start, and the words turn to the colour on the accent. The bar is a background, so it follows the frame. The widening is a movement and only runs where the visitor allows motion; the bar at rest carries the look alone	*/
+.button--look-fill { border-color: var(--brand-accent); background-color: transparent; background-image: linear-gradient( var(--brand-accent), var(--brand-accent) ); background-repeat: no-repeat; background-position: left center; background-origin: border-box; background-size: calc( var(--button-line) * 4 ) 100%; color: var(--brand-accent); }
+a.button--look-fill:hover { background-size: 100% 100%; background-color: transparent; color: var(--brand-on-accent); filter: none; }
+@media (prefers-reduced-motion: no-preference) {
+	.button--look-fill { transition: background-size var(--page-motion), color var(--page-motion); }
+}

@@ -1,0 +1,16 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"button-group": {
+			"spread": {
+				"label": {
+					"de_DE": "Verteilt",
+					"en_US": "Spread"
+				},
+				"directions": [
+					"editorial"
+				]
+			}
+		}
+	}
+}

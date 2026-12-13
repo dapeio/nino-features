@@ -1,0 +1,5 @@
+/*	Button group, joined: the buttons touch, one line of border over the next, with round corners only at the two ends of the row; a button that is not the first has a lighter line at its start, so that buttons of one tone still read apart. The outline tone keeps its own line. A focused button stands over its neighbours so that its ring is whole. The gap is a value of a token, in the part.json of the look	*/
+.button-group--look-joined > .button:not( :first-child ) { margin-inline-start: calc( var(--button-line) * -1 ); border-start-start-radius: 0; border-end-start-radius: 0; border-inline-start-color: color-mix( in srgb, var(--brand-ground) 55%, transparent ); }
+.button-group--look-joined > .button:not( :last-child ) { border-start-end-radius: 0; border-end-end-radius: 0; }
+.button-group--look-joined > .button--tone-outline:not( :first-child ) { border-inline-start-color: var(--brand-accent); }
+.button-group--look-joined > .button:focus-visible { position: relative; z-index: 1; }

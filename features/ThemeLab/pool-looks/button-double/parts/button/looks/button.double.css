@@ -1,0 +1,3 @@
+/*	Button, double ring: a second frame of the accent round the button, one line wide, two lines away from it; the fill stays the tone's. The focus takes the same place with a ring of three lines in the ink, so that it reads apart from the frame at rest	*/
+.button--look-double { outline: var(--button-line) solid var(--brand-accent); outline-offset: calc( var(--button-line) * 2 ); }
+.button--look-double:focus-visible { outline-width: calc( var(--button-line) * 3 ); outline-color: var(--brand-ink); }

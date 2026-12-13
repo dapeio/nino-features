@@ -1,0 +1,17 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"button": {
+			"double": {
+				"label": {
+					"de_DE": "Doppelrand",
+					"en_US": "Double ring"
+				},
+				"directions": [
+					"fine",
+					"classic"
+				]
+			}
+		}
+	}
+}

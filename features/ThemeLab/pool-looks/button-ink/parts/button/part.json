@@ -1,0 +1,18 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"button": {
+			"ink": {
+				"label": {
+					"de_DE": "Tinte",
+					"en_US": "Ink"
+				},
+				"directions": [
+					"clear",
+					"sharp",
+					"fine"
+				]
+			}
+		}
+	}
+}

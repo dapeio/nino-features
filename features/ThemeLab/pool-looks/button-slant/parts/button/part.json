@@ -1,0 +1,22 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"button": {
+			"slant": {
+				"label": {
+					"de_DE": "Schräg",
+					"en_US": "Slanted"
+				},
+				"directions": [
+					"poster",
+					"playful"
+				],
+				"tokens": {
+					"button.radius": "0",
+					"button.transform": "uppercase",
+					"button.weight": "800"
+				}
+			}
+		}
+	}
+}

@@ -1,0 +1,7 @@
+/*	Button, floating: a soft shadow in the ink of the ground under the button at rest; the pointer lifts the button by a space and the shadow grows. The lift is a movement and only runs where the visitor allows motion, the shadow carries the look alone	*/
+.button--look-lift { box-shadow: 0 var(--page-space-1) var(--page-space-3) color-mix( in srgb, var(--brand-ink) 30%, transparent ); }
+a.button--look-lift:hover { box-shadow: 0 var(--page-space-2) calc( var(--page-space-3) * 2 ) color-mix( in srgb, var(--brand-ink) 36%, transparent ); }
+@media (prefers-reduced-motion: no-preference) {
+	.button--look-lift { transition: transform var(--page-motion), box-shadow var(--page-motion), filter var(--page-motion); }
+	a.button--look-lift:hover { transform: translateY( calc( var(--page-space-1) * -1 ) ); }
+}
