@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-// The schema of the core, version 2, in one piece: what Db::ensure() runs on a file that has none of it. A later version adds its steps under 'steps',
+// The schema of the core, version 3, in one piece: what Db::ensure() runs on a file that has none of it. A later version adds its steps under 'steps',
 // n => the statements that lead from n - 1 to n, and changes 'create' to the whole schema of that version. The tables are the ones Db::TABLES names.
 // A foreign key that restricts names the client, so that a path that forgets the rows of a client cannot delete it. A project is an element of the
 // type crm-projects, which holds its id as text, so no foreign key points at it. The first statement is the register of the schemas of this file:
@@ -35,7 +35,8 @@ return [
 			notes TEXT NOT NULL DEFAULT \'\',
 			active INTEGER NOT NULL DEFAULT 1,
 			created TEXT NOT NULL,
-			updated TEXT NOT NULL
+			updated TEXT NOT NULL,
+			division TEXT NOT NULL DEFAULT \'\'
 		)',
 
 		'CREATE TABLE settings (
@@ -77,7 +78,8 @@ return [
 		'CREATE TABLE project_states (
 			project TEXT PRIMARY KEY,
 			phase TEXT NOT NULL DEFAULT \'\',
-			favorite INTEGER NOT NULL DEFAULT 0
+			favorite INTEGER NOT NULL DEFAULT 0,
+			division TEXT NOT NULL DEFAULT \'\'
 		)',
 
 		'CREATE TABLE project_shares (
@@ -147,6 +149,14 @@ return [
 		// which is no less than any id given: the n-th client has a number of n or more and an id of n or less
 		2 => [
 			'INSERT OR IGNORE INTO sequences ( category, year, next ) SELECT \'client\', -1, MAX( COALESCE( ( SELECT MAX( id ) FROM clients ), 0 ), COALESCE( ( SELECT MAX( client_id ) FROM logbook ), 0 ), COALESCE( ( SELECT next - 1 FROM sequences WHERE category = \'client\' AND year = 0 ), 0 ) ) + 1',
+		],
+
+		// Version 3: the division of a client (the one a new project of the client starts with) and of a project, the name of an element of the type crm-divisions; \'\' is none, and never NULL. ALTER TABLE ... ADD COLUMN puts
+		// the column at the end of the table, so 'create' above has it at the end too: a file made whole and a file raised from version 2 have the same columns in the same order, which a SELECT * or an INSERT without a list of columns
+		// reads and a comparison of the schemas of two files sees. No index: the tables are small
+		3 => [
+			'ALTER TABLE clients ADD COLUMN division TEXT NOT NULL DEFAULT \'\'',
+			'ALTER TABLE project_states ADD COLUMN division TEXT NOT NULL DEFAULT \'\'',
 		],
 	],
 ];

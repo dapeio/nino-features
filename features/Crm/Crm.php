@@ -152,6 +152,10 @@ namespace Nino\Modules {
 	 *											- Db::row( array &$appData, string $sql, array $params = [] ): ?array: one row or none - a package is code with the rights of the kernel and writes past every check of the core with it: the tables of the core are not the package's, only those it enters with Db::addSchema() are
 	 *											- Db::rows( array &$appData, string $sql, array $params = [] ): array: all rows of a question - a package is code with the rights of the kernel and writes past every check of the core with it: the tables of the core are not the package's, only those it enters with Db::addSchema() are
 	 *											- Db::transaction( array &$appData, callable $work ): mixed: one write transaction (BEGIN IMMEDIATE) for a package: $work( PDO $pdo ) runs under the write lock, what it answers is the answer, and the changes are committed when it returns; what it throws takes everything back and goes on. The write ways of the core - Logbook::add(), Records::add() - join it, and a transaction that is open already is joined in a savepoint, so that what $work throws takes back what it wrote and nothing else. Clients::add(), Clients::change() and the deletion of a client begin a transaction of their own and are refused inside one
+	 *											- Divisions::HOLDS = '/crm/division/holds': asked what keeps a division from being deleted (Divisions::holds()); every listener is asked on its own and adds entries (key, count from 1, why, names) to the list holds of its argument, and a listener that throws, answers in no form, or answers an entry of no form - a key that is no slug or is crm, a count that is no whole number from 1 - holds the division with the entry of the core (key crm, count 1); the veto of the kernel for a delete of a division asks it under the lock of the type, so a listener only reads, through Db:: of the core
+	 *											- Divisions::list( array &$appData, string $locale = '' ): array: the divisions in the order of their field order, key, title (the key where there is none) and order of each; none where the owner made none
+	 *											- Divisions::known( array &$appData, string $key ): bool: whether a division has this key; '' is none
+	 *											- Divisions::title( array &$appData, string $key, string $locale = '' ): string: how a division is called; for a key that no division has - one that is stored and whose element is gone - the word "Unknown (<key>)" in the language of the request, and '' for ''
 	 *											- Erasure::add( array &$appData, array $spec ): bool: enter what a package holds of a client that goes with it
 	 *											- Erasure::peel( callable $run, string $table, string $column, int $client, array $only = [] ): int: delete the rows of a table of a client that name themselves, the rows nobody names first
 	 *											- Format::country( string $code, string $locale ): string: the name of a country in a language
@@ -286,8 +290,9 @@ namespace Nino\Modules {
 			// The names the installation answers under: the app (the workbench), the CRM and its start page
 			\Nino\Modules\Crm\Hosts::init( $appData );
 
-			// The element types of the core (the projects and their phases), the vetoes that keep them whole, and the endpoint with the actions of the core
+			// The element types of the core (the projects, the divisions and the phases), the vetoes that keep them whole, and the endpoint with the actions of the core
 			\Nino\Modules\Crm\Values::init( $appData );
+			\Nino\Modules\Crm\Divisions::init( $appData );
 			\Nino\Modules\Crm\Projects::init( $appData );
 			\Nino\Modules\Crm\Api::init( $appData );
 

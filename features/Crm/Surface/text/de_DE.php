@@ -184,6 +184,9 @@ return [
 	'dialog.no' => 'Abbrechen',
 	'dialog.yes' => 'Ja',
 
+	// division
+	'division.unknown' => 'Unbekannt (%s)',
+
 	// down
 	'down.link' => 'Erneut versuchen',
 	'down.text' => 'Die Datenbank des CRM lässt sich gerade nicht lesen. Versuch es gleich noch einmal.',
@@ -691,6 +694,7 @@ return [
 	'values.search' => 'Elemente suchen',
 	'values.sub' => 'Frei konfigurierbare Elemente',
 	'values.title' => 'Werte',
+	'values.type-crm-divisions' => 'Sparten',
 	'values.type-crm-phases' => 'Phasen',
 	'values.types' => 'Typen',
 	'values.unknown' => 'Diesen Typ gibt es unter Werte nicht.',
@@ -705,6 +709,12 @@ return [
 	'veto.hold' => 'Einträge von %s verweisen noch auf das Projekt %s.',
 	'veto.hold-client' => 'Einträge von %s verweisen noch auf das Projekt %s, deshalb lässt sich sein Kunde nicht ändern.',
 	'veto.hold-unanswered' => 'Ein Paket hat nicht beantwortet, ob es das Projekt %s noch verwendet, deshalb bleibt das Projekt unverändert.',
+	'veto.division-key' => '%s ist kein gültiger Schlüssel für eine Sparte.',
+	'veto.division-order' => 'Die Reihenfolge der Sparte %s ist ungültig: erwartet wird eine ganze Zahl von 0 bis %s.',
+	'veto.division-renamed' => 'Die Sparte %s lässt sich nicht umbenennen: ihr Name ist ihr Schlüssel.',
+	'veto.division-title' => 'Der Titel der Sparte %s ist ungültig: erwartet wird eine Zeile mit höchstens %s Zeichen.',
+	'veto.division-unanswered' => 'Ein Paket hat nicht beantwortet, ob es die Sparte %s noch verwendet, deshalb bleibt die Sparte unverändert.',
+	'veto.division-used' => 'Die Sparte %s wird noch verwendet (Kunden: %s, Projekte: %s, Phasen: %s, weitere Einträge: %s).',
 	'veto.phase-key' => '%s ist kein gültiger Schlüssel für eine Phase.',
 	'veto.phase-order' => 'Die Reihenfolge der Phase %s ist ungültig: erwartet wird eine ganze Zahl von 0 bis %s.',
 	'veto.phase-title' => 'Der Titel der Phase %s ist ungültig: erwartet wird eine Zeile mit höchstens %s Zeichen.',

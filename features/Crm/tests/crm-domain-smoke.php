@@ -1664,7 +1664,7 @@ $made = domBody( $a, 'crm-clients/save', [ 'company' => 'Studio GmbH', 'name' =>
 $one = $made['client'] ?? [];
 check( 'a client is made with the next number, in one piece: K- and four digits, active, the country and the VAT id in capitals without blanks, the title its company', ( $one['number'] ?? '' ) === 'K-0001' && $one['active'] === true && $one['country'] === 'AT' && $one['vat_id'] === 'DE123456789'
 	&& $one['title'] === 'Studio GmbH' && $one['business'] === true && $one['notes'] === "one\ntwo" && is_int( $one['id'] ) && $one['created'] === $one['updated'] );
-check( 'the answer holds the keys of the table and the title, and nothing of an account, a message, a group or a document: those are the packages\'', array_keys( $one ) === [ 'id', 'number', 'company', 'name', 'street', 'zip', 'city', 'country', 'email', 'phone', 'vat_id', 'business', 'buyer_reference', 'notes', 'active', 'created', 'updated', 'title' ]
+check( 'the answer holds the keys of the table and the title, and nothing of an account, a message, a group or a document: those are the packages\'', array_keys( $one ) === [ 'id', 'number', 'company', 'name', 'street', 'zip', 'city', 'country', 'email', 'phone', 'vat_id', 'business', 'buyer_reference', 'notes', 'active', 'created', 'updated', 'division', 'title' ]
 	&& (array) ( $made['packages'] ?? null ) === [] );
 check( 'the logbook of the client has the line that it was added, written with the client', domCount( $a, 'logbook', 'client_id = '. $one['id']. ' AND source = \'crm\' AND kind = \'client-added\'' ) === 1 );
 check( 'a client with a name alone is made, and is called by it', ( domBody( $a, 'crm-clients/save', [ 'name' => 'Bob' ] )['client']['title'] ?? '' ) === 'Bob' && domCount( $a, 'clients' ) === 2 );
@@ -1822,11 +1822,11 @@ check( 'the unit brought the type of the projects, numbered, with the fields of 
 	return array_keys( $projects['model'] ) === [ 'title', 'client', 'description', 'started', 'done' ] && ( $projects['autoincrement'] ?? null ) === 1 && count( $phases ) === 4
 		&& \Nino\Elements::getElementWithFallback( $a, '/crm-phases/mix', 'en_US' )['title'] === 'Mix' && \Nino\Elements::getElementWithFallback( $a, '/crm-phases/recording', 'de_DE' )['title'] === 'Aufnahme';
 } )() );
-check( 'the types of the core are entered with the Values: the projects with a screen of their own, the phases and the type of the package among the values', \Nino\Modules\Crm\Values::types( $a ) === [ 'crm-projects', 'crm-phases', 'crm-probe-values' ] && \Nino\Modules\Crm\Values::types( $a, 'values' ) === [ 'crm-phases', 'crm-probe-values' ] );
+check( 'the types of the core are entered with the Values: the projects with a screen of their own, the divisions, the phases and the type of the package among the values', \Nino\Modules\Crm\Values::types( $a ) === [ 'crm-projects', 'crm-divisions', 'crm-phases', 'crm-probe-values' ] && \Nino\Modules\Crm\Values::types( $a, 'values' ) === [ 'crm-divisions', 'crm-phases', 'crm-probe-values' ] );
 
 // elements/types: what the screen of the values is offered
 $types = domBody( $a, 'elements/types' );
-check( 'elements/types is cut to the types of the screen of the values, in their rank; a type that is entered and is not in the project is told as missing; the labels of the fields are the unit\'s', array_column( $types['types'] ?? [], 'type' ) === [ 'crm-phases' ] && ( $types['missing'] ?? null ) === [ 'crm-probe-values' ]
+check( 'elements/types is cut to the types of the screen of the values, in their rank; a type that is entered and is not in the project is told as missing; the labels of the fields are the unit\'s', array_column( $types['types'] ?? [], 'type' ) === [ 'crm-divisions', 'crm-phases' ] && ( $types['missing'] ?? null ) === [ 'crm-probe-values' ]
 	&& ( $types['native'] ?? '' ) === 'de_DE' && ( $types['types'][0]['defaults'] ?? null ) === [] && ( $types['types'][0]['hidden'] ?? null ) === [] );
 $a['./crm-probe/steer'][\Nino\Modules\Crm\Values::START] = [ 'merge' => [ 'defaults' => [ 'order' => 50 ], 'hidden' => [ 'order', 7 ] ] ];
 $types = domBody( $a, 'elements/types' );
@@ -1836,7 +1836,7 @@ $a['./crm-probe/steer'][\Nino\Modules\Crm\Values::START] = [ 'return' => false ]
 ninoWarnings();
 $types = domBody( $a, 'elements/types' );
 $said = ninoWarnings();
-check( 'a listener of what a new element starts with that returns a value that is no array has said nothing: the type is told as it is without it, and one warning says so - a question that only collects what is offered leaves the answer that is none out', ( $types['types'][0]['defaults'] ?? null ) === [] && ( $types['types'][0]['hidden'] ?? null ) === [] && count( $said ) === 1 && str_contains( $said[0], \Nino\Modules\Crm\Values::START ) === true );
+check( 'a listener of what a new element starts with that returns a value that is no array has said nothing: the type is told as it is without it, and one warning for each type of the screen says so - a question that only collects what is offered leaves the answer that is none out', ( $types['types'][0]['defaults'] ?? null ) === [] && ( $types['types'][0]['hidden'] ?? null ) === [] && count( $said ) === count( $types['types'] ) && count( $types['types'] ) === 2 && str_contains( $said[0], \Nino\Modules\Crm\Values::START ) === true );
 unset( $a['./crm-probe/steer'] );
 
 // The guard of the type
@@ -3637,7 +3637,7 @@ $id = $m['a'];
 \Nino\Features::deactivate( $project, 'crm-probe' );
 $off = domRequest( $where );
 domSignIn( $off, 'admin@example.org' );
-check( 'a package that is switched off enters nothing of the second part: its actions are none, its kinds are none, its hooks are not told, its type is none', domAnswer( $off, 'crm-probe/read' ) === '404 action' && \Nino\Modules\Crm\Records::kinds( $off ) === [] && \Nino\Modules\Crm\Values::types( $off ) === [ 'crm-projects', 'crm-phases' ] && \Nino\Modules\Crm\Erasure::keys( $off ) === [ 'projects', 'shares', 'received', 'records', 'logbook', 'tasks' ]
+check( 'a package that is switched off enters nothing of the second part: its actions are none, its kinds are none, its hooks are not told, its type is none', domAnswer( $off, 'crm-probe/read' ) === '404 action' && \Nino\Modules\Crm\Records::kinds( $off ) === [] && \Nino\Modules\Crm\Values::types( $off ) === [ 'crm-projects', 'crm-divisions', 'crm-phases' ] && \Nino\Modules\Crm\Erasure::keys( $off ) === [ 'projects', 'shares', 'received', 'records', 'logbook', 'tasks' ]
 	&& isset( $off['./crm-probe/told'] ) === false && \Nino\Modules\Crm\Logbook::kindOf( $off, 'crm-probe', 'probe-happened' ) === false );
 check( 'the evidence of a package that is off is not refused to be read, and what it wrote stays: the records of a client are there', count( \Nino\Modules\Crm\Records::of( $off, $id ) ) === 2 && domCount( $off, 'logbook', 'source = \'crm-probe\'' ) === 1 && domCount( $off, 'crm_probe_items' ) === 3 );
 $offTables = [];

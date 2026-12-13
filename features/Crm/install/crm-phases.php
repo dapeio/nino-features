@@ -22,6 +22,11 @@ return [
 			'type'			=> 'integer',
 			'label'			=> [ 'en_US' => 'Order', 'de_DE' => 'Reihenfolge' ],
 		],
+		// The key of the division the phase is for ('' for all divisions): the name of an element of the type crm-divisions. A phase that has no such field is one for all divisions
+		'division' => [
+			'type'			=> 'string',
+			'label'			=> [ 'en_US' => 'Division', 'de_DE' => 'Sparte' ],
+		],
 	],
 	'*' => [
 		'*' => [],

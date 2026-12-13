@@ -184,6 +184,9 @@ return [
 	'dialog.no' => 'Cancel',
 	'dialog.yes' => 'Yes',
 
+	// division
+	'division.unknown' => 'Unknown (%s)',
+
 	// down
 	'down.link' => 'Try again',
 	'down.text' => 'The CRM database can\'t be read right now. Try again in a moment.',
@@ -691,6 +694,7 @@ return [
 	'values.search' => 'Search elements',
 	'values.sub' => 'Freely configurable elements',
 	'values.title' => 'Values',
+	'values.type-crm-divisions' => 'Divisions',
 	'values.type-crm-phases' => 'Phases',
 	'values.types' => 'Types',
 	'values.unknown' => 'There\'s no such type under Values.',
@@ -705,6 +709,12 @@ return [
 	'veto.hold' => 'Entries of %s still refer to the project %s.',
 	'veto.hold-client' => 'Entries of %s still refer to the project %s, so its client can\'t be changed.',
 	'veto.hold-unanswered' => 'A package didn\'t answer whether it still uses the project %s, so the project stays as it is.',
+	'veto.division-key' => '%s isn\'t a valid division key.',
+	'veto.division-order' => 'The order of the division %s is invalid: use a whole number from 0 to %s.',
+	'veto.division-renamed' => 'The division %s can\'t be renamed: its name is its key.',
+	'veto.division-title' => 'The title of the division %s is invalid: use one line of at most %s characters.',
+	'veto.division-unanswered' => 'A package didn\'t answer whether it still uses the division %s, so the division stays as it is.',
+	'veto.division-used' => 'The division %s is still in use (clients: %s, projects: %s, phases: %s, other entries: %s).',
 	'veto.phase-key' => '%s isn\'t a valid phase key.',
 	'veto.phase-order' => 'The order of the phase %s is invalid: use a whole number from 0 to %s.',
 	'veto.phase-title' => 'The title of the phase %s is invalid: use one line of at most %s characters.',

@@ -352,7 +352,7 @@ function cwCrashed( string $section, \Throwable $error ): void {
 }
 
 /**
- *	Make the file of a request look like one the version before wrote - no counter of the ids, the version of the core as it was - with more statements it holds, let go of the connection, and begin a request over it
+ *	Make the file of a request look like one the version before wrote - no counter of the ids, no column division, the version of the core as it was - with more statements it holds, let go of the connection, and begin a request over it
  *
  *	@param		array 		&$appData
  *	@param		string		$where
@@ -364,6 +364,8 @@ function cwOlder( array &$appData, string $where, array $statements = [] ): arra
 
 	$pdo = \Nino\Modules\Crm\Db::pdo( $appData );
 	$pdo->exec( 'DELETE FROM sequences WHERE category = \'client\' AND year = -1' );
+	$pdo->exec( 'ALTER TABLE clients DROP COLUMN division' );
+	$pdo->exec( 'ALTER TABLE project_states DROP COLUMN division' );
 	$pdo->exec( 'UPDATE schema_versions SET version = 1 WHERE package = \'crm\'' );
 
 	foreach( $statements as $statement )
@@ -1036,9 +1038,11 @@ check( 'the restore of an older copy: the counter of the ids is lifted to the on
 	foreach( $copies as $path )
 		\Nino\Modules\Crm\Db::backup( $live, $path, \Nino\Modules\Crm\Db::held( $f ) );
 
-	// A copy of the version before: its schema says 1 and it has no counter
+	// A copy of the version before: its schema says 1, it has no counter and no column division
 	$old = new \PDO( 'sqlite:'. $copies['the version before'] );
 	$old->exec( 'DELETE FROM sequences WHERE category = \'client\' AND year = -1' );
+	$old->exec( 'ALTER TABLE clients DROP COLUMN division' );
+	$old->exec( 'ALTER TABLE project_states DROP COLUMN division' );
 	$old->exec( 'UPDATE schema_versions SET version = 1 WHERE package = \'crm\'' );
 	$old = null;
 

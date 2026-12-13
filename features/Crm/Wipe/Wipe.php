@@ -13,7 +13,7 @@ namespace Nino\Modules\Crm {
 	 *							- the elements of the type /crm-projects (the favorites and the phases of the projects were in project_states; the projects number from 00001 again, or from the start number)
 	 *							- what a package holds outside the database, which it removes in its leftover
 	 *
-	 *							What stays - the company: the table settings (and with it the notifications, the start numbers and the wordmark), the table owner_devices, the elements of the type /crm-phases, the templates, the texts
+	 *							What stays - the company: the table settings (and with it the notifications, the start numbers and the wordmark), the table owner_devices, the elements of the types /crm-phases and /crm-divisions (the division of a client and of a project goes with its row), the templates, the texts
 	 *							and pictures of the site, the settings of the mail, the activity log, the icons of the app, the state of the setup.
 	 *
 	 *							The packages are told when the database step is through (told(), the hook WIPED): a package that kept a client number or the id of a project forgets it. The core names none of them.

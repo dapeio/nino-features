@@ -90,6 +90,10 @@ return [
 				'en_US' => 'Tells the packages that a project is deleted, so that they forget what they stored about it.',
 				'de_DE' => 'Meldet den Paketen, dass ein Projekt gelöscht ist, damit sie vergessen, was sie dazu gespeichert haben.',
 			],
+			'/crm/division/holds' => [
+				'en_US' => 'Asks what keeps a division from being deleted; a listener adds holds with a count and a sentence, and one that does not answer keeps the division.',
+				'de_DE' => 'Fragt, was verhindert, dass eine Sparte gelöscht wird; ein Listener ergänzt Sperren mit Anzahl und Satz, und einer ohne Antwort hält die Sparte fest.',
+			],
 			'/crm/project/holds' => [
 				'en_US' => 'Asks what prevents a project from being deleted or from changing its client; a listener adds holds with a count, a sentence and the codes of the refusals.',
 				'de_DE' => 'Fragt, was verhindert, dass ein Projekt gelöscht wird oder den Kunden wechselt; ein Listener ergänzt Sperren mit Anzahl, Satz und den Codes der Ablehnungen.',
@@ -180,9 +184,9 @@ return [
 				'en_US' => 'A file at this path that is empty or shorter than its 72-byte header is not the core\'s database: the backup includes it as it is, without an error.',
 				'de_DE' => 'Eine Datei an dieser Stelle, die leer oder kürzer als ihr 72 Byte langer Kopf ist, ist nicht die Datenbank des Kerns: Das Backup nimmt sie unverändert auf, ohne Fehler.',
 			],
-			'elements crm-projects, crm-phases' => [
-				'en_US' => 'The element types for projects and their phases, with the four work phases as elements in both languages; add-only, so the project may change them.',
-				'de_DE' => 'Die Elementtypen für Projekte und ihre Phasen, mit den vier Arbeitsphasen als Elemente in beiden Sprachen; nur ergänzend, damit das Projekt sie ändern kann.',
+			'elements crm-projects, crm-divisions, crm-phases' => [
+				'en_US' => 'The element types for projects, divisions and project phases, with the four work phases as elements in both languages and no division; add-only, so the project may change them.',
+				'de_DE' => 'Die Elementtypen für Projekte, Sparten und Projektphasen, mit den vier Arbeitsphasen als Elemente in beiden Sprachen und ohne Sparte; nur ergänzend, damit das Projekt sie ändern kann.',
 			],
 			'elements/privacy.php' => [
 				'en_US' => 'The CRM\'s section of the privacy policy at position 880: clients, logbook, records and the device cookie; a starting point, not legal advice.',

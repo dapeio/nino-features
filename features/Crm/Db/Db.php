@@ -5,7 +5,7 @@ namespace Nino\Modules\Crm {
 
 	/**
 	 *	Db		The SQLite layer of the core: one file, /data/crm.sqlite, one connection for each file and request, kept in $appData. The core's schema is
-	 *				Db/schema.php, whole, version 2; a package that has tables of its own enters them with addSchema() - key, version, the tables it owns and the
+	 *				Db/schema.php, whole, version 3; a package that has tables of its own enters them with addSchema() - key, version, the tables it owns and the
 	 *				file that holds the statements - in its init(), and Db::ensure() makes or raises them in a transaction of their own on the first use of the
 	 *				connection. The register of the schemas of the file is the table schema_versions: a row for each package, the version it made and the tables it
 	 *				owns, so that a package that is switched off or removed leaves its rows and tables where they are and the core knows them as orphans() - and can
@@ -33,7 +33,7 @@ namespace Nino\Modules\Crm {
 
 		/**	The key of the core in the register of the schemas, and the version of its schema (Db/schema.php)	*/
 		public const string CORE = 'crm';
-		public const int VERSION = 2;
+		public const int VERSION = 3;
 
 		/**	The tables the core makes: no package may have one of these names	*/
 		public const array TABLES = [ 'schema_versions', 'clients', 'settings', 'sequences', 'records', 'project_states', 'project_shares', 'tasks', 'logbook', 'owner_devices' ];

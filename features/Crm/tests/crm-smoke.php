@@ -641,7 +641,7 @@ check( 'the manifest validates, is written for this kernel and is spelled out: c
 check( 'every line of the manual is a sentence of at most 200 characters in both languages, and every handle is at most 120', array_filter( $manifest['manual'], static fn( array $section ): bool => array_filter( $section, static fn( array $line, string $handle ): bool => strlen( $handle ) > 120
 	|| array_keys( $line ) !== [ 'en_US', 'de_DE' ] || mb_strlen( $line['en_US'] ) > 200 || mb_strlen( $line['de_DE'] ) > 200 || str_ends_with( $line['en_US'], '.' ) === false || str_ends_with( $line['de_DE'], '.' ) === false, ARRAY_FILTER_USE_BOTH ) !== [] ) === [] );
 check( 'the manual names what the feature brings: the shortcode, both routes, the panel, the callbacks, the unit and the data file', isset( $manifest['manual']['shortcodes']['[mail-head]'], $manifest['manual']['routes']['/.crm/place'], $manifest['manual']['routes']['/.crm/probe'], $manifest['manual']['panel']['CRM'], $manifest['manual']['install']['/data/crm.sqlite'] ) === true
-	&& count( $manifest['manual']['callbacks'] ) === 22 );
+	&& count( $manifest['manual']['callbacks'] ) === 23 );
 check( 'the unit and the panel words are in the folders the kernel reads, in both languages and with the same keys', array_keys( include $dir. '/text/de_DE.php' ) === array_keys( include $dir. '/text/en_US.php' ) && array_keys( include $dir. '/install/text/de_DE.php' ) === array_keys( include $dir. '/install/text/en_US.php' ) );
 $privacy = (array) include $dir. '/install/elements/privacy.php';
 check( 'the feature carries its section of the privacy policy, one id in the three buckets at the position its tests/catalogue.php names: the core keeps the clients', array_keys( $privacy ) === [ '*', 'de_DE', 'en_US' ] && array_keys( $privacy['de_DE'] ) === [ 'crm' ] && array_keys( $privacy['en_US'] ) === [ 'crm' ]
@@ -681,13 +681,13 @@ sort( $expected );
 
 check( 'the file is made on the first use: the core\'s kind, with the tables the class names and no table more', is_file( $db ) === true && \Nino\Modules\Crm\Db::kind( $db ) === 'ours' && $tables === $expected && count( $tables ) === 10 );
 check( 'every table, every column and every index is what schema.php says: the file and a database made from the same statements are the same, object by object, with every column\'s type, default, key and constraint', crmShape( $pdo ) === crmShape( $reference ) && count( crmShape( $pdo ) ) === 21 );
-check( 'the columns are counted: clients 17, settings 2, sequences 3, records 17, project_states 3, project_shares 6, tasks 11, logbook 10, owner_devices 10, schema_versions 5',
-	array_map( static fn( string $table ): int => count( $pdo->query( 'PRAGMA table_info( "'. $table. '" )' )->fetchAll() ), [ 'clients', 'settings', 'sequences', 'records', 'project_states', 'project_shares', 'tasks', 'logbook', 'owner_devices', 'schema_versions' ] ) === [ 17, 2, 3, 17, 3, 6, 11, 10, 10, 5 ] );
+check( 'the columns are counted: clients 18, settings 2, sequences 3, records 17, project_states 4, project_shares 6, tasks 11, logbook 10, owner_devices 10, schema_versions 5',
+	array_map( static fn( string $table ): int => count( $pdo->query( 'PRAGMA table_info( "'. $table. '" )' )->fetchAll() ), [ 'clients', 'settings', 'sequences', 'records', 'project_states', 'project_shares', 'tasks', 'logbook', 'owner_devices', 'schema_versions' ] ) === [ 18, 2, 3, 17, 4, 6, 11, 10, 10, 5 ] );
 check( 'the register holds one row, the core\'s, with the tables it made and a time written in UTC', $pdo->query( 'SELECT package, version, applied FROM schema_versions' )->fetchAll( \PDO::FETCH_NUM )[0][0] === 'crm' && $pdo->query( 'SELECT COUNT(*) FROM schema_versions' )->fetchColumn() === 1
 	&& json_decode( (string) $pdo->query( 'SELECT tables FROM schema_versions' )->fetchColumn(), true ) === \Nino\Modules\Crm\Db::TABLES && preg_match( '/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/D', (string) $pdo->query( 'SELECT applied FROM schema_versions' )->fetchColumn() ) === 1 );
 $formats = [
-	'schema_versions' => 'package,version,tables,applied,folder', 'clients' => 'id,number,company,name,street,zip,city,country,email,phone,vat_id,business,buyer_reference,notes,active,created,updated', 'settings' => 'key,value', 'sequences' => 'category,year,next',
-	'records' => 'id,kind,origin,client_id,member_id,member_email,member_name,thing,thing_id,project,purpose,parent,sha256,shown,at,ip,agent', 'project_states' => 'project,phase,favorite', 'project_shares' => 'project,client_id,since,by,source,ref',
+	'schema_versions' => 'package,version,tables,applied,folder', 'clients' => 'id,number,company,name,street,zip,city,country,email,phone,vat_id,business,buyer_reference,notes,active,created,updated,division', 'settings' => 'key,value', 'sequences' => 'category,year,next',
+	'records' => 'id,kind,origin,client_id,member_id,member_email,member_name,thing,thing_id,project,purpose,parent,sha256,shown,at,ip,agent', 'project_states' => 'project,phase,favorite,division', 'project_shares' => 'project,client_id,since,by,source,ref',
 	'tasks' => 'id,project,text,done,done_at,position,source,ref,created_by,created_at,updated_at', 'logbook' => 'id,client_id,project,at,source,kind,text,data,ref,by', 'owner_devices' => 'id,user_mail,token_sha256,previous_sha256,rotated_at,created_at,last_seen,expires,pw_mark,ua',
 ];
 $columns = [];
@@ -3756,6 +3756,10 @@ Surface\App::COLOURS|const {"page":"#f3f5f7","bar":"#ffffff","page-dark":"#14181
 Surface\App::values|( array &$appData, string $dir, string $app = 'crm' ): array
 Surface\App::json|( array $document ): string
 Surface\App::icons|( array &$appData, string $dir, string $app = 'crm' ): array
+Divisions::HOLDS|const "/crm/division/holds"
+Divisions::list|( array &$appData, string $locale = '' ): array
+Divisions::known|( array &$appData, string $key ): bool
+Divisions::title|( array &$appData, string $key, string $locale = '' ): string
 Projects::exists|( array &$appData, string $id ): bool
 Projects::add|( array &$appData, int $clientId, array $project, array $by ): array|string
 Projects::share|( array &$appData, string $project, int $clientId, array $by ): array|string
@@ -3820,7 +3824,7 @@ foreach( explode( "\n", $declared ) as $line ) {
 }
 
 check( 'the description says of the calls of the database what they are: a package is code with the rights of the kernel, and what Db::exec() and Db::pdo() let it write passes no check of the core', str_contains( $whole, 'with the rights of the kernel' ) === true && str_contains( $whole, 'Db::exec(), Db::pdo() - passes no check of the core' ) === true && str_contains( (string) substr( $described, (int) strpos( $described, '- Db::exec( array' ), 700 ), 'the tables of the core are not the package' ) === true );
-check( 'every call that the packages make of the core is declared in the description of the class with the signature php says - a public static method of that name, its parameters with their types, references and defaults, its type of answer - and every constant with its value: a signature that changes is a failure of this line, and so is a line of the description that is not what the code says ('. $seen. ' places)', $differ === [] && $seen === 137 );
+check( 'every call that the packages make of the core is declared in the description of the class with the signature php says - a public static method of that name, its parameters with their types, references and defaults, its type of answer - and every constant with its value: a signature that changes is a failure of this line, and so is a line of the description that is not what the code says ('. $seen. ' places)', $differ === [] && $seen === 141 );
 
 }
 catch( \Throwable $crash ) {

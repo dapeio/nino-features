@@ -11,7 +11,8 @@ return [
 	'[[/feature/crm/mail-brand/intro]]'		=> 'Diese Mail zeigt den Kopfbereich mit Deiner Wortmarke so, wie Deine Kunden ihn in ihrem Mailprogramm sehen. Öffne sie in den Mailprogrammen, die Du prüfen willst.',
 	'[[/feature/crm/mail-brand/notice]]'	=> 'Du hast diese Mail selbst ausgelöst. Sie geht an die E-Mail-Adresse in den Firmendaten.',
 
-	// What the Elements panel, the Dashboard and the roles call the two types (the workbench's word: the unit's blacklist keeps it out of the Text panel)
+	// What the Elements panel, the Dashboard and the roles call the three types (the workbench's word: the unit's blacklist keeps it out of the Text panel)
 	'[[/_admin/elements/type/crm-projects/title]]'	=> 'Projekte',
+	'[[/_admin/elements/type/crm-divisions/title]]'	=> 'Sparten',
 	'[[/_admin/elements/type/crm-phases/title]]'	=> 'Projektphasen',
 ];

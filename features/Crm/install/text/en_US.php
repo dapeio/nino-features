@@ -11,7 +11,8 @@ return [
 	'[[/feature/crm/mail-brand/intro]]'		=> 'This mail shows the header with your wordmark the way your clients see it in their mail app. Open it in the mail apps you want to check.',
 	'[[/feature/crm/mail-brand/notice]]'	=> 'You sent this mail yourself. It goes to the email address in the company details.',
 
-	// What the Elements panel, the Dashboard and the roles call the two types (the workbench's word: the unit's blacklist keeps it out of the Text panel)
+	// What the Elements panel, the Dashboard and the roles call the three types (the workbench's word: the unit's blacklist keeps it out of the Text panel)
 	'[[/_admin/elements/type/crm-projects/title]]'	=> 'Projects',
+	'[[/_admin/elements/type/crm-divisions/title]]'	=> 'Divisions',
 	'[[/_admin/elements/type/crm-phases/title]]'	=> 'Project phases',
 ];

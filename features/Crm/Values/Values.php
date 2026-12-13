@@ -26,7 +26,7 @@ namespace Nino\Modules\Crm {
 	 *						the deletion may begin - they ask of their own because they are calls that do not trust the one who makes them -, and Wipe::permitted() whether the account holds the permission of every panel whose data a run takes
 	 *						along, which the actions of the deletion of a client and of the test phase answer with a 403 of their own.
 	 *
-	 *						The actions are for the element types that were entered with addType() and for no other: the core enters crm-projects (a screen of its own) and crm-phases (the screen of the values), a
+	 *						The actions are for the element types that were entered with addType() and for no other: the core enters crm-projects (a screen of its own), crm-divisions and crm-phases (the screen of the values), a
 	 *						package enters its own. A post that names another type, or none, is refused before the kernel is asked (404 crm_values_type), so that the endpoint never becomes an editor for the
 	 *						elements of the site. A refusal of the kernel carries the code of its element API, which coded() turns into the CRM's own or leaves as the kernel sent it, and each of them is pinned by
 	 *						a request.
@@ -46,8 +46,9 @@ namespace Nino\Modules\Crm {
 		public const string CHECK = '/crm/element/check';
 		public const string START = '/crm/element/start';
 
-		/**	The types of the core: the projects, which have a screen of their own, and the phases, which the screen of the values edits	*/
+		/**	The types of the core: the projects, which have a screen of their own, and the divisions and the phases, which the screen of the values edits	*/
 		public const string PROJECTS = 'crm-projects';
+		public const string DIVISIONS = 'crm-divisions';
 		public const string PHASES = 'crm-phases';
 
 		// Whether the daily backup was asked for in this request: the state is the request's, in the app data, and admit() begins it anew
@@ -311,6 +312,7 @@ namespace Nino\Modules\Crm {
 		public static function init( array &$appData ): void {
 
 			self::enter( $appData, [ 'type' => self::PROJECTS, 'screen' => 'own', 'rank' => 100, 'package' => Api::CORE ], true );
+			self::enter( $appData, [ 'type' => self::DIVISIONS, 'screen' => 'values', 'rank' => 150, 'package' => Api::CORE ], true );
 			self::enter( $appData, [ 'type' => self::PHASES, 'screen' => 'values', 'rank' => 200, 'package' => Api::CORE ], true );
 		}
 
@@ -535,7 +537,7 @@ namespace Nino\Modules\Crm {
 		 */
 		public static function apiSave( array &$appData, array &$request ): void {
 
-			if( self::guard( $appData, $request ) === false || self::projectSaved( $appData, $request ) === false || self::phaseSaved( $appData, $request ) === false || self::checked( $appData, $request ) === false )
+			if( self::guard( $appData, $request ) === false || self::projectSaved( $appData, $request ) === false || self::divisionSaved( $appData, $request ) === false || self::phaseSaved( $appData, $request ) === false || self::checked( $appData, $request ) === false )
 				return;
 
 			$data = self::posted();
@@ -616,7 +618,7 @@ namespace Nino\Modules\Crm {
 		 */
 		public static function apiDelete( array &$appData, array &$request ): void {
 
-			if( self::guard( $appData, $request ) === false || self::projectDeleted( $appData, $request ) === false || self::phaseDeleted( $appData, $request ) === false )
+			if( self::guard( $appData, $request ) === false || self::projectDeleted( $appData, $request ) === false || self::divisionDeleted( $appData, $request ) === false || self::phaseDeleted( $appData, $request ) === false )
 				return;
 
 			$id = self::projectId( $appData );
@@ -894,6 +896,42 @@ namespace Nino\Modules\Crm {
 		}
 
 		/**
+		 *	What a save of a division must hold to, the same as of a phase: the key of a new one (its uri) is of the form of Projects::PHASE_KEY, a title is one line of sixty characters at most and the order a whole number from 0 to a million.
+		 *	The rules are the kernel's vetoes of the type (Divisions::callbackWrite()), which this translates into the codes of the screens
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		array 		&$request
+		 *
+		 *	@return 	bool											Whether the panel may be asked
+		 */
+		private static function divisionSaved( array &$appData, array &$request ): bool {
+
+			$data = self::posted();
+
+			if( self::string( $data, 'type' ) !== self::DIVISIONS )
+				return true;
+
+			if( ( $data['isNew'] ?? false ) === true && preg_match( Projects::PHASE_KEY, self::string( $data, 'uri' ) ) !== 1 ) {
+				\Nino\Http::fail( $request, 400, 'the key of a division is lower-case words divided by hyphens', 'crm_division_key', [], 'uri' );
+				return false;
+			}
+
+			$fields = is_array( $data['fields'] ?? null ) === true ? $data['fields'] : [];
+
+			if( array_key_exists( 'title', $fields ) === true && ( is_string( $fields['title'] ) === false || Projects::phaseTitleOk( $fields['title'] ) === false ) ) {
+				\Nino\Http::fail( $request, 400, 'the title of a division is a line of at most sixty characters', 'crm_division_title', [], 'title' );
+				return false;
+			}
+
+			if( array_key_exists( 'order', $fields ) === true && Projects::phaseOrderOk( $fields['order'] ) === false ) {
+				\Nino\Http::fail( $request, 400, 'the order of a division is a whole number from 0 to '. Projects::PHASE_ORDER, 'crm_division_order', [], 'order' );
+				return false;
+			}
+
+			return true;
+		}
+
+		/**
 		 *	What a save of a phase must hold to: the key of a new one (its uri) is lower-case words divided by single hyphens, thirty characters at most - the key the rows of the projects hold and the
 		 *	pages of a package write into an attribute -, a title is one line of sixty characters at most and the order a whole number from 0 to a million
 		 *
@@ -959,6 +997,39 @@ namespace Nino\Modules\Crm {
 
 					return false;
 				}
+			}
+
+			return true;
+		}
+
+		/**
+		 *	A division that is in use is not deleted: a client, a project or a phase names its key, or a package says that it does (Divisions::used()). The answer carries the numbers - clients, projects, phases and
+		 *	the entries of the packages. A division that cannot be asked about, for a database that cannot be read, stays: the answer is the one of the actions that find the database held
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		array 		&$request
+		 *
+		 *	@return 	bool											Whether the panel may be asked
+		 */
+		private static function divisionDeleted( array &$appData, array &$request ): bool {
+
+			$data = self::posted();
+
+			if( self::string( $data, 'type' ) !== self::DIVISIONS )
+				return true;
+
+			$used = null;
+
+			Api::run( $request, static function() use ( &$appData, $data, &$used ): void {
+				$used = Divisions::used( $appData, self::string( $data, 'uri' ) );
+			}, true );
+
+			if( $used === null )
+				return false;
+
+			if( $used['used'] === true ) {
+				\Nino\Http::fail( $request, 409, 'the division is in use', 'crm_division_used', [ $used['clients'], $used['projects'], $used['phases'], $used['other'] ] );
+				return false;
 			}
 
 			return true;
