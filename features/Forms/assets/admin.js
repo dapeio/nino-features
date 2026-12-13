@@ -215,8 +215,13 @@
 			],
 			actions	: function( row ) {
 
+				const name = row.name !== '' ? row.name : row.key;
 				const edit = Nino.adminUi.iconButton( 'pencil', w('label/edit'), function() { go( row.key, 'fields' ) }, { small : true } );
 				const drop = Nino.adminUi.iconButton( 'trash-2', t('/_admin/common/label/delete'), function() { removeForm( row, drop ) }, { small : true, danger : true } );
+
+				// The title is the word of the action, the label also names the form: equal rows stand under each other
+				edit.setAttribute( 'aria-label', Nino.adminUi.format( w('label/edit-of'), name ) );
+				drop.setAttribute( 'aria-label', Nino.adminUi.format( w('label/delete-of'), name ) );
 
 				// The form the kernel falls back to is no definition yet: there is nothing to delete
 				return S.isDefault === true ? [ edit ] : [ edit, drop ];

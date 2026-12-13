@@ -394,6 +394,10 @@
 				const edit = Nino.adminUi.iconButton( 'pencil', w('label/edit'), function() { go( [ row.key ] ) }, { small : true } );
 				const drop = Nino.adminUi.iconButton( 'trash-2', t('/_admin/common/label/delete'), function() { removeMenu( row.key, drop ) }, { small : true, danger : true } );
 
+				// The title is the word of the action, the label also names the menu: equal rows stand under each other
+				edit.setAttribute( 'aria-label', Nino.adminUi.format( w('label/edit-of'), row.key ) );
+				drop.setAttribute( 'aria-label', Nino.adminUi.format( w('label/delete-of'), row.key ) );
+
 				return [ edit, drop ];
 			},
 			onRowClick : function( row ) { go( [ row.key ] ) },

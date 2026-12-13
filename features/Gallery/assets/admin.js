@@ -225,6 +225,9 @@
 						} );
 					}, { small : true, danger : true } );
 
+					// The title is the word of the action, the label also names the album: equal rows stand under each other
+					drop.setAttribute( 'aria-label', Nino.adminUi.format( t('/_admin/gallery/label/delete-of'), row.name !== '' ? row.name : row.key ) );
+
 					return [ open, drop ];
 				},
 				onRowClick : function( row ) { go( [ row.key ] ) },
@@ -359,6 +362,10 @@
 
 				const edit = Nino.adminUi.iconButton( 'pencil', t('/_admin/gallery/label/edit'), function() { editImage( album, image ) }, { small : true } );
 				const drop = Nino.adminUi.iconButton( 'trash-2', t('/_admin/common/label/delete'), function() { removeImage( album, image, drop ) }, { small : true, danger : true } );
+
+				// The title is the word of the action, the label also names the image
+				edit.setAttribute( 'aria-label', Nino.adminUi.format( t('/_admin/gallery/label/edit-of'), name ) );
+				drop.setAttribute( 'aria-label', Nino.adminUi.format( t('/_admin/gallery/label/delete-of'), name ) );
 
 				return { key : image.id, title : name, picture : picture, badges : [ String( index + 1 ) ], actions : [ edit, drop ] };
 			} ), { label : t('/_admin/gallery/label/images') } ) );

@@ -50,6 +50,7 @@ return [
 
 	// A theme of the own themes is deleted
 	'[[/_admin/theme-catalogue/delete/title]]'	=> 'Theme löschen',
+	'[[/_admin/theme-catalogue/delete-of]]'	=> '„%s“ löschen',
 	'[[/_admin/theme-catalogue/delete/message]]'	=> 'Theme %s mit allen Dateien löschen? Das lässt sich nicht rückgängig machen. Das Arbeits-Theme und die Website bleiben, wie sie sind. Lade das Theme vorher herunter, wenn Du eine Kopie behalten willst.',
 	'[[/_admin/theme-catalogue/delete/done]]'	=> 'Theme %s wurde gelöscht.',
 

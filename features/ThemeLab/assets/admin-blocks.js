@@ -830,7 +830,11 @@
 				{ label : word('blocks/rename'), onClick : function() { renameDialog( row, menu.button ) } },
 			] } );
 
-			buttons.push( Nino.adminUi.iconButton( 'pencil', word('blocks/edit'), function() { openVariants( row.key, { focus : true } ) }, { small : true, id : 'theme-lab-block-edit-'+ row.key } ), menu.el );
+			const edit = Nino.adminUi.iconButton( 'pencil', word('blocks/edit'), function() { openVariants( row.key, { focus : true } ) }, { small : true, id : 'theme-lab-block-edit-'+ row.key } );
+
+			// The row has a menu beside the button: the label names the block, the title is the word
+			edit.setAttribute( 'aria-label', word( 'blocks/edit/of', row.name ) );
+			buttons.push( edit, menu.el );
 		}
 		else {
 

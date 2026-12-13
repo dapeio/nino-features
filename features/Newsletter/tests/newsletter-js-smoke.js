@@ -104,6 +104,8 @@ function world( list ) {
 const text = function( root ) { return findAll( root, function() { return true } ).map( function( node ) { return node.textContent } ).join('\n') };
 const buttons = function( root ) { return findAll( root, function( node ) { return node.tagName === 'BUTTON' } ) };
 const named = function( root, name ) { return buttons( root ).filter( function( button ) { return button.textContent === name || button.getAttribute('aria-label') === name } ) };
+// The Delete buttons of a root: the title of each is the word, the aria-label also names the address of its row
+const drops = function( root ) { return buttons( root ).filter( function( button ) { return button.title === words['/_admin/common/label/delete'] } ) };
 const rowsOf = function( root ) { return findAll( root, function( node ) { return node.tagName === 'TR' && node.dataset.row !== undefined } ) };
 const settle = function() { return new Promise( function( resolve ) { setImmediate( resolve ) } ) };
 
@@ -125,12 +127,15 @@ const settle = function() { return new Promise( function( resolve ) { setImmedia
 			const badges = findAll( w.list, function( node ) { return String( node.className ).indexOf('nino-admin-badge') !== -1 } );
 			return badges.length === 3 && badges[0].textContent === '● '+ W('status/pending') && badges[0].dataset.state === 'warn' && badges[1].textContent === '✓ '+ W('status/subscribed') && badges[1].dataset.state === 'ok';
 		} )() );
-		check( 'A. a row is no target that opens something: no row listens for a click, and the delete of each row is a button of its own', rows.every( function( row ) { return ( row.listeners.click ?? [] ).length === 0 } ) && named( w.list, words['/_admin/common/label/delete'] ).length === 3 );
+		check( 'A. a row is no target that opens something: no row listens for a click, and the delete of each row is a button of its own', rows.every( function( row ) { return ( row.listeners.click ?? [] ).length === 0 } ) && drops( w.list ).length === 3 );
 		const dump = function( node ) { return node.tagName+ JSON.stringify( node.attributes ?? {} )+ ( node.children ?? [] ).map( dump ).join('') };
 		const drawn = function( button, icon ) { const svg = findAll( button, function( node ) { return node.tagName === 'SVG' } )[0]; return svg !== undefined && dump( svg ) === dump( w.ui.icon( icon ) ) };
-		check( 'A. Delete of a row is an icon button with its name: no text, the name as aria-label and title, the red one', named( w.list, words['/_admin/common/label/delete'] ).every( function( button ) {
-			return drawn( button, 'trash-2' ) && button.textContent === '' && button.title === words['/_admin/common/label/delete'] && String( button.className ).indexOf('nino-admin-btn-icon') !== -1 && String( button.className ).indexOf('nino-admin-btn-danger') !== -1;
+		check( 'A. Delete of a row is an icon button: no text, the word as title and the address of the row in the aria-label, the red one', drops( w.list ).every( function( button ) {
+			return drawn( button, 'trash-2' ) && button.textContent === '' && button.getAttribute('aria-label') !== words['/_admin/common/label/delete'] && String( button.className ).indexOf('nino-admin-btn-icon') !== -1 && String( button.className ).indexOf('nino-admin-btn-danger') !== -1;
 		} ) );
+		check( 'A. the Delete buttons of two rows have different labels, each names the address of its own row', rows.every( function( row ) {
+			return drops( row ).length === 1 && drops( row )[0].getAttribute('aria-label') === W('label/delete-of').replace( '%s', row.dataset.row );
+		} ) && new Set( drops( w.list ).map( function( button ) { return button.getAttribute('aria-label') } ) ).size === 3 );
 		check( 'A. the list has its search, the bar of the list with the two buttons, and the page a subscriber asks for a link at', findAll( w.list, function( node ) { return node.tagName === 'INPUT' && node.type === 'search' } ).length >= 1
 			&& named( w.list, W('label/copy-bcc') ).length === 1 && named( w.list, W('label/export') ).length === 1 && text( w.list ).indexOf( LIST.unsubscribeUrl ) !== -1 );
 	}
@@ -165,7 +170,7 @@ const settle = function() { return new Promise( function( resolve ) { setImmedia
 		const w = world();
 
 		w.open();
-		named( rowsOf( w.list )[0], words['/_admin/common/label/delete'] )[0].listeners.click[0]();
+		drops( rowsOf( w.list )[0] )[0].listeners.click[0]();
 
 		check( 'C. a delete asks first, at the level of what is lost for good, and says the address and what it takes: no request is made before the answer', w.questions.length === 1 && w.questions[0].level === 'destructive'
 			&& w.questions[0].options.message.indexOf('new@example.com') !== -1 && w.questions[0].options.yes === W('confirm/delete-title') && w.requests.length === 0 );
@@ -197,7 +202,7 @@ const settle = function() { return new Promise( function( resolve ) { setImmedia
 		const w = world();
 
 		w.open();
-		named( rowsOf( w.list )[0], words['/_admin/common/label/delete'] )[0].listeners.click[0]();
+		drops( rowsOf( w.list )[0] )[0].listeners.click[0]();
 		w.questions[0].options.onChoose( true );
 		w.answer( 404, { error : 'unknown email', code : 'newsletter_unknown' } );
 
@@ -225,7 +230,7 @@ const settle = function() { return new Promise( function( resolve ) { setImmedia
 		next.listeners.click[0]();
 		check( 'C. the table of more than 50 rows has a second page, and the row of it can be deleted', rowsOf( w.list ).length === 10 );
 
-		named( rowsOf( w.list )[3], words['/_admin/common/label/delete'] )[0].listeners.click[0]();
+		drops( rowsOf( w.list )[3] )[0].listeners.click[0]();
 		w.questions[0].options.onChoose( true );
 		w.answer( 200, {} );
 

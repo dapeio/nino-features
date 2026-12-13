@@ -191,7 +191,7 @@ function world( options ) {
 		byClass : function( from, cls ) { return findAll( from, function( node ) { return String( node.className ).split(/\s+/).indexOf( cls ) !== -1 } ) },
 		byTag : function( from, tag ) { return findAll( from, function( node ) { return node.tagName === tag.toUpperCase() } ) },
 		text : function( node ) { return node === undefined || node === null ? '' : node.textContent + node.children.map( w.text ).join('') },
-		button : function( from, label ) { return findAll( from, function( node ) { return node.tagName === 'BUTTON' && ( w.text( node ).trim() === label || node.getAttribute('aria-label') === label ) } )[0] },
+		button : function( from, label ) { return findAll( from, function( node ) { return node.tagName === 'BUTTON' && ( w.text( node ).trim() === label || node.getAttribute('aria-label') === label || node.title === label ) } )[0] },
 		said : function() { return w.text( h.doc.getElementById('design-fonts-say') ) },
 
 		/** The select of the font of a role in the panel, by the id the panel gives it */
@@ -280,16 +280,17 @@ function world( options ) {
 		&& full.text( card('by-hand') ).indexOf( W('installed/own') ) !== -1 );
 
 	const usedLine = full.doc.getElementById('design-fonts-used-open-sans');
-	const blocked = full.button( card('open-sans'), W('installed/remove') );
+	const blocked = full.byTag( card('open-sans'), 'button' ).find( function( button ) { return button.disabled === true } );
 
 	const reason = full.byClass( card('open-sans'), 'nino-admin-help-text' )[0];
 
 	check( 'B. a family the brand uses says where - the text and the buttons - its delete cannot be pressed, and the reason is the sentence behind the (?) beside that button, which describes it',
 		full.text( usedLine ) === W( 'installed/used', W('role/font-text')+ ', '+ W('role/font-button') ) && blocked.disabled === true
 		&& reason !== undefined && full.text( reason ) === W('installed/used-note') && blocked.attributes['aria-describedby'] === reason.id && blocked.parentNode === reason.parentNode.parentNode );
-	check( 'B. a family the brand does not use says so and can be deleted', full.text( full.doc.getElementById('design-fonts-used-inter-var') ) === W('installed/unused') && full.button( card('inter-var'), W('installed/remove') ).disabled === false );
+	check( 'B. a family the brand does not use says so and can be deleted', full.text( full.doc.getElementById('design-fonts-used-inter-var') ) === W('installed/unused') && full.byClass( card('inter-var'), 'nino-admin-btn-danger' )[0].disabled === false );
 
-	const dropButton = full.button( card('inter-var'), W('installed/remove') );
+	// The red button of the card, found apart from its title and its label, which the checks below read
+	const dropButton = full.byClass( card('inter-var'), 'nino-admin-btn-danger' )[0];
 
 	const dump = function( node ) { return node.tagName+ JSON.stringify( node.attributes ?? {} )+ ( node.children ?? [] ).map( dump ).join('') };
 	const trash = full.byTag( dropButton, 'svg' )[0];
@@ -298,8 +299,12 @@ function world( options ) {
 	check( 'B. Delete of a family draws the trash icon and is the last button of its card, after the licence; where the brand uses the family it still comes after the licence, and its (?) follows it',
 		trash !== undefined && dump( trash ) === dump( full.Nino.adminUi.icon('trash-2') ) && ofCard('inter-var')[ofCard('inter-var').length - 1] === dropButton
 		&& ofCard('open-sans').indexOf( blocked ) > ofCard('open-sans').indexOf( full.button( card('open-sans'), W('installed/license-show') ) ) && ofCard('open-sans')[ofCard('open-sans').length - 1] !== blocked );
-	check( 'B. Delete of a family is an icon button with its name - no text, the name as aria-label, red - and the licence stays a word', dropButton.textContent === '' && dropButton.getAttribute('aria-label') === W('installed/remove') && dropButton.title === W('installed/remove') && String( dropButton.className ).indexOf('nino-admin-btn-icon') !== -1
+	check( 'B. Delete of a family has the word as its title', dropButton.title === W('installed/remove') );
+	check( 'B. Delete of a family has the word with the family as its aria-label', dropButton.getAttribute('aria-label') === W( 'installed/remove-title', 'Inter <b>Var</b>' ) );
+	check( 'B. Delete of a family is an icon button - no text, red - and the licence stays a word', dropButton.textContent === '' && String( dropButton.className ).indexOf('nino-admin-btn-icon') !== -1
 		&& String( dropButton.className ).indexOf('nino-admin-btn-danger') !== -1 && full.button( card('inter-var'), W('installed/license-show') ) !== undefined );
+
+	check( 'B. the Delete buttons of two families say two different labels, each the name of its own family', blocked.getAttribute('aria-label') === W( 'installed/remove-title', 'Open Sans' ) && blocked.getAttribute('aria-label') !== dropButton.getAttribute('aria-label') );
 
 	const source = full.byTag( card('open-sans'), 'a' )[0];
 

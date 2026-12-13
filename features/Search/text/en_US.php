@@ -33,6 +33,7 @@ return [
 	'[[/_admin/search/label/elements]]'			=> 'Elements',
 	'[[/_admin/search/label/state]]'					=> 'State',
 	'[[/_admin/search/label/edit]]'					=> 'Edit',
+	'[[/_admin/search/label/edit-of]]'					=> 'Edit "%s"',
 	'[[/_admin/search/label/rebuild]]'				=> 'Rebuild',
 	'[[/_admin/search/label/rebuild-all]]'		=> 'Rebuild all',
 	'[[/_admin/search/label/search]]'				=> 'Search types',

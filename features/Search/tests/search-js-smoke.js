@@ -156,7 +156,7 @@ function panel( options ) {
 		hidden : function( el ) { return el.classList.contains('admin-hidden') },
 		tabs : function() { return withClass( list, 'nino-admin-tab' ) },
 		asked : function( action ) { return calls.filter( function( call ) { return call.action === action } ) },
-		button : function( rootEl, words ) { return found( rootEl, function( el ) { return el.tagName === 'BUTTON' && ( el.textContent === words || el.getAttribute('aria-label') === words ) } ) },
+		button : function( rootEl, words ) { return found( rootEl, function( el ) { return el.tagName === 'BUTTON' && ( el.textContent === words || el.getAttribute('aria-label') === words || el.title === words ) } ) },
 		// The tab a row is looked for in: the index and the types both list every type
 		pane : function( id ) { return found( list, function( el ) { return el.id === id } ) },
 		row : function( uri, pane ) { return found( pane || list, function( el ) { return el.tagName === 'TR' && el.dataset.row === uri } ) },
@@ -206,7 +206,11 @@ check( 'Rebuild stands only at the row where there is something to rebuild, as a
 const dump = function( node ) { return node.tagName+ JSON.stringify( node.attributes ?? {} )+ ( node.children ?? [] ).map( dump ).join('') };
 const drawn = function( button, icon ) { const svg = findAll( button, function( node ) { return node.tagName === 'SVG' } )[0]; return svg !== undefined && dump( svg ) === dump( open.ui.icon( icon ) ) };
 const editOf = open.button( open.row( '/products', open.pane('search-types') ), WORDS['/_admin/search/label/edit'] );
-check( 'Edit of a type is an icon button with its name: no text, the name as aria-label and title', editOf !== null && drawn( editOf, 'pencil' ) && editOf.textContent === '' && editOf.title === WORDS['/_admin/search/label/edit'] && editOf.classList.contains('nino-admin-btn-icon') === true );
+check( 'Edit of a type is an icon button: no text, the word as title and the word with the name of the type as aria-label', editOf !== null && drawn( editOf, 'pencil' ) && editOf.textContent === '' && editOf.title === WORDS['/_admin/search/label/edit'] && editOf.classList.contains('nino-admin-btn-icon') === true
+	&& editOf.getAttribute('aria-label') === WORDS['/_admin/search/label/edit-of'].replace( '%s', 'Products' ) );
+
+const editNotes = open.button( open.row( '/notes', open.pane('search-types') ), WORDS['/_admin/search/label/edit'] );
+check( 'the Edit buttons of two types say two different labels, each the name of its own type', editNotes !== null && editNotes.getAttribute('aria-label') === WORDS['/_admin/search/label/edit-of'].replace( '%s', 'Notes' ) && editNotes.getAttribute('aria-label') !== editOf.getAttribute('aria-label') );
 
 fire( open.button( open.list, WORDS['/_admin/search/label/rebuild-all'] ), 'click' );
 check( 'Rebuild all asks for every index, and the list is asked for again after it', open.asked('search/createindex').length === 1 && JSON.stringify( open.asked('search/createindex')[0].data ) === '{}' && open.asked('search/list').length === 2 );

@@ -4507,7 +4507,7 @@ const openVariants = function( w, key ) { fire( idOf( w, 'theme-lab-block-varian
 		&& ( fire( menuOf( rowOf( w, 'big-hero' ) ), 'click' ), itemsOf( rowOf( w, 'big-hero' ) ).map( flat ).join() === [ T('blocks/details'), T('pool/copy/title'), T('blocks/rename') ].join() )
 		&& idOf( w, 'theme-lab-block-variants-big-hero' ).tagName === 'BUTTON' && flat( idOf( w, 'theme-lab-block-variants-big-hero' ) ) === 'Name of big-hero'
 		&& w.h.admin['theme-lab'].blocks.state.lab.lead('make') === idOf( w, 'theme-lab-bar-make' ) && flat( idOf( w, 'theme-lab-bar-make' ) ) === T('bar/make') && idOf( w, 'theme-lab-blocks-take' ) === undefined );
-	check( '...Edit is the pencil: its name and its tooltip are the word, with no block in it, and its icon is the pencil', ( function() {
+	check( '...Edit is the pencil: its tooltip is the word, its name is the word with the block of its row, and its icon is the pencil', ( function() {
 
 		const x = world();
 
@@ -4515,7 +4515,18 @@ const openVariants = function( w, key ) { fire( idOf( w, 'theme-lab-block-varian
 
 		const edit = idOf( x, 'theme-lab-block-edit-used-one' );
 
-		return edit !== undefined && edit.getAttribute('aria-label') === T('blocks/edit') && edit.title === T('blocks/edit') && hasIcon( x, edit, 'pencil' );
+		return edit !== undefined && edit.getAttribute('aria-label') === x.h.ui.format( T('blocks/edit/of'), 'Name of used-one' ) && edit.title === T('blocks/edit') && hasIcon( x, edit, 'pencil' );
+	} )() );
+	check( '...the Edit buttons of two blocks say two different names, each with the block of its own row', ( function() {
+
+		const x = world();
+
+		x.open( BLOCKS(), [ 'blocks' ] );
+
+		const one = idOf( x, 'theme-lab-block-edit-used-one' );
+		const other = idOf( x, 'theme-lab-block-edit-big-hero' );
+
+		return one !== undefined && other !== undefined && other.getAttribute('aria-label') === x.h.ui.format( T('blocks/edit/of'), 'Name of big-hero' ) && one.getAttribute('aria-label') !== other.getAttribute('aria-label');
 	} )() );
 	check( '...the buttons of the row stand in the order Edit, the menu, Delete, all in view: there is no menu behind the menu', ( function() {
 

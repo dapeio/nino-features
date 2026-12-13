@@ -50,6 +50,7 @@ return [
 
 	// A theme of the own themes is deleted
 	'[[/_admin/theme-catalogue/delete/title]]'	=> 'Delete theme',
+	'[[/_admin/theme-catalogue/delete-of]]'	=> 'Delete "%s"',
 	'[[/_admin/theme-catalogue/delete/message]]'	=> 'Delete the theme %s and all its files? This can\'t be undone. The working theme and the website stay as they are. Download the theme first if you want to keep a copy.',
 	'[[/_admin/theme-catalogue/delete/done]]'	=> 'Theme %s deleted.',
 

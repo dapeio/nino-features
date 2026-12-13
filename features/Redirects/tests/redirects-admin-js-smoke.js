@@ -146,29 +146,43 @@ const open = function( w ) { return findAll( w.list, function( node ) { return S
 {
 	const w = world();
 
-	w.at( '#redirects', { rules : [ { from : '/a', to : '/b', status : 301, subtree : false, hits : 0, last : '' } ] } );
+	w.at( '#redirects', {
+		rules : [ { from : '/a', to : '/b', status : 301, subtree : false, hits : 0, last : '' }, { from : '/c', to : '/d', status : 301, subtree : false, hits : 0, last : '' } ],
+		misses : [ { path : '/old', count : 2, last : '2026-01-01 10:00:00' }, { path : '/gone', count : 1, last : '2026-01-01 10:00:00' } ],
+	} );
 
 	const dump = function( node ) { return node.tagName+ JSON.stringify( node.attributes ?? {} )+ ( node.children ?? [] ).map( dump ).join('') };
 	const drawn = function( button, icon ) { const svg = findAll( button, function( node ) { return node.tagName === 'SVG' } )[0]; return svg !== undefined && dump( svg ) === dump( w.Nino.adminUi.icon( icon ) ) };
-	const iconOf = function( row, name, icon ) {
+	// The title is the word of the action, the aria-label names the word and the address of the row
+	const iconOf = function( row, word, label, icon ) {
 		return findAll( row, function( node ) {
-			return node.tagName === 'BUTTON' && drawn( node, icon ) && node.getAttribute('aria-label') === name && node.title === name && node.textContent === '' && String( node.className ).indexOf('nino-admin-btn-icon') !== -1;
+			return node.tagName === 'BUTTON' && drawn( node, icon ) && node.getAttribute('aria-label') === label && node.title === word && node.textContent === '' && String( node.className ).indexOf('nino-admin-btn-icon') !== -1;
 		} );
 	};
 	const rowOf = function( uri ) { return findAll( w.list, function( node ) { return node.tagName === 'TR' && node.dataset.row === uri } )[0] };
 	const buttonsOf = function( row ) { return findAll( row, function( node ) { return node.tagName === 'BUTTON' } ) };
+	const of = function( key, uri ) { return words['/_admin/redirects/label/'+ key].replace( '%s', uri ) };
 
-	const rule = rowOf('/a');
-	const ruleButtons = buttonsOf( rule );
+	[ '/a', '/c' ].forEach( function( uri ) {
 
-	check( 'D. a rule has Edit and Delete as icon buttons with their name, Delete red and last', ruleButtons.length === 2 && iconOf( rule, words['/_admin/redirects/label/edit'], 'pencil' ).length === 1 && iconOf( rule, workbench['/_admin/common/label/delete'], 'trash-2' ).length === 1
-		&& ruleButtons[1] === iconOf( rule, workbench['/_admin/common/label/delete'], 'trash-2' )[0] && String( ruleButtons[1].className ).indexOf('nino-admin-btn-danger') !== -1 );
+		const rule = rowOf( uri );
+		const ruleButtons = buttonsOf( rule );
 
-	const miss = rowOf('/old');
-	const missButtons = buttonsOf( miss );
+		check( 'D. the rule of '+ uri+ ' has Edit and Delete as icon buttons, the title the word and the label naming its address, Delete red and last', ruleButtons.length === 2
+			&& iconOf( rule, words['/_admin/redirects/label/edit'], of( 'edit-of', uri ), 'pencil' ).length === 1 && iconOf( rule, workbench['/_admin/common/label/delete'], of( 'delete-of', uri ), 'trash-2' ).length === 1
+			&& ruleButtons[1] === iconOf( rule, workbench['/_admin/common/label/delete'], of( 'delete-of', uri ), 'trash-2' )[0] && String( ruleButtons[1].className ).indexOf('nino-admin-btn-danger') !== -1 );
+	} );
 
-	check( 'D. an address nothing answered keeps its word button to make a rule, and Remove is an icon button with its name, red and last', missButtons.length === 2 && missButtons[0].textContent === words['/_admin/redirects/label/make']
-		&& iconOf( miss, workbench['/_admin/common/label/remove'], 'trash-2' ).length === 1 && missButtons[1] === iconOf( miss, workbench['/_admin/common/label/remove'], 'trash-2' )[0] && String( missButtons[1].className ).indexOf('nino-admin-btn-danger') !== -1 );
+	[ '/old', '/gone' ].forEach( function( uri ) {
+
+		const miss = rowOf( uri );
+		const missButtons = buttonsOf( miss );
+
+		check( 'D. the address '+ uri+ ' nothing answered keeps its word button to make a rule, and Remove is an icon button naming the address, red and last', missButtons.length === 2 && missButtons[0].textContent === words['/_admin/redirects/label/make']
+			&& iconOf( miss, workbench['/_admin/common/label/remove'], of( 'remove-of', uri ), 'trash-2' ).length === 1 && missButtons[1] === iconOf( miss, workbench['/_admin/common/label/remove'], of( 'remove-of', uri ), 'trash-2' )[0] && String( missButtons[1].className ).indexOf('nino-admin-btn-danger') !== -1 );
+	} );
+
+	check( 'D. the six Edit, Delete and Remove buttons of the rows say six different labels', new Set( buttonsOf( w.list ).filter( function( node ) { return [ words['/_admin/redirects/label/edit'], workbench['/_admin/common/label/delete'], workbench['/_admin/common/label/remove'] ].indexOf( node.title ) !== -1 } ).map( function( node ) { return node.getAttribute('aria-label') } ) ).size === 6 );
 }
 
 done();

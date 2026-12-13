@@ -474,6 +474,7 @@ return [
 	'[[/_admin/theme-lab/blocks/state/resting]]'	=> 'Inactive: a feature the block needs is turned off.',
 	'[[/_admin/theme-lab/blocks/details]]'	=> 'Details',
 	'[[/_admin/theme-lab/blocks/edit]]'	=> 'Edit',
+	'[[/_admin/theme-lab/blocks/edit/of]]'	=> 'Edit block %s',
 	'[[/_admin/theme-lab/blocks/rename]]'	=> 'Rename',
 	'[[/_admin/theme-lab/blocks/rename/of]]'	=> 'Rename block %s',
 	'[[/_admin/theme-lab/blocks/remove]]'	=> 'Delete',

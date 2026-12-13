@@ -224,16 +224,24 @@ const open = function( w ) { return findAll( w.view, function( node ) { return S
 	const buttons = function( root ) { return findAll( root, function( node ) { return node.tagName === 'BUTTON' } ) };
 	const dump = function( node ) { return node.tagName+ JSON.stringify( node.attributes ?? {} )+ ( node.children ?? [] ).map( dump ).join('') };
 	const drawn = function( button, icon ) { const svg = findAll( button, function( node ) { return node.tagName === 'SVG' } )[0]; return svg !== undefined && dump( svg ) === dump( w.Nino.adminUi.icon( icon ) ) };
-	// An icon button draws the icon, has no text, says its name as aria-label and title, and is the red one where it takes something away
-	const iconOf = function( root, name, danger, icon ) {
+	// An icon button draws the icon, has no text, says the word of the action as title and the word with the entry as aria-label, and is the red one where it takes something away
+	const iconOf = function( root, word, label, danger, icon ) {
 		return buttons( root ).filter( function( node ) {
-			return node.getAttribute('aria-label') === name && node.title === name && node.textContent === '' && String( node.className ).indexOf('nino-admin-btn-icon') !== -1 && String( node.className ).indexOf('nino-admin-btn-danger') !== -1 === danger && drawn( node, icon );
+			return node.getAttribute('aria-label') === label && node.title === word && node.textContent === '' && String( node.className ).indexOf('nino-admin-btn-icon') !== -1 && String( node.className ).indexOf('nino-admin-btn-danger') !== -1 === danger && drawn( node, icon );
 		} );
 	};
 
 	w.at('#gallery');
-	check( 'F. a row of the albums has Open as a word and Delete as an icon button with its name', iconOf( w.list, workbench['/_admin/common/label/delete'], true, 'trash-2' ).length === 3
+	const deleteWord = workbench['/_admin/common/label/delete'];
+	const nameOfAlbum = function( key ) { return LIST.albums.find( function( one ) { return one.key === key } ).name };
+	const rowOf = function( key ) { return findAll( w.list, function( node ) { return node.tagName === 'TR' && node.dataset.row === key } )[0] };
+
+	check( 'F. a row of the albums has Open as a word and Delete as an icon button, the title is the word and the label names the album', LIST.albums.every( function( one ) {
+		return iconOf( rowOf( one.key ), deleteWord, words['/_admin/gallery/label/delete-of'].replace( '%s', nameOfAlbum( one.key ) ), true, 'trash-2' ).length === 1;
+	} ) && iconOf( w.list, deleteWord, workbench['/_admin/common/label/delete'], true, 'trash-2' ).length === 0
 		&& buttons( w.list ).filter( function( node ) { return node.textContent === words['/_admin/gallery/label/open'] } ).length === 3 );
+
+	check( 'F. the Delete buttons of the albums say three different labels', new Set( buttons( w.list ).filter( function( node ) { return node.title === deleteWord } ).map( function( node ) { return node.getAttribute('aria-label') } ) ).size === 3 );
 
 	// The album the server answers holds two pictures for as long as the album is opened
 	LIST.albums[0].images = [ { id : 'a1', caption : {}, alt : {}, thumbUrl : '/a1.jpg' }, { id : 'a2', caption : {}, alt : {}, thumbUrl : '/a2.jpg' } ];
@@ -242,10 +250,11 @@ const open = function( w ) { return findAll( w.view, function( node ) { return S
 
 	const cards = findAll( w.view, function( node ) { return node.tagName === 'ARTICLE' } );
 
-	check( 'F. a card of a picture has Edit and Delete as icon buttons, Delete last and red', cards.length === 2 && cards.every( function( card ) {
+	check( 'F. a card of a picture has Edit and Delete as icon buttons, Delete last and red, and the labels name the picture of the card', cards.length === 2 && cards.every( function( card, index ) {
 		const own = buttons( card );
-		return own.length === 2 && iconOf( card, words['/_admin/gallery/label/edit'], false, 'pencil' ).length === 1 && iconOf( card, workbench['/_admin/common/label/delete'], true, 'trash-2' ).length === 1 && own[1].getAttribute('aria-label') === workbench['/_admin/common/label/delete'];
-	} ) );
+		const picture = words['/_admin/gallery/label/picture'].replace( '%s', String( index + 1 ) );
+		return own.length === 2 && iconOf( card, words['/_admin/gallery/label/edit'], words['/_admin/gallery/label/edit-of'].replace( '%s', picture ), false, 'pencil' ).length === 1 && iconOf( card, deleteWord, words['/_admin/gallery/label/delete-of'].replace( '%s', picture ), true, 'trash-2' ).length === 1 && own[1].title === deleteWord;
+	} ) && new Set( buttons( w.view ).filter( function( node ) { return node.title === deleteWord } ).map( function( node ) { return node.getAttribute('aria-label') } ) ).size === 2 );
 }
 
 done();

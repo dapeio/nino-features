@@ -63,6 +63,7 @@ return [
 	'[[/_admin/theme/state/design-only]]'	=> 'Colours, fonts and sizes only, no theme',
 	'[[/_admin/theme/state/unfinished]]'	=> 'Incomplete',
 	'[[/_admin/theme/state/keep]]'	=> 'Save to your themes',
+	'[[/_admin/theme/state/delete-of]]'	=> 'Delete theme backup from %s',
 	'[[/_admin/theme/kept]]'	=> 'The theme %s was saved to your themes.',
 	'[[/_admin/theme/error/keep]]'	=> 'The theme from the theme backup couldn\'t be saved to your themes.',
 

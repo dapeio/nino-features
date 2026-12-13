@@ -569,7 +569,11 @@
 					actions.push( Nino.adminUi.button( t('/_admin/theme/state/keep'), function() { keep( state, panel, holder ) }, { kind : 'secondary', small : true } ) );
 			}
 
-			actions.push( Nino.adminUi.iconButton( 'trash-2', t('/_admin/common/label/delete'), function() { remove( state, data, panel, holder ) }, { danger : true, small : true } ) );
+			const drop = Nino.adminUi.iconButton( 'trash-2', t('/_admin/common/label/delete'), function() { remove( state, data, panel, holder ) }, { danger : true, small : true } );
+
+			// The title is the word of the action, the label also names the backup by its time: equal cards stand beside each other
+			drop.setAttribute( 'aria-label', Nino.adminUi.format( t('/_admin/theme/state/delete-of'), when( state.time ) ) );
+			actions.push( drop );
 
 			return {
 				key			: state.id,

@@ -9,6 +9,8 @@ return [
 	'[[/_admin/menu/label/new]]'	=> 'Neues Menü',
 	'[[/_admin/menu/label/create]]'	=> 'Menü anlegen',
 	'[[/_admin/menu/label/edit]]'	=> 'Bearbeiten',
+	'[[/_admin/menu/label/edit-of]]'	=> '„%s“ bearbeiten',
+	'[[/_admin/menu/label/delete-of]]'	=> '„%s“ löschen',
 	'[[/_admin/menu/label/name]]'	=> 'Name',
 	'[[/_admin/menu/label/key]]'	=> 'Schlüssel',
 	'[[/_admin/menu/label/entries]]'	=> 'Einträge',

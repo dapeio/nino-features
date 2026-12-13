@@ -9,6 +9,8 @@ return [
 	'[[/_admin/menu/label/new]]'	=> 'New menu',
 	'[[/_admin/menu/label/create]]'	=> 'Create menu',
 	'[[/_admin/menu/label/edit]]'	=> 'Edit',
+	'[[/_admin/menu/label/edit-of]]'	=> 'Edit "%s"',
+	'[[/_admin/menu/label/delete-of]]'	=> 'Delete "%s"',
 	'[[/_admin/menu/label/name]]'	=> 'Name',
 	'[[/_admin/menu/label/key]]'	=> 'Key',
 	'[[/_admin/menu/label/entries]]'	=> 'Entries',

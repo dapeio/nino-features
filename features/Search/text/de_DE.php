@@ -33,6 +33,7 @@ return [
 	'[[/_admin/search/label/elements]]'			=> 'Elemente',
 	'[[/_admin/search/label/state]]'					=> 'Zustand',
 	'[[/_admin/search/label/edit]]'					=> 'Bearbeiten',
+	'[[/_admin/search/label/edit-of]]'					=> '„%s“ bearbeiten',
 	'[[/_admin/search/label/rebuild]]'				=> 'Neu aufbauen',
 	'[[/_admin/search/label/rebuild-all]]'		=> 'Alle neu aufbauen',
 	'[[/_admin/search/label/search]]'				=> 'Typen suchen',

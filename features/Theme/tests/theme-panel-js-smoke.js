@@ -131,6 +131,8 @@ function world( shellMode ) {
 const buttons = function( root ) { return findAll( root, function( node ) { return node.tagName === 'BUTTON' } ) };
 const text = function( root ) { return findAll( root, function( node ) { return true } ).map( function( node ) { return node.textContent } ).join('\n') };
 const named = function( root, label ) { return buttons( root ).filter( function( button ) { return button.textContent.trim() === label || button.getAttribute('aria-label') === label } ) };
+// The Delete buttons of a root: the title of each is the word, the aria-label also names the state by its time
+const drops = function( root ) { return buttons( root ).filter( function( button ) { return button.title === 'Delete' } ) };
 const ticks = function( root ) { return findAll( root, function( node ) { return node.tagName === 'INPUT' && node.type === 'checkbox' } ) };
 const T = function( key ) { return words.en['/_admin/theme/'+ key] ?? workbench['/_admin/'+ key] };
 
@@ -151,15 +153,16 @@ const rowsOf = function( w ) { return findAll( w.mount, function( node ) { retur
 	check( 'the three states are rows, the youngest first, each with the time it was taken', rows.length === 3 && text( rows[0] ).indexOf( at( 1700000300 ) ) !== -1 && text( rows[1] ).indexOf( at( 1700000200 ) ) !== -1 && text( rows[2] ).indexOf( at( 1700000100 ) ) !== -1 );
 	check( 'what a restore was for is a date, never the name of a state: the 14 digits of the name are read as the time in UTC', text( rows[1] ).indexOf( at( Date.UTC( 2023, 10, 14, 22, 0, 0 ) / 1000 ) ) !== -1 && text( rows[1] ).indexOf( '20231114220000' ) === -1 );
 	check( 'a state of a theme says what it was for, and which theme it holds, with its version', text( rows[0] ).indexOf( 'Older 2.1.0' ) !== -1 && text( rows[0] ).indexOf( 'other' ) !== -1 );
-	check( 'and has the three buttons: Restore, Keep in own themes and Delete', named( rows[0], 'Restore' ).length === 1 && named( rows[0], T('state/keep') ).length === 1 && named( rows[0], 'Delete' ).length === 1 );
+	check( 'and has the three buttons: Restore, Keep in own themes and Delete', named( rows[0], 'Restore' ).length === 1 && named( rows[0], T('state/keep') ).length === 1 && drops( rows[0] ).length === 1 );
 	check( 'a state that was not finished says so', text( rows[1] ).indexOf( T('state/unfinished') ) !== -1 && text( rows[0] ).indexOf( T('state/unfinished') ) === -1 );
 	const dump = function( node ) { return node.tagName+ JSON.stringify( node.attributes ?? {} )+ ( node.children ?? [] ).map( dump ).join('') };
 	const drawn = function( button, icon ) { const svg = findAll( button, function( node ) { return node.tagName === 'SVG' } )[0]; return svg !== undefined && dump( svg ) === dump( w.h.ui.icon( icon ) ) };
-	check( 'Delete of a state is an icon button with its name - the trash icon, no text, the name as aria-label and title, red, and the last button of its card - and the words Restore and Keep stay words', rows.every( function( row ) {
-		return buttons( row )[buttons( row ).length - 1].getAttribute('aria-label') === 'Delete' && named( row, 'Delete' ).length === 1 && named( row, 'Delete' ).every( function( button ) { return drawn( button, 'trash-2' ) && button.textContent === '' && button.title === 'Delete' && String( button.className ).indexOf('nino-admin-btn-icon') !== -1 && String( button.className ).indexOf('nino-admin-btn-danger') !== -1 } );
+	check( 'Delete of a state is an icon button - the trash icon, no text, the word as title and the word with the time of the state as aria-label, red, and the last button of its card - and the words Restore and Keep stay words', rows.every( function( row, index ) {
+		return buttons( row )[buttons( row ).length - 1] === drops( row )[0] && drops( row ).length === 1 && drops( row ).every( function( button ) { return drawn( button, 'trash-2' ) && button.textContent === '' && button.title === 'Delete' && button.getAttribute('aria-label') === w.h.ui.format( T('state/delete-of'), at( [ 1700000300, 1700000200, 1700000100 ][index] ) ) && String( button.className ).indexOf('nino-admin-btn-icon') !== -1 && String( button.className ).indexOf('nino-admin-btn-danger') !== -1 } );
 	} ) && buttons( rows[0] ).filter( function( button ) { return button.textContent.trim() === 'Restore' || button.textContent.trim() === T('state/keep') } ).length === 2 );
-	check( 'a state that was not finished can be put back and has no button to keep it as an own theme', named( rows[1], 'Restore' ).length === 1 && named( rows[1], T('state/keep') ).length === 0 && named( rows[1], 'Delete' ).length === 1 );
-	check( 'a state of the values alone says so, and can only be deleted', text( rows[2] ).indexOf( T('state/design-only') ) !== -1 && named( rows[2], 'Restore' ).length === 0 && named( rows[2], T('state/keep') ).length === 0 && named( rows[2], 'Delete' ).length === 1 );
+	check( 'the Delete buttons of the three states say three different labels', new Set( drops( w.mount ).map( function( button ) { return button.getAttribute('aria-label') } ) ).size === 3 );
+	check( 'a state that was not finished can be put back and has no button to keep it as an own theme', named( rows[1], 'Restore' ).length === 1 && named( rows[1], T('state/keep') ).length === 0 && drops( rows[1] ).length === 1 );
+	check( 'a state of the values alone says so, and can only be deleted', text( rows[2] ).indexOf( T('state/design-only') ) !== -1 && named( rows[2], 'Restore' ).length === 0 && named( rows[2], T('state/keep') ).length === 0 && drops( rows[2] ).length === 1 );
 	check( 'the hint says how many states stay', text( w.mount ).indexOf( w.h.ui.format( T('states/hint'), 10 ) ) !== -1 && T('states/hint') !== '' );
 	check( 'the website is not in the maintenance mode, so there is no button to end it', named( w.mount, T('maintenance/off') ).length === 0 );
 
@@ -284,13 +287,13 @@ const rowsOf = function( w ) { return findAll( w.mount, function( node ) { retur
 
 	building.open();
 	building.levels.length = 0;
-	fire( named( rowsOf( building )[0], 'Delete' )[0], 'click' );
+	fire( drops( rowsOf( building )[0] )[0], 'click' );
 	check( 'deleting a state is asked in every mode: its weight is destructive', building.levels.length === 1 && building.levels[0] === 'destructive' && building.dialog() !== null );
 	check( '...the question says it cannot be taken back and has no note about visitors', text( building.dialog() ).indexOf( T('delete/message').split( '%s' )[0] ) !== -1 && text( building.dialog() ).indexOf( workbench['/_admin/mode/confirm/live'] ) === -1 );
 	building.press( 'Cancel' );
 	check( '...and No sends nothing', building.requests.length === 0 );
 
-	fire( named( rowsOf( building )[0], 'Delete' )[0], 'click' );
+	fire( drops( rowsOf( building )[0] )[0], 'click' );
 	building.press( T('delete/title') );
 	check( '...Yes deletes that state', building.requests.length === 1 && building.requests[0].action === 'theme/state-delete' && building.requests[0].payload.id === '20231114221500-3' );
 
@@ -458,7 +461,7 @@ const rowsOf = function( w ) { return findAll( w.mount, function( node ) { retur
 	const gone = world();
 
 	gone.open();
-	fire( named( rowsOf( gone )[0], 'Delete' )[0], 'click' );
+	fire( drops( rowsOf( gone )[0] )[0], 'click' );
 	gone.press( T('delete/title') );
 	gone.answer( 200, { states : [ state( '20231114220000-1' ) ], keep : 10, stamp : 'stamp-2', mode : { on : false, may : true } } );
 	check( 'a deletion is answered with the list that is left: it is drawn, and the toast says it', rowsOf( gone ).length === 1 && gone.toasts.pop() === T('deleted') );

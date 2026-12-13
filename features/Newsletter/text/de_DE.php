@@ -16,6 +16,7 @@ return [
 	'[[/_admin/newsletter/label/subscribers]]'	=> 'Abonnenten',
 	'[[/_admin/newsletter/label/search]]'			=> 'Abonnenten suchen',
 	'[[/_admin/newsletter/label/mail]]'				=> 'E-Mail',
+	'[[/_admin/newsletter/label/delete-of]]'				=> '„%s“ löschen',
 	'[[/_admin/newsletter/label/status]]'			=> 'Status',
 	'[[/_admin/newsletter/label/date]]'				=> 'Datum',
 	'[[/_admin/newsletter/label/copy-bcc]]'		=> 'BCC-Zeile kopieren',

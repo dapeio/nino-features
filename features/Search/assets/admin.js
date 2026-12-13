@@ -303,6 +303,9 @@
 
 				const edit = Nino.adminUi.iconButton( 'pencil', t('/_admin/search/label/edit'), function() { go( partsOf( 'types', slugOf( row.type ) ) ) }, { small : true } );
 
+				// The title is the word of the action, the label also names the type: equal rows stand under each other
+				edit.setAttribute( 'aria-label', Nino.adminUi.format( t('/_admin/search/label/edit-of'), nameOf( row.row ) ) );
+
 				return [ edit ];
 			},
 			onRowClick : function( row ) { go( partsOf( 'types', slugOf( row.type ) ) ) },

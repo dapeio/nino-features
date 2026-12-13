@@ -670,12 +670,18 @@
 			if( theme.kind === 'own' )
 				actions.push( Nino.adminUi.button( t('/_admin/theme-catalogue/download'), function() { download( theme, panel ) }, { kind : 'secondary', small : true } ) );
 
+			// The title of a Delete button is the word of the action, its label also names the theme: equal cards stand beside each other
+			const deleteOf = function( button ) {
+				button.setAttribute( 'aria-label', Nino.adminUi.format( t('/_admin/theme-catalogue/delete-of'), theme.name !== '' ? theme.name : theme.key ) );
+				return button;
+			};
+
 			if( theme.kind === 'own' && theme.working === false )
-				actions.push( Nino.adminUi.iconButton( 'trash-2', t('/_admin/common/label/delete'), function() { remove( theme, panel ) }, { danger : true, small : true } ) );
+				actions.push( deleteOf( Nino.adminUi.iconButton( 'trash-2', t('/_admin/common/label/delete'), function() { remove( theme, panel ) }, { danger : true, small : true } ) ) );
 
 			// An installed theme is taken away by the right that places packages, which the list says the account has; the working theme has no Delete
 			if( theme.kind === 'installed' && theme.working === false && data.catalogue === true )
-				actions.push( Nino.adminUi.iconButton( 'trash-2', t('/_admin/common/label/delete'), function() { removeInstalled( theme, panel ) }, { danger : true, small : true } ) );
+				actions.push( deleteOf( Nino.adminUi.iconButton( 'trash-2', t('/_admin/common/label/delete'), function() { removeInstalled( theme, panel ) }, { danger : true, small : true } ) ) );
 
 			if( known !== undefined )
 				place( holder, known );

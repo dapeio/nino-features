@@ -205,6 +205,9 @@
 
 				const drop = Nino.adminUi.iconButton( 'trash-2', t('/_admin/common/label/delete'), function() { remove( entries, row.email, drop ) }, { small : true, danger : true } );
 
+				// The title is the word of the action, the label also names the subscriber: equal rows stand under each other
+				drop.setAttribute( 'aria-label', Nino.adminUi.format( w('label/delete-of'), row.email ) );
+
 				return [ drop ];
 			},
 		} );

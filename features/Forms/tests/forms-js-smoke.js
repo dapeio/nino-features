@@ -160,12 +160,20 @@ const named = function( root, name ) { return buttons( root ).filter( function( 
 
 	const dump = function( node ) { return node.tagName+ JSON.stringify( node.attributes ?? {} )+ ( node.children ?? [] ).map( dump ).join('') };
 	const drawn = function( button, icon ) { const svg = findAll( button, function( node ) { return node.tagName === 'SVG' } )[0]; return svg !== undefined && dump( svg ) === dump( w.Nino.adminUi.icon( icon ) ) };
-	const iconNamed = function( root, name, icon ) { return named( root, name ).filter( function( button ) { return drawn( button, icon ) && button.textContent === '' && button.title === name && String( button.className ).indexOf('nino-admin-btn-icon') !== -1 } ) };
+	// The title is the word of the action, the aria-label names the word and the form of the row
+	const iconNamed = function( root, word, label, icon ) { return buttons( root ).filter( function( button ) { return button.getAttribute('aria-label') === label && drawn( button, icon ) && button.textContent === '' && button.title === word && String( button.className ).indexOf('nino-admin-btn-icon') !== -1 } ) };
+	const nameOfRow = function( row ) { return FORMS.find( function( form ) { return form.key === row.dataset.row } ).name };
 
-	check( 'A. Edit and Delete of a row are icon buttons that carry their name, Delete is red and stands last', rows.every( function( row ) {
+	check( 'A. Edit and Delete of a row are icon buttons with the word as title and the form in the aria-label, Delete is red and stands last', rows.every( function( row ) {
 		const own = buttons( row );
-		return iconNamed( row, W('label/edit'), 'pencil' ).length === 1 && iconNamed( row, Nino_text( 'delete' ), 'trash-2' ).length === 1 && String( iconNamed( row, Nino_text( 'delete' ), 'trash-2' )[0].className ).indexOf('nino-admin-btn-danger') !== -1 && own[own.length - 1].getAttribute('aria-label') === Nino_text( 'delete' );
+		const edit = iconNamed( row, W('label/edit'), W('label/edit-of').replace( '%s', nameOfRow( row ) ), 'pencil' );
+		const drop = iconNamed( row, Nino_text( 'delete' ), W('label/delete-of').replace( '%s', nameOfRow( row ) ), 'trash-2' );
+		return edit.length === 1 && drop.length === 1 && String( drop[0].className ).indexOf('nino-admin-btn-danger') !== -1 && own[own.length - 1] === drop[0];
 	} ) );
+
+	check( 'A. the buttons of two forms have different labels: each names its own form, and a screen reader finds one button for each', rows.length === 2
+		&& buttons( rows[0] )[0].getAttribute('aria-label') !== buttons( rows[1] )[0].getAttribute('aria-label')
+		&& rows.every( function( row ) { return buttons( row ).every( function( button ) { return button.getAttribute('aria-label').indexOf( nameOfRow( row ) ) !== -1 } ) } ) );
 
 	named( w.list, W('label/new') )[0].click();
 
@@ -184,7 +192,7 @@ const named = function( root, name ) { return buttons( root ).filter( function( 
 
 	kernelForm.open();
 
-	check( 'A. the form the kernel falls back to has no Delete in the directory, where it could only be refused', named( kernelForm.list, W('label/edit') ).length === 2 && named( kernelForm.list, Nino_text( 'delete' ) ).length === 0 );
+	check( 'A. the form the kernel falls back to has no Delete in the directory, where it could only be refused', buttons( kernelForm.list ).filter( function( button ) { return button.title === W('label/edit') } ).length === 2 && buttons( kernelForm.list ).filter( function( button ) { return button.title === Nino_text( 'delete' ) } ).length === 0 );
 }
 
 // --- B. a form ------------------------------------------------------------------------------------------------------

@@ -63,6 +63,7 @@ return [
 	'[[/_admin/theme/state/design-only]]'	=> 'Nur Farben, Schriften und Größen, kein Theme',
 	'[[/_admin/theme/state/unfinished]]'	=> 'Unvollständig',
 	'[[/_admin/theme/state/keep]]'	=> 'Als eigenes Theme speichern',
+	'[[/_admin/theme/state/delete-of]]'	=> 'Sicherung vom %s löschen',
 	'[[/_admin/theme/kept]]'	=> 'Das Theme %s ist unter den eigenen Themes gespeichert.',
 	'[[/_admin/theme/error/keep]]'	=> 'Das Theme aus der Sicherung konnte nicht unter den eigenen Themes gespeichert werden.',
 

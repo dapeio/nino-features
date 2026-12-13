@@ -393,6 +393,9 @@
 
 			const remove = Nino.adminUi.iconButton( 'trash-2', word('installed/remove'), function() { removeFont( font, remove ) }, { small : true, danger : true, disabled : used } );
 
+			// The title is the word of the action, the label also names the font
+			remove.setAttribute( 'aria-label', word( 'installed/remove-title', font.name ) );
+
 			// A button that cannot be pressed says why behind a (?) beside it and as its title; the sentence describes the button for a screen reader
 			if( used === true ) {
 

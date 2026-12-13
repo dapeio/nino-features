@@ -257,17 +257,21 @@ const shown = function( w, id ) { return findAll( w.page, function( node ) { ret
 	const rows = findAll( w.page, function( node ) { return node.tagName === 'TR' && node.dataset.row !== undefined } );
 	const dump = function( node ) { return node.tagName+ JSON.stringify( node.attributes ?? {} )+ ( node.children ?? [] ).map( dump ).join('') };
 	const drawn = function( button, icon ) { const svg = findAll( button, function( node ) { return node.tagName === 'SVG' } )[0]; return svg !== undefined && dump( svg ) === dump( w.Nino.adminUi.icon( icon ) ) };
-	const iconOf = function( row, name, icon ) {
+	// The title is the word of the action, the aria-label names the word and the menu of the row
+	const iconOf = function( row, word, label, icon ) {
 		return findAll( row, function( node ) {
-			return node.tagName === 'BUTTON' && drawn( node, icon ) && node.getAttribute('aria-label') === name && node.title === name && node.textContent === '' && String( node.className ).indexOf('nino-admin-btn-icon') !== -1;
+			return node.tagName === 'BUTTON' && drawn( node, icon ) && node.getAttribute('aria-label') === label && node.title === word && node.textContent === '' && String( node.className ).indexOf('nino-admin-btn-icon') !== -1;
 		} );
 	};
 
-	check( 'G. every row of the table has Edit and Delete as icon buttons with their name, Delete red and last', rows.length > 0 && rows.every( function( row ) {
+	check( 'G. every row of the table has Edit and Delete as icon buttons, the title the word and the label naming the menu of the row, Delete red and last', rows.length > 0 && rows.every( function( row ) {
 		const own = findAll( row, function( node ) { return node.tagName === 'BUTTON' } );
-		const drop = iconOf( row, workbench['/_admin/common/label/delete'], 'trash-2' );
-		return own.length === 2 && iconOf( row, words['/_admin/menu/label/edit'], 'pencil' ).length === 1 && drop.length === 1 && own[1] === drop[0] && String( drop[0].className ).indexOf('nino-admin-btn-danger') !== -1;
+		const drop = iconOf( row, workbench['/_admin/common/label/delete'], words['/_admin/menu/label/delete-of'].replace( '%s', row.dataset.row ), 'trash-2' );
+		return own.length === 2 && iconOf( row, words['/_admin/menu/label/edit'], words['/_admin/menu/label/edit-of'].replace( '%s', row.dataset.row ), 'pencil' ).length === 1 && drop.length === 1 && own[1] === drop[0] && String( drop[0].className ).indexOf('nino-admin-btn-danger') !== -1;
 	} ) );
+
+	check( 'G. the buttons of two menus say different labels, each the name of its own menu', rows.length >= 2 && rows[0].dataset.row !== rows[1].dataset.row
+		&& findAll( rows[0], function( node ) { return node.tagName === 'BUTTON' } )[0].getAttribute('aria-label') !== findAll( rows[1], function( node ) { return node.tagName === 'BUTTON' } )[0].getAttribute('aria-label') );
 }
 
 done();

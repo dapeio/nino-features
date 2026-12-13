@@ -286,6 +286,10 @@
 					const edit = Nino.adminUi.iconButton( 'pencil', t('/_admin/redirects/label/edit'), function() { openRule( ruleOf( row ), edit ) }, { small : true } );
 					const drop = Nino.adminUi.iconButton( 'trash-2', t('/_admin/common/label/delete'), function() { removeRule( row, drop ) }, { small : true, danger : true } );
 
+					// The title is the word of the action, the label also names the rule by its address: equal rows stand under each other
+					edit.setAttribute( 'aria-label', Nino.adminUi.format( t('/_admin/redirects/label/edit-of'), row.from ) );
+					drop.setAttribute( 'aria-label', Nino.adminUi.format( t('/_admin/redirects/label/delete-of'), row.from ) );
+
 					return [ edit, drop ];
 				},
 				onRowClick : function( row ) { openRule( ruleOf( row ), mount.querySelector( '[data-row="'+ CSS.escape( row.from ) +'"]' ) ) },
@@ -388,6 +392,9 @@
 							Nino.adminUi.say( t('/_admin/redirects/msg/removed') );
 						} );
 					}, { small : true, danger : true } );
+
+					// The title is the word of the action, the label also names the address: equal rows stand under each other
+					drop.setAttribute( 'aria-label', Nino.adminUi.format( t('/_admin/redirects/label/remove-of'), row.path ) );
 
 					return [ make, drop ];
 				},
