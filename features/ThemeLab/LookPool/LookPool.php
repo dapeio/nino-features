@@ -170,6 +170,37 @@ namespace Nino\Modules\ThemeLab {
 		}
 
 		/**
+		 *	The word for the page in the list of the looks: the text of the workbench for the page in the language - the one the project has, which an account may have changed - and, where the project has none, the one the feature ships
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$locale
+		 *
+		 *	@return 	string
+		 */
+		private static function _pageWord( array &$appData, string $locale ): string {
+
+			$key = '[[/_admin/theme-lab/components/page]]';
+			$file = dirname( __DIR__ ). '/text/'. $locale. '.php';
+			$shipped = preg_match( '/^[a-z]{2,3}_[A-Z]{2,4}$/D', $locale ) === 1 && is_file( $file ) === true ? (array) include $file : [];
+			$word = \Nino\Html::getFills( $appData, $locale )[$key] ?? $shipped[$key] ?? '';
+
+			return Take::words( $word, $locale );
+		}
+
+		/**
+		 *	Whether the entry of a look says all it has to without a css file: it sets tokens, or it is a look of the page that says its ground - the ground is the look, as the tokens are
+		 *
+		 *	@param		string		$group
+		 *	@param		string		$component
+		 *	@param		mixed			$entry				The entry of the look
+		 *
+		 *	@return 	bool
+		 */
+		private static function _says( string $group, string $component, mixed $entry ): bool {
+			return Theme::tokened( $entry ) === true || ( $group === Feature::PAGE && $component === Feature::PAGE && is_array( $entry ) === true && isset( $entry['ground'] ) === true );
+		}
+
+		/**
 		 *	The one look of an entry, where the folder is an entry by its shape: one part.json - the contract and the looks, no more - with one look of one component, and the css of that look, and no other
 		 *	file. Nothing of the kernel or of the register is asked here
 		 *
@@ -202,11 +233,18 @@ namespace Nino\Modules\ThemeLab {
 			if( is_array( $entry ) === false || isset( $entry['label'] ) === false )
 				return $parts[0]. ': the look has no label';
 
+			// The page is the group page and the component page together, as Theme::takeLook() holds it; a look of the page has no hidden, which is the theme's choice
+			if( ( $group === Feature::PAGE ) !== ( $component === Feature::PAGE ) )
+				return $parts[0]. ': the look of the page is the component page of the group page';
+
+			if( $component === Feature::PAGE && array_key_exists( 'hidden', $entry ) === true )
+				return $parts[0]. ': a look of the page has no hidden';
+
 			$path = 'parts/'. $group. '/looks/'. $component. '.'. $look. '.css';
 			$held = array_map( 'strval', array_keys( $folder ) );
 
-			// The css of a look is not asked of a look that sets tokens: it has none where the tokens are all it says
-			$wanted = isset( $folder[$path] ) === true || Theme::tokened( $entry ) === false ? [ $path, $parts[0] ] : [ $parts[0] ];
+			// The css of a look is not asked of a look that sets tokens: it has none where the tokens are all it says. A look of the page that says a ground says all it has to: its ground is the look
+			$wanted = isset( $folder[$path] ) === true || self::_says( $group, $component, $entry ) === false ? [ $path, $parts[0] ] : [ $parts[0] ];
 			sort( $held, SORT_STRING );
 			sort( $wanted, SORT_STRING );
 
@@ -243,7 +281,8 @@ namespace Nino\Modules\ThemeLab {
 
 			$one = self::_one( $folder );
 			$out = is_array( $one ) === true ? $one + [ 'reason' => '' ] : [ 'group' => '', 'component' => '', 'look' => '', 'json' => null, 'entry' => null, 'contract' => '', 'css' => '', 'path' => '', 'reason' => $one ];
-			$out['off'] = is_array( $one ) === true && isset( $appData[\Nino\Components::REGISTRY][$out['component']] ) === false;
+			// The page is no component of the register, and its looks are never off: the part of the page is the kernel's
+			$out['off'] = is_array( $one ) === true && $out['component'] !== Feature::PAGE && isset( $appData[\Nino\Components::REGISTRY][$out['component']] ) === false;
 
 			if( is_array( $one ) === false )
 				return $out;
@@ -316,6 +355,7 @@ namespace Nino\Modules\ThemeLab {
 			$locale = \Nino\Admin\Admin::sessionLocale( $appData );
 			$working = Theme::current( $appData )['files'];
 			$read = self::read( $appData );
+			$pageWord = self::_pageWord( $appData, $locale );
 			$entries = [];
 
 			foreach( $read['entries'] as $one ) {
@@ -326,7 +366,7 @@ namespace Nino\Modules\ThemeLab {
 					'key'							=> $one['key'],
 					'group'						=> Take::shown( $found['group'], \Nino\Components::NAME_LENGTH ),
 					'component'				=> Take::shown( $found['component'], \Nino\Components::NAME_LENGTH ),
-					'componentLabel'	=> Take::words( $appData[\Nino\Components::REGISTRY][$found['component']]['label'] ?? '', $locale ),
+					'componentLabel'	=> $found['component'] === Feature::PAGE ? $pageWord : Take::words( $appData[\Nino\Components::REGISTRY][$found['component']]['label'] ?? '', $locale ),
 					'look'						=> Take::shown( $found['look'], \Nino\Components::NAME_LENGTH ),
 					'labels'					=> self::_labels( $found['entry']['label'] ?? null ),
 					'directions'			=> self::_directions( $found['entry']['directions'] ?? null ),
@@ -588,7 +628,7 @@ namespace Nino\Modules\ThemeLab {
 
 			$working = Theme::current( $appData )['files'];
 			$part = json_decode( (string) ( $working['parts/'. $group. '/part.json'] ?? '' ), true );
-			$entry = Feature::takePath( $group, $component, $look ) === null || $component === '' || $group === Feature::PAGE || is_array( $part ) === false ? null : ( $part['looks'][$component][$look] ?? null );
+			$entry = Feature::takePath( $group, $component, $look ) === null || $component === '' || ( $group === Feature::PAGE ) !== ( $component === Feature::PAGE ) || is_array( $part ) === false ? null : ( $part['looks'][$component][$look] ?? null );
 
 			if( is_array( $entry ) === false ) {
 				\Nino\Http::fail( $request, 404, 'the working theme has no such look', 'theme-lab_no_look', [ Take::shown( $component. '.'. $look, 90 ) ], 'look' );
@@ -597,11 +637,15 @@ namespace Nino\Modules\ThemeLab {
 
 			unset( $entry['source'] );
 
+			// The entry of a look of the page has no hidden: the choice to hide it is the theme's
+			if( $component === Feature::PAGE )
+				unset( $entry['hidden'] );
+
 			$path = 'parts/'. $group. '/looks/'. $component. '.'. $look. '.css';
 			$folder = [ 'parts/'. $group. '/part.json' => (string) json_encode( [ 'contract' => (string) ( $part['contract'] ?? '' ), 'looks' => [ $component => [ $look => $entry ] ] ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ). "\n" ];
 
-			// A look that sets tokens and has no file is copied with none; a look that says nothing else than its label is the one with the file, empty as it is
-			if( isset( $working[$path] ) === true || Theme::tokened( $entry ) === false )
+			// A look that sets tokens and has no file is copied with none, a look of the page with a ground the same; a look that says nothing else than its label is the one with the file, empty as it is
+			if( isset( $working[$path] ) === true || self::_says( $group, $component, $entry ) === false )
 				$folder[$path] = (string) ( $working[$path] ?? '' );
 			$why = self::analyse( $appData, $key, $folder )['reason'];
 

@@ -141,6 +141,13 @@ check( 'a look is hidden: saved, the part.json has hidden true for it alone, the
 [ $status ] = $save( [ 'parts/page/part.json' => $pageWith( [ 'narrow' => $narrow, 'dark' => $part()['looks']['page']['dark'] ], [ 'standard' => [ 'page' => 'narrow' ] ] ) ] );
 check( 'the look is shown once more: the key hidden is gone from the part.json, and the kernel hides none', $status === 200 && isset( $part()['looks']['page']['narrow']['hidden'] ) === false && \Nino\Components::pageLooks( $app )['hidden'] === [] );
 
+// directions: the lab takes them at a look of the page as at a look of a component, keeps them, and hands them to the list
+[ $status ] = $save( [ 'parts/page/part.json' => $pageWith( [ 'dark' => [ 'label' => $words( 'Dunkel', 'Dark' ), 'ground' => 'dark', 'directions' => [ 'clear', 'modern' ] ] ], [ 'standard' => [ 'page' => 'narrow' ] ] ) ] );
+$own = array_column( $pageGroup()['components'][0]['own'] ?? [], null, 'look' );
+check( 'directions at a look of the page are saved: 200, the part.json has them for that look alone, the list says them and a look without has an empty list', $status === 200 && ( $part()['looks']['page']['dark']['directions'] ?? null ) === [ 'clear', 'modern' ]
+	&& isset( $part()['looks']['page']['narrow']['directions'] ) === false && ( $own['dark']['directions'] ?? null ) === [ 'clear', 'modern' ] && ( $own['narrow']['directions'] ?? null ) === [] );
+check( 'the kernel takes the part with the directions: the theme is good and the look is still one of the page', \Nino\Packages::check( $app, 'theme', $working() ) === null && isset( \Nino\Components::pageLooks( $app )['looks']['dark'] ) === true );
+
 echo "\nC. What the lab refuses\n";
 
 $before = plkTree( $dir );
@@ -155,7 +162,8 @@ $refused( 'a word that is no word of a look', [ 'parts/page/part.json' => $pageW
 $refused( 'a look with no label', [ 'parts/page/part.json' => $pageWith( [ 'bare' => [ 'tokens' => [ 'width' => '90%' ] ] ] ) ], 'theme-lab_look_label' );
 $refused( 'a token the page has none of', [ 'parts/page/part.json' => $pageWith( [ 'x' => [ 'label' => 'X', 'tokens' => [ 'nope' => '1rem' ] ] ] ) ], 'theme-lab_token' );
 $refused( 'a value the token does not take', [ 'parts/page/part.json' => $pageWith( [ 'x' => [ 'label' => 'X', 'tokens' => [ 'width' => 'wide' ] ] ] ) ], 'theme-lab_value' );
-$refused( 'directions, which only a look of a component has', [ 'parts/page/part.json' => $pageWith( [ 'x' => [ 'label' => 'X', 'directions' => [ 'clear' ] ] ] ) ], 'theme-lab_part' );
+$refused( 'directions that are no words of the list', [ 'parts/page/part.json' => $pageWith( [ 'x' => [ 'label' => 'X', 'directions' => [ 'bold' ] ] ] ) ], 'theme-lab_look_directions' );
+$refused( 'directions out of the order of the list', [ 'parts/page/part.json' => $pageWith( [ 'x' => [ 'label' => 'X', 'directions' => [ 'modern', 'clear' ] ] ] ) ], 'theme-lab_look_directions' );
 $refused( 'the ground none', [ 'parts/page/part.json' => $pageWith( [ 'x' => [ 'label' => 'X', 'ground' => 'none' ] ] ) ], 'theme-lab_look_ground' );
 $refused( 'a ground that is no word of the grounds', [ 'parts/page/part.json' => $pageWith( [ 'x' => [ 'label' => 'X', 'ground' => 'neon' ] ] ) ], 'theme-lab_look_ground' );
 $refused( 'a hidden that is no switch', [ 'parts/page/part.json' => $pageWith( [ 'x' => [ 'label' => 'X', 'hidden' => 'yes' ] ] ) ], 'theme-lab_part' );

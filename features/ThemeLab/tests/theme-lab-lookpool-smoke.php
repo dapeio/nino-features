@@ -908,6 +908,125 @@ foreach( [ 'lookpool-list' => [], 'lookpool-tile' => [ 'entry' => 'button-pill' 
 check( 'in a project that is no theme website each of the six actions is 409 theme-lab_no_theme', array_filter( $noTheme, static fn( string $says ): bool => $says !== '409 theme-lab_no_theme' ) === [] && count( $noTheme ) === 6 && is_dir( $own ) === false );
 check( 'it ended without a warning', ninoWarnings() === [] );
 
+echo "\nM. The looks of the page\n";
+
+// An entry of the look of the page: parts/page/part.json with the look as the theme has it, and the css of the look where it has one
+$pageEntry = static function( string $word, array $entry, ?string $css = null ) use ( $version ): array {
+
+	$files = [ 'parts/page/part.json' => (string) json_encode( [ 'contract' => 'kernel@^2.0', 'looks' => [ 'page' => [ $word => $entry + [ 'label' => [ 'de_DE' => ucfirst( $word ), 'en_US' => ucfirst( $word ) ] ] ] ] ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES ). "\n" ];
+
+	if( $css !== null )
+		$files['parts/page/looks/page.'. $word. '.css'] = $css;
+
+	return $files;
+};
+
+$fresh();
+lookPut( $own. '/page-narrow', $pageEntry( 'narrow', [ 'directions' => [ 'editorial', 'fine' ], 'tokens' => [ 'space-spread' => '1.25', 'width' => '46rem' ] ] ) );
+lookPut( $own. '/page-night', $pageEntry( 'night', [ 'directions' => [ 'poster', 'modern' ], 'ground' => 'dark' ] ) );
+lookPut( $own. '/page-sleek', $pageEntry( 'sleek', [ 'ground' => 'alt' ], ".page--look-sleek .section-wrap { padding-block: 1rem; }\n" ) );
+lookPut( $own. '/page-bare', $pageEntry( 'bare', [] ) );
+[ , $listed ] = $call( 'lookpool-list' );
+$narrowRow = $row( $listed['entries'], 'page-narrow' );
+$nightRow = $row( $listed['entries'], 'page-night' );
+check( 'an entry of the page is read: it is good, not off - the page is no component of the register - and it names the page as its component, in the word of the language of the session', ( $narrowRow['reason'] ?? 'x' ) === '' && ( $narrowRow['off'] ?? null ) === false
+	&& ( $narrowRow['group'] ?? '' ) === 'page' && ( $narrowRow['component'] ?? '' ) === 'page' && ( $narrowRow['look'] ?? '' ) === 'narrow' && ( $narrowRow['componentLabel'] ?? '' ) === 'Seite' && ( $narrowRow['directions'] ?? [] ) === [ 'editorial', 'fine' ] && ( $narrowRow['own'] ?? null ) === true );
+check( 'a look of the page that says nothing but its ground is an entry with no css file and no tokens: good, and a look of a ground and css is good', ( $nightRow['reason'] ?? 'x' ) === '' && ( $nightRow['off'] ?? null ) === false && ( $row( $listed['entries'], 'page-sleek' )['reason'] ?? 'x' ) === '' );
+check( 'a look of the page that says nothing but its label has no tokens and no ground, so it holds the css file all the same: without it the entry is refused', ( $row( $listed['entries'], 'page-bare' )['reason'] ?? '' ) !== '' );
+\Nino\Runtime::setSessionValue( $appData, './admin/locale', 'en_US' );
+check( 'the word of the page follows the language of the session', ( $row( $call( 'lookpool-list' )[1]['entries'], 'page-narrow' )['componentLabel'] ?? '' ) === 'Page' );
+\Nino\Runtime::setSessionValue( $appData, './admin/locale', 'de_DE' );
+
+// Importing: a look of the page, never the standard
+$before = $working();
+[ $status, $taken ] = $take( 'page-narrow' );
+$pagePart = $part( 'page' );
+check( 'an entry of the page is imported: 200, the look is in looks.page of parts/page/part.json with its tokens, directions and its source, with the contract of the entry, and the theme has no standard of the page', $status === 200 && ( $taken['taken']['group'] ?? '' ) === 'page' && ( $taken['taken']['component'] ?? '' ) === 'page'
+	&& ( $pagePart['contract'] ?? '' ) === 'kernel@^2.0' && array_keys( $pagePart['looks']['page'] ?? [] ) === [ 'narrow' ] && ( $pagePart['looks']['page']['narrow']['tokens'] ?? [] ) === [ 'space-spread' => '1.25', 'width' => '46rem' ]
+	&& ( $pagePart['looks']['page']['narrow']['directions'] ?? [] ) === [ 'editorial', 'fine' ] && ( $pagePart['looks']['page']['narrow']['source']['theme'] ?? '' ) === 'theme-lab' && isset( $pagePart['standard'] ) === false
+	&& array_keys( array_diff_assoc( $working(), $before ) ) === [ 'parts/page/part.json' ] );
+[ $status, $twice ] = $take( 'page-narrow' );
+check( 'the look the theme has is theme-lab_taken, and replace puts the entry in its place', $status === 409 && ( $twice['code'] ?? '' ) === 'theme-lab_taken' && $take( 'page-narrow', [ 'how' => 'replace' ] )[0] === 200 );
+[ $status ] = $take( 'page-night' );
+check( 'a look of the page that has a ground only is imported with no css file: 200, the ground is in the part, and there is no file of the look', $status === 200 && ( $part( 'page' )['looks']['page']['night']['ground'] ?? '' ) === 'dark' && isset( $working()['parts/page/looks/page.night.css'] ) === false );
+[ $status ] = $take( 'page-sleek' );
+check( 'a look of the page with css is imported with its file below parts/page/looks/', $status === 200 && ( $working()['parts/page/looks/page.sleek.css'] ?? '' ) === ".page--look-sleek .section-wrap { padding-block: 1rem; }\n" && isset( $part( 'page' )['standard'] ) === false );
+check( 'the list says the looks the theme has', in_array( true, [ $row( $call( 'lookpool-list' )[1]['entries'], 'page-narrow' )['has'] ?? false ], true ) === true );
+
+// The ninth look of the page is the limit, with the number the kernel has
+$fresh();
+
+for( $i = 1; $i <= 9; $i++ )
+	lookPut( $own. '/page-l'. $i, $pageEntry( 'l'. $i, [ 'tokens' => [ 'width' => ( 40 + $i ). 'rem' ] ] ) );
+
+$statuses = [];
+
+for( $i = 1; $i <= 8; $i++ )
+	$statuses[] = $take( 'page-l'. $i )[0];
+
+$before = $working();
+[ $status, $over ] = $take( 'page-l9' );
+check( 'eight looks of the page are imported: 200 each; the ninth is 409 theme-lab_pool_look_limit with the look, the page and eight, and nothing is written', $statuses === array_fill( 0, 8, 200 ) && $status === 409 && ( $over['code'] ?? '' ) === 'theme-lab_pool_look_limit'
+	&& ( $over['params'] ?? [] ) === [ 'l9', 'page', 8 ] && $working() === $before && count( $part( 'page' )['looks']['page'] ) === 8 );
+check( 'it ended without a warning', ninoWarnings() === [] );
+
+// Copying: a look of the page of the saved theme is an entry of the pool in the form of the theme
+$fresh();
+lookPut( $own. '/page-narrow', $pageEntry( 'narrow', [ 'directions' => [ 'editorial', 'fine' ], 'tokens' => [ 'width' => '46rem' ] ] ) );
+lookPut( $own. '/page-night', $pageEntry( 'night', [ 'directions' => [ 'poster', 'modern' ], 'ground' => 'dark' ] ) );
+$take( 'page-narrow' );
+$take( 'page-night' );
+$partJson = $part( 'page' );
+$partJson['looks']['page']['narrow']['hidden'] = true;
+[ $status ] = lookCall( $appData, 'save', [ 'stamp' => $stamp(), 'files' => [ 'parts/page/part.json' => (string) json_encode( $partJson ), 'parts/page/looks/page.narrow.css' => ".page--look-narrow .section-wrap { padding-block: 2rem; }\n" ] ] );
+check( 'the lab saves the page look with a css file and hidden', $status === 200 && ( $part( 'page' )['looks']['page']['narrow']['hidden'] ?? null ) === true );
+[ $status, $copied ] = $call( 'lookpool-copy', [ 'group' => 'page', 'component' => 'page', 'look' => 'narrow', 'entry' => 'my-narrow', 'stamp' => $stamp() ] );
+$files = lookFilesOf( $own. '/my-narrow' );
+$json = json_decode( (string) ( $files['parts/page/part.json'] ?? '' ), true );
+check( 'a look of the page is copied into the own pool: 200; the entry is parts/page/part.json and the css of the look and no more', $status === 200 && $copied === [ 'key' => 'my-narrow', 'replaced' => false ] && array_keys( $files ) === [ 'parts/page/looks/page.narrow.css', 'parts/page/part.json' ]
+	&& $files['parts/page/looks/page.narrow.css'] === ".page--look-narrow .section-wrap { padding-block: 2rem; }\n" );
+check( 'the entry has the contract of the page, the one look with its label, directions and tokens as the theme has them, and no source, no hidden, no standard', ( $json['contract'] ?? '' ) === 'kernel@^2.0' && array_keys( $json ) === [ 'contract', 'looks' ] && array_keys( $json['looks'] ) === [ 'page' ]
+	&& array_keys( $json['looks']['page'] ) === [ 'narrow' ] && array_keys( $json['looks']['page']['narrow'] ) === [ 'label', 'directions', 'tokens' ] && $json['looks']['page']['narrow']['tokens'] === [ 'width' => '46rem' ] && $json['looks']['page']['narrow']['directions'] === [ 'editorial', 'fine' ] );
+[ $status, $copiedNight ] = $call( 'lookpool-copy', [ 'group' => 'page', 'component' => 'page', 'look' => 'night', 'entry' => 'my-night', 'stamp' => $stamp() ] );
+check( 'a look of the page that has a ground and no css is copied with no css file: the entry is its part.json alone, and the list has it as good', $status === 200 && array_keys( lookFilesOf( $own. '/my-night' ) ) === [ 'parts/page/part.json' ]
+	&& ( $row( $call( 'lookpool-list' )[1]['entries'], 'my-night' )['reason'] ?? 'x' ) === '' );
+[ $status, $named ] = $call( 'lookpool-copy', [ 'group' => 'page', 'component' => 'page', 'look' => 'night', 'stamp' => $stamp() ] );
+check( 'with no key the key is page-<look>: the own pool holds it, so it is asked first - 409 theme-lab_pool_look_ask with the key', $status === 409 && ( $named['code'] ?? '' ) === 'theme-lab_pool_look_ask' && ( $named['key'] ?? '' ) === 'page-night' );
+[ $status, $named ] = $call( 'lookpool-copy', [ 'group' => 'page', 'component' => 'page', 'look' => 'night', 'stamp' => $stamp(), 'over' => true ] );
+check( 'over replaces it under that key: 200, replaced', $status === 200 && ( $named['key'] ?? '' ) === 'page-night' && ( $named['replaced'] ?? null ) === true );
+[ $status, $wrong ] = $call( 'lookpool-copy', [ 'group' => 'button', 'component' => 'page', 'look' => 'night', 'stamp' => $stamp() ] );
+check( 'the page is the group page: the component page of another group is no look of the theme, 404', $status === 404 && ( $wrong['code'] ?? '' ) === 'theme-lab_no_look' );
+[ $status, $absent ] = $call( 'lookpool-copy', [ 'group' => 'page', 'component' => 'page', 'look' => 'nothing', 'stamp' => $stamp() ] );
+check( 'a look of the page the theme has not is 404 theme-lab_no_look', $status === 404 && ( $absent['code'] ?? '' ) === 'theme-lab_no_look' );
+
+// What an entry of the page may not be: a hidden, a page look in another group, a look of another component in the group page, a ground alone at a component
+$refusals = [
+	'page-hidden'		=> $pageEntry( 'hid', [ 'ground' => 'dark', 'hidden' => true ] ),
+	'page-elsewhere'	=> [ 'parts/foo/part.json' => $pageEntry( 'x', [ 'ground' => 'dark' ] )['parts/page/part.json'], 'parts/foo/looks/page.x.css' => ".page--look-x .a { gap: 0; }\n" ],
+	'foo-in-page'		=> [ 'parts/page/part.json' => (string) json_encode( [ 'contract' => 'basis@^1.0', 'looks' => [ 'button' => [ 'x' => [ 'label' => 'X', 'ground' => 'dark' ] ] ] ] ), 'parts/page/looks/button.x.css' => ".button--look-x { gap: 0; }\n" ],
+	'button-ground'	=> [ 'parts/section/part.json' => (string) json_encode( [ 'contract' => 'basis@^1.0', 'looks' => [ 'section-col' => [ 'x' => [ 'label' => 'X', 'ground' => 'alt' ] ] ] ] ) ],
+];
+
+foreach( $refusals as $key => $files )
+	lookPut( $own. '/'. $key, $files );
+
+[ , $listed ] = $call( 'lookpool-list' );
+
+foreach( [ 'page-hidden' => 'a look of the page with hidden', 'page-elsewhere' => 'a look of the page in another group', 'foo-in-page' => 'a look of a component in the group page', 'button-ground' => 'a ground alone at a component of a group, which needs its css' ] as $key => $what ) {
+
+	$one = $row( $listed['entries'], $key );
+	check( $what. ' is refused with a reason and is not listed as the page: '. $key, ( $one['reason'] ?? '' ) !== '' && ( $one['componentLabel'] ?? '' ) !== 'Seite' );
+}
+
+foreach( array_keys( $refusals ) as $key )
+	lookRemove( $own. '/'. $key );
+
+// The file packs them
+[ $status, $bytes ] = lookCall( $appData, 'pool-download' );
+$packed = lookRead( $bytes, 'pool-looks' );
+check( 'the file of the pool packs the entries of the page: 200, with parts/page/part.json of each and the css file of the one that has it', $status === 200 && is_array( $packed ) === true && isset( $packed['my-narrow/parts/page/part.json'], $packed['my-narrow/parts/page/looks/page.narrow.css'], $packed['my-night/parts/page/part.json'] ) === true && isset( $packed['my-night/parts/page/looks/page.night.css'] ) === false );
+check( 'it ended without a warning', ninoWarnings() === [] );
+
 echo "\nL. The words\n";
 
 $sentences = [ 'de_DE' => include $features. '/ThemeLab/text/de_DE.php', 'en_US' => include $features. '/ThemeLab/text/en_US.php' ];

@@ -1696,7 +1696,7 @@
 		return tokens !== null && typeof tokens === 'object' && Array.isArray( tokens ) === false ? Object.assign( {}, tokens ) : {};
 	};
 
-	// What the working theme says of the looks of a group: component => look => { label, ground, directions, tokens, css, source } - directions is the list of words of a look of a component, in the order of the list, and has no key in a style of the page - and component => the word of its standard look
+	// What the working theme says of the looks of a group: component => look => { label, ground, directions, tokens, css, source } - directions is the list of words of a look, in the order of the list - and component => the word of its standard look
 	const stateOf = function( entry ) {
 
 		const state = { looks : {}, standard : {} };
@@ -1709,11 +1709,11 @@
 			component.own.forEach( function( own ) {
 				state.looks[component.component][own.look] = { label : own.label, ground : own.ground, tokens : lookTokens( own.tokens ), css : own.css, source : own.source === true };
 
-				// Only a style of the page can be hidden, and only a style of a component has directions
+				state.looks[component.component][own.look].directions = Array.isArray( own.directions ) === true ? own.directions.slice() : [];
+
+				// Only a style of the page can be hidden
 				if( entry.group === 'page' )
 					state.looks[component.component][own.look].hidden = own.hidden === true;
-				else
-					state.looks[component.component][own.look].directions = Array.isArray( own.directions ) === true ? own.directions.slice() : [];
 			} );
 
 			if( component.standard !== 'regular' )
@@ -1771,7 +1771,7 @@
 				else
 					delete entry.ground;
 
-				// The directions of a look of a component are the draft's, in the order of the list: a look with none says none by leaving the key out
+				// The directions of a look are the draft's, in the order of the list: a look with none says none by leaving the key out
 				if( ( draft.looks[component][look].directions ?? [] ).length > 0 )
 					entry.directions = draft.looks[component][look].directions.slice();
 				else
@@ -1936,10 +1936,7 @@
 			return null;
 
 		state.looks[component] = state.looks[component] ?? {};
-		state.looks[component][look] = { label : label, ground : '', tokens : {}, css : '', source : false };
-
-		if( group !== 'page' )
-			state.looks[component][look].directions = [];
+		state.looks[component][look] = { label : label, ground : '', directions : [], tokens : {}, css : '', source : false };
 
 		return state.looks[component][look];
 	};
@@ -1948,14 +1945,12 @@
 	const blankLook = function( group, label, source = undefined ) {
 
 		const entry = source === undefined
-			? { label : label, ground : '', tokens : {}, css : '', source : false }
-			: { label : label, ground : source.ground, tokens : copyOf( source.tokens ), css : source.css, source : false };
+			? { label : label, ground : '', directions : [], tokens : {}, css : '', source : false }
+			: { label : label, ground : source.ground, directions : ( source.directions ?? [] ).slice(), tokens : copyOf( source.tokens ), css : source.css, source : false };
 
-		// A style of the page can be hidden, a style of a component has directions - a copy has those of its source, a new one has none
+		// A style of the page can be hidden: a copy is not
 		if( group === 'page' )
 			entry.hidden = false;
-		else
-			entry.directions = source === undefined ? [] : ( source.directions ?? [] ).slice();
 
 		return entry;
 	};
@@ -2745,8 +2740,7 @@
 			addDialog( group, component, { word : copyWord( group, component, row.look ), label : L.draft[group].looks[component.component][row.look].label, from : row.look }, menu.button );
 		} } );
 
-		// The styles of the page have no pool
-		if( typeof lookPool() === 'object' && group !== 'page' )
+		if( typeof lookPool() === 'object' )
 			items.push( { label : word('looks/pool'), onClick : function() { toLookPool( group, component, row.look, menu.button ) } } );
 
 		const menu = Nino.adminUi.menuButton( { label : Nino.adminUi.text('/_admin/common/table/more'), small : true, items : items, id : id('more') } );
@@ -4294,8 +4288,7 @@
 		if( component.grounds.length > 0 )
 			groundField( editor, pane, component, held, stem );
 
-		// Only a style of a component has directions
-		if( group !== 'page' && L.directions.length > 0 )
+		if( L.directions.length > 0 )
 			directionsField( editor, pane, held, stem );
 
 		// A style of the page can be hidden: the tool that offers the styles of the page - the dialog of a page in the Builder - leaves it out, and the pages that have it keep it

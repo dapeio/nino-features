@@ -7467,6 +7467,9 @@ const PAGE_PART = function( own, standard ) {
 		if( Object.keys( one.tokens ).length > 0 )
 			looks[one.look].tokens = one.tokens;
 
+		if( ( one.directions ?? [] ).length > 0 )
+			looks[one.look].directions = one.directions;
+
 		if( one.hidden === true )
 			looks[one.look].hidden = true;
 	} );
@@ -7493,7 +7496,7 @@ const pageActions = function( row ) { return findAll( row, function( n ) { retur
 const pagePart = function( w ) { const files = w.h.admin['theme-lab'].model.state.files; return files['parts/page/part.json'] === undefined ? null : JSON.parse( files['parts/page/part.json'] ) };
 
 {
-	// The list of the page: the base style, the styles of the theme with their marks, the button that adds one, and no style pool
+	// The list of the page: the base style, the styles of the theme with their marks, the button that adds one, and the style pool
 	const w = world();
 
 	w.open( PAGE_ANSWER( [ PAGE_NARROW(), PAGE_DARK() ], 'narrow', { uses : { known : true, looks : { page : { narrow : NAMED( 2, [ 'page-a', 'page-b' ] ), ghost : NAMED( 1, [ 'page-c' ] ) } }, bare : {} } } ), [ 'looks', 'page' ] );
@@ -7502,7 +7505,7 @@ const pagePart = function( w ) { const files = w.h.admin['theme-lab'].model.stat
 	check( 'the standard style of the page is marked Default, a style that templates use says how many, a hidden style says it, and a missing one how many templates use it', styleMarks( pageRow( w, 'narrow' ) ).join() === T('looks/mark/standard') && text( pageRow( w, 'narrow' ) ).indexOf( w.h.ui.format( T('looks/used'), 2 ) ) !== -1
 		&& styleMarks( pageRow( w, 'dark' ) ).join() === T('looks/mark/hidden') && styleMarks( pageRow( w, 'regular' ) ).join() === '' && styleMarks( pageRow( w, 'ghost' ) ).join() === w.h.ui.format( T('looks/mark/missing/one'), 1 ) );
 	check( 'the base style has Edit and Make default, a style of the theme has Edit, the menu and Delete, a missing style has Create', pageActions( pageRow( w, 'regular' ) ).join() === 'edit,standard' && pageButton( w, 'edit', 'narrow' ) !== undefined && pageButton( w, 'more', 'narrow' ) !== undefined && pageButton( w, 'remove', 'narrow' ) !== undefined && pageButton( w, 'make', 'ghost' ) !== undefined );
-	check( 'the menu of a style of the page has Duplicate and, the style being the standard, no Make default - and no entry for the look pool, which the page has none of', styleMenu( pageRow( w, 'narrow' ) ).map( function( n ) { return n.textContent.trim() } ).join() === T('looks/duplicate') && styleMenu( pageRow( w, 'dark' ) ).map( function( n ) { return n.textContent.trim() } ).join() === [ T('looks/standard/set'), T('looks/duplicate') ].join() );
+	check( 'the menu of a style of the page has Duplicate and, the style being the standard, no Make default - and Copy to look pool, as a style of a component has', styleMenu( pageRow( w, 'narrow' ) ).map( function( n ) { return n.textContent.trim() } ).join() === [ T('looks/duplicate'), T('looks/pool') ].join() && styleMenu( pageRow( w, 'dark' ) ).map( function( n ) { return n.textContent.trim() } ).join() === [ T('looks/standard/set'), T('looks/duplicate'), T('looks/pool') ].join() );
 	check( 'the intro and the count are the page\'s: a style of the page, two of eight', text( w.mount ).indexOf( T('page/looks/intro') ) !== -1 && text( boxOf( w, 'page' ) ).indexOf( w.h.ui.format( T('looks/count'), 2, 8 ) ) !== -1 );
 	check( 'a template that names a style the theme has not is said in the words of the page', text( boxOf( w, 'page' ) ).indexOf( w.h.ui.format( T('page/hits/missing/one'), 1 ) ) !== -1 );
 
@@ -7610,14 +7613,65 @@ const pagePart = function( w ) { const files = w.h.admin['theme-lab'].model.stat
 }
 
 {
-	// A style of the page has no directions: the tab Details has no field of them even where the server gave the words
+	// A style of the page has directions as a style of a component has: the tab Details has the list of ticks beside the switch Hidden, a tick is the draft in the order of the list, and a change of the label keeps them
+	const WORDS = [ 'clear', 'soft', 'sharp', 'editorial', 'fine', 'poster', 'playful', 'technical', 'classic', 'modern' ];
 	const w = world();
 
-	w.open( PAGE_ANSWER( [ PAGE_NARROW() ], undefined, { directions : [ 'clear', 'soft' ] } ), [ 'looks', 'page', 'page', 'narrow', 'details' ] );
+	w.open( PAGE_ANSWER( [ PAGE_NARROW( { directions : [ 'clear', 'soft' ] } ), PAGE_DARK() ], undefined, { directions : WORDS } ), [ 'looks', 'page', 'page', 'narrow', 'details' ] );
 
+	const model = w.h.admin['theme-lab'].model;
 	const pane = findAll( w.mount, function( n ) { return n.dataset !== undefined && n.dataset.part === 'details' && n.parentNode !== undefined && n.parentNode.dataset !== undefined && n.parentNode.dataset.look === 'narrow' } )[0];
+	const ticks = function() { return findAll( pane, function( n ) { return n.tagName === 'INPUT' && n.type === 'checkbox' && WORDS.indexOf( n.value ) !== -1 } ) };
+	const ticked = function() { return ticks().filter( function( n ) { return n.checked === true } ).map( function( n ) { return n.value } ).join() };
 
-	check( 'a style of the page has the switch Hidden and no list of ticks for directions', pane !== undefined && findAll( pane, function( n ) { return n.tagName === 'FIELDSET' } ).length === 0 && text( pane ).indexOf( T('looks/directions/help') ) === -1 && text( pane ).indexOf( T('looks/hidden/help') ) !== -1 );
+	check( 'a style of the page has the switch Hidden and the list of ticks for directions, one for each word of the server, the ones of the style ticked', pane !== undefined && findAll( pane, function( n ) { return n.tagName === 'FIELDSET' && text( n ).indexOf( T('looks/directions') ) !== -1 } ).length === 1
+		&& ticks().map( function( n ) { return n.value } ).join() === WORDS.join() && ticked() === 'clear,soft' && text( pane ).indexOf( T('looks/hidden/help') ) !== -1 );
+	check( '...and the draft is the theme\'s', pagePart( w ) === null && model.isDirty() === false );
+
+	ticks().find( function( n ) { return n.value === 'modern' } ).checked = true;
+	fire( ticks().find( function( n ) { return n.value === 'modern' } ), 'change' );
+	check( 'a tick is the draft: the entry has the words in the order of the list', pagePart( w ).looks.page.narrow.directions.join() === 'clear,soft,modern' && model.isDirty() === true && ticks().filter( function( n ) { return n.disabled === true } ).length === 7 );
+
+	const labelEn = findAll( pane, function( n ) { return n.tagName === 'INPUT' && n.dataset !== undefined && String( n.dataset.key ).indexOf( 'theme-lab-look-label-page-page-narrow' ) === 0 && n.dataset.locale === 'en_US' } )[0];
+
+	typeInto( labelEn, 'Narrow, edited' );
+	check( 'a label that is changed keeps the directions: the entry of the draft has the new label and the same words', pagePart( w ).looks.page.narrow.label.en_US === 'Narrow, edited' && pagePart( w ).looks.page.narrow.directions.join() === 'clear,soft,modern' );
+
+	w.rest();
+	w.answer( 200, { token : 'tok1', query : 'nino-preview=tok1', ttl : 900 } );
+	model.save( function() {} );
+	const saved = w.reply( 'theme-lab/save', 200, { stamp : 'stamp-2', parts : { page : '{}' }, looks : LOOKS(), uses : USES() } );
+
+	check( 'the save sends the part.json of the page with the directions of the style, the label changed and no directions on a style that has none', JSON.parse( saved.payload.files['parts/page/part.json'] ).looks.page.narrow.directions.join() === 'clear,soft,modern'
+		&& JSON.parse( saved.payload.files['parts/page/part.json'] ).looks.page.narrow.label.en_US === 'Narrow, edited' && JSON.parse( saved.payload.files['parts/page/part.json'] ).looks.page.dark.directions === undefined );
+}
+
+{
+	// The menu of a style of the page copies it into the look pool: the group is the page, as the component is
+	const w = world();
+	const told = [];
+
+	w.open( PAGE_ANSWER( [ PAGE_NARROW() ] ), [ 'looks', 'page' ] );
+	w.h.ui.say = function( words ) { told.push( words ) };
+	w.requests.length = 0;
+	fire( styleItem( pageRow( w, 'narrow' ), T('looks/pool') ), 'click' );
+	check( 'a press sends the group page, the component page and the word on the stamp', w.requests.length === 1 && w.requests[0].action === 'theme-lab/lookpool-copy' && JSON.stringify( w.requests[0].payload ) === JSON.stringify( { stamp : 'stamp-1', group : 'page', component : 'page', look : 'narrow', over : false } ) );
+	w.reply( 'theme-lab/lookpool-copy', 200, { key : 'page-narrow', replaced : false } );
+	check( 'the answer is said', told.length === 1 );
+}
+
+{
+	// Duplicating a style of the page: the copy has the directions of its source, is not hidden, and the source keeps its own
+	const w = world();
+
+	w.open( PAGE_ANSWER( [ PAGE_NARROW( { directions : [ 'clear', 'soft' ] } ) ], undefined, { directions : [ 'clear', 'soft', 'sharp' ] } ), [ 'looks', 'page' ] );
+	fire( styleItem( pageRow( w, 'narrow' ), T('looks/duplicate') ), 'click' );
+	w.press( T('looks/create/submit') );
+
+	const copied = pagePart( w );
+
+	check( 'a copy of a style of the page has the directions of the style it copies, and the style keeps its own', copied !== null && Object.keys( copied.looks.page ).length === 2 && copied.looks.page['narrow-2'] !== undefined
+		&& copied.looks.page['narrow-2'].directions.join() === 'clear,soft' && copied.looks.page.narrow.directions.join() === 'clear,soft' && copied.looks.page['narrow-2'].hidden === undefined );
 }
 
 {
