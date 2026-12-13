@@ -1,0 +1,25 @@
+{
+	"name": {
+		"de_DE": "Hero mit Video",
+		"en_US": "Hero with a video"
+	},
+	"description": {
+		"de_DE": "Einstieg mit Überschrift, Text und Knopf. Das Video steht neben dem Text oder darunter und lädt erst nach einem Klick.",
+		"en_US": "Opening section with a headline, text and a button. The video stands beside the text or below it and loads only after a press."
+	},
+	"category": "intro",
+	"rank": 70,
+	"images": {},
+	"label": {
+		"de_DE": "Video neben dem Text",
+		"en_US": "Video beside the text"
+	},
+	"variants": {
+		"below": {
+			"label": {
+				"de_DE": "Video darunter",
+				"en_US": "Video below"
+			}
+		}
+	}
+}

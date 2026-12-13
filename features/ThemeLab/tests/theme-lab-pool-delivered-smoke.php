@@ -265,6 +265,11 @@ $pages = [
 	'newsletter-band' => [ 'action', [ 'picture' ] ],
 	'location-hours' => [ 'contact', [ 'map-top', 'no-map' ] ],
 	'usp-bar' => [ 'trust', [ 'lines' ] ],
+	'page-header-image' => [ 'intro', [ 'surface', 'slim' ] ],
+	'hero-video' => [ 'intro', [ 'below' ] ],
+	'posts-teaser' => [ 'content', [ 'list' ] ],
+	'gallery-teaser' => [ 'content', [ 'mosaic' ] ],
+	'jobs-list' => [ 'content', [ 'cards' ] ],
 ];
 $containers = \Nino\Components::containers( $appData );
 $parse = static fn( string $source ): array => \Nino\Markup::parse( $source, $containers );

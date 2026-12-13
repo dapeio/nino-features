@@ -1,0 +1,41 @@
+{
+	"name": {
+		"de_DE": "Seitenkopf mit Bild",
+		"en_US": "Page header with picture"
+	},
+	"description": {
+		"de_DE": "Kopf einer Unterseite mit Dachzeile, Titel und Einleitung, auf einem Bild, auf einer Fläche oder als schmales Band.",
+		"en_US": "Header of an inner page with an eyebrow, a title and an introduction, on a picture, on a surface or as a slim band."
+	},
+	"category": "intro",
+	"rank": 60,
+	"images": {
+		"background": {
+			"placeholder": "/nino/placeholder/landscape",
+			"width": 1600,
+			"height": 900,
+			"label": {
+				"de_DE": "Hintergrundbild",
+				"en_US": "Background picture"
+			}
+		}
+	},
+	"label": {
+		"de_DE": "Mit Bild",
+		"en_US": "With picture"
+	},
+	"variants": {
+		"surface": {
+			"label": {
+				"de_DE": "Mit Fläche",
+				"en_US": "On a surface"
+			}
+		},
+		"slim": {
+			"label": {
+				"de_DE": "Schmal",
+				"en_US": "Slim"
+			}
+		}
+	}
+}

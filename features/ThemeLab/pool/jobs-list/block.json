@@ -1,0 +1,25 @@
+{
+	"name": {
+		"de_DE": "Stellenliste",
+		"en_US": "List of jobs"
+	},
+	"description": {
+		"de_DE": "Überschrift mit Einleitung und eine Zeile oder Karte je Stelle, dazu ein Hinweis auf Initiativbewerbungen. Welche Stellen sie zeigt, wählt in der erweiterten Ansicht, wer gestaltet.",
+		"en_US": "A headline with an introduction and a row or card for each job, with a note on unsolicited applications. Whoever designs chooses in the extended view which jobs it shows."
+	},
+	"category": "content",
+	"rank": 170,
+	"images": {},
+	"label": {
+		"de_DE": "Liste",
+		"en_US": "List"
+	},
+	"variants": {
+		"cards": {
+			"label": {
+				"de_DE": "Karten",
+				"en_US": "Cards"
+			}
+		}
+	}
+}

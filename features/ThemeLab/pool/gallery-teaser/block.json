@@ -1,0 +1,25 @@
+{
+	"name": {
+		"de_DE": "Galerie als Teaser",
+		"en_US": "Gallery as a teaser"
+	},
+	"description": {
+		"de_DE": "Überschrift mit Einleitung und die Bilder eines Albums als Raster oder als dichtes Mosaik, dazu ein Knopf zur Galerie.",
+		"en_US": "A headline with an introduction and the pictures of an album as a grid or as a dense mosaic, with a button to the gallery."
+	},
+	"category": "content",
+	"rank": 160,
+	"images": {},
+	"label": {
+		"de_DE": "Raster",
+		"en_US": "Grid"
+	},
+	"variants": {
+		"mosaic": {
+			"label": {
+				"de_DE": "Mosaik",
+				"en_US": "Mosaic"
+			}
+		}
+	}
+}

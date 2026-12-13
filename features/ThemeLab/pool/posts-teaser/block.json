@@ -1,0 +1,25 @@
+{
+	"name": {
+		"de_DE": "Beiträge als Teaser",
+		"en_US": "Posts as a teaser"
+	},
+	"description": {
+		"de_DE": "Überschrift mit Einleitung und die neuesten drei Beiträge als Karten oder als Liste, dazu ein Knopf zu allen Beiträgen.",
+		"en_US": "A headline with an introduction and the latest three posts as cards or as a list, with a button to all posts."
+	},
+	"category": "content",
+	"rank": 150,
+	"images": {},
+	"label": {
+		"de_DE": "Drei Karten",
+		"en_US": "Three cards"
+	},
+	"variants": {
+		"list": {
+			"label": {
+				"de_DE": "Liste",
+				"en_US": "List"
+			}
+		}
+	}
+}
