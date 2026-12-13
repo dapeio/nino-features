@@ -1,0 +1,21 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"section-col": {
+			"offset": {
+				"label": {
+					"de_DE": "Versetzter Schatten",
+					"en_US": "Offset shadow"
+				},
+				"directions": [
+					"sharp",
+					"playful"
+				],
+				"tokens": {
+					"section-col.line": "300%",
+					"section-col.radius": "0"
+				}
+			}
+		}
+	}
+}

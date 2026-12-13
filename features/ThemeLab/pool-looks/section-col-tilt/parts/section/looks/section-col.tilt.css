@@ -1,0 +1,7 @@
+/*	Column, tilted: every column at an odd place of its row is turned a little against the clock and every one at an even place with it; where the page allows motion, the pointer sets it straight	*/
+.section-col--look-tilt:nth-child( odd ) { rotate: -1.5deg; }
+.section-col--look-tilt:nth-child( even ) { rotate: 1.5deg; }
+@media (prefers-reduced-motion: no-preference) {
+	.section-col--look-tilt { transition: rotate var(--page-motion); }
+	.section-col--look-tilt:nth-child( n ):hover { rotate: 0deg; }
+}

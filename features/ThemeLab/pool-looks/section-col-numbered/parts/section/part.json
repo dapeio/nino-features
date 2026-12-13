@@ -1,0 +1,17 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"section-col": {
+			"numbered": {
+				"label": {
+					"de_DE": "Nummer",
+					"en_US": "Number"
+				},
+				"directions": [
+					"editorial",
+					"poster"
+				]
+			}
+		}
+	}
+}

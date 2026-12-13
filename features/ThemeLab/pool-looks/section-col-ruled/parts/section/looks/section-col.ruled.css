@@ -1,0 +1,2 @@
+/*	Column, rule at the bottom: no surface and no frame, only a line in the ink under the column that is twice the width of the line, with the padding of the column between the content and the line	*/
+.section-col--look-ruled { padding-block-end: var(--section-col--inset); border-block-end: calc( var(--section-col-line) * 2 ) solid var(--brand-ink); }

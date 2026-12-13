@@ -1,0 +1,21 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"section-col": {
+			"bubble": {
+				"label": {
+					"de_DE": "Sprechblase",
+					"en_US": "Speech bubble"
+				},
+				"ground": "tint",
+				"directions": [
+					"soft",
+					"playful"
+				],
+				"tokens": {
+					"section-col.radius": "300%"
+				}
+			}
+		}
+	}
+}

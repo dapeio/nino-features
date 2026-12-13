@@ -1,0 +1,2 @@
+/*	Column, offset shadow: a frame in the ink of the ground and a hard shadow of the same ink, as far to the lower side as two lines of the column wide, with the padding of the column. The square corners and the width of the line are values of tokens, in the part.json of the look	*/
+.section-col--look-offset { padding: var(--section-col--inset); border: var(--section-col-line) solid var(--brand-ink); box-shadow: calc( var(--section-col-line) * 2 ) calc( var(--section-col-line) * 2 ) 0 var(--brand-ink); }

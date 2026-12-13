@@ -1,0 +1,16 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"section-col": {
+			"tilt": {
+				"label": {
+					"de_DE": "Gedreht",
+					"en_US": "Tilted"
+				},
+				"directions": [
+					"playful"
+				]
+			}
+		}
+	}
+}

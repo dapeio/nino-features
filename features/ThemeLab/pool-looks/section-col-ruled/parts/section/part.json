@@ -1,0 +1,17 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"section-col": {
+			"ruled": {
+				"label": {
+					"de_DE": "Linie unten",
+					"en_US": "Rule at the bottom"
+				},
+				"directions": [
+					"clear",
+					"editorial"
+				]
+			}
+		}
+	}
+}

@@ -1,0 +1,2 @@
+/*	Column, top edge: a surface on the ground base with a line round it and a bar in the accent along its top that is four times the width of the line; the content stands at the start, the padding is the one the ground gives	*/
+.section-col--look-cap { border: var(--section-col-line) solid var(--brand-line); border-block-start: calc( var(--section-col-line) * 4 ) solid var(--brand-accent); border-radius: var(--section-col-radius); }

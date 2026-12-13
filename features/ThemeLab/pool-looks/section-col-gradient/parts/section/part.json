@@ -1,0 +1,19 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"section-col": {
+			"gradient": {
+				"label": {
+					"de_DE": "Verlaufsrand",
+					"en_US": "Gradient border"
+				},
+				"directions": [
+					"modern"
+				],
+				"tokens": {
+					"section-col.line": "200%"
+				}
+			}
+		}
+	}
+}

@@ -1,0 +1,20 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"section-col": {
+			"polaroid": {
+				"label": {
+					"de_DE": "Polaroid",
+					"en_US": "Polaroid"
+				},
+				"ground": "base",
+				"directions": [
+					"playful"
+				],
+				"tokens": {
+					"section-col.radius": "0"
+				}
+			}
+		}
+	}
+}

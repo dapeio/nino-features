@@ -1,0 +1,3 @@
+/*	Column, number: a large running number above the content, in the accent and the font of the titles, that counts one up for each column of the look in its row and begins at one in the next row, since the counter is made by the first column of a row	*/
+.section-col--look-numbered { counter-increment: section-col-numbered; }
+.section-col--look-numbered::before { content: counter( section-col-numbered, decimal-leading-zero ); margin-block-end: var(--page-space-2); font-family: var(--brand-font-title); font-size: var(--page-text-6); font-weight: var(--page-weight-title); line-height: 1; color: var(--brand-accent); }

@@ -1,0 +1,6 @@
+/*	Column, lifts: a surface on the ground base with a line round it and a soft shadow at rest, so that it stands off a section that is not the base; where the page allows motion, the pointer lifts it by the small space and the shadow grows. The padding is the one the ground gives	*/
+.section-col--look-lift { border: var(--section-col-line) solid var(--brand-line); border-radius: var(--section-col-radius); box-shadow: 0 var(--page-space-1) var(--page-space-2) color-mix( in srgb, var(--brand-ink) 10%, transparent ); }
+@media (prefers-reduced-motion: no-preference) {
+	.section-col--look-lift { transition: translate var(--page-motion), box-shadow var(--page-motion); }
+	.section-col--look-lift:hover { translate: 0 calc( var(--page-space-1) * -1 ); box-shadow: 0 var(--page-space-2) var(--page-space-4) color-mix( in srgb, var(--brand-ink) 22%, transparent ); }
+}

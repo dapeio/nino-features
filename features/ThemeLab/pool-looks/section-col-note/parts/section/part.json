@@ -1,0 +1,17 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"section-col": {
+			"note": {
+				"label": {
+					"de_DE": "Hinweis",
+					"en_US": "Note"
+				},
+				"directions": [
+					"technical",
+					"classic"
+				]
+			}
+		}
+	}
+}
