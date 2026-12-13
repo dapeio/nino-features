@@ -1737,8 +1737,12 @@ namespace Nino\Modules\ThemeLab {
 
 			$files += $looks['files'];
 
+			// The file holds the folders and the files of both pools, and a reader counts them together: the entries of one theme (Packages::entries()) are the files of one pool and its folders, and the file is two pools,
+			// so it is given the entries of two themes. Measured with 279 delivered looks and the blocks of the pool: 2001 entries were too few for them (409, the count), each folder within its 1000 files
+			$entries = 2 * \Nino\Packages::entries( \Nino\Packages::THEME );
+
 			// The one folder of the file is the folder of this feature, which holds pool/ and pool-looks/: a reader that takes it back is given the paths below it
-			$bytes = \Nino\Archive::write( 'ThemeLab', $files, \Nino\Packages::entries( \Nino\Packages::THEME ), \Nino\Blocks::MAX_PICTURE, $limits['bytes'], 0 );
+			$bytes = \Nino\Archive::write( 'ThemeLab', $files, $entries, \Nino\Blocks::MAX_PICTURE, $limits['bytes'], 0 );
 
 			if( is_array( $bytes ) === true ) {
 
@@ -1748,7 +1752,7 @@ namespace Nino\Modules\ThemeLab {
 			}
 
 			// What leaves is what a reader takes back as the same files, and the file is no larger than the catalogue takes a theme
-			$back = \Nino\Archive::read( $bytes, 'ThemeLab', \Nino\Packages::entries( \Nino\Packages::THEME ), \Nino\Blocks::MAX_PICTURE, $limits['bytes'] );
+			$back = \Nino\Archive::read( $bytes, 'ThemeLab', $entries, \Nino\Blocks::MAX_PICTURE, $limits['bytes'] );
 
 			if( strlen( $bytes ) > \Nino\Catalogue::ARCHIVE_BYTES[\Nino\Packages::THEME] || is_array( $back ) === false || $back != $files ) {
 				\Nino\Http::fail( $request, 409, 'the pool is too large for a file', 'theme-lab_pool_large', $large );

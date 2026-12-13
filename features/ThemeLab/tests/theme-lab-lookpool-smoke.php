@@ -203,7 +203,7 @@ function lookRestore( array &$appData, string $id ): int {
 /** What the kernel reads back of the file: the files of one folder of the feature, pool or pool-looks - path below it => bytes; null where the kernel reads no file */
 function lookRead( mixed $bytes, string $folder ): ?array {
 
-	$all = is_string( $bytes ) === true ? \Nino\Archive::read( $bytes, 'ThemeLab', \Nino\Packages::entries( \Nino\Packages::THEME ), \Nino\Blocks::MAX_PICTURE, \Nino\Packages::LIMITS[\Nino\Packages::THEME]['bytes'] ) : null;
+	$all = is_string( $bytes ) === true ? \Nino\Archive::read( $bytes, 'ThemeLab', 2 * \Nino\Packages::entries( \Nino\Packages::THEME ), \Nino\Blocks::MAX_PICTURE, \Nino\Packages::LIMITS[\Nino\Packages::THEME]['bytes'] ) : null;
 
 	if( is_array( $all ) === false )
 		return null;
@@ -757,18 +757,79 @@ $looksIn = lookRead( $bytes, 'pool-looks' );
 check( 'the own entry of a key is the entry of the file, the delivered one under that key is not, and an own entry with a key of its own is in it', $status === 200 && ( $looksIn['button-pill/parts/button/looks/button.pill.css'] ?? '' ) === $mine && isset( $looksIn['my-pill/parts/button/part.json'] ) === true
 	&& ( $looksIn['button-soft/parts/button/looks/button.soft.css'] ?? '' ) === $softCss && lookFilesOf( $delivered. '/button-pill' ) === lookSorted( $deliveredEntries['button-pill'] ) );
 
-// The pool that is too large
-for( $i = 1; $i <= 401; $i++ )
+// The pool that is too large: a folder of more entries than the pool lists is no file - the own one past 200, the delivered one past 400 (below)
+for( $i = 1; $i <= 201; $i++ )
 	mkdir( $own. '/z'. $i, 0755, true );
 
 [ $status, $large ] = lookCall( $appData, 'pool-download' );
-check( 'more entries than twice the own pool may have are no file: 409 theme-lab_pool_large', $status === 409 && ( $large['code'] ?? '' ) === 'theme-lab_pool_large' && is_array( $large ) === true );
+check( 'more entries in the own folder than the own pool may have are no file: 409 theme-lab_pool_large', $status === 409 && ( $large['code'] ?? '' ) === 'theme-lab_pool_large' && is_array( $large ) === true );
 lookRemove( $own );
 
 // A file that Archive reads back: the folder of the feature is the one folder
 $ownRead = lookCall( $appData, 'pool-download' );
-check( 'the file is one the kernel reads back as one folder, ThemeLab: nothing is outside of it', $ownRead[0] === 200 && is_array( \Nino\Archive::read( (string) $ownRead[1], 'ThemeLab', \Nino\Packages::entries( \Nino\Packages::THEME ), \Nino\Blocks::MAX_PICTURE, \Nino\Packages::LIMITS[\Nino\Packages::THEME]['bytes'] ) ) === true
-	&& is_string( \Nino\Archive::read( (string) $ownRead[1], 'Other', \Nino\Packages::entries( \Nino\Packages::THEME ), \Nino\Blocks::MAX_PICTURE, \Nino\Packages::LIMITS[\Nino\Packages::THEME]['bytes'] ) ) === true );
+check( 'the file is one the kernel reads back as one folder, ThemeLab: nothing is outside of it', $ownRead[0] === 200 && is_array( \Nino\Archive::read( (string) $ownRead[1], 'ThemeLab', 2 * \Nino\Packages::entries( \Nino\Packages::THEME ), \Nino\Blocks::MAX_PICTURE, \Nino\Packages::LIMITS[\Nino\Packages::THEME]['bytes'] ) ) === true
+	&& is_string( \Nino\Archive::read( (string) $ownRead[1], 'Other', 2 * \Nino\Packages::entries( \Nino\Packages::THEME ), \Nino\Blocks::MAX_PICTURE, \Nino\Packages::LIMITS[\Nino\Packages::THEME]['bytes'] ) ) === true );
+
+// The delivered folder has a limit of its own, above the own pool's: copies of one delivered entry under keys of their own, in the copy of the feature this suite runs on
+$copies = static function( int $count ) use ( $delivered, $deliveredEntries ): void {
+
+	for( $i = 1; $i <= $count; $i++ )
+		is_dir( $delivered. '/dl'. sprintf( '%03d', $i ) ) === true || lookPut( $delivered. '/dl'. sprintf( '%03d', $i ), $deliveredEntries['button-pill'] );
+};
+$shown = static function( array $listed ): int { return count( array_filter( $listed['entries'], static fn( array $one ): bool => $one['own'] === false ) ); };
+
+$fresh();
+$take( 'button-pill' );
+$good = count( lookNames( $delivered ) );
+
+$copies( 201 - $good );
+[ $status, $listed ] = $call( 'lookpool-list' );
+check( 'the delivered pool of 201 entries is listed whole: 201 delivered entries and more 0', $status === 200 && $shown( $listed ) === 201 && ( $listed['more'] ?? -1 ) === 0 );
+$copies( 400 - $good );
+[ $status, $listed ] = $call( 'lookpool-list' );
+check( 'the delivered pool of 400 entries is listed whole: 400 delivered entries and more 0', $status === 200 && $shown( $listed ) === 400 && ( $listed['more'] ?? -1 ) === 0 );
+
+// The own pool is as small as it was beside a delivered pool that holds 400: the 201st is refused with the numbers
+for( $i = 1; $i <= LookPool::MOST; $i++ )
+	lookPut( $own. '/e'. $i, lookEntry( 'button', 'button', 'w'. $i, ".button--look-w". $i. " { border-radius: 1px; }\n" ) );
+
+[ $status, $full ] = $call( 'lookpool-copy', [ 'group' => 'button', 'component' => 'button', 'look' => 'pill', 'entry' => 'one-more', 'stamp' => $stamp() ] );
+check( 'beside 400 delivered entries the own pool still holds 200 and no more: the 201st is 409 theme-lab_pool_look_full with 200', $status === 409 && ( $full['code'] ?? '' ) === 'theme-lab_pool_look_full' && ( $full['params'][0] ?? 0 ) === 200 && count( lookNames( $own ) ) === 200 );
+lookRemove( $own );
+
+$copies( 401 - $good );
+[ $status, $listed ] = $call( 'lookpool-list' );
+check( 'the 401st delivered entry is counted and not listed: 400 delivered entries and more 1', $status === 200 && $shown( $listed ) === 400 && ( $listed['more'] ?? -1 ) === 1 );
+[ $status, $large ] = lookCall( $appData, 'pool-download' );
+check( 'a delivered pool of 401 entries is no file: 409 theme-lab_pool_large', $status === 409 && ( $large['code'] ?? '' ) === 'theme-lab_pool_large' );
+
+// A delivered pool beyond what the entries of one theme are is a file: the blocks and the entries are counted together against the entries of two themes
+foreach( glob( $delivered. '/dl*' ) ?: [] as $folder )
+	if( (int) substr( basename( $folder ), 2 ) > 350 )
+		lookRemove( $folder );
+
+$started = microtime( true );
+[ $status, $bytes ] = lookCall( $appData, 'pool-download' );
+$read = is_string( $bytes ) === true ? \Nino\Archive::read( $bytes, 'ThemeLab', 2 * \Nino\Packages::entries( \Nino\Packages::THEME ), \Nino\Blocks::MAX_PICTURE, \Nino\Packages::LIMITS[\Nino\Packages::THEME]['bytes'] ) : null;
+$entries = 1;
+$folders = [];
+
+foreach( is_array( $read ) === true ? array_keys( $read ) : [] as $path ) {
+
+	$entries++;
+
+	for( $up = dirname( (string) $path ); $up !== '.'; $up = dirname( $up ) )
+		$folders[$up] = true;
+}
+
+$entries += count( $folders );
+echo "  --  the file of 350 delivered entries: ". $entries. " entries of the archive, made and read back in ". round( microtime( true ) - $started, 1 ). " s\n";
+check( 'a delivered pool of 350 entries is one file though the archive has more entries than the 2001 of one theme: 200, and the kernel reads it back with the entries of two themes, every entry in it', $status === 200 && is_array( $read ) === true
+	&& $entries > \Nino\Packages::entries( \Nino\Packages::THEME ) && count( array_filter( array_keys( $read ), static fn( string $path ): bool => str_starts_with( $path, 'pool-looks/dl350/' ) ) ) === 2 );
+check( 'and the entries of one theme are too few for it: the kernel reads it back with them as a count that is too large', is_array( \Nino\Archive::read( (string) $bytes, 'ThemeLab', \Nino\Packages::entries( \Nino\Packages::THEME ), \Nino\Blocks::MAX_PICTURE, \Nino\Packages::LIMITS[\Nino\Packages::THEME]['bytes'] ) ) === false );
+
+foreach( glob( $delivered. '/dl*' ) ?: [] as $folder )
+	lookRemove( $folder );
 
 echo "\nJ. A backup and a restore\n";
 

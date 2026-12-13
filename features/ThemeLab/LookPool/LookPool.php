@@ -46,8 +46,11 @@ namespace Nino\Modules\ThemeLab {
 		public const string DELIVERED = '/ThemeLab/pool-looks';
 		public const string OWN = '/data/theme-lab/pool-looks';
 
-		// The most entries of a folder of the pool that a list holds, as many as the block pool holds blocks; the others are counted
+		// The most entries of the own folder of the pool that a list holds, as many as the block pool holds blocks; the others are counted
 		public const int MOST = BlockPool::MOST;
+
+		// The most entries of the delivered folder that a list holds: the folder is the repository's and not the project's, so it has a limit of its own, above the own folder's; the others are counted
+		public const int DELIVERED_MOST = 400;
 
 		// The name of the pool as a look takes it for its source, in each language the lab has words in
 		private const array NAME = [ 'en_US' => 'Look pool', 'de_DE' => 'Stilpool' ];
@@ -128,7 +131,7 @@ namespace Nino\Modules\ThemeLab {
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *
-		 *	@return 	array											'more' => how many entries the folders have beyond MOST; 'entries' => [ [ 'key', 'own' => bool, 'covers' => whether an own entry is over a delivered one, 'folder' => as entry() answers it ], ... ] by key
+		 *	@return 	array											'more' => how many entries the folders have beyond their limits, DELIVERED_MOST and MOST; 'entries' => [ [ 'key', 'own' => bool, 'covers' => whether an own entry is over a delivered one, 'folder' => as entry() answers it ], ... ] by key
 		 */
 		public static function read( array &$appData ): array {
 
@@ -139,11 +142,12 @@ namespace Nino\Modules\ThemeLab {
 			foreach( [ [ false, \Nino\Features::dir(). self::DELIVERED ], [ true, \Nino\Filesystem::path( $appData, self::OWN ) ] ] as [ $own, $dir ] ) {
 
 				$names = BlockPool::folders( $dir );
-				$more += max( 0, count( $names ) - self::MOST );
+				$most = $own === true ? self::MOST : self::DELIVERED_MOST;
+				$more += max( 0, count( $names ) - $most );
 				$files = 0;
 				$bytes = 0;
 
-				foreach( array_slice( $names, 0, self::MOST ) as $key ) {
+				foreach( array_slice( $names, 0, $most ) as $key ) {
 
 					$counted = [ $files, $bytes ];
 					$folder = BlockPool::folder( $dir. '/'. $key, $key, $files, $bytes );
@@ -777,7 +781,7 @@ namespace Nino\Modules\ThemeLab {
 		/**
 		 *	The files of the pool for the file that replaces the folder pool-looks/ of this feature: every entry of the delivered pool and of the own one - the own entry of a key is the one - as
 		 *	pool-looks/<entry>/<path>. Each entry goes through the checks of an entry first; one that is refused or whose folder cannot be read (a file that left it out would delete it from the repository)
-		 *	and a pool of more than twice MOST entries are no files
+		 *	and a folder of more entries than it lists (DELIVERED_MOST, MOST) are no files
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *
@@ -785,10 +789,12 @@ namespace Nino\Modules\ThemeLab {
 		 */
 		public static function pack( array &$appData ): array {
 
-			$keys = array_values( array_unique( array_merge( BlockPool::folders( \Nino\Features::dir(). self::DELIVERED ), BlockPool::folders( \Nino\Filesystem::path( $appData, self::OWN ) ) ) ) );
+			$delivered = BlockPool::folders( \Nino\Features::dir(). self::DELIVERED );
+			$own = BlockPool::folders( \Nino\Filesystem::path( $appData, self::OWN ) );
+			$keys = array_values( array_unique( array_merge( $delivered, $own ) ) );
 			sort( $keys, SORT_STRING );
 
-			if( count( $keys ) > self::MOST * 2 )
+			if( count( $delivered ) > self::DELIVERED_MOST || count( $own ) > self::MOST )
 				return [ 'files' => [], 'fault' => [ 'code' => 'large' ] ];
 
 			$files = [];
