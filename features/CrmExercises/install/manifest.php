@@ -16,6 +16,7 @@ return [
 		'crm-exercises-portal/exercises-empty.tpl', 'crm-exercises-portal/exercises.tpl', 'crm-exercises-portal/files.tpl', 'crm-exercises-portal/form.tpl', 'crm-exercises-portal/gone.tpl', 'crm-exercises-portal/image.tpl', 'crm-exercises-portal/images.tpl',
 		'crm-exercises-portal/lead.tpl', 'crm-exercises-portal/link-text.tpl', 'crm-exercises-portal/link.tpl', 'crm-exercises-portal/media.tpl', 'crm-exercises-portal/pdf.tpl', 'crm-exercises-portal/row.tpl', 'crm-exercises-portal/video.tpl',
 		'crm-exercises-portal/calendar.tpl', 'crm-exercises-portal/calendar-bar.tpl', 'crm-exercises-portal/calendar-button.tpl', 'crm-exercises-portal/calendar-cell.tpl', 'crm-exercises-portal/calendar-days.tpl', 'crm-exercises-portal/calendar-head.tpl', 'crm-exercises-portal/calendar-hint.tpl', 'crm-exercises-portal/calendar-item.tpl', 'crm-exercises-portal/calendar-month.tpl', 'crm-exercises-portal/calendar-row.tpl', 'crm-exercises-portal/calendar-switch.tpl', 'crm-exercises-portal/calendar-week.tpl', 'crm-exercises-portal/day.tpl', 'crm-exercises-portal/day-done.tpl', 'crm-exercises-portal/day-none.tpl', 'crm-exercises-portal/day-today.tpl', 'crm-exercises-portal/form-back.tpl', 'crm-exercises-portal/today.tpl',
+		'crm-exercises-portal/live.tpl', 'crm-exercises-portal/start-row.tpl', 'crm-exercises-portal/start-text.tpl', 'crm-exercises-portal/todo.tpl',
 	],
 	'blacklist'		=> [ '/_admin/elements/type/crm-exercises/title', '/_nino/webpage/portal/exercises/uri' ],
 ];

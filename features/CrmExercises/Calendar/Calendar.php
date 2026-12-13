@@ -157,18 +157,39 @@ namespace Nino\Modules\CrmExercises {
 					$read['cells'][$day]['check'] += $check === true ? 1 : 0;
 					$read['cells'][$day]['done'] += $check === true && isset( $marks[$item['id']][$item['day'] === '' ? '' : $day] ) ? 1 : 0;
 				}
-
-				if( $item['day'] !== '' && Schedule::occurs( $item, $read['frame']['day'] ) === false )
-					continue;
-
-				$mark = $item['day'] === '' ? '' : $read['frame']['day'];
-				$read['on'][] = $item + [ 'done' => $check === true && isset( $marks[$item['id']][$mark] ), 'mark' => $mark ];
 			}
+
+			$read['on'] = self::due( $items, $read['frame']['day'], $marks );
 
 			if( $read['on'] !== [] )
 				$read['galleries'] = Portal::media( $appData, array_values( array_unique( array_column( $read['on'], 'exercise' ) ) ), $read['files'] );
 
 			return $read;
+		}
+
+		/**
+		 *	The assignments that are due on a day, in the order of the plan, each with its state on that day: the one rule of the page of the calendar and of the start page of the portal, which shows the exercises of today
+		 *
+		 *	@param		array 		$items				The assignments whose exercise there is, as Plan::items() has them
+		 *	@param		string		$day					Y-m-d
+		 *	@param		array 		$marks				As marks() has them
+		 *
+		 *	@return 	array											The assignments due on the day, each with done (a permanent one is never done) and mark (the day of its mark, '' for the mark of the assignment as a whole)
+		 */
+		public static function due( array $items, string $day, array $marks ): array {
+
+			$due = [];
+
+			foreach( $items as $item ) {
+
+				if( $item['day'] !== '' && Schedule::occurs( $item, $day ) === false )
+					continue;
+
+				$mark = $item['day'] === '' ? '' : $day;
+				$due[] = $item + [ 'done' => $item['mode'] === 'check' && isset( $marks[$item['id']][$mark] ), 'mark' => $mark ];
+			}
+
+			return $due;
 		}
 
 		/**
@@ -186,7 +207,7 @@ namespace Nino\Modules\CrmExercises {
 		 *
 		 *	@throws		\PDOException
 		 */
-		private static function marks( array &$appData, int $client, string $member, string $from, string $to, string $chosen ): array {
+		public static function marks( array &$appData, int $client, string $member, string $from, string $to, string $chosen ): array {
 
 			$marks = [];
 
@@ -253,6 +274,7 @@ namespace Nino\Modules\CrmExercises {
 			return View::draw( $appData, 'calendar', [
 				'[[classes]]'		=> $classes,
 				'[[text]]'			=> $lead,
+				'[[live]]'			=> View::draw( $appData, 'live', [], [], Portal::DIRECTORY ),
 				'[[bar]]'				=> self::bar( $appData, $frame, $locale ),
 				'[[overview]]'	=> $overview,
 				'[[anchor]]'		=> View::esc( self::ANCHOR ),
@@ -364,22 +386,28 @@ namespace Nino\Modules\CrmExercises {
 			if( $cell !== null )
 				$said[] = View::plain( $appData, Portal::WORDS. 'portal/'. ( $count === 1 ? 'count-one' : 'count-many' ), [ '{count}' => (string) $count ] );
 
-			if( $done === true )
-				$said[] = View::plain( $appData, Portal::WORDS. 'portal/all-done' );
+			// What a screen reader is told of a day with an assignment to tick off: with the sentence that all is done, and without it - the script of the page puts the one or the other as a mark is given and taken back
+			$after = [];
 
 			if( $today === true )
-				$said[] = View::plain( $appData, Portal::WORDS. 'portal/today' );
+				$after[] = View::plain( $appData, Portal::WORDS. 'portal/today' );
+
+			$open = implode( ', ', array_merge( $said, $after ) );
+			$all = implode( ', ', array_merge( $said, [ View::plain( $appData, Portal::WORDS. 'portal/all-done' ) ], $after ) );
+			$check = $cell !== null && $cell['check'] > 0;
 
 			return View::draw( $appData, $cell === null ? 'day-none' : 'day', [
 				'[[href]]'			=> View::esc( self::address( $appData, $frame['show'], $frame['from'], $day, '#'. self::ANCHOR ) ),
 				'[[current]]'		=> $day === $frame['day'] ? ' aria-current="date"' : '',
-				'[[said]]'			=> View::esc( implode( ', ', $said ) ),
+				'[[cell]]'			=> $cell === null ? '' : ' data-ex-day="'. View::esc( $day ). '" data-ex-check="'. $cell['check']. '" data-ex-done="'. $cell['done']. '"',
+				'[[said-data]]'	=> $check === true ? ' data-ex-said="'. View::esc( $open ). '" data-ex-said-all="'. View::esc( $all ). '"' : '',
+				'[[said]]'			=> View::esc( $done === true ? $all : $open ),
 				'[[weekday]]'		=> View::esc( self::weekday( $appData, $day, true ) ),
 				'[[number]]'		=> View::esc( (string) (int) substr( $day, 8, 2 ) ),
 				'[[date]]'			=> View::esc( Format::day( $day, $locale ) ),
 				'[[count]]'			=> View::esc( (string) $count ),
 				'[[unit]]'			=> View::text( $appData, Portal::WORDS. 'portal/'. ( $count === 1 ? 'unit-one' : 'unit-many' ) ),
-				'[[done]]'			=> $done === true ? View::draw( $appData, 'day-done', [], [], Portal::DIRECTORY ) : '',
+				'[[done]]'			=> $check === true ? View::draw( $appData, 'day-done', [ '[[hidden]]' => $done === true ? '' : ' hidden' ], [], Portal::DIRECTORY ) : '',
 				'[[today]]'			=> $today === true ? View::draw( $appData, 'day-today', [], [], Portal::DIRECTORY ) : '',
 			], [], Portal::DIRECTORY );
 		}

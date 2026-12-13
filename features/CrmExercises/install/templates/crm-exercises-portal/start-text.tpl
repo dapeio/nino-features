@@ -1,0 +1,1 @@
+<span class="crm-start__meta crm-ex__start-text">[[text]]</span>

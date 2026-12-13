@@ -287,10 +287,25 @@ a.crm-ex__open:focus-visible {
 	white-space: nowrap;
 }
 
+/*	What the script of the page shows and hides - the mark of a card, a row and a day, the two faces of the button, the sentence of a refusal - is a part with the attribute hidden, which stays hidden whatever display its class has	*/
+
+.crm-ex [hidden] {
+	display: none !important;
+}
+
 /*	The form of the mark	*/
 
 .crm-ex__form {
 	margin: var(--crm-5) 0 0;
+}
+
+.crm-ex__mark {
+	display: inline-flex;
+	align-items: center;
+}
+
+.crm-ex__problem {
+	margin: var(--crm-3) 0 0;
 }
 
 .crm-ex__empty {
@@ -652,4 +667,52 @@ a.crm-ex__day-link:focus-visible {
 	.crm-ex__month .crm-ex__day-link {
 		min-height: 4.5rem;
 	}
+}
+
+
+/*	The card of the exercises on the start page of the portal: the rows are the portal's own, with the mark of an exercise that is done (an icon and a word) or still to do (a word) beside the title, and the text of the assignment under it in one line	*/
+
+.crm-ex__start-text {
+	display: block;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.crm-ex__todo {
+	flex: 0 0 auto;
+	color: var(--crm-ink-2);
+	font-size: var(--crm-text-xs);
+	font-weight: 600;
+	line-height: 1.2;
+	white-space: nowrap;
+}
+
+
+/*	Classes the parts of the exercises wear whose look is the portal's own or none: named here so that the style sheet of the feature knows every class its templates write. The rule changes nothing - the portal sets border-box on all it holds	*/
+
+.crm-card,
+.crm-btn--secondary,
+.crm-btn--small,
+.crm-note,
+.crm-note--warning,
+.crm-start__head,
+.crm-start__link,
+.crm-start__main,
+.crm-start__meta,
+.crm-start__row,
+.crm-start__text,
+.crm-ex--calendar,
+.crm-ex__day-link--none,
+.crm-ex__file--audio,
+.crm-ex__file--gone,
+.crm-ex__file--link,
+.crm-ex__file--pdf,
+.crm-ex__file--video,
+.crm-ex__nav,
+.crm-ex__row,
+.crm-ex__start,
+.crm-ex__switch {
+	box-sizing: border-box;
 }

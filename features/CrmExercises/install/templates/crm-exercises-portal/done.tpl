@@ -1,1 +1,1 @@
-<span class="crm-ex__done">[[icon:circle-check]]<span>[[/feature/crm-exercises/portal/done]]</span></span>
+<span class="crm-ex__done"[[hidden]] data-ex-badge>[[icon:circle-check]]<span>[[/feature/crm-exercises/portal/done]]</span></span>

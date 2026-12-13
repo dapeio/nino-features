@@ -18,8 +18,9 @@ return [
 	'[[/feature/crm-exercises/portal/done]]' => 'Erledigt',
 	'[[/feature/crm-exercises/portal/mark-done]]' => 'Als erledigt markieren',
 	'[[/feature/crm-exercises/portal/take-back]]' => 'Markierung zurücknehmen',
-	'[[/feature/crm-exercises/portal/media]]' => 'Dateien und Links',
+	'[[/feature/crm-exercises/portal/media]]' => 'Medien',
 	'[[/feature/crm-exercises/portal/download]]' => 'Herunterladen',
+	'[[/feature/crm-exercises/portal/open-new-tab]]' => '{label} (öffnet in einem neuen Tab)',
 	'[[/feature/crm-exercises/portal/new-tab]]' => '(öffnet in einem neuen Tab)',
 	'[[/feature/crm-exercises/portal/gone]]' => 'Die Datei ist nicht mehr da.',
 	'[[/feature/crm-exercises/portal/files-unreadable]]' => 'Die Dateien lassen sich gerade nicht laden. Versuch es später noch einmal.',
@@ -28,6 +29,21 @@ return [
 	'[[/feature/crm-exercises/portal/state-expired]]' => 'Die Seite war zu lange geöffnet, deshalb wurde nichts gespeichert. Lade die Seite neu und versuch es noch einmal.',
 	'[[/feature/crm-exercises/portal/state-limit]]' => 'Das waren zu viele Versuche in kurzer Zeit. Warte etwas und versuch es dann noch einmal.',
 	'[[/feature/crm-exercises/portal/state-invalid]]' => 'Diese Übung lässt sich so nicht abhaken. Lade die Seite neu.',
+	'[[/feature/crm-exercises/portal/state-missing]]' => 'Diese Übung gibt es nicht mehr. Lade die Seite neu.',
+	'[[/feature/crm-exercises/portal/state-failed]]' => 'Die Markierung wurde nicht gespeichert, weil der Server nicht geantwortet hat. Versuch es gleich noch einmal.',
+	'[[/feature/crm-exercises/portal/saved]]' => 'Gespeichert.',
+	'[[/feature/crm-exercises/portal/todo]]' => 'Offen',
+
+	// The start page of the portal: the card, the key figure and the news of the exercises
+	'[[/feature/crm-exercises/card/title]]' => 'Deine Übungen',
+	'[[/feature/crm-exercises/card/all]]' => 'Alle Übungen',
+	'[[/feature/crm-exercises/tile/label]]' => 'Übungen',
+	'[[/feature/crm-exercises/tile/of]]' => '{done} von {total}',
+	'[[/feature/crm-exercises/tile/today]]' => 'heute erledigt',
+	'[[/feature/crm-exercises/tile/open-one]]' => '{count} Übung offen',
+	'[[/feature/crm-exercises/tile/open-many]]' => '{count} Übungen offen',
+	'[[/feature/crm-exercises/fresh/exercises-one]]' => '{count} neue Übung',
+	'[[/feature/crm-exercises/fresh/exercises-many]]' => '{count} neue Übungen',
 
 	// The calendar view: the bar, the switch, the days with their words, and the sentences of a day or a month with nothing in it
 	'[[/feature/crm-exercises/portal/overview]]' => 'Überblick',

@@ -213,7 +213,7 @@ namespace Nino\Modules\CrmExercises {
 		 *
 		 *	@return 	array											The ids of the assignments, as keys
 		 */
-		private static function done( array &$appData, int $client, string $member ): array {
+		public static function done( array &$appData, int $client, string $member ): array {
 
 			$done = [];
 
@@ -341,6 +341,7 @@ namespace Nino\Modules\CrmExercises {
 			return View::draw( $appData, 'exercises', [
 				'[[classes]]'	=> $classes,
 				'[[text]]'		=> $lead,
+				'[[live]]'		=> View::draw( $appData, 'live', [], [], self::DIRECTORY ),
 				'[[rows]]'		=> $rows,
 				'[[card]]'		=> $shown === null ? '' : Card::draw( $appData, [ 'item' => $shown, 'exercise' => $read['by']['x'. $shown['exercise']], 'field' => $read['field'], 'media' => $read['media'], 'done' => $shown['done'], 'state' => in_array( $state, Done::STATES, true ) === true ? $state : '', 'files' => $read['files'] ] ),
 			], [], self::DIRECTORY );
@@ -361,10 +362,11 @@ namespace Nino\Modules\CrmExercises {
 
 			return View::draw( $appData, 'row', [
 				'[[state]]'		=> ( $current === true ? ' crm-ex__row--current' : '' ). ( $item['done'] === true ? ' crm-ex__row--done' : '' ),
+				'[[item]]'		=> View::esc( (string) $item['id'] ),
 				'[[href]]'		=> View::esc( $href ),
 				'[[current]]'	=> $current === true ? ' aria-current="true"' : '',
 				'[[title]]'		=> View::esc( (string) $item['title'] ),
-				'[[done]]'		=> $item['done'] === true ? View::draw( $appData, 'done', [], [], self::DIRECTORY ) : '',
+				'[[done]]'		=> $item['mode'] === 'check' ? View::draw( $appData, 'done', [ '[[hidden]]' => $item['done'] === true ? '' : ' hidden' ], [], self::DIRECTORY ) : '',
 			], [], self::DIRECTORY );
 		}
 	}

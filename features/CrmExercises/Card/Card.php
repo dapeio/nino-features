@@ -51,7 +51,7 @@ namespace Nino\Modules\CrmExercises {
 				'[[anchor]]'			=> View::esc( $anchor ),
 				'[[item]]'				=> View::esc( (string) $item['id'] ),
 				'[[title]]'				=> View::esc( (string) $shown['exercise']['title'] ),
-				'[[done]]'				=> $done === true ? View::draw( $appData, 'done', [], [], Portal::DIRECTORY ) : '',
+				'[[done]]'				=> (string) $item['mode'] === 'check' ? View::draw( $appData, 'done', [ '[[hidden]]' => $done === true ? '' : ' hidden' ], [], Portal::DIRECTORY ) : '',
 				'[[notes]]'				=> self::note( $appData, (string) $shown['state'] ),
 				'[[text]]'				=> $text === '' ? '' : View::draw( $appData, 'card-text', [ '[[text]]' => \Nino\Html::fieldValue( $text, Portal::PLAIN ) ], [], Portal::DIRECTORY ),
 				'[[description]]'	=> trim( $description ) === '' ? '' : View::draw( $appData, 'description', [ '[[description]]' => \Nino\Html::fieldValue( $description, $shown['field'] ) ], [], Portal::DIRECTORY ),
@@ -103,7 +103,8 @@ namespace Nino\Modules\CrmExercises {
 				'[[back]]'		=> $fields,
 				'[[on]]'			=> $done === true ? '0' : '1',
 				'[[tone]]'		=> $done === true ? 'crm-btn--secondary' : 'crm-btn--primary',
-				'[[mark]]'		=> View::icon( $appData, $done === true ? 'undo-2' : 'circle-check' ),
+				'[[hide-open]]'	=> $done === true ? ' hidden' : '',
+				'[[hide-done]]'	=> $done === true ? '' : ' hidden',
 				'[[label]]'		=> View::text( $appData, Portal::WORDS. 'portal/'. ( $done === true ? 'take-back' : 'mark-done' ) ),
 			], [], Portal::DIRECTORY );
 		}
@@ -188,7 +189,7 @@ namespace Nino\Modules\CrmExercises {
 				if( Media::url( $medium['url'] )['problem'] !== '' )
 					return View::draw( $appData, 'link-text', [ '[[label]]' => $label ], [], Portal::DIRECTORY );
 
-				return View::draw( $appData, 'link', [ '[[href]]' => View::esc( (string) $medium['url'] ), '[[label]]' => $label ], [], Portal::DIRECTORY );
+				return View::draw( $appData, 'link', [ '[[href]]' => View::esc( (string) $medium['url'] ), '[[label]]' => $label, '[[name]]' => View::text( $appData, Portal::WORDS. 'portal/open-new-tab', [ '{label}' => self::label( $medium ) ] ) ], [], Portal::DIRECTORY );
 			}
 
 			if( $medium['state'] !== 'ok' )
@@ -198,7 +199,7 @@ namespace Nino\Modules\CrmExercises {
 			$download = View::draw( $appData, 'download', [ '[[href]]' => View::esc( Host::href( $appData, Download::FILE. (string) $medium['id'] ) ). '?download=1' ], [], Portal::DIRECTORY );
 
 			// A kind that has no part of its own is drawn as the pdf is, a link to the file and the link that saves it
-			return View::draw( $appData, in_array( $medium['kind'], [ 'video', 'audio' ], true ) === true ? (string) $medium['kind'] : 'pdf', [ '[[href]]' => $href, '[[label]]' => $label, '[[download]]' => $download ], [], Portal::DIRECTORY );
+			return View::draw( $appData, in_array( $medium['kind'], [ 'video', 'audio' ], true ) === true ? (string) $medium['kind'] : 'pdf', [ '[[href]]' => $href, '[[label]]' => $label, '[[name]]' => View::text( $appData, Portal::WORDS. 'portal/open-new-tab', [ '{label}' => self::label( $medium ) ] ), '[[download]]' => $download ], [], Portal::DIRECTORY );
 		}
 
 		/**

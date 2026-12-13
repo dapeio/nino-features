@@ -85,20 +85,20 @@ function pcView( string $where, array $owner, int $client, string $view ): bool 
  */
 function pcDays( array $r ): array {
 
-	preg_match_all( '~<(?:li|td) class="crm-ex__day([^"]*)">\s*<(a|span) class="crm-ex__day-link[^"]*"( href="([^"]*)")?( aria-current="date")?>(.*?)</\2>\s*</(?:li|td)>~s', (string) $r[2], $found, PREG_SET_ORDER );
+	preg_match_all( '~<(?:li|td) class="crm-ex__day([^"]*)">\s*<(a|span) class="crm-ex__day-link[^"]*"( href="([^"]*)")?( aria-current="date")?[^>]*>(.*?)</\2>\s*</(?:li|td)>~s', (string) $r[2], $found, PREG_SET_ORDER );
 	$days = [];
 
 	foreach( $found as $one ) {
 
 		parse_str( html_entity_decode( (string) parse_url( html_entity_decode( $one[4] ), PHP_URL_QUERY ) ), $query );
-		preg_match( '~crm-ex__sr">([^<]*)<~', $one[6], $said );
+		preg_match( '~crm-ex__sr"[^>]*>([^<]*)<~', $one[6], $said );
 		preg_match( '~crm-ex__day-sum">([0-9]+)<~', $one[6], $count );
 		$date = (string) ( $query['day'] ?? '' );
 
 		if( $date === '' && preg_match( '~, ([0-9.]+|[0-9/]+)~', (string) ( $said[1] ?? '' ), $guess ) === 1 )
 			$date = $guess[1];
 
-		$days[] = [ 'day' => $date, 'href' => html_entity_decode( $one[4] ), 'count' => (int) ( $count[1] ?? 0 ), 'done' => str_contains( $one[6], 'crm-ex__day-done' ), 'today' => str_contains( $one[6], 'crm-ex__today' ), 'current' => $one[5] !== '', 'link' => $one[2] === 'a', 'class' => trim( $one[1] ), 'said' => (string) ( $said[1] ?? '' ) ];
+		$days[] = [ 'day' => $date, 'href' => html_entity_decode( $one[4] ), 'count' => (int) ( $count[1] ?? 0 ), 'done' => preg_match( '~<span class="crm-ex__day-done"[^>]*>~', $one[6], $sign ) === 1 && str_contains( $sign[0], ' hidden' ) === false, 'today' => str_contains( $one[6], 'crm-ex__today' ), 'current' => $one[5] !== '', 'link' => $one[2] === 'a', 'class' => trim( $one[1] ), 'said' => (string) ( $said[1] ?? '' ) ];
 	}
 
 	return $days;
@@ -400,7 +400,7 @@ $post( 'ann', $one( $item['scales'], '' ) );
 $listPage = $get( 'ann', '/portal/exercises' );
 $listDone = static fn( array $r ): array => array_column( array_map( static fn( array $row ): array => [ $row[3], $row[0] === 'crm-ex__row--done' || str_contains( $row[0], 'crm-ex__row--done' ) ], ( static function( array $r ): array {
 
-	preg_match_all( '~<li class="crm-ex__row([^"]*)">\s*<a class="crm-ex__link" href="([^"]*)"( aria-current="true")?>\s*<span class="crm-ex__name">(.*?)</span>~s', (string) $r[2], $found, PREG_SET_ORDER );
+	preg_match_all( '~<li class="crm-ex__row([^"]*)"[^>]*>\s*<a class="crm-ex__link" href="([^"]*)"( aria-current="true")?>\s*<span class="crm-ex__name">(.*?)</span>~s', (string) $r[2], $found, PREG_SET_ORDER );
 
 	return array_map( static fn( array $one ): array => [ trim( $one[1] ), $one[2], ( $one[3] ?? '' ) !== '', $one[4] ], $found );
 } )( $r ) ), 1, 0 );
@@ -605,6 +605,37 @@ $count = static function( string $who, string $uri ) use ( &$where, &$acc ): arr
 echo "  --  the month runs ". $two. " statements for a plan of two assignments, ". $crowded. " for two hundred that never end (a week ". $crowdedWeek. ", a list ". $crowdedList. ")\n";
 check( 'the page of a month for a plan of two hundred assignments that never end runs as many statements as for a plan of two - the type, the plan, the assignments, the marks of the account for the days and the day chosen, the media of the day - in a week and in a list as well, and has its 200 cards', $two > 0 && $crowded === $two && $crowdedWeek === $two && $crowdedList === $two && count( pcCards( $pageCrowd ) ) === 200 && count( pcDays( $pageCrowd ) ) === 35 && ninoWarnings() === [] );
 check( 'the marks of the account are read for the days shown: a third of the two hundred are done on the 16th, and the count of the 16th is 200', count( array_filter( pcCards( $pageCrowd ), static fn( array $card ): bool => $card[2] ) ) === 67 && array_column( pcDays( $pageCrowd ), 'count', 'day' )['2026-12-16'] === 200 );
+
+echo "The media of the chosen day\n";
+
+// The media of the exercises of the day come in one question: a day of two exercises, one with media, next to a day of ten exercises that all have media
+$extra = [];
+
+for( $n = 0; $n < 10; $n++ ) {
+	peExercise( $where, $owner, sprintf( '%05d', 20 + $n ), 'Extra '. $n, 'About' );
+	$extra[] = [ sprintf( '%05d', 20 + $n ), [] ];
+	peRun( $where, 'INSERT INTO exercise_media ( exercise, kind, file, url, label, width, height, position, created ) VALUES ( :e, \'link\', \'\', \'https://example.org/x\', \'Link\', 0, 0, 0, \'2026-12-12T10:00:00Z\' )', [ 'e' => sprintf( '%05d', 20 + $n ) ] );
+}
+
+pePlan( $where, $owner, $ids['dan'], $extra );
+pcView( $where, $owner, $ids['dan'], 'calendar' );
+peRun( $where, 'INSERT INTO exercise_media ( exercise, kind, file, url, label, width, height, position, created ) VALUES ( \'00002\', \'link\', \'\', \'https://example.org/y\', \'Link\', 0, 0, 0, \'2026-12-12T10:00:00Z\' )' );
+$media = static function( string $who ) use ( &$where, &$acc ): array {
+
+	$session = $acc[$who]['session'];
+	$r = peServe( $where, $session, '/portal/exercises?day=2026-12-16', 'GET', [], [ 'hook' => static function( array &$a ): void {
+
+		pcAt( '2026-12-16 10:00:00' )( $a );
+		\Nino\Modules\Crm\Db::pdo( $a )->setAttribute( \PDO::ATTR_STATEMENT_CLASS, [ PeCounting::class ] );
+		PeCounting::$count = 0;
+	} ] );
+
+	return [ PeCounting::$count, $r ];
+};
+[ $oneMedia, $pageOne ] = $media( 'bob' );
+[ $tenMedia, $pageTen ] = $media( 'dan' );
+echo "  --  a day of two exercises, one with media, runs ". $oneMedia. " statements; a day of ten that all have media ". $tenMedia. "\n";
+check( 'the media of the exercises of the day are read in one question: a day of ten exercises with media runs as many statements as a day of two with one, and the links of the media are on the page', $oneMedia > 0 && $tenMedia === $oneMedia && substr_count( (string) $pageTen[2], 'https://example.org/x' ) === 10 && substr_count( (string) $pageOne[2], 'https://example.org/y' ) === 1 && ninoWarnings() === [] );
 
 echo "Done\n";
 

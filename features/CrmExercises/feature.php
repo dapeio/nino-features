@@ -67,6 +67,14 @@ return [
 				'en_US' => 'Save the view and text of a plan, add exercises at its end, change or move assignments and take one out; a window that read an older state gets a 409 with the stored plan.',
 				'de_DE' => 'Speichern Ansicht und Text eines Plans, fügen Übungen ans Ende an, ändern und verschieben Zuweisungen und nehmen eine heraus; ein Fenster mit älterem Stand bekommt 409 und den gespeicherten Plan.',
 			],
+			'/portal start page: card, key figure and news of the exercises' => [
+				'en_US' => 'The start page shows the card of the exercises of today (calendar) or those to do (list), a key figure and the news; all stay silent without a plan or where the exercises cannot be read.',
+				'de_DE' => 'Die Startseite zeigt die Karte mit den Übungen von heute (Kalender) oder den offenen (Liste), eine Kennzahl und die Neuigkeiten; ohne Plan oder bei unlesbaren Übungen schweigen alle.',
+			],
+			'assets/portal-exercises.js (portal script)' => [
+				'en_US' => 'Marks an exercise and takes the mark back without a reload, changing the page only for an answer the server confirmed; every refusal is said in the card, and the form also works as a plain post.',
+				'de_DE' => 'Markiert eine Übung und nimmt die Markierung ohne Neuladen zurück und ändert die Seite nur für eine bestätigte Antwort; jede Ablehnung steht in der Karte, das Formular geht auch als normaler Post.',
+			],
 			'exercises_done_attempts, exercises_done_logged (settings)' => [
 				'en_US' => 'How many times an hour one network address may post the form of a mark, 300 by default, and whether a mark and the mark taken back are written into the logbook, on by default.',
 				'de_DE' => 'Wie oft eine Netzadresse das Formular einer Markierung je Stunde senden darf, Vorgabe 300, und ob eine Markierung und ihre Rücknahme ins Logbuch geschrieben werden, Vorgabe an.',

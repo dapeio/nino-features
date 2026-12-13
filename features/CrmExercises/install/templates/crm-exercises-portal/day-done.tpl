@@ -1,1 +1,1 @@
-<span class="crm-ex__day-done" aria-hidden="true">[[icon:circle-check]]</span>
+<span class="crm-ex__day-done" aria-hidden="true"[[hidden]] data-ex-sign>[[icon:circle-check]]</span>

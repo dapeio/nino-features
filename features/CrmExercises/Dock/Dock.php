@@ -5,7 +5,7 @@ namespace Nino\Modules\CrmExercises {
 
 	/**
 	 *	Dock		What the package enters in the portal (CrmPortal\Slots) where the portal is on: the path below which the portal host answers for the bytes of the media, the links and the form of the marks, /.crm/exercises, the page of the exercises (the
-	 *						entry of the navigation with its picture, the style sheet and the root of the words the parts are drawn with). The portal host answers the paths it owns and nothing else of the endpoints of the packages, and absolute addresses
+	 *						entry of the navigation with its picture, the style sheet, the script that marks without a reload and the root of the words the parts are drawn with) and what the start page says (Start: what is read once for it, the card, the key figure and the news). The portal host answers the paths it owns and nothing else of the endpoints of the packages, and absolute addresses
 	 *						(Html::absoluteUrl(), which Share::url() asks) are the portal host's for them: a link that is made for the client and the owner is one address on every host (Hosts::share() makes the same path answer on the host of the website and of the CRM).
 	 *						The entries are made from init() and write nothing; a portal that refuses one says so in the log, and the page is drawn without it. The page and the form need no file: where Files is off they are there, and say of the media what they can.
 	 *
@@ -44,7 +44,14 @@ namespace Nino\Modules\CrmExercises {
 			$slots::words( $appData, $package + $key + [ 'root' => Portal::WORDS ] );
 			$slots::style( $appData, $package + $key + [ 'file' => '/features/CrmExercises/assets/portal-exercises.css' ] );
 			$slots::icon( $appData, $package + [ 'key' => 'list-checks', 'name' => 'list-checks', 'parts' => [ [ 'path', [ 'd' => 'm3 17 2 2 4-4' ] ], [ 'path', [ 'd' => 'm3 7 2 2 4-4' ] ], [ 'path', [ 'd' => 'M13 6h8' ] ], [ 'path', [ 'd' => 'M13 12h8' ] ], [ 'path', [ 'd' => 'M13 18h8' ] ] ] ] );
-			$slots::area( $appData, $package + $key + [ 'icon' => 'list-checks', 'uri' => Portal::URI, 'rank' => 350, 'when' => [ Portal::class, 'shown' ] ] );
+			$slots::area( $appData, $package + $key + [ 'icon' => 'circle-check', 'uri' => Portal::URI, 'rank' => 350, 'when' => [ Portal::class, 'shown' ] ] );
+
+			// The script that marks without a reload, and what the start page says: what is read once for it, the card, the key figure and the news
+			$slots::script( $appData, $package + $key + [ 'file' => '/features/CrmExercises/assets/portal-exercises.js' ] );
+			$slots::gather( $appData, $package + $key + [ 'page' => 'start', 'load' => [ Start::class, 'load' ] ] );
+			$slots::card( $appData, $package + $key + [ 'icon' => 'list-checks', 'title' => Start::WORDS. 'card/title', 'content' => [ Start::class, 'card' ], 'rank' => 350 ] );
+			$slots::tile( $appData, $package + $key + [ 'label' => Start::WORDS. 'tile/label', 'tile' => [ Start::class, 'tile' ], 'rank' => 350 ] );
+			$slots::fresh( $appData, $package + $key + [ 'words' => [ 'one' => Start::WORDS. 'fresh/exercises-one', 'many' => Start::WORDS. 'fresh/exercises-many' ], 'count' => [ Start::class, 'fresh' ], 'href' => [ Start::class, 'href' ], 'rank' => 350 ] );
 
 			// The form of the portal posts to this route: open while the site is in maintenance, as the other steps of a client in the portal are
 			$appData['/nino/http/routes']['POST:/'. Done::ROUTE] = [ 'uri' => Done::ROUTE, 'maintenance' => false ];
