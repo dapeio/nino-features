@@ -1,0 +1,16 @@
+{
+	"contract": "social@^2.0",
+	"looks": {
+		"social": {
+			"stack": {
+				"label": {
+					"de_DE": "Untereinander",
+					"en_US": "Stacked"
+				},
+				"directions": [
+					"classic"
+				]
+			}
+		}
+	}
+}

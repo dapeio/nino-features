@@ -1,0 +1,2 @@
+/*	Social links, stacked: one link in each line, at the start, as a column in a foot or a narrow side. The list is the flex box of the part, so that the direction is all that changes	*/
+.social--look-stack { flex-direction: column; align-items: flex-start; }

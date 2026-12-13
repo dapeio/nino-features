@@ -1,0 +1,21 @@
+{
+	"contract": "menu@^2.0",
+	"looks": {
+		"menu": {
+			"float": {
+				"label": {
+					"de_DE": "Schwebendes Panel",
+					"en_US": "Floating panel"
+				},
+				"directions": [
+					"soft",
+					"modern"
+				],
+				"tokens": {
+					"menu.offset": "150%",
+					"menu.radius": "200%"
+				}
+			}
+		}
+	}
+}

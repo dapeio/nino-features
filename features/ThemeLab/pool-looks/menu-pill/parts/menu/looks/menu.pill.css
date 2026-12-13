@@ -1,0 +1,6 @@
+/*	Menu, pills: every entry stands in a pill with a fine rule, set apart from the next by a gap of the list; the chosen entry and the one under the pointer take the colour of the words for the rule, with no fill behind the words and no underline, so that the words keep the contrast they have in the regular menu. The pill is drawn at rest, so that the entry stays a pill where there is no pointer	*/
+.menu--look-pill .menu-list { gap: var(--page-space-1); }
+.menu--look-pill .menu-item > .menu-link { padding-inline: var(--page-space-3); border: var(--page-line) solid var(--brand-line); border-radius: var(--page-width); text-decoration: none; }
+.menu--look-pill .menu-item > .menu-link:hover, .menu--look-pill .menu-item--current > .menu-link, .menu--look-pill .menu-item > .menu-link[aria-current] { border-color: currentColor; text-decoration: none; }
+.menu--look-pill .menu-item--current > .menu-link, .menu--look-pill .menu-item > .menu-link[aria-current] { font-weight: 700; }
+.menu--look-pill .menu-item > .menu-link:focus-visible { outline: calc( var(--page-line) * 2 ) solid var(--brand-accent); outline-offset: var(--page-space-1); }

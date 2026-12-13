@@ -1,0 +1,17 @@
+{
+	"contract": "social@^2.0",
+	"looks": {
+		"social": {
+			"solid": {
+				"label": {
+					"de_DE": "Gefüllt",
+					"en_US": "Solid"
+				},
+				"directions": [
+					"poster",
+					"modern"
+				]
+			}
+		}
+	}
+}

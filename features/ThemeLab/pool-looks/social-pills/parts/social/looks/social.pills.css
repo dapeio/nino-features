@@ -1,0 +1,3 @@
+/*	Social links, pills: the icon and the name together in one pill with a rule in the colour of the link, drawn at rest; the pill is tinted under the pointer. The pill is the link itself, so that the ring of the focus follows its rounding	*/
+.social--look-pills .social-link { padding: var(--page-space-1) var(--page-space-3); border: var(--page-line) solid currentColor; border-radius: var(--page-width); }
+.social--look-pills .social-link:hover { background-color: color-mix( in srgb, currentColor 14%, transparent ); }

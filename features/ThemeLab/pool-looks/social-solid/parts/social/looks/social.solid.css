@@ -1,0 +1,4 @@
+/*	Social links, solid: every icon sits in a filled circle in the accent with the icon in the colour made for the accent; the circle is darkened a little under the pointer. The link is round, so that the ring of the focus follows the circle	*/
+.social--look-solid .social-link { border-radius: var(--page-width); }
+.social--look-solid .social-icon { box-sizing: content-box; padding: calc( var(--social-box) * .4 ); border-radius: 50%; background-color: var(--brand-accent); color: var(--brand-on-accent); }
+.social--look-solid .social-link:hover .social-icon { background-color: color-mix( in srgb, var(--brand-accent) 80%, var(--brand-ink) ); }

@@ -1,0 +1,17 @@
+{
+	"contract": "menu@^2.0",
+	"looks": {
+		"menu": {
+			"pill": {
+				"label": {
+					"de_DE": "Pillen",
+					"en_US": "Pills"
+				},
+				"directions": [
+					"soft",
+					"modern"
+				]
+			}
+		}
+	}
+}
