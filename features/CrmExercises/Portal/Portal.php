@@ -13,11 +13,14 @@ namespace Nino\Modules\CrmExercises {
 	/**
 	 *	Portal	The exercises of a client in the portal: the page /portal/exercises, drawn by the shortcode [crm-exercises-portal] (guarded, and for a client whose gate has no step pending) - the route of the install unit names the features crm-exercises and crm-portal and
 	 *						answers only while both are on - and the entry of the navigation that leads to it. The page shows the plan of the client as a list: on the left (on a phone above) every assignment in the order of the plan with its mark, on the right (below) the
-	 *						exercise of the one that is chosen, drawn by Card. A plan whose view is the calendar is drawn as the list as well, here and nowhere else (page()): the calendar is a view of its own that a page draws in the place of the list.
+	 *						exercise of the one that is chosen, drawn by Card. A plan whose view is the calendar is drawn by Calendar: an overview of days and the exercises of the chosen day; the view is the owner's choice (the plan), the address chooses only the days it shows.
 	 *
 	 *						WHAT THE PAGE READS, ONCE (read()): the type of the exercises as a whole (Library::catalogue(), one read of the file), the plan, the assignments, the marks of the account that is signed in - one question each - and the media of the exercise that is
-	 *						shown, in one more. Nothing is read for each assignment: a plan of two hundred assignments asks what a plan of two asks. An assignment whose exercise is gone from the type is left out of the page (the owner is told of it in the status of the CRM and
+	 *						shown (of the exercises of the chosen day, in the calendar view), in one more. Nothing is read for each assignment: a plan of two hundred assignments asks what a plan of two asks. An assignment whose exercise is gone from the type is left out of the page (the owner is told of it in the status of the CRM and
 	 *						takes it out of the plan); a type that cannot be read is no plan with nothing in it - the page says that the exercises cannot be loaded at the moment, and says no word of "no plan".
+	 *
+	 *						WHICH MARKS A VIEW READS: the list view the mark of every assignment as a whole (the day ''), the calendar view that of an assignment with no day and the marks of the days of one with a day (Calendar). Turning a plan from one view to the other loses no mark and
+	 *						changes the meaning of none.
 	 *
 	 *						WHOSE MARKS: only the account that is signed in, and only through the accounts the portal holds for the client at the time (the join on client_accounts): the ticks of another account of the client, of an account that left it and of one that belongs to
 	 *						another client are read by nobody here. Two accounts of one client each see their own; the owner sees both in the tab of the client card (Plan).
@@ -139,19 +142,21 @@ namespace Nino\Modules\CrmExercises {
 		}
 
 		/**
-		 *	What the page reads of the plan of a client for one account, in one question each. The calendar view reads the same things for the days it shows
+		 *	What the page reads of the plan of a client for one account, in one question each. A plan whose view is the calendar is read by Calendar::read() from here: the same questions for the days it shows
 		 *
 		 *	@param		array 		&$appData
 		 *	@param		array 		$client				As Clients::get() has it
 		 *	@param		string		$member				The id of the account that is signed in
 		 *	@param		string		$wanted				The item the request named, as it said it
+		 *	@param		array 		$at						The show, from and day the request named, as it said them: what the calendar view takes
 		 *
 		 *	@return 	array											state (ok, or unreadable where the type cannot be read), view and text of the plan, field (of the model of the description), by (the exercises by 'x'. their short name),
-		 *																		items (the assignments whose exercise there is, in the order of the plan, each with title and done), selected (the id of the one that is shown, 0 for none), media (the media of its exercise) and files (whether Files can be read)
+		 *																		items (the assignments whose exercise there is, in the order of the plan, each with title and, in the list view, done), selected (the id of the one that is shown, 0 for none), media (the media of its exercise) and files (whether Files can be read);
+		 *																		in the calendar view frame, cells, on and galleries as Calendar::read() has them
 		 *
 		 *	@throws		\PDOException							The database is held or cannot be read
 		 */
-		public static function read( array &$appData, array $client, string $member, string $wanted ): array {
+		public static function read( array &$appData, array $client, string $member, string $wanted, array $at = [] ): array {
 
 			$id = (int) $client['id'];
 			$plan = Plan::row( $appData, $id );
@@ -165,6 +170,9 @@ namespace Nino\Modules\CrmExercises {
 
 			foreach( $catalogue['exercises'] as $exercise )
 				$read['by']['x'. $exercise['id']] = $exercise;
+
+			if( $read['view'] === 'calendar' )
+				return Calendar::read( $appData, $read, $assignments, $id, $member, $at );
 
 			$done = self::done( $appData, $id, $member );
 
@@ -280,7 +288,7 @@ namespace Nino\Modules\CrmExercises {
 		}
 
 		/**
-		 *	The page for a client that may read it: the plan as a list, or the sentence that says why there is none
+		 *	The page for a client that may read it: the plan as a list or as a calendar, or the sentence that says why there is none
 		 *
 		 *	@param		array 		&$appData
 		 *	@param		array 		$client
@@ -296,7 +304,7 @@ namespace Nino\Modules\CrmExercises {
 				return '';
 
 			try {
-				$read = self::read( $appData, $client, (string) $who[1]['id'], Chrome::query( $appData, 'item' ) );
+				$read = self::read( $appData, $client, (string) $who[1]['id'], Chrome::query( $appData, 'item' ), [ Calendar::SHOW => Chrome::query( $appData, Calendar::SHOW ), Calendar::FROM => Chrome::query( $appData, Calendar::FROM ), Calendar::DAY => Chrome::query( $appData, Calendar::DAY ) ] );
 			}
 			catch( \PDOException $e ) {
 
@@ -305,7 +313,7 @@ namespace Nino\Modules\CrmExercises {
 					throw $e;
 
 				trigger_error( 'CrmExercises: the plan of a client could not be read ('. get_class( $e ). ')', E_USER_WARNING );
-				$read = [ 'state' => 'unreadable', 'text' => '', 'items' => [] ];
+				$read = [ 'state' => 'unreadable', 'view' => 'list', 'text' => '', 'items' => [] ];
 			}
 
 			$lead = trim( (string) $read['text'] ) === '' ? '' : View::draw( $appData, 'lead', [ '[[text]]' => \Nino\Html::fieldValue( (string) $read['text'], self::PLAIN ) ], [], self::DIRECTORY );
@@ -313,7 +321,12 @@ namespace Nino\Modules\CrmExercises {
 			if( $read['state'] !== 'ok' || $read['items'] === [] )
 				return View::draw( $appData, 'exercises-empty', [ '[[classes]]' => $classes, '[[text]]' => $read['state'] === 'ok' ? $lead : '', '[[empty]]' => Chrome::emptyState( $appData, $read['state'] === 'ok' ? 'list-checks' : 'circle-alert', View::text( $appData, self::WORDS. 'portal/'. ( $read['state'] === 'ok' ? 'empty' : 'unavailable' ) ), 'crm-ex__empty' ) ], [], self::DIRECTORY );
 
-			// The list is the only view this page draws, whatever view the plan has: a plan whose view is the calendar is drawn as the list, here, and a calendar view takes the place of these lines
+			$state = Chrome::query( $appData, self::STATE );
+
+			// A plan whose view is the calendar is Calendar's page; the list is drawn for every other
+			if( $read['view'] === 'calendar' )
+				return Calendar::page( $appData, $read, $lead, $classes, in_array( $state, Done::STATES, true ) === true ? $state : '' );
+
 			$rows = '';
 			$shown = null;
 
@@ -324,8 +337,6 @@ namespace Nino\Modules\CrmExercises {
 				if( $item['id'] === $read['selected'] )
 					$shown = $item;
 			}
-
-			$state = Chrome::query( $appData, self::STATE );
 
 			return View::draw( $appData, 'exercises', [
 				'[[classes]]'	=> $classes,

@@ -10,8 +10,8 @@ return [
 	'manual'			=> [
 		'shortcodes' => [
 			'crm-exercises-portal' => [
-				'en_US' => 'The page where a client sees the exercises of its plan as a list, with the chosen one and the form that marks it as done, shown only while the portal is turned on.',
-				'de_DE' => 'Die Seite, auf der ein Kunde die Übungen seines Plans als Liste sieht, mit der gewählten und dem Formular zum Abhaken, angezeigt nur, solange das Portal eingeschaltet ist.',
+				'en_US' => 'The page where a client sees the exercises of its plan as a list or as a calendar and marks them as done, shown only while the portal is turned on.',
+				'de_DE' => 'Die Seite, auf der ein Kunde die Übungen seines Plans als Liste oder Kalender sieht und als erledigt markiert, angezeigt nur, solange das Portal eingeschaltet ist.',
 			],
 		],
 		'markup' => [
@@ -22,12 +22,12 @@ return [
 		],
 		'routes' => [
 			'/portal/exercises' => [
-				'en_US' => 'The portal page where a client sees the exercises of its plan as a list and marks them as done; it answers 404 while the portal is turned off.',
-				'de_DE' => 'Die Seite des Portals, auf der ein Kunde die Übungen seines Plans als Liste sieht und als erledigt markiert; sie antwortet mit 404, solange das Portal ausgeschaltet ist.',
+				'en_US' => 'The portal page of the exercises of a client as a list or a calendar (?show=week|month|list&from=&day=); it answers 404 while the portal is turned off.',
+				'de_DE' => 'Die Portalseite mit den Übungen eines Kunden als Liste oder Kalender (?show=week|month|list&from=&day=); sie antwortet mit 404, solange das Portal ausgeschaltet ist.',
 			],
 			'POST /.crm/exercises/done' => [
-				'en_US' => 'The form of the portal that marks an assignment as done and takes the mark back, for the account that is signed in; every request that is not a client\'s own gets the same 404.',
-				'de_DE' => 'Das Formular des Portals, das eine Zuweisung als erledigt markiert und die Markierung zurücknimmt, für das angemeldete Konto; jede fremde Anfrage bekommt dieselbe 404.',
+				'en_US' => 'The form of the portal that marks an assignment as done for a day or as a whole and takes the mark back; a day with no occurrence is refused, every foreign request gets the same 404.',
+				'de_DE' => 'Das Formular des Portals, das eine Zuweisung für einen Tag oder ganz als erledigt markiert und zurücknimmt; ein Tag ohne Vorkommen wird abgelehnt, jede fremde Anfrage bekommt dieselbe 404.',
 			],
 			'/.crm/exercises/file/<id>' => [
 				'en_US' => 'The file of a medium for the owner and for a client whose plan has the exercise; every other request gets the same 404.',

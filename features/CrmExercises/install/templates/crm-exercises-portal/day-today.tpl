@@ -1,0 +1,1 @@
+<span class="crm-ex__today" aria-hidden="true">[[/feature/crm-exercises/portal/today]]</span>

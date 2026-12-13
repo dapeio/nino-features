@@ -1,8 +1,10 @@
 /**
  *	Crm - Exercises in the portal
  *	portal-exercises.css		The style sheet of the exercises for the portal, in the bundle /.cache/crm-portal.css: the plan of a client as a list - every assignment as a line with its mark, and the card of the chosen one with its text, its description, its media and the form that
- *													marks it as done. It names the tokens of the portal (--crm-*, which the portal makes of --brand-* and --page-*) and no colour of its own; it holds from 320px. A phone has the list over the card; from 768px the list stands beside it.
- *													A mark is a fill, an icon and a word together, never the colour alone and never a transparency of the text: the text keeps the ink of the page on the dimmed surface.
+ *													marks it as done - and as a calendar: a bar, an overview of days as a week, a grid of a month or a list of days, and the cards of the chosen day. It names the tokens of the portal (--crm-*, which the portal makes of --brand-* and --page-*) and no colour of its own; it holds from 320px. A phone has the list over the card; from 768px the list stands beside it.
+ *													A mark is a fill, an icon and a word together, never the colour alone and never a transparency of the text: the text keeps the ink of the page on the dimmed surface. The same holds for the days of the calendar: the day that is chosen has a thick border and
+ *													a bar and its number in bold, today has a word (and in the grid a number on a filled disc), a day that is done has an icon; a day of the next or the last month is on the dimmed surface with the ink of the page's second text colour. The grid of a month is
+ *													seven columns of the width the window has, from 320px, and never scrolls sideways: its cells hold a number, a count and an icon, and the words that say more are for a screen reader.
  */
 
 /*	The page	*/
@@ -318,5 +320,336 @@ a.crm-ex__open:focus-visible {
 
 	.crm-ex__card {
 		padding: var(--crm-6);
+	}
+}
+
+
+/*	The calendar view	*/
+
+.crm-ex__bar {
+	display: grid;
+	gap: var(--crm-3);
+	margin: 0 0 var(--crm-4);
+}
+
+.crm-ex__period {
+	margin: 0;
+	color: var(--crm-ink);
+	font-family: var(--crm-font-head);
+	font-size: var(--crm-text-l);
+	font-weight: 600;
+	line-height: 1.3;
+	overflow-wrap: anywhere;
+}
+
+.crm-ex__moves {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--crm-2);
+}
+
+.crm-ex__moves .crm-btn {
+	min-height: var(--crm-touch);
+}
+
+.crm-ex__switch-list {
+	display: inline-flex;
+	margin: 0;
+	padding: 0;
+	border: 1px solid var(--crm-line-strong);
+	border-radius: var(--crm-radius-s);
+	list-style: none;
+	overflow: hidden;
+}
+
+.crm-ex__switch-link {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 4.5rem;
+	min-height: var(--crm-touch);
+	padding: var(--crm-2) var(--crm-4);
+	background-color: var(--crm-surface);
+	color: var(--crm-ink);
+	font-weight: 600;
+	text-decoration: none;
+}
+
+.crm-ex__switch-item + .crm-ex__switch-item .crm-ex__switch-link {
+	border-left: 1px solid var(--crm-line-strong);
+}
+
+@media (hover: hover) {
+
+	.crm-ex__switch-link:hover {
+		background-color: var(--crm-tint-hover);
+	}
+}
+
+.crm-ex__switch-link:focus-visible {
+	position: relative;
+	outline: 2px solid var(--crm-focus);
+	outline-offset: -2px;
+}
+
+/*	The view that is on is filled, and its word is bold in the fill's own ink	*/
+.crm-ex__switch-item--current .crm-ex__switch-link {
+	background-color: var(--crm-brand);
+	color: var(--crm-brand-on);
+	font-weight: 700;
+}
+
+.crm-ex__overview {
+	margin: 0 0 var(--crm-6);
+}
+
+/*	A day of the overview: a link, or the day of no plan, on a surface of its own	*/
+
+.crm-ex__week,
+.crm-ex__days {
+	display: grid;
+	gap: var(--crm-2);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.crm-ex__day-link {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--crm-1) var(--crm-3);
+	box-sizing: border-box;
+	min-width: 0;
+	min-height: var(--crm-touch);
+	padding: var(--crm-2) var(--crm-3);
+	border: 1px solid var(--crm-line);
+	border-radius: var(--crm-radius-s);
+	background-color: var(--crm-surface);
+	color: var(--crm-ink);
+	text-decoration: none;
+}
+
+a.crm-ex__day-link,
+a.crm-ex__day-link:visited {
+	color: var(--crm-ink);
+	transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+@media (hover: hover) {
+
+	a.crm-ex__day-link:hover {
+		border-color: var(--crm-brand-ink);
+		background-color: var(--crm-tint-hover);
+	}
+}
+
+a.crm-ex__day-link:focus-visible {
+	outline: 2px solid var(--crm-focus);
+	outline-offset: 2px;
+}
+
+.crm-ex__day-name {
+	flex: 0 0 2.25rem;
+	font-weight: 700;
+}
+
+.crm-ex__day-number {
+	flex: 1 1 5rem;
+	min-width: 0;
+}
+
+.crm-ex__day-short {
+	display: none;
+}
+
+.crm-ex__day-count {
+	display: inline-flex;
+	flex: 0 0 auto;
+	align-items: baseline;
+	gap: var(--crm-1);
+	font-size: var(--crm-text-s);
+}
+
+.crm-ex__day-sum {
+	font-weight: 700;
+}
+
+.crm-ex__day:not(.crm-ex__day--busy) .crm-ex__day-count {
+	display: none;
+}
+
+.crm-ex__day-done {
+	display: inline-flex;
+	flex: 0 0 auto;
+	color: light-dark( color-mix(in srgb, var(--crm-success) 78%, var(--crm-ink)), var(--crm-success) );
+}
+
+.crm-ex__day-done .crm-icon {
+	width: 1.25rem;
+	height: 1.25rem;
+}
+
+.crm-ex__today {
+	display: inline-flex;
+	flex: 0 0 auto;
+	align-items: center;
+	padding: 0 var(--crm-2);
+	border: 1px solid var(--crm-brand-ink);
+	border-radius: 999px;
+	color: var(--crm-brand-ink);
+	font-size: var(--crm-text-xs);
+	font-weight: 700;
+	line-height: 1.6;
+}
+
+.crm-ex__day--none .crm-ex__day-link,
+.crm-ex__day--outside a.crm-ex__day-link,
+.crm-ex__day--outside .crm-ex__day-link {
+	background-color: var(--crm-surface-2);
+	color: var(--crm-ink-2);
+}
+
+/*	The chosen day: a thick border, a bar at its edge and bold numbers, whatever the colours are	*/
+.crm-ex__day--current .crm-ex__day-link,
+.crm-ex__day--current a.crm-ex__day-link {
+	border: 2px solid var(--crm-brand-ink);
+	background-color: var(--crm-tint);
+	box-shadow: inset 4px 0 0 var(--crm-brand);
+	color: var(--crm-ink);
+	font-weight: 700;
+}
+
+/*	The grid of a month: seven columns of equal width, which the window decides, and a cell as high as its content	*/
+
+.crm-ex__month {
+	width: 100%;
+	border-collapse: separate;
+	border-spacing: 2px;
+	table-layout: fixed;
+}
+
+.crm-ex__month th {
+	padding: var(--crm-1) 0;
+	color: var(--crm-ink-2);
+	font-size: var(--crm-text-xs);
+	font-weight: 700;
+	text-align: center;
+}
+
+.crm-ex__month td {
+	padding: 0;
+	vertical-align: top;
+}
+
+.crm-ex__month .crm-ex__day-link {
+	flex-direction: column;
+	justify-content: center;
+	gap: 2px;
+	width: 100%;
+	min-height: 3.5rem;
+	padding: var(--crm-1) 0;
+	text-align: center;
+}
+
+.crm-ex__month .crm-ex__day-name,
+.crm-ex__month .crm-ex__day-date,
+.crm-ex__month .crm-ex__day-unit,
+.crm-ex__month .crm-ex__today {
+	display: none;
+}
+
+.crm-ex__month .crm-ex__day-number {
+	flex: 0 0 auto;
+}
+
+.crm-ex__month .crm-ex__day-short {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 1.75rem;
+	height: 1.75rem;
+	border-radius: 999px;
+	font-size: var(--crm-text-s);
+	font-weight: 600;
+	line-height: 1;
+}
+
+/*	Today is a number on a filled disc in the grid, and a word in the rows	*/
+.crm-ex__month .crm-ex__day--today .crm-ex__day-short {
+	background-color: var(--crm-brand);
+	color: var(--crm-brand-on);
+	font-weight: 700;
+}
+
+.crm-ex__month .crm-ex__day--current .crm-ex__day-short {
+	font-weight: 700;
+}
+
+.crm-ex__month .crm-ex__day-count {
+	font-size: var(--crm-text-xs);
+}
+
+/*	The exercises of the chosen day	*/
+
+.crm-ex__daily {
+	display: grid;
+	gap: var(--crm-4);
+}
+
+.crm-ex__daily-title {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--crm-2) var(--crm-3);
+	margin: 0;
+	color: var(--crm-ink);
+	font-family: var(--crm-font-head);
+	font-size: var(--crm-text-xl);
+	font-weight: 600;
+	line-height: 1.3;
+	overflow-wrap: anywhere;
+}
+
+@media (min-width: 640px) {
+
+	.crm-ex__bar {
+		grid-template-columns: 1fr auto;
+		align-items: center;
+	}
+
+	.crm-ex__period {
+		grid-column: 1 / -1;
+	}
+}
+
+@media (min-width: 768px) {
+
+	.crm-ex__week {
+		grid-template-columns: repeat(7, minmax(0, 1fr));
+	}
+
+	.crm-ex__week .crm-ex__day-link {
+		flex-direction: column;
+		align-items: flex-start;
+		gap: var(--crm-1);
+		height: 100%;
+	}
+
+	.crm-ex__week .crm-ex__day-name {
+		flex: 0 0 auto;
+	}
+
+	.crm-ex__week .crm-ex__day-number {
+		flex: 0 0 auto;
+		font-size: var(--crm-text-s);
+	}
+
+	.crm-ex__month {
+		border-spacing: 4px;
+	}
+
+	.crm-ex__month .crm-ex__day-link {
+		min-height: 4.5rem;
 	}
 }

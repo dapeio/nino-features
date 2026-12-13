@@ -12,7 +12,8 @@ namespace Nino\Modules\CrmExercises {
 	 *
 	 *						WHAT THE CARD IS GIVEN (the argument shown of draw()): item (the assignment: id, text, mode), exercise (title and description), field (the field of the model of the type that the description is kept in, which says how it is written out), media
 	 *						(the media of the exercise as Portal::media() has them, in the owner's order), done (whether the account has marked the assignment), state (a state of Done::STATES the page was reached with, or '') and files (whether the files of the media can be told
-	 *						of: readable, or unreadable where Files cannot be read at the moment).
+	 *						of: readable, or unreadable where Files cannot be read at the moment) - and, where a view asks for it, level (the level of the heading of the card, 2 by default: the calendar draws its cards below the heading of the day), mark (the day of the mark the form of the card
+	 *						gives, '' for the mark of the assignment as a whole) and back (the show, from and at the form sends along, which lead the post back to the calendar's page; none for the list).
 	 *
 	 *						EVERY VALUE THAT IS TYPED - the title, the description, the text of the assignment, the label and the address of a medium, the name of a file - enters the markup in ONE pass and as the characters it is: the parts are filled by View::draw(), whose last step is one
 	 *						strtr(), and a value is escaped before it is a token (View::esc(); \Nino\Html::fieldValue() for the description and the text of the owner, which write out their line breaks too). What a part has put in is read by nobody, so a bracket, a tag or a shortcode in a value
@@ -42,9 +43,11 @@ namespace Nino\Modules\CrmExercises {
 			$done = $shown['done'] === true;
 			$text = (string) $item['text'];
 			$description = (string) $shown['exercise']['description'];
+			$level = max( 2, min( 5, (int) ( $shown['level'] ?? 2 ) ) );
 
 			return View::draw( $appData, 'card', [
 				'[[state]]'				=> $done === true ? ' crm-ex__card--done' : '',
+				'[[level]]'				=> (string) $level,
 				'[[anchor]]'			=> View::esc( $anchor ),
 				'[[item]]'				=> View::esc( (string) $item['id'] ),
 				'[[title]]'				=> View::esc( (string) $shown['exercise']['title'] ),
@@ -52,8 +55,8 @@ namespace Nino\Modules\CrmExercises {
 				'[[notes]]'				=> self::note( $appData, (string) $shown['state'] ),
 				'[[text]]'				=> $text === '' ? '' : View::draw( $appData, 'card-text', [ '[[text]]' => \Nino\Html::fieldValue( $text, Portal::PLAIN ) ], [], Portal::DIRECTORY ),
 				'[[description]]'	=> trim( $description ) === '' ? '' : View::draw( $appData, 'description', [ '[[description]]' => \Nino\Html::fieldValue( $description, $shown['field'] ) ], [], Portal::DIRECTORY ),
-				'[[media]]'				=> self::media( $appData, $shown, $anchor ),
-				'[[form]]'				=> (string) $item['mode'] === 'check' ? self::form( $appData, $item, $done ) : '',
+				'[[media]]'				=> self::media( $appData, $shown, $anchor, $level + 1 ),
+				'[[form]]'				=> (string) $item['mode'] === 'check' ? self::form( $appData, $item, $done, (string) ( $shown['mark'] ?? '' ), (array) ( $shown['back'] ?? [] ) ) : '',
 			], [], Portal::DIRECTORY );
 		}
 
@@ -81,14 +84,23 @@ namespace Nino\Modules\CrmExercises {
 		 *	@param		array 		&$appData
 		 *	@param		array 		$item
 		 *	@param		bool			$done
+		 *	@param		string		$day					The day of the mark the post gives or takes back, '' for the mark of the assignment as a whole
+		 *	@param		array 		$back					The fields that lead the post back to the page of a calendar: show, from and at; none for the list
 		 *
 		 *	@return 	string
 		 */
-		private static function form( array &$appData, array $item, bool $done ): string {
+		private static function form( array &$appData, array $item, bool $done, string $day, array $back ): string {
+
+			$fields = '';
+
+			foreach( $back as $name => $value )
+				$fields .= View::draw( $appData, 'form-back', [ '[[name]]' => View::esc( (string) $name ), '[[value]]' => View::esc( (string) $value ) ], [], Portal::DIRECTORY );
 
 			return View::draw( $appData, 'form', [
 				'[[action]]'	=> View::esc( Host::href( $appData, Done::ROUTE ) ),
 				'[[item]]'		=> View::esc( (string) $item['id'] ),
+				'[[day]]'			=> View::esc( $day ),
+				'[[back]]'		=> $fields,
 				'[[on]]'			=> $done === true ? '0' : '1',
 				'[[tone]]'		=> $done === true ? 'crm-btn--secondary' : 'crm-btn--primary',
 				'[[mark]]'		=> View::icon( $appData, $done === true ? 'undo-2' : 'circle-check' ),
@@ -102,10 +114,11 @@ namespace Nino\Modules\CrmExercises {
 		 *	@param		array 		&$appData
 		 *	@param		array 		$shown
 		 *	@param		string		$anchor				The id of the card
+		 *	@param		int				$level				The level of the heading of the section
 		 *
 		 *	@return 	string										'' where the exercise has no medium
 		 */
-		private static function media( array &$appData, array $shown, string $anchor ): string {
+		private static function media( array &$appData, array $shown, string $anchor, int $level ): string {
 
 			$images = '';
 			$files = '';
@@ -131,6 +144,7 @@ namespace Nino\Modules\CrmExercises {
 
 			return View::draw( $appData, 'media', [
 				'[[anchor]]'	=> View::esc( $anchor ),
+				'[[level]]'		=> (string) $level,
 				'[[notes]]'		=> $unreadable === true ? View::note( $appData, 'warning', 'triangle-alert', View::text( $appData, Portal::WORDS. 'portal/files-unreadable' ), 'crm-ex__note' ) : '',
 				'[[images]]'	=> $images === '' ? '' : View::draw( $appData, 'images', [ '[[items]]' => $images ], [], Portal::DIRECTORY ),
 				'[[files]]'		=> $files === '' ? '' : View::draw( $appData, 'files', [ '[[items]]' => $files ], [], Portal::DIRECTORY ),

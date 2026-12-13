@@ -1,0 +1,1 @@
+<span class="crm-ex__day-done" aria-hidden="true">[[icon:circle-check]]</span>
