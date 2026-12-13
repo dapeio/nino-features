@@ -76,6 +76,8 @@ return [
 	'[[/_admin/theme/restored/maintenance]]'	=> 'Maintenance mode couldn\'t be turned on. The theme backup was restored anyway.',
 	'[[/_admin/theme/restored/design]]'	=> 'The colours, fonts and sizes from the theme backup couldn\'t be restored. The theme was restored.',
 	'[[/_admin/theme/restored/unfinished]]'	=> 'This theme backup was made during a change that didn\'t finish. The theme was restored in that state. Nothing is built until you activate a theme or restore a complete theme backup.',
+	'[[/_admin/theme/restored/kept-header]]'	=> 'The backup has no header of its own, and its theme doesn\'t use one. The built header stays as a file of the project, and the theme no longer builds it.',
+	'[[/_admin/theme/restored/kept-footer]]'	=> 'The backup has no footer of its own, and its theme doesn\'t use one. The built footer stays as a file of the project, and the theme no longer builds it.',
 	'[[/_admin/theme/error/restore]]'	=> 'The theme backup couldn\'t be restored.',
 	'[[/_admin/theme/delete/title]]'	=> 'Delete theme backup',
 	'[[/_admin/theme/delete/message]]'	=> 'Delete the theme backup from %s? The working theme and the website stay as they are.',

@@ -322,6 +322,7 @@ namespace Nino\Modules\Theme {
 				'design'			=> $done['design'],
 				'unfinished'	=> $done['unfinished'],
 				'built'				=> $done['report'] !== null && ( $done['report']['problem'] ?? null ) === null,
+				'kept'				=> array_map( static fn( string $side ): string => self::_shown( $side, 40 ), $done['kept'] ),
 			] + array_intersect_key( self::activated( $appData, $done ), [ 'unmet' => 1, 'more' => 1, 'frames' => 1 ] ) + self::_states( $appData ) );
 		}
 

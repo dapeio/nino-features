@@ -1984,6 +1984,21 @@ check( 'the restore of the panel names the words of frames that pages choose and
 	&& $wordStatus === 200 && ( $worded['unmet']['words'] ?? [] ) === [ [ 'side' => 'footer', 'word' => 'nobody', 'pages' => 4 ] ] && ( $worded['more']['words'] ?? 0 ) === 1 );
 [ $status, $answer ] = $call( 'theme/restore', [ 'id' => '20200101000000-1', 'stamp' => Theme::stamp( $sts ) ] );
 check( 'a state that is not there is refused with its code, and so is a name that is no name of a state', $status === 404 && $answer['code'] === 'theme_nostate' && $call( 'theme/restore', [ 'id' => '../data', 'stamp' => Theme::stamp( $sts ) ] )[0] === 404 );
+// A side whose frame the build wrote, a state that holds no frame of it and a theme that names none: the restore of the panel names the side, since its file stays as the project's - and
+// names none where there is no frame of the build to release (the restore of $lost above)
+check( 'a restore of the panel where the build owns no frame names no side', array_key_exists( 'kept', $quiet ) === true && $quiet['kept'] === [] && $worded['kept'] === [] );
+\Nino\Filesystem::forceDir( $sts, '/templates' );
+file_put_contents( \Nino\Filesystem::path( $sts, '/templates/frame-header.tpl' ), '<header>built</header>' );
+Theme\Frames::adopt( $sts, [ 'header' ] );
+[ $keptStatus, $keptAnswer ] = $call( 'theme/restore', [ 'id' => $stateWithout, 'stamp' => Theme::stamp( $sts ) ] );
+check( 'a restore of the panel where the build owns the header names it: the state holds no frame and its theme names none, so the file stays as the project\'s', $keptStatus === 200 && ( $keptAnswer['kept'] ?? null ) === [ 'header' ]
+	&& is_file( \Nino\Filesystem::path( $sts, '/templates/frame-header.tpl' ) ) === true && in_array( 'frame-header.tpl', Theme\Frames::map( $sts )['files'], true ) === false );
+// ...and with the footer alone owned by the build, only the footer is named: one side in kept names that side and no other
+file_put_contents( \Nino\Filesystem::path( $sts, '/templates/frame-footer.tpl' ), '<footer>built</footer>' );
+Theme\Frames::adopt( $sts, [ 'footer' ] );
+[ $footStatus, $footAnswer ] = $call( 'theme/restore', [ 'id' => $stateWithout, 'stamp' => Theme::stamp( $sts ) ] );
+check( 'a restore of the panel where the build owns the footer alone names the footer alone', $footStatus === 200 && ( $footAnswer['kept'] ?? null ) === [ 'footer' ]
+	&& in_array( 'frame-footer.tpl', Theme\Frames::map( $sts )['files'], true ) === false );
 
 // A state is kept in the own themes, by the rule of every own theme, and deleted
 $keepId = $stateWithout;

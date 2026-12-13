@@ -288,6 +288,13 @@
 					if( response.unfinished === true )
 						said.push( t('/_admin/theme/restored/unfinished') );
 
+					// Each side whose built frame stays as a file of the project, since the state holds none and its theme names none, is said by its own sentence; a side that is not known says nothing
+					response.kept.forEach( function( side ) {
+
+						if( side === 'header' || side === 'footer' )
+							said.push( t('/_admin/theme/restored/kept-'+ side) );
+					} );
+
 					// What the theme that came back lacks of what pages and frames name, and the header or the footer of the project that it took over
 					if( response.unmet !== undefined )
 						activatedSaid( { state : '', maintenance : true, built : true, resting : [], rejected : [], unmet : response.unmet, more : response.more, frames : response.frames } ).forEach( function( line ) { said.push( line ) } );

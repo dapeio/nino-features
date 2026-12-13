@@ -103,14 +103,6 @@ return [
 				'en_US' => 'Says whenNoPages: the unit is applied as a whole where the project has no page, and not at all where it has one.',
 				'de_DE' => 'Sagt whenNoPages: die Einheit wird ganz angewendet, wo das Projekt keine Seite hat, und gar nicht, wo es eine hat.',
 			],
-			'templates/frame-header.tpl' => [
-				'en_US' => 'The header of every page: the logo or the name, the main menu and a button in header-actions, which the token display of Basis shows or hides (a header of rows is changed by hand or in the Builder).',
-				'de_DE' => 'Der Kopfbereich jeder Seite: Logo oder Name, Hauptmenü und ein Button in header-actions, den der Token display von Basis ein- oder ausblendet (ein Kopfbereich aus Zeilen: von Hand oder im Builder).',
-			],
-			'templates/frame-footer.tpl' => [
-				'en_US' => 'The footer of every page: the logo, the description of the company, the footer menu and the legal pages.',
-				'de_DE' => 'Der Fußbereich jeder Seite: das Logo, die Beschreibung des Unternehmens, das Fußmenü und die Rechtsseiten.',
-			],
 			'templates/page-home.tpl' => [
 				'en_US' => 'The start page: a title area with an image and three cards.',
 				'de_DE' => 'Die Startseite: ein Titelbereich mit Bild und drei Karten.',

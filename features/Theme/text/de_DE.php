@@ -76,6 +76,8 @@ return [
 	'[[/_admin/theme/restored/maintenance]]'	=> 'Der Wartungsmodus konnte nicht eingeschaltet werden. Die Sicherung wurde trotzdem wiederhergestellt.',
 	'[[/_admin/theme/restored/design]]'	=> 'Die Farben, Schriften und Größen aus der Sicherung konnten nicht wiederhergestellt werden. Das Theme wurde wiederhergestellt.',
 	'[[/_admin/theme/restored/unfinished]]'	=> 'Diese Sicherung stammt aus einer Änderung, die nicht abgeschlossen wurde. Das Theme wurde in diesem Zustand wiederhergestellt. Gebaut wird erst wieder, wenn Du ein Theme aktivierst oder eine vollständige Sicherung wiederherstellst.',
+	'[[/_admin/theme/restored/kept-header]]'	=> 'Die Sicherung enthält keinen eigenen Kopfbereich, und ihr Theme verwendet keinen. Der gebaute Kopfbereich bleibt als Datei des Projekts bestehen, das Theme baut ihn nicht mehr.',
+	'[[/_admin/theme/restored/kept-footer]]'	=> 'Die Sicherung enthält keinen eigenen Fußbereich, und ihr Theme verwendet keinen. Der gebaute Fußbereich bleibt als Datei des Projekts bestehen, das Theme baut ihn nicht mehr.',
 	'[[/_admin/theme/error/restore]]'	=> 'Die Sicherung konnte nicht wiederhergestellt werden.',
 	'[[/_admin/theme/delete/title]]'	=> 'Sicherung löschen',
 	'[[/_admin/theme/delete/message]]'	=> 'Sicherung vom %s löschen? Das Arbeits-Theme und die Website bleiben, wie sie sind.',

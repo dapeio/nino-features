@@ -380,7 +380,7 @@ const rowsOf = function( w ) { return findAll( w.mount, function( node ) { retur
 	const send = function( w, extra ) {
 		fire( named( rowsOf( w )[0], 'Restore' )[0], 'click' );
 		w.press( T('restore/title') );
-		return w.answer( 200, Object.assign( { restored : '20231114221500-3', state : '20231114230000-1', maintenance : true, design : null, unfinished : false, built : true, mode : { on : true, may : true } }, extra ?? {} ) );
+		return w.answer( 200, Object.assign( { restored : '20231114221500-3', state : '20231114230000-1', maintenance : true, design : null, unfinished : false, built : true, kept : [], mode : { on : true, may : true } }, extra ?? {} ) );
 	};
 
 	const w = world();
@@ -415,6 +415,31 @@ const rowsOf = function( w ) { return findAll( w.mount, function( node ) { retur
 	const takenShown = text( taken.mount );
 
 	check( 'a restore that took the header over says it with the backup, and names the word of a frame that pages choose and the restored theme does not have', takenShown.indexOf( w.h.ui.format( T('activated/frames'), '2026-12-01-101500-manual' ) ) !== -1 && takenShown.indexOf( 'footer / nobody (4)' ) !== -1 );
+
+	// What a restore says of the kept sides: the sentences of the sides it names, each once, and none of the other side
+	const keptSaid = function( kept ) {
+
+		const w = world();
+
+		w.open();
+		send( w, { kept : kept } );
+		w.answer( 200, { theme : THEME, report : copy( REPORT ) } );
+		w.answer( 200, STATES() );
+
+		const all = text( w.mount );
+		const count = function( key ) { return all.split( T( key ) ).length - 1 };
+
+		return { header : count('restored/kept-header'), footer : count('restored/kept-footer') };
+	};
+	const both = keptSaid( [ 'header', 'footer' ] );
+	const onlyHeader = keptSaid( [ 'header' ] );
+	const onlyFooter = keptSaid( [ 'footer' ] );
+	const unknown = keptSaid( [ 'sidebar' ] );
+
+	check( 'a restore that keeps the header and the footer says each side once', both.header === 1 && both.footer === 1 );
+	check( '...one that keeps the header only says the header, once, and nothing of the footer', onlyHeader.header === 1 && onlyHeader.footer === 0 );
+	check( '...one that keeps the footer only says the footer, once, and nothing of the header', onlyFooter.footer === 1 && onlyFooter.header === 0 );
+	check( '...a side that is not known says nothing, and a restore that keeps none says nothing of it', unknown.header === 0 && unknown.footer === 0 && shown.indexOf( T('restored/kept-header') ) === -1 && shown.indexOf( T('restored/kept-footer') ) === -1 && takenShown.indexOf( T('restored/kept-header') ) === -1 );
 
 	const changed = world();
 
