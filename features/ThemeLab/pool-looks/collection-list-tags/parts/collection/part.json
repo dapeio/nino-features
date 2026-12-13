@@ -1,0 +1,17 @@
+{
+	"contract": "collections@^1.0",
+	"looks": {
+		"collection-list": {
+			"tags": {
+				"label": {
+					"de_DE": "Marken",
+					"en_US": "Tags"
+				},
+				"directions": [
+					"soft",
+					"modern"
+				]
+			}
+		}
+	}
+}
