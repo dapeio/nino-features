@@ -1,0 +1,19 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"image": {
+			"polaroid": {
+				"label": {
+					"de_DE": "Polaroid",
+					"en_US": "Polaroid"
+				},
+				"directions": [
+					"playful"
+				],
+				"tokens": {
+					"image.radius": "0"
+				}
+			}
+		}
+	}
+}

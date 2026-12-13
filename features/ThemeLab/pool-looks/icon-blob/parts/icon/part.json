@@ -1,0 +1,17 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"icon": {
+			"blob": {
+				"label": {
+					"de_DE": "Kiesel",
+					"en_US": "Pebble"
+				},
+				"directions": [
+					"soft",
+					"playful"
+				]
+			}
+		}
+	}
+}

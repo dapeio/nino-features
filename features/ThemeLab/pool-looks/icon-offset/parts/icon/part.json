@@ -1,0 +1,20 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"icon": {
+			"offset": {
+				"label": {
+					"de_DE": "Versetzter Schatten",
+					"en_US": "Offset shadow"
+				},
+				"directions": [
+					"sharp",
+					"playful"
+				],
+				"tokens": {
+					"icon.colour": "ink"
+				}
+			}
+		}
+	}
+}

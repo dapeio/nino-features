@@ -1,0 +1,2 @@
+/*	Image, offset shadow: a hard shadow in the accent behind the picture and its caption, the second space to the right and down, without blur. The square corners are a value of a token, in the part.json of the look	*/
+.image--look-offset { box-shadow: var(--page-space-2) var(--page-space-2) 0 var(--brand-accent); }

@@ -1,0 +1,17 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"image": {
+			"stack": {
+				"label": {
+					"de_DE": "Stapel",
+					"en_US": "Stack"
+				},
+				"directions": [
+					"editorial",
+					"playful"
+				]
+			}
+		}
+	}
+}

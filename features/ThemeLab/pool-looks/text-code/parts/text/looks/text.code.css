@@ -1,0 +1,2 @@
+/*	Text, typewriter: the text in the mono font of the brand, the one of the four fonts whose letters all take the same width, for code, measures and data; the smaller size comes from its token	*/
+.text--look-code { font-family: var(--brand-font-mono); }

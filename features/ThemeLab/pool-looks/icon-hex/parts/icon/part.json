@@ -1,0 +1,16 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"icon": {
+			"hex": {
+				"label": {
+					"de_DE": "Sechseck",
+					"en_US": "Hexagon"
+				},
+				"directions": [
+					"technical"
+				]
+			}
+		}
+	}
+}
