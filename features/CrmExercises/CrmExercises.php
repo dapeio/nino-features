@@ -47,6 +47,10 @@ namespace Nino\Modules {
 	 *										assignments, the marks of the account and the media of what it shows once each, however long the plan is; an assignment whose exercise is gone is left out, and a type that cannot be read is said to be unreadable and never "no plan". Every answer of the form to a request that is not a client's own is one 404 (Gate::notFound()).
 	 *										The start page of the portal has a card of the exercises of today (calendar) or the ones to do (list), a key figure over the cards and the news since the last visit (Start; what it reads is read once for the page, by the helpers of the page), and the script of the page marks without a reload. Both need no file and are there where Files is off; the portal is the only package they need besides the core.
 	 *
+	 *										THE SETTINGS. The three settings of the package - the tries an hour of an address at the form of a mark (Done::ATTEMPTS), whether a mark is written into the logbook (Done::LOGGED) and the fetches an hour of an address at the links to files (Share::HITS, entered only where Files is on) - are
+	 *										set in the tab Exercises of the settings of the CRM, one section with one Save, by the script crm-exercises-settings.js. The script is on the page where Files is off as well, since the first two settings are the portal's; it shows the fields of the keys the server entered and no others, and it is the only
+	 *										script of the package the page has without Files.
+	 *
 	 *	@package					Dape/Nino
 	 *	@author						David Perchermeier <mail@dape.io>
 	 *	@link							https://github.com/dapeio/nino
@@ -92,13 +96,14 @@ namespace Nino\Modules {
 
 			\Nino\Modules\Crm\Surface\Texts::add( $appData, __DIR__. '/Surface/text', $package );
 
-			// What a client does in the portal needs no file either: the marks it gives an assignment, with the kinds of the logbook they write and the settings that hold them in check, and the page that shows the plan. The shortcode of the page is there whether the portal is on or not
+			// What a client does in the portal needs no file either: the marks it gives an assignment, with the kinds of the logbook they write and the settings that hold them in check, the script of the settings that shows them to the owner, and the page that shows the plan. The shortcode of the page is there whether the portal is on or not
 			// (a page of the project may hold it); the entries of the portal and the route of the form are made only where it is on
 			\Nino\Modules\Crm\Logbook::addKinds( $appData, \Nino\Modules\CrmExercises\Done::KINDS, $package );
 			\Nino\Modules\Crm\Settings::add( $appData, [
 				$package + [ 'key' => \Nino\Modules\CrmExercises\Done::ATTEMPTS, 'default' => (string) \Nino\Modules\CrmExercises\Done::DEFAULT_ATTEMPTS, 'clean' => [ \Nino\Modules\CrmExercises\Done::class, 'cleanAttempts' ] ],
 				$package + [ 'key' => \Nino\Modules\CrmExercises\Done::LOGGED, 'default' => '1', 'clean' => [ \Nino\Modules\CrmExercises\Done::class, 'cleanLogged' ] ],
 			] );
+			\Nino\Modules\Crm\Surface\Scripts::add( $appData, 'crm-exercises-settings.js', __DIR__. '/Surface/assets/crm-exercises-settings.js', $package );
 			\Nino\Modules\CrmExercises\Dock::shortcode( $appData );
 
 			if( \Nino\Modules\Crm::featureOn( $appData, 'crm-portal' ) === true )

@@ -87,6 +87,7 @@ const textsEn = Object.assign( {}, wordsIn( path.join( coreDir, 'Surface/text/en
 const serverWords = { de_DE : serverWordsOf( 'de_DE' ), en_US : serverWordsOf( 'en_US' ) };
 const script = fs.readFileSync( path.join( featureDir, 'Surface/assets/crm-exercises.js' ), 'utf8' );
 const planScript = fs.readFileSync( path.join( featureDir, 'Surface/assets/crm-exercises-plan.js' ), 'utf8' );
+const settingsScript = fs.readFileSync( path.join( featureDir, 'Surface/assets/crm-exercises-settings.js' ), 'utf8' );
 const sheet = fs.readFileSync( path.join( featureDir, 'Surface/assets/crm-exercises.css' ), 'utf8' );
 
 // --- the world: the page, the browser and the endpoint as stand-ins ------------------------------------------------
@@ -1390,11 +1391,11 @@ const file = function( name, size ) {
 	check( 'the sentences say Workbench, as the terms of the surface have it, and never Werkstatt', Object.keys( own.de_DE ).every( function( key ) { return own.de_DE[key].indexOf( 'Werkstatt' ) === -1 } ) );
 	check( 'both languages have the same keys, none of them empty, and every word the script asks for is one of them', Object.keys( own.de_DE ).join() === Object.keys( own.en_US ).join() && Object.keys( own.de_DE ).every( function( key ) { return own.de_DE[key] !== '' && own.en_US[key] !== '' } ) && ( function() {
 		const asked = new Set();
-		( ( script+ planScript ).match( /\bt\( '([a-z0-9.-]+)'/g ) || [] ).forEach( function( one ) { asked.add( one.slice( 4, -1 ) ) } );
-		( ( script+ planScript ).match( /'(exercises\.[a-z0-9-]+|nav\.exercises)'/g ) || [] ).forEach( function( one ) { asked.add( one.slice( 1, -1 ) ) } );
+		( ( script+ planScript+ settingsScript ).match( /\bt\( '([a-z0-9.-]+)'/g ) || [] ).forEach( function( one ) { asked.add( one.slice( 4, -1 ) ) } );
+		( ( script+ planScript+ settingsScript ).match( /'(exercises\.[a-z0-9-]+|nav\.exercises)'/g ) || [] ).forEach( function( one ) { asked.add( one.slice( 1, -1 ) ) } );
 		return Array.from( asked ).filter( function( key ) { return key.endsWith( '-' ) === false } ).every( function( key ) { return typeof texts[key] === 'string' && typeof textsEn[key] === 'string' } );
 	} )() );
-	check( 'every word of the package for the page - those of the status and of the refusals aside - is read by the script: by its name, or by the beginning of a name it puts together', Object.keys( own.de_DE ).filter( function( key ) { return /^(exercises\.(?!files-|folder-|held-|library-|lost-|type-|veto-|gone$)|nav\.exercises)/.test( key ) } ).every( function( key ) { return ( script+ planScript ).indexOf( "'"+ key+ "'" ) !== -1 || ( script+ planScript ).indexOf( "'"+ key.replace( /[a-z0-9]+$/, '' ) ) !== -1 } ) );
+	check( 'every word of the package for the page - those of the status and of the refusals aside - is read by the script: by its name, or by the beginning of a name it puts together', Object.keys( own.de_DE ).filter( function( key ) { return /^(exercises\.(?!files-|folder-|held-|library-|lost-|type-|veto-|gone$)|nav\.exercises)/.test( key ) } ).every( function( key ) { return ( script+ planScript+ settingsScript ).indexOf( "'"+ key+ "'" ) !== -1 || ( script+ planScript+ settingsScript ).indexOf( "'"+ key.replace( /[a-z0-9]+$/, '' ) ) !== -1 } ) );
 
 	// Brackets, tags and shortcodes in every field a person types stay what they are
 	const evil = [ 'x [[/project/company/general/name]] [elementvalues] <img src=x onerror=alert(1)> <b>b</b>', '[', '<' ];

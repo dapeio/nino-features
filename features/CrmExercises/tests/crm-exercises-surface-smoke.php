@@ -3,9 +3,9 @@ declare(strict_types=1);
 
 /**
  *	Nino features
- *	crm-exercises-surface-smoke.php		The test of the feature CrmExercises, the page of the library and the tab of the card of a client on the surface of the CRM: what the package puts into the page - its two scripts and its style sheet, linked by the hash of their content and served as the bytes of the
+ *	crm-exercises-surface-smoke.php		The test of the feature CrmExercises, the page of the library and the tab of the card of a client on the surface of the CRM: what the package puts into the page - its three scripts (with Files off the script of the settings alone) and its style sheet, linked by the hash of their content and served as the bytes of the
  *																	files of the feature, its words in the language of the request, its part of the data block with what the account may do (the permission of the Elements panel, the permission of the panel of Files), the language the exercises are
- *																	written in and the size of a chunk as Files wants it - for an owner who holds both permissions, one who holds one of them, one who holds none, and a visitor, who is given nothing of it. The scripts of the page are run by their own suite,
+ *																	written in and the size of a chunk as Files wants it - for an owner who holds both permissions, one who holds one of them, one who holds none, and a visitor, who is given nothing of it. The scripts of the page are run by their own suites,
  *																	which this suite starts. Every request goes the way a request of the site goes, with the app data of a request of its own. It travels with the feature and runs against the checkout three levels up, or the one NINO_ROOT names.
  *
  *	Usage: php features/CrmExercises/tests/crm-exercises-surface-smoke.php
@@ -202,7 +202,7 @@ $a = sxRequest( $where, $s['admin@example.org'] );
 $chunk = \Nino\Modules\Files\Store::chunkBytes( $a );
 
 $scripts = array_values( array_filter( \Nino\Modules\Crm\Surface\Scripts::entries( $a ), static fn( array $one ): bool => $one['package'] === 'crm-exercises' ) );
-check( 'the style sheet and the script of the package are on the list of the page, the style first, each of the package and in its folder, and none was refused', array_column( $scripts, 'name' ) === [ 'crm-exercises.css', 'crm-exercises.js', 'crm-exercises-plan.js' ] && \Nino\Modules\Crm\Surface\Scripts::refused( $a ) === []
+check( 'the script of the settings, the style sheet and the two scripts of the package are on the list of the page, each of the package and in its folder, and none was refused', array_column( $scripts, 'name' ) === [ 'crm-exercises-settings.js', 'crm-exercises.css', 'crm-exercises.js', 'crm-exercises-plan.js' ] && \Nino\Modules\Crm\Surface\Scripts::refused( $a ) === []
 	&& array_filter( $scripts, static fn( array $one ): bool => str_starts_with( (string) realpath( $one['file'] ), (string) realpath( $one['folder'] ) ) === false ) === [] );
 $data = \Nino\Modules\Crm\Register::all( $a, './crm/surface/data' )['crm-exercises'] ?? [];
 check( 'the data of the page are the package\'s: its key, its own method', ( $data['package'] ?? '' ) === 'crm-exercises' && ( $data['source'] ?? null ) === [ \Nino\Modules\CrmExercises\Surface::class, 'data' ] );
@@ -239,8 +239,8 @@ $page = sxGet( $where, '/crm', $s['crm@example.org'] );
 $block = sxBlock( $page[1] );
 check( 'the words of the package are in the page: the title, the sentences of the permissions that are missing, and the refusals of Files that say where to change what', ( $block['texts']['exercises.title'] ?? '' ) === 'Übungen' && ( $block['texts']['exercises.denied-elements'] ?? '' ) !== '' && ( $block['texts']['exercises.denied-files'] ?? '' ) !== ''
 	&& ( $block['texts']['error.crm_exercises_files_quota'] ?? '' ) !== '' && ( $block['texts']['error.crm_exercises_files_type'] ?? '' ) !== '' && ( $block['texts']['error.crm_exercises_files_size'] ?? '' ) !== '' );
-preg_match_all( '~/crm/assets/([0-9a-f]+-crm-exercises(?:-plan)?\.(?:js|css))~', (string) $page[1], $assets );
-check( 'the page links the style sheet and the two scripts of the package, the library and the tab of the card of a client, by the hash of their content, and the files are served: the bytes of the files of the feature', count( $assets[1] ) === 3 && ( static function() use ( $where, $s, $assets, $features ): bool {
+preg_match_all( '~/crm/assets/([0-9a-f]+-crm-exercises(?:-plan|-settings)?\.(?:js|css))~', (string) $page[1], $assets );
+check( 'the page links the style sheet and the three scripts of the package, the settings, the library and the tab of the card of a client, by the hash of their content, and the files are served: the bytes of the files of the feature', count( $assets[1] ) === 4 && ( static function() use ( $where, $s, $assets, $features ): bool {
 
 	foreach( $assets[1] as $asset ) {
 
@@ -259,6 +259,43 @@ $plain = sxGet( $where, '/crm', $s['plain@example.org'] );
 check( 'the page of a visitor and the one of an account without the permission of the CRM have none of it: no data of the package and no script', str_contains( (string) $visitor[1], 'crm-exercises' ) === false && str_contains( (string) $plain[1], 'crm-exercises' ) === false );
 check( 'no warning or notice of PHP was raised by the pages', ninoWarnings() === [] );
 
+echo "\nThe settings\n";
+
+/**
+ *	A class taken out of the modules of a project: the feature stays installed and its folder where it was, and a request of the project does not start it
+ *
+ *	@param		string		$where
+ *	@param		string		$class				The class, without its namespace
+ *
+ *	@return 	void
+ */
+function sxWithout( string $where, string $class ): void {
+
+	$config = (array) include $where. '/private/config.php';
+	$config['/nino/modules'] = array_values( array_filter( (array) $config['/nino/modules'], static fn( string $module ): bool => $module !== '\\Nino\\Modules\\'. $class ) );
+	file_put_contents( $where. '/private/config.php', '<?php return '. var_export( $config, true ). ';' );
+	clearstatcache();
+	function_exists( 'opcache_invalidate' ) === true && @opcache_invalidate( $where. '/private/config.php', true );
+}
+
+$keys = [ \Nino\Modules\CrmExercises\Done::ATTEMPTS, \Nino\Modules\CrmExercises\Done::LOGGED, \Nino\Modules\CrmExercises\Share::HITS ];
+$entered = array_values( array_intersect( array_keys( \Nino\Modules\Crm\Settings::defaults( $a ) ), $keys ) );
+check( 'with Files on the three settings of the package are entered, and the page of the CRM has the script that shows them', $entered === $keys && in_array( 'crm-exercises-settings.js', array_column( $scripts, 'name' ), true ) === true );
+
+[ $off, $offSessions ] = sxWorld( 'surface-no-files' );
+sxWithout( $off, 'Files' );
+$b = sxRequest( $off, $offSessions['admin@example.org'] );
+$offScripts = array_values( array_filter( \Nino\Modules\Crm\Surface\Scripts::entries( $b ), static fn( array $one ): bool => $one['package'] === 'crm-exercises' ) );
+$offEntered = array_values( array_intersect( array_keys( \Nino\Modules\Crm\Settings::defaults( $b ) ), $keys ) );
+check( 'with Files off the package is on and enters the two settings of the portal and not the fetches of the links', \Nino\Modules\Crm::featureOn( $b, 'files' ) === false && \Nino\Modules\Crm::featureOn( $b, 'crm-exercises' ) === true && $offEntered === [ $keys[0], $keys[1] ] );
+check( 'with Files off the script of the settings is the only script and there is no style sheet or part of the data block of the package', array_column( $offScripts, 'name' ) === [ 'crm-exercises-settings.js' ] && ( \Nino\Modules\Crm\Register::all( $b, './crm/surface/data' )['crm-exercises'] ?? null ) === null );
+$offPage = sxGet( $off, '/crm', $offSessions['crm@example.org'] );
+preg_match_all( '~/crm/assets/([0-9a-f]+-[a-z0-9-]*exercises[a-z0-9-]*\.(?:js|css))~', (string) $offPage[1], $offAssets );
+check( 'with Files off the page links the script of the settings alone, by the hash of its content, and it is served', $offPage[0] === 200 && count( $offAssets[1] ) === 1 && str_ends_with( $offAssets[1][0], '-crm-exercises-settings.js' )
+	&& ( $served = sxGet( $off, '/crm/assets/'. $offAssets[1][0], $offSessions['crm@example.org'] ) )[0] === 200 && is_file( $features. '/CrmExercises/Surface/assets/crm-exercises-settings.js' ) === true );
+check( 'with Files off no part of the data block belongs to the package', ( sxBlock( $offPage[1] )['packages']['crm-exercises'] ?? null ) === null );
+check( 'no warning or notice of PHP was raised by the settings', ninoWarnings() === [] );
+
 echo "\nThe script of the page\n";
 
 $node = trim( (string) shell_exec( 'command -v node 2>/dev/null' ) );
@@ -270,6 +307,11 @@ if( $node !== '' && is_file( $js ) === true ) {
 	exec( 'NINO_ROOT='. escapeshellarg( $root ). ' '. escapeshellarg( $node ). ' '. escapeshellarg( $js ). ' 2>&1', $output, $code );
 	echo implode( "\n", array_slice( $output, -3 ) ), "\n";
 	check( 'the suite of the script passes', $code === 0 );
+
+	$output = [];
+	exec( 'NINO_ROOT='. escapeshellarg( $root ). ' '. escapeshellarg( $node ). ' '. escapeshellarg( dirname( $js ). '/crm-exercises-settings-js-smoke.js' ). ' 2>&1', $output, $code );
+	echo implode( "\n", array_slice( $output, -3 ) ), "\n";
+	check( 'the suite of the script of the settings passes', $code === 0 );
 }
 else
 	echo "  --  the suite of the script did not run: node is not on the path\n";

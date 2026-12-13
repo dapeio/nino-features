@@ -96,12 +96,16 @@ return [
 				'de_DE' => 'Markiert eine Übung und nimmt die Markierung ohne Neuladen zurück und ändert die Seite nur für eine bestätigte Antwort; jede Ablehnung steht in der Karte, das Formular geht auch als normaler Post.',
 			],
 			'exercises_done_attempts, exercises_done_logged (settings)' => [
-				'en_US' => 'How many times an hour one network address may post the form of a mark, 300 by default, and whether a mark and the mark taken back are written into the logbook, on by default.',
-				'de_DE' => 'Wie oft eine Netzadresse das Formular einer Markierung je Stunde senden darf, Vorgabe 300, und ob eine Markierung und ihre Rücknahme ins Logbuch geschrieben werden, Vorgabe an.',
+				'en_US' => 'How many times an hour one address may post the form of a mark, 300 by default, and whether marks are written into the logbook, on by default; set in the tab Exercises of the settings.',
+				'de_DE' => 'Wie oft eine Adresse das Formular einer Markierung je Stunde senden darf, Vorgabe 300, und ob Markierungen ins Logbuch geschrieben werden, Vorgabe an; beides im Reiter Übungen der Einstellungen.',
 			],
 			'exercises_share_hits (setting)' => [
-				'en_US' => 'How many times an hour one network address may fetch links to files; 600 by default.',
-				'de_DE' => 'Wie oft eine Netzadresse Links zu Dateien je Stunde abrufen darf; Vorgabe 600.',
+				'en_US' => 'How many times an hour one network address may fetch links to files; 600 by default, set in the tab Exercises of the settings.',
+				'de_DE' => 'Wie oft eine Netzadresse Links zu Dateien je Stunde abrufen darf; Vorgabe 600, im Reiter Übungen der Einstellungen.',
+			],
+			'assets/crm-exercises-settings.js (settings script)' => [
+				'en_US' => 'Shows the tab Exercises of the settings with a field for each setting of the package, also where Files is off, where the fetches of links have no field.',
+				'de_DE' => 'Zeigt den Reiter Übungen der Einstellungen mit einem Feld je Einstellung des Pakets, auch ohne Dateien, wo die Abrufe der Links kein Feld haben.',
 			],
 			'exercise_* (tables)' => [
 				'en_US' => 'Stores the media of an exercise, their links, the plan and the assignments of a client, what a client ticked off and the standard plans in the CRM database, which its backup carries.',
