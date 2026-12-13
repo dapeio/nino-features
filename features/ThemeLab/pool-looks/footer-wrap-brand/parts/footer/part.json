@@ -1,0 +1,21 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"footer-wrap": {
+			"brand": {
+				"label": {
+					"de_DE": "Markenfläche",
+					"en_US": "Brand colour"
+				},
+				"ground": "primary",
+				"directions": [
+					"poster",
+					"playful"
+				],
+				"tokens": {
+					"footer-wrap.space": "125%"
+				}
+			}
+		}
+	}
+}

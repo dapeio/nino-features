@@ -1,0 +1,3 @@
+/*	Footer, framed: a rounded surface on the tint ground that stands in from the sides and from the bottom of the page by the gutter, with a line round it in the line colour; the picture of a footer with one follows the corners	*/
+.footer-wrap--look-inset { margin-inline: var(--page-gutter); margin-block-end: var(--page-gutter); border: var(--page-line) solid var(--brand-line); border-radius: calc( var(--page-radius) * 2 ); }
+.footer-wrap--look-inset > .footer-wrap-image { border-radius: inherit; }

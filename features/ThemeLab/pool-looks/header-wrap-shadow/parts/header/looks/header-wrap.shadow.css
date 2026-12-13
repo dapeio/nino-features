@@ -1,0 +1,2 @@
+/*	Header, shadow: a soft shadow below the header, as deep as the first space and as wide as the third, in a tint of the ink; the token takes the line away, so the shadow is the edge. The shadow shows on a header that stays at the top of the page, where the page runs under it. No z-index and no position: the header that stays and the open menu keep theirs	*/
+.header-wrap--look-shadow { box-shadow: 0 var(--page-space-1) var(--page-space-3) color-mix( in srgb, var(--brand-ink) 18%, transparent ); }

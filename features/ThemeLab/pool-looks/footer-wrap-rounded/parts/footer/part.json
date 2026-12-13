@@ -1,0 +1,18 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"footer-wrap": {
+			"rounded": {
+				"label": {
+					"de_DE": "Runde Oberkante",
+					"en_US": "Rounded top"
+				},
+				"ground": "dark",
+				"directions": [
+					"soft",
+					"modern"
+				]
+			}
+		}
+	}
+}

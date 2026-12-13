@@ -1,0 +1,2 @@
+/*	Footer logo, muted: the logo in grey tones and half see-through, so it recedes behind the links of the footer	*/
+.footer-logo--look-mono { filter: grayscale( 1 ); opacity: .6; }

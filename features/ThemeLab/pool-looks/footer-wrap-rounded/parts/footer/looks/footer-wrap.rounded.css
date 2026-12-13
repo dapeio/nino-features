@@ -1,0 +1,3 @@
+/*	Footer, rounded top: a dark surface whose upper corners are rounded by six times the radius of the page; the line at the top bends with them, and the picture of a footer with one follows the corners	*/
+.footer-wrap--look-rounded { border-start-start-radius: calc( var(--page-radius) * 6 ); border-start-end-radius: calc( var(--page-radius) * 6 ); }
+.footer-wrap--look-rounded > .footer-wrap-image { border-radius: inherit; }

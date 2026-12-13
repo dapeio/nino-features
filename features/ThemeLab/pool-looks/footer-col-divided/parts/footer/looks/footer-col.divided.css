@@ -1,0 +1,4 @@
+/*	Footer column, divider: from 768px of width, a vertical line at the start of every column but the first, in the line colour, and the content steps in from it by half the gap. Below that the columns have no line.	*/
+@media (min-width: 768px) {
+	.footer-col--look-divided:not( :first-child ) { padding-inline-start: calc( var(--footer-col-gap) / 2 ); border-inline-start: var(--page-line) solid var(--brand-line); }
+}

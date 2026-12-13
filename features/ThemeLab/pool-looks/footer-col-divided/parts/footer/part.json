@@ -1,0 +1,17 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"footer-col": {
+			"divided": {
+				"label": {
+					"de_DE": "Trennlinie",
+					"en_US": "Divider"
+				},
+				"directions": [
+					"editorial",
+					"classic"
+				]
+			}
+		}
+	}
+}
