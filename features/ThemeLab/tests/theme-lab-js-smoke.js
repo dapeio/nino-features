@@ -6930,10 +6930,15 @@ const lookSelect = function( w, id ) { return findAll( looksIn( w ), function( n
 	fire( idOf( w, 'theme-lab-bar-import' ), 'click' );
 	check( 'the choice of the hand is kept for the next opening over the list', lookSelect( w, 'theme-lab-looks-category' ).value === 'button' );
 
+	// Over the view of the page the page is chosen, as a component is over its view - whatever the hand chose before
+	const pageLab = COMPONENTS();
+
+	pageLab.looks.push( { group : 'page', label : '', contract : 'kernel@^2.0', part : '', components : [ { component : 'page', label : '', standard : 'regular', grounds : [], schema : [], own : [] } ] } );
 	fire( closeOf( w ), 'click' );
-	fire( rowOpen( w, 'page' ), 'click' );
-	fire( idOf( w, 'theme-lab-bar-import' ), 'click' );
-	check( 'the import pressed in the row Page keeps the component the hand chose in the look pool, as the table does', looksLightbox( w ) !== undefined && lookSelect( w, 'theme-lab-looks-category' ).value === 'button' );
+
+	const onPage = looksWorld( [ 'looks', 'page' ], pageLab );
+
+	check( 'the import pressed in the view of the page has the page chosen, and the window says that the pool has no look of it', looksLightbox( onPage ) !== undefined && lookSelect( onPage, 'theme-lab-looks-category' ).value === 'page' && text( looksIn( onPage ) ).indexOf( T('lookpool/none') ) !== -1 );
 }
 
 {
@@ -7657,7 +7662,14 @@ const pagePart = function( w ) { const files = w.h.admin['theme-lab'].model.stat
 	fire( styleItem( pageRow( w, 'narrow' ), T('looks/pool') ), 'click' );
 	check( 'a press sends the group page, the component page and the word on the stamp', w.requests.length === 1 && w.requests[0].action === 'theme-lab/lookpool-copy' && JSON.stringify( w.requests[0].payload ) === JSON.stringify( { stamp : 'stamp-1', group : 'page', component : 'page', look : 'narrow', over : false } ) );
 	w.reply( 'theme-lab/lookpool-copy', 200, { key : 'page-narrow', replaced : false } );
-	check( 'the answer is said', told.length === 1 );
+	check( 'the answer is said: a look of the page, not of a component that is called page', told.length === 1 && told[0] === w.h.ui.format( T('lookpool/copied/page'), 'narrow' ) && told[0].indexOf('component') === -1 );
+	fire( styleItem( pageRow( w, 'narrow' ), T('looks/pool') ), 'click' );
+	w.reply( 'theme-lab/lookpool-copy', 409, { error : 'x', code : 'theme-lab_pool_look_ask', params : [ 'page-narrow' ], key : 'page-narrow', held : { own : true, labels : { en_US : 'Old narrow' } } } );
+	check( 'the question of a key the pool holds names the page: the look of the page is copied, and the look that is replaced is named', w.dialog() !== null && text( w.dialog() ).indexOf( w.h.ui.format( T('lookpool/copy/message/page'), 'narrow' ) ) !== -1 && text( w.dialog() ).indexOf( w.h.ui.format( T('lookpool/copy/over/own'), 'page-narrow', 'Old narrow' ) ) !== -1
+		&& text( w.dialog() ).indexOf('component') === -1 );
+	w.press( T('lookpool/copy/yes/over') );
+	w.reply( 'theme-lab/lookpool-copy', 200, { key : 'page-narrow', replaced : true } );
+	check( 'the answer of a replaced entry names the page too', told.length === 2 && told[1] === w.h.ui.format( T('lookpool/copied/over/page'), 'narrow' ) && told[1].indexOf('component') === -1 );
 }
 
 {
@@ -7918,6 +7930,94 @@ const pagePart = function( w ) { const files = w.h.admin['theme-lab'].model.stat
 	const sent = w.requests.find( function( r ) { return r.action === 'theme-lab/take' } );
 
 	check( 'it is sent by its words - the group page, the component page and the word - and soft: no hard flag', sent !== undefined && sent.payload.group === 'page' && sent.payload.component === 'page' && sent.payload.look === 'wide' && sent.payload.hard === false && sent.payload.kind === 'own' && sent.payload.key === 'stock' );
+}
+
+// --- J3. The looks of the page in the look pool ----------------------------------------------------------------------------------
+
+{
+	// The page is a choice of the component, the first one, with the word of the page; its entries are the looks of that choice, and All counts them as it counts the rest. Direction and search work on them
+	const WORDS = [ 'clear', 'soft', 'sharp', 'editorial', 'fine', 'poster', 'playful', 'technical', 'classic', 'modern' ];
+	const lab = function() {
+
+		const data = COMPONENTS();
+
+		data.looks.push( { group : 'page', label : '', contract : 'kernel@^2.0', part : '', components : [ { component : 'page', label : '', standard : 'regular', grounds : PAGE_GROUNDS, schema : [], own : [] } ] } );
+
+		return data;
+	};
+	const pool = function() {
+
+		const data = LOOKPOOL();
+		const entry = function( look, directions ) {
+			return { key : 'page-'+ look, group : 'page', component : 'page', componentLabel : 'Page', look : look, labels : { en_US : look.charAt(0).toUpperCase()+ look.slice(1) }, directions : directions, own : false, covers : false, off : false, reason : '', has : false };
+		};
+
+		data.directions = WORDS.slice();
+		data.entries.push( entry( 'reading', [ 'editorial', 'fine' ] ), entry( 'brand', [ 'poster', 'playful' ] ) );
+
+		return data;
+	};
+	const w = looksWorld( [ 'looks' ], lab(), true, pool() );
+	const f = w.h.ui.format;
+	const category = function() { return lookSelect( w, 'theme-lab-looks-category' ) };
+	const direction = function() { return lookSelect( w, 'theme-lab-looks-direction' ) };
+	const choose = function( select, value ) { select.value = value; fire( select, 'change' ); w.rest() };
+	const shown = function() { return [ 'page-reading', 'page-brand', 'section-col-frame', 'button-ghost', 'button-soft', 'button-twice', 'form-line' ].filter( function( key ) { return looksTile( w, key ) !== undefined } ).join() };
+
+	check( 'the choice has the page in front of the components, named by the word of the page, with its count - and All counts every look, the looks of the page too',
+		findAll( category(), function( n ) { return n.tagName === 'OPTION' } ).map( function( o ) { return o.textContent } ).join('|') === [ f( T('lookpool/category/all'), 7 ), f( T('lookpool/category/choice'), T('components/page'), 2 ), f( T('lookpool/category/choice'), 'Section', 1 ), f( T('lookpool/category/choice'), 'Button', 3 ) ].join('|') );
+	check( 'All is named for the looks and not for the components: the page is no component', f( T('lookpool/category/all'), 7 ) === 'All looks (7)' && f( T('lookpool/category/all'), 7 ).indexOf('omponent') === -1 );
+	check( 'every look of the page is a tile, with the page as its component', looksTile( w, 'page-reading' ) !== undefined && looksTile( w, 'page-brand' ) !== undefined && text( looksTile( w, 'page-reading' ) ).indexOf('Page') !== -1 );
+
+	choose( category(), 'page' );
+	check( 'the page chosen shows the looks of the page and no other', shown() === 'page-reading,page-brand' );
+	choose( direction(), 'fine' );
+	check( 'a direction narrows the looks of the page as it narrows the others', shown() === 'page-reading' );
+	choose( direction(), '' );
+
+	const search = findAll( looksIn( w ), function( n ) { return n.tagName === 'INPUT' && n.getAttribute('aria-label') === T('lookpool/search') } )[0];
+
+	typeInto( search, 'brand' );
+	w.rest();
+	check( 'the search finds a look of the page by its name', shown() === 'page-brand' );
+	typeInto( search, '' );
+	w.rest();
+	choose( category(), 'button' );
+	check( 'a component chosen shows no look of the page', shown() === 'button-ghost,button-soft,button-twice' );
+
+	// Importing a look of the page is told as a look of the page
+	const take = function( key ) { return findAll( looksTile( w, key ), function( n ) { return n.tagName === 'BUTTON' && n.textContent.trim() === T('pool/take') } )[0] };
+	const told = [];
+
+	w.h.ui.say = function( words ) { told.push( words ) };
+	choose( category(), 'page' );
+	fire( take('page-reading'), 'click' );
+	w.reply( 'theme-lab/lookpool-take', 200, { stamp : 'stamp-2', taken : { entry : 'page-reading', group : 'page', component : 'page', look : 'reading', source : { name : 'Look pool', version : '1.0.0' } } } );
+	check( 'the look of the page that was imported is said as imported into the page', text( looksIn( w ) ).indexOf( f( T('lookpool/taken/page'), 'Reading' ) ) !== -1 && text( looksIn( w ) ).indexOf('component') === -1 );
+	w.requests.length = 0;
+	fire( take('page-brand'), 'click' );
+	w.reply( 'theme-lab/lookpool-take', 409, { error : 'x', code : 'theme-lab_taken', params : [ 'brand' ], field : 'entry' } );
+	check( 'the question of a look of the page that the theme has names the page', w.dialog() !== looksLightbox( w ) && w.requests.length === 0 && text( w.dialog() ).indexOf( f( T('lookpool/take/replace/page'), 'Brand' ) ) !== -1 && text( w.dialog() ).indexOf('component') === -1 );
+}
+
+{
+	// The window is closed while the import of a look of the page is on its way: the answer is said in the line of the toast, as a look of the page
+	const lab = COMPONENTS();
+
+	lab.looks.push( { group : 'page', label : '', contract : 'kernel@^2.0', part : '', components : [ { component : 'page', label : '', standard : 'regular', grounds : [], schema : [], own : [] } ] } );
+
+	const data = LOOKPOOL();
+
+	data.entries.push( { key : 'page-reading', group : 'page', component : 'page', componentLabel : 'Page', look : 'reading', labels : { en_US : 'Reading' }, directions : [], own : false, covers : false, off : false, reason : '', has : false } );
+
+	const w = looksWorld( [ 'looks' ], lab, true, data );
+	const told = [];
+
+	w.h.ui.say = function( words ) { told.push( words ) };
+	fire( findAll( looksTile( w, 'page-reading' ), function( n ) { return n.tagName === 'BUTTON' && n.textContent.trim() === T('pool/take') } )[0], 'click' );
+	fire( closeOf( w ), 'click' );
+	w.reply( 'theme-lab/lookpool-take', 200, { stamp : 'stamp-2', taken : { entry : 'page-reading', group : 'page', component : 'page', look : 'reading', source : { name : 'Look pool', version : '1.0.0' } } } );
+	check( 'the answer that comes after the window was closed says the look of the page as imported into the page', told.length === 1 && told[0] === w.h.ui.format( T('lookpool/taken/page'), 'Reading' ) && told[0].indexOf('component') === -1 );
 }
 
 // --- I2. the picture made of the preview -----------------------------------------------------------------------------------------

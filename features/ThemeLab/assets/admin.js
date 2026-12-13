@@ -4820,7 +4820,7 @@
 		lab.onLead( 'take', function() { takeDialog( scopeOf() ) }, 'looks' );
 	};
 
-	// The group the window of the looks and the dialog of the themes offer first: the one that is open, none for the page and over the table
+	// The group the dialog of the themes offers first: the one that is open, none for the page and over the table. The window of the looks has the page chosen over the view of the page
 	const scopeOf = function() {
 		return CO.group === 'page' ? '' : CO.group;
 	};
@@ -4830,7 +4830,7 @@
 		return Nino.admin['theme-lab'].lookpool;
 	};
 
-	// Import in the bar of the area Styles: the window of the looks, over the table and over the view of a group - which has its group chosen in it. Where something was imported the lab is read anew
+	// Import in the bar of the area Styles: the window of the looks, over the table and over the view of a group - which has its group chosen in it, the page included. Where something was imported the lab is read anew
 	// and the focus is on the button that opened the window
 	const importLooks = function() {
 
@@ -4840,7 +4840,7 @@
 				CO.focus = 'import';
 				S.panel.reload();
 			}
-		}, { category : scopeOf() } );
+		}, { category : CO.group } );
 	};
 
 	// The area is the one that is shown: Import and Import from a theme are there, and the focus is on Import where the window of the looks was closed after an import (the lab was read anew)

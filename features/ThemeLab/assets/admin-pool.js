@@ -1554,12 +1554,19 @@
 		const calm = h.calm;
 		const stale = h.stale;
 
-		// The groups the project has, with their names: the looks of the lab list a group for every component of the register
+		// The groups the project has, with their names: the looks of the lab list a group for every component of the register and the page after them; the page is the first, as it is in the area Components
 		const groups = function() {
-			return ( Array.isArray( P.lab.data.looks ) === true ? P.lab.data.looks : [] ).filter( function( one ) { return one.group !== 'page' } );
+
+			const list = Array.isArray( P.lab.data.looks ) === true ? P.lab.data.looks : [];
+
+			return list.filter( function( one ) { return one.group === 'page' } ).concat( list.filter( function( one ) { return one.group !== 'page' } ) );
 		};
 
+		// The page is a group of the lab with no name of its own: the word of the workbench is its name
 		const groupText = function( group ) {
+
+			if( group === 'page' )
+				return word('components/page');
 
 			const found = groups().find( function( one ) { return one.group === group } );
 
@@ -1610,6 +1617,11 @@
 			} );
 
 			return { cards : cards, table : cards };
+		};
+
+		// What a row says of the look and its component: a look of the page is told as a look of the page, not of a component that is called page
+		const rowText = function( key, row ) {
+			return row.component === 'page' ? word( key+ '/page', row.label ) : word( key, row.label, row.componentText );
 		};
 
 		// The name of a direction in the language of the workbench
@@ -1709,7 +1721,7 @@
 
 			Nino.adminUi.confirm( 'destructive', {
 				title		: word('lookpool/take/replace/title'),
-				message	: word( 'lookpool/take/replace', row.label, row.componentText ),
+				message	: rowText( 'lookpool/take/replace', row ),
 				yes			: word('pool/take'),
 				no			: cancelText(),
 				nested	: true,
@@ -1743,6 +1755,11 @@
 		 */
 		const copy = function( one, opener ) {
 
+			// A look of the page is told as a look of the page, not of a component of that name
+			const copyText = function( key ) {
+				return one.component === 'page' ? word( key+ '/page', one.look ) : word( key, one.look, one.component );
+			};
+
 			const back = function() {
 
 				const target = typeof opener === 'function' ? opener() : opener;
@@ -1766,7 +1783,7 @@
 
 					if( status === 200 && answered === true && typeof response.key === 'string' ) {
 
-						say( word( response.replaced === true ? 'lookpool/copied/over' : 'lookpool/copied', one.look, one.component ) );
+						say( copyText( response.replaced === true ? 'lookpool/copied/over' : 'lookpool/copied' ) );
 						renew( response.key );
 						stale();
 						back();
@@ -1779,7 +1796,7 @@
 					}
 
 					if( answered === true && response.code === 'theme-lab_pool_look_ask' && over === false ) {
-						question( one, response, opener, function() { P.copying = true; send( true ) } );
+						question( one, response, opener, function() { P.copying = true; send( true ) }, copyText( 'lookpool/copy/message' ) );
 						return;
 					}
 
@@ -1792,20 +1809,20 @@
 		};
 
 		// The question of a copy: the look that is replaced
-		const question = function( one, response, opener, yes ) {
+		const question = function( one, response, opener, yes, message ) {
 
 			const held = response.held !== null && typeof response.held === 'object' ? response.held : null;
 			const content = el( 'div', 'theme-lab-pool-question' );
 
 			// choiceDialog() draws the content in the place of the message: the question is the first paragraph of the content
-			content.appendChild( el( 'p', '', word( 'lookpool/copy/message', one.look, one.component ) ) );
+			content.appendChild( el( 'p', '', message ) );
 
 			if( held !== null )
 				content.appendChild( el( 'p', '', word( held.own === true ? 'lookpool/copy/over/own' : 'lookpool/copy/over/delivered', response.key, named( held.labels, response.key ) ) ) );
 
 			Nino.adminUi.choiceDialog( {
 				title			: word('lookpool/copy/title'),
-				message		: word( 'lookpool/copy/message', one.look, one.component ),
+				message		: message,
 				content		: content,
 				opener		: opener ?? undefined,
 				choices		: [
@@ -1907,8 +1924,8 @@
 				error		: '/_admin/theme-lab/error/lookpool/take',
 				payload	: function( row, stamp, how ) { return { stamp : stamp, entry : row.key, how : how } },
 				done		: function( response ) { return response.taken !== null && typeof response.taken === 'object' },
-				late		: function( row ) { return word( 'lookpool/taken', row.label, row.componentText ) },
-				said		: function( row ) { return word( 'lookpool/taken', row.label, row.componentText ) },
+				late		: function( row ) { return rowText( 'lookpool/taken', row ) },
+				said		: function( row ) { return rowText( 'lookpool/taken', row ) },
 				offer		: function() { return false },
 			},
 			label		: {

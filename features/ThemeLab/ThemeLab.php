@@ -125,9 +125,10 @@ namespace Nino\Modules {
 		// What the screen changes of a part: the keys of its part.json that are not the contract and the source
 		private const array PART_EDITS = [ 'tokens', 'looks', 'standard' ];
 
-		// The group whose demo the request names, '' for none, and whether the demo is drawn without the scripts of the site (the tile of a look)
+		// The group whose demo the request names, '' for none, whether the demo is drawn without the scripts of the site (the tile of a look), and whether it is drawn as a page of the site (the tile of a look of the page)
 		private static string $_demo = '';
 		private static bool $_bare = false;
+		private static bool $_page = false;
 
 		/**
 		 *	Says the kind and the right of the draft to Theme, watches the first stage of a request for a demo and answers the hook of the Builder for the blocks that are kept
@@ -140,6 +141,7 @@ namespace Nino\Modules {
 
 			self::$_demo = '';
 			self::$_bare = false;
+			self::$_page = false;
 
 			\Nino\Modules\Theme::draftFor( $appData, self::KIND, self::PERM, true );
 			\Nino\Modules\Theme::draftFor( $appData, self::BLOCK, self::PERM, true );
@@ -200,7 +202,7 @@ namespace Nino\Modules {
 		 *	The first stage of a request: does it ask for the demo of a group, and may it have it. Only a request that holds the draft of the lab - the token of this session, of the
 		 *	account that is signed in and holds the right of the lab - is answered with a demo, and only for the name of a group that the register has with a demo: the text of the demo
 		 *	is the register's and nothing of the request ever is. The draft of a tile (TILE) that names a group - the tile of a look of the look pool - is answered with the demo of that group as well,
-		 *	the group being the one the draft holds
+		 *	the group being the one the draft holds. Where the draft says that its look is one of the page, the demo is drawn as a page of the site, with the look of the page at its <html>
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		array			&$request			(reference) The request
@@ -211,6 +213,7 @@ namespace Nino\Modules {
 
 			self::$_demo = '';
 			self::$_bare = false;
+			self::$_page = false;
 
 			// The draft of a block that is worked on: drawn alone, where the session holds it and the account still has the right
 			if( isset( $request['/nino/http/request']['query'][\Nino\Preview::QUERY] ) === true && ( $held = \Nino\Preview::held( $appData, $request, self::BLOCK, self::PERM ) ) !== null ) {
@@ -240,6 +243,7 @@ namespace Nino\Modules {
 
 			self::$_demo = $demo;
 			self::$_bare = $tile !== null;
+			self::$_page = $tile !== null && ( $held['data']['page'] ?? false ) === true;
 
 			if( in_array( [ self::class, 'demo' ], \Nino\Callbacks::registered( $appData, '/nino/http/response' ), true ) === false )
 				\Nino\Callbacks::registerCallback( $appData, '/nino/http/response', [ self::class, 'demo' ] );
@@ -268,6 +272,10 @@ namespace Nino\Modules {
 				return;
 
 			$at = [ 'header' => '[[before]]', 'footer' => '[[after]]' ][self::$_demo] ?? '[[main]]';
+
+			// The tile of a look of the page is a page of the site: the kernel writes the look of the page at the <html> and its ground at the <body> only for a page that has drawn its document
+			if( self::$_page === true )
+				\Nino\Components::pageDrawn( $appData );
 
 			// One pass: what the demo holds is no template of this page. The tile of a look has no scripts: the texts for them and the script of the site are left out
 			$request['/nino/http/response']['body'] = strtr( $page, [ '[[before]]' => $at === '[[before]]' ? $source : '', '[[main]]' => $at === '[[main]]' ? $source : '', '[[after]]' => $at === '[[after]]' ? $source : '', '[[hidden]]' => $at === '[[main]]' ? '' : ' hidden',

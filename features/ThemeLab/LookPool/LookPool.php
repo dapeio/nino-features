@@ -52,6 +52,9 @@ namespace Nino\Modules\ThemeLab {
 		// The most entries of the delivered folder that a list holds: the folder is the repository's and not the project's, so it has a limit of its own, above the own folder's; the others are counted
 		public const int DELIVERED_MOST = 400;
 
+		// The group whose demo is the tile of a look of the page
+		private const string PAGE_DEMO = 'section';
+
 		// The name of the pool as a look takes it for its source, in each language the lab has words in
 		private const array NAME = [ 'en_US' => 'Look pool', 'de_DE' => 'Stilpool' ];
 
@@ -415,8 +418,9 @@ namespace Nino\Modules\ThemeLab {
 
 		/**
 		 *	The draft of the tile of one entry, held for the session: the working theme with the file of the look and the look as the standard look of its component - in the draft and nowhere else - and
-		 *	the group whose demo it is drawn on (Feature::request(): the demo of the group, in the stylesheet of the draft, without the scripts of the site). Where the working theme has the word the
-		 *	look of the entry is drawn in its place. Nothing is written. An entry that is refused has no draft, and neither has one whose component has no feature that is on, whose group has no demo or whose
+		 *	the group whose demo it is drawn on (Feature::request(): the demo of the group, in the stylesheet of the draft, without the scripts of the site). The tile of a look of the page is the demo of the group
+		 *	section, drawn as a page of the site: the draft says so, and the page carries the look and its ground. Where the working theme has the word the look of the entry is drawn in its place, and an entry
+		 *	that has no css file is drawn without the file of the working theme at its path. Nothing is written. An entry that is refused has no draft, and neither has one whose component has no feature that is on, whose group has no demo or whose
 		 *	component has the most looks a part may have: the answer says which (state refused with the reason, off, demo, limit). The request names the entry and the token it holds for this tile, which a new draft takes the place of
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
@@ -445,7 +449,10 @@ namespace Nino\Modules\ThemeLab {
 				return;
 			}
 
-			if( ( \Nino\Components::groups( $appData )[$read['group']]['demo'] ?? '' ) === '' ) {
+			// The page has no demo of its own: the tile of a look of the page is the demo of the sections, which the look of the page changes in their width, their rhythm and their titles
+			$demo = $read['group'] === Feature::PAGE ? self::PAGE_DEMO : $read['group'];
+
+			if( ( \Nino\Components::groups( $appData )[$demo]['demo'] ?? '' ) === '' ) {
 				\Nino\Http::ok( $request, [ 'state' => 'demo' ] );
 				return;
 			}
@@ -463,7 +470,9 @@ namespace Nino\Modules\ThemeLab {
 			$json = is_array( $mine ) === true ? $mine : [ 'contract' => $read['contract'] ];
 			$json['looks'][$read['component']][$read['look']] = $read['entry'];
 			$json['standard'][$read['component']] = $read['look'];
-			$files = [ $held => (string) json_encode( $json ) ] + ( $read['css'] === null ? [] : [ $read['path'] => $read['css'] ] );
+			// An entry that has no css file has none in the draft either: the file of the working theme at the same path would be drawn under the look, and the draft takes only text over the working theme's files,
+			// so where the working theme has the file the draft holds it empty
+			$files = [ $held => (string) json_encode( $json ) ] + ( $read['css'] !== null ? [ $read['path'] => $read['css'] ] : ( isset( $working[$read['path']] ) === true ? [ $read['path'] => '' ] : [] ) );
 			$problem = \Nino\Packages::check( $appData, \Nino\Packages::THEME, array_replace( $working, $files ) );
 
 			if( $problem !== null ) {
@@ -472,7 +481,7 @@ namespace Nino\Modules\ThemeLab {
 			}
 
 			// The draft of the changes - those two files - on the stamp they were made on; the group is the server's, set here and nowhere else
-			$token = \Nino\Preview::issue( $appData, Feature::TILE, Feature::PERM, [ 'files' => $files, 'stamp' => Theme::stamp( $appData ), 'demo' => $read['group'] ], \Nino\Admin\Admin::postString( $data, 'token' ), BlockPool::TILES );
+			$token = \Nino\Preview::issue( $appData, Feature::TILE, Feature::PERM, [ 'files' => $files, 'stamp' => Theme::stamp( $appData ), 'demo' => $demo, 'page' => $read['group'] === Feature::PAGE ], \Nino\Admin\Admin::postString( $data, 'token' ), BlockPool::TILES );
 
 			if( $token === '' ) {
 				\Nino\Http::fail( $request, 500, 'the preview could not be written', 'theme-lab_block_preview' );

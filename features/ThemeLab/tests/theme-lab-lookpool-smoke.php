@@ -1027,6 +1027,63 @@ $packed = lookRead( $bytes, 'pool-looks' );
 check( 'the file of the pool packs the entries of the page: 200, with parts/page/part.json of each and the css file of the one that has it', $status === 200 && is_array( $packed ) === true && isset( $packed['my-narrow/parts/page/part.json'], $packed['my-narrow/parts/page/looks/page.narrow.css'], $packed['my-night/parts/page/part.json'] ) === true && isset( $packed['my-night/parts/page/looks/page.night.css'] ) === false );
 check( 'it ended without a warning', ninoWarnings() === [] );
 
+echo "\nN. The tile of a look of the page\n";
+
+// The tile of an entry of the page is the demo of the sections under the look: the <html> and the <body> of the page it is drawn on carry the look and its ground, and no other tile carries them
+$fresh();
+lookPut( $own. '/page-night', $pageEntry( 'night', [ 'ground' => 'dark' ] ) );
+lookPut( $own. '/page-narrow', $pageEntry( 'narrow', [ 'tokens' => [ 'width' => '46rem' ] ] ) );
+lookPut( $own. '/page-sleek', $pageEntry( 'sleek', [ 'ground' => 'alt' ], ".page--look-sleek .section-wrap { padding-block: 1rem; }\n" ) );
+lookPut( $own. '/button-big', [ 'parts/button/part.json' => (string) json_encode( [ 'contract' => 'basis@^1.0', 'looks' => [ 'button' => [ 'big' => [ 'label' => [ 'de_DE' => 'Gross', 'en_US' => 'Big' ], 'tokens' => [ 'button.height' => '125%' ] ] ] ] ] ) ] );
+lookPut( $own. '/button-pill', lookEntry( 'button', 'button', 'pill', $pillCss ) );
+
+// The page a tile is: what its request answers
+$tilePage = static function( string $entry ) use ( &$appData, $call ): array {
+
+	[ $status, $made ] = $call( 'lookpool-tile', [ 'entry' => $entry ] );
+	$body = (string) lookAnswer( $appData, '/?'. ( $made['query'] ?? '' ) )['body'];
+	preg_match( '#<html[^>]*>#', $body, $html );
+	preg_match( '#<body[^>]*>#', $body, $bodyTag );
+
+	return [ 'state' => $made['state'] ?? '', 'body' => $body, 'html' => $html[0] ?? '', 'bodyTag' => $bodyTag[0] ?? '' ];
+};
+
+$night = $tilePage( 'page-night' );
+$narrow = $tilePage( 'page-narrow' );
+$sections = substr_count( $night['body'], 'class="section-wrap' );
+check( 'the tile of a look of the page is a draft: state ok', $night['state'] === 'ok' && $narrow['state'] === 'ok' );
+check( 'the page of it is the demo of the sections: more than one section, drawn without the scripts of the website and without a header', $sections > 1 && str_contains( $night['body'], 'A section after a section' ) === true && str_contains( $night['body'], '<script' ) === false && str_contains( $night['body'], '<header' ) === false );
+check( 'its <html> has the look of the page, and its <body> the ground of the look where the look has one', preg_match( '/class="[^"]*\bpage--look-night\b/', $night['html'] ) === 1 && preg_match( '/class="[^"]*\bpage--ground-dark\b/', $night['bodyTag'] ) === 1 );
+check( 'a look of the page that says no ground has no ground at the <body>, and the look at the <html>', preg_match( '/class="[^"]*\bpage--look-narrow\b/', $narrow['html'] ) === 1 && str_contains( $narrow['bodyTag'], 'page--ground-' ) === false && str_contains( $narrow['body'], '--page-width: 46rem' ) === true );
+check( 'the demo is the same sections for each look of the page: the pictures differ in the look and nothing else', $sections === substr_count( $narrow['body'], 'class="section-wrap' ) );
+
+// The working theme has a standard look of the page: a page of the website has its class, and the tile of a look of a component is no page of the website
+$take( 'page-narrow' );
+$standard = $part( 'page' );
+$standard['standard']['page'] = 'narrow';
+[ $status ] = lookCall( $appData, 'save', [ 'stamp' => $stamp(), 'files' => [ 'parts/page/part.json' => (string) json_encode( $standard ) ] ] );
+check( 'the working theme has the look narrow as the standard look of the page', $status === 200 && ( $part( 'page' )['standard']['page'] ?? '' ) === 'narrow' );
+$pill = $tilePage( 'button-pill' );
+$big = $tilePage( 'button-big' );
+check( 'the tile of a look of a component has no look of the page, though the theme has one as its standard: no class of the look or the ground at the <html> or the <body>, whatever the group', str_contains( $pill['html'], 'page--look-' ) === false && str_contains( $pill['bodyTag'], 'page--ground-' ) === false
+	&& str_contains( $big['html'], 'page--look-' ) === false && str_contains( $big['bodyTag'], 'page--ground-' ) === false && $pill['state'] === 'ok' && $big['state'] === 'ok' );
+check( 'the demo of the page is asked for in the draft only: the same start page with no token has no look of the page', str_contains( (string) lookAnswer( $appData, '/' )['body'], 'page--look-' ) === false );
+
+// An entry that has no css file: the file of the working theme under the name of its look is not the look's
+$withCss = $take( 'page-sleek' );
+check( 'the working theme has the look sleek of the page with a css file', $withCss[0] === 200 && isset( $working()['parts/page/looks/page.sleek.css'] ) === true );
+lookRemove( $own. '/page-sleek' );
+lookPut( $own. '/page-sleek', $pageEntry( 'sleek', [ 'ground' => 'dark' ] ) );
+$bare = $tilePage( 'page-sleek' );
+check( 'the tile of an entry of the page with no css file draws no css file of the working theme under that name: the rule of the file is not in its page, the ground of the entry is', $bare['state'] === 'ok' && str_contains( $bare['body'], 'padding-block: 1rem' ) === false && preg_match( '/class="[^"]*\bpage--ground-dark\b/', $bare['bodyTag'] ) === 1 );
+check( 'and the working theme has its file all the same', ( $working()['parts/page/looks/page.sleek.css'] ?? '' ) === ".page--look-sleek .section-wrap { padding-block: 1rem; }\n" );
+$hasPill = $take( 'button-pill' );
+lookRemove( $own. '/button-pill' );
+lookPut( $own. '/button-pill', [ 'parts/button/part.json' => (string) json_encode( [ 'contract' => 'basis@^1.0', 'looks' => [ 'button' => [ 'pill' => [ 'label' => 'Pill', 'tokens' => [ 'button.height' => '125%' ] ] ] ] ] ) ] );
+$barePill = $tilePage( 'button-pill' );
+check( 'an entry of a component with tokens and no css file is the same: the file of the working theme under the name of the look is not drawn', $hasPill[0] === 200 && $barePill['state'] === 'ok' && str_contains( $barePill['body'], 'letter-spacing: .04em' ) === false );
+check( 'it ended without a warning', ninoWarnings() === [] );
+
 echo "\nL. The words\n";
 
 $sentences = [ 'de_DE' => include $features. '/ThemeLab/text/de_DE.php', 'en_US' => include $features. '/ThemeLab/text/en_US.php' ];
