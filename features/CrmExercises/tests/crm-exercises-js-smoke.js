@@ -13,6 +13,11 @@
  *									H. the tab Exercises of the card of a client, with the real script of the tab: the plan with its rows, the stand of each account, the fields that are off without a day, the one Save and its writes in order, up and down,
  *									   taking out with and without a question, adding with a search and more than one choice, the two windows (409), a type that cannot be read, a client that is gone, both languages, and text that stays text
  *
+ *									I. the tab Standard plans of the page: the list, a new plan, one plan with its lines (distance in days, no rhythm without one), the Save in its order with the state of each answer, the two windows (409), adding, moving,
+ *									   taking out, deleting with a question, input that is not left without one, what an exercise says of the standard plans it is in, the sentence of the logbook
+ *									J. adding a standard plan to the plan of a client: the dialog with the choice and the start day, with and without a distance, the lines that are left out, the state of the plan and of the standard plan,
+ *									   input that was not saved is asked about first, every refusal in its sentence
+ *
  *	Usage: node features/CrmExercises/tests/crm-exercises-js-smoke.js
  *	       NINO_ROOT=../nino node features/CrmExercises/tests/crm-exercises-js-smoke.js
  */
@@ -523,7 +528,7 @@ const MEDIA = [
 ];
 
 const LIBRARY = [
-	{ id : '00001', exists : true, media : 7, assignments : 2, templates : 1 },
+	{ id : '00001', exists : true, media : 7, assignments : 2, templates : 1, plans : [ { id : 1, title : 'Aufbau [[x]] <b>fett</b>' } ] },
 	{ id : '00002', exists : true, media : 0, assignments : 0, templates : 0 },
 	{ id : '00003', exists : true, media : 0, assignments : 0, templates : 0 },
 	{ id : '2', exists : true, media : 1, assignments : 0, templates : 0 },
@@ -879,6 +884,227 @@ const file = function( name, size ) {
 	return { name : name, size : size, slice : function( from, to ) { return { name : name, from : from, to : to } } };
 };
 
+
+// --- what the server of the package answers for the standard plans -------------------------------------------------------
+
+const tline = function( id, exercise, more ) {
+	return Object.assign( { id : id, exercise : exercise, text : '', day_offset : null, rhythm : 'once', times : 0, mode : 'check' }, more || {} );
+};
+
+const TEMPLATE_LIST = [
+	{ id : 1, title : 'Aufbau [[x]] <b>fett</b>', changed : 'T0', items : [ tline( 1, '00001', { text : 'Langsam', day_offset : 0, rhythm : 'daily', times : 7 } ), tline( 2, '00002', { day_offset : 3 } ), tline( 3, '00009', { text : 'Rest' } ) ] },
+	{ id : 2, title : 'Leer', changed : 'L0', items : [] },
+	{ id : 3, title : 'Ohne Abstand', changed : 'N0', items : [ tline( 4, '2' ) ] },
+];
+
+/**
+ *	The standard plans as the actions of the package answer them, with the state they change. A write that does not carry the state of the plan as it is gets the 409 with the plan
+ *
+ *	@param		{Object}	[start]					Parts of the state: list, type (false: the exercises cannot be read)
+ *
+ *	@return		{Object}									answers, state and body( id )
+ */
+const templates = function( start ) {
+
+	const state = Object.assign( { list : clone( TEMPLATE_LIST ), next : 4, stamp : 0, type : true, saved : [], deleted : [] }, start || {} );
+	const stamp = function() { return 'T'+ ( ++state.stamp ) + 'x' };
+	const find = function( id ) { return state.list.find( function( one ) { return one.id === Number( id ) } ) };
+	const listed = function() { return state.list.map( function( one ) { return { id : one.id, title : one.title, changed : one.changed, rows : one.items.length } } ) };
+	const body = function( id ) {
+
+		const one = find( id );
+
+		return Object.assign( { templates : listed() }, id === undefined ? {} : { template : one === undefined ? null : { id : one.id, title : one.title, changed : one.changed, rows : one.items.length }, items : one === undefined ? [] : one.items.map( function( line ) {
+			const missing = TITLES[line.exercise] === undefined;
+			return Object.assign( {}, line, { title : TITLES[line.exercise] ?? '', missing : missing, hidden : HIDDEN.includes( line.exercise ) } );
+		} ) } );
+	};
+	const ok = function( id ) { return [ 200, clone( body( id ) ) ] };
+	const guarded = function( data, run ) {
+
+		if( state.type === false )
+			return [ 503, { error : 'x', code : 'crm_exercises_type' } ];
+
+		const one = find( data.template );
+
+		if( one === undefined )
+			return [ 404, { error : 'x', code : 'crm_exercises_template', field : 'template' } ];
+
+		if( data.was !== one.changed )
+			return [ 409, Object.assign( { error : 'x', code : 'crm_exercises_template_changed' }, clone( body( one.id ) ) ) ];
+
+		const refused = run( one );
+
+		if( refused !== undefined )
+			return refused;
+
+		one.changed = stamp();
+
+		return ok( one.id );
+	};
+	const answers = {
+		'crm-exercises/templates' : function( data ) {
+
+			if( state.type === false && data.template !== undefined )
+				return [ 503, { error : 'x', code : 'crm_exercises_type' } ];
+
+			if( data.template === undefined )
+				return ok();
+
+			return find( data.template ) === undefined ? [ 404, { error : 'x', code : 'crm_exercises_template', field : 'template' } ] : ok( data.template );
+		},
+		'crm-exercises/template-save' : function( data ) {
+
+			if( data.template === undefined ) {
+
+				if( String( data.title ).trim() === '' )
+					return [ 400, { error : 'x', code : 'crm_exercises_title', field : 'title' } ];
+
+				const made = { id : state.next++, title : data.title, changed : stamp(), items : [] };
+
+				state.list.push( made );
+				state.saved.push( 'make' );
+
+				return ok( made.id );
+			}
+
+			return guarded( data, function( one ) {
+				state.saved.push( 'title' );
+				one.title = data.title;
+			} );
+		},
+		'crm-exercises/template-delete' : function( data ) {
+
+			const one = find( data.template );
+
+			if( one === undefined )
+				return [ 404, { error : 'x', code : 'crm_exercises_template', field : 'template' } ];
+
+			if( data.was !== one.changed )
+				return [ 409, Object.assign( { error : 'x', code : 'crm_exercises_template_changed' }, clone( body( one.id ) ) ) ];
+
+			state.list = state.list.filter( function( other ) { return other !== one } );
+			state.deleted.push( one.id );
+
+			return ok();
+		},
+		'crm-exercises/template-item-add' : function( data ) {
+			return guarded( data, function( one ) {
+				data.exercises.forEach( function( name ) { one.items.push( tline( 100 + one.items.length + state.stamp, name ) ) } );
+			} );
+		},
+		'crm-exercises/template-item-save' : function( data ) {
+			return guarded( data, function( one ) {
+
+				const line = one.items.find( function( item ) { return item.id === data.id } );
+
+				if( line === undefined )
+					return [ 404, { error : 'x', code : 'crm_exercises_template_item', field : 'id' } ];
+
+				if( data.rhythm !== 'once' && data.day_offset === null )
+					return [ 400, { error : 'x', code : 'crm_exercises_rhythm_day', field : 'rhythm' } ];
+
+				state.saved.push( data.id );
+				Object.assign( line, { text : data.text, day_offset : data.day_offset, rhythm : data.rhythm, times : data.times, mode : data.mode } );
+			} );
+		},
+		'crm-exercises/template-item-move' : function( data ) {
+			return guarded( data, function( one ) { one.items = data.ids.map( function( id ) { return one.items.find( function( item ) { return item.id === id } ) } ) } );
+		},
+		'crm-exercises/template-item-remove' : function( data ) {
+			return guarded( data, function( one ) {
+
+				if( one.items.some( function( item ) { return item.id === data.id } ) === false )
+					return [ 404, { error : 'x', code : 'crm_exercises_template_item', field : 'id' } ];
+
+				one.items = one.items.filter( function( item ) { return item.id !== data.id } );
+			} );
+		},
+	};
+
+	return { answers : answers, state : state, body : body, find : find };
+};
+
+/**
+ *	The adding of a standard plan to the plan of client 1, as the server does it: the lines of exercises that are gone are left out and named, the days are the start day and the distance
+ *
+ *	@param		{Object}	server_						The plan( ) of the test
+ *	@param		{Object}	tpl								The templates( ) of the test
+ *	@param		{Object}	data
+ *
+ *	@return		{Array}										[ status, body ]
+ */
+const applying = function( server_, tpl, data ) {
+
+	const state = server_.state;
+	const one = tpl.find( data.template );
+
+	if( one === undefined )
+		return [ 404, { error : 'x', code : 'crm_exercises_template', field : 'template' } ];
+
+	if( data.template_was !== one.changed )
+		return [ 409, { error : 'x', code : 'crm_exercises_template_changed', standard : clone( { template : tpl.body( one.id ).template, items : tpl.body( one.id ).items } ) } ];
+
+	if( data.was !== state.changed )
+		return [ 409, Object.assign( { error : 'x', code : 'crm_exercises_changed' }, clone( server_.body() ) ) ];
+
+	if( one.items.length === 0 )
+		return [ 400, { error : 'x', code : 'crm_exercises_template_empty' } ];
+
+	const dated = one.items.some( function( line ) { return line.day_offset !== null } );
+
+	if( dated === true && ( /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test( data.start ) === false || data.start < '2000-01-01' || data.start > '2100-12-31' ) )
+		return [ 400, { error : 'x', code : 'crm_exercises_start', field : 'start' } ];
+
+	const skipped = [];
+	let made = 0;
+
+	one.items.forEach( function( line ) {
+
+		if( TITLES[line.exercise] === undefined ) {
+			skipped.push( { exercise : line.exercise, text : line.text } );
+			return;
+		}
+
+		const day = line.day_offset === null ? '' : new Date( Date.parse( data.start+ 'T00:00:00Z' ) + line.day_offset * 86400000 ).toISOString().slice( 0, 10 );
+
+		state.items.push( assignment( state.next++, line.exercise, { text : line.text, day : day, rhythm : line.rhythm, times : line.times, mode : line.mode, stand : line.mode === 'permanent' ? null : standOf( state.accounts ) } ) );
+		made++;
+	} );
+
+	if( made > 0 )
+		state.changed = 'S'+ ( ++state.stamp );
+
+	return [ 200, Object.assign( clone( server_.body() ), { skipped : skipped } ) ];
+};
+
+/**
+ *	A world on the card of client 1 with the plan and the standard plans of the tests
+ *
+ *	@param		{Object}	[start]					The state of the plan
+ *	@param		{Object}	[tstart]				The state of the standard plans
+ *	@param		{Object}	[over]					Answers that take the place of the others
+ *	@param		{Object}	[options]				Options of the world
+ *
+ *	@return		{Object}									The world, with plan and tpl
+ */
+const standard = function( start, tstart, over, options ) {
+
+	const tpl = templates( tstart );
+	let made = null;
+	const w = planned( start, Object.assign( {}, tpl.answers, { 'crm-exercises/plan-apply' : function( data ) { return applying( made.plan, tpl, data ) } }, over || {} ), options );
+
+	made = w;
+	w.tpl = tpl;
+
+	return w;
+};
+
+const tfield = function( w, name, id ) { return inMain( w, '#template-'+ name+ '-'+ id )[0] };
+const trow = function( w, id ) { return inMain( w, '.plan-item' ).find( function( one ) { return one.dataset.id === String( id ) } ) };
+const tbutton = function( w, id, act ) { return all( trow( w, id ), 'button' ).find( function( one ) { return one.dataset.act === act } ) };
+const rowsOfTemplates = function( w ) { return inMain( w, '#templates tbody tr' ).filter( function( row ) { return row.dataset.id !== undefined } ) };
+
 ( async function() {
 
 	try {
@@ -897,7 +1123,7 @@ const file = function( name, size ) {
 
 	// === B. the list
 	check( 'the page asks for the library and for the exercises of the type once each, with the type and the language of the site', boot.all( 'crm-exercises/library' ).length === 1 && boot.all( 'elements/list' ).length === 1 && boot.last( 'elements/list' ).data.type === 'crm-exercises' && boot.last( 'elements/list' ).data.locale === 'de_DE' );
-	check( 'it draws the head with the title and the strip of the tabs, which has the one tab Exercises, and the tab is the one that is open', inMain( boot, 'h1' )[0].textContent === texts['exercises.title'] && inMain( boot, '#exercises-tabs a' ).length === 1 && inMain( boot, '#exercises-tabs a' )[0].getAttribute( 'aria-selected' ) === 'true' && inMain( boot, '#exercises-tabs a' )[0].getAttribute( 'href' ) === '#exercises' && inMain( boot, '#exercises-tabs' )[0].getAttribute( 'role' ) === 'tablist' );
+	check( 'it draws the head with the title and the strip of the tabs, which has the two tabs Exercises and Standard plans, and the first is the one that is open', inMain( boot, 'h1' )[0].textContent === texts['exercises.title'] && inMain( boot, '#exercises-tabs a' ).length === 2 && inMain( boot, '#exercises-tabs a' )[1].getAttribute( 'aria-selected' ) === 'false' && inMain( boot, '#exercises-tabs a' )[1].getAttribute( 'href' ) === '#exercises-templates' && inMain( boot, '#exercises-tabs a' )[0].getAttribute( 'aria-selected' ) === 'true' && inMain( boot, '#exercises-tabs a' )[0].getAttribute( 'href' ) === '#exercises' && inMain( boot, '#exercises-tabs' )[0].getAttribute( 'role' ) === 'tablist' );
 	check( 'the table has the three columns Name, Media, Assignments, and a row for each exercise that is not hidden - by name, the one that is there and hidden left out - and for the name the tables have and the type has not', texts_of( inMain( boot, '#exercises thead th' ) ).join( '|' ) === [ texts['exercises.column-name'], texts['exercises.column-media'], texts['exercises.column-assigned'] ].join( '|' )
 		&& rowsOf( boot ).map( function( row ) { return row.dataset.id } ).join() === '00002,00001,2,00009' );
 	check( 'the names of digits are two exercises: 00002 and 2 each have their row, their link and their counts - the number is text and is never made a number', rowsOf( boot ).filter( function( row ) { return row.dataset.id === '00002' || row.dataset.id === '2' } ).length === 2
@@ -990,7 +1216,7 @@ const file = function( name, size ) {
 	await settle();
 	check( 'the page of an exercise asks for the exercise, the library and its media, each once, by its short name as text', w.all( 'elements/get' ).length === 1 && w.last( 'elements/get' ).data.uri === '00001' && w.last( 'elements/get' ).data.type === 'crm-exercises' && w.all( 'crm-exercises/media' ).length === 1 && w.last( 'crm-exercises/media' ).data.exercise === '00001' && w.all( 'crm-exercises/library' ).length === 1 );
 	check( 'it has the crumb back to the list, the name as the heading, the form with the name, the description and Hidden as the server holds them, and the cards of the media and of the assignments', inMain( w, '.crumb a' )[0].getAttribute( 'href' ) === '#exercises' && inMain( w, 'h1' )[0].textContent === 'Tonleitern' && inMain( w, '#f-title' )[0].value === 'Tonleitern' && inMain( w, '#f-description' )[0].value === 'Rauf und runter\nin Dur' && inMain( w, '#f-hidden' )[0].checked !== true && inMain( w, '#exercise-media' ).length === 1 && inMain( w, '#exercise-assigned' ).length === 1 );
-	check( 'where the exercise is assigned the card says to how many plans of clients and standard plans, so that a refused deletion is understood', hasText( inMain( w, '#exercise-assigned' )[0], texts['exercises.assigned-items-many'].replace( '%s', '2' ) ) && hasText( inMain( w, '#exercise-assigned' )[0], texts['exercises.assigned-templates-one'] ) && hasText( inMain( w, '#exercise-assigned' )[0], texts['exercises.assigned-note'] ) );
+	check( 'where the exercise is assigned the card says to how many plans of clients and standard plans, so that a refused deletion is understood', hasText( inMain( w, '#exercise-assigned' )[0], texts['exercises.assigned-items-many'].replace( '%s', '2' ) ) && hasText( inMain( w, '#exercise-assigned' )[0], texts['exercises.assigned-templates'] ) && hasText( inMain( w, '#exercise-assigned' )[0], texts['exercises.assigned-note'] ) );
 	const free = world( { hash : '#exercise-00002', answers : one.answers, packages : packages_() } );
 	await settle();
 	const two = world( { hash : '#exercise-2', answers : one.answers, packages : packages_() } );
@@ -1463,7 +1689,7 @@ const file = function( name, size ) {
 	await settle();
 	const linesEn = inMain( logEn, '.logbook-row' );
 	check( 'the same in English', linesEn.length === 4 && asText( linesEn[0], own.en_US['exercises.log-assigned'].replace( '%s', W ) ) && hasText( linesEn[3], own.en_US['exercises.log-removed-plain'] ) );
-	check( 'the logbook knows the four kinds under the key of the package and no other: the two of the owner and the two of the client', crm.logbook.kinds().filter( function( one ) { return one.source === 'crm-exercises' } ).map( function( one ) { return one.kind } ).join() === 'exercise-assigned,exercise-removed,exercise-done,exercise-undone' );
+	check( 'the logbook knows the five kinds under the key of the package and no other: the two of the owner, the two of the client and the standard plan that was added', crm.logbook.kinds().filter( function( one ) { return one.source === 'crm-exercises' } ).map( function( one ) { return one.kind } ).join() === 'exercise-assigned,exercise-removed,exercise-done,exercise-undone,plan-applied' );
 	const ticks = function() { return [ 200, { entries : [ entry( 4, 'exercise-done', { title : W, day : '' } ), entry( 3, 'exercise-undone', { title : W, day : '' } ), entry( 2, 'exercise-done', { title : '', day : '' } ), entry( 1, 'exercise-undone', {} ) ], more : false } ] };
 	const tickPage = world( { hash : '#client-1-logbook', answers : library( { 'crm-logbook/list' : ticks } ).answers, packages : packages_() } );
 	await settle();
@@ -1875,6 +2101,403 @@ const file = function( name, size ) {
 	click( focus_, inMain( focus_, '#plan-save' )[0] );
 	await settle();
 	check( 'after the button the focus is on the button', inMain( focus_, '#plan-save' )[0].focused === true );
+
+	// === I. the tab Standard plans of the page
+	check( 'the style sheet lays the list of the standard plans out as cards on the phone, and the script builds no markup from data', /data-cards="exercise-templates"/.test( sheet ) && /innerHTML|insertAdjacentHTML|outerHTML|document\.write|\beval\(|new Function/.test( script ) === false );
+
+	const ts = templates();
+	const tlist = world( { hash : '#exercises-templates', answers : library( ts.answers ).answers, packages : packages_() } );
+	await settle();
+	check( 'the second tab is the address #exercises-templates: it asks for the standard plans once, and neither the library nor the exercises', tlist.all( 'crm-exercises/templates' ).length === 1 && tlist.last( 'crm-exercises/templates' ).data.template === undefined && tlist.all( 'crm-exercises/library' ).length === 0 && tlist.all( 'elements/get' ).length === 0 );
+	check( 'the strip has the two tabs - Exercises and Standard plans - and the second is the one that is open', inMain( tlist, '#exercises-tabs a' ).map( function( one ) { return one.getAttribute( 'href' )+ ':'+ one.getAttribute( 'aria-selected' )+ ':'+ textOf( one ) } ).join() === '#exercises:false:'+ texts['exercises.tab-exercises']+ ',#exercises-templates:true:'+ texts['exercises.tab-templates'] );
+	check( 'the list has a row for each standard plan with its title as text - markup and brackets as typed - and the number of its lines, a count in the head and the button for a new one', rowsOfTemplates( tlist ).map( function( row ) { return row.dataset.id } ).join() === '1,2,3' && textOf( rowsOfTemplates( tlist )[0] ).indexOf( 'Aufbau [[x]] <b>fett</b>' ) !== -1 && all( tlist.main, 'b' ).length === 0 && textOf( all( rowsOfTemplates( tlist )[0], 'td.num' )[0] ) === '3' && hasText( inMain( tlist, '.sub' )[0], texts['exercises.templates-count-many'].replace( '%s', '3' ) ) && textOf( inMain( tlist, '#templates-new' )[0] ) === texts['exercises.templates-new'] && all( rowsOfTemplates( tlist )[0], 'a' )[0].getAttribute( 'href' ) === '#exercises-template-1' );
+	click( tlist, rowsOfTemplates( tlist )[1] );
+	check( 'a click on a row opens the plan', tlist.location.hash === '#exercises-template-2' );
+	const none = world( { hash : '#exercises-templates', answers : library( templates( { list : [] } ).answers ).answers, packages : packages_() } );
+	await settle();
+	check( 'with no standard plan the list says so and what to do', textOf( inMain( none, '#templates-empty' )[0] ) === texts['exercises.templates-empty'] && hasText( inMain( none, '.sub' )[0], texts['exercises.templates-count-many'].replace( '%s', '0' ) ) );
+	const typeless = world( { hash : '#exercises-templates', answers : library( { 'crm-exercises/templates' : function() { return [ 500, { error : 'x', code : 'crm_database' } ] } } ).answers, packages : packages_() } );
+	await settle();
+	check( 'standard plans that cannot be read are a sentence with a button to retry and the strip of the tabs - not an empty list', inMain( typeless, '#exercises-state' ).length === 1 && inMain( typeless, '#templates' ).length === 0 && inMain( typeless, '#exercises-retry' ).length === 1 && inMain( typeless, '#exercises-tabs a' )[1].getAttribute( 'aria-selected' ) === 'true' );
+	const oddName = world( { hash : '#exercise-templates', answers : library( ts.answers ).answers, packages : packages_() } );
+	await settle();
+	check( 'an exercise that is named "templates" is an exercise: its address is not the one of the tab', oddName.all( 'elements/get' ).length === 1 && oddName.last( 'elements/get' ).data.uri === 'templates' && oddName.all( 'crm-exercises/templates' ).length === 0 );
+	check( 'the addresses of the page are the same two words as before', crm.pages.list().some( function( page ) { return page.key === 'exercises' && page.hash.join() === 'exercises,exercise' } ) );
+
+	// A new standard plan
+	const newer = world( { hash : '#exercises-templates', answers : library( ts.answers ).answers, packages : packages_() } );
+	await settle();
+	click( newer, inMain( newer, '#templates-new' )[0] );
+	await settle();
+	check( 'the button opens a dialog with the title', newer.dialogs.length === 1 && hasText( newer.dialogs[0], texts['exercises.template-create'] ) && all( newer.dialogs[0], '#dlg-title' ).length === 1 );
+	click( newer, yes( newer.dialogs[0] ) );
+	await settle();
+	check( 'a title that is empty is a sentence in the dialog, which stays open, and nothing is sent', newer.all( 'crm-exercises/template-save' ).length === 0 && newer.dialogs[0].open === true && textOf( all( newer.dialogs[0], '#dlg-problem' )[0] ) === texts['exercises.template-err-title'] );
+	type( all( newer.dialogs[0], '#dlg-title' )[0], 'Neu <b>[[x]]</b>', false );
+	click( newer, yes( newer.dialogs[0] ) );
+	await settle();
+	check( 'the title is sent as it was typed, with no plan named (it is made), and the plan that was made opens', JSON.stringify( newer.last( 'crm-exercises/template-save' ).data ) === JSON.stringify( { title : 'Neu <b>[[x]]</b>' } ) && newer.location.hash === '#exercises-template-4' && ts.state.list.length === 4 );
+	await settle();
+	check( '...and it is there with its title as the heading and no lines, with the sentence that says what to do', inMain( newer, 'h1' )[0].textContent === 'Neu <b>[[x]]</b>' && textOf( inMain( newer, '#template-empty' )[0] ) === texts['exercises.template-empty'] && all( newer.main, 'b' ).length === 0 );
+	const refusedMake = world( { hash : '#exercises-templates', answers : library( Object.assign( templates().answers, { 'crm-exercises/template-save' : function() { return [ 400, { error : 'x', code : 'crm_exercises_title_long', params : [ 200 ], field : 'title' } ] } } ) ).answers, packages : packages_() } );
+	await settle();
+	click( refusedMake, inMain( refusedMake, '#templates-new' )[0] );
+	await settle();
+	type( all( refusedMake.dialogs[0], '#dlg-title' )[0], 'x', false );
+	click( refusedMake, yes( refusedMake.dialogs[0] ) );
+	await settle();
+	check( 'a refusal of the server is a sentence in the dialog, which stays open with the title, and the address stays', refusedMake.dialogs[0].open === true && textOf( all( refusedMake.dialogs[0], '#dlg-problem' )[0] ) !== '' && all( refusedMake.dialogs[0], '#dlg-title' )[0].value === 'x' && refusedMake.location.hash === '#exercises-templates' );
+
+	// One standard plan
+	const edit_ = world( { hash : '#exercises-template-1', answers : library( templates().answers ).answers, packages : packages_() } );
+	await settle();
+	check( 'a standard plan is read by its number: the plan with its lines, once, and the exercises for the titles come with it', edit_.all( 'crm-exercises/templates' ).length === 1 && edit_.last( 'crm-exercises/templates' ).data.template === '1' );
+	check( 'it has the crumb back to the tab, the title as the heading, the title field and the lines in their order, each with the title of its exercise - the one that is gone is said so', inMain( edit_, '.crumb a' )[0].getAttribute( 'href' ) === '#exercises-templates' && inMain( edit_, 'h1' )[0].textContent === 'Aufbau [[x]] <b>fett</b>' && inMain( edit_, '#template-title' )[0].value === 'Aufbau [[x]] <b>fett</b>' && inMain( edit_, '.plan-item' ).map( function( row ) { return row.dataset.exercise } ).join() === '00001,00002,00009' && hasText( trow( edit_, 3 ), texts['exercises.missing-title'].replace( '%s', '00009' ) ) && all( edit_.main, 'b' ).length === 0 );
+	check( 'a line has the distance in days, the rhythm, the times and the mode as the server holds them: a line without distance has an empty field with its sentence, and its rhythm and times are off', tfield( edit_, 'offset', 1 ).value === '0' && tfield( edit_, 'offset', 2 ).value === '3' && tfield( edit_, 'offset', 3 ).value === '' && tfield( edit_, 'offset', 3 ).placeholder === texts['exercises.template-offset-none'] && tfield( edit_, 'rhythm', 1 ).value === 'daily' && tfield( edit_, 'times', 1 ).value === '7' && tfield( edit_, 'rhythm', 3 ).disabled === true && tfield( edit_, 'times', 3 ).disabled === true && tfield( edit_, 'rhythm', 1 ).disabled !== true && tfield( edit_, 'text', 1 ).value === 'Langsam' );
+	check( 'the help sentence says that the distance counts from the start day and that day 0 is the start day', hasText( inMain( edit_, '#template-items' )[0], texts['exercises.template-items-hint'] ) && /Tag 0/.test( texts['exercises.template-items-hint'] ) );
+	check( 'it has the buttons of the lines - up, down, remove - with the name of the exercise in their label, the first has no up and the last no down, and the plan has the button that adds and the one that deletes', tbutton( edit_, 1, 'up' ).disabled === true && tbutton( edit_, 3, 'down' ).disabled === true && tbutton( edit_, 2, 'remove' ).getAttribute( 'aria-label' ).indexOf( 'Atmung' ) !== -1 && textOf( inMain( edit_, '#template-add' )[0] ) === texts['exercises.plan-add'] && inMain( edit_, '#template-delete' ).length === 1 );
+	type( tfield( edit_, 'offset', 3 ), '5', false );
+	check( 'a distance typed in a line without one makes its rhythm and times work', tfield( edit_, 'rhythm', 3 ).disabled !== true && tfield( edit_, 'times', 3 ).disabled !== true );
+	type( tfield( edit_, 'offset', 3 ), '', false );
+	check( '...and taking it away makes them off again', tfield( edit_, 'rhythm', 3 ).disabled === true );
+	const gone_ = world( { hash : '#exercises-template-99', answers : library( templates().answers ).answers, packages : packages_() } );
+	await settle();
+	check( 'a standard plan that is gone is said so, with the way back', textOf( inMain( gone_, '#template-gone' )[0] ) === texts['exercises.template-gone'] && all( gone_.main, 'a' ).some( function( one ) { return one.getAttribute( 'href' ) === '#exercises-templates' } ) );
+	const noType = world( { hash : '#exercises-template-1', answers : library( templates( { type : false } ).answers ).answers, packages : packages_() } );
+	await settle();
+	check( 'exercises that cannot be read are a sentence of their own, not a plan that is empty', textOf( inMain( noType, '#template-type' )[0] ) === texts['exercises.template-type'] && inMain( noType, '.plan-item' ).length === 0 );
+
+	// The save: the title first, then each line that was changed, each with the state the answer before gave
+	const sv = templates();
+	const save_ = world( { hash : '#exercises-template-1', answers : library( sv.answers ).answers, packages : packages_() } );
+	await settle();
+	type( inMain( save_, '#template-title' )[0], 'Neuer Titel', false );
+	type( tfield( save_, 'text', 1 ), 'Schneller', false );
+	type( tfield( save_, 'offset', 2 ), '10', false );
+	type( tfield( save_, 'offset', 1 ), '', false );
+	click( save_, inMain( save_, '#template-save' )[0] );
+	await settle();
+	check( 'the Save writes the title, then each line that was changed in the order of the plan - not the line that was not touched', save_.sent().filter( function( name ) { return name.indexOf( 'crm-exercises/template-' ) === 0 } ).join() === 'crm-exercises/template-save,crm-exercises/template-item-save,crm-exercises/template-item-save' && sv.state.saved.join() === 'title,1,2' );
+	check( '...each with the plan and the state the answer of the one before it gave: the first with the state it read', save_.all( 'crm-exercises/template-save' )[0].data.template === '1' && save_.all( 'crm-exercises/template-save' )[0].data.was === 'T0' && save_.all( 'crm-exercises/template-item-save' )[0].data.was === 'T1x' && save_.all( 'crm-exercises/template-item-save' )[1].data.was === 'T2x' );
+	check( '...a line is sent whole as the server takes it: the exercise as text, the distance a number or null where it is empty - and then no rhythm and no times', JSON.stringify( save_.all( 'crm-exercises/template-item-save' )[0].data ) === JSON.stringify( { template : '1', was : 'T1x', id : 1, exercise : '00001', text : 'Schneller', day_offset : null, rhythm : 'once', times : 0, mode : 'check' } ) && save_.all( 'crm-exercises/template-item-save' )[1].data.day_offset === 10 && save_.all( 'crm-exercises/template-item-save' )[1].data.exercise === '00002' );
+	check( '...the page says it is saved, the heading is the new title, the fields are the stored values, and a second Save has nothing to send', hasText( save_.toast, texts['exercises.template-saved'] ) && inMain( save_, 'h1' )[0].textContent === 'Neuer Titel' && tfield( save_, 'offset', 2 ).value === '10' && tfield( save_, 'rhythm', 1 ).disabled === true );
+	click( save_, inMain( save_, '#template-save' )[0] );
+	await settle();
+	check( '...and says that there is nothing to save', save_.all( 'crm-exercises/template-save' ).length === 1 && save_.all( 'crm-exercises/template-item-save' ).length === 2 && hasText( save_.toast, texts['exercises.no-changes'] ) );
+
+	const bad = world( { hash : '#exercises-template-1', answers : library( templates().answers ).answers, packages : packages_() } );
+	await settle();
+	type( tfield( bad, 'offset', 1 ), '3651', false );
+	click( bad, inMain( bad, '#template-save' )[0] );
+	await settle();
+	check( 'a distance above 3650 is a sentence at the field, which has the focus, and nothing is sent', bad.sent().filter( function( name ) { return name.indexOf( 'template-' ) !== -1 } ).length === 0 && textOf( inMain( bad, '#template-problem' )[0] ) === texts['exercises.template-problem-offset'].replace( '%s', '3650' ) && tfield( bad, 'offset', 1 ).focused === true );
+	type( tfield( bad, 'offset', 1 ), '1x', false );
+	click( bad, inMain( bad, '#template-save' )[0] );
+	await settle();
+	check( '...so is a distance that is no whole number, and a number of times that is none', bad.all( 'crm-exercises/template-item-save' ).length === 0 && textOf( inMain( bad, '#template-problem' )[0] ) !== '' );
+	type( tfield( bad, 'offset', 1 ), '2', false );
+	type( tfield( bad, 'times', 1 ), 'zz', false );
+	click( bad, inMain( bad, '#template-save' )[0] );
+	await settle();
+	check( '...a number of times that is none is refused as in the plan of a client', bad.all( 'crm-exercises/template-item-save' ).length === 0 && textOf( inMain( bad, '#template-problem' )[0] ) === texts['exercises.plan-problem-times'] );
+	const blank = world( { hash : '#exercises-template-1', answers : library( templates().answers ).answers, packages : packages_() } );
+	await settle();
+	type( inMain( blank, '#template-title' )[0], '  ', false );
+	click( blank, inMain( blank, '#template-save' )[0] );
+	await settle();
+	check( 'a title that is empty is a sentence and nothing is sent', blank.all( 'crm-exercises/template-save' ).length === 0 && textOf( inMain( blank, '#template-problem' )[0] ) === texts['exercises.template-err-title'] );
+
+	// A refusal in the middle stops the run
+	const mid = templates();
+	const midSave = mid.answers['crm-exercises/template-item-save'];
+	mid.answers['crm-exercises/template-item-save'] = function( data ) { return data.id === 2 ? [ 400, { error : 'x', code : 'crm_exercises_text_long', params : [ 1000 ], field : 'text' } ] : midSave( data ) };
+	const stopping = world( { hash : '#exercises-template-1', answers : library( mid.answers ).answers, packages : packages_() } );
+	await settle();
+	type( inMain( stopping, '#template-title' )[0], 'T2', false );
+	type( tfield( stopping, 'text', 1 ), 'eins', false );
+	type( tfield( stopping, 'text', 2 ), 'zwei', false );
+	type( tfield( stopping, 'text', 3 ), 'drei', false );
+	click( stopping, inMain( stopping, '#template-save' )[0] );
+	await settle();
+	check( 'a refusal at the third step stops there: the title and the first line are written, the last is not sent, and the sentence says which line it was, that the first is saved and that the rest is not', mid.state.saved.join() === 'title,1' && stopping.all( 'crm-exercises/template-item-save' ).length === 2 && textOf( inMain( stopping, '#template-problem' )[0] ) === [ texts['error.crm_exercises_text_long'].replace( '%s', '1000' ), texts['exercises.template-stopped'].replace( '%s', '2' ).replace( '%s', 'Atmung' ), texts['exercises.plan-stopped-saved'], texts['exercises.plan-stopped-rest'] ].join( ' ' ) );
+	check( '...what was saved shows as saved, and what was not is still typed in the fields', tfield( stopping, 'text', 1 ).value === 'eins' && tfield( stopping, 'text', 2 ).value === 'zwei' && tfield( stopping, 'text', 3 ).value === 'drei' && inMain( stopping, 'h1' )[0].textContent === 'T2' );
+	click( stopping, inMain( stopping, '#template-save' )[0] );
+	await settle();
+	check( 'the next Save does not send again what was saved, and carries the state the last write gave', mid.state.saved.filter( function( one ) { return one === 'title' } ).length === 1 && stopping.all( 'crm-exercises/template-item-save' ).map( function( call ) { return call.data.id } ).join() === '1,2,2' && stopping.all( 'crm-exercises/template-item-save' )[2].data.was === 'T2x' );
+
+	// Two windows
+	const twoT = templates();
+	const win2 = world( { hash : '#exercises-template-1', answers : library( twoT.answers ).answers, packages : packages_() } );
+	await settle();
+	type( inMain( win2, '#template-title' )[0], 'Mein Titel', false );
+	type( tfield( win2, 'text', 1 ), 'mein Text', false );
+	twoT.find( 1 ).title = 'Fremder Titel';
+	twoT.find( 1 ).changed = 'T9';
+	click( win2, inMain( win2, '#template-save' )[0] );
+	await settle();
+	check( 'a plan that another window changed is not overwritten: the 409 is a box that says so, the stored title is on the page and the typed input is still in the fields', win2.sent().filter( function( name ) { return name === 'crm-exercises/template-item-save' } ).length === 0 && twoT.find( 1 ).title === 'Fremder Titel' && textOf( inMain( win2, '#template-conflict-text' )[0] ) === texts['exercises.template-conflict-kept'] && inMain( win2, '#template-title' )[0].value === 'Mein Titel' && tfield( win2, 'text', 1 ).value === 'mein Text' && inMain( win2, 'h1' )[0].textContent === 'Fremder Titel' );
+	check( '...it lists what the stored plan says and what was typed, and the focus is on its head', hasText( inMain( win2, '#template-conflict' )[0], 'Fremder Titel' ) && hasText( inMain( win2, '#template-conflict' )[0], 'Mein Titel' ) && inMain( win2, '#template-conflict-title' )[0].focused === true );
+	click( win2, inMain( win2, '#template-conflict-mine' )[0] );
+	click( win2, inMain( win2, '#template-save' )[0] );
+	await settle();
+	check( 'keeping what was typed and saving again writes it with the state of the stored plan', twoT.find( 1 ).title === 'Mein Titel' && twoT.find( 1 ).items[0].text === 'mein Text' && win2.last( 'crm-exercises/template-save' ).data.was === 'T9' && inMain( win2, '#template-conflict-title' ).length === 0 );
+	const win3 = world( { hash : '#exercises-template-1', answers : library( twoT.answers ).answers, packages : packages_() } );
+	await settle();
+	type( inMain( win3, '#template-title' )[0], 'Verworfen', false );
+	twoT.find( 1 ).changed = 'T10';
+	click( win3, inMain( win3, '#template-save' )[0] );
+	await settle();
+	click( win3, inMain( win3, '#template-conflict-take' )[0] );
+	check( 'taking the stored plan drops what was typed - only by that button - and the fields are the stored values', inMain( win3, '#template-title' )[0].value === 'Mein Titel' && inMain( win3, '#template-conflict-title' ).length === 0 );
+	const goneLine = templates();
+	const win4 = world( { hash : '#exercises-template-1', answers : library( goneLine.answers ).answers, packages : packages_() } );
+	await settle();
+	type( tfield( win4, 'text', 2 ), 'bleibt', false );
+	type( tfield( win4, 'text', 1 ), 'weg', false );
+	goneLine.find( 1 ).items = goneLine.find( 1 ).items.filter( function( item ) { return item.id !== 1 } );
+	goneLine.find( 1 ).changed = 'T8';
+	click( win4, inMain( win4, '#template-save' )[0] );
+	await settle();
+	click( win4, inMain( win4, '#template-conflict-mine' )[0] );
+	check( 'a line that another window took out is gone from the page, and what was typed in the others is kept', trow( win4, 1 ) === undefined && tfield( win4, 'text', 2 ).value === 'bleibt' );
+	const goneItem_t = templates();
+	const win4b = world( { hash : '#exercises-template-1', answers : library( goneItem_t.answers ).answers, packages : packages_() } );
+	await settle();
+	type( tfield( win4b, 'text', 2 ), 'bleibt auch', false );
+	type( tfield( win4b, 'text', 1 ), 'weg', false );
+	goneItem_t.find( 1 ).items = goneItem_t.find( 1 ).items.filter( function( item ) { return item.id !== 1 } );
+	const readsBefore = win4b.all( 'crm-exercises/templates' ).length;
+	click( win4b, inMain( win4b, '#template-save' )[0] );
+	await settle();
+	check( 'a line that is gone (404 of the line, the plan unchanged) is read again: the plan is asked for once more, the line is gone from the page and what was typed in the others is kept', win4b.all( 'crm-exercises/templates' ).length === readsBefore + 1 && trow( win4b, 1 ) === undefined && tfield( win4b, 'text', 2 ).value === 'bleibt auch' );
+	const gone404 = templates();
+	const win5 = world( { hash : '#exercises-template-1', answers : library( gone404.answers ).answers, packages : packages_() } );
+	await settle();
+	type( inMain( win5, '#template-title' )[0], 'x', false );
+	gone404.state.list = [];
+	click( win5, inMain( win5, '#template-save' )[0] );
+	await settle();
+	check( 'a plan that another window deleted is said so with the way back', textOf( inMain( win5, '#template-gone' )[0] ) === texts['exercises.template-gone'] );
+
+	// Adding, moving, taking out
+	const add_ = templates();
+	const adding_ = world( { hash : '#exercises-template-2', answers : library( add_.answers ).answers, packages : packages_() } );
+	await settle();
+	click( adding_, inMain( adding_, '#template-add' )[0] );
+	await settle();
+	const boxesT = function() { return all( adding_.dialogs[0], 'input' ).filter( function( one ) { return one.type === 'checkbox' } ) };
+	check( 'the button that adds is the picker of the plan of a client: the exercises that are not hidden, by name, as text - 2 and 00002 are two boxesT', adding_.last( 'elements/list' ).data.type === 'crm-exercises' && boxesT().map( function( one ) { return one.value } ).join() === '00002,00001,2' );
+	boxesT().forEach( function( box ) { if( box.value !== '00001' ) { box.checked = true; fire( box, 'change', { target : box } ); } } );
+	click( adding_, yes( adding_.dialogs[0] ) );
+	await settle();
+	check( 'the exercises that were chosen are sent as text, with the plan and its state, and stand at the end of the plan with their defaults', JSON.stringify( adding_.last( 'crm-exercises/template-item-add' ).data ) === JSON.stringify( { template : '2', was : 'L0', exercises : [ '00002', '2' ] } ) && inMain( adding_, '.plan-item' ).map( function( row ) { return row.dataset.exercise } ).join() === '00002,2' && tfield( adding_, 'offset', inMain( adding_, '.plan-item' )[0].dataset.id ).value === '' && adding_.dialogs[0].open !== true && hasText( adding_.toast, texts['exercises.template-added-many'].replace( '%s', '2' ) ) );
+	const firstId = inMain( adding_, '.plan-item' )[0].dataset.id;
+	const lastId = inMain( adding_, '.plan-item' )[1].dataset.id;
+	click( adding_, tbutton( adding_, lastId, 'up' ) );
+	await settle();
+	check( 'up posts the whole order of the lines with the plan and its state, and the line moves', JSON.stringify( adding_.last( 'crm-exercises/template-item-move' ).data.ids ) === JSON.stringify( [ Number( lastId ), Number( firstId ) ] ) && adding_.last( 'crm-exercises/template-item-move' ).data.template === '2' && inMain( adding_, '.plan-item' )[0].dataset.id === lastId && hasText( adding_.toast, texts['exercises.moved'] ) );
+	click( adding_, tbutton( adding_, lastId, 'remove' ) );
+	await settle();
+	check( 'taking a line out is sent at once with its id, with no question, and the line is gone', adding_.dialogs.length === 1 && adding_.last( 'crm-exercises/template-item-remove' ).data.id === Number( lastId ) && inMain( adding_, '.plan-item' ).length === 1 && hasText( adding_.toast, texts['exercises.template-removed'] ) );
+	const noElementsT = world( { hash : '#exercises-template-1', answers : library( templates().answers ).answers, packages : packages_( { elements : false } ) } );
+	await settle();
+	check( 'an account without the permission of the Elements panel has the plan and no button that adds, and is told what is missing', inMain( noElementsT, '.plan-item' ).length === 3 && inMain( noElementsT, '#template-add' ).length === 0 && textOf( inMain( noElementsT, '#template-denied' )[0] ) === texts['exercises.denied-elements'] );
+
+	// Deleting
+	const del_ = templates();
+	const deleting = world( { hash : '#exercises-template-2', answers : library( del_.answers ).answers, packages : packages_() } );
+	await settle();
+	click( deleting, inMain( deleting, '#template-delete' )[0] );
+	await settle();
+	check( 'the delete asks first, with the title of the plan, and a no sends nothing', deleting.dialogs.length === 1 && hasText( deleting.dialogs[0], texts['exercises.template-delete-text'].replace( '%s', 'Leer' ) ) );
+	click( deleting, no( deleting.dialogs[0] ) );
+	await settle();
+	check( '...nothing was sent and the plan is still there', deleting.all( 'crm-exercises/template-delete' ).length === 0 && del_.state.list.length === 3 );
+	click( deleting, inMain( deleting, '#template-delete' )[0] );
+	await settle();
+	click( deleting, yes( deleting.dialogs[1] ) );
+	await settle();
+	check( 'a yes deletes the plan with the state it was read in, says so and goes to the list - which has one plan fewer', JSON.stringify( deleting.last( 'crm-exercises/template-delete' ).data ) === JSON.stringify( { template : '2', was : 'L0' } ) && deleting.location.hash === '#exercises-templates' && hasText( deleting.toast, texts['exercises.template-deleted'] ) && rowsOfTemplates( deleting ).map( function( row ) { return row.dataset.id } ).join() === '1,3' );
+	const delClash = templates();
+	const deleting2 = world( { hash : '#exercises-template-2', answers : library( delClash.answers ).answers, packages : packages_() } );
+	await settle();
+	delClash.find( 2 ).changed = 'L7';
+	click( deleting2, inMain( deleting2, '#template-delete' )[0] );
+	await settle();
+	click( deleting2, yes( deleting2.dialogs[0] ) );
+	await settle();
+	check( 'a plan that another window changed is not deleted: the box of the conflict is there and the plan stays', delClash.state.list.length === 3 && delClash.state.deleted.length === 0 && inMain( deleting2, '#template-conflict-title' ).length === 1 && deleting2.location.hash === '#exercises-template-2' );
+
+	// Input that was not saved is not dropped without a question
+	const leaving_ = world( { hash : '#exercises-template-1', answers : library( templates().answers ).answers, packages : packages_() } );
+	await settle();
+	type( tfield( leaving_, 'text', 1 ), 'nicht gespeichert', false );
+	leaving_.location.hash = '#exercises-templates';
+	await settle();
+	check( 'a plan with input that was not saved is not left without a question: the address is put back, the question is asked, and a no keeps what was typed', leaving_.dialogs.length === 1 && hasText( leaving_.dialogs[0], texts['leave.title'] ) && leaving_.location.hash === '#exercises-template-1' && tfield( leaving_, 'text', 1 ).value === 'nicht gespeichert' );
+	click( leaving_, no( leaving_.dialogs[0] ) );
+	await settle();
+	leaving_.location.hash = '#exercises-templates';
+	await settle();
+	click( leaving_, yes( leaving_.dialogs[1] ) );
+	await settle();
+	check( '...and a yes goes on to the list', leaving_.location.hash === '#exercises-templates' && inMain( leaving_, '#templates' ).length === 1 );
+	const clean = world( { hash : '#exercises-template-1', answers : library( templates().answers ).answers, packages : packages_() } );
+	await settle();
+	clean.location.hash = '#exercises-templates';
+	await settle();
+	check( 'a plan with nothing unsaved is left with no question', clean.dialogs.length === 0 && inMain( clean, '#templates' ).length === 1 );
+	const back = world( { hash : '#exercises-templates', answers : library( templates().answers ).answers, packages : packages_() } );
+	await settle();
+	back.location.hash = '#exercises-template-3';
+	await settle();
+	back.location.hash = '#exercises-templates';
+	await settle();
+	back.location.hash = '#exercises';
+	await settle();
+	check( 'the tabs and the plan are addresses: going on and back leaves the screen the address names', inMain( back, '#exercises' ).length === 1 && inMain( back, '#exercises-tabs a' )[0].getAttribute( 'aria-selected' ) === 'true' );
+
+	// What the exercise says it is assigned to, and the logbook
+	const assigned = world( { hash : '#exercise-00001', answers : library().answers, packages : packages_() } );
+	await settle();
+	const planLinks = all( inMain( assigned, '#exercise-assigned' )[0], 'a' );
+	check( 'the card of an exercise names the standard plans it is in and links each to its plan', planLinks.length === 1 && planLinks[0].getAttribute( 'href' ) === '#exercises-template-1' && textOf( planLinks[0] ) === 'Aufbau [[x]] <b>fett</b>' && hasText( inMain( assigned, '#exercise-assigned-templates' )[0], texts['exercises.assigned-templates'] ) );
+	const logApplied = function( data ) { return [ 200, { entries : [ entry( 7, 'plan-applied', data ) ], more : false } ] };
+	const appliedPage = world( { hash : '#client-1-logbook', answers : library( { 'crm-logbook/list' : function() { return logApplied( { title : W, rows : 3 } ) } } ).answers, packages : packages_() } );
+	await settle();
+	check( 'the logbook says that a standard plan was added, with its title as text and the number of lines', hasText( inMain( appliedPage, '.logbook-row' )[0], own.de_DE['exercises.log-applied-many'].replace( '%s', W ).replace( '%s', '3' ) ) );
+	const appliedOne = world( { hash : '#client-1-logbook', answers : library( { 'crm-logbook/list' : function() { return logApplied( { title : 'Eins', rows : 1 } ) } } ).answers, packages : packages_() } );
+	const appliedEn = world( { hash : '#client-1-logbook', locale : 'en_US', answers : library( { 'crm-logbook/list' : function() { return logApplied( { title : 'Eins', rows : 4 } ) } } ).answers, packages : packages_() } );
+	const appliedNone = world( { hash : '#client-1-logbook', answers : library( { 'crm-logbook/list' : function() { return logApplied( {} ) } } ).answers, packages : packages_() } );
+	await settle();
+	check( '...in the singular for one, in English, and with a plain sentence where the entry has no title', hasText( inMain( appliedOne, '.logbook-row' )[0], own.de_DE['exercises.log-applied-one'].replace( '%s', 'Eins' ) ) && hasText( inMain( appliedEn, '.logbook-row' )[0], own.en_US['exercises.log-applied-many'].replace( '%s', 'Eins' ).replace( '%s', '4' ) ) && hasText( inMain( appliedNone, '.logbook-row' )[0], own.de_DE['exercises.log-applied-plain'] ) );
+	check( 'the logbook knows the five kinds under the key of the package and no other', crm.logbook.kinds().filter( function( one ) { return one.source === 'crm-exercises' } ).map( function( one ) { return one.kind } ).join() === 'exercise-assigned,exercise-removed,exercise-done,exercise-undone,plan-applied' );
+	check( 'the words of the tab are in both languages under the same keys', Object.keys( own.de_DE ).sort().join() === Object.keys( own.en_US ).sort().join() && [ 'exercises.apply', 'exercises.tab-templates', 'exercises.template-saved', 'exercises.apply-skipped-many', 'exercises.log-applied-many' ].every( function( key ) { return own.de_DE[key] !== undefined && own.en_US[key] !== undefined } ) );
+
+	// === J. adding a standard plan to the plan of a client
+	const ap = standard();
+	await settle();
+	check( 'the tab of a client has the button that adds a standard plan, beside the one that adds an exercise', textOf( inMain( ap, '#plan-apply' )[0] ) === texts['exercises.apply'] && inMain( ap, '#plan-add' ).length === 1 );
+	click( ap, inMain( ap, '#plan-apply' )[0] );
+	await settle();
+	check( 'it asks for the standard plans and opens a dialog with a choice - title and number of lines of each, one line in the singular - and the start day, which is today as the server said', ap.all( 'crm-exercises/templates' ).length >= 1 && ap.dialogs.length === 1 && all( ap.dialogs[0], 'option' ).map( textOf ).join( '|' ) === [ texts['exercises.apply-option-many'].replace( '%s', 'Aufbau [[x]] <b>fett</b>' ).replace( '%s', '3' ), texts['exercises.apply-option-many'].replace( '%s', 'Leer' ).replace( '%s', '0' ), texts['exercises.apply-option-one'].replace( '%s', 'Ohne Abstand' ) ].join( '|' ) && all( ap.dialogs[0], '#apply-start' )[0].value === '2031-05-17' && all( ap.dialogs[0], 'b' ).length === 0 );
+	check( 'the plan that is chosen is read whole: its lines say that a start day is needed, so the day is open and has its sentence', ap.last( 'crm-exercises/templates' ).data.template === '1' && all( ap.dialogs[0], '#apply-start' )[0].disabled !== true && textOf( all( ap.dialogs[0], '#apply-start-hint' )[0] ) === texts['exercises.apply-start-hint'] );
+	const choice = all( ap.dialogs[0], '#apply-template' )[0];
+	choice.value = '3';
+	fire( choice, 'change', { target : choice } );
+	await settle();
+	check( 'a plan with no distance in any line needs no start day: the field is off and the dialog says why', all( ap.dialogs[0], '#apply-start' )[0].disabled === true && textOf( all( ap.dialogs[0], '#apply-start-hint' )[0] ) === texts['exercises.apply-start-none'] );
+	click( ap, yes( ap.dialogs[0] ) );
+	await settle();
+	check( 'it is added with the plan, the state of the plan as the dialog read it, the state of the client plan, and no start', JSON.stringify( ap.last( 'crm-exercises/plan-apply' ).data ) === JSON.stringify( { client : '1', was : 'S0', template : '3', template_was : 'N0', start : '' } ) );
+	check( '...the plan on the page is the one of the answer: the line stands at the end with no date, the dialog is closed and the page says one assignment was added', rowsOfPlan( ap ).map( function( row ) { return row.dataset.exercise } ).join() === '00001,00002,2,00009,00003,2' && ap.dialogs[0].open !== true && hasText( ap.toast, texts['exercises.apply-done-one'] ) && inMain( ap, '#plan-notice' ).length === 0 );
+	check( '...and the next write of the plan carries the state of the answer', ap.plan.state.changed === 'S1' );
+	click( ap, inMain( ap, '#plan-apply' )[0] );
+	await settle();
+	const startField = all( ap.dialogs[1], '#apply-start' )[0];
+	startField.value = '';
+	click( ap, yes( ap.dialogs[1] ) );
+	await settle();
+	check( 'a plan with a distance and no start day is a sentence in the dialog, which stays open, and nothing is sent', ap.all( 'crm-exercises/plan-apply' ).length === 1 && ap.dialogs[1].open === true && textOf( all( ap.dialogs[1], '#dlg-problem' )[0] ) === texts['exercises.apply-problem-start'] );
+	startField.value = '2101-01-01';
+	click( ap, yes( ap.dialogs[1] ) );
+	await settle();
+	check( '...so is a day out of range', ap.all( 'crm-exercises/plan-apply' ).length === 1 && textOf( all( ap.dialogs[1], '#dlg-problem' )[0] ) === texts['exercises.plan-problem-day'] );
+	startField.value = '2031-06-01';
+	click( ap, yes( ap.dialogs[1] ) );
+	await settle();
+	check( 'with the start day the lines get the day of the start plus their distance, the line of an exercise that is gone is left out, and the plan says it - the title of the exercise as the server named it', JSON.stringify( ap.last( 'crm-exercises/plan-apply' ).data ) === JSON.stringify( { client : '1', was : 'S1', template : '1', template_was : 'T0', start : '2031-06-01' } ) && field( ap, 'day', 7 ).value === '2031-06-01' && field( ap, 'day', 8 ).value === '2031-06-04' && field( ap, 'rhythm', 7 ).value === 'daily' && field( ap, 'times', 7 ).value === '7' && rowsOfPlan( ap ).length === 8 );
+	check( '...that sentence is a note on the tab: the number of lines that were left out, and the short name of the exercise', textOf( inMain( ap, '#plan-notice' )[0] ) === texts['exercises.apply-skipped-one'].replace( '%s', '00009' ) && hasText( ap.toast, texts['exercises.apply-done-many'].replace( '%s', '2' ) ) );
+	click( ap, rowButton( ap, 1, 'down' ) );
+	await settle();
+	check( 'the sentence of the lines that were left out stands only until the next write: after a move it is gone', ap.all( 'crm-exercises/item-move' ).length === 1 && inMain( ap, '#plan-notice' ).length === 0 );
+	click( ap, rowButton( ap, 1, 'up' ) );
+	await settle();
+	type( field( ap, 'text', 1 ), 'noch nicht gespeichert', false );
+	const askedBefore = ap.all( 'crm-exercises/templates' ).length;
+	click( ap, inMain( ap, '#plan-apply' )[0] );
+	await settle();
+	check( 'a card with input that was not saved is asked first: the question comes before the choice of the plan, and nothing is dropped', ap.dialogs.length === 3 && hasText( ap.dialogs[2], texts['exercises.apply-unsaved-title'] ) && ap.all( 'crm-exercises/templates' ).length === askedBefore && field( ap, 'text', 1 ).value === 'noch nicht gespeichert' );
+	click( ap, no( ap.dialogs[2] ) );
+	await settle();
+	check( '...a no sends nothing and keeps the input', ap.all( 'crm-exercises/item-save' ).length === 0 && ap.dialogs.length === 3 && field( ap, 'text', 1 ).value === 'noch nicht gespeichert' );
+	click( ap, inMain( ap, '#plan-apply' )[0] );
+	await settle();
+	click( ap, yes( ap.dialogs[3] ) );
+	await settle();
+	check( '...a yes saves it first - the plan is written before the plan is chosen - and then opens the choice', ap.plan.state.items[0].text === 'noch nicht gespeichert' && ap.dialogs.length === 5 && hasText( ap.dialogs[4], texts['exercises.apply-template'] ) && ap.all( 'crm-exercises/templates' ).length >= 4 );
+	click( ap, no( ap.dialogs[4] ) );
+	await settle();
+	const keepOpen = standard( {}, {}, { 'crm-exercises/item-save' : function() { return [ 400, { error : 'x', code : 'crm_exercises_text_long', params : [ 1000 ], field : 'text' } ] } } );
+	await settle();
+	type( field( keepOpen, 'text', 1 ), 'zu lang', false );
+	click( keepOpen, inMain( keepOpen, '#plan-apply' )[0] );
+	await settle();
+	click( keepOpen, yes( keepOpen.dialogs[0] ) );
+	await settle();
+	check( 'where the save of the input is refused the choice of the plan is not opened: the input stays and the sentence of the refusal is on the tab', keepOpen.dialogs.length === 1 && field( keepOpen, 'text', 1 ).value === 'zu lang' && textOf( inMain( keepOpen, '#plan-problem' )[0] ) !== '' );
+
+	// The plan of the client changed in another window, and the standard plan
+	const stale = standard();
+	await settle();
+	click( stale, inMain( stale, '#plan-apply' )[0] );
+	await settle();
+	stale.plan.state.changed = 'S5';
+	click( stale, yes( stale.dialogs[0] ) );
+	await settle();
+	check( 'a client plan that another window changed is not written to: the dialog is closed, the plan on the page is the stored one and the box of the conflict says so', stale.dialogs[0].open !== true && inMain( stale, '#plan-conflict-title' ).length === 1 && rowsOfPlan( stale ).length === 5 && stale.plan.state.items.length === 5 );
+	const tstale = standard();
+	await settle();
+	click( tstale, inMain( tstale, '#plan-apply' )[0] );
+	await settle();
+	tstale.tpl.find( 1 ).changed = 'T7';
+	tstale.tpl.find( 1 ).items.push( tline( 9, '00002', { day_offset : 9 } ) );
+	all( tstale.dialogs[0], '#apply-start' )[0].value = '2031-06-01';
+	click( tstale, yes( tstale.dialogs[0] ) );
+	await settle();
+	check( 'a standard plan that was changed since the dialog read it is not added: nothing is written, the dialog stays open and says so, and the plan keeps its lines', tstale.plan.state.items.length === 5 && tstale.dialogs[0].open === true && textOf( all( tstale.dialogs[0], '#dlg-problem' )[0] ) === texts['error.crm_exercises_template_changed'] && all( tstale.dialogs[0], 'option' )[0].textContent.indexOf( ' (4 ' ) !== -1 );
+	click( tstale, yes( tstale.dialogs[0] ) );
+	await settle();
+	check( '...the next press adds the plan as it stands now, with the state the refusal gave', tstale.last( 'crm-exercises/plan-apply' ).data.template_was === 'T7' && tstale.plan.state.items.length === 8 && tstale.dialogs[0].open !== true );
+	const empty_ = standard();
+	await settle();
+	click( empty_, inMain( empty_, '#plan-apply' )[0] );
+	await settle();
+	const emptyChoice = all( empty_.dialogs[0], '#apply-template' )[0];
+	emptyChoice.value = '2';
+	fire( emptyChoice, 'change', { target : emptyChoice } );
+	await settle();
+	click( empty_, yes( empty_.dialogs[0] ) );
+	await settle();
+	check( 'a standard plan with no line is refused by the server and the sentence stands in the dialog, which stays open', empty_.plan.state.items.length === 5 && empty_.dialogs[0].open === true && textOf( all( empty_.dialogs[0], '#dlg-problem' )[0] ) === texts['error.crm_exercises_template_empty'] );
+	const allGone = standard( {}, { list : [ { id : 5, title : 'Nur weg', changed : 'W0', items : [ tline( 20, '00009', { text : 'a' } ), tline( 21, '00008', { text : 'b' } ) ] } ] } );
+	await settle();
+	click( allGone, inMain( allGone, '#plan-apply' )[0] );
+	await settle();
+	all( allGone.dialogs[0], '#apply-start' )[0].disabled === true || ( all( allGone.dialogs[0], '#apply-start' )[0].value = '2031-06-01' );
+	click( allGone, yes( allGone.dialogs[0] ) );
+	await settle();
+	check( 'where every line is left out nothing is written, and the page says so - it does not say that something was added', allGone.plan.state.items.length === 5 && allGone.plan.state.changed === 'S0' && hasText( allGone.toast, texts['exercises.apply-nothing'] ) && hasText( inMain( allGone, '#plan-notice' )[0], texts['exercises.apply-skipped-many'].replace( '%s', '2' ).replace( '%s', '00009, 00008' ) ) );
+	const noTemplates = standard( {}, { list : [] } );
+	await settle();
+	click( noTemplates, inMain( noTemplates, '#plan-apply' )[0] );
+	await settle();
+	check( 'with no standard plan the dialog says so and links to the tab where they are made', noTemplates.dialogs.length === 1 && hasText( noTemplates.dialogs[0], texts['exercises.apply-none'] ) && all( noTemplates.dialogs[0], 'a' ).some( function( one ) { return one.getAttribute( 'href' ) === '#exercises-templates' } ) && all( noTemplates.dialogs[0], 'select' ).length === 0 );
+	const failedList = standard( {}, {}, { 'crm-exercises/templates' : function() { return [ 500, { error : 'x', code : 'crm_database' } ] } } );
+	await settle();
+	click( failedList, inMain( failedList, '#plan-apply' )[0] );
+	await settle();
+	check( 'standard plans that cannot be read are a sentence on the tab and no dialog with an empty choice', failedList.dialogs.length === 0 && textOf( inMain( failedList, '#plan-problem' )[0] ) !== '' );
+	const englishT = standard( {}, {}, {}, { locale : 'en_US' } );
+	await settle();
+	click( englishT, inMain( englishT, '#plan-apply' )[0] );
+	await settle();
+	check( 'in English the button and the dialog are in English', textOf( inMain( englishT, '#plan-apply' )[0] ) === textsEn['exercises.apply'] && hasText( englishT.dialogs[0], textsEn['exercises.apply-template'] ) );
+	const noRightsPlan = standard( {}, {}, {}, { packages : packages_( { elements : false } ) } );
+	await settle();
+	check( 'the account without the permission of the Elements panel can add a standard plan all the same: its lines name their exercises', inMain( noRightsPlan, '#plan-apply' ).length === 1 );
+
+	check( 'nothing the script did raised an error in the page, in the worlds of the standard plans', [ win4b, tlist, newer, none, typeless, oddName, refusedMake, edit_, gone_, noType, save_, bad, blank, stopping, win2, win3, win4, win5, adding_, noElementsT, deleting, deleting2, leaving_, clean, back, assigned, appliedPage, appliedOne, appliedEn, appliedNone, ap, keepOpen, stale, tstale, empty_, allGone, noTemplates, failedList, englishT, noRightsPlan ].every( function( one ) { return one.errors.length === 0 } ) );
 
 	check( 'nothing the script of the tab did raised an error in the page, in any of the worlds', [ fields_, sameField, stop400, stop409, focus_, tabbed, saving, wrong, refusing_, leaving, quiet_, moving, taking, adding, noList, noPermission, listFails, refusedAdd, first, taken, moveClash, goneItem, vanished, unreadable_, noClient, hurt, notRead, alone, nameless, planEnglish, planWild ].every( function( one ) { return one.errors.length === 0 } ) );
 

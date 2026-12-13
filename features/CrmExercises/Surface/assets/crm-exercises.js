@@ -1,6 +1,7 @@
 /**
  *	CrmExercises		The library of exercises on the surface of the CRM, the script of the package crm-exercises. It docks to the places the surface offers and to no other: an entry of the rail and the page Exercises behind it - the list
- *						(#exercises), the form of a new exercise (#exercises-new) and one exercise (#exercise-<name>) - with a strip of tabs of its own (the one tab Exercises). An exercise is an element of the type crm-exercises: its name,
+ *						(#exercises), the form of a new exercise (#exercises-new) and one exercise (#exercise-<name>) - with a strip of tabs of its own (the tabs Exercises and Standard plans). The second tab holds the standard plans: their list (#exercises-templates) and one plan (#exercises-template-<id>), whose lines are those of a plan of a client with the distance in days from
+ *						the start day in place of a date, and which is written like it - one request after the other, each with the state of the answer before, the 409 shown beside what was typed, nothing dropped without a question. An exercise is an element of the type crm-exercises: its name,
  *						description and "hidden" are read and written with the actions elements/* of the endpoint, which ask for the permission of the Elements panel and carry the two windows (`was`, 409 elements_changed and elements_delete_changed);
  *						the media of an exercise - files and links - and the numbers of its assignments are the answers of crm-exercises/library and crm-exercises/media, and the writes (upload, link, label, order, delete, create and revoke a link)
  *						the actions beside them, which ask for the permission of the panel of Files as well. The one request that is no JSON - a chunk of an upload - is a form, as the endpoint takes it.
@@ -22,6 +23,9 @@
 
 	// The addresses: #exercises, #exercises-new, #exercise-<short name of an exercise>
 	const NEW = /^exercises-new$/;
+	// The addresses of the standard plans: "exercises-templates" and "exercises-template-<id>" - not "exercise-templates", which is the address of an exercise that is named templates
+	const TEMPLATES = /^exercises-templates$/;
+	const TEMPLATE = /^exercises-template-([1-9][0-9]{0,9})$/;
 	const ONE = /^exercise-([A-Za-z0-9][A-Za-z0-9_-]{0,99})$/;
 
 	// The route of the bytes of a medium for the owner, below the directory the project is served from
@@ -35,6 +39,12 @@
 
 	// The fields of an exercise the form holds
 	const FIELDS = [ 'title', 'description', 'hidden' ];
+
+	// The lines of a standard plan: the fields of a line, the rhythms and modes the server takes, the longest distance in days
+	const TEMPLATE_FIELDS = [ 'text', 'offset', 'rhythm', 'times', 'mode' ];
+	const RHYTHMS = [ 'once', 'daily', 'weekly' ];
+	const MODES = [ 'check', 'permanent' ];
+	const OFFSET_MAX = 3650;
 
 	// The icons the surface has no drawing of (Lucide, as the workbench draws them): a link, and the arrow that takes something back
 	const ICONS = {
@@ -194,13 +204,20 @@
 	};
 
 	/**
-	 *	The strip of the tabs of the page: one tab, Exercises
+	 *	The strip of the tabs of the page: Exercises and Standard plans
+	 *
+	 *	@param		{string}	[current]				templates for the second tab; any other value is the first
 	 *
 	 *	@return		{Object}
 	 */
-	const tabs = function() {
-		return kit.el( 'div', { class : 'tabs top', role : 'tablist', id : 'exercises-tabs', 'aria-label' : kit.t( 'exercises.tabs' ) },
-			kit.el( 'a', { href : '#exercises', role : 'tab', class : 'on', 'aria-selected' : 'true', dataset : { tab : 'exercises' }, text : kit.t( 'exercises.tab-exercises' ) } ) );
+	const tabs = function( current ) {
+
+		const on = current === 'templates' ? 'templates' : 'exercises';
+		const tab = function( key, href ) {
+			return kit.el( 'a', { href : href, role : 'tab', class : on === key ? 'on' : '', 'aria-selected' : on === key ? 'true' : 'false', dataset : { tab : key }, text : kit.t( 'exercises.tab-'+ key ) } );
+		};
+
+		return kit.el( 'div', { class : 'tabs top', role : 'tablist', id : 'exercises-tabs', 'aria-label' : kit.t( 'exercises.tabs' ) }, tab( 'exercises', '#exercises' ), tab( 'templates', '#exercises-templates' ) );
 	};
 
 	/**
@@ -209,14 +226,15 @@
 	 *	@param		{Object}	inner
 	 *	@param		{Object}	answer
 	 *	@param		{string}	fallback				The key of the word for what failed
+	 *	@param		{string}	[current]				The tab the screen belongs to, as tabs() takes it
 	 *
 	 *	@return		{void}
 	 */
-	const failedAt = function( inner, answer, fallback ) {
+	const failedAt = function( inner, answer, fallback, current ) {
 
 		inner.reveal();
 		inner.main.appendChild( inner.head( kit.t( 'exercises.title' ) ) );
-		inner.main.appendChild( tabs() );
+		inner.main.appendChild( tabs( current ) );
 		inner.main.appendChild( kit.note( 'bad', kit.el( 'span', { id : 'exercises-state', text : kit.failed( answer, fallback ) } ), kit.el( 'button', { type : 'button', class : 'btn sm', id : 'exercises-retry', text : kit.t( 'page.retry' ), on : { click : function() { inner.route() } } } ) ) );
 	};
 
@@ -1436,13 +1454,16 @@
 
 		const items = entry === undefined ? 0 : Number( entry.assignments ) || 0;
 		const templates = entry === undefined ? 0 : Number( entry.templates ) || 0;
+		const plans = entry !== undefined && Array.isArray( entry.plans ) === true ? entry.plans : [];
 
 		return kit.el( 'div', { class : 'card pad', id : 'exercise-assigned' }, kit.el( 'h3', { text : kit.t( 'exercises.assigned-title' ) } ),
 			items === 0 && templates === 0
 				? kit.el( 'p', { class : 'state-note', id : 'exercise-assigned-none', text : kit.t( 'exercises.assigned-none' ) } )
 				: [ kit.el( 'ul', { class : 'list-mini', id : 'exercise-assigned-list' },
 					items === 0 ? null : kit.el( 'li', {}, kit.el( 'span', { text : kit.t( items === 1 ? 'exercises.assigned-items-one' : 'exercises.assigned-items-many', items ) } ) ),
-					templates === 0 ? null : kit.el( 'li', {}, kit.el( 'span', { text : kit.t( templates === 1 ? 'exercises.assigned-templates-one' : 'exercises.assigned-templates-many', templates ) } ) ) ),
+					templates === 0 ? null : kit.el( 'li', { id : 'exercise-assigned-templates' }, kit.el( 'span', { text : kit.t( 'exercises.assigned-templates' ) } ), ' ', plans.map( function( plan, at ) {
+						return [ at === 0 ? null : ', ', kit.link( '#exercises-template-'+ String( plan.id ), plan.title ) ];
+					} ) ) ),
 					kit.el( 'p', { class : 'state-note', text : kit.t( 'exercises.assigned-note' ) } ) ] );
 	};
 
@@ -1704,12 +1725,854 @@
 		paint();
 	};
 
+	// --- The standard plans --------------------------------------------------------------------------------------------
+
+	/**
+	 *	The tab Standard plans: the list of them (#exercises-templates) and one of them (#exercises-template-<id>). A standard plan is a title and lines like those of a plan of a client, with a distance in days from the start day
+	 *	instead of a date; the server holds it and checks every write against the state (`was`) the window read. The lines are written one request after the other, each with the state the answer of the one before gave
+	 */
+
+	/**
+	 *	The standard plans of the list
+	 *
+	 *	@param		{Object}	inner
+	 *
+	 *	@return		{void}
+	 */
+	const templatesList = function( inner ) {
+
+		inner.main.appendChild( kit.el( 'p', { class : 'state-note', role : 'status', text : kit.t( 'page.loading' ) } ) );
+
+		inner.api( 'crm-exercises/templates' ).then( function( answer ) {
+
+			if( inner.alive() !== true )
+				return;
+
+			if( answer.ok !== true ) {
+				failedAt( inner, answer, 'exercises.templates-error-load', 'templates' );
+				return;
+			}
+
+			drawTemplates( inner, answer.body.templates );
+		} );
+	};
+
+	/**
+	 *	The dialog of a new standard plan: its title; the plan is made empty and opens
+	 *
+	 *	@param		{Object}	inner
+	 *
+	 *	@return		{void}
+	 */
+	const makeTemplate = function( inner ) {
+
+		// The dialog closes with the values of its fields: the plan the step made is kept here
+		let made = null;
+
+		kit.dialog( { title : kit.t( 'exercises.template-create' ), text : kit.t( 'exercises.template-new-hint' ), yes : kit.t( 'form.save' ), shortcut : true, fields : [ { name : 'title', label : kit.t( 'exercises.template-f-title' ), value : '', maxlength : 200 } ], run : function( values ) {
+
+			if( String( values.title ).trim() === '' )
+				return Promise.resolve( kit.t( 'exercises.template-err-title' ) );
+
+			return inner.api( 'crm-exercises/template-save', { title : values.title } ).then( function( answer ) {
+
+				// A plan that was made and cannot be read after it is made all the same: the list says what is stored, and a second press would make a second plan
+				if( answer.ok !== true )
+					return answer.body !== null && typeof answer.body === 'object' && answer.body.code === 'crm_exercises_template_type_saved' ? true : kit.failed( answer, 'exercises.template-error-make' );
+
+				// The plan is made, and may be unreadable after it (503 with the word of a plan that was saved): the list says what is stored
+				if( answer.body !== null && typeof answer.body === 'object' && answer.body.template !== null && typeof answer.body.template === 'object' )
+					made = { id : String( answer.body.template.id ), title : String( answer.body.template.title ) };
+
+				return true;
+			} );
+		} } ).then( function( values ) {
+
+			if( values === null || inner.alive() !== true )
+				return;
+
+			if( made !== null && /^[1-9][0-9]{0,9}$/.test( made.id ) === true ) {
+				kit.toast( kit.t( 'exercises.template-made', made.title ) );
+				wn.location.hash = '#exercises-template-'+ made.id;
+				return;
+			}
+
+			inner.route();
+		} );
+	};
+
+	/**
+	 *	@param		{Object}	inner
+	 *	@param		{Array}		rows						id, title, changed, rows of each standard plan
+	 *
+	 *	@return		{void}
+	 */
+	const drawTemplates = function( inner, rows ) {
+
+		inner.reveal();
+		inner.main.appendChild( inner.head( kit.t( 'exercises.title' ), kit.el( 'span', { class : 'sub', text : kit.t( rows.length === 1 ? 'exercises.templates-count-one' : 'exercises.templates-count-many', rows.length ) } ), kit.el( 'span', { class : 'grow' } ),
+			kit.el( 'button', { type : 'button', class : 'btn primary', id : 'templates-new', text : kit.t( 'exercises.templates-new' ), on : { click : function() { makeTemplate( inner ) } } } ) ) );
+		inner.main.appendChild( tabs( 'templates' ) );
+		inner.main.appendChild( kit.cardList( kit.el( 'div', { class : 'card wrap-x' }, kit.el( 'table', { class : 'tbl', id : 'templates' },
+			kit.el( 'thead', {}, kit.el( 'tr', {}, kit.el( 'th', { scope : 'col', text : kit.t( 'exercises.templates-column-title' ) } ), kit.el( 'th', { scope : 'col', text : kit.t( 'exercises.templates-column-rows' ) } ) ) ),
+			kit.el( 'tbody', {}, rows.length === 0
+				? kit.el( 'tr', { class : 'plain' }, kit.el( 'td', { colspan : '2', class : 'muted', id : 'templates-empty', text : kit.t( 'exercises.templates-empty' ) } ) )
+				: rows.map( function( row ) {
+					return kit.el( 'tr', { dataset : { id : String( row.id ) }, on : { click : function() { wn.location.hash = '#exercises-template-'+ String( row.id ) } } },
+						kit.el( 'td', { class : 'wrap' }, kit.link( '#exercises-template-'+ String( row.id ), row.title ) ),
+						kit.el( 'td', { class : 'num', text : String( row.rows ) } ) );
+				} ) ) ) ), 'exercise-templates', [ 'id', 'sub:l' ] ) );
+	};
+
+	/**
+	 *	A line of a standard plan as it is stored, in the shape of the form's fields: a distance and a number of times are text, an empty one is none (no date) and endless
+	 *
+	 *	@param		{Object}	item
+	 *
+	 *	@return		{Object}									text, offset, rhythm, times, mode
+	 */
+	const templateSaved = function( item ) {
+		return { text : item.text, offset : item.day_offset === null ? '' : String( item.day_offset ), rhythm : item.rhythm, times : item.times === 0 ? '' : String( item.times ), mode : item.mode };
+	};
+
+	/**
+	 *	The title a line is shown by: the exercise's, else its short name; an exercise that is gone is said so
+	 *
+	 *	@param		{Object}	item
+	 *
+	 *	@return		{string}
+	 */
+	const lineTitle = function( item ) {
+		return item.missing === true ? kit.t( 'exercises.missing-title', item.exercise ) : ( item.title !== '' ? item.title : item.exercise );
+	};
+
+	/**
+	 *	Whether an answer is the refusal of a write that another window made: 409 with the standard plan as it stands
+	 *
+	 *	@param		{Object}	answer
+	 *
+	 *	@return		{boolean}
+	 */
+	const templateChangedBy = function( answer ) {
+
+		const body = answer.body !== null && typeof answer.body === 'object' ? answer.body : null;
+
+		return answer.ok !== true && answer.status === 409 && body !== null && body.code === 'crm_exercises_template_changed' && body.template !== null && typeof body.template === 'object' && Array.isArray( body.items ) === true;
+	};
+
+	/**
+	 *	One standard plan: its title and its lines, in the way of the plan of a client
+	 *
+	 *	@param		{Object}	inner
+	 *	@param		{string}	id							The id of the standard plan, as text
+	 *
+	 *	@return		{void}
+	 */
+	const template = function( inner, id ) {
+
+		inner.main.appendChild( kit.el( 'p', { class : 'state-note', role : 'status', text : kit.t( 'page.loading' ) } ) );
+
+		inner.api( 'crm-exercises/templates', { template : id } ).then( function( answer ) {
+
+			if( inner.alive() !== true )
+				return;
+
+			if( answer.status === 404 ) {
+
+				inner.reveal();
+				inner.main.appendChild( inner.head( kit.t( 'exercises.title' ) ) );
+				inner.main.appendChild( kit.note( 'bad', kit.el( 'span', { id : 'template-gone', text : kit.t( 'exercises.template-gone' ) } ), ' ', kit.link( '#exercises-templates', kit.t( 'exercises.templates-back' ), { class : 'exercise-back' } ) ) );
+				return;
+			}
+
+			if( answer.ok !== true ) {
+
+				if( answer.status === 503 && answer.body !== null && typeof answer.body === 'object' && answer.body.code === 'crm_exercises_type' ) {
+					inner.reveal();
+					inner.main.appendChild( inner.head( kit.t( 'exercises.title' ) ) );
+					inner.main.appendChild( tabs( 'templates' ) );
+					inner.main.appendChild( kit.note( 'bad', kit.el( 'span', { id : 'template-type', text : kit.t( 'exercises.template-type' ) } ), kit.el( 'button', { type : 'button', class : 'btn sm', id : 'exercises-retry', text : kit.t( 'page.retry' ), on : { click : function() { inner.route() } } } ) ) );
+					return;
+				}
+
+				failedAt( inner, answer, 'exercises.template-error-load', 'templates' );
+				return;
+			}
+
+			drawTemplate( inner, id, answer.body );
+		} );
+	};
+
+	/**
+	 *	The editor of one standard plan
+	 *
+	 *	@param		{Object}	inner
+	 *	@param		{string}	id
+	 *	@param		{Object}	first						The answer: template, items
+	 *
+	 *	@return		{void}
+	 */
+	const drawTemplate = function( inner, id, first ) {
+
+		let tpl = { template : first.template, items : first.items };
+		const drafts = { title : null, items : new Map() };
+		let conflict = null;
+		let busy = false;
+		let problem = '';
+		let stopped = '';
+		const controls = new Map();
+		const box = kit.el( 'div', { id : 'template' } );
+		const heading = kit.el( 'h1', { id : 'template-head', text : tpl.template.title } );
+
+		const heldTitle = function() {
+			return drafts.title ?? tpl.template.title;
+		};
+
+		const heldItem = function( item ) {
+			return Object.assign( {}, templateSaved( item ), drafts.items.get( item.id ) ?? {} );
+		};
+
+		const itemDirty = function( item ) {
+
+			const typed = drafts.items.get( item.id );
+
+			return typed !== undefined && Object.keys( typed ).some( function( key ) { return typed[key] !== templateSaved( item )[key] } );
+		};
+
+		const prune = function( item ) {
+
+			const typed = drafts.items.get( item.id );
+
+			if( typed === undefined )
+				return;
+
+			Object.keys( typed ).forEach( function( key ) {
+				if( typed[key] === templateSaved( item )[key] )
+					delete typed[key];
+			} );
+
+			if( Object.keys( typed ).length === 0 )
+				drafts.items.delete( item.id );
+		};
+
+		const dirty = function() {
+			return heldTitle() !== tpl.template.title || tpl.items.some( itemDirty ) === true;
+		};
+
+		/**
+		 *	Take an answer of the server as the stored standard plan: the drafts that are the stored version now are dropped, and so are those of a line that is gone
+		 *
+		 *	@param		{Object}	body
+		 *
+		 *	@return		{void}
+		 */
+		const take = function( body ) {
+
+			tpl = { template : body.template, items : body.items };
+
+			const there = new Set( tpl.items.map( function( item ) { return item.id } ) );
+
+			Array.from( drafts.items.keys() ).forEach( function( key ) {
+				if( there.has( key ) === false )
+					drafts.items.delete( key );
+			} );
+
+			tpl.items.forEach( prune );
+
+			if( drafts.title === tpl.template.title )
+				drafts.title = null;
+
+			heading.textContent = tpl.template.title;
+		};
+
+		const edit = function( item, key, value ) {
+
+			const typed = drafts.items.get( item.id ) ?? {};
+
+			typed[key] = value;
+			drafts.items.set( item.id, typed );
+			prune( item );
+		};
+
+		const say = function( text ) {
+
+			problem = text;
+
+			const line = box.querySelector( '#template-problem' );
+
+			if( line !== null )
+				line.textContent = text;
+		};
+
+		const gone = function() {
+			kit.clear( box );
+			box.appendChild( kit.note( 'bad', kit.el( 'span', { id : 'template-gone', text : kit.t( 'exercises.template-gone' ) } ), ' ', kit.link( '#exercises-templates', kit.t( 'exercises.templates-back' ), { class : 'exercise-back' } ) ) );
+		};
+
+		// --- The title ---
+
+		const headCard = function() {
+
+			const title = kit.el( 'input', { type : 'text', id : 'template-title', maxlength : '200', autocomplete : 'off', 'aria-describedby' : 'template-title-hint', value : heldTitle() } );
+
+			title.addEventListener( 'input', function() {
+				drafts.title = title.value === tpl.template.title ? null : title.value;
+			} );
+
+			return kit.el( 'section', { class : 'card pad', id : 'template-card' }, kit.el( 'h3', { text : kit.t( 'exercises.template-card' ) } ),
+				kit.el( 'label', { class : 'field' }, kit.el( 'span', { text : kit.t( 'exercises.template-f-title' ) } ), title, kit.el( 'span', { class : 'state-note', id : 'template-title-hint', text : kit.t( 'exercises.template-title-hint' ) } ) ) );
+		};
+
+		// --- The lines ---
+
+		/**
+		 *	Make the controls of a line agree with what it holds: without a distance there is no date, so no rhythm and no number of times
+		 *
+		 *	@param		{Object}	item
+		 *	@param		{Object}	row
+		 *
+		 *	@return		{void}
+		 */
+		const sync = function( item, row ) {
+
+			const held = heldItem( item );
+			const dated = held.offset !== '';
+
+			row.rhythm.disabled = dated === false;
+			row.times.disabled = dated === false;
+			row.rhythm.value = held.rhythm;
+			row.times.value = held.times;
+		};
+
+		const move = function( at, step ) {
+
+			const ids = tpl.items.map( function( item ) { return item.id } );
+			const mine = ids[at];
+
+			ids.splice( at, 1 );
+			ids.splice( at + step, 0, mine );
+
+			write( 'crm-exercises/template-item-move', { ids : ids }, 'exercises.plan-error-move' ).then( function( answer ) {
+
+				if( answer === null )
+					return;
+
+				take( answer.body );
+				conflict = null;
+				draw();
+				kit.toast( kit.t( 'exercises.moved' ) );
+
+				const row = box.querySelector( '[data-id="'+ String( mine )+ '"]' );
+
+				if( row !== null ) {
+
+					const act = step < 0 ? 'up' : 'down';
+					const wanted = [ act, act === 'up' ? 'down' : 'up' ].map( function( name ) { return row.querySelector( '[data-act="'+ name+ '"]' ) } );
+					const target = wanted.find( function( one ) { return one !== null && one.disabled !== true } ) ?? Array.from( row.querySelectorAll( 'button' ) ).find( function( one ) { return one.disabled !== true } );
+
+					if( target !== undefined )
+						target.focus();
+				}
+			} );
+		};
+
+		const remove = function( item ) {
+
+			write( 'crm-exercises/template-item-remove', { id : item.id }, 'exercises.template-error-remove' ).then( function( answer ) {
+
+				if( answer === null )
+					return;
+
+				drafts.items.delete( item.id );
+				take( answer.body );
+				conflict = null;
+				draw();
+				kit.toast( kit.t( 'exercises.template-removed' ) );
+
+				const next = box.querySelector( tpl.items.length === 0 ? '#template-add' : '#template-items-title' );
+
+				if( next !== null )
+					next.focus();
+			} );
+		};
+
+		const row = function( item, at ) {
+
+			const held = heldItem( item );
+			const key = String( item.id );
+			const label = function( word ) { return kit.t( word === 'offset' ? 'exercises.template-f-offset' : 'exercises.plan-f-'+ word ) };
+			const mine = {};
+			const heading = 'template-title-'+ key;
+
+			mine.text = kit.el( 'textarea', { id : 'template-text-'+ key, rows : 2, maxlength : '1000', 'aria-describedby' : heading, value : held.text, on : { input : function( event ) { edit( item, 'text', event.target.value ) } } } );
+			mine.offset = kit.el( 'input', { id : 'template-offset-'+ key, type : 'text', inputmode : 'numeric', autocomplete : 'off', maxlength : '4', placeholder : kit.t( 'exercises.template-offset-none' ), 'aria-describedby' : heading, value : held.offset, on : { input : function( event ) {
+
+				edit( item, 'offset', event.target.value.trim() );
+
+				// A line with no distance has no date, so it does not repeat: the server refuses a rhythm without one
+				if( event.target.value.trim() === '' ) {
+					edit( item, 'rhythm', 'once' );
+					edit( item, 'times', '' );
+				}
+
+				sync( item, mine );
+			} } } );
+			mine.rhythm = kit.el( 'select', { id : 'template-rhythm-'+ key, 'aria-describedby' : heading, disabled : held.offset === '', on : { change : function( event ) { edit( item, 'rhythm', event.target.value ) } } },
+				RHYTHMS.map( function( one ) { return kit.el( 'option', { value : one, selected : held.rhythm === one, text : kit.t( 'exercises.plan-rhythm-'+ one ) } ) } ) );
+			mine.times = kit.el( 'input', { id : 'template-times-'+ key, type : 'text', inputmode : 'numeric', autocomplete : 'off', maxlength : '3', placeholder : kit.t( 'exercises.plan-endless' ), 'aria-describedby' : heading, disabled : held.offset === '', value : held.times, on : { input : function( event ) { edit( item, 'times', event.target.value.trim() ) } } } );
+			mine.mode = kit.el( 'select', { id : 'template-mode-'+ key, 'aria-describedby' : heading, on : { change : function( event ) { edit( item, 'mode', event.target.value ) } } },
+				MODES.map( function( one ) { return kit.el( 'option', { value : one, selected : held.mode === one, text : kit.t( 'exercises.plan-mode-'+ one ) } ) } ) );
+
+			controls.set( item.id, mine );
+
+			return kit.el( 'li', { class : 'plan-item', dataset : { id : key, exercise : item.exercise, state : item.missing === true ? 'missing' : ( item.hidden === true ? 'hidden' : 'ok' ) } },
+				kit.el( 'div', { class : 'plan-top' },
+					kit.el( 'span', { class : 'plan-no', 'aria-hidden' : 'true', text : String( at + 1 )+ '.' } ),
+					kit.el( 'strong', { class : 'plan-title', id : heading, text : lineTitle( item ) } ),
+					item.hidden === true ? kit.badge( 'muted', kit.t( 'exercises.f-hidden' ) ) : null,
+					kit.el( 'span', { class : 'grow' } ),
+					kit.el( 'div', { class : 'plan-actions actions' },
+						kit.iconButton( 'arrow-up', kit.t( 'exercises.action-of', kit.t( 'exercises.media-up' ), lineTitle( item ) ), { dataset : { act : 'up' }, disabled : at === 0, on : { click : function() { move( at, -1 ) } } } ),
+						kit.iconButton( 'arrow-down', kit.t( 'exercises.action-of', kit.t( 'exercises.media-down' ), lineTitle( item ) ), { dataset : { act : 'down' }, disabled : at === tpl.items.length - 1, on : { click : function() { move( at, 1 ) } } } ),
+						kit.iconButton( 'trash-2', kit.t( 'exercises.action-of', kit.t( 'exercises.template-remove' ), lineTitle( item ) ), { danger : true, dataset : { act : 'remove' }, on : { click : function() { remove( item ) } } } ) ) ),
+				item.missing === true ? kit.el( 'p', { class : 'state-note bad', dataset : { note : 'missing' }, text : kit.t( 'exercises.exercise-gone' ) } ) : null,
+				kit.el( 'div', { class : 'plan-fields' },
+					kit.el( 'label', { class : 'field plan-wide' }, kit.el( 'span', { text : label( 'text' ) } ), mine.text ),
+					kit.el( 'label', { class : 'field' }, kit.el( 'span', { text : label( 'offset' ) } ), mine.offset ),
+					kit.el( 'label', { class : 'field' }, kit.el( 'span', { text : label( 'rhythm' ) } ), mine.rhythm ),
+					kit.el( 'label', { class : 'field' }, kit.el( 'span', { text : label( 'times' ) } ), mine.times ),
+					kit.el( 'label', { class : 'field' }, kit.el( 'span', { text : label( 'mode' ) } ), mine.mode ) ) );
+		};
+
+		const itemsCard = function() {
+
+			controls.clear();
+
+			const rights = setup();
+			const offer = wn.Nino.crm.exercises;
+			const add = rights.elements === true && offer !== undefined
+				? kit.el( 'button', { type : 'button', class : 'btn', id : 'template-add', on : { click : function() { choose() } } }, offer.plus(), kit.el( 'span', { text : kit.t( 'exercises.plan-add' ) } ) )
+				: null;
+
+			return kit.el( 'section', { class : 'card pad', id : 'template-items' },
+				kit.el( 'div', { class : 'plan-bar' }, kit.el( 'h3', { id : 'template-items-title', tabindex : '-1', text : kit.t( 'exercises.template-items' ) } ), kit.el( 'span', { class : 'grow' } ), add ),
+				kit.el( 'p', { class : 'state-note', text : kit.t( 'exercises.template-items-hint' ) } ),
+				add === null ? kit.el( 'p', { class : 'state-note', id : 'template-denied', text : kit.t( 'exercises.denied-elements' ) } ) : null,
+				tpl.items.length === 0
+					? kit.el( 'p', { class : 'state-note', id : 'template-empty', text : kit.t( 'exercises.template-empty' ) } )
+					: kit.el( 'ol', { class : 'plan-list', id : 'template-list', 'aria-label' : kit.t( 'exercises.template-list' ) }, tpl.items.map( function( item, at ) { return row( item, at ) } ) ) );
+		};
+
+		// --- Two windows ---
+
+		const said = function( key, value ) {
+
+			if( value === '' )
+				return kit.t( key === 'times' ? 'exercises.plan-endless' : ( key === 'offset' ? 'exercises.template-offset-none' : 'exercises.conflict-empty' ) );
+
+			return key === 'rhythm' || key === 'mode' ? kit.t( 'exercises.plan-'+ key+ '-'+ value ) : value;
+		};
+
+		const differences = function() {
+
+			const lines = [];
+
+			if( heldTitle() !== tpl.template.title )
+				lines.push( [ kit.t( 'exercises.template-f-title' ), tpl.template.title, heldTitle() ] );
+
+			tpl.items.forEach( function( item ) {
+				if( drafts.items.has( item.id ) === true )
+					TEMPLATE_FIELDS.forEach( function( key ) {
+						if( Object.hasOwn( drafts.items.get( item.id ), key ) === true && heldItem( item )[key] !== templateSaved( item )[key] )
+							lines.push( [ lineTitle( item )+ ' – '+ kit.t( key === 'offset' ? 'exercises.template-f-offset' : 'exercises.plan-f-'+ key ), said( key, templateSaved( item )[key] ), said( key, heldItem( item )[key] ) ] );
+					} );
+			} );
+
+			return lines;
+		};
+
+		const conflictBox = function() {
+
+			const holder = kit.el( 'div', { id : 'template-conflict' } );
+
+			if( conflict === null )
+				return holder;
+
+			const title = kit.el( 'h4', { id : 'template-conflict-title', tabindex : '-1', text : kit.t( 'exercises.plan-conflict-title' ) } );
+			const lines = differences();
+			const kept = dirty();
+
+			holder.appendChild( kit.el( 'section', { class : 'card pad', role : 'group', 'aria-labelledby' : 'template-conflict-title' }, title,
+				kit.note( 'bad', kit.el( 'span', { id : 'template-conflict-text', text : kit.t( kept === true ? 'exercises.template-conflict-kept' : 'exercises.template-conflict-text' ) } ) ),
+				lines.length === 0 ? null : kit.kv( lines.map( function( line ) {
+					return [ line[0], kit.el( 'div', {},
+						kit.el( 'div', {}, kit.el( 'span', { class : 'state-note', text : kit.t( 'exercises.conflict-theirs' ) } ), ' ', kit.el( 'span', { class : 'pre', text : line[1] } ) ),
+						kit.el( 'div', {}, kit.el( 'span', { class : 'state-note', text : kit.t( 'exercises.conflict-yours' ) } ), ' ', kit.el( 'span', { class : 'pre', text : line[2] } ) ) ) ];
+				} ) ),
+				stopped === '' ? null : kit.el( 'p', { class : 'state-note', id : 'template-conflict-stopped', text : stopped } ),
+				kept === false ? null : kit.el( 'div', { class : 'actions top' },
+					kit.el( 'button', { type : 'button', class : 'btn', id : 'template-conflict-mine', text : kit.t( 'exercises.plan-conflict-mine' ), on : { click : function() {
+						conflict = null;
+						draw();
+						box.querySelector( '#template-save' ).focus();
+					} } } ),
+					kit.el( 'button', { type : 'button', class : 'btn', id : 'template-conflict-take', text : kit.t( 'exercises.plan-conflict-take' ), on : { click : function() {
+						drafts.title = null;
+						drafts.items.clear();
+						conflict = null;
+						draw();
+						kit.toast( kit.t( 'exercises.plan-conflict-taken' ) );
+						box.querySelector( '#template-items-title' ).focus();
+					} } } ) ) ) );
+
+			return holder;
+		};
+
+		// --- Writing ---
+
+		/**
+		 *	One request that writes the standard plan: one at a time, with the state the window read. What is not a success is dealt with here: the answer is null then and the person has been told
+		 *
+		 *	@param		{string}	action
+		 *	@param		{Object}	data
+		 *	@param		{string}	fallback
+		 *
+		 *	@return		{Promise}									The answer, or null
+		 */
+		const write = function( action, data, fallback ) {
+
+			if( busy === true )
+				return Promise.resolve( null );
+
+			busy = true;
+
+			return inner.api( action, Object.assign( { template : id, was : tpl.template.changed }, data ) ).then( function( answer ) {
+
+				busy = false;
+
+				if( inner.alive() !== true )
+					return null;
+
+				if( answer.ok === true ) {
+					problem = '';
+					return answer;
+				}
+
+				refused( answer, fallback );
+
+				return null;
+			} );
+		};
+
+		const refused = function( answer, fallback ) {
+
+			const code = answer.body !== null && typeof answer.body === 'object' ? answer.body.code : '';
+
+			// Another window changed the standard plan: what is stored is shown, what was typed is kept
+			if( templateChangedBy( answer ) === true ) {
+
+				take( answer.body );
+				conflict = { at : tpl.template.changed };
+				draw();
+
+				const title = box.querySelector( '#template-conflict-title' );
+
+				if( title !== null )
+					title.focus();
+
+				return;
+			}
+
+			if( answer.status === 404 && code === 'crm_exercises_template' ) {
+				drafts.title = null;
+				drafts.items.clear();
+				gone();
+				return;
+			}
+
+			say( kit.failed( answer, fallback )+ ( stopped === '' ? '' : ' '+ stopped ) );
+
+			// A line that another window took out: the standard plan as it stands is read again, and what was typed is kept for the lines that are left
+			if( code === 'crm_exercises_template_item' )
+				reread();
+		};
+
+		const reread = function() {
+
+			inner.api( 'crm-exercises/templates', { template : id } ).then( function( answer ) {
+
+				if( inner.alive() !== true )
+					return;
+
+				if( answer.status === 404 ) {
+					gone();
+					return;
+				}
+
+				if( answer.ok !== true )
+					return;
+
+				take( answer.body );
+				draw();
+			} );
+		};
+
+		const problemAt = function( control, text ) {
+
+			say( text );
+			kit.toast( text, true );
+
+			if( control !== null && control !== undefined )
+				control.focus();
+		};
+
+		/**
+		 *	The fields of a line as they are sent, checked: the problem is the control and the sentence
+		 *
+		 *	@param		{Object}	item
+		 *
+		 *	@return		{Object|null}							The fields, or null after the problem was said
+		 */
+		const checked = function( item ) {
+
+			const held = heldItem( item );
+			const mine = controls.get( item.id );
+
+			if( /^[0-9]{0,4}$/.test( held.offset ) === false || ( held.offset !== '' && Number( held.offset ) > OFFSET_MAX ) ) {
+				problemAt( mine === undefined ? null : mine.offset, kit.t( 'exercises.template-problem-offset', OFFSET_MAX ) );
+				return null;
+			}
+
+			if( /^[0-9]{0,3}$/.test( held.times ) === false ) {
+				problemAt( mine === undefined ? null : mine.times, kit.t( 'exercises.plan-problem-times' ) );
+				return null;
+			}
+
+			// The exercise is named as it is stored, as text: the server holds a line to the one it has
+			return { id : item.id, exercise : item.exercise, text : held.text, day_offset : held.offset === '' ? null : Number( held.offset ), rhythm : held.offset === '' ? 'once' : held.rhythm, times : held.times === '' ? 0 : Number( held.times ), mode : held.mode };
+		};
+
+		const save = function() {
+
+			if( busy === true )
+				return Promise.resolve();
+
+			say( '' );
+
+			if( dirty() === false ) {
+				kit.toast( kit.t( 'exercises.no-changes' ) );
+				return Promise.resolve();
+			}
+
+			const steps = [];
+
+			if( heldTitle() !== tpl.template.title ) {
+
+				if( heldTitle().trim() === '' ) {
+					problemAt( box.querySelector( '#template-title' ), kit.t( 'exercises.template-err-title' ) );
+					return Promise.resolve();
+				}
+
+				steps.push( [ 'crm-exercises/template-save', { title : heldTitle() } ] );
+			}
+
+			for( const item of tpl.items ) {
+
+				if( itemDirty( item ) === false )
+					continue;
+
+				const fields = checked( item );
+
+				if( fields === null )
+					return Promise.resolve();
+
+				steps.push( [ 'crm-exercises/template-item-save', fields ] );
+			}
+
+			const button = box.querySelector( '#template-save' );
+			const wasId = dc.activeElement !== null && dc.activeElement !== undefined && typeof dc.activeElement.id === 'string' ? dc.activeElement.id : '';
+
+			stopped = '';
+			button.disabled = true;
+
+			const stopNote = function( at ) {
+
+				const item = steps[at][0] === 'crm-exercises/template-item-save' ? tpl.items.find( function( one ) { return one.id === steps[at][1].id } ) : undefined;
+				const parts = [ item === undefined ? kit.t( 'exercises.template-stopped-title' ) : kit.t( 'exercises.template-stopped', tpl.items.indexOf( item ) + 1, lineTitle( item ) ) ];
+
+				if( at > 0 )
+					parts.push( kit.t( 'exercises.plan-stopped-saved' ) );
+
+				if( at < steps.length - 1 )
+					parts.push( kit.t( 'exercises.plan-stopped-rest' ) );
+
+				return parts.join( ' ' );
+			};
+
+			// One after the other, each with the state the one before it gave; the first that is refused stops the run, and what was saved stays saved
+			const run = function( at ) {
+
+				if( at === steps.length ) {
+					conflict = null;
+					draw();
+					kit.toast( kit.t( 'exercises.template-saved' ) );
+					return Promise.resolve();
+				}
+
+				stopped = stopNote( at );
+
+				return write( steps[at][0], steps[at][1], 'exercises.template-error-save' ).then( function( answer ) {
+
+					if( answer === null ) {
+
+						if( inner.alive() === true && conflict === null && box.querySelector( '#template-save' ) !== null )
+							draw();
+
+						return Promise.resolve();
+					}
+
+					stopped = '';
+
+					if( steps[at][0] === 'crm-exercises/template-save' )
+						drafts.title = null;
+					else
+						drafts.items.delete( steps[at][1].id );
+
+					take( answer.body );
+
+					return run( at + 1 );
+				} );
+			};
+
+			return run( 0 ).then( function() {
+
+				if( inner.alive() !== true )
+					return;
+
+				const again = box.querySelector( '#template-save' );
+
+				if( again !== null )
+					again.disabled = false;
+
+				const back = wasId === '' || conflict !== null ? null : box.querySelector( '#'+ wasId );
+
+				if( back !== null )
+					back.focus();
+			} );
+		};
+
+		// --- Adding ---
+
+		const choose = function() {
+
+			const rights = setup();
+
+			if( busy === true || rights.elements !== true || wn.Nino.crm.exercises === undefined )
+				return;
+
+			inner.api( 'elements/list', { type : TYPE, locale : rights.native } ).then( function( answer ) {
+
+				if( inner.alive() !== true )
+					return;
+
+				if( answer.ok !== true ) {
+					say( kit.failed( answer, 'exercises.template-error-add' ) );
+					return;
+				}
+
+				let added = -1;
+
+				wn.Nino.crm.exercises.picker( wn.Nino.crm.exercises.offered( answer.body.elements ), function( chosen ) {
+
+					return write( 'crm-exercises/template-item-add', { exercises : chosen }, 'exercises.template-error-add' ).then( function( reply ) {
+
+						if( reply === null )
+							return conflict !== null ? true : ( problem !== '' ? problem : kit.t( 'exercises.template-error-add' ) );
+
+						added = tpl.items.length;
+						take( reply.body );
+						conflict = null;
+						draw();
+						kit.toast( kit.t( chosen.length === 1 ? 'exercises.template-added-one' : 'exercises.template-added-many', chosen.length ) );
+
+						return true;
+					} );
+				} ).then( function( values ) {
+
+					if( values === null || added === -1 || inner.alive() !== true )
+						return;
+
+					const first = box.querySelectorAll( '.plan-item' )[added];
+
+					if( first !== undefined )
+						first.querySelector( 'textarea' ).focus();
+				} );
+			} );
+		};
+
+		// --- Deleting ---
+
+		const destroy = function() {
+
+			if( busy === true )
+				return;
+
+			kit.ask( { title : kit.t( 'exercises.template-delete' ), text : kit.t( 'exercises.template-delete-text', tpl.template.title ), yes : kit.t( 'exercises.template-delete' ), danger : true } ).then( function( yes ) {
+
+				if( yes !== true || inner.alive() !== true )
+					return;
+
+				write( 'crm-exercises/template-delete', {}, 'exercises.template-error-delete' ).then( function( answer ) {
+
+					if( answer === null )
+						return;
+
+					// What was typed belongs to a plan that is gone
+					drafts.title = null;
+					drafts.items.clear();
+					kit.unsaver( 'template' );
+					kit.toast( kit.t( 'exercises.template-deleted' ) );
+					wn.location.hash = '#exercises-templates';
+				} );
+			} );
+		};
+
+		// --- The whole screen ---
+
+		const draw = function() {
+
+			kit.clear( box );
+
+			const button = kit.el( 'button', { type : 'button', class : 'btn primary', id : 'template-save', title : kit.t( 'save.shortcut' ), text : kit.t( 'form.save' ), on : { click : function() { save() } } } );
+
+			box.appendChild( conflictBox() );
+			box.appendChild( headCard() );
+			box.appendChild( itemsCard() );
+			box.appendChild( kit.el( 'div', { class : 'actions top plan-save' }, button, kit.el( 'span', { class : 'state-note bad', id : 'template-problem', role : 'alert', text : problem } ) ) );
+		};
+
+		inner.reveal();
+		inner.main.appendChild( inner.crumb( '#exercises-templates', kit.t( 'exercises.tab-templates' ), tpl.template.title ) );
+		inner.main.appendChild( inner.head( heading, kit.el( 'span', { class : 'grow' } ), kit.iconButton( 'trash-2', kit.t( 'exercises.template-delete' ), { danger : true, id : 'template-delete', on : { click : destroy } } ) ) );
+		inner.main.appendChild( box );
+		draw();
+		inner.saver( 'template', box, save, dirty, function() { return busy === true }, true );
+	};
+
 	// --- The page ------------------------------------------------------------------------------------------------------
 
 	crm.pages.add( { key : 'exercises', hash : [ 'exercises', 'exercise' ], title : function() { return kit.t( 'exercises.title' ) }, parse : function( text ) {
 
 		if( text === 'exercises' )
 			return { screen : 'list' };
+
+		if( TEMPLATES.test( text ) === true )
+			return { screen : 'templates' };
+
+		const made = TEMPLATE.exec( text );
+
+		if( made !== null )
+			return { screen : 'template', id : made[1] };
 
 		if( NEW.test( text ) === true )
 			return { screen : 'new' };
@@ -1719,7 +2582,11 @@
 		return found === null ? null : { screen : 'one', id : found[1] };
 	}, draw : function( inner, where ) {
 
-		if( where.screen === 'new' )
+		if( where.screen === 'templates' )
+			templatesList( inner );
+		else if( where.screen === 'template' )
+			template( inner, where.id );
+		else if( where.screen === 'new' )
 			draftNew( inner );
 		else if( where.screen === 'one' )
 			one( inner, where.id );
@@ -1754,5 +2621,17 @@
 	crm.logbook.addKind( { kind : 'exercise-removed', source : KEY, sentence : logged( 'exercises.log-removed', 'exercises.log-removed-plain' ) } );
 	crm.logbook.addKind( { kind : 'exercise-done', source : KEY, sentence : logged( 'exercises.log-done', 'exercises.log-done-plain' ) } );
 	crm.logbook.addKind( { kind : 'exercise-undone', source : KEY, sentence : logged( 'exercises.log-undone', 'exercises.log-undone-plain' ) } );
+	// A standard plan that was added to the plan of a client: its title and the number of lines that were made of it, as the server set them down in the entry
+	crm.logbook.addKind( { kind : 'plan-applied', source : KEY, sentence : function( page, entry ) {
+
+		const data = entry.data !== null && typeof entry.data === 'object' ? entry.data : {};
+		const title = typeof data.title === 'string' ? data.title : '';
+		const rows = Number.isInteger( data.rows ) === true ? data.rows : 0;
+
+		if( title === '' )
+			return page.t( 'exercises.log-applied-plain' );
+
+		return rows === 1 ? page.t( 'exercises.log-applied-one', title ) : ( rows > 1 ? page.t( 'exercises.log-applied-many', title, rows ) : page.t( 'exercises.log-applied-plain' ) );
+	} } );
 
 }( window, document ) );

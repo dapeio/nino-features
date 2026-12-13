@@ -47,9 +47,9 @@ video.media-player { max-height: 280px; background: var(--surface-2) }
 .media-copy .state-note.block { display: block; margin-top: 4px }
 .media-actions { align-items: center; gap: 4px 6px }
 /* The button with an icon is a plain button of the browser: in the dark scheme its face is a grey the red of the bin does not hold 3:1 on (measured 2.2:1), so the buttons of this page have the face and the border of the surface */
-.media-actions .iconbtn, #exercise-delete { min-width: 32px; min-height: 32px; background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius); color: var(--fg); cursor: pointer }
-.media-actions .iconbtn:hover, #exercise-delete:hover { background: var(--surface-2) }
-.media-actions .iconbtn.danger, #exercise-delete.danger { color: var(--bad) }
+.media-actions .iconbtn, #exercise-delete, #template-delete { min-width: 32px; min-height: 32px; background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius); color: var(--fg); cursor: pointer }
+.media-actions .iconbtn:hover, #exercise-delete:hover, #template-delete:hover { background: var(--surface-2) }
+.media-actions .iconbtn.danger, #exercise-delete.danger, #template-delete.danger { color: var(--bad) }
 .media-actions .iconbtn[disabled] { opacity: .45; cursor: default }
 #media-tools .actions.top { margin-top: 8px }
 #exercise-assigned .list-mini li { justify-content: flex-start }
@@ -92,3 +92,20 @@ video.media-player { max-height: 280px; background: var(--surface-2) }
 	.plan-fields { grid-template-columns: repeat(4, minmax(0, 1fr)) }
 	.plan-fields .plan-wide { grid-column: 1 / -1 }
 }
+/* The tab Standard plans: the list as cards on the phone, the plan with the lines of the card of a client (the lines, their buttons and their fields are those of #client-exercises), and the dialog that adds a plan to a client */
+@media (max-width: 759px) {
+	.tbl.cards[data-cards="exercise-templates"] tbody tr { grid-template-columns: minmax(0, 1fr); grid-template-areas: "id" "sub" }
+}
+#template > * + * { margin-top: 12px }
+#template-conflict:empty { display: none }
+#template-conflict h4 { margin: 0 0 8px }
+#template-conflict .kv dd > div + div { margin-top: 6px }
+#template-conflict .actions .btn { max-width: 100%; height: auto; min-height: 30px; white-space: normal; text-align: center; line-height: 1.3; padding-block: 5px }
+#template-card .field input { max-width: 480px; width: 100% }
+#template-items textarea { resize: vertical; min-height: 56px }
+#template-add, #plan-apply { white-space: normal }
+#template-problem:empty { display: none }
+#apply-body .field { margin-top: 10px }
+#apply-body select, #apply-body input[type="date"] { max-width: 100%; min-height: 32px }
+#apply-body .state-note { display: block; margin-top: 4px }
+#apply-start:disabled { opacity: .6 }

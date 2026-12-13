@@ -5,6 +5,14 @@
  *						the plan and to add exercises at the end. Everything of the plan that is typed is one form: one Save (Ctrl+S) writes the page and each assignment that was changed, one after the other, each with the state the answer before
  *						it gave. Adding, moving and taking out are steps of their own and write at once.
  *
+ *						ADDING A STANDARD PLAN. The button "Add standard plan" asks for one of the standard plans (crm-exercises/templates: its title and the number of its lines) and, where a line of it has a distance in days, for the start day (the day of the
+ *						server - `today` of the plan - is the first offer; the distances count from it, day 0 is the start day itself) and sends crm-exercises/plan-apply with the state of the plan and the state of the standard plan as this window read them
+ *						(`was`, `template_was`). A tab that holds input that was not saved asks first and saves it, and goes on only where all of it is saved: nothing that was typed is dropped. The answer is the plan, drawn as every answer is, and `skipped`, the
+ *						lines whose exercise is gone, which are said in a sentence that stays on the tab until the next write. A standard plan that was changed since this window read it (409 crm_exercises_template_changed) is read again from the answer, said in the
+ *						dialog, and stays to be added again as it stands; a plan that was changed (409 crm_exercises_changed) is the box of the two windows as for every write.
+ *
+ *						The choice of the exercises to add - the dialog with its search - is the one the page of the standard plans uses as well: this script publishes it (Nino.crm.exercises: offered(), picker()).
+ *
  *						The day is the server's: `today` of the answer, never the clock of the browser. The short name of an exercise is text wherever the script has it ('00002' and '2' are two exercises): it is never turned into a number and
  *						never the key of a plain object. Every value that came from the server or from a person - titles, texts, names of accounts - enters the page as text or as the value of a control, never as markup.
  *
@@ -158,6 +166,92 @@
 		return answer.ok !== true && answer.status === 409 && body !== null && body.code === 'crm_exercises_changed' && body.plan !== null && typeof body.plan === 'object' && Array.isArray( body.items ) === true;
 	};
 
+	/**
+	 *	The exercises that are offered to be added: the ones that are not hidden, by name. A name is text
+	 *
+	 *	@param		{Array}		elements					The rows of elements/list: uri, label, values
+	 *
+	 *	@return		{Array}										id, title and hidden of each, sorted
+	 */
+	const offered = function( elements ) {
+
+		return elements.map( function( one ) {
+
+			const values = one.values !== null && typeof one.values === 'object' ? one.values : {};
+
+			return { id : idOf( one.uri ), title : typeof values.title === 'string' ? values.title : '', hidden : values.hidden === true };
+		} ).filter( function( one ) { return one.hidden === false } ).sort( function( a, b ) {
+			return ( a.title || a.id ).toLowerCase().localeCompare( ( b.title || b.id ).toLowerCase(), kit.format.locale() === 'de_DE' ? 'de' : 'en', { numeric : true } ) || ( a.id < b.id ? -1 : ( a.id > b.id ? 1 : 0 ) );
+		} );
+	};
+
+	/**
+	 *	The dialog that adds exercises: a search, a box for each exercise that is offered, and the ones that are ticked go on in the order they were ticked
+	 *
+	 *	@param		{Array}		rows							As offered() has them
+	 *	@param		{Function}	run								( names ): a promise of true - the dialog closes - or of the sentence that stays in it; asked with at least one name
+	 *
+	 *	@return		{Promise}									What kit.dialog() answers: null where the dialog was not answered with the yes
+	 */
+	const picker = function( rows, run ) {
+
+		const chosen = [];
+		const count = kit.el( 'p', { class : 'state-note', id : 'plan-picker-count', role : 'status', text : kit.t( 'exercises.plan-picker-count', 0 ) } );
+		const none = kit.el( 'p', { class : 'state-note', id : 'plan-picker-none', hidden : true, text : kit.t( 'exercises.none' ) } );
+		const items = rows.map( function( one ) {
+
+			const name = one.title !== '' ? one.title : one.id;
+			const input = kit.el( 'input', { type : 'checkbox', id : 'plan-pick-'+ one.id, value : one.id, on : { change : function() {
+
+				const at = chosen.indexOf( one.id );
+
+				if( input.checked === true && at === -1 )
+					chosen.push( one.id );
+
+				if( input.checked !== true && at !== -1 )
+					chosen.splice( at, 1 );
+
+				count.textContent = kit.t( 'exercises.plan-picker-count', chosen.length );
+			} } } );
+
+			return { id : one.id, name : name, node : kit.el( 'li', { dataset : { id : one.id } }, kit.el( 'label', { class : 'check' }, input, kit.el( 'span', { text : name } ) ) ) };
+		} );
+		const search = kit.el( 'input', { type : 'search', id : 'plan-picker-search', autocomplete : 'off', 'aria-controls' : 'plan-picker-list', on : {
+			input : function( event ) {
+
+				const query = event.target.value.trim().toLowerCase();
+				let shown = 0;
+
+				items.forEach( function( one ) {
+
+					const hit = query === '' || ( one.name+ ' '+ one.id ).toLowerCase().includes( query );
+
+					one.node.hidden = hit === false;
+					shown += hit === true ? 1 : 0;
+				} );
+
+				none.hidden = shown > 0;
+			},
+			// Enter in the search is no answer of the dialog
+			keydown : function( event ) { if( event.key === 'Enter' ) event.preventDefault() },
+		} } );
+		const body = items.length === 0
+			? kit.el( 'p', { class : 'state-note', id : 'plan-picker-empty' }, kit.t( 'exercises.plan-picker-empty' ), ' ', kit.link( '#exercises', kit.t( 'exercises.plan-picker-library' ) ) )
+			: kit.el( 'div', { class : 'plan-picker' }, kit.el( 'label', { class : 'field' }, kit.el( 'span', { text : kit.t( 'exercises.search' ) } ), search ), count, none,
+				kit.el( 'ul', { class : 'plan-picker-list', id : 'plan-picker-list' }, items.map( function( one ) { return one.node } ) ) );
+
+		if( items.length === 0 )
+			return kit.dialog( { title : kit.t( 'exercises.plan-picker-title' ), body : body, yes : kit.t( 'dialog.close' ), no : kit.t( 'form.cancel' ) } );
+
+		return kit.dialog( { title : kit.t( 'exercises.plan-picker-title' ), body : body, yes : kit.t( 'exercises.plan-picker-yes' ), shortcut : true, wide : true, run : function() {
+
+			if( chosen.length === 0 )
+				return Promise.resolve( kit.t( 'exercises.plan-picker-choose' ) );
+
+			return run( chosen.slice() );
+		} } );
+	};
+
 	// --- The tab -------------------------------------------------------------------------------------------------------
 
 	/**
@@ -181,6 +275,9 @@
 		let problem = '';
 		// What a Save that stopped says of the assignment it stopped at and of what was not sent after it
 		let stopped = '';
+		// The sentence of the lines of a standard plan that were left out, until the next write; and the answer a write was refused with, for the one that wants to read more of it than the page says
+		let notice = '';
+		let refusal = null;
 		const controls = new Map();
 
 		const savedPlan = function() {
@@ -478,13 +575,17 @@
 				? kit.el( 'button', { type : 'button', class : 'btn', id : 'plan-add', on : { click : function() { choose() } } }, plusIcon(), kit.el( 'span', { text : kit.t( 'exercises.plan-add' ) } ) )
 				: null;
 
+			// A standard plan needs no permission of the Elements panel: the standard plans are read by the owner of the CRM
+			const apply = kit.el( 'button', { type : 'button', class : 'btn', id : 'plan-apply', on : { click : function() { applyStart() } } }, kit.el( 'span', { text : kit.t( 'exercises.apply' ) } ) );
+
 			return kit.el( 'section', { class : 'card pad', id : 'plan-items' },
 				kit.el( 'div', { class : 'plan-bar' },
 					kit.el( 'h3', { id : 'plan-items-title', tabindex : '-1', text : kit.t( 'exercises.plan-items' ) } ),
 					kit.el( 'span', { class: 'state-note', id : 'plan-today', text : kit.t( 'exercises.plan-today', kit.dmy( plan.today ) ) } ),
 					kit.el( 'span', { class : 'grow' } ),
-					add ),
+					add, apply ),
 				add === null ? kit.el( 'p', { class : 'state-note', id : 'plan-denied', text : kit.t( 'exercises.denied-elements' ) } ) : null,
+				notice === '' ? null : kit.note( '', kit.el( 'span', { id : 'plan-notice', role : 'status', text : notice } ) ),
 				plan.accounts.length === 0 ? kit.el( 'p', { class : 'state-note', id : 'plan-no-accounts', text : kit.t( 'exercises.plan-no-accounts' ) } ) : null,
 				plan.items.length === 0
 					? kit.el( 'p', { class : 'state-note', id : 'plan-empty', text : kit.t( 'exercises.plan-empty' ) } )
@@ -616,6 +717,7 @@
 				return Promise.resolve( null );
 
 			busy = true;
+			refusal = null;
 
 			return inner.api( action, Object.assign( { client : client, was : plan.plan.changed }, data ) ).then( function( answer ) {
 
@@ -626,9 +728,11 @@
 
 				if( answer.ok === true ) {
 					problem = '';
+					notice = '';
 					return answer;
 				}
 
+				refusal = answer;
 				refused( answer, fallback );
 
 				return null;
@@ -721,13 +825,13 @@
 		const save = function() {
 
 			if( busy === true || plan === null )
-				return;
+				return Promise.resolve();
 
 			say( '' );
 
 			if( dirty() === false ) {
 				kit.toast( kit.t( 'exercises.no-changes' ) );
-				return;
+				return Promise.resolve();
 			}
 
 			// What is sent is checked before the first request: a plan is not half saved for a field that was wrong
@@ -744,7 +848,7 @@
 				const fields = checked( item );
 
 				if( fields === null )
-					return;
+					return Promise.resolve();
 
 				steps.push( [ 'crm-exercises/item-save', fields ] );
 			}
@@ -810,7 +914,7 @@
 				} );
 			};
 
-			run( 0 ).then( function() {
+			return run( 0 ).then( function() {
 
 				if( inner.alive() !== true )
 					return;
@@ -847,22 +951,14 @@
 					return;
 				}
 
-				// The exercises that are offered: the ones that are not hidden, by name. A name is text
-				const rows = answer.body.elements.map( function( one ) {
-
-					const values = one.values !== null && typeof one.values === 'object' ? one.values : {};
-
-					return { id : idOf( one.uri ), title : typeof values.title === 'string' ? values.title : '', hidden : values.hidden === true };
-				} ).filter( function( one ) { return one.hidden === false } ).sort( function( a, b ) {
-					return ( a.title || a.id ).toLowerCase().localeCompare( ( b.title || b.id ).toLowerCase(), kit.format.locale() === 'de_DE' ? 'de' : 'en', { numeric : true } ) || ( a.id < b.id ? -1 : ( a.id > b.id ? 1 : 0 ) );
-				} );
+				const rows = offered( answer.body.elements );
 
 				pick( rows );
 			} );
 		};
 
 		/**
-		 *	The dialog that adds exercises: a search, a box for each exercise that is not hidden, and the ones that are ticked go to the end of the plan in the order they were ticked
+		 *	Add the exercises that were ticked in the dialog to the end of the plan; the focus goes to the text of the first one when the dialog is shut
 		 *
 		 *	@param		{Array}		rows
 		 *
@@ -870,63 +966,11 @@
 		 */
 		const pick = function( rows ) {
 
-			const chosen = [];
 			let added = -1;
-			const count = kit.el( 'p', { class : 'state-note', id : 'plan-picker-count', role : 'status', text : kit.t( 'exercises.plan-picker-count', 0 ) } );
-			const none = kit.el( 'p', { class : 'state-note', id : 'plan-picker-none', hidden : true, text : kit.t( 'exercises.none' ) } );
-			const items = rows.map( function( one ) {
 
-				const name = one.title !== '' ? one.title : one.id;
-				const input = kit.el( 'input', { type : 'checkbox', id : 'plan-pick-'+ one.id, value : one.id, on : { change : function() {
+			picker( rows, function( chosen ) {
 
-					const at = chosen.indexOf( one.id );
-
-					if( input.checked === true && at === -1 )
-						chosen.push( one.id );
-
-					if( input.checked !== true && at !== -1 )
-						chosen.splice( at, 1 );
-
-					count.textContent = kit.t( 'exercises.plan-picker-count', chosen.length );
-				} } } );
-
-				return { id : one.id, name : name, node : kit.el( 'li', { dataset : { id : one.id } }, kit.el( 'label', { class : 'check' }, input, kit.el( 'span', { text : name } ) ) ) };
-			} );
-			const search = kit.el( 'input', { type : 'search', id : 'plan-picker-search', autocomplete : 'off', 'aria-controls' : 'plan-picker-list', on : {
-				input : function( event ) {
-
-					const query = event.target.value.trim().toLowerCase();
-					let shown = 0;
-
-					items.forEach( function( one ) {
-
-						const hit = query === '' || ( one.name+ ' '+ one.id ).toLowerCase().includes( query );
-
-						one.node.hidden = hit === false;
-						shown += hit === true ? 1 : 0;
-					} );
-
-					none.hidden = shown > 0;
-				},
-				// Enter in the search is no answer of the dialog
-				keydown : function( event ) { if( event.key === 'Enter' ) event.preventDefault() },
-			} } );
-			const body = items.length === 0
-				? kit.el( 'p', { class : 'state-note', id : 'plan-picker-empty' }, kit.t( 'exercises.plan-picker-empty' ), ' ', kit.link( '#exercises', kit.t( 'exercises.plan-picker-library' ) ) )
-				: kit.el( 'div', { class : 'plan-picker' }, kit.el( 'label', { class : 'field' }, kit.el( 'span', { text : kit.t( 'exercises.search' ) } ), search ), count, none,
-					kit.el( 'ul', { class : 'plan-picker-list', id : 'plan-picker-list' }, items.map( function( one ) { return one.node } ) ) );
-
-			if( items.length === 0 ) {
-				kit.dialog( { title : kit.t( 'exercises.plan-picker-title' ), body : body, yes : kit.t( 'dialog.close' ), no : kit.t( 'form.cancel' ) } );
-				return;
-			}
-
-			kit.dialog( { title : kit.t( 'exercises.plan-picker-title' ), body : body, yes : kit.t( 'exercises.plan-picker-yes' ), shortcut : true, wide : true, run : function() {
-
-				if( chosen.length === 0 )
-					return Promise.resolve( kit.t( 'exercises.plan-picker-choose' ) );
-
-				return write( 'crm-exercises/item-add', { exercises : chosen.slice() }, 'exercises.plan-error-add' ).then( function( answer ) {
+				return write( 'crm-exercises/item-add', { exercises : chosen }, 'exercises.plan-error-add' ).then( function( answer ) {
 
 					// A refusal of the write has been said; the dialog is closed after a 409 (the plan on the page is the new one) and stays open for the others, with the sentence
 					if( answer === null )
@@ -941,7 +985,7 @@
 
 					return true;
 				} );
-			} } ).then( function( values ) {
+			} ).then( function( values ) {
 
 				// The dialog gives the focus back to the button that opened it, which the plan has drawn anew: the focus goes to the text of the first assignment that was added, once the dialog is shut
 				if( values === null || added === -1 || inner.alive() !== true )
@@ -952,6 +996,268 @@
 				if( first !== undefined )
 					first.querySelector( 'textarea' ).focus();
 			} );
+		};
+
+		// --- Adding a standard plan ---
+
+		/**
+		 *	The sentence of the lines of a standard plan that were left out because their exercise is gone: how many, and the short names of the exercises - all that is known of them
+		 *
+		 *	@param		{Array}		skipped					The lines of the answer: exercise and text
+		 *
+		 *	@return		{string}
+		 */
+		const skippedText = function( skipped ) {
+
+			const names = skipped.map( function( line ) { return String( line.exercise ) } ).join( ', ' );
+
+			return skipped.length === 1 ? kit.t( 'exercises.apply-skipped-one', names ) : kit.t( 'exercises.apply-skipped-many', skipped.length, names );
+		};
+
+		// A dialog is open or about to be: a second press of the button opens no second one
+		let asking = false;
+
+		/**
+		 *	The button "Add standard plan": a tab that holds input that was not saved asks first and saves it - what was typed is never dropped - and goes on where all of it is saved
+		 *
+		 *	@return		{void}
+		 */
+		const applyStart = function() {
+
+			if( busy === true || asking === true || plan === null )
+				return;
+
+			if( dirty() === false ) {
+				offer();
+				return;
+			}
+
+			asking = true;
+
+			kit.dialog( { title : kit.t( 'exercises.apply-unsaved-title' ), text : kit.t( 'exercises.apply-unsaved-text' ), yes : kit.t( 'exercises.apply-unsaved-yes' ) } ).then( function( values ) {
+
+				asking = false;
+
+				if( values === null || inner.alive() !== true || plan === null )
+					return;
+
+				save().then( function() {
+
+					// Only what is all saved goes on: a field that is wrong, a refusal or a conflict leaves input in the tab, and the person decides again
+					if( inner.alive() === true && plan !== null && dirty() === false && conflict === null )
+						offer();
+				} );
+			} );
+		};
+
+		/**
+		 *	Read the standard plans and open the dialog that adds one
+		 *
+		 *	@return		{void}
+		 */
+		const offer = function() {
+
+			asking = true;
+
+			inner.api( 'crm-exercises/templates' ).then( function( answer ) {
+
+				if( inner.alive() !== true ) {
+					asking = false;
+					return;
+				}
+
+				if( answer.ok !== true ) {
+					asking = false;
+					say( kit.failed( answer, 'exercises.templates-error-load' ) );
+					return;
+				}
+
+				applyDialog( answer.body.templates );
+			} );
+		};
+
+		/**
+		 *	The dialog: the standard plan to add, and the start day where one of its lines has a distance. The standard plan that is chosen is read whole - its lines say whether a start day is needed, its state is what is sent as `template_was`
+		 *
+		 *	@param		{Array}		templates				The answer of crm-exercises/templates: id, title, changed and rows of each
+		 *
+		 *	@return		{void}
+		 */
+		const applyDialog = function( templates ) {
+
+			if( templates.length === 0 ) {
+
+				kit.dialog( { title : kit.t( 'exercises.apply' ), body : kit.el( 'p', { class : 'state-note', id : 'apply-none' }, kit.t( 'exercises.apply-none' ), ' ', kit.link( '#exercises-templates', kit.t( 'exercises.apply-none-link' ) ) ), close : true } ).then( function() {
+					asking = false;
+				} );
+
+				return;
+			}
+
+			// What was read of each standard plan whole, by its id as text: its state and its lines, or the refusal
+			const known = new Map();
+			let chosen = String( templates[0].id );
+			const label = function( title, rows ) { return kit.t( rows === 1 ? 'exercises.apply-option-one' : 'exercises.apply-option-many', title, rows ) };
+			const select = kit.el( 'select', { id : 'apply-template', 'aria-describedby' : 'apply-note' }, templates.map( function( one ) {
+				return kit.el( 'option', { value : String( one.id ), selected : String( one.id ) === chosen, text : label( one.title, one.rows ) } );
+			} ) );
+			const start = kit.el( 'input', { id : 'apply-start', type : 'date', min : FIRST, max : LAST, value : plan.today, disabled : true, 'aria-describedby' : 'apply-start-hint' } );
+			const hint = kit.el( 'span', { class : 'state-note', id : 'apply-start-hint' } );
+			const note = kit.el( 'p', { class : 'state-note', id : 'apply-note', role : 'status' } );
+			let added = -1;
+
+			const datedOf = function( one ) {
+				return one.items.some( function( line ) { return line.day_offset !== null } );
+			};
+
+			// What the dialog says of the standard plan that is chosen: that it is read, that it cannot be, or whether it needs a start day
+			const show = function() {
+
+				const one = known.get( chosen );
+
+				hint.textContent = '';
+
+				if( one === undefined ) {
+					note.textContent = kit.t( 'page.loading' );
+					start.disabled = true;
+					return;
+				}
+
+				if( one.state !== 'ok' ) {
+					note.textContent = kit.failed( one.answer, 'exercises.templates-error-load' );
+					start.disabled = true;
+					return;
+				}
+
+				note.textContent = '';
+				start.disabled = datedOf( one ) === false;
+				hint.textContent = kit.t( start.disabled === true ? 'exercises.apply-start-none' : 'exercises.apply-start-hint' );
+			};
+
+			const learn = function( id ) {
+
+				if( known.has( id ) === true ) {
+					show();
+					return;
+				}
+
+				show();
+
+				inner.api( 'crm-exercises/templates', { template : id } ).then( function( answer ) {
+
+					known.set( id, answer.ok === true ? { state : 'ok', template : answer.body.template, items : answer.body.items } : { state : 'failed', answer : answer } );
+
+					if( chosen === id )
+						show();
+				} );
+			};
+
+			select.addEventListener( 'change', function() {
+				chosen = select.value;
+				learn( chosen );
+			} );
+
+			kit.dialog( { title : kit.t( 'exercises.apply' ), yes : kit.t( 'exercises.apply-yes' ), shortcut : true, body : kit.el( 'div', { id : 'apply-body' },
+				kit.el( 'p', { class : 'state-note', text : kit.t( 'exercises.apply-text' ) } ),
+				kit.el( 'label', { class : 'field' }, kit.el( 'span', { text : kit.t( 'exercises.apply-template' ) } ), select, note ),
+				kit.el( 'label', { class : 'field' }, kit.el( 'span', { text : kit.t( 'exercises.apply-start' ) } ), start, hint ) ), run : function() {
+
+				const id = chosen;
+				const one = known.get( id );
+
+				if( one === undefined )
+					return Promise.resolve( kit.t( 'page.loading' ) );
+
+				if( one.state !== 'ok' )
+					return Promise.resolve( kit.failed( one.answer, 'exercises.templates-error-load' ) );
+
+				// The start day is asked where a line has a distance, and is checked as the plan checks a day
+				let day = '';
+
+				if( datedOf( one ) === true ) {
+
+					if( start.validity !== undefined && start.validity.badInput === true )
+						return Promise.resolve( kit.t( 'exercises.plan-problem-day' ) );
+
+					day = start.value;
+
+					if( day === '' )
+						return Promise.resolve( kit.t( 'exercises.apply-problem-start' ) );
+
+					if( day < FIRST || day > LAST )
+						return Promise.resolve( kit.t( 'exercises.plan-problem-day' ) );
+				}
+
+				const before = plan.items.length;
+
+				return write( 'crm-exercises/plan-apply', { template : id, template_was : one.template.changed, start : day }, 'exercises.apply-error' ).then( function( answer ) {
+
+					if( answer === null ) {
+
+						const body = refusal !== null && refusal.body !== null && typeof refusal.body === 'object' ? refusal.body : {};
+
+						// The standard plan was changed since it was read: what is stored is in the answer, the dialog says it and the next press adds the standard plan as it stands now
+						if( body.code === 'crm_exercises_template_changed' && body.standard !== null && typeof body.standard === 'object' && body.standard.template !== null && typeof body.standard.template === 'object' && Array.isArray( body.standard.items ) === true ) {
+
+							known.set( id, { state : 'ok', template : body.standard.template, items : body.standard.items } );
+
+							Array.from( select.querySelectorAll( 'option' ) ).filter( function( option ) { return option.value === id } ).forEach( function( option ) {
+								option.textContent = label( String( body.standard.template.title ), Number( body.standard.template.rows ) );
+							} );
+
+							if( chosen === id )
+								show();
+
+							return kit.errorText( refusal, 'exercises.apply-error' );
+						}
+
+						// A standard plan that is gone cannot be added: the dialog says so and keeps the other ones
+						if( body.code === 'crm_exercises_template' ) {
+							known.set( id, { state : 'failed', answer : refusal } );
+
+							if( chosen === id )
+								show();
+						}
+
+						return conflict !== null ? true : ( problem !== '' ? problem : kit.t( 'exercises.apply-error' ) );
+					}
+
+					const skipped = Array.isArray( answer.body.skipped ) === true ? answer.body.skipped : [];
+
+					added = before;
+					take( answer.body );
+					conflict = null;
+
+					const made = plan.items.length - before;
+
+					notice = skipped.length === 0 ? '' : skippedText( skipped );
+					draw();
+
+					if( made === 0 )
+						kit.toast( kit.t( 'exercises.apply-nothing' ), true );
+					else
+						kit.toast( kit.t( made === 1 ? 'exercises.apply-done-one' : 'exercises.apply-done-many', made ) );
+
+					return true;
+				} );
+			} } ).then( function( values ) {
+
+				asking = false;
+
+				if( values === null )
+					say( '' );
+
+				if( values === null || added === -1 || inner.alive() !== true )
+					return;
+
+				// The dialog gives the focus back to the button that opened it, which the plan has drawn anew: the focus goes to the text of the first assignment that was added, once the dialog is shut
+				const first = box.querySelectorAll( '.plan-item' )[added];
+
+				if( first !== undefined )
+					first.querySelector( 'textarea' ).focus();
+			} );
+
+			learn( chosen );
 		};
 
 		// --- The whole tab ---
@@ -998,6 +1304,9 @@
 
 		return box;
 	};
+
+	// What the page of the standard plans takes of this script: the offer of the exercises and the dialog that adds them
+	crm.kit.publish( 'exercises', { offered : offered, picker : picker, plus : plusIcon } );
 
 	crm.cards.addTab( 'client', { key : 'exercises', word : function() { return kit.t( 'exercises.plan-tab' ) }, rank : 400, draw : planTab } );
 

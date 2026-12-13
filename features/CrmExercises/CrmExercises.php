@@ -35,6 +35,10 @@ namespace Nino\Modules {
 	 *										the end of the plan of a client by plan-apply (PlanApi, Items::apply()), once, as assignments of their own - later changes of the standard plan reach no client. Every write of a standard plan is one transaction with the state the window read in it, as the plan's;
 	 *										a plan-apply asks the state of the plan and of the standard plan both, and writes the assignments, the state of the plan and one line of the logbook (plan-applied) together or not at all. The standard plans stay with the deletion of a client and the test phase,
 	 *										and an exercise that a line of one names is not deleted (Removal).
+	 *										On the surface the standard plans are the second tab of the page Exercises (crm-exercises.js): the list, a plan with its title and lines - the fields of an assignment with the distance in days where the plan has a date, no rhythm and no times without one - written in the order title,
+	 *										lines, each with the state the answer before it gave, and the 409 that keeps what was typed. The tab Exercises of a client has the button "Standard plan" (crm-exercises-plan.js): it asks first where the tab holds input that was not saved, reads the plan that is chosen whole,
+	 *										asks for the start day only where a line has a distance, sends the state of the plan and of the standard plan, draws the plan from the answer and says the lines that were left out. The logbook sentence of plan-applied stands beside those of the assignments; the card of an
+	 *										exercise names the standard plans it is in. The package writes no new stored structure for this.
 	 *
 	 *										THE MEDIA. A medium is a file of Files in the folder of the library or an address (Media); its bytes reach nobody through /.files/<id> - the folders of the group are withheld from every member and a file a medium names is held (Hold) - but through two
 	 *										routes of the package alone: /.crm/exercises/file/<id> for the owner and a client whose plan has the exercise, decided in one place (Access::may()), and /.crm/exercises/shared/<token> for whoever holds the link of a file (Share); every no is one
