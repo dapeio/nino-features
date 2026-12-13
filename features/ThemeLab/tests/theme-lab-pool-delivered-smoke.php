@@ -64,6 +64,25 @@ function dlvNodes( array $nodes ): array {
 	return $out;
 }
 
+/** The attributes of the calls of a tree of \Nino\Markup::parse() that a component outside of $base carries: [ block path, component, attribute, value ] of each value that starts with ~, / or . - the inside of a loop over a collection keeps its .field values */
+function dlvForeignSources( array $nodes, array $base, bool $loop = false ): array {
+
+	$out = [];
+
+	foreach( $nodes as $node )
+		if( isset( $node['n'] ) === true ) {
+
+			if( in_array( $node['n'], $base, true ) === false )
+				foreach( (array) ( $node['a'] ?? [] ) as $attribute => $value )
+					if( is_string( $value ) === true && $value !== '' && strpos( '~/.', $value[0] ) !== false && ( $loop === false || $value[0] !== '.' ) )
+						$out[] = $node['n']. ' '. $attribute. '="'. $value. '"';
+
+			$out = array_merge( $out, dlvForeignSources( (array) ( $node['c'] ?? [] ), $base, $loop || in_array( $node['n'], [ 'collection', 'collection-list' ], true ) ) );
+		}
+
+	return $out;
+}
+
 /** The selectors of the rules of a stylesheet, the rules inside an @media included: comments are cut, a prelude is split at the commas outside of brackets */
 function dlvSelectors( string $css ): array {
 
@@ -349,6 +368,40 @@ foreach( array_filter( $expect, static fn( array $row ): bool => $row[0] === 'he
 }
 
 check( 'the base form of each head has one header-actions with the look strip and one button, its lite form has no header-actions'. ( $strips !== [] ? ': '. json_encode( $strips ) : '' ), $strips === [] && count( array_filter( $expect, static fn( array $row ): bool => $row[0] === 'header' ) ) === 6 );
+
+// A text attribute of a component of a feature other than the base is a source the kernel reads only where that feature is on: with the feature off it makes the whole block refused, not off, and the tile
+// shows a sentence of the kernel and no note that the block needs a feature. Inside a loop over a collection a call reads .field and the loop reads /_placeholder, which leaves the block off
+$base = \Nino\Features::componentNames( NINO_FEATURES_DIR. '/Basis' );
+$sources = [];
+$calls = 0;
+
+foreach( $folders as $name => $folder )
+	foreach( array_filter( $folder, static fn( string $path ): bool => $path === 'block.tpl' || str_starts_with( $path, 'variants/' ) === true, ARRAY_FILTER_USE_KEY ) as $path => $bytes ) {
+
+		$calls += count( array_filter( dlvNodes( $parse( $bytes ) ), static fn( array $node ): bool => in_array( $node['n'], $base, true ) === false ) );
+
+		foreach( dlvForeignSources( $parse( $bytes ), $base ) as $found )
+			$sources[] = $name. '/'. $path. ': '. $found;
+	}
+
+check( 'no component of a feature other than the base carries a value that starts with ~, / or . in a template of the pool, but a .field inside a loop over a collection'. ( $sources !== [] ? ': '. json_encode( array_slice( $sources, 0, 5 ) ) : '' ), $sources === [] && $base !== [] && in_array( 'section-wrap', $base, true ) === true && $calls >= 10 );
+
+// The lite form of a head or a foot leaves the contact details of the project out: it reads nothing under /project/company/contact/
+$contact = [];
+$lites = 0;
+
+foreach( array_keys( $expect ) as $name )
+	if( isset( $folders[$name]['variants/lite.tpl'] ) === true ) {
+
+		$lites++;
+
+		foreach( dlvNodes( $parse( $folders[$name]['variants/lite.tpl'] ) ) as $node )
+			foreach( array_merge( [ (string) ( $node['s'] ?? '' ) ], array_filter( array_values( (array) ( $node['a'] ?? [] ) ), 'is_string' ) ) as $value )
+				if( str_contains( $value, '/project/company/contact/' ) === true )
+					$contact[] = $name. ': '. $node['n']. ' '. $value;
+	}
+
+check( 'the lite form of each head and foot reads nothing under /project/company/contact/'. ( $contact !== [] ? ': '. json_encode( $contact ) : '' ), $contact === [] && $lites === count( array_filter( $expect, static fn( array $row ): bool => $row[3] === true ) ) && $lites >= 1 );
 
 // The same word is the same bytes in every block: a look file that several blocks bring is one text, and the part.json of each says one entry for it
 $files = [];
