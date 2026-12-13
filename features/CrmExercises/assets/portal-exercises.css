@@ -1,0 +1,322 @@
+/**
+ *	Crm - Exercises in the portal
+ *	portal-exercises.css		The style sheet of the exercises for the portal, in the bundle /.cache/crm-portal.css: the plan of a client as a list - every assignment as a line with its mark, and the card of the chosen one with its text, its description, its media and the form that
+ *													marks it as done. It names the tokens of the portal (--crm-*, which the portal makes of --brand-* and --page-*) and no colour of its own; it holds from 320px. A phone has the list over the card; from 768px the list stands beside it.
+ *													A mark is a fill, an icon and a word together, never the colour alone and never a transparency of the text: the text keeps the ink of the page on the dimmed surface.
+ */
+
+/*	The page	*/
+
+.crm-ex {
+	margin: 0 0 var(--crm-7);
+}
+
+.crm-ex__lead {
+	max-width: 48rem;
+	margin: 0 0 var(--crm-5);
+	color: var(--crm-ink-2);
+	font-size: var(--crm-text-m);
+	line-height: 1.6;
+	overflow-wrap: anywhere;
+}
+
+.crm-ex__layout {
+	display: grid;
+	gap: var(--crm-5);
+}
+
+/*	The list of the assignments	*/
+
+.crm-ex__list {
+	display: grid;
+	gap: var(--crm-2);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.crm-ex__link {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--crm-3);
+	min-height: var(--crm-touch);
+	padding: var(--crm-2) var(--crm-4);
+	border: 1px solid var(--crm-line);
+	border-radius: var(--crm-radius-s);
+	background-color: var(--crm-surface);
+	color: var(--crm-ink);
+	text-decoration: none;
+	transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+@media (hover: hover) {
+
+	.crm-ex__link:hover {
+		border-color: var(--crm-brand-ink);
+		background-color: var(--crm-tint-hover);
+	}
+}
+
+.crm-ex__link:focus-visible {
+	outline: 2px solid var(--crm-focus);
+	outline-offset: 2px;
+}
+
+.crm-ex__name {
+	min-width: 0;
+	font-weight: 600;
+	overflow-wrap: anywhere;
+}
+
+.crm-ex__row--current .crm-ex__link {
+	border-color: var(--crm-brand-ink);
+	background-color: var(--crm-tint);
+	box-shadow: inset 3px 0 0 var(--crm-brand);
+}
+
+/*	What is done is on the dimmed surface with its icon and its word; the title keeps its ink	*/
+.crm-ex__row--done .crm-ex__link {
+	border-color: var(--crm-line);
+	background-color: var(--crm-surface-2);
+}
+
+.crm-ex__row--done.crm-ex__row--current .crm-ex__link {
+	border-color: var(--crm-brand-ink);
+	box-shadow: inset 3px 0 0 var(--crm-brand);
+}
+
+.crm-ex__done {
+	display: inline-flex;
+	flex: 0 0 auto;
+	align-items: center;
+	gap: var(--crm-1);
+	color: light-dark( color-mix(in srgb, var(--crm-success) 78%, var(--crm-ink)), var(--crm-success) );
+	font-size: var(--crm-text-xs);
+	font-weight: 600;
+	line-height: 1.2;
+	white-space: nowrap;
+}
+
+.crm-ex__done .crm-icon {
+	width: 1.125rem;
+	height: 1.125rem;
+}
+
+/*	The card of the chosen assignment. A jump to it - from the list, and from the form after the post - ends below the bar of the portal: the window keeps the distance Nino.css gives it (scroll-padding-top, set for a bar at the top), and nothing is added here, which would put the
+	card that far below the bar twice (measured at 320, 390 and 1280px: 160px with both, 80px with the window's alone, the bar being 64px). A control the keyboard reaches ends above the foot bar of a phone by the portal's own rule (scroll-padding-bottom)	*/
+
+.crm-ex__card {
+	min-width: 0;
+	padding: var(--crm-5);
+}
+
+.crm-ex__card--done {
+	background-color: var(--crm-surface-2);
+	box-shadow: inset 3px 0 0 var(--crm-success);
+}
+
+.crm-ex__head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--crm-2) var(--crm-4);
+	margin: 0 0 var(--crm-4);
+}
+
+.crm-ex__title {
+	min-width: 0;
+	margin: 0;
+	color: var(--crm-ink);
+	font-family: var(--crm-font-head);
+	font-size: var(--crm-text-xl);
+	font-weight: 600;
+	line-height: 1.3;
+	overflow-wrap: anywhere;
+}
+
+.crm-ex__note {
+	margin-bottom: var(--crm-4);
+}
+
+.crm-ex__text {
+	margin: 0 0 var(--crm-4);
+	padding: var(--crm-3) var(--crm-4);
+	border-left: 3px solid var(--crm-brand);
+	border-radius: var(--crm-radius-s);
+	background-color: var(--crm-tint);
+	color: var(--crm-ink);
+	line-height: 1.6;
+	overflow-wrap: anywhere;
+}
+
+.crm-ex__description {
+	margin: 0 0 var(--crm-4);
+	color: var(--crm-ink);
+	line-height: 1.6;
+	overflow-wrap: anywhere;
+}
+
+.crm-ex__description > :first-child {
+	margin-top: 0;
+}
+
+.crm-ex__description > :last-child {
+	margin-bottom: 0;
+}
+
+/*	The media	*/
+
+.crm-ex__media {
+	margin: var(--crm-5) 0 0;
+}
+
+.crm-ex__subtitle {
+	margin: 0 0 var(--crm-3);
+	color: var(--crm-ink-2);
+	font-size: var(--crm-text-s);
+	font-weight: 600;
+	letter-spacing: .02em;
+}
+
+.crm-ex__images {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: var(--crm-3);
+	margin: 0 0 var(--crm-4);
+	padding: 0;
+	list-style: none;
+}
+
+.crm-ex__image-link {
+	display: block;
+	overflow: hidden;
+	border: 1px solid var(--crm-line);
+	border-radius: var(--crm-radius-s);
+	background-color: var(--crm-surface-2);
+}
+
+.crm-ex__image-link:focus-visible {
+	outline: 2px solid var(--crm-focus);
+	outline-offset: 2px;
+}
+
+.crm-ex__image img {
+	display: block;
+	width: 100%;
+	height: auto;
+}
+
+.crm-ex__files {
+	display: grid;
+	gap: var(--crm-3);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.crm-ex__file {
+	display: grid;
+	gap: var(--crm-2);
+	min-width: 0;
+	padding: var(--crm-3) var(--crm-4);
+	border: 1px solid var(--crm-line);
+	border-radius: var(--crm-radius-s);
+	background-color: var(--crm-surface);
+}
+
+.crm-ex__label,
+.crm-ex__actions,
+.crm-ex__gone {
+	margin: 0;
+}
+
+.crm-ex__label {
+	display: flex;
+	align-items: center;
+	gap: var(--crm-2);
+	min-width: 0;
+	color: var(--crm-ink);
+	font-weight: 600;
+	overflow-wrap: anywhere;
+}
+
+.crm-ex__label .crm-icon,
+.crm-ex__open .crm-icon {
+	flex: 0 0 auto;
+	color: var(--crm-ink-2);
+}
+
+.crm-ex__gone {
+	color: var(--crm-ink-2);
+	font-size: var(--crm-text-s);
+}
+
+.crm-ex__player {
+	display: block;
+	width: 100%;
+	max-width: 100%;
+}
+
+.crm-ex__open {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--crm-2);
+	min-width: 0;
+	min-height: var(--crm-touch);
+	color: var(--crm-link);
+	font-weight: 600;
+	overflow-wrap: anywhere;
+}
+
+a.crm-ex__open:focus-visible {
+	outline: 2px solid var(--crm-focus);
+	outline-offset: 2px;
+}
+
+.crm-ex__sr {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	margin: -1px;
+	overflow: hidden;
+	clip: rect(0, 0, 0, 0);
+	white-space: nowrap;
+}
+
+/*	The form of the mark	*/
+
+.crm-ex__form {
+	margin: var(--crm-5) 0 0;
+}
+
+.crm-ex__empty {
+	margin: 0;
+}
+
+@media (min-width: 640px) {
+
+	.crm-ex__images {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
+}
+
+@media (min-width: 768px) {
+
+	.crm-ex__layout {
+		grid-template-columns: minmax(14rem, 1fr) minmax(0, 2fr);
+		align-items: start;
+	}
+}
+
+@media (min-width: 1024px) {
+
+	.crm-ex__layout {
+		grid-template-columns: minmax(16rem, 22rem) minmax(0, 1fr);
+	}
+
+	.crm-ex__card {
+		padding: var(--crm-6);
+	}
+}

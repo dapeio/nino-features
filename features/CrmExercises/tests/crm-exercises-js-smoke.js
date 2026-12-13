@@ -1462,7 +1462,16 @@ const file = function( name, size ) {
 	await settle();
 	const linesEn = inMain( logEn, '.logbook-row' );
 	check( 'the same in English', linesEn.length === 4 && asText( linesEn[0], own.en_US['exercises.log-assigned'].replace( '%s', W ) ) && hasText( linesEn[3], own.en_US['exercises.log-removed-plain'] ) );
-	check( 'the logbook knows the two kinds under the key of the package and no other', crm.logbook.kinds().filter( function( one ) { return one.source === 'crm-exercises' } ).map( function( one ) { return one.kind } ).join() === 'exercise-assigned,exercise-removed' );
+	check( 'the logbook knows the four kinds under the key of the package and no other: the two of the owner and the two of the client', crm.logbook.kinds().filter( function( one ) { return one.source === 'crm-exercises' } ).map( function( one ) { return one.kind } ).join() === 'exercise-assigned,exercise-removed,exercise-done,exercise-undone' );
+	const ticks = function() { return [ 200, { entries : [ entry( 4, 'exercise-done', { title : W, day : '' } ), entry( 3, 'exercise-undone', { title : W, day : '' } ), entry( 2, 'exercise-done', { title : '', day : '' } ), entry( 1, 'exercise-undone', {} ) ], more : false } ] };
+	const tickPage = world( { hash : '#client-1-logbook', answers : library( { 'crm-logbook/list' : ticks } ).answers, packages : packages_() } );
+	await settle();
+	const tickLines = inMain( tickPage, '.logbook-row' );
+	check( 'the logbook says the marks of a client and the marks taken back in the words of the package: the title of the exercise in the sentence - as text, with its shortcode and markup as typed - and a sentence with no title where the entry has none', tickLines.length === 4 && asText( tickLines[0], own.de_DE['exercises.log-done'].replace( '%s', W ) ) && asText( tickLines[1], own.de_DE['exercises.log-undone'].replace( '%s', W ) ) && hasText( tickLines[2], own.de_DE['exercises.log-done-plain'] ) && hasText( tickLines[3], own.de_DE['exercises.log-undone-plain'] ) );
+	const tickEn = world( { hash : '#client-1-logbook', locale : 'en_US', answers : library( { 'crm-logbook/list' : ticks } ).answers, packages : packages_() } );
+	await settle();
+	const tickLinesEn = inMain( tickEn, '.logbook-row' );
+	check( 'the same in English', tickLinesEn.length === 4 && asText( tickLinesEn[0], own.en_US['exercises.log-done'].replace( '%s', W ) ) && asText( tickLinesEn[1], own.en_US['exercises.log-undone'].replace( '%s', W ) ) && hasText( tickLinesEn[2], own.en_US['exercises.log-done-plain'] ) && hasText( tickLinesEn[3], own.en_US['exercises.log-undone-plain'] ) );
 
 	const clash = library();
 	const hostileConflict = world( { hash : '#exercise-00001', answers : clash.answers, packages : packages_() } );

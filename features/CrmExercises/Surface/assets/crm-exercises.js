@@ -1734,7 +1734,7 @@
 	// --- The logbook ---------------------------------------------------------------------------------------------------
 
 	/**
-	 *	What the logbook says of an assignment that was made or taken out: the title of the exercise the server set down in the entry. It is text, and it stays text - the sentence is made with the word of the package and is shown as text
+	 *	What the logbook says of an assignment that was made, taken out, marked as done or whose mark was taken back: the title of the exercise the server set down in the entry. It is text, and it stays text - the sentence is made with the word of the package and is shown as text
 	 *
 	 *	@param		{string}	made						The word of the entry with the title in it
 	 *	@param		{string}	plain						The word where the entry has no title: the exercise was gone
@@ -1752,5 +1752,7 @@
 
 	crm.logbook.addKind( { kind : 'exercise-assigned', source : KEY, sentence : logged( 'exercises.log-assigned', 'exercises.log-assigned-plain' ) } );
 	crm.logbook.addKind( { kind : 'exercise-removed', source : KEY, sentence : logged( 'exercises.log-removed', 'exercises.log-removed-plain' ) } );
+	crm.logbook.addKind( { kind : 'exercise-done', source : KEY, sentence : logged( 'exercises.log-done', 'exercises.log-done-plain' ) } );
+	crm.logbook.addKind( { kind : 'exercise-undone', source : KEY, sentence : logged( 'exercises.log-undone', 'exercises.log-undone-plain' ) } );
 
 }( window, document ) );

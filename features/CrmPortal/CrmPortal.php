@@ -50,6 +50,9 @@ namespace Nino\Modules {
 	 *											are kept in rows of portal_state, see Mail) and the notices of Members to the old addresses of the accounts (Members::withdrawNotices()) are taken out of the outbox by the step of the deletion, which is not done while one of them waits
 	 *											(Erasure); the codes that Members mails to an address stay, they name nobody and lapse with the code.
 	 *
+	 *											Another package may ask of the portal the day and the zone of the site, Greeting::zone( array &$appData ): \DateTimeZone and Greeting::clock( array &$appData ): int (the moment of the request, which a test sets), and the accounts of a client,
+	 *											Accounts::accountsDetailed( array &$appData, int $id ): array (each as that method lists it).
+	 *
 	 *											init() registers behaviour and writes nothing: the database is opened on first use, never in an init(). It begins with the question every package begins with, whether the core is on, and asks as well whether the package itself is -
 	 *											where a package it requires is not installed it has a problem and is on for nobody, and a call to the places of the core would be refused with a warning at every request.
 	 *

@@ -23,7 +23,7 @@ namespace Nino\Modules {
 	 *										and where the index of Files cannot be read there is none to name - an index that is unreadable is not an index without the folder.
 	 *
 	 *										The package docks to the core with the places the core offers and calls of another package only what the package declares for others - of Files indexState(), folders(), files(), file(), path(), disposition(), upload(), deleteFile(), MANAGE_PERM and
-	 *										the data layer Store (addFolder(), deleteFile(), folder(), inline(), cleanName(), types(), chunkBytes()), of the portal Accounts::actor(), Accounts::accountsDetailed(), Gate::pending(), Greeting::zone() and clock() and Slots::owned(): the schema (Db::addSchema), the element type (Values::addType, screen own), the five lines of the
+	 *										the data layer Store (addFolder(), deleteFile(), folder(), inline(), cleanName(), types(), chunkBytes()), of the portal Accounts::actor(), Accounts::accountsDetailed(), Gate::pending(), Greeting::zone() and clock() and Slots::owned(), and for its page and its form Chrome (guarded(), standing(), gated(), query(), emptyState(), doActions()), View (draw(), esc(), text(), icon(), note(), address()), Host::href(), Pages::address(), Gate (notFound(), busy(), redirect()), Write (asAccount(), busy(), KEPT) and the points words(), style(), icon() and area() of Slots: the schema (Db::addSchema), the element type (Values::addType, screen own), the five lines of the
 	 *										status - the type of the exercises is whole, the folder of the library is there, which Fix makes, the files no medium names, the media with no file, the assignments whose exercise is gone - (Status), the actions of the library at the endpoint (Api), the page of the library and the tab Exercises of the card of a client, with their scripts, style sheet and part of the data block (Surface), and what goes with a client that is deleted and with the test phase: the ticks, the
 	 *										assignments and the plan of the client, in this order (Erasure), and the ticks of an account that is deleted. The library, the media, the links and the standard plans belong to no client and stay. Where the core or this package is off the package enters nothing.
 	 *
@@ -35,6 +35,11 @@ namespace Nino\Modules {
 	 *										routes of the package alone: /.crm/exercises/file/<id> for the owner and a client whose plan has the exercise, decided in one place (Access::may()), and /.crm/exercises/shared/<token> for whoever holds the link of a file (Share); every no is one
 	 *										404 (Download). An exercise that is deleted takes its media with it (Removal), and where the media are deleted by the owner the row goes first, then the file - nothing of Files is ever called inside a transaction of the database, since Files asks
 	 *										'/files/held' under the lock of its index and that answer reads the database.
+	 *
+	 *										THE PORTAL. A client sees its plan on the page /portal/exercises (Portal, Card) as a list - on the left, on a phone above, the assignments in the order of the plan with their marks, on the right, below, the exercise that is chosen with the text of the owner, its description and its media, which the
+	 *										routes of THE MEDIA bring to it - and marks an assignment that is ticked off as done and takes the mark back with a form of its own (Done, POST /.crm/exercises/done: one row of exercise_done for the account that is signed in, with the day empty, which is the mark of the assignment as a whole). The page reads the type, the plan, the
+	 *										assignments, the marks of the account and the media of the one exercise it shows once each, however long the plan is; an assignment whose exercise is gone is left out, and a type that cannot be read is said to be unreadable and never "no plan". Every answer of the form to a request that is not a client's own is one 404 (Gate::notFound()).
+	 *										Both need no file and are there where Files is off; the portal is the only package they need besides the core.
 	 *
 	 *	@package					Dape/Nino
 	 *	@author						David Perchermeier <mail@dape.io>
@@ -80,6 +85,18 @@ namespace Nino\Modules {
 
 			\Nino\Modules\Crm\Surface\Texts::add( $appData, __DIR__. '/Surface/text', $package );
 
+			// What a client does in the portal needs no file either: the marks it gives an assignment, with the kinds of the logbook they write and the settings that hold them in check, and the page that shows the plan. The shortcode of the page is there whether the portal is on or not
+			// (a page of the project may hold it); the entries of the portal and the route of the form are made only where it is on
+			\Nino\Modules\Crm\Logbook::addKinds( $appData, \Nino\Modules\CrmExercises\Done::KINDS, $package );
+			\Nino\Modules\Crm\Settings::add( $appData, [
+				$package + [ 'key' => \Nino\Modules\CrmExercises\Done::ATTEMPTS, 'default' => (string) \Nino\Modules\CrmExercises\Done::DEFAULT_ATTEMPTS, 'clean' => [ \Nino\Modules\CrmExercises\Done::class, 'cleanAttempts' ] ],
+				$package + [ 'key' => \Nino\Modules\CrmExercises\Done::LOGGED, 'default' => '1', 'clean' => [ \Nino\Modules\CrmExercises\Done::class, 'cleanLogged' ] ],
+			] );
+			\Nino\Modules\CrmExercises\Dock::shortcode( $appData );
+
+			if( \Nino\Modules\Crm::featureOn( $appData, 'crm-portal' ) === true )
+				\Nino\Modules\CrmExercises\Dock::enter( $appData );
+
 			// What goes with the deletion of an exercise, in the surface and in the panel Elements alike: the veto of an exercise that is assigned, the clearing of its media once it is gone
 			\Nino\Callbacks::registerCallback( $appData, '/nino/elements/delete'. \Nino\Modules\CrmExercises\Library::TYPE, [ \Nino\Modules\CrmExercises\Removal::class, 'callbackDelete' ] );
 			\Nino\Callbacks::registerCallback( $appData, '/nino/elements/committed', [ \Nino\Modules\CrmExercises\Removal::class, 'callbackCommitted' ] );
@@ -111,9 +128,6 @@ namespace Nino\Modules {
 			}
 
 			\Nino\Modules\Crm\Hosts::share( $appData, [ \Nino\Modules\CrmExercises\Download::SHARE ], [], $package );
-
-			if( \Nino\Modules\Crm::featureOn( $appData, 'crm-portal' ) === true )
-				\Nino\Modules\CrmExercises\Dock::enter( $appData );
 		}
 	}
 }

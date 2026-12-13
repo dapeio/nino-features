@@ -8,9 +8,27 @@ return [
 		'de_DE' => 'Übungen für die Kunden des CRM: eine Bibliothek von Übungen mit Name und Beschreibung, abgelegt als Elemente eines eigenen Typs. Der Inhaber weist einem Kunden Übungen als Plan zu, den der Kunde im Portal liest und dort abhakt. Die Dateien und Links einer Übung liegen in einem Ordner des Features Dateien.',
 	],
 	'manual'			=> [
-		'shortcodes' => [],
-		'markup' => [],
+		'shortcodes' => [
+			'crm-exercises-portal' => [
+				'en_US' => 'The page where a client sees the exercises of its plan as a list, with the chosen one and the form that marks it as done, shown only while the portal is turned on.',
+				'de_DE' => 'Die Seite, auf der ein Kunde die Übungen seines Plans als Liste sieht, mit der gewählten und dem Formular zum Abhaken, angezeigt nur, solange das Portal eingeschaltet ist.',
+			],
+		],
+		'markup' => [
+			'[[rows]], [[card]], [[title]], [[text]], [[description]], [[media]], [[images]], [[files]], [[form]]' => [
+				'en_US' => 'The placeholders in the project\'s templates crm-exercises-portal/*.tpl that render the exercises page, filled in one pass and escaped; whatever is typed stays text.',
+				'de_DE' => 'Die Platzhalter in den Vorlagen crm-exercises-portal/*.tpl des Projekts, aus denen die Übungsseite besteht, in einem Durchgang und maskiert gefüllt; Getipptes bleibt Text.',
+			],
+		],
 		'routes' => [
+			'/portal/exercises' => [
+				'en_US' => 'The portal page where a client sees the exercises of its plan as a list and marks them as done; it answers 404 while the portal is turned off.',
+				'de_DE' => 'Die Seite des Portals, auf der ein Kunde die Übungen seines Plans als Liste sieht und als erledigt markiert; sie antwortet mit 404, solange das Portal ausgeschaltet ist.',
+			],
+			'POST /.crm/exercises/done' => [
+				'en_US' => 'The form of the portal that marks an assignment as done and takes the mark back, for the account that is signed in; every request that is not a client\'s own gets the same 404.',
+				'de_DE' => 'Das Formular des Portals, das eine Zuweisung als erledigt markiert und die Markierung zurücknimmt, für das angemeldete Konto; jede fremde Anfrage bekommt dieselbe 404.',
+			],
 			'/.crm/exercises/file/<id>' => [
 				'en_US' => 'The file of a medium for the owner and for a client whose plan has the exercise; every other request gets the same 404.',
 				'de_DE' => 'Die Datei eines Mediums für den Inhaber und für einen Kunden, dessen Plan die Übung enthält; jede andere Anfrage bekommt dieselbe 404.',
@@ -49,6 +67,10 @@ return [
 				'en_US' => 'Save the view and text of a plan, add exercises at its end, change or move assignments and take one out; a window that read an older state gets a 409 with the stored plan.',
 				'de_DE' => 'Speichern Ansicht und Text eines Plans, fügen Übungen ans Ende an, ändern und verschieben Zuweisungen und nehmen eine heraus; ein Fenster mit älterem Stand bekommt 409 und den gespeicherten Plan.',
 			],
+			'exercises_done_attempts, exercises_done_logged (settings)' => [
+				'en_US' => 'How many times an hour one network address may post the form of a mark, 300 by default, and whether a mark and the mark taken back are written into the logbook, on by default.',
+				'de_DE' => 'Wie oft eine Netzadresse das Formular einer Markierung je Stunde senden darf, Vorgabe 300, und ob eine Markierung und ihre Rücknahme ins Logbuch geschrieben werden, Vorgabe an.',
+			],
 			'exercises_share_hits (setting)' => [
 				'en_US' => 'How many times an hour one network address may fetch links to files; 600 by default.',
 				'de_DE' => 'Wie oft eine Netzadresse Links zu Dateien je Stunde abrufen darf; Vorgabe 600.',
@@ -68,6 +90,10 @@ return [
 			'exercise-assigned, exercise-removed (logbook)' => [
 				'en_US' => 'Two kinds of the logbook of a client, one line for each assignment that is added or taken out, with the title of the exercise; text, day and order write none.',
 				'de_DE' => 'Zwei Arten im Logbuch eines Kunden, je eine Zeile für jede angefügte oder entfernte Zuweisung, mit dem Titel der Übung; Text, Datum und Reihenfolge schreiben keine.',
+			],
+			'exercise-done, exercise-undone (logbook)' => [
+				'en_US' => 'Two kinds of the logbook of a client: one line when an account marks an assignment as done or takes the mark back, with the title and the address of the account.',
+				'de_DE' => 'Zwei Arten im Logbuch eines Kunden: eine Zeile, wenn ein Konto eine Zuweisung als erledigt markiert oder die Markierung zurücknimmt, mit Titel und Adresse des Kontos.',
 			],
 			'/crm status lines exercises-type, exercises-library' => [
 				'en_US' => 'The status of the CRM says whether the element type of the exercises is whole and whether the folder for their files exists; Fix creates the folder in Files.',
@@ -101,6 +127,10 @@ return [
 			],
 		],
 		'install' => [
+			'install/manifest.php' => [
+				'en_US' => 'The route and the page of the exercises in the portal with their parts, and the texts of the page in both languages, add-only; they are used only while the portal is turned on.',
+				'de_DE' => 'Die Route und die Seite der Übungen im Portal mit ihren Teilen und die Texte der Seite in beiden Sprachen, nur ergänzend; sie werden nur gebraucht, solange das Portal eingeschaltet ist.',
+			],
 			'install/crm-exercises.php' => [
 				'en_US' => 'The element type of the exercises with the fields name, description and hidden, added only where the project has no type of that name.',
 				'de_DE' => 'Der Elementtyp der Übungen mit den Feldern Name, Beschreibung und Ausgeblendet, nur ergänzend, wo das Projekt keinen Typ dieses Namens hat.',

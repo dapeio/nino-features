@@ -132,6 +132,51 @@ namespace Nino\Modules\CrmExercises {
 		 */
 		public static function exercises( array &$appData ): ?array {
 
+			$read = self::read( $appData );
+
+			return $read === null ? null : array_map( static fn( array $exercise ): array => [ 'id' => $exercise['id'], 'title' => $exercise['title'], 'hidden' => $exercise['hidden'] ], $read['exercises'] );
+		}
+
+		/**
+		 *	The exercises with what the portal shows of them, read from the type file once: the title, the description, whether the exercise is hidden - and the field of the model that the description is kept in, which says how it is written out
+		 *	(\Nino\Html::fieldValue())
+		 *
+		 *	@param		array 		&$appData
+		 *
+		 *	@return 	array|null								field (the model of the description) and exercises (a list of [ id (text), title, description, hidden ], in the order of exercises()); null where the type is missing or broken (state()): nothing is known of the exercises then
+		 */
+		public static function catalogue( array &$appData ): ?array {
+
+			return self::read( $appData );
+		}
+
+		/**
+		 *	Whether an exercise is there: said apart from "the type cannot be read", which is no "there is no such exercise"
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		string		$id						The short name
+		 *
+		 *	@return 	string										yes; no (the type is whole and has no such element); unreadable (nothing is known)
+		 */
+		public static function exists( array &$appData, string $id ): string {
+
+			$ids = self::ids( $appData );
+
+			if( $ids === null )
+				return 'unreadable';
+
+			return in_array( $id, $ids, true ) === true ? 'yes' : 'no';
+		}
+
+		/**
+		 *	What the type file holds of the exercises, read once: every bucket is a list of elements, a field an exercise does not carry is the default of its bucket, and an exercise that more than one bucket has is the first bucket's
+		 *
+		 *	@param		array 		&$appData
+		 *
+		 *	@return 	array|null								field and exercises as catalogue() says; null where the type is missing or broken
+		 */
+		private static function read( array &$appData ): ?array {
+
 			if( self::state( $appData ) !== 'ok' )
 				return null;
 
@@ -166,29 +211,12 @@ namespace Nino\Modules\CrmExercises {
 						continue;
 
 					$title = $fields['title'] ?? $defaults['title'] ?? '';
-					$found[$id] = [ 'id' => $id, 'title' => is_string( $title ) === true ? $title : '', 'hidden' => ( $fields['hidden'] ?? $defaults['hidden'] ?? false ) === true ];
+					$description = $fields['description'] ?? $defaults['description'] ?? '';
+					$found[$id] = [ 'id' => $id, 'title' => is_string( $title ) === true ? $title : '', 'description' => is_string( $description ) === true ? $description : '', 'hidden' => ( $fields['hidden'] ?? $defaults['hidden'] ?? false ) === true ];
 				}
 			}
 
-			return array_values( $found );
-		}
-
-		/**
-		 *	Whether an exercise is there: said apart from "the type cannot be read", which is no "there is no such exercise"
-		 *
-		 *	@param		array 		&$appData
-		 *	@param		string		$id						The short name
-		 *
-		 *	@return 	string										yes; no (the type is whole and has no such element); unreadable (nothing is known)
-		 */
-		public static function exists( array &$appData, string $id ): string {
-
-			$ids = self::ids( $appData );
-
-			if( $ids === null )
-				return 'unreadable';
-
-			return in_array( $id, $ids, true ) === true ? 'yes' : 'no';
+			return [ 'field' => (array) $file['model']['description'], 'exercises' => array_values( $found ) ];
 		}
 
 		/**
