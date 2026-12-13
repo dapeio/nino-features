@@ -1,0 +1,20 @@
+{
+	"contract": "newsletter@^2.0",
+	"looks": {
+		"newsletter-signup": {
+			"joined": {
+				"label": {
+					"de_DE": "Verbunden",
+					"en_US": "Joined"
+				},
+				"directions": [
+					"clear",
+					"modern"
+				],
+				"tokens": {
+					"newsletter-signup.gap": "0"
+				}
+			}
+		}
+	}
+}

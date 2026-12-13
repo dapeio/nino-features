@@ -1,0 +1,17 @@
+{
+	"contract": "newsletter@^2.0",
+	"looks": {
+		"newsletter-signup": {
+			"contrast": {
+				"label": {
+					"de_DE": "Kontrast",
+					"en_US": "Contrast"
+				},
+				"directions": [
+					"sharp",
+					"poster"
+				]
+			}
+		}
+	}
+}

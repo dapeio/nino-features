@@ -1,0 +1,17 @@
+{
+	"contract": "newsletter@^2.0",
+	"looks": {
+		"newsletter-signup": {
+			"soft": {
+				"label": {
+					"de_DE": "Weich",
+					"en_US": "Soft"
+				},
+				"directions": [
+					"soft",
+					"modern"
+				]
+			}
+		}
+	}
+}

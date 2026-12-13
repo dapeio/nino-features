@@ -1,0 +1,6 @@
+/*	Newsletter sign-up, contrast: the fields and the message are the ink with the ground as their writing, so that they stand out on every ground, and so is their placeholder; the button is the ground in a frame of the ink; a field in use keeps the ring in the accent.	*/
+.newsletter-signup--look-contrast .newsletter-signup-control { border-color: var(--brand-ink); background: var(--brand-ink); color: var(--brand-ground); }
+.newsletter-signup--look-contrast .newsletter-signup-control::placeholder { color: color-mix( in srgb, var(--brand-ground) 92%, var(--brand-ink) ); opacity: 1; }
+.newsletter-signup--look-contrast .newsletter-signup-control:focus-visible { outline-offset: calc( var(--page-line) * 2 ); }
+.newsletter-signup--look-contrast .newsletter-signup-submit { border: calc( var(--page-line) * 2 ) solid var(--brand-ink); background: var(--brand-ground); color: var(--brand-ink); }
+.newsletter-signup--look-contrast .newsletter-signup-message { border-inline-start-color: var(--brand-ground); background: var(--brand-ink); color: var(--brand-ground); }

@@ -1,0 +1,21 @@
+{
+	"contract": "newsletter@^2.0",
+	"looks": {
+		"newsletter-signup": {
+			"line": {
+				"label": {
+					"de_DE": "Linie",
+					"en_US": "Rule"
+				},
+				"directions": [
+					"clear",
+					"editorial",
+					"fine"
+				],
+				"tokens": {
+					"newsletter-signup.radius": "0"
+				}
+			}
+		}
+	}
+}

@@ -1,0 +1,4 @@
+/*	Search form, joined: the field and the button touch, the gap being the value of a token, in the part.json of the look, and the corners between them are square, so that the two are one bar in one frame of the ink; the one in use stands above the other, so that its ring is whole	*/
+.search-form--look-joined .search-form-input { border-color: var(--brand-ink); border-start-end-radius: 0; border-end-end-radius: 0; }
+.search-form--look-joined .search-form-button { border-color: var(--brand-ink); border-start-start-radius: 0; border-end-start-radius: 0; }
+.search-form--look-joined .search-form-input:focus-visible, .search-form--look-joined .search-form-button:focus-visible { position: relative; z-index: 1; }

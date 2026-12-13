@@ -1,0 +1,20 @@
+{
+	"contract": "search@^2.0",
+	"looks": {
+		"search-form": {
+			"line": {
+				"label": {
+					"de_DE": "Linie",
+					"en_US": "Rule"
+				},
+				"directions": [
+					"clear",
+					"fine"
+				],
+				"tokens": {
+					"search-form.radius": "0"
+				}
+			}
+		}
+	}
+}

@@ -1,0 +1,21 @@
+{
+	"contract": "newsletter@^2.0",
+	"looks": {
+		"newsletter-signup": {
+			"inside": {
+				"label": {
+					"de_DE": "Knopf im Feld",
+					"en_US": "Button in the field"
+				},
+				"directions": [
+					"soft",
+					"modern"
+				],
+				"tokens": {
+					"newsletter-signup.gap": "0",
+					"newsletter-signup.radius": "999px"
+				}
+			}
+		}
+	}
+}
