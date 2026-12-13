@@ -1,0 +1,25 @@
+{
+	"name": {
+		"de_DE": "Kundenstimmen im Slider",
+		"en_US": "Testimonials in a slider"
+	},
+	"description": {
+		"de_DE": "Überschrift und darunter Stimmen von Kundinnen und Kunden, eine nach der anderen oder drei als Karten zum Weiterschieben.",
+		"en_US": "A headline with voices of customers below it, one after the other or three as cards to slide through."
+	},
+	"category": "trust",
+	"rank": 110,
+	"images": {},
+	"label": {
+		"de_DE": "Eine Stimme je Folie",
+		"en_US": "One voice per slide"
+	},
+	"variants": {
+		"cards": {
+			"label": {
+				"de_DE": "Drei Karten je Blick",
+				"en_US": "Three cards in view"
+			}
+		}
+	}
+}

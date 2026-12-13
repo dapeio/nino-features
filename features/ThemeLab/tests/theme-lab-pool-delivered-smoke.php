@@ -270,6 +270,9 @@ $pages = [
 	'posts-teaser' => [ 'content', [ 'list' ] ],
 	'gallery-teaser' => [ 'content', [ 'mosaic' ] ],
 	'jobs-list' => [ 'content', [ 'cards' ] ],
+	'testimonial-slider' => [ 'trust', [ 'cards' ] ],
+	'logo-slider' => [ 'trust', [ 'title-left' ] ],
+	'stats-counter' => [ 'trust', [ 'beside-text' ] ],
 ];
 $containers = \Nino\Components::containers( $appData );
 $parse = static fn( string $source ): array => \Nino\Markup::parse( $source, $containers );

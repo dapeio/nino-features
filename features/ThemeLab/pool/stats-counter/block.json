@@ -1,0 +1,25 @@
+{
+	"name": {
+		"de_DE": "Zähler für Kennzahlen",
+		"en_US": "Counters for key figures"
+	},
+	"description": {
+		"de_DE": "Vier Kennzahlen als Zähler auf einer Fläche, mit Überschrift darüber, oder drei davon neben einem kurzen Text. Die Zahlen zählen hoch, sobald sie im Bild sind.",
+		"en_US": "Four key figures as counters on a surface with a headline above them, or three of them beside a short text. The numbers count up as soon as they come into view."
+	},
+	"category": "trust",
+	"rank": 130,
+	"images": {},
+	"label": {
+		"de_DE": "Vier Zähler",
+		"en_US": "Four counters"
+	},
+	"variants": {
+		"beside-text": {
+			"label": {
+				"de_DE": "Drei neben Text",
+				"en_US": "Three beside text"
+			}
+		}
+	}
+}
