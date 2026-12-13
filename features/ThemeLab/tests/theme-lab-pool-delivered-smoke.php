@@ -253,6 +253,7 @@ $pages = [
 	'services-cards' => [ 'offer', [ 'icons-3', 'icons-4', 'wide-2', 'list' ] ],
 	'testimonials' => [ 'trust', [ 'single', 'portrait' ] ],
 	'stats-row' => [ 'trust', [ 'beside-text' ] ],
+	'contact-split' => [ 'contact', [ 'form-left', 'map', 'details' ] ],
 ];
 $containers = \Nino\Components::containers( $appData );
 $parse = static fn( string $source ): array => \Nino\Markup::parse( $source, $containers );

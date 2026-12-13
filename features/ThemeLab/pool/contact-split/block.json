@@ -1,0 +1,37 @@
+{
+	"name": {
+		"de_DE": "Kontakt mit Angaben",
+		"en_US": "Contact with details"
+	},
+	"description": {
+		"de_DE": "Dachzeile, Überschrift und Text mit Adresse, Telefon und E-Mail neben dem ersten Formular. Weitere Formen: Formular links, mit Karte, nur Angaben mit Öffnungszeiten.",
+		"en_US": "An eyebrow, a headline and a text with address, phone and email beside the first form. Other forms: form at the left, with a map, details only with opening hours."
+	},
+	"category": "contact",
+	"rank": 90,
+	"images": {},
+	"label": {
+		"de_DE": "Formular rechts",
+		"en_US": "Form at the right"
+	},
+	"variants": {
+		"form-left": {
+			"label": {
+				"de_DE": "Formular links",
+				"en_US": "Form at the left"
+			}
+		},
+		"map": {
+			"label": {
+				"de_DE": "Mit Karte",
+				"en_US": "With a map"
+			}
+		},
+		"details": {
+			"label": {
+				"de_DE": "Nur Angaben",
+				"en_US": "Details only"
+			}
+		}
+	}
+}
