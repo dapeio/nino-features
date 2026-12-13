@@ -1,0 +1,2 @@
+/*	Column, outline: no surface, a frame in the ink of the ground that is as wide as the line of the column - the look doubles that token - with the corners of the token and the padding of the column	*/
+.section-col--look-outline { padding: var(--section-col--inset); border: var(--section-col-line) solid var(--brand-ink); border-radius: var(--section-col-radius); }

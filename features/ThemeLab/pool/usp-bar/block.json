@@ -1,0 +1,25 @@
+{
+	"name": {
+		"de_DE": "Vorteile in einer Leiste",
+		"en_US": "Advantages in a bar"
+	},
+	"description": {
+		"de_DE": "Eine Leiste mit vier Vorteilen, je mit Icon, kurzem Titel und einem Satz, zentriert auf einer Fläche oder mit Rahmen neben dem Icon.",
+		"en_US": "A bar with four advantages, each with an icon, a short title and a sentence, centred on a surface or framed beside the icon."
+	},
+	"category": "trust",
+	"rank": 100,
+	"images": {},
+	"label": {
+		"de_DE": "Vier Vorteile",
+		"en_US": "Four advantages"
+	},
+	"variants": {
+		"lines": {
+			"label": {
+				"de_DE": "Mit Linien",
+				"en_US": "With lines"
+			}
+		}
+	}
+}

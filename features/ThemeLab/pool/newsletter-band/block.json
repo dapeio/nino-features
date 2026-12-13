@@ -1,0 +1,35 @@
+{
+	"name": {
+		"de_DE": "Newsletter-Band",
+		"en_US": "Newsletter band"
+	},
+	"description": {
+		"de_DE": "Ein Band mit Überschrift, kurzem Text und Anmeldung zum Newsletter, einzeilig oder mit einem Bild daneben.",
+		"en_US": "A band with a headline, a short text and a signup for the newsletter, in one line or with a picture beside it."
+	},
+	"category": "action",
+	"rank": 20,
+	"images": {
+		"picture": {
+			"placeholder": "/nino/placeholder/landscape",
+			"width": 1200,
+			"height": 900,
+			"label": {
+				"de_DE": "Bild neben der Anmeldung",
+				"en_US": "Picture beside the signup"
+			}
+		}
+	},
+	"label": {
+		"de_DE": "Einzeilig",
+		"en_US": "In one line"
+	},
+	"variants": {
+		"picture": {
+			"label": {
+				"de_DE": "Mit Bild",
+				"en_US": "With a picture"
+			}
+		}
+	}
+}

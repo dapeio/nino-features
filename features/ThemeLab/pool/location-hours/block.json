@@ -1,0 +1,31 @@
+{
+	"name": {
+		"de_DE": "Standort mit Öffnungszeiten",
+		"en_US": "Location with opening hours"
+	},
+	"description": {
+		"de_DE": "Überschrift, Adresse, Telefon und die Öffnungszeiten des Standorts, mit der Karte links, oben oder ganz ohne Karte.",
+		"en_US": "A headline, address, phone and the opening hours of the location, with the map at the left, on top or without a map."
+	},
+	"category": "contact",
+	"rank": 100,
+	"images": {},
+	"label": {
+		"de_DE": "Karte links",
+		"en_US": "Map at the left"
+	},
+	"variants": {
+		"map-top": {
+			"label": {
+				"de_DE": "Karte oben",
+				"en_US": "Map on top"
+			}
+		},
+		"no-map": {
+			"label": {
+				"de_DE": "Ohne Karte",
+				"en_US": "Without a map"
+			}
+		}
+	}
+}

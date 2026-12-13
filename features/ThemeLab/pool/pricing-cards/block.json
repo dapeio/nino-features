@@ -1,0 +1,31 @@
+{
+	"name": {
+		"de_DE": "Preise als Pakete",
+		"en_US": "Pricing as packages"
+	},
+	"description": {
+		"de_DE": "Überschrift mit Einleitung und darunter drei Pakete mit Preis, Leistungen und Knopf, das mittlere hervorgehoben. Weitere Formen: zwei Pakete, Preisliste.",
+		"en_US": "A headline with an introduction and three packages below it with a price, items and a button, the middle one highlighted. Other forms: two packages, a price list."
+	},
+	"category": "offer",
+	"rank": 30,
+	"images": {},
+	"label": {
+		"de_DE": "Drei Pakete",
+		"en_US": "Three packages"
+	},
+	"variants": {
+		"two": {
+			"label": {
+				"de_DE": "Zwei Pakete",
+				"en_US": "Two packages"
+			}
+		},
+		"list": {
+			"label": {
+				"de_DE": "Preisliste",
+				"en_US": "Price list"
+			}
+		}
+	}
+}

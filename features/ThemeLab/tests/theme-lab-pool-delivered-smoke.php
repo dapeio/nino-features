@@ -261,6 +261,10 @@ $pages = [
 	'logo-band' => [ 'trust', [ 'grid', 'title-left' ] ],
 	'faq' => [ 'content', [ 'side', 'contact' ] ],
 	'icon-features' => [ 'offer', [ 'cols-4', 'beside', 'bar' ] ],
+	'pricing-cards' => [ 'offer', [ 'two', 'list' ] ],
+	'newsletter-band' => [ 'action', [ 'picture' ] ],
+	'location-hours' => [ 'contact', [ 'map-top', 'no-map' ] ],
+	'usp-bar' => [ 'trust', [ 'lines' ] ],
 ];
 $containers = \Nino\Components::containers( $appData );
 $parse = static fn( string $source ): array => \Nino\Markup::parse( $source, $containers );

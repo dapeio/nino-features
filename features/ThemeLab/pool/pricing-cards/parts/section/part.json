@@ -1,0 +1,55 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"section-col": {
+			"outline": {
+				"label": {
+					"de_DE": "Rahmenlinie",
+					"en_US": "Outline"
+				},
+				"directions": [
+					"clear",
+					"technical"
+				],
+				"tokens": {
+					"section-col.line": "200%"
+				}
+			},
+			"feature": {
+				"label": {
+					"de_DE": "Hervorgehoben",
+					"en_US": "Highlighted"
+				},
+				"ground": "primary",
+				"directions": [
+					"poster"
+				],
+				"tokens": {
+					"section-col.pad": "150%"
+				}
+			}
+		},
+		"section-title": {
+			"eyebrow": {
+				"label": {
+					"de_DE": "Dachzeile",
+					"en_US": "Eyebrow"
+				},
+				"directions": [
+					"clear",
+					"modern"
+				],
+				"tokens": {
+					"section-title.colour": "accent",
+					"section-title.size": "50%",
+					"section-title.size-l": "45%",
+					"section-title.size-s": "65%",
+					"section-title.size-xl": "40%",
+					"section-title.tracking": "0.12em",
+					"section-title.transform": "uppercase",
+					"section-title.weight": "600"
+				}
+			}
+		}
+	}
+}

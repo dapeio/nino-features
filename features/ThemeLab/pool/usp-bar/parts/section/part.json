@@ -1,0 +1,36 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"section-col": {
+			"outline": {
+				"label": {
+					"de_DE": "Rahmenlinie",
+					"en_US": "Outline"
+				},
+				"directions": [
+					"clear",
+					"technical"
+				],
+				"tokens": {
+					"section-col.line": "200%"
+				}
+			}
+		},
+		"section-wrap": {
+			"slim": {
+				"label": {
+					"de_DE": "Schmales Band",
+					"en_US": "Slim band"
+				},
+				"ground": "alt",
+				"directions": [
+					"clear",
+					"technical"
+				],
+				"tokens": {
+					"section-wrap.space": "40%"
+				}
+			}
+		}
+	}
+}
