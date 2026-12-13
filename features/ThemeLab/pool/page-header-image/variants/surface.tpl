@@ -1,7 +1,7 @@
 [section-wrap id="page-header-image" ground="primary"]
 	[section-row gap="3" valign="end"]
 		[section-col size="100 m:66"]
-			[section-title ~eyebrow tag="div" look="eyebrow"]
+			[section-subtitle ~eyebrow look="kicker"]
 			[section-title ~title tag="h1" size="l"]
 		[/section-col]
 		[section-col size="100 m:33"]

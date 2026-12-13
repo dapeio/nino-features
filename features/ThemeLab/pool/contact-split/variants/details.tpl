@@ -1,7 +1,7 @@
 [section-wrap id="contact-split" ground="alt"]
 	[section-row gap="3" valign="center"]
 		[section-col size="100 m:50"]
-			[section-title ~eyebrow tag="div" look="eyebrow"]
+			[section-subtitle ~eyebrow look="kicker"]
 			[section-title ~details-title tag="h2"]
 			[text ~details-text]
 		[/section-col]

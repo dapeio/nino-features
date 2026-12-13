@@ -1,7 +1,7 @@
 [section-wrap id="page-header-image" ground="dark" image="~background" dim]
 	[section-row width="narrow"]
 		[section-col align="center"]
-			[section-title ~eyebrow tag="div" look="eyebrow"]
+			[section-subtitle ~eyebrow look="kicker"]
 			[section-title ~title tag="h1" size="l"]
 			[section-subtitle ~subtitle]
 		[/section-col]

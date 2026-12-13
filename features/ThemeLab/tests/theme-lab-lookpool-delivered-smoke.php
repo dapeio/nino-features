@@ -145,6 +145,7 @@ foreach( $list['entries'] ?? [] as $row )
 		$rows[$row['key']] = $row;
 
 check( 'the list of the look pool answers and has each entry of the folder as the feature\'s own, and no other', $status === 200 && array_keys( $rows ) === $names && ( $list['more'] ?? -1 ) === 0 );
+check( 'the look pool has no entry for the eyebrow of a title: the kicker of a subtitle is the line above a title', in_array( 'section-title-eyebrow', $names, true ) === false && array_key_exists( 'section-title-eyebrow', $rows ) === false && in_array( 'section-subtitle-kicker', $names, true ) === true );
 
 echo "\nB. The entries\n";
 
@@ -405,7 +406,6 @@ $said = [
 	'section-title-accent' => [ 'section-title.colour' => 'accent' ],
 	'section-title-caps' => [ 'section-title.size' => '85%', 'section-title.size-l' => '85%', 'section-title.size-s' => '85%', 'section-title.size-xl' => '85%', 'section-title.tracking' => '0.08em', 'section-title.transform' => 'uppercase', 'section-title.weight' => '600' ],
 	'section-title-display' => [ 'section-title.leading' => '1.05', 'section-title.size' => '125%', 'section-title.size-l' => '125%', 'section-title.size-xl' => '130%', 'section-title.tracking' => '-0.02em', 'section-title.weight' => '800' ],
-	'section-title-eyebrow' => [ 'section-title.colour' => 'accent', 'section-title.size' => '50%', 'section-title.size-l' => '45%', 'section-title.size-s' => '65%', 'section-title.size-xl' => '40%', 'section-title.tracking' => '0.12em', 'section-title.transform' => 'uppercase', 'section-title.weight' => '600' ],
 	'section-title-italic' => [ 'section-title.weight' => '400' ],
 	'section-title-label' => [ 'section-title.colour' => 'ground' ],
 	'section-title-light' => [ 'section-title.leading' => '1.25', 'section-title.tracking' => '0.01em', 'section-title.weight' => '300' ],
@@ -503,7 +503,6 @@ $withoutCss = [
 	'section-title-accent',
 	'section-title-caps',
 	'section-title-display',
-	'section-title-eyebrow',
 	'section-title-light',
 	'section-title-quiet',
 	'section-wrap-hero',
@@ -669,7 +668,6 @@ $directions = [
 	'section-title-bar' => [ 'poster', 'classic' ],
 	'section-title-caps' => [ 'clear', 'fine', 'technical' ],
 	'section-title-display' => [ 'sharp', 'poster' ],
-	'section-title-eyebrow' => [ 'clear', 'modern' ],
 	'section-title-gradient' => [ 'modern' ],
 	'section-title-highlight' => [ 'editorial', 'playful' ],
 	'section-title-italic' => [ 'editorial', 'fine' ],

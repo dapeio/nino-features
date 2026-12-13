@@ -1,7 +1,7 @@
 [section-wrap id="pricing-cards" ground="base"]
 	[section-row width="narrow"]
 		[section-col align="center"]
-			[section-title ~eyebrow tag="div" look="eyebrow"]
+			[section-subtitle ~eyebrow look="kicker"]
 			[section-title ~list-title tag="h2"]
 			[text ~list-text]
 			[spacer size="3"]

@@ -1,7 +1,7 @@
 [section-wrap id="about-story" ground="alt"]
 	[section-row gap="3" valign="start"]
 		[section-col size="100 m:33"]
-			[section-title ~eyebrow tag="div" look="eyebrow"]
+			[section-subtitle ~eyebrow look="kicker"]
 			[section-title ~title tag="h2" size="s"]
 			[text ~text]
 		[/section-col]

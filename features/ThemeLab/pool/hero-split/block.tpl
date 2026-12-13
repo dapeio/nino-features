@@ -1,7 +1,7 @@
 [section-wrap id="hero-split" ground="base"]
 	[section-row gap="3" valign="center"]
 		[section-col size="100 m:50"]
-			[section-title ~eyebrow tag="div" look="eyebrow"]
+			[section-subtitle ~eyebrow look="kicker"]
 			[section-title ~title tag="h1" size="l"]
 			[text ~text size="l"]
 			[button-group]

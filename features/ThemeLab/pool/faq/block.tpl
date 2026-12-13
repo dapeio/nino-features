@@ -1,7 +1,7 @@
 [section-wrap id="faq" ground="base"]
 	[section-row width="narrow"]
 		[section-col]
-			[section-title ~eyebrow tag="div" look="eyebrow"]
+			[section-subtitle ~eyebrow look="kicker"]
 			[section-title ~title tag="h2"]
 			[text ~text]
 			[accordion open="first"]

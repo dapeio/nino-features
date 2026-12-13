@@ -1,7 +1,7 @@
 [section-wrap id="gallery-teaser" ground="alt"]
 	[section-row gap="3" valign="end"]
 		[section-col size="100 m:66"]
-			[section-title ~eyebrow tag="div" look="eyebrow"]
+			[section-subtitle ~eyebrow look="kicker"]
 			[section-title ~title tag="h2"]
 			[text ~text]
 		[/section-col]

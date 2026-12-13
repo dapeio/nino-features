@@ -470,7 +470,7 @@ check( 'the blocks of the pool together bring at most '. \Nino\Modules\ThemeLab\
 
 // The blocks of pages share a short list of looks; one more look needs the word of the owner of the pool. Heads and feet are not held to it
 $budget = [
-	'section-col' => [ 'outline', 'shadow', 'feature', 'quote', 'stat' ], 'section-row' => [ 'ruled' ], 'section-title' => [ 'eyebrow' ], 'image' => [ 'round' ], 'section-wrap' => [ 'slim' ],
+	'section-col' => [ 'outline', 'shadow', 'feature', 'quote', 'stat' ], 'section-row' => [ 'ruled' ], 'section-subtitle' => [ 'kicker' ], 'image' => [ 'round' ], 'section-wrap' => [ 'slim' ],
 	'accordion' => [ 'boxed' ], 'icon' => [ 'circle' ], 'tabs' => [ 'pills' ], 'slider' => [ 'cards' ], 'counter' => [ 'tile' ],
 ];
 $beyond = [];
@@ -540,6 +540,52 @@ foreach( $folders as $name => $folder ) {
 }
 
 check( 'each look that a template of the pool names is one the block brings or one the component has'. ( $named !== [] ? ': '. json_encode( $named ) : '' ), $named === [] && $checked >= 26 );
+
+// Each look a block of pages brings in a part.json is named by one of its templates: a block brings what it uses and nothing else. Heads and feet bring looks to choose from
+$unused = [];
+
+foreach( array_intersect_key( $folders, $pages ) as $name => $folder ) {
+
+	$used = [];
+
+	foreach( array_filter( $folder, static fn( string $path ): bool => $path === 'block.tpl' || str_starts_with( $path, 'variants/' ) === true, ARRAY_FILTER_USE_KEY ) as $bytes )
+		foreach( dlvNodes( $parse( $bytes ) ) as $node )
+			if( isset( $node['a']['look'] ) === true )
+				$used[$node['n']][(string) $node['a']['look']] = true;
+
+	foreach( $folder as $path => $bytes )
+		if( preg_match( '#^parts/[a-z-]+/part\.json$#D', $path ) === 1 )
+			foreach( (array) ( ( (array) json_decode( $bytes, true ) )['looks'] ?? [] ) as $component => $words )
+				foreach( array_keys( (array) $words ) as $look )
+					if( isset( $used[$component][(string) $look] ) === false )
+						$unused[] = $name. ': '. $component. '.'. $look;
+}
+
+check( 'each look a block of the pool brings is named by one of its templates'. ( $unused !== [] ? ': '. json_encode( $unused ) : '' ), $unused === [] );
+
+// The blocks of logos keep a heading: the title of the first template is a section-title with the tag h2, so the block has an h2 of its own
+$headed = [];
+
+foreach( [ 'logo-band', 'logo-slider' ] as $name ) {
+
+	$found = array_values( array_filter( dlvNodes( $parse( $folders[$name]['block.tpl'] ?? '' ) ), static fn( array $node ): bool => $node['n'] === 'section-title' && ( $node['a']['tag'] ?? '' ) === 'h2' && isset( $node['a']['look'] ) === false ) );
+
+	if( count( $found ) !== 1 )
+		$headed[] = $name;
+}
+
+check( 'the blocks of logos keep their heading: one section-title with the tag h2 and no look in block.tpl'. ( $headed !== [] ? ': '. json_encode( $headed ) : '' ), $headed === [] );
+
+// The line above a title is a subtitle in the look kicker: no template of the pool sets a title in the look eyebrow, and the folder of that look is not in the pool of looks
+$eyebrows = [];
+
+foreach( $folders as $name => $folder )
+	foreach( array_filter( $folder, static fn( string $path ): bool => $path === 'block.tpl' || str_starts_with( $path, 'variants/' ) === true, ARRAY_FILTER_USE_KEY ) as $path => $bytes )
+		foreach( dlvNodes( $parse( $bytes ) ) as $node )
+			if( ( $node['a']['look'] ?? '' ) === 'eyebrow' )
+				$eyebrows[] = $name. '/'. $path. ': '. $node['n'];
+
+check( 'no template of the pool names the look eyebrow, and the folder of the look pool has no entry of it'. ( $eyebrows !== [] ? ': '. json_encode( $eyebrows ) : '' ), $eyebrows === [] && is_dir( dirname( __DIR__ ). '/pool-looks/section-title-eyebrow' ) === false );
 
 // The lite form of the description foot ends with an empty column: footer.css counts .footer-col:last-child as the column of the contact details, and without it that rule would meet the menu
 $cols = array_values( array_filter( (array) ( $parse( $folders['footer-description']['variants/lite.tpl'] ?? '' )[0]['c'] ?? [] ), static fn( array $node ): bool => ( $node['n'] ?? '' ) === 'footer-col' ) );

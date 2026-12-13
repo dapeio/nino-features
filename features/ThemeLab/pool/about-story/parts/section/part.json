@@ -13,25 +13,23 @@
 				]
 			}
 		},
-		"section-title": {
-			"eyebrow": {
+		"section-subtitle": {
+			"kicker": {
 				"label": {
 					"de_DE": "Dachzeile",
-					"en_US": "Eyebrow"
+					"en_US": "Kicker"
 				},
 				"directions": [
 					"clear",
+					"classic",
 					"modern"
 				],
 				"tokens": {
-					"section-title.colour": "accent",
-					"section-title.size": "50%",
-					"section-title.size-l": "45%",
-					"section-title.size-s": "65%",
-					"section-title.size-xl": "40%",
-					"section-title.tracking": "0.12em",
-					"section-title.transform": "uppercase",
-					"section-title.weight": "600"
+					"section-subtitle.colour": "accent",
+					"section-subtitle.size": "80%",
+					"section-subtitle.tracking": "0.12em",
+					"section-subtitle.transform": "uppercase",
+					"section-subtitle.weight": "600"
 				}
 			}
 		}

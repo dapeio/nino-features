@@ -1,7 +1,7 @@
 [section-wrap id="location-hours" ground="base"]
 	[section-row width="narrow"]
 		[section-col look="outline"]
-			[section-title ~eyebrow tag="div" look="eyebrow"]
+			[section-subtitle ~eyebrow look="kicker"]
 			[section-title ~title tag="h2"]
 			[text ~text]
 			[hours-today]

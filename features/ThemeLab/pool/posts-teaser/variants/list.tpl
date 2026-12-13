@@ -1,7 +1,7 @@
 [section-wrap id="posts-teaser" ground="alt"]
 	[section-row width="narrow"]
 		[section-col]
-			[section-title ~eyebrow tag="div" look="eyebrow"]
+			[section-subtitle ~eyebrow look="kicker"]
 			[section-title ~title tag="h2"]
 			[text ~text]
 		[/section-col]

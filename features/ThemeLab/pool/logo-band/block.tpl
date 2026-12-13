@@ -1,7 +1,7 @@
 [section-wrap id="logo-band" ground="alt" look="slim"]
 	[section-row width="narrow"]
 		[section-col align="center"]
-			[section-title ~title tag="h2" look="eyebrow"]
+			[section-title ~title tag="h2" size="s"]
 		[/section-col]
 	[/section-row]
 	[section-row valign="center" halign="center" gap="2"]

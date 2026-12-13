@@ -4,7 +4,7 @@
 			[image ~picture ratio="4-3" decorative]
 		[/section-col]
 		[section-col size="100 m:50"]
-			[section-title ~eyebrow tag="div" look="eyebrow"]
+			[section-subtitle ~eyebrow look="kicker"]
 			[section-title ~title tag="h2"]
 			[text ~text]
 			[newsletter-signup]

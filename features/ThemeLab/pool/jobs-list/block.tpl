@@ -1,7 +1,7 @@
 [section-wrap id="jobs-list" ground="base"]
 	[section-row width="narrow"]
 		[section-col]
-			[section-title ~eyebrow tag="div" look="eyebrow"]
+			[section-subtitle ~eyebrow look="kicker"]
 			[section-title ~title tag="h2"]
 			[text ~text]
 			[collection-list /_placeholder look="plain" sort="title"][text .title size="l"][text .text size="s"][/collection-list]

@@ -1,7 +1,7 @@
 [section-wrap id="hero-video" ground="dark"]
 	[section-row width="narrow"]
 		[section-col align="center"]
-			[section-title ~eyebrow tag="div" look="eyebrow"]
+			[section-subtitle ~eyebrow look="kicker"]
 			[section-title ~title tag="h1" size="xl"]
 			[text ~text size="l"]
 			[button-group align="center"]
