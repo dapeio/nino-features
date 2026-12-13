@@ -31,6 +31,11 @@ namespace Nino\Modules {
 	 *										client. When an assignment is due is one rule of calendar days (Schedule: pure functions, no database and no clock; the day of the server is Plan::today()). A write is one transaction with the state of the plan the window read in it (Items): two windows never
 	 *										overwrite one another, and a client that is deleted at the same moment is deleted whole or not written for. The plan needs no file, so its actions are entered where Files is off; the actions of the media are not.
 	 *
+	 *										THE STANDARD PLANS. A standard plan is a title and a list of lines in the shape of the assignments of a plan, with a distance in days from a start day in place of a day (Template, TemplateItems, TemplateApi): it belongs to no client, is read and kept by the owner over the endpoint and is copied to
+	 *										the end of the plan of a client by plan-apply (PlanApi, Items::apply()), once, as assignments of their own - later changes of the standard plan reach no client. Every write of a standard plan is one transaction with the state the window read in it, as the plan's;
+	 *										a plan-apply asks the state of the plan and of the standard plan both, and writes the assignments, the state of the plan and one line of the logbook (plan-applied) together or not at all. The standard plans stay with the deletion of a client and the test phase,
+	 *										and an exercise that a line of one names is not deleted (Removal).
+	 *
 	 *										THE MEDIA. A medium is a file of Files in the folder of the library or an address (Media); its bytes reach nobody through /.files/<id> - the folders of the group are withheld from every member and a file a medium names is held (Hold) - but through two
 	 *										routes of the package alone: /.crm/exercises/file/<id> for the owner and a client whose plan has the exercise, decided in one place (Access::may()), and /.crm/exercises/shared/<token> for whoever holds the link of a file (Share); every no is one
 	 *										404 (Download). An exercise that is deleted takes its media with it (Removal), and where the media are deleted by the owner the row goes first, then the file - nothing of Files is ever called inside a transaction of the database, since Files asks
@@ -79,8 +84,9 @@ namespace Nino\Modules {
 
 			\Nino\Modules\Crm\Status::add( $appData, $package + [ 'key' => \Nino\Modules\CrmExercises\Status::MISSING, 'rank' => 554, 'hint' => true, 'state' => [ \Nino\Modules\CrmExercises\Status::class, 'missing' ] ] );
 
-			// The plan of a client: its actions need no file, so they are there where Files is off; the kinds of the logbook the owner's steps write; the ticks of an account that is deleted go with it
+			// The plan of a client and the standard plans: their actions need no file, so they are there where Files is off; the kinds of the logbook the owner's steps write; the ticks of an account that is deleted go with it
 			\Nino\Modules\Crm\Api::add( $appData, \Nino\Modules\CrmExercises\PlanApi::actions(), $package + [ 'reads' => \Nino\Modules\CrmExercises\PlanApi::reads() ] );
+			\Nino\Modules\Crm\Api::add( $appData, \Nino\Modules\CrmExercises\TemplateApi::actions(), $package + [ 'reads' => \Nino\Modules\CrmExercises\TemplateApi::reads() ] );
 			\Nino\Modules\Crm\Logbook::addKinds( $appData, \Nino\Modules\CrmExercises\Items::KINDS, $package );
 			\Nino\Callbacks::registerCallback( $appData, '/members/removed', [ \Nino\Modules\CrmExercises\Erasure::class, 'callbackRemoved' ] );
 

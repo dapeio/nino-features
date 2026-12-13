@@ -67,7 +67,8 @@ namespace Nino\Modules\CrmExercises {
 		}
 
 		/**
-		 *	The exercises with the numbers of their media, assignments and standard plans: those the type has, and - with exists false - names the tables carry that the type has not (an exercise that is gone with its rows left behind)
+		 *	The exercises with the numbers of their media, assignments and standard plans: those the type has, and - with exists false - names the tables carry that the type has not (an exercise that is gone with its rows left behind). Each entry has
+		 *	id, exists, media, assignments, templates (how many standard plans have a line with the exercise) and plans: those standard plans, each id and title, by title; what "assigned to" says of an exercise is the assignments (their number) and these plans (their titles)
 		 *
 		 *	@param		array 		&$appData
 		 *	@param		array 		&$request
@@ -93,7 +94,7 @@ namespace Nino\Modules\CrmExercises {
 				$rows = [];
 
 				foreach( $ids as $id )
-					$rows['x'. $id] = [ 'id' => $id, 'exists' => true, 'media' => 0, 'assignments' => 0, 'templates' => 0 ];
+					$rows['x'. $id] = [ 'id' => $id, 'exists' => true, 'media' => 0, 'assignments' => 0, 'templates' => 0, 'plans' => [] ];
 
 				foreach( [
 					'media'				=> 'SELECT exercise, COUNT(*) AS n FROM exercise_media GROUP BY exercise',
@@ -103,9 +104,17 @@ namespace Nino\Modules\CrmExercises {
 					foreach( Db::rows( $appData, $sql ) as $row ) {
 
 						$key = 'x'. (string) $row['exercise'];
-						$rows[$key] ??= [ 'id' => (string) $row['exercise'], 'exists' => false, 'media' => 0, 'assignments' => 0, 'templates' => 0 ];
+						$rows[$key] ??= [ 'id' => (string) $row['exercise'], 'exists' => false, 'media' => 0, 'assignments' => 0, 'templates' => 0, 'plans' => [] ];
 						$rows[$key][$field] = (int) $row['n'];
 					}
+
+				// The standard plans an exercise is in, one line for each plan however many lines of it the exercise has
+				foreach( Db::rows( $appData, 'SELECT DISTINCT i.exercise, t.id, t.title FROM exercise_template_items i JOIN exercise_templates t ON t.id = i.template ORDER BY t.title COLLATE NOCASE, t.title, t.id' ) as $row ) {
+
+					$key = 'x'. (string) $row['exercise'];
+					$rows[$key] ??= [ 'id' => (string) $row['exercise'], 'exists' => false, 'media' => 0, 'assignments' => 0, 'templates' => 0, 'plans' => [] ];
+					$rows[$key]['plans'][] = [ 'id' => (int) $row['id'], 'title' => (string) $row['title'] ];
+				}
 
 				uasort( $rows, static fn( array $a, array $b ): int => strnatcmp( $a['id'], $b['id'] ) );
 

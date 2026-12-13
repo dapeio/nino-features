@@ -8,7 +8,7 @@ namespace Nino\Modules\CrmExercises {
 	use Nino\Modules\Crm\Wipe;
 
 	/**
-	 *	Items		What changes the plan of a client: the text and the view of the page, the assignments that are added, changed, put in another order and taken out. Each is ONE Db::transaction() (BEGIN IMMEDIATE, the write lock), and in it, in this order:
+	 *	Items		What changes the plan of a client: the text and the view of the page, the assignments that are added, changed, put in another order and taken out, and the lines of a standard plan copied to its end. Each is ONE Db::transaction() (BEGIN IMMEDIATE, the write lock), and in it, in this order:
 	 *						the client is still there; no run of the test phase is open (Wipe::unfinished()); the state of the plan is the one the window read (`was`); then what the way asks of the data (the exercises, the assignment, the order, the number of assignments);
 	 *						and only then writes - the row of the plan first (made where there is none, its state new), then the assignments, then the positions, then the logbook. Every refusal comes before the first write, so a refused way writes nothing, and what throws takes
 	 *						the whole transaction back.
@@ -25,15 +25,22 @@ namespace Nino\Modules\CrmExercises {
 	 *						the title of the exercise (Logbook::scrub(), at most Logbook::VALUE characters, set down as the data it is: no bracket and no tag of it is read as anything) and the day of the assignment as data. A change of a text, of the date or of the order, and
 	 *						a save of the page text, writes none. An entry that is refused is a warning in the log and does not stop the step (the rule of the logbook).
 	 *
+	 *						APPLY copies the lines of a standard plan (Template) to the end of the plan, in ONE transaction of the same kind: after the state of the plan the state of the standard plan is asked (`template_was`: the lines the owner saw are the lines that are copied),
+	 *						then the data - the standard plan has lines, a start day where a line has a distance, the exercises of the lines (a line whose exercise is gone is skipped and named to the caller, a hidden exercise is copied: the standard plan had it already),
+	 *						every day (the start day and the distance, in calendar days: Schedule::day()) a day of the plan, the result at most ITEMS assignments - and only then the rows, the state of the plan and ONE line of the logbook, plan-applied, with the id of the
+	 *						standard plan as ref and its title and the number of the assignments made as data. A standard plan whose lines are all skipped writes nothing. What is copied is a copy: the standard plan is not read again, and a later change of it changes no plan.
+	 *
 	 *						WHAT A WAY ANSWERS is '' where it wrote, or why it did not: client, wiping, changed, type (the exercises cannot be read), unknown (an exercise the type has not), hidden (an exercise the owner hid cannot be added), full (more than ITEMS assignments),
-	 *						item (the client has no such assignment), fixed (the exercise of an assignment is not changed by saving it), order (the ids are not exactly the assignments of the client).
+	 *						item (the client has no such assignment), fixed (the exercise of an assignment is not changed by saving it), order (the ids are not exactly the assignments of the client) and, of apply: template (there is no such standard plan), template_changed
+	 *						(its state is not the one the window read), empty (it has no line), start (a line has a distance and there is no start day), day (a day of the result is none of the plan: the start day and the distance lead beyond the last day) and apply_full
+	 *						(the result has more than ITEMS assignments).
 	 *
 	 *	@package						Dape/Nino
 	 */
 	class Items {
 
 		/**	The kinds of the logbook this package writes for the owner, and its source	*/
-		public const array KINDS = [ 'exercise-assigned', 'exercise-removed' ];
+		public const array KINDS = [ 'exercise-assigned', 'exercise-removed', 'plan-applied' ];
 
 		/**
 		 *	Save the view and the text of the page
@@ -217,6 +224,95 @@ namespace Nino\Modules\CrmExercises {
 		}
 
 		/**
+		 *	Copy the lines of a standard plan to the end of the plan of a client
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		int				$client
+		 *	@param		string		$was					The state of the plan the window read
+		 *	@param		int				$template			The standard plan
+		 *	@param		string		$templateWas	The state of the standard plan the window read
+		 *	@param		string		$start				The day the distances count from (Y-m-d, checked); '' for none
+		 *	@param		array 		&$skipped			Filled with the lines that were left out, each exercise and text, where the way went through
+		 *
+		 *	@return 	string
+		 *
+		 *	@throws		\PDOException
+		 */
+		public static function apply( array &$appData, int $client, string $was, int $template, string $templateWas, string $start, array &$skipped ): string {
+
+			$skipped = [];
+
+			return self::write( $appData, $client, $was, static function() use ( &$appData, $client, $template, $templateWas, $start, &$skipped ): string {
+
+				$standard = Template::row( $appData, $template );
+
+				if( $standard === null )
+					return 'template';
+
+				if( $standard['changed'] !== $templateWas )
+					return 'template_changed';
+
+				$rows = Template::rows( $appData, $template );
+
+				if( $rows === [] )
+					return 'empty';
+
+				if( $start === '' && array_filter( $rows, static fn( array $row ): bool => $row['day_offset'] !== null ) !== [] )
+					return 'start';
+
+				$known = Library::exercises( $appData );
+
+				if( $known === null )
+					return 'type';
+
+				$names = [];
+
+				foreach( $known as $exercise )
+					$names['x'. $exercise['id']] = true;
+
+				$first = $start === '' ? null : Schedule::day( $start );
+				$copies = [];
+
+				foreach( $rows as $row ) {
+
+					if( isset( $names['x'. $row['exercise']] ) === false ) {
+						$skipped[] = [ 'exercise' => $row['exercise'], 'text' => $row['text'] ];
+
+						continue;
+					}
+
+					// A day of the plan: calendar days from the start day, the date of the result a day that exists in the span of the plan
+					$day = $row['day_offset'] === null || $first === null ? '' : $first->add( new \DateInterval( 'P'. $row['day_offset']. 'D' ) )->format( 'Y-m-d' );
+
+					if( $day !== '' && Schedule::valid( $day ) === false )
+						return 'day';
+
+					$copies[] = $row + [ 'day' => $day ];
+				}
+
+				if( $copies === [] )
+					return '';
+
+				$have = (int) ( Db::row( $appData, 'SELECT COUNT(*) AS n FROM exercise_items WHERE client_id = :client', [ 'client' => $client ] )['n'] ?? 0 );
+
+				if( $have + count( $copies ) > Plan::ITEMS )
+					return 'apply_full';
+
+				self::touch( $appData, $client );
+				$created = gmdate( 'Y-m-d\TH:i:s\Z' );
+
+				foreach( $copies as $index => $copy )
+					Db::exec( $appData, 'INSERT INTO exercise_items ( client_id, exercise, position, text, day, rhythm, times, mode, created ) VALUES ( :client, :exercise, :position, :text, :day, :rhythm, :times, :mode, :created )',
+						[ 'client' => $client, 'exercise' => $copy['exercise'], 'position' => $have + $index, 'text' => $copy['text'], 'day' => $copy['day'], 'rhythm' => $copy['rhythm'], 'times' => $copy['times'], 'mode' => $copy['mode'], 'created' => $created ] );
+
+				self::renumber( $appData, $client );
+				self::entry( $appData, 'plan-applied', $client, (string) $template, [ 'title' => Logbook::scrub( $standard['title'] ), 'rows' => count( $copies ) ] );
+
+				return '';
+			} );
+		}
+
+		/**
 		 *	The one transaction of a way: the guards, then the work of the way
 		 *
 		 *	@param		array 		&$appData
@@ -293,7 +389,7 @@ namespace Nino\Modules\CrmExercises {
 		}
 
 		/**
-		 *	One line of the logbook, in the transaction of the step
+		 *	One line of the logbook for an assignment, in the transaction of the step
 		 *
 		 *	@param		array 		&$appData
 		 *	@param		string		$kind
@@ -306,7 +402,23 @@ namespace Nino\Modules\CrmExercises {
 		 */
 		private static function log( array &$appData, string $kind, int $client, int $item, string $title, string $day ): void {
 
-			$written = Logbook::add( $appData, [ 'source' => \Nino\Modules\CrmExercises::KEY, 'kind' => $kind, 'client_id' => $client, 'ref' => (string) $item, 'by' => Logbook::who( $appData ), 'data' => [ 'title' => Logbook::scrub( $title ), 'day' => $day ] ] );
+			self::entry( $appData, $kind, $client, (string) $item, [ 'title' => Logbook::scrub( $title ), 'day' => $day ] );
+		}
+
+		/**
+		 *	One line of the logbook, in the transaction of the step
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		string		$kind
+		 *	@param		int				$client
+		 *	@param		string		$ref					The assignment, or the standard plan
+		 *	@param		array 		$data					The small values the line holds, made fit for a line already
+		 *
+		 *	@return 	void
+		 */
+		private static function entry( array &$appData, string $kind, int $client, string $ref, array $data ): void {
+
+			$written = Logbook::add( $appData, [ 'source' => \Nino\Modules\CrmExercises::KEY, 'kind' => $kind, 'client_id' => $client, 'ref' => $ref, 'by' => Logbook::who( $appData ), 'data' => $data ] );
 
 			if( is_string( $written ) === true )
 				trigger_error( 'CrmExercises: the logbook entry '. $kind. ' was not written ('. $written. ')', E_USER_WARNING );

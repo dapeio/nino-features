@@ -9,8 +9,8 @@ namespace Nino\Modules\CrmExercises {
 
 	/**
 	 *	PlanApi		The actions of the plan of a client at the endpoint of the CRM (POST /crm/api), all asking the permission of the CRM first and nothing else - the plan needs no file, so they are there where Files is off: crm-exercises/plan only reads;
-	 *							plan-save (view and text of the page), item-add (exercises at the end of the plan), item-save (text, day, rhythm, times and mode of one assignment), item-move (the whole order) and item-remove write. Each takes `client` (the id)
-	 *							and, where it writes, `was` - the state the window read, plan.changed of an answer. What the answers hold, and what the plan is, is Plan; what a write does inside its transaction, and its order against the deletion of a client, is Items.
+	 *							plan-save (view and text of the page), item-add (exercises at the end of the plan), item-save (text, day, rhythm, times and mode of one assignment), item-move (the whole order), item-remove and plan-apply (a standard plan copied to the end)
+	 *							write. Each takes `client` (the id) and, where it writes, `was` - the state the window read, plan.changed of an answer. What the answers hold, and what the plan is, is Plan; what a write does inside its transaction, and its order against the deletion of a client, is Items.
 	 *
 	 *							THE ANSWER of every action that is not refused is the plan as Plan::answer() has it, 200, and so is the body of the 409 crm_exercises_changed - which says that the plan was changed since the window read it, writes nothing and gives the window
 	 *							what is stored. A client that is none is the 404 crm_exercises_client, a type of exercises that cannot be read the 503 crm_exercises_type (never "exercise missing", which is said of an assignment, and never "no exercises": nothing is changed then, and
@@ -18,6 +18,11 @@ namespace Nino\Modules\CrmExercises {
 	 *							crm_exercises_item (the client has no such assignment: one of another client is none), 409 crm_exercises_hidden (a hidden exercise is not added), crm_exercises_full (a client has ITEMS assignments at most) and crm_exercises_wiping (a run of the test phase is
 	 *							open). A plan that was saved and cannot be answered because the exercises cannot be read any more is the 503 crm_exercises_type_saved.
 	 *
+	 *							PLAN-APPLY takes `template` (the id of the standard plan), `template_was` (the state of the standard plan as the window read it: Template, the `changed` of the plan in its answer), `start` (Y-m-d; the day the distances of the lines count
+	 *							from: required where a line has a distance, ignored but checked where none has) and `was`, and copies the lines to the end of the plan (Items::apply()). The answer is the plan as every other answer has it, and `skipped`: the lines that were not
+	 *							copied because their exercise is gone, each with its exercise and text (a standard plan whose lines are all skipped writes nothing). Its refusals: 404 crm_exercises_template (no such standard plan), 409 crm_exercises_template_changed (the
+	 *							window saw other lines than would be copied: the body holds `standard`, template and items of the standard plan as it is stored, in the form of Template), 400 crm_exercises_template_was, crm_exercises_start (no start day where a line has a distance,
+	 *							or one that is no day), crm_exercises_day (a day of the result is beyond the last day of the plan), crm_exercises_template_empty (the standard plan has no line) and crm_exercises_apply_full (the result would have more than Plan::ITEMS assignments).
 	 *							ITEM-ADD takes `exercises`, a list of short names - text or, for a name of digits, a whole number: '00002' and 2 are two exercises, and a name is never turned into a number here - and adds one assignment for each, at the end, with no text, no day,
 	 *							the rhythm once and the mode check; a name may stand twice. ITEM-SAVE takes the five fields of the assignment, all of them (text, day - '' for none, rhythm, times, mode): an assignment is saved as a whole. The exercise of an assignment is not
 	 *							changed by saving it: `exercise` may be sent and must be the one it has; an exercise that is hidden or gone does not keep an assignment from being saved. ITEM-MOVE takes `ids`, the ids of all the assignments of the client in the new order.
@@ -43,6 +48,7 @@ namespace Nino\Modules\CrmExercises {
 				'crm-exercises/item-save'		=> [ self::class, 'apiItemSave' ],
 				'crm-exercises/item-move'		=> [ self::class, 'apiItemMove' ],
 				'crm-exercises/item-remove'	=> [ self::class, 'apiItemRemove' ],
+				'crm-exercises/plan-apply'	=> [ self::class, 'apiPlanApply' ],
 			];
 		}
 
@@ -237,21 +243,65 @@ namespace Nino\Modules\CrmExercises {
 		}
 
 		/**
+		 *	Copy a standard plan to the end of the plan: client, was, template, template_was and start
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		array 		&$request
+		 *
+		 *	@return 	void
+		 */
+		public static function apiPlanApply( array &$appData, array &$request ): void {
+
+			$skipped = [];
+
+			self::change( $appData, $request, 'Applied a standard plan to the plan of client ', static function( array $data, array &$request ) use ( &$appData, &$skipped ): ?callable {
+
+				$template = Endpoint::id( $request, $data, 'crm_exercises_template_id', 'template' );
+
+				if( $template === null )
+					return null;
+
+				if( is_string( $data['template_was'] ?? null ) === false ) {
+					\Nino\Http::fail( $request, 400, 'the state of the standard plan as the window read it is missing', 'crm_exercises_template_was', [], 'template_was' );
+
+					return null;
+				}
+
+				// The start day is a day of the plan where there is one; where no line has a distance it is not needed, and it is still no day if it is none
+				$start = $data['start'] ?? '';
+
+				if( is_string( $start ) === false || ( $start !== '' && Schedule::valid( $start ) === false ) ) {
+					\Nino\Http::fail( $request, 400, 'the start day is none of the plan', 'crm_exercises_start', [ substr( Schedule::FIRST, 0, 4 ), substr( Schedule::LAST, 0, 4 ) ], 'start' );
+
+					return null;
+				}
+
+				$templateWas = $data['template_was'];
+
+				return static function( int $client, string $was ) use ( &$appData, &$skipped, $template, $templateWas, $start ): string {
+
+					return Items::apply( $appData, $client, $was, $template, $templateWas, $start, $skipped );
+				};
+			}, $skipped );
+		}
+
+		/**
 		 *	A way that writes: the permission, the client, the state the window read, what the way checks of its fields, the type that can be read - and then the write, in one transaction of Items - and the answer, which is the plan
 		 *
 		 *	@param		array 		&$appData
 		 *	@param		array 		&$request
 		 *	@param		string		$line					The line of the activity log, ending where the id of the client follows
 		 *	@param		callable	$prepare			( array $data, array &$request ): the write, ( int $client, string $was ): string - Items' answer -, or null after it wrote the 400
+		 *	@param		array|null	&$skipped			Where the write says which lines it left out (plan-apply), the answer then has them as `skipped`; null for a way that has none
 		 *
 		 *	@return 	void
 		 */
-		private static function change( array &$appData, array &$request, string $line, callable $prepare ): void {
+		private static function change( array &$appData, array &$request, string $line, callable $prepare, ?array &$skipped = null ): void {
 
 			if( Values::permit( $appData, $request, \Nino\Modules\Crm::MANAGE_PERM ) === false )
 				return;
 
-			Endpoint::run( $request, static function() use ( &$appData, &$request, $line, $prepare ): void {
+			Endpoint::run( $request, static function() use ( &$appData, &$request, $line, $prepare, &$skipped ): void {
 
 				$data = Values::posted();
 				$client = self::client( $appData, $request, $data );
@@ -286,7 +336,7 @@ namespace Nino\Modules\CrmExercises {
 					if( $answer === null )
 						\Nino\Http::fail( $request, 503, 'the plan was saved, and the type of the exercises cannot be read', 'crm_exercises_type_saved' );
 					else
-						\Nino\Http::ok( $request, $answer );
+						\Nino\Http::ok( $request, $skipped === null ? $answer : $answer + [ 'skipped' => $skipped ] );
 
 					return;
 				}
@@ -317,6 +367,12 @@ namespace Nino\Modules\CrmExercises {
 				'item'			=> \Nino\Http::fail( $request, 404, 'the client has no such assignment', 'crm_exercises_item', [], 'id' ),
 				'fixed'			=> \Nino\Http::fail( $request, 400, 'the exercise of an assignment is not changed by saving it', 'crm_exercises_exercise_fixed', [], 'exercise' ),
 				'order'			=> \Nino\Http::fail( $request, 400, 'the order has to name each assignment of the client once', 'crm_exercises_order', [], 'ids' ),
+				'template'	=> \Nino\Http::fail( $request, 404, 'there is no such standard plan', 'crm_exercises_template', [], 'template' ),
+				'template_changed' => \Nino\Http::fail( $request, 409, 'the standard plan was changed since it was read', 'crm_exercises_template_changed', [], 'template' ),
+				'empty'			=> \Nino\Http::fail( $request, 400, 'the standard plan has no line to add', 'crm_exercises_template_empty', [], 'template' ),
+				'start'			=> \Nino\Http::fail( $request, 400, 'a line of the standard plan has a distance, so the plan needs a start day', 'crm_exercises_start', [ substr( Schedule::FIRST, 0, 4 ), substr( Schedule::LAST, 0, 4 ) ], 'start' ),
+				'day'				=> \Nino\Http::fail( $request, 400, 'a day of the plan would be beyond the last day of the plan', 'crm_exercises_apply_day', [ Schedule::LAST ], 'start' ),
+				'apply_full' => \Nino\Http::fail( $request, 400, 'the plan would have more assignments than it takes', 'crm_exercises_apply_full', [ Plan::ITEMS ], 'template' ),
 				default			=> \Nino\Http::fail( $request, 409, 'the plan was changed since it was read', 'crm_exercises_changed' ),
 			};
 
@@ -329,6 +385,17 @@ namespace Nino\Modules\CrmExercises {
 					\Nino\Http::fail( $request, 503, 'the type of the exercises cannot be read', 'crm_exercises_type' );
 				else
 					$request['/nino/http/response']['body'] += $answer;
+			}
+
+			// ...and so is the window that read other lines of the standard plan than are stored: the plan is as it was, and the standard plan is as it is now
+			if( $why === 'template_changed' ) {
+
+				$template = Template::answer( $appData, (int) \Nino\Modules\Crm\Values::posted()['template'] );
+
+				if( $template === null )
+					\Nino\Http::fail( $request, 503, 'the type of the exercises cannot be read', 'crm_exercises_type' );
+				else
+					$request['/nino/http/response']['body']['standard'] = [ 'template' => $template['template'], 'items' => $template['items'] ];
 			}
 		}
 

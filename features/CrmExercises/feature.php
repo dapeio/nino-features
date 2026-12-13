@@ -67,6 +67,26 @@ return [
 				'en_US' => 'Save the view and text of a plan, add exercises at its end, change or move assignments and take one out; a window that read an older state gets a 409 with the stored plan.',
 				'de_DE' => 'Speichern Ansicht und Text eines Plans, fügen Übungen ans Ende an, ändern und verschieben Zuweisungen und nehmen eine heraus; ein Fenster mit älterem Stand bekommt 409 und den gespeicherten Plan.',
 			],
+			'crm-exercises/templates' => [
+				'en_US' => 'The standard plans for the owner: all of them with the number of their lines and one of them whole, with the lines in order; it works where Files is off.',
+				'de_DE' => 'Die Standardpläne für den Inhaber: alle mit der Zahl ihrer Zeilen und einer ganz, mit den Zeilen in Reihenfolge; es geht auch, wenn die Dateien aus sind.',
+			],
+			'crm-exercises/template-{save,delete,item-add,item-save,item-move,item-remove}' => [
+				'en_US' => 'Make, rename and delete a standard plan, add exercises, change a line with a distance in days, move and take out lines; a window that read an older state gets a 409 with the stored plan.',
+				'de_DE' => 'Legen Standardpläne an, benennen und löschen sie, fügen Übungen hinzu, ändern, verschieben und entfernen Zeilen mit Abstand in Tagen; ein Fenster mit älterem Stand bekommt 409 und den Plan.',
+			],
+			'crm-exercises/plan-apply' => [
+				'en_US' => 'Copies the lines of a standard plan to the end of the plan of a client from a start day, as assignments of their own; lines whose exercise is gone are named and left out.',
+				'de_DE' => 'Kopiert die Zeilen eines Standardplans ab einem Starttag ans Ende des Plans eines Kunden, als eigene Zuweisungen; Zeilen, deren Übung fehlt, werden genannt und ausgelassen.',
+			],
+			'/crm page Exercises, tab Standard plans' => [
+				'en_US' => 'The second tab of the page Exercises: the standard plans with their lines, and in the tab Exercises of a client the button that adds one to the plan from a start day.',
+				'de_DE' => 'Der zweite Reiter der Seite Übungen: die Standardpläne mit ihren Zeilen, und im Reiter Übungen eines Kunden die Schaltfläche, die einen davon ab einem Starttag an den Plan anfügt.',
+			],
+			'plan-applied (logbook)' => [
+				'en_US' => 'A kind of the logbook of a client: one line when a standard plan is added to its plan, with the title of the standard plan and the number of assignments made.',
+				'de_DE' => 'Eine Art im Logbuch eines Kunden: eine Zeile, wenn ein Standardplan an den Plan angefügt wird, mit dem Titel des Standardplans und der Zahl der angelegten Zuweisungen.',
+			],
 			'/portal start page: card, key figure and news of the exercises' => [
 				'en_US' => 'The start page shows the card of the exercises of today (calendar) or those to do (list), a key figure and the news; all stay silent without a plan or where the exercises cannot be read.',
 				'de_DE' => 'Die Startseite zeigt die Karte mit den Übungen von heute (Kalender) oder den offenen (Liste), eine Kennzahl und die Neuigkeiten; ohne Plan oder bei unlesbaren Übungen schweigen alle.',

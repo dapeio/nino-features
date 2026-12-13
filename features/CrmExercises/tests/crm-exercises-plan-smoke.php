@@ -1157,10 +1157,10 @@ check( 'and when it is finished the plan is written, after the run', $code( $wri
 
 $kinds = array_count_values( array_column( pxLog( $where, $adaId ), 'kind' ) );
 check( 'the logbook has the lines of the assignments that were added and taken out, and no line of any other change', ( $kinds['exercise-assigned'] ?? 0 ) === 3 + 1 + 2 && ( $kinds['exercise-removed'] ?? 0 ) === 2 && count( array_filter( pxRows( $where, 'SELECT source FROM logbook WHERE source <> \'crm\' AND source <> \'crm-exercises\'' ) ) ) === 0 );
-check( 'the kinds are the package\'s: entered under its key - the two of the owner, the two of the client, none of a standard plan - and no other package has them', ( static function() use ( $where ): bool {
+check( 'the kinds are the package\'s: entered under its key - the three of the owner (the assignments and a standard plan that is added), the two of the client - and no other package has them', ( static function() use ( $where ): bool {
 
 	return pxTx( $where, static fn( array &$a ): bool => \Nino\Modules\Crm\Logbook::kindOf( $a, 'crm-exercises', 'exercise-assigned' ) === true && \Nino\Modules\Crm\Logbook::kindOf( $a, 'crm-exercises', 'exercise-removed' ) === true
-		&& \Nino\Modules\Crm\Logbook::kindOf( $a, 'crm-exercises', 'plan-applied' ) === false && \Nino\Modules\Crm\Logbook::kindOf( $a, 'crm-exercises', 'exercise-done' ) === true && \Nino\Modules\Crm\Logbook::kindOf( $a, 'crm-exercises', 'exercise-undone' ) === true );
+		&& \Nino\Modules\Crm\Logbook::kindOf( $a, 'crm-exercises', 'plan-applied' ) === true && \Nino\Modules\Crm\Logbook::kindOf( $a, 'crm-exercises', 'exercise-done' ) === true && \Nino\Modules\Crm\Logbook::kindOf( $a, 'crm-exercises', 'exercise-undone' ) === true );
 } )() );
 $listed = pxBody( $where, $admin, 'crm-logbook/list', [ 'client' => (string) $adaId ] );
 check( 'the lines are listed with the logbook of the client, with the title as data and no sentence of their own: the script of the package says them', count( array_filter( (array) ( $listed['entries'] ?? [] ), static fn( array $entry ): bool => $entry['source'] === 'crm-exercises' && $entry['text'] === '' && isset( $entry['data']['title'] ) ) ) >= 4 && str_contains( (string) json_encode( $listed ), '[[x]]' ) === true );
