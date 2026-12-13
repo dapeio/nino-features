@@ -406,6 +406,23 @@ $most = array_map( 'count', $words );
 arsort( $most );
 check( 'the blocks of the pool together bring at most '. \Nino\Modules\ThemeLab\BlockPool::MAX_LOOKS. ' words of each component'. ( max( $most ?: [ 0 ] ) > \Nino\Modules\ThemeLab\BlockPool::MAX_LOOKS ? ': '. json_encode( array_filter( $most, static fn( int $count ): bool => $count > \Nino\Modules\ThemeLab\BlockPool::MAX_LOOKS ) ) : '' ), $words !== [] && max( $most ) <= \Nino\Modules\ThemeLab\BlockPool::MAX_LOOKS );
 
+// The blocks of pages share a short list of looks; one more look needs the word of the owner of the pool. Heads and feet are not held to it
+$budget = [
+	'section-col' => [ 'outline', 'shadow', 'feature', 'quote', 'stat' ], 'section-title' => [ 'eyebrow' ], 'image' => [ 'round' ], 'section-wrap' => [ 'slim' ],
+	'accordion' => [ 'boxed' ], 'icon' => [ 'circle' ], 'tabs' => [ 'pills' ], 'slider' => [ 'cards' ], 'counter' => [ 'tile' ],
+];
+$beyond = [];
+
+foreach( array_intersect_key( $folders, $pages ) as $name => $folder )
+	foreach( $folder as $path => $bytes )
+		if( preg_match( '#^parts/[a-z-]+/part\.json$#D', $path ) === 1 )
+			foreach( (array) ( ( (array) json_decode( $bytes, true ) )['looks'] ?? [] ) as $component => $looks )
+				foreach( array_keys( (array) $looks ) as $word )
+					if( in_array( (string) $word, $budget[$component] ?? [], true ) === false )
+						$beyond[] = $name. ': '. $component. '.'. $word;
+
+check( 'a block of pages brings only looks of the budget of the pool'. ( $beyond !== [] ? ': '. json_encode( $beyond ) : '' ), $beyond === [] && count( array_intersect_key( $folders, $pages ) ) === count( $pages ) );
+
 // The looks of the forms the earlier pool had keep their bytes and their entries (the fixtures hold that pool): a theme that has one of them from there shows the new block right
 $wanted = [];
 
