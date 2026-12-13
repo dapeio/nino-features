@@ -51,15 +51,16 @@ function ldvFilesOf( string $base ): array {
 	return $files;
 }
 
-/** What is wrong with the values of a look, '' for none: a string each, for a token of the component of the look, in the order of the names */
+/** What is wrong with the values of a look, '' for none: a string each, for a token of the component of the look, in the order of the names - the names of a look of the page have no prefix, they are the names of its tokens */
 function ldvValuesProblem( array $values, string $component ): string {
 
 	$keys = array_map( 'strval', array_keys( $values ) );
 	$sorted = $keys;
 	sort( $sorted );
+	$tokens = array_map( static fn( string $name ): string => substr( $name, strlen( '--page-' ) ), array_keys( \Nino\Components::PAGE ) );
 
 	foreach( $values as $key => $value )
-		if( is_string( $value ) === false || $value === '' || str_starts_with( (string) $key, $component. '.' ) === false )
+		if( is_string( $value ) === false || $value === '' || ( $component === 'page' ? in_array( (string) $key, $tokens, true ) === false : str_starts_with( (string) $key, $component. '.' ) === false ) )
 			return 'the value of '. $key. ' is no string or the token is no token of '. $component;
 
 	return $keys === $sorted ? '' : 'the names are not in order';
@@ -122,7 +123,8 @@ $wanted = [ 'basis', 'builder', 'design', 'theme', 'theme-lab' ];
 foreach( glob( $pool. '/*/parts/*/part.json' ) ?: [] as $file )
 	$wanted[] = explode( '@', (string) ( ( (array) json_decode( (string) file_get_contents( $file ), true ) )['contract'] ?? '' ) )[0];
 
-$wanted = array_values( array_unique( $wanted ) );
+// The contract kernel of the entries of the page is the kernel, no feature
+$wanted = array_values( array_diff( array_unique( $wanted ), [ 'kernel' ] ) );
 sort( $wanted );
 
 check( 'the list of the features is the features the lab asks for and the features of the contracts of the entries, no more and no less', $needed === $wanted );
@@ -194,7 +196,8 @@ foreach( $names as $name ) {
 
 check( 'every look the feature delivers - '. count( $names ). ' - is an entry to the check of the look pool, one look of one component, with a word of its own, its key and its labels'. ( $problems !== [] ? ': '. json_encode( $problems ) : '' ), $problems === [] );
 
-check( 'the components the entries are of are all in the register of this project', array_diff( array_column( $looks, 'component' ), array_keys( $appData[\Nino\Components::REGISTRY] ) ) === [] );
+// The page is no component of the register: its looks are the looks of the page
+check( 'the components the entries are of are all in the register of this project, and the page is the one that is not', array_diff( array_column( $looks, 'component' ), array_keys( $appData[\Nino\Components::REGISTRY] ), [ 'page' ] ) === [] && isset( $appData[\Nino\Components::REGISTRY]['page'] ) === false );
 
 echo "\nC. The rule of the build\n";
 
@@ -258,6 +261,7 @@ $absent = [];
 $roundFiles = [];
 $cssChecked = 0;
 $siteChecked = 0;
+$pageGrounds = [];
 
 foreach( $rounds as $round => $names ) {
 
@@ -286,20 +290,28 @@ foreach( $rounds as $round => $names ) {
 	\Nino\Http::request( $appData, $request );
 	\Nino\Http::response( $appData, $request );
 	\Nino\Html::response( $appData, $request );
+	// The ground of a look of the page is a class of the <body> that the page asks the working theme for: it is said there, and in no rule of the stylesheet
+	$pageGrounds += \Nino\Components::pageLooks( $appData )['grounds'];
 	$site = (string) @file_get_contents( $dir. '/private/assets/theme.css' );
 
 	foreach( glob( $dir. '/public/.cache/*.css' ) ?: [] as $file )
 		$site .= (string) file_get_contents( $file );
 
-	foreach( $names as $name )
-		if( ++$siteChecked && str_contains( $site, $looks[$name]['component']. '--look-'. $looks[$name]['word'] ) === false )
+	foreach( $names as $name ) {
+
+		// A look of the page writes its values as one rule on :root, else its css as it is; a look that has neither (only a ground, a class of the <body>) writes no rule
+		$asked = $looks[$name]['component'] === 'page' ? ( $looks[$name]['tokens'] !== [] ? ':root.page--look-'. $looks[$name]['word']. ' {' : ( $looks[$name]['css'] !== null ? '/* page look '. $looks[$name]['word']. ' */' : '' ) ) : $looks[$name]['component']. '--look-'. $looks[$name]['word'];
+
+		if( ++$siteChecked && ( $asked === '' ? str_contains( $site, 'page--look-'. $looks[$name]['word'] ) === true : str_contains( $site, $asked ) === false ) )
 			$absent[] = $name;
+	}
 }
 
 sort( $taken );
 
 check( 'the working theme takes every entry, in rounds that the room of its components allows'. ( $refused !== [] ? ': '. json_encode( $refused ) : '' ), $refused === [] && $taken === array_keys( $looks ) );
 check( 'the css of each is in the working theme of its round, byte for byte, and a look with no css has no file'. ( $missing !== [] ? ': '. json_encode( $missing ) : '' ), $missing === [] );
+check( 'the page knows the ground of each look of the page after the import of its round: the one delivered, and of no other look of the page', array_map( static fn( array $look ): ?string => $look['ground'], array_filter( $looks, static fn( array $look, string $name ): bool => $look['component'] === 'page' && $look['ground'] !== null, ARRAY_FILTER_USE_BOTH ) ) === array_combine( array_map( static fn( string $look ): string => 'page-'. $look, array_keys( $pageGrounds ) ), array_values( $pageGrounds ) ) );
 check( 'the css of the website has each look after the import of its round'. ( $absent !== [] ? ': '. json_encode( $absent ) : '' ), $absent === [] );
 
 echo "\nE. The values\n";
@@ -378,6 +390,9 @@ $said = [
 	'newsletter-signup-large' => [ 'newsletter-signup.size' => '115%' ],
 	'newsletter-signup-line' => [ 'newsletter-signup.radius' => '0' ],
 	'newsletter-signup-pill' => [ 'newsletter-signup.radius' => '999px' ],
+	'page-compact' => [ 'space-1' => '85%', 'space-spread' => '0.8', 'text-5' => '90%', 'text-6' => '85%' ],
+	'page-legal' => [ 'text-5' => '80%', 'text-6' => '70%', 'weight-title' => '600', 'width' => '44rem' ],
+	'page-reading' => [ 'leading' => '1.75', 'text-2' => '112%', 'width' => '46rem' ],
 	'posts-pager-round' => [ 'posts-pager.radius' => '999px' ],
 	'posts-pager-square' => [ 'posts-pager.radius' => '0' ],
 	'protected-form-bold' => [ 'protected-form.radius' => '0' ],
@@ -431,6 +446,8 @@ check( 'the looks of values are the ones planned and say the values planned: no 
 // The ground each look stands on
 $grounds = [
 	'header-wrap-dark' => 'dark',
+	'page-brand' => 'primary',
+	'page-dark' => 'dark',
 	'section-col-bubble' => 'tint',
 	'section-col-cap' => 'base',
 	'section-col-feature' => 'primary',
@@ -492,6 +509,9 @@ $withoutCss = [
 	'image-square',
 	'newsletter-signup-large',
 	'newsletter-signup-pill',
+	'page-compact',
+	'page-legal',
+	'page-reading',
 	'posts-pager-round',
 	'posts-pager-square',
 	'protected-form-pill',
@@ -620,6 +640,11 @@ $directions = [
 	'newsletter-signup-line' => [ 'clear', 'editorial', 'fine' ],
 	'newsletter-signup-pill' => [ 'soft', 'playful' ],
 	'newsletter-signup-soft' => [ 'soft', 'modern' ],
+	'page-brand' => [ 'poster', 'playful' ],
+	'page-compact' => [ 'clear', 'technical' ],
+	'page-dark' => [ 'poster', 'modern' ],
+	'page-legal' => [ 'clear', 'classic' ],
+	'page-reading' => [ 'editorial', 'fine' ],
 	'posts-pager-round' => [ 'soft', 'modern' ],
 	'posts-pager-square' => [ 'clear', 'sharp' ],
 	'protected-form-bold' => [ 'sharp', 'poster' ],
@@ -758,15 +783,18 @@ $unwritten = [];
 foreach( $said as $name => $values ) {
 
 	$look = $looks[$name];
+	$page = $look['component'] === 'page';
 	$css = (string) ( $compiledOf[$roundOf[$name] ?? 0]['css'] ?? '' );
-	$from = strpos( $css, '/* look '. $look['component']. '.'. $look['word']. ' */' );
+	$selector = $page ? ':root.page--look-'. $look['word']. ' {' : '.'. $look['component']. '--look-'. $look['word']. ' {';
+	$from = strpos( $css, $page ? $selector : '/* look '. $look['component']. '.'. $look['word']. ' */' );
 	$rule = $from === false ? '' : (string) strstr( substr( $css, $from ), '}', true );
 
 	foreach( $values as $key => $value ) {
 
-		$spec = $groups[$look['group']]['tokens'][$key];
+		// The tokens of the page are named without the page and written as --page-<name>
+		$spec = $page ? [ 'token' => '--page-'. $key ] + \Nino\Components::PAGE['--page-'. $key] : $groups[$look['group']]['tokens'][$key];
 
-		if( str_contains( $rule, '.'. $look['component']. '--look-'. $look['word']. ' {' ) === false || str_contains( $rule, $spec['token']. ': '. \Nino\Components::written( $spec, $value ). ';' ) === false )
+		if( str_contains( $rule, $selector ) === false || str_contains( $rule, $spec['token']. ': '. \Nino\Components::written( $spec, $value ). ';' ) === false )
 			$unwritten[] = $name. ' '. $key;
 	}
 }

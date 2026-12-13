@@ -1,0 +1,6 @@
+/* The header, the sections and the footer set color-scheme: var(--brand-scheme) on their own wraps, so the ground of the body alone leaves them light; the wraps take the dark scheme under this look */
+.page--look-dark .header-wrap,
+.page--look-dark .section-wrap,
+.page--look-dark .footer-wrap {
+	color-scheme: dark;
+}

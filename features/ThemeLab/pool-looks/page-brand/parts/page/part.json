@@ -1,0 +1,18 @@
+{
+	"contract": "kernel@^2.0",
+	"looks": {
+		"page": {
+			"brand": {
+				"label": {
+					"de_DE": "Markenfläche",
+					"en_US": "Brand colour"
+				},
+				"directions": [
+					"poster",
+					"playful"
+				],
+				"ground": "primary"
+			}
+		}
+	}
+}

@@ -1,0 +1,23 @@
+{
+	"contract": "kernel@^2.0",
+	"looks": {
+		"page": {
+			"legal": {
+				"label": {
+					"de_DE": "Rechtstext",
+					"en_US": "Legal text"
+				},
+				"directions": [
+					"clear",
+					"classic"
+				],
+				"tokens": {
+					"text-5": "80%",
+					"text-6": "70%",
+					"weight-title": "600",
+					"width": "44rem"
+				}
+			}
+		}
+	}
+}

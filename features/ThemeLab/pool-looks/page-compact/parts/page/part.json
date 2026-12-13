@@ -1,0 +1,23 @@
+{
+	"contract": "kernel@^2.0",
+	"looks": {
+		"page": {
+			"compact": {
+				"label": {
+					"de_DE": "Kompakt",
+					"en_US": "Compact"
+				},
+				"directions": [
+					"clear",
+					"technical"
+				],
+				"tokens": {
+					"space-1": "85%",
+					"space-spread": "0.8",
+					"text-5": "90%",
+					"text-6": "85%"
+				}
+			}
+		}
+	}
+}

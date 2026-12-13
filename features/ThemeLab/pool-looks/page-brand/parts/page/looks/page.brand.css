@@ -1,0 +1,2 @@
+/*	The footer stands on the ground alt, a light surface, while the ground of the page turns the ink of the footer to the light ink of the brand colour: the writing was white on light grey (measured at 375 and 1280 px). The footer takes the ground of the page, as the header and the sections do	*/
+.page--look-brand .footer-wrap { background-color: var(--brand-ground); }

@@ -1,0 +1,18 @@
+{
+	"contract": "kernel@^2.0",
+	"looks": {
+		"page": {
+			"dark": {
+				"label": {
+					"de_DE": "Dunkel",
+					"en_US": "Dark"
+				},
+				"directions": [
+					"poster",
+					"modern"
+				],
+				"ground": "dark"
+			}
+		}
+	}
+}

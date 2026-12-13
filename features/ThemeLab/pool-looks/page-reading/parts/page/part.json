@@ -1,0 +1,22 @@
+{
+	"contract": "kernel@^2.0",
+	"looks": {
+		"page": {
+			"reading": {
+				"label": {
+					"de_DE": "Lesebreite",
+					"en_US": "Reading width"
+				},
+				"directions": [
+					"editorial",
+					"fine"
+				],
+				"tokens": {
+					"leading": "1.75",
+					"text-2": "112%",
+					"width": "46rem"
+				}
+			}
+		}
+	}
+}
