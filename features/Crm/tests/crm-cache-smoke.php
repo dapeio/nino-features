@@ -463,8 +463,8 @@ try {
 	sort( $reads );
 	$expected = [ 'crm-clients/delete-preview', 'crm-clients/get', 'crm-clients/list', 'crm-logbook/list', 'crm-projects/get', 'crm-projects/list', 'crm-projects/shares', 'crm-tasks/list', 'crm-tasks/open', 'crm/notifications', 'crm/overview',
 		'crm/settings-get', 'crm/status', 'elements/get', 'elements/list', 'elements/types', 'text/keys' ];
-	check( 'the actions of the core that are reads are the 17 that only read - the lists, the cards, the questions before a deletion and the screens - and the 25 others of its 42 are not', $reads === $expected
-		&& count( array_filter( $table, static fn( array $action ): bool => $action['package'] === 'crm' && $action['reads'] === false ) ) === 25 );
+	check( 'the actions of the core that are reads are the 17 that only read - the lists, the cards, the questions before a deletion and the screens - and the 26 others of its 43 are not', $reads === $expected
+		&& count( array_filter( $table, static fn( array $action ): bool => $action['package'] === 'crm' && $action['reads'] === false ) ) === 26 );
 	check( 'a package says which of its actions read: the probe of the suite names one of its five, and the others, the one that takes a file among them, are none', array_keys( array_filter( $table, static fn( array $action ): bool => $action['package'] === 'crm-probe' && $action['reads'] === true ) ) === [ 'crm-probe/read' ] );
 
 	/*	An action of the core that writes and went through drops the cache	*/

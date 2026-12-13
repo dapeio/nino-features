@@ -25,6 +25,13 @@ namespace Nino\Modules\Crm {
 	 *								with the client the project belongs to; when a project changes its client, the release to its new client ends and the others stay. The core writes the logbook entries of both (project-shared,
 	 *								project-unshared).
 	 *
+	 *								The division of a project (the column division of project_states, '' for none, the key of an element of the type /crm-divisions: see Divisions) is the one that counts for everything that hangs on the project. It is
+	 *								never read from the client: a project is given the division its client has by default once, when its element is written (inherit(), whichever way the element comes - the surface, add(), the Elements panel of
+	 *								the workbench), and the row of project_states is made then, and changing the default of the client changes no project. A key that is stored and has no element (Divisions) stays stored and is read as it is,
+	 *								never as none. setDivision() changes it. A phase may name a division (the field division of the type /crm-phases, '' for all); it fits a project when its division is '' or the project's is '' or both are the same
+	 *								or the division the phase names has no element (phaseFits()), and only a phase that fits is put into a project: setPhase() refuses another, and setDivision() takes the phase out of the project in the one
+	 *								statement that changes the division when it does not fit the new one.
+	 *
 	 *								add() is what a package calls to make a project for a client, with its own key as the source: the entry of the logbook that says it was made is the package's own, with the sentence it gives.
 	 *
 	 *	@package						Dape/Nino
@@ -163,14 +170,14 @@ namespace Nino\Modules\Crm {
 		 *	@param		array 		&$appData
 		 *	@param		string		$locale				The language of the titles; '' for the current one. A language that has no title takes it from another, as the kernel does
 		 *
-		 *	@return 	array											key, title ('' for none: the words of the module stand in for it) and order of each
+		 *	@return 	array											key, title ('' for none: the words of the module stand in for it), order and division (the key of the division the phase is for, '' for all) of each
 		 */
 		public static function phases( array &$appData, string $locale = '' ): array {
 
 			return (array) self::remember( $appData, 'phases|'. $locale, static function() use ( &$appData, $locale ): array {
 
 				if( self::phasesMissing( $appData ) === true )
-					return array_map( static fn( string $key, int $index ): array => [ 'key' => $key, 'title' => '', 'order' => ( $index + 1 ) * 10 ], self::PHASES, array_keys( self::PHASES ) );
+					return array_map( static fn( string $key, int $index ): array => [ 'key' => $key, 'title' => '', 'order' => ( $index + 1 ) * 10, 'division' => '' ], self::PHASES, array_keys( self::PHASES ) );
 
 				$phases = [];
 
@@ -184,7 +191,8 @@ namespace Nino\Modules\Crm {
 
 					$element = \Nino\Elements::getElementWithFallback( $appData, $uri, $locale );
 					$order = is_array( $element ) === true && is_int( $element['order'] ?? null ) === true ? $element['order'] : ( is_int( $hit['order'] ?? null ) === true ? $hit['order'] : 0 );
-					$phases[] = [ 'key' => $key, 'title' => is_array( $element ) === true && is_string( $element['title'] ?? null ) === true ? trim( $element['title'] ) : '', 'order' => $order ];
+					$division = is_array( $element ) === true && is_string( $element['division'] ?? null ) === true ? $element['division'] : ( is_string( $hit['division'] ?? null ) === true ? $hit['division'] : '' );
+					$phases[] = [ 'key' => $key, 'title' => is_array( $element ) === true && is_string( $element['title'] ?? null ) === true ? trim( $element['title'] ) : '', 'order' => $order, 'division' => $division ];
 				}
 
 				usort( $phases, static fn( array $a, array $b ): int => [ $a['order'], $a['key'] ] <=> [ $b['order'], $b['key'] ] );
@@ -194,15 +202,15 @@ namespace Nino\Modules\Crm {
 		}
 
 		/**
-		 *	The phases as the screens of the surface take them: the key and the title in the native language ('' where the phase has none: the screen says the word of the module)
+		 *	The phases as the screens of the surface take them: the key, the title in the native language ('' where the phase has none: the screen says the word of the module) and the division the phase is for ('' for all)
 		 *
 		 *	@param		array 		&$appData
 		 *
-		 *	@return 	array											key and title of each, in the order of the work
+		 *	@return 	array											key, title and division of each, in the order of the work
 		 */
 		public static function phaseList( array &$appData ): array {
 
-			return array_map( static fn( array $phase ): array => [ 'key' => $phase['key'], 'title' => $phase['title'] ], self::phases( $appData, \Nino\Locales::getNativeLocale( $appData ) ) );
+			return array_map( static fn( array $phase ): array => [ 'key' => $phase['key'], 'title' => $phase['title'], 'division' => $phase['division'] ], self::phases( $appData, \Nino\Locales::getNativeLocale( $appData ) ) );
 		}
 
 		/**
@@ -236,7 +244,7 @@ namespace Nino\Modules\Crm {
 		 *	@param		bool			$openOnly			Leave out the projects that are done
 		 *	@param		string		$search				Part of the title or of the name the project is shown by, P-0001 (case does not matter, no wildcards)
 		 *
-		 *	@return 	array											id, title, client (the number), description, started, done of each - and the figures the packages add (figures(): one question for all the projects), phase ('' for none) and favorite; one query for all the states
+		 *	@return 	array											id, title, client (the number), description, started, done of each - and the figures the packages add (figures(): one question for all the projects), phase ('' for none), favorite and division (the key as it is stored, '' for none); one query for all the states
 		 */
 		public static function list( array &$appData, ?string $clientNumber = null, bool $openOnly = false, string $search = '' ): array {
 
@@ -262,7 +270,7 @@ namespace Nino\Modules\Crm {
 			$projects = [];
 
 			foreach( $rows as $project )
-				$projects[] = $project + ( $figures[$project['id']] ?? [] ) + [ 'phase' => $states[$project['id']]['phase'] ?? '', 'favorite' => $states[$project['id']]['favorite'] ?? false ];
+				$projects[] = $project + ( $figures[$project['id']] ?? [] ) + [ 'phase' => $states[$project['id']]['phase'] ?? '', 'favorite' => $states[$project['id']]['favorite'] ?? false, 'division' => $states[$project['id']]['division'] ?? '' ];
 
 			return $projects;
 		}
@@ -273,7 +281,7 @@ namespace Nino\Modules\Crm {
 		 *	@param		array 		&$appData
 		 *	@param		string		$id						The name of the element, the last part of its uri
 		 *
-		 *	@return 	array|null								id, title, client, description, started, done, phase, favorite; null for none
+		 *	@return 	array|null								id, title, client, description, started, done, phase, favorite, division; null for none
 		 */
 		public static function get( array &$appData, string $id ): ?array {
 
@@ -287,7 +295,7 @@ namespace Nino\Modules\Crm {
 
 			$state = self::state( $appData, $id );
 
-			return self::shape( $element + [ '.uri' => self::TYPE. '/'. $id ] ) + [ 'phase' => $state['phase'], 'favorite' => $state['favorite'] ];
+			return self::shape( $element + [ '.uri' => self::TYPE. '/'. $id ] ) + [ 'phase' => $state['phase'], 'favorite' => $state['favorite'], 'division' => $state['division'] ];
 		}
 
 		/**
@@ -334,13 +342,43 @@ namespace Nino\Modules\Crm {
 		 *	@param		array 		&$appData
 		 *	@param		string		$id						The id of a project; a project without a row, and an id that is none, has no phase and no mark
 		 *
-		 *	@return 	array											phase (one of phaseKeys(), '' for none) and favorite (bool)
+		 *	@return 	array											phase (one of phaseKeys(), '' for none), favorite (bool) and division (the key as the row holds it, whether a division has it or not; '' for none)
 		 */
 		public static function state( array &$appData, string $id ): array {
 
-			$row = preg_match( self::ID, $id ) === 1 ? Db::row( $appData, 'SELECT phase, favorite FROM project_states WHERE project = :project', [ 'project' => $id ] ) : null;
+			$row = preg_match( self::ID, $id ) === 1 ? Db::row( $appData, 'SELECT phase, favorite, division FROM project_states WHERE project = :project', [ 'project' => $id ] ) : null;
 
-			return [ 'phase' => self::phaseOf( $appData, (string) ( $row['phase'] ?? '' ) ), 'favorite' => $row !== null && (int) $row['favorite'] === 1 ];
+			return [ 'phase' => self::phaseOf( $appData, (string) ( $row['phase'] ?? '' ) ), 'favorite' => $row !== null && (int) $row['favorite'] === 1, 'division' => (string) ( $row['division'] ?? '' ) ];
+		}
+
+		/**
+		 *	Whether a phase fits a project of a division: the phase is for all divisions (''), or the project has none (''), or both are of the same division, or the division the phase names has no element - a phase that cannot be
+		 *	placed loses nobody a phase (the division of a project, by contrast, is never read as none). Nothing is read from the database
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		string		$phaseDivision	The division of the phase, as phases() has it
+		 *	@param		string		$division			The division of the project
+		 *
+		 *	@return 	bool
+		 */
+		public static function phaseFits( array &$appData, string $phaseDivision, string $division ): bool {
+
+			return $phaseDivision === '' || $division === '' || $phaseDivision === $division || Divisions::known( $appData, $phaseDivision ) === false;
+		}
+
+		/**
+		 *	The keys of the phases that fit a division, in the order of the work
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		string		$division			The division of a project
+		 *
+		 *	@return 	array
+		 */
+		public static function phasesFor( array &$appData, string $division ): array {
+
+			return array_column( array_filter( self::phases( $appData ), static function( array $phase ) use ( &$appData, $division ): bool {
+				return self::phaseFits( $appData, $phase['division'], $division );
+			} ), 'key' );
 		}
 
 		/**
@@ -348,9 +386,9 @@ namespace Nino\Modules\Crm {
 		 *
 		 *	@param		array 		&$appData
 		 *	@param		string		$id						The id of a project
-		 *	@param		string		$phase				One of phaseKeys(), or '' for none
+		 *	@param		string		$phase				One of the phases that fit the division of the project (phasesFor()), or '' for none
 		 *
-		 *	@return 	array|string							The state as state() has it, with the id of the project; 'unknown' for a project that is not there, 'invalid' for a phase that is none of them
+		 *	@return 	array|string							The state as state() has it, with the id of the project; 'unknown' for a project that is not there, 'invalid' for a phase that is none of them or does not fit the division of the project
 		 */
 		public static function setPhase( array &$appData, string $id, string $phase ): array|string {
 
@@ -360,11 +398,75 @@ namespace Nino\Modules\Crm {
 			if( self::get( $appData, $id ) === null )
 				return 'unknown';
 
-			Db::exec( $appData, 'INSERT INTO project_states ( project, phase ) VALUES ( :project, :phase ) ON CONFLICT ( project ) DO UPDATE SET phase = excluded.phase', [ 'project' => $id, 'phase' => $phase ] );
+			$division = self::state( $appData, $id )['division'];
+
+			if( $phase !== '' && in_array( $phase, self::phasesFor( $appData, $division ), true ) === false )
+				return 'invalid';
+
+			return self::writePhase( $appData, $id, $phase, $division );
+		}
+
+		/**
+		 *	The write of setPhase(): the phase is put into the row only while the row still holds the division the phase was checked against. A setDivision() that came between the check and this statement changed the division and
+		 *	took the phase out of the project as it saw fit; the write that follows it does not put back a phase that does not fit - it is answered as a phase that does not fit
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		string		$id
+		 *	@param		string		$phase
+		 *	@param		string		$division			The division of the project the phase was checked against
+		 *
+		 *	@return 	array|string							As setPhase() has it
+		 */
+		private static function writePhase( array &$appData, string $id, string $phase, string $division ): array|string {
+
+			$changed = Db::exec( $appData, 'INSERT INTO project_states ( project, phase, division ) VALUES ( :project, :phase, :division ) ON CONFLICT ( project ) DO UPDATE SET phase = excluded.phase WHERE project_states.division = :division', [ 'project' => $id, 'phase' => $phase, 'division' => $division ] );
 
 			self::forget( $appData );
 
-			return [ 'id' => $id ] + self::state( $appData, $id );
+			return $changed === 0 ? 'invalid' : [ 'id' => $id ] + self::state( $appData, $id );
+		}
+
+		/**
+		 *	Give a project a division, or take it out of the one it has. The division and the phase change in one statement: where the phase of the project does not fit the new division the same statement empties it, so that no
+		 *	phase stays in a project that it does not fit - also for a project that had no division before the call and is in the phase of another division. The row of the project is made where it has none. What the row holds of the favorite stays.
+		 *	A key is valid where it is '' or a division has it, or it is the key the project holds already (also where its element is gone: a project with such a key stays savable as long as the call does not change it)
+		 *
+		 *	The order of two writers of one project: a setPhase() that checked the phase against the old division and writes after this statement is answered 'invalid' (writePhase()); one that wrote before it has its phase taken out
+		 *	when it does not fit. A phase that is written to the type file at the same moment (Projects::callbackPhaseWrite() counts the projects in it first) is a second store: a project that was put into it between the count and the write of the file
+		 *	may stay in a phase that does not fit until its division or its phase is changed; no row is lost and nothing reads it as another division
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		string		$id						The id of a project
+		 *	@param		string		$key					A key of Divisions::known(), the key the project holds, or '' for none
+		 *
+		 *	@return 	array|string							The state as state() has it, with the id of the project, division and phase_cleared (whether the phase of the project was taken out by this call); 'unknown' for a project that is not there, 'invalid' for a key that is none of them
+		 */
+		public static function setDivision( array &$appData, string $id, string $key ): array|string {
+
+			if( self::get( $appData, $id ) === null )
+				return 'unknown';
+
+			$before = self::state( $appData, $id );
+
+			if( $key !== '' && $key !== $before['division'] && Divisions::known( $appData, $key ) === false )
+				return 'invalid';
+
+			$params = [ 'project' => $id, 'division' => $key ];
+			$fits = [];
+
+			// The phases that stay: the ones that fit the new division, and none for a row whose phase no phase of the type has
+			foreach( self::phasesFor( $appData, $key ) as $index => $phase ) {
+				$fits[] = ':fit'. $index;
+				$params['fit'. $index] = $phase;
+			}
+
+			Db::exec( $appData, 'INSERT INTO project_states ( project, division ) VALUES ( :project, :division ) ON CONFLICT ( project ) DO UPDATE SET division = excluded.division, phase = CASE WHEN project_states.phase IN ( \'\''. ( $fits === [] ? '' : ', '. implode( ', ', $fits ) ). ' ) THEN project_states.phase ELSE \'\' END', $params );
+
+			self::forget( $appData );
+
+			$state = self::state( $appData, $id );
+
+			return [ 'id' => $id ] + $state + [ 'phase_cleared' => $before['phase'] !== '' && $state['phase'] === '' ];
 		}
 
 		/**
@@ -566,6 +668,9 @@ namespace Nino\Modules\Crm {
 				return;
 
 			if( is_array( $change ) === true && ( $change['operation'] ?? '' ) === 'insert' && ( $change['type'] ?? '' ) === self::TYPE ) {
+
+				// Every way to a new project ends here - the surface, add(), the Elements panel of the workbench: the project takes the division its client has by default, once (add() sets ADDING for the entry of the logbook, not for this)
+				self::inherit( $appData, \Nino\Elements::getElementUriFromUri( (string) ( $change['uri'] ?? '' ) ) );
 				self::added( $appData, \Nino\Elements::getElementUriFromUri( (string) ( $change['uri'] ?? '' ) ) );
 				return;
 			}
@@ -804,6 +909,35 @@ namespace Nino\Modules\Crm {
 
 			$told = [ 'project' => $id ];
 			\Nino\Callbacks::doCallbacks( $appData, self::REMOVED, $told );
+		}
+
+		/**
+		 *	The row of a project that was made: it takes the division its client has by default, and the row is made with it - the one place that every way to a project passes (callbackCommitted()). Done once, for the project the
+		 *	element of which was written: a row that is there stays as it is (the numbers of projects are not given twice, so it is no row of this project's making), and a default the client gets later changes no project. A client that has
+		 *	no default gives ''. The element and the row are two stores: where the process ends between them the project has no row, which reads as no division, and nothing repairs it
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		string		$id						The id of the project
+		 *
+		 *	@return 	void
+		 */
+		private static function inherit( array &$appData, string $id ): void {
+
+			if( preg_match( self::ID, $id ) !== 1 )
+				return;
+
+			try {
+				$project = self::get( $appData, $id );
+				$client = $project === null ? null : Clients::byNumber( $appData, $project['client'] );
+
+				if( $project !== null )
+					Db::exec( $appData, 'INSERT INTO project_states ( project, division ) VALUES ( :project, :division ) ON CONFLICT ( project ) DO NOTHING', [ 'project' => $id, 'division' => $client === null ? '' : (string) $client['division'] ] );
+
+				self::forget( $appData );
+			}
+			catch( \PDOException $e ) {
+				trigger_error( 'Crm: the division of the project '. $id. ' could not be written', E_USER_WARNING );
+			}
 		}
 
 		/**
@@ -1773,6 +1907,27 @@ namespace Nino\Modules\Crm {
 					trigger_error( self::veto( $appData, 'phase-order', $key, (string) self::PHASE_ORDER ) );
 					return false;
 				}
+
+				// The division a phase is for: '', a division that is there, or the one it names already; and not one that takes the phase from the projects that are in it
+				if( array_key_exists( 'division', $fields ) === true ) {
+
+					try {
+						$refused = self::phaseDivisionRefusal( $appData, $key, $fields['division'] );
+					}
+					catch( \PDOException $e ) {
+						return false;
+					}
+
+					if( $refused !== null && $refused[0] === 'unknown' ) {
+						trigger_error( self::veto( $appData, 'phase-division-unknown', $key ) );
+						return false;
+					}
+
+					if( $refused !== null ) {
+						trigger_error( self::veto( $appData, 'phase-division-used', $key, (string) $refused[1] ) );
+						return false;
+					}
+				}
 			}
 
 			foreach( $typeData as $locale => $bucket ) {
@@ -1792,6 +1947,36 @@ namespace Nino\Modules\Crm {
 			}
 
 			return $typeData;
+		}
+
+		/**
+		 *	Whether the division a write gives a phase is one it may have: '', a division that is there, or the one the phase names already (also where its element is gone: the phase stays savable as long as the write does not change
+		 *	it); and, for a phase that is made already, one that leaves every project that is in the phase a project the phase fits (phaseFits()) - a project of another division in it is a reason to refuse, with the number of those projects. The
+		 *	rules are the same for the endpoint of the CRM and the Elements panel of the workbench: this is asked by both
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		string		$key					The key of the phase
+		 *	@param		mixed			$division			What the write holds as the division of the phase
+		 *
+		 *	@return 	array|null								null where the division may be had; [ 'unknown' ] for a value that is no key of a division and not the one the phase has; [ 'used', the number of projects ] where projects that are in the phase would be left in a phase that does not fit them
+		 *
+		 *	@throws		\PDOException							Where the database cannot be read: a caller that decides by the answer refuses
+		 */
+		public static function phaseDivisionRefusal( array &$appData, string $key, mixed $division ): ?array {
+
+			$stored = self::phaseBucket( self::phaseFile( $appData ) );
+			$was = is_string( $stored[$key]['division'] ?? null ) === true ? $stored[$key]['division'] : '';
+
+			if( is_string( $division ) === false || ( $division !== '' && $division !== $was && Divisions::known( $appData, $division ) === false ) )
+				return [ 'unknown' ];
+
+			// A division that is the same, none, or has no element fits every project: nothing is counted. A phase that is not made yet has no project in it
+			if( $division === $was || $division === '' || isset( $stored[$key] ) === false )
+				return null;
+
+			$count = (int) ( Db::row( $appData, 'SELECT COUNT(*) AS n FROM project_states WHERE phase = :phase AND division <> \'\' AND division <> :division', [ 'phase' => $key, 'division' => $division ] )['n'] ?? 0 );
+
+			return $count > 0 ? [ 'used', $count ] : null;
 		}
 
 		/**
@@ -1922,11 +2107,11 @@ namespace Nino\Modules\Crm {
 		}
 
 		/**
-		 *	The phase and the mark of the projects that have a row: one query
+		 *	The phase, the mark and the division of the projects that have a row: one query
 		 *
 		 *	@param		array 		&$appData
 		 *
-		 *	@return 	array											id => phase, favorite (bool)
+		 *	@return 	array											id => phase, favorite (bool), division (the key as the row holds it)
 		 */
 		private static function states( array &$appData ): array {
 
@@ -1934,8 +2119,8 @@ namespace Nino\Modules\Crm {
 
 				$states = [];
 
-				foreach( Db::rows( $appData, 'SELECT project, phase, favorite FROM project_states' ) as $row )
-					$states[(string) $row['project']] = [ 'phase' => self::phaseOf( $appData, (string) $row['phase'] ), 'favorite' => (int) $row['favorite'] === 1 ];
+				foreach( Db::rows( $appData, 'SELECT project, phase, favorite, division FROM project_states' ) as $row )
+					$states[(string) $row['project']] = [ 'phase' => self::phaseOf( $appData, (string) $row['phase'] ), 'favorite' => (int) $row['favorite'] === 1, 'division' => (string) $row['division'] ];
 
 				return $states;
 			} );

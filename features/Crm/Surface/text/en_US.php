@@ -715,6 +715,8 @@ return [
 	'veto.division-title' => 'The title of the division %s is invalid: use one line of at most %s characters.',
 	'veto.division-unanswered' => 'A package didn\'t answer whether it still uses the division %s, so the division stays as it is.',
 	'veto.division-used' => 'The division %s is still in use (clients: %s, projects: %s, phases: %s, other entries: %s).',
+	'veto.phase-division-unknown' => 'The division of the phase %s doesn\'t exist.',
+	'veto.phase-division-used' => 'The division of the phase %s can\'t be changed because projects of other divisions are in it (count: %s).',
 	'veto.phase-key' => '%s isn\'t a valid phase key.',
 	'veto.phase-order' => 'The order of the phase %s is invalid: use a whole number from 0 to %s.',
 	'veto.phase-title' => 'The title of the phase %s is invalid: use one line of at most %s characters.',

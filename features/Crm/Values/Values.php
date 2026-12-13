@@ -933,7 +933,8 @@ namespace Nino\Modules\Crm {
 
 		/**
 		 *	What a save of a phase must hold to: the key of a new one (its uri) is lower-case words divided by single hyphens, thirty characters at most - the key the rows of the projects hold and the
-		 *	pages of a package write into an attribute -, a title is one line of sixty characters at most and the order a whole number from 0 to a million
+		 *	pages of a package write into an attribute -, a title is one line of sixty characters at most, the order a whole number from 0 to a million and the division '', a division that is there or the one the phase
+		 *	has; a phase that projects of another division are in does not change to a division that does not fit them (409 with the number of those projects). The rules are the kernel's vetoes of the type (Projects::callbackPhaseWrite()), which this translates into the codes of the screens
 		 *
 		 *	@param		array 		&$appData
 		 *	@param		array 		&$request
@@ -961,6 +962,29 @@ namespace Nino\Modules\Crm {
 
 			if( array_key_exists( 'order', $fields ) === true && Projects::phaseOrderOk( $fields['order'] ) === false ) {
 				\Nino\Http::fail( $request, 400, 'the order of a phase is a whole number from 0 to '. Projects::PHASE_ORDER, 'crm_phase_order', [], 'order' );
+				return false;
+			}
+
+			if( array_key_exists( 'division', $fields ) === false )
+				return true;
+
+			$refused = false;
+
+			Api::run( $request, static function() use ( &$appData, $data, $fields, &$refused ): void {
+				$refused = Projects::phaseDivisionRefusal( $appData, self::string( $data, 'uri' ), $fields['division'] );
+			}, true );
+
+			// A database that cannot be read has answered with its own refusal
+			if( $refused === false )
+				return false;
+
+			if( $refused !== null && $refused[0] === 'unknown' ) {
+				\Nino\Http::fail( $request, 400, 'there is no such division', 'crm_phase_division_unknown', [], 'division' );
+				return false;
+			}
+
+			if( $refused !== null ) {
+				\Nino\Http::fail( $request, 409, 'projects of another division are in this phase', 'crm_phase_division', [ $refused[1] ], 'division' );
 				return false;
 			}
 

@@ -1402,7 +1402,7 @@ try {
 check( 'the route is entered: POST /crm/api, with the guard of the token', ( $a['/nino/http/routes']['POST://crm/api'] ?? null ) === [ 'uri' => '/crm/api', 'csrf' => true, 'maintenance' => false ] );
 check( 'the actions of the core are entered under their names, each a [ class, method ] that is there', array_diff( [ 'crm-clients/list', 'crm-clients/save', 'crm-projects/list', 'crm-tasks/add', 'crm-logbook/add', 'crm/status', 'crm/setup', 'crm/overview', 'crm/settings-get', 'crm/settings-save', 'crm/brand-test', 'crm/notifications', 'crm/notifications-save', 'crm/wipe', 'elements/save', 'text/savebatch' ], array_keys( \Nino\Modules\Crm\Api::actions( $a ) ) ) === []
 	&& array_filter( \Nino\Modules\Crm\Api::actions( $a ), static fn( array $action ): bool => is_callable( $action['target'] ) === false ) === [] );
-check( 'the core enters 42 actions (the 39 of the clients, projects, tasks, logbook, settings, overview, notifications, test phase and panels, and the three of the devices) and the package of the suite five of its own', count( array_filter( \Nino\Modules\Crm\Api::actions( $a ), static fn( array $action ): bool => $action['package'] === 'crm' ) ) === 42 && count( array_filter( \Nino\Modules\Crm\Api::actions( $a ), static fn( array $action ): bool => $action['package'] === 'crm-probe' ) ) === 5 );
+check( 'the core enters 43 actions (the 40 of the clients, projects, tasks, logbook, settings, overview, notifications, test phase and panels, and the three of the devices) and the package of the suite five of its own', count( array_filter( \Nino\Modules\Crm\Api::actions( $a ), static fn( array $action ): bool => $action['package'] === 'crm' ) ) === 43 && count( array_filter( \Nino\Modules\Crm\Api::actions( $a ), static fn( array $action ): bool => $action['package'] === 'crm-probe' ) ) === 5 );
 
 domSignIn( $a, '' );
 check( 'no session: 401 with the code session, and nothing is run', domAnswer( $a, 'crm-clients/list' ) === '401 session' );
@@ -1590,7 +1590,7 @@ check( 'the actions of the core are fixed whatever order the packages start in: 
 	ninoWarnings();
 	$after = \Nino\Modules\Crm\Api::actions( $fresh );
 
-	return $core === 42 && $first === true && $stolen === false && count( array_filter( $after, static fn( array $action ): bool => $action['package'] === 'crm' ) ) === 42 && $after['crm-clients/delete']['target'] === [ \Nino\Modules\Crm\Clients\Api::class, 'apiDelete' ] && isset( $after['crm-probe/early'] ) === true;
+	return $core === 43 && $first === true && $stolen === false && count( array_filter( $after, static fn( array $action ): bool => $action['package'] === 'crm' ) ) === 43 && $after['crm-clients/delete']['target'] === [ \Nino\Modules\Crm\Clients\Api::class, 'apiDelete' ] && isset( $after['crm-probe/early'] ) === true;
 } )() );
 check( 'a list with one action that is refused enters none of it', ( static function() use ( &$a ): bool {
 	$count = count( \Nino\Modules\Crm\Api::actions( $a ) );
@@ -1898,7 +1898,7 @@ check( 'the search looks in the title and in P-0001, without case; the open ones
 
 // One project
 $got = domBody( $a, 'crm-projects/get', [ 'id' => $p1 ] );
-check( 'a project is answered with its client, its phases, what holds back what a package shows, the tasks that are open and the releases', array_keys( $got ) === [ 'native', 'phases', 'project', 'waiting', 'client', 'tasks', 'shares' ] && $got['project']['id'] === '00001' && $got['client'] === [ 'id' => $ada, 'number' => 'K-0001', 'title' => 'Ada', 'active' => true ]
+check( 'a project is answered with its client, its phases, what holds back what a package shows, the tasks that are open and the releases', array_keys( $got ) === [ 'native', 'phases', 'divisions', 'project', 'waiting', 'client', 'tasks', 'shares' ] && $got['project']['id'] === '00001' && $got['client'] === [ 'id' => $ada, 'number' => 'K-0001', 'title' => 'Ada', 'active' => true ]
 	&& $got['waiting'] === null && $got['tasks'] === 0 && $got['shares'] === [] );
 foreach( [ 'no id' => null, 'an empty id' => '', 'an id that is a path' => '../00001', 'an id with a null byte' => "0000\0", 'an id that is a list' => [ '00001' ], 'an id of 101 characters' => str_repeat( 'a', 101 ), 'an id that starts with a hyphen' => '-1' ] as $label => $id )
 	check( 'crm-projects/get with '. $label. ' is the 404 crm_projects_unknown', domAnswer( $a, 'crm-projects/get', $id === null ? [] : [ 'id' => $id ] ) === '404 crm_projects_unknown' );
@@ -3233,7 +3233,7 @@ $a['./crm-probe/fail-once'] = true;
 [ $status, $body ] = domPost( $a, 'crm-clients/delete', [ 'id' => $m['a'], 'confirm' => 'K-0001' ] );
 $mid = domTables( $a );
 check( 'a step of a package after the database that fails stops the run: 500 crm_clients_delete_step with the name of the package, the database step is through and the journal says what is left', $status === 500 && $body['code'] === 'crm_clients_delete_step' && $body['params'] === [ 'probe' ]
-	&& domDiff( $before, $mid ) === [ 'clients' => -1, 'records' => -2, 'logbook' => -7, 'project_shares' => -2, 'project_states' => -1, 'tasks' => -1, 'sequences' => 1, 'crm_probe_items' => -2, 'journal' => 1 ] );
+	&& domDiff( $before, $mid ) === [ 'clients' => -1, 'records' => -2, 'logbook' => -7, 'project_shares' => -2, 'project_states' => -2, 'tasks' => -1, 'sequences' => 1, 'crm_probe_items' => -2, 'journal' => 1 ] );
 check( 'the client is gone from the list and the deletion that is not finished is in it', ( static function() use ( &$a, $m ): bool {
 	$list = domBody( $a, 'crm-clients/list' );
 
@@ -3249,7 +3249,7 @@ check( 'a press with the number that is not finished and a wrong word is refused
 [ $status, $body ] = domPost( $a, 'crm-clients/delete', [ 'number' => 'K-0001', 'confirm' => 'K-0001' ] );
 $after = domTables( $a );
 check( 'the next press finishes it: the projects and the store of the package are taken, the journal goes, the answer counts what went', $status === 200 && $body['number'] === 'K-0001' && $body['counts']['projects'] === 2 && $body['counts']['probe'] === 2 && $after['journal'] === 0 && $after['projects'] === 1 && $after['store'] === 1 && $after['crm_probe_items'] === 1 );
-check( 'every table has what the other clients had, and only that: the counts before and after, table by table', domDiff( $before, $after ) === [ 'clients' => -1, 'records' => -2, 'logbook' => -7, 'project_shares' => -2, 'project_states' => -1, 'tasks' => -1, 'sequences' => 1, 'crm_probe_items' => -2, 'projects' => -2, 'store' => -2 ] );
+check( 'every table has what the other clients had, and only that: the counts before and after, table by table', domDiff( $before, $after ) === [ 'clients' => -1, 'records' => -2, 'logbook' => -7, 'project_shares' => -2, 'project_states' => -2, 'tasks' => -1, 'sequences' => 1, 'crm_probe_items' => -2, 'projects' => -2, 'store' => -2 ] );
 check( 'the second press and a press by the id say there is nothing: 404 both', domAnswer( $a, 'crm-clients/delete', [ 'number' => 'K-0001', 'confirm' => 'K-0001' ] ) === '404 crm_clients_unknown' && domAnswer( $a, 'crm-clients/delete', [ 'id' => $m['a'], 'confirm' => 'K-0001' ] ) === '404 crm_clients_unknown' );
 check( 'what hung on the other clients is there: the project of Bea, its task, the release to nobody - the release of it to Ada went with her -, her item and her place in the store', ( static function() use ( &$a, $m ): bool {
 	return \Nino\Modules\Crm\Projects::get( $a, $m['p3'] )['client'] === 'K-0002' && domCount( $a, 'tasks', 'project = \''. $m['p3']. '\'' ) === 1 && domCount( $a, 'project_shares' ) === 0 && domCount( $a, 'crm_probe_items', 'client_id = '. $m['b'] ) === 1 && domCount( $a, 'logbook', 'client_id = '. $m['b'] ) >= 1;
@@ -6258,7 +6258,7 @@ $file = $where. '/private/elements/crm-projects.php';
 $kept = (string) file_get_contents( $file );
 $rowsOf = static function( array &$request ): array { return [ domCount( $request, 'tasks' ), domCount( $request, 'project_states' ), domCount( $request, 'project_shares' ), domCount( $request, 'logbook' ), domCount( $request, 'clients' ), count( \Nino\Modules\Crm\Erasure::pending( $request ) ) ]; };
 $start = $rowsOf( $a );
-check( 'there are rows of projects to lose: tasks, a phase, a release, entries of the logbook, and a deletion that is open', $start[0] === 2 && $start[1] === 1 && $start[2] === 2 && $start[3] >= 1 && $start[5] === 1 );
+check( 'there are rows of projects to lose: tasks, a phase, a release, entries of the logbook, and a deletion that is open', $start[0] === 2 && $start[1] === 3 && $start[2] === 2 && $start[3] >= 1 && $start[5] === 1 );
 
 foreach( [ 'a type file that is not there' => null, 'a type file with no model' => "<?php return [];\n", 'a type file that holds no array' => "<?php return 'x';\n" ] as $what => $content ) {
 
@@ -6281,7 +6281,7 @@ foreach( [ 'a type file that is not there' => null, 'a type file with no model' 
 file_put_contents( $file, $kept );
 $back = domRequest( $where );
 domSignIn( $back, 'admin@example.org' );
-check( 'the type file back: everything is there as it was, nothing is a leftover, and the client that was not named is deleted as it always is', $rowsOf( $back ) === $start && \Nino\Modules\Crm\Projects::strays( $back ) === [] && domAnswer( $back, 'crm-clients/delete', [ 'id' => $dora, 'confirm' => 'K-0004' ] ) === '200 -' && domCount( $back, 'tasks' ) === 2 && domCount( $back, 'project_states' ) === 1 );
+check( 'the type file back: everything is there as it was, nothing is a leftover, and the client that was not named is deleted as it always is', $rowsOf( $back ) === $start && \Nino\Modules\Crm\Projects::strays( $back ) === [] && domAnswer( $back, 'crm-clients/delete', [ 'id' => $dora, 'confirm' => 'K-0004' ] ) === '200 -' && domCount( $back, 'tasks' ) === 2 && domCount( $back, 'project_states' ) === 3 );
 check( 'and a project whose element is not there in a type file that can be read is a leftover, and is cleared: the one true case still works', ( static function() use ( &$back ): bool {
 
 	\Nino\Modules\Crm\Db::exec( $back, 'INSERT INTO tasks ( project, text, position, created_at, updated_at ) VALUES ( \'99999\', \'orphan\', 1, \'2026-01-01T00:00:00Z\', \'2026-01-01T00:00:00Z\' )' );

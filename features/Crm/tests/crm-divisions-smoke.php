@@ -60,23 +60,27 @@ function dvRemove( string $folder ): void {
 }
 
 /*	The features directory of the suite: a folder of its own with a copy of the feature, never the folder of the catalogue	*/
-$features = sys_get_temp_dir(). '/nino-crm-divisions-features-'. bin2hex( random_bytes( 6 ) );
-mkdir( $features, 0755, true );
-mkdir( $features. '/Crm', 0755, true );
+if( str_ends_with( (string) ( $argv[1] ?? '' ), '-worker' ) === true )
+	$features = (string) $argv[2];
+else {
+	$features = sys_get_temp_dir(). '/nino-crm-divisions-features-'. bin2hex( random_bytes( 6 ) );
+	mkdir( $features, 0755, true );
+	mkdir( $features. '/Crm', 0755, true );
 
-foreach( [ 'Crm.php', 'feature.php' ] as $file )
-	copy( $source. '/'. $file, $features. '/Crm/'. $file );
+	foreach( [ 'Crm.php', 'feature.php' ] as $file )
+		copy( $source. '/'. $file, $features. '/Crm/'. $file );
 
-foreach( array_diff( (array) scandir( $source ), [ '.', '..', 'tests' ] ) as $folder )
-	if( is_dir( $source. '/'. $folder ) === true )
-		dvCopy( $source. '/'. $folder, $features. '/Crm/'. $folder );
+	foreach( array_diff( (array) scandir( $source ), [ '.', '..', 'tests' ] ) as $folder )
+		if( is_dir( $source. '/'. $folder ) === true )
+			dvCopy( $source. '/'. $folder, $features. '/Crm/'. $folder );
 
-// The folders of this run - the features directory and the sandboxes of its worlds - go with it whichever way it ends: the end of the suite, a pin that fell, an exception that nothing catches
-register_shutdown_function( static function() use ( $features ): void {
+	// The folders of this run - the features directory and the sandboxes of its worlds - go with it whichever way it ends: the end of the suite, a pin that fell, an exception that nothing catches
+	register_shutdown_function( static function() use ( $features ): void {
 
-	foreach( array_merge( [ $features ], (array) ( $GLOBALS['dvSandboxes'] ?? [] ) ) as $folder )
-		dvRemove( (string) $folder );
-} );
+		foreach( array_merge( [ $features ], (array) ( $GLOBALS['dvSandboxes'] ?? [] ) ) as $folder )
+			dvRemove( (string) $folder );
+	} );
+}
 
 defined( 'NINO_FEATURES_DIR' ) === false || exit( "crm-divisions-smoke.php names its own features directory: NINO_FEATURES_DIR is defined already\n" );
 define( 'NINO_FEATURES_DIR', $features );
@@ -291,6 +295,107 @@ function dvAsk( array &$appData, array $listeners, callable $then ): array {
 	}
 
 	return [ $result, $said ];
+}
+
+/**
+ *	A project made through the endpoint of the Elements, the way the screen of the projects makes it
+ *
+ *	@param		array 		&$appData
+ *	@param		string		$number								The number of the client (K-0001)
+ *	@param		string		$title
+ *
+ *	@return 	string										The id of the project; '' where it was not made
+ */
+function dvProject( array &$appData, string $number, string $title = 'Album' ): string {
+
+	$body = dvBody( $appData, 'elements/save', [ 'type' => 'crm-projects', 'uri' => '', 'locale' => 'de_DE', 'isNew' => true, 'fields' => [ 'title' => $title, 'client' => $number ] ] );
+
+	return \Nino\Elements::getElementUriFromUri( (string) ( $body['element']['.uri'] ?? '' ) );
+}
+
+/**
+ *	A phase made through the endpoint of the Elements
+ *
+ *	@param		array 		&$appData
+ *	@param		string		$key
+ *	@param		string		$division							The division the phase is for; '' for all
+ *	@param		int				$order
+ *
+ *	@return 	string										The answer of the save, status and code
+ */
+function dvPhase( array &$appData, string $key, string $division, int $order = 50 ): string {
+
+	return dvAnswer( $appData, 'elements/save', [ 'type' => 'crm-phases', 'uri' => $key, 'locale' => 'de_DE', 'isNew' => true, 'fields' => [ 'title' => ucfirst( $key ), 'order' => $order, 'division' => $division ] ] );
+}
+
+/**
+ *	The row of a project in project_states
+ *
+ *	@param		array 		&$appData
+ *	@param		string		$id
+ *
+ *	@return 	array|null								phase, favorite and division as the row holds them; null where the project has no row
+ */
+function dvRow( array &$appData, string $id ): ?array {
+
+	return \Nino\Modules\Crm\Db::row( $appData, 'SELECT phase, favorite, division FROM project_states WHERE project = :project', [ 'project' => $id ] );
+}
+
+/**
+ *	The elements of the divisions go with no veto: the feature was off while the owner deleted them in the Elements panel, a package did not answer
+ *
+ *	@param		array 		&$appData
+ *	@param		array 		$keys
+ *
+ *	@return 	void
+ */
+function dvOrphan( array &$appData, array $keys ): void {
+
+	$kept = $appData['./nino/callbacks']['/nino/elements/delete/crm-divisions'] ?? null;
+	unset( $appData['./nino/callbacks']['/nino/elements/delete/crm-divisions'] );
+
+	foreach( $keys as $key )
+		\Nino\Elements::remove( $appData, 'crm-divisions', $key, [] );
+
+	if( $kept !== null )
+		$appData['./nino/callbacks']['/nino/elements/delete/crm-divisions'] = $kept;
+
+	\Nino\Modules\Crm\Divisions::forget( $appData );
+	\Nino\Modules\Crm\Projects::forget( $appData );
+}
+
+/*	The processes of the suite: a request of its own over the sandbox, told what to do by files - never by a length of time. Each changes one project for a number of rounds and looks, after each of its own writes, at the row of the project in one read	*/
+if( ( $argv[1] ?? '' ) === 'division-worker' ) {
+
+	$worker = dvRequest( (string) $argv[3] );
+	$signal = (string) $argv[4];
+	$project = (string) $argv[5];
+	$kind = (string) $argv[6];
+	$rounds = (int) $argv[7];
+	$of = [ 'p-alpha' => 'alpha', 'p-beta' => 'beta', '' => '' ];
+	$wrong = 0;
+
+	touch( $signal. '-up-'. $kind );
+
+	while( is_file( $signal. '-go' ) === false )
+		usleep( 200 );
+
+	for( $round = 0; $round < $rounds; $round++ ) {
+
+		if( $kind === 'division' )
+			\Nino\Modules\Crm\Projects::setDivision( $worker, $project, $round % 2 === 0 ? 'beta' : 'alpha' );
+		else
+			\Nino\Modules\Crm\Projects::setPhase( $worker, $project, $round % 2 === 0 ? 'p-beta' : 'p-alpha' );
+
+		$row = \Nino\Modules\Crm\Db::row( $worker, 'SELECT phase, division FROM project_states WHERE project = :project', [ 'project' => $project ] );
+
+		// A phase of one division in a project of the other is a row that must never be read
+		if( $row !== null && $of[(string) $row['phase']] !== '' && $of[(string) $row['phase']] !== (string) $row['division'] && (string) $row['division'] !== '' )
+			$wrong++;
+	}
+
+	echo $wrong;
+	exit( 0 );
 }
 
 // The tables and the columns
@@ -773,6 +878,378 @@ try {
 }
 catch( \Throwable $e ) {
 	dvCrashed( 'a client with a key that no element has', $e );
+}
+
+// The division of a new project: the one its client has, taken once, whichever way the project is made
+try {
+
+	echo "A new project\n";
+
+	[ $home, $a ] = dvWorld( 'divisions-project-new' );
+	dvMake( $a, 'alpha', 'Alpha', 10 );
+	dvMake( $a, 'beta', 'Beta', 20 );
+	$ada = dvBody( $a, 'crm-clients/save', [ 'name' => 'Ada Example', 'division' => 'alpha' ] )['client'] ?? [];
+	$bea = dvBody( $a, 'crm-clients/save', [ 'name' => 'Bea Example' ] )['client'] ?? [];
+
+	// The surface: the element API of the endpoint, as the values screen and the project form call it
+	$viaEndpoint = dvProject( $a, (string) $ada['number'], 'By the endpoint' );
+	// A package: Projects::add()
+	$added = \Nino\Modules\Crm\Projects::add( $a, (int) $ada['id'], [ 'title' => 'By a package' ], [ 'source' => 'crm-probe', 'text' => 'The package made a project' ] );
+	$viaPackage = is_array( $added ) === true ? (string) $added['project']['id'] : '';
+	// The Elements panel of the workbench: the kernel's own save
+	$saved = \Nino\Elements::save( $a, 'crm-projects', '', 'de_DE', [ 'title' => 'By the panel', 'client' => $ada['number'] ], [ 'new' => true ] );
+	$viaPanel = \Nino\Elements::getElementUriFromUri( (string) ( $saved['element']['.uri'] ?? '' ) );
+
+	check( 'a project made at the endpoint of the Elements has the division its client has by default, and a row in project_states made with it', $viaEndpoint !== '' && ( dvRow( $a, $viaEndpoint )['division'] ?? null ) === 'alpha' && \Nino\Modules\Crm\Projects::get( $a, $viaEndpoint )['division'] === 'alpha' );
+	check( 'a project made by a package through Projects::add() has it too', $viaPackage !== '' && ( dvRow( $a, $viaPackage )['division'] ?? null ) === 'alpha' && \Nino\Modules\Crm\Projects::get( $a, $viaPackage )['division'] === 'alpha' );
+	check( 'a project made where the Elements panel of the workbench writes (\\Nino\\Elements::save()) has it too', ( $saved['ok'] ?? null ) === true && $viaPanel !== '' && ( dvRow( $a, $viaPanel )['division'] ?? null ) === 'alpha' && \Nino\Modules\Crm\Projects::get( $a, $viaPanel )['division'] === 'alpha' );
+
+	$none = dvProject( $a, (string) $bea['number'], 'Without' );
+
+	check( 'a client with no default gives a project with no division: the row is made and holds \'\', never NULL', ( dvRow( $a, $none )['division'] ?? null ) === '' && \Nino\Modules\Crm\Projects::get( $a, $none )['division'] === '' && dvCount( $a, 'project_states', 'division IS NULL' ) === 0 );
+	check( 'the row made with the project holds no phase and no star', dvRow( $a, $viaEndpoint ) === [ 'phase' => '', 'favorite' => 0, 'division' => 'alpha' ] );
+
+	dvAnswer( $a, 'crm-clients/save', [ 'id' => $ada['id'], 'division' => 'beta' ] );
+	dvAnswer( $a, 'crm-clients/save', [ 'id' => $bea['id'], 'division' => 'alpha' ] );
+
+	check( 'a later change of the default of the client changes no project: the projects of Ada stay alpha, the one of Bea stays without', \Nino\Modules\Crm\Clients::get( $a, (int) $ada['id'] )['division'] === 'beta' && \Nino\Modules\Crm\Projects::get( $a, $viaEndpoint )['division'] === 'alpha'
+		&& \Nino\Modules\Crm\Projects::get( $a, $viaPackage )['division'] === 'alpha' && \Nino\Modules\Crm\Projects::get( $a, $viaPanel )['division'] === 'alpha' && \Nino\Modules\Crm\Projects::get( $a, $none )['division'] === '' );
+
+	$later = dvProject( $a, (string) $ada['number'], 'After the change' );
+
+	check( 'a project made after the change has the new default', \Nino\Modules\Crm\Projects::get( $a, $later )['division'] === 'beta' );
+
+	// A change of the project that is not its making gives it nothing
+	dvBody( $a, 'elements/save', [ 'type' => 'crm-projects', 'uri' => $none, 'locale' => 'de_DE', 'isNew' => false, 'fields' => [ 'title' => 'Without, renamed' ] ] );
+
+	check( 'saving a project a second time leaves its division: the client of Bea has a default by then and the project of Bea is still without', \Nino\Modules\Crm\Projects::get( $a, $none )['division'] === '' && \Nino\Modules\Crm\Projects::get( $a, $none )['title'] === 'Without, renamed' );
+
+	// The row that holds nothing but a division is a row like any other
+	\Nino\Modules\Crm\Db::exec( $a, 'INSERT INTO project_states ( project, division ) VALUES ( \'99998\', \'alpha\' )' );
+
+	check( 'a row that holds nothing but a division of a project that is gone is a stray, like a row that holds a phase, and sweep() clears it', \Nino\Modules\Crm\Projects::strays( $a ) === [ '99998' ] && \Nino\Modules\Crm\Projects::sweep( $a ) === [ '99998' ] && dvRow( $a, '99998' ) === null );
+
+	check( 'deleting a project takes its row with it, the division with it: at the endpoint', dvAnswer( $a, 'elements/delete', [ 'type' => 'crm-projects', 'uri' => $later, 'locale' => 'de_DE' ] ) === '200 -' && dvRow( $a, $later ) === null );
+
+	$result = \Nino\Elements::remove( $a, 'crm-projects', $viaPanel, [] );
+
+	check( 'and where the Elements panel deletes it', ( $result['ok'] ?? null ) === true && dvRow( $a, $viaPanel ) === null );
+
+	check( 'the projects of a client that is deleted take their rows with them, the divisions with them', ( static function() use ( &$a, $ada, $viaEndpoint, $viaPackage ): bool {
+
+		$answer = dvAnswer( $a, 'crm-clients/delete', [ 'id' => $ada['id'], 'confirm' => $ada['number'] ] );
+
+		return $answer === '200 -' && dvRow( $a, $viaEndpoint ) === null && dvRow( $a, $viaPackage ) === null;
+	} )() );
+
+	// The project made while the process dies between the element and the row has no division, and nothing repairs it
+	[ $home, $b ] = dvWorld( 'divisions-project-nodb' );
+	dvMake( $b, 'alpha', 'Alpha', 10 );
+	$cyd = dvBody( $b, 'crm-clients/save', [ 'name' => 'Cyd Example', 'division' => 'alpha' ] )['client'] ?? [];
+	$bare = dvProject( $b, (string) $cyd['number'], 'Died in between' );
+	\Nino\Modules\Crm\Db::exec( $b, 'DELETE FROM project_states WHERE project = :project', [ 'project' => $bare ] );
+	\Nino\Modules\Crm\Projects::forget( $b );
+
+	check( 'a project whose row was never made - the process died between the element and the row - is a project with no division: it reads \'\', can be given one, and is deleted as any other', $bare !== '' && dvRow( $b, $bare ) === null && \Nino\Modules\Crm\Projects::get( $b, $bare )['division'] === ''
+		&& dvAnswer( $b, 'crm-projects/division', [ 'id' => $bare, 'division' => 'alpha' ] ) === '200 -' && dvRow( $b, $bare )['division'] === 'alpha'
+		&& dvAnswer( $b, 'elements/delete', [ 'type' => 'crm-projects', 'uri' => $bare, 'locale' => 'de_DE' ] ) === '200 -' && dvRow( $b, $bare ) === null );
+}
+catch( \Throwable $e ) {
+	dvCrashed( 'a new project', $e );
+}
+
+// The phases of a division, and the division of a project
+try {
+
+	echo "The phases of a division\n";
+
+	[ $home, $a ] = dvWorld( 'divisions-phases' );
+	dvMake( $a, 'alpha', 'Alpha', 10 );
+	dvMake( $a, 'beta', 'Beta', 20 );
+	dvPhase( $a, 'p-alpha', 'alpha', 50 );
+	dvPhase( $a, 'p-beta', 'beta', 60 );
+	dvPhase( $a, 'p-all', '', 70 );
+
+	$ada = dvBody( $a, 'crm-clients/save', [ 'name' => 'Ada Example', 'division' => 'alpha' ] )['client'] ?? [];
+	$bea = dvBody( $a, 'crm-clients/save', [ 'name' => 'Bea Example' ] )['client'] ?? [];
+	$inAlpha = dvProject( $a, (string) $ada['number'], 'Alpha project' );
+	$inNone = dvProject( $a, (string) $bea['number'], 'Project of none' );
+
+	$phases = array_column( \Nino\Modules\Crm\Projects::phases( $a ), 'division', 'key' );
+
+	check( 'phases() and phaseList() carry the division of each phase: the keys of the divisions, \'\' for the phases that are for all - those of the unit among them', $phases['p-alpha'] === 'alpha' && $phases['p-beta'] === 'beta' && $phases['p-all'] === '' && $phases['mix'] === ''
+		&& array_column( \Nino\Modules\Crm\Projects::phaseList( $a ), 'division', 'key' ) === $phases && array_keys( \Nino\Modules\Crm\Projects::phaseList( $a )[0] ) === [ 'key', 'title', 'division' ] );
+
+	// The four sentences of the rule
+	check( 'a phase of the same division fits: a project of alpha is put into a phase of alpha', dvAnswer( $a, 'crm-projects/phase', [ 'id' => $inAlpha, 'phase' => 'p-alpha' ] ) === '200 -' && \Nino\Modules\Crm\Projects::get( $a, $inAlpha )['phase'] === 'p-alpha' );
+	check( 'a phase for all divisions fits a project of any division', dvAnswer( $a, 'crm-projects/phase', [ 'id' => $inAlpha, 'phase' => 'p-all' ] ) === '200 -' && dvAnswer( $a, 'crm-projects/phase', [ 'id' => $inNone, 'phase' => 'p-all' ] ) === '200 -' && dvAnswer( $a, 'crm-projects/phase', [ 'id' => $inAlpha, 'phase' => 'mix' ] ) === '200 -' );
+	check( 'a project with no division fits every phase: the project of none is put into a phase of alpha and into one of beta', dvAnswer( $a, 'crm-projects/phase', [ 'id' => $inNone, 'phase' => 'p-alpha' ] ) === '200 -' && dvAnswer( $a, 'crm-projects/phase', [ 'id' => $inNone, 'phase' => 'p-beta' ] ) === '200 -' );
+
+	check( 'a phase of another division does not fit: the endpoint says 400 crm_projects_phase at the field phase, Projects::setPhase() says invalid, and the phase of the project is as it was', dvAnswer( $a, 'crm-projects/phase', [ 'id' => $inAlpha, 'phase' => 'p-beta' ] ) === '400 crm_projects_phase'
+		&& \Nino\Modules\Crm\Projects::setPhase( $a, $inAlpha, 'p-beta' ) === 'invalid' && \Nino\Modules\Crm\Projects::get( $a, $inAlpha )['phase'] === 'mix' );
+	check( 'a phase that is none, a project that is none, and \'\' for none go as before', dvAnswer( $a, 'crm-projects/phase', [ 'id' => $inAlpha, 'phase' => 'nothing' ] ) === '400 crm_projects_phase' && dvAnswer( $a, 'crm-projects/phase', [ 'id' => '99999', 'phase' => 'mix' ] ) === '404 crm_projects_unknown'
+		&& dvAnswer( $a, 'crm-projects/phase', [ 'id' => '99999', 'phase' => 'p-beta' ] ) === '404 crm_projects_unknown' && dvAnswer( $a, 'crm-projects/phase', [ 'id' => $inAlpha, 'phase' => '' ] ) === '200 -' );
+
+	// The phase of a division that has no element fits every project
+	dvMake( $a, 'gamma', 'Gamma', 30 );
+	dvPhase( $a, 'p-gamma', 'gamma', 80 );
+	dvOrphan( $a, [ 'gamma' ] );
+
+	check( 'a phase whose division has no element fits every project: the project of alpha and the one of beta are put into it', \Nino\Modules\Crm\Divisions::known( $a, 'gamma' ) === false && dvAnswer( $a, 'crm-projects/phase', [ 'id' => $inAlpha, 'phase' => 'p-gamma' ] ) === '200 -' && dvAnswer( $a, 'crm-projects/phase', [ 'id' => $inNone, 'phase' => 'p-gamma' ] ) === '200 -'
+		&& in_array( 'p-gamma', \Nino\Modules\Crm\Projects::phasesFor( $a, 'beta' ), true ) === true );
+
+	// The division of a project
+	dvAnswer( $a, 'crm-projects/phase', [ 'id' => $inNone, 'phase' => 'p-beta' ] );
+	$body = dvBody( $a, 'crm-projects/division', [ 'id' => $inNone, 'division' => 'alpha' ] );
+
+	check( 'a project with no division that is in the phase of another is given a division: the phase is taken out in the same call, and the answer says it (phase_cleared)', ( $body['division'] ?? null ) === 'alpha' && ( $body['phase'] ?? null ) === '' && ( $body['phase_cleared'] ?? null ) === true );
+	check( '...and the row holds both: the division alpha and no phase; the star stays', dvRow( $a, $inNone ) === [ 'phase' => '', 'favorite' => 0, 'division' => 'alpha' ] );
+
+	dvAnswer( $a, 'crm-projects/favorite', [ 'id' => $inNone, 'on' => true ] );
+	dvAnswer( $a, 'crm-projects/phase', [ 'id' => $inNone, 'phase' => 'p-alpha' ] );
+	$body = dvBody( $a, 'crm-projects/division', [ 'id' => $inNone, 'division' => 'beta' ] );
+
+	check( 'a project that changes from one division to another and is in a phase of the first has the phase taken out; the star stays', ( $body['phase_cleared'] ?? null ) === true && dvRow( $a, $inNone ) === [ 'phase' => '', 'favorite' => 1, 'division' => 'beta' ] );
+
+	dvAnswer( $a, 'crm-projects/phase', [ 'id' => $inNone, 'phase' => 'p-all' ] );
+	$body = dvBody( $a, 'crm-projects/division', [ 'id' => $inNone, 'division' => 'alpha' ] );
+
+	check( 'a project in a phase that fits the new division keeps it: phase_cleared is false', ( $body['phase_cleared'] ?? null ) === false && ( $body['phase'] ?? null ) === 'p-all' && dvRow( $a, $inNone )['phase'] === 'p-all' );
+
+	dvAnswer( $a, 'crm-projects/phase', [ 'id' => $inNone, 'phase' => 'p-alpha' ] );
+	$body = dvBody( $a, 'crm-projects/division', [ 'id' => $inNone, 'division' => '' ] );
+
+	check( 'a project that is given none keeps its phase, whatever division the phase is of: none fits every phase', ( $body['phase_cleared'] ?? null ) === false && ( $body['phase'] ?? null ) === 'p-alpha' && ( $body['division'] ?? null ) === '' );
+
+	check( 'a division that no element has, a division that is no text and a project that is none are refused: 400 crm_projects_division at the field division, 400 for no text, 404 crm_projects_unknown - and nothing is written', ( static function() use ( &$a, $inNone ): bool {
+
+		$row = dvRow( $a, $inNone );
+
+		return dvAnswer( $a, 'crm-projects/division', [ 'id' => $inNone, 'division' => 'nothing' ] ) === '400 crm_projects_division' && dvAnswer( $a, 'crm-projects/division', [ 'id' => $inNone, 'division' => [ 'alpha' ] ] ) === '400 crm_projects_division'
+			&& dvAnswer( $a, 'crm-projects/division', [ 'id' => $inNone ] ) === '400 crm_projects_division' && dvAnswer( $a, 'crm-projects/division', [ 'id' => '99999', 'division' => 'alpha' ] ) === '404 crm_projects_unknown'
+			&& \Nino\Modules\Crm\Projects::setDivision( $a, $inNone, 'nothing' ) === 'invalid' && \Nino\Modules\Crm\Projects::setDivision( $a, '99999', 'alpha' ) === 'unknown' && dvRow( $a, $inNone ) === $row && dvRow( $a, '99999' ) === null;
+	} )() );
+
+	$no = \Nino\Modules\Crm\Projects::setDivision( $a, $inNone, 'alpha' );
+
+	check( 'Projects::setDivision() answers the state with the id, the division and phase_cleared', is_array( $no ) === true && $no['id'] === $inNone && $no['division'] === 'alpha' && array_key_exists( 'phase_cleared', $no ) === true && $no['favorite'] === true );
+
+	// Without the right
+	check( 'the action is for the owner: a request without a session is 401 and nothing is written', ( static function() use ( &$a, $inNone ): bool {
+
+		$before = dvRow( $a, $inNone );
+		$_SESSION = [];
+		unset( $a['./nino/auth/current'] );
+		$answer = dvAnswer( $a, 'crm-projects/division', [ 'id' => $inNone, 'division' => 'beta' ] );
+		\Nino\Auth::loginUser( $a, 'admin@example.org', 'correct horse battery staple' );
+
+		return $answer === '401 session' && dvRow( $a, $inNone ) === $before;
+	} )() );
+
+	// A guard that is stale: the write that checked the phase against a division the project has left
+	check( 'a phase checked against the division the project had is not put into it once the division is another: the write is refused where the row holds another division', ( static function() use ( &$a, $inNone ): bool {
+
+		dvAnswer( $a, 'crm-projects/phase', [ 'id' => $inNone, 'phase' => '' ] );
+		\Nino\Modules\Crm\Projects::setDivision( $a, $inNone, 'beta' );
+		$write = new \ReflectionMethod( \Nino\Modules\Crm\Projects::class, 'writePhase' );
+
+		// Seen as alpha, written when it is beta: the phase of alpha is not put into a project of beta
+		$stale = $write->invokeArgs( null, [ &$a, $inNone, 'p-alpha', 'alpha' ] );
+		$fresh = $write->invokeArgs( null, [ &$a, $inNone, 'p-beta', 'beta' ] );
+
+		return $stale === 'invalid' && is_array( $fresh ) === true && \Nino\Modules\Crm\Projects::get( $a, $inNone )['phase'] === 'p-beta';
+	} )() );
+}
+catch( \Throwable $e ) {
+	dvCrashed( 'the phases of a division', $e );
+}
+
+// Two processes at one project: one changes its division, the other its phase
+try {
+
+	echo "A race of two processes\n";
+
+	[ $home, $a ] = dvWorld( 'divisions-race' );
+	dvMake( $a, 'alpha', 'Alpha', 10 );
+	dvMake( $a, 'beta', 'Beta', 20 );
+	dvPhase( $a, 'p-alpha', 'alpha', 50 );
+	dvPhase( $a, 'p-beta', 'beta', 60 );
+	$ada = dvBody( $a, 'crm-clients/save', [ 'name' => 'Ada Example', 'division' => 'alpha' ] )['client'] ?? [];
+	$project = dvProject( $a, (string) $ada['number'], 'Raced' );
+	$rounds = 300;
+	$signal = $home. '/race-division';
+	$start = static fn( string $kind ): array => ( static function() use ( $home, $signal, $project, $kind, $rounds, $features, $root ): array {
+
+		$process = proc_open( [ PHP_BINARY, __FILE__, 'division-worker', $features, $home, $signal, $project, $kind, (string) $rounds ], [ 1 => [ 'pipe', 'w' ], 2 => [ 'pipe', 'w' ] ], $pipes, null, [ 'NINO_ROOT' => $root ] + getenv() );
+
+		return [ 'process' => $process, 'pipes' => $pipes ];
+	} )();
+	$runs = [ 'division' => $start( 'division' ), 'phase' => $start( 'phase' ) ];
+
+	for( $until = microtime( true ) + 120; microtime( true ) < $until && ( is_file( $signal. '-up-division' ) === false || is_file( $signal. '-up-phase' ) === false ); )
+		usleep( 1000 );
+
+	touch( $signal. '-go' );
+	$said = [];
+
+	foreach( $runs as $kind => $run ) {
+		$said[$kind] = trim( (string) stream_get_contents( $run['pipes'][1] ) );
+		stream_get_contents( $run['pipes'][2] );
+		proc_close( $run['process'] );
+	}
+
+	$row = dvRow( $a, $project );
+	$of = [ 'p-alpha' => 'alpha', 'p-beta' => 'beta', '' => '' ];
+
+	check( 'a division and a phase changed by two processes at once, '. $rounds. ' rounds each, never leave a phase in a project of the other division: neither process read such a row after a write of its own, and the row at the end is one that fits', $said === [ 'division' => '0', 'phase' => '0' ]
+		&& $row !== null && ( $of[(string) $row['phase']] === '' || $of[(string) $row['phase']] === (string) $row['division'] ) );
+}
+catch( \Throwable $e ) {
+	dvCrashed( 'a race of two processes', $e );
+}
+
+// A phase changes its division
+try {
+
+	echo "A phase that changes its division\n";
+
+	[ $home, $a ] = dvWorld( 'divisions-phase-change' );
+	dvMake( $a, 'alpha', 'Alpha', 10 );
+	dvMake( $a, 'beta', 'Beta', 20 );
+	dvPhase( $a, 'p-all', '', 50 );
+	$ada = dvBody( $a, 'crm-clients/save', [ 'name' => 'Ada Example', 'division' => 'alpha' ] )['client'] ?? [];
+	$project = dvProject( $a, (string) $ada['number'], 'In the phase' );
+	dvAnswer( $a, 'crm-projects/phase', [ 'id' => $project, 'phase' => 'p-all' ] );
+	$change = static fn( array &$appData, string $division ): array => \Nino\Elements::save( $appData, 'crm-phases', 'p-all', 'de_DE', [ 'division' => $division ], [ 'new' => false ] );
+	$edit = static fn( string $division ): array => [ 'type' => 'crm-phases', 'uri' => 'p-all', 'locale' => 'de_DE', 'isNew' => false, 'fields' => [ 'division' => $division ] ];
+
+	[ $status, $body ] = dvPost( $a, 'elements/save', $edit( 'beta' ) );
+
+	check( 'a phase that projects of another division are in is not changed to a division that does not fit them: 409 crm_phase_division at the endpoint, with the number of those projects', $status === 409 && ( $body['code'] ?? '' ) === 'crm_phase_division' && ( $body['params'] ?? null ) === [ 1 ] );
+
+	$result = [];
+	ninoErrors( static function() use ( &$a, $change, &$result ): void { $result = $change( $a, 'beta' ); } );
+	\Nino\Modules\Crm\Projects::forget( $a );
+
+	check( 'and where the Elements panel writes: the result is not ok and the sentence names the phase and the number', ( $result['ok'] ?? null ) === false && str_contains( (string) ( $result['error'] ?? '' ), 'p-all' ) === true && str_contains( (string) ( $result['error'] ?? '' ), '1' ) === true
+		&& ( \Nino\Modules\Crm\Projects::phases( $a )[array_search( 'p-all', \Nino\Modules\Crm\Projects::phaseKeys( $a ), true )]['division'] ?? 'x' ) === '' );
+
+	check( 'a division that fits is taken at both doors: the division of the project, none, and a division the project is not of where no project of another division is in the phase', dvAnswer( $a, 'elements/save', $edit( 'alpha' ) ) === '200 -' && dvAnswer( $a, 'elements/save', $edit( '' ) ) === '200 -' && ( $change( $a, 'alpha' )['ok'] ?? null ) === true && ( $change( $a, '' )['ok'] ?? null ) === true );
+
+	dvAnswer( $a, 'crm-projects/phase', [ 'id' => $project, 'phase' => '' ] );
+
+	check( 'a phase with no project in it changes to any division', dvAnswer( $a, 'elements/save', $edit( 'beta' ) ) === '200 -' && ( $change( $a, 'alpha' )['ok'] ?? null ) === true );
+
+	check( 'a division that no element has is refused as the division of a phase, at both doors: 400 crm_phase_division_unknown at the field division, and a result that is not ok', dvAnswer( $a, 'elements/save', $edit( 'nothing' ) ) === '400 crm_phase_division_unknown'
+		&& ( static function() use ( &$a, $change ): bool { $result = []; ninoErrors( static function() use ( &$a, $change, &$result ): void { $result = $change( $a, 'nothing' ); } ); return ( $result['ok'] ?? null ) === false; } )() );
+	check( 'a division that is no text is refused too', dvAnswer( $a, 'elements/save', $edit( '' ) ) === '200 -' && dvAnswer( $a, 'elements/save', [ 'type' => 'crm-phases', 'uri' => 'p-all', 'locale' => 'de_DE', 'isNew' => false, 'fields' => [ 'division' => [ 'alpha' ] ] ] ) === '400 crm_phase_division_unknown' );
+
+	check( 'a new phase is made with a division at both doors, and one that no element has is refused', dvPhase( $a, 'p-new', 'beta', 60 ) === '200 -' && dvPhase( $a, 'p-bad', 'nothing', 61 ) === '400 crm_phase_division_unknown' && ( \Nino\Elements::save( $a, 'crm-phases', 'p-two', 'de_DE', [ 'title' => 'Two', 'order' => 62, 'division' => 'beta' ], [ 'new' => true ] )['ok'] ?? null ) === true
+		&& array_column( \Nino\Modules\Crm\Projects::phases( $a ), 'division', 'key' )['p-new'] === 'beta' && in_array( 'p-bad', \Nino\Modules\Crm\Projects::phaseKeys( $a ), true ) === false );
+
+	// A phase of a division whose element is gone: the phase stays savable while the write does not change it
+	dvPhase( $a, 'p-old', 'beta', 70 );
+	dvAnswer( $a, 'crm-projects/phase', [ 'id' => $project, 'phase' => 'p-old' ] );
+	dvAnswer( $a, 'crm-projects/division', [ 'id' => $project, 'division' => 'beta' ] );
+	dvOrphan( $a, [ 'beta' ] );
+
+	check( 'a phase whose division has no element is saved while the write leaves the division, is saved with the same key sent a second time, and is refused another key that has no element', dvAnswer( $a, 'elements/save', [ 'type' => 'crm-phases', 'uri' => 'p-old', 'locale' => 'de_DE', 'isNew' => false, 'fields' => [ 'title' => 'Old, renamed' ] ] ) === '200 -'
+		&& dvAnswer( $a, 'elements/save', [ 'type' => 'crm-phases', 'uri' => 'p-old', 'locale' => 'de_DE', 'isNew' => false, 'fields' => [ 'division' => 'beta' ] ] ) === '200 -' && dvAnswer( $a, 'elements/save', [ 'type' => 'crm-phases', 'uri' => 'p-old', 'locale' => 'de_DE', 'isNew' => false, 'fields' => [ 'division' => 'other' ] ] ) === '400 crm_phase_division_unknown' );
+}
+catch( \Throwable $e ) {
+	dvCrashed( 'a phase that changes its division', $e );
+}
+
+// A project with no division does not hold a phase back from a division
+try {
+
+	echo "A phase and the projects with no division\n";
+
+	[ $home, $a ] = dvWorld( 'divisions-phase-none' );
+	dvMake( $a, 'alpha', 'Alpha', 10 );
+	dvMake( $a, 'beta', 'Beta', 20 );
+	dvPhase( $a, 'p-one', '', 50 );
+	dvPhase( $a, 'p-two', '', 60 );
+	$ada = dvBody( $a, 'crm-clients/save', [ 'name' => 'Ada Example', 'division' => 'alpha' ] )['client'] ?? [];
+	$bea = dvBody( $a, 'crm-clients/save', [ 'name' => 'Bea Example', 'division' => 'beta' ] )['client'] ?? [];
+	$cyd = dvBody( $a, 'crm-clients/save', [ 'name' => 'Cyd Example' ] )['client'] ?? [];
+	$none = dvProject( $a, (string) $cyd['number'], 'None' );
+	$other = dvProject( $a, (string) $bea['number'], 'Beta project' );
+	dvProject( $a, (string) $ada['number'], 'Alpha project' );
+	$edit = static fn( string $key, string $division ): array => [ 'type' => 'crm-phases', 'uri' => $key, 'locale' => 'de_DE', 'isNew' => false, 'fields' => [ 'division' => $division ] ];
+	$panel = static fn( array &$appData, string $key, string $division ): array => \Nino\Elements::save( $appData, 'crm-phases', $key, 'de_DE', [ 'division' => $division ], [ 'new' => false ] );
+
+	dvAnswer( $a, 'crm-projects/phase', [ 'id' => $none, 'phase' => 'p-one' ] );
+
+	check( 'a project with no division in a phase does not stop the phase from changing to a division: it goes through at the endpoint and where the Elements panel writes', dvAnswer( $a, 'elements/save', $edit( 'p-one', 'alpha' ) ) === '200 -'
+		&& ( $panel( $a, 'p-one', 'beta' )['ok'] ?? null ) === true && dvAnswer( $a, 'elements/save', $edit( 'p-one', 'alpha' ) ) === '200 -' && array_column( \Nino\Modules\Crm\Projects::phases( $a ), 'division', 'key' )['p-one'] === 'alpha' && \Nino\Modules\Crm\Projects::get( $a, $none )['phase'] === 'p-one' );
+
+	dvAnswer( $a, 'crm-projects/phase', [ 'id' => $none, 'phase' => 'p-two' ] );
+	dvAnswer( $a, 'crm-projects/phase', [ 'id' => $other, 'phase' => 'p-two' ] );
+	[ $status, $body ] = dvPost( $a, 'elements/save', $edit( 'p-two', 'alpha' ) );
+	$result = [];
+	ninoErrors( static function() use ( &$a, $panel, &$result ): void { $result = $panel( $a, 'p-two', 'alpha' ); } );
+	\Nino\Modules\Crm\Projects::forget( $a );
+
+	check( 'where projects of another division are in the phase too, the refusal counts only those: 409 crm_phase_division with 1 - not 2, the project with no division is none of them - at the endpoint, and the sentence of the Elements panel names the number 1 and not 2', $status === 409 && ( $body['code'] ?? '' ) === 'crm_phase_division' && ( $body['params'] ?? null ) === [ 1 ]
+		&& ( $result['ok'] ?? null ) === false && str_contains( (string) ( $result['error'] ?? '' ), '(Anzahl: 1)' ) === true && array_column( \Nino\Modules\Crm\Projects::phases( $a ), 'division', 'key' )['p-two'] === '' );
+}
+catch( \Throwable $e ) {
+	dvCrashed( 'a phase and the projects with no division', $e );
+}
+
+// A key that is stored on a project and has no element
+try {
+
+	echo "A project with a key that no element has\n";
+
+	[ $home, $a ] = dvWorld( 'divisions-project-orphan' );
+	dvMake( $a, 'alpha', 'Alpha', 10 );
+	dvMake( $a, 'beta', 'Beta', 20 );
+	dvPhase( $a, 'p-alpha', 'alpha', 50 );
+	$ada = dvBody( $a, 'crm-clients/save', [ 'name' => 'Ada Example', 'division' => 'alpha' ] )['client'] ?? [];
+	$project = dvProject( $a, (string) $ada['number'], 'Orphan' );
+	dvAnswer( $a, 'crm-projects/phase', [ 'id' => $project, 'phase' => 'p-alpha' ] );
+
+	// Phases that name a division the deletion of which is refused: the elements go with no veto
+	dvOrphan( $a, [ 'alpha' ] );
+
+	$shown = dvBody( $a, 'crm-projects/get', [ 'id' => $project ] );
+
+	check( 'the division of a project whose element is gone is still stored and is read as it is: get(), state(), list() and the answers of the endpoint carry the key, never \'\'', \Nino\Modules\Crm\Projects::get( $a, $project )['division'] === 'alpha' && \Nino\Modules\Crm\Projects::state( $a, $project )['division'] === 'alpha'
+		&& array_column( \Nino\Modules\Crm\Projects::list( $a ), 'division', 'id' )[$project] === 'alpha' && ( $shown['project']['division'] ?? null ) === 'alpha' && dvRow( $a, $project )['division'] === 'alpha' );
+	check( 'the phase of the project is still its phase: a division that is gone does not take it out', \Nino\Modules\Crm\Projects::get( $a, $project )['phase'] === 'p-alpha' );
+
+	check( 'the project is savable: its phase is changed, its star is set, and the element is saved, while the call does not name another division', dvAnswer( $a, 'crm-projects/phase', [ 'id' => $project, 'phase' => 'mix' ] ) === '200 -' && dvAnswer( $a, 'crm-projects/favorite', [ 'id' => $project, 'on' => true ] ) === '200 -'
+		&& dvAnswer( $a, 'elements/save', [ 'type' => 'crm-projects', 'uri' => $project, 'locale' => 'de_DE', 'isNew' => false, 'fields' => [ 'title' => 'Orphan, renamed' ] ] ) === '200 -' && \Nino\Modules\Crm\Projects::get( $a, $project )['division'] === 'alpha' );
+	check( 'the key it has is valid when it is sent a second time, and a phase of that key fits it', dvAnswer( $a, 'crm-projects/division', [ 'id' => $project, 'division' => 'alpha' ] ) === '200 -' && \Nino\Modules\Crm\Projects::get( $a, $project )['division'] === 'alpha' );
+	check( 'another key that has no element is refused, and a division that is there and none are valid; the project is as the new key says', dvAnswer( $a, 'crm-projects/division', [ 'id' => $project, 'division' => 'other' ] ) === '400 crm_projects_division' && \Nino\Modules\Crm\Projects::get( $a, $project )['division'] === 'alpha'
+		&& dvAnswer( $a, 'crm-projects/division', [ 'id' => $project, 'division' => 'beta' ] ) === '200 -' && \Nino\Modules\Crm\Projects::get( $a, $project )['division'] === 'beta' && dvAnswer( $a, 'crm-projects/division', [ 'id' => $project, 'division' => '' ] ) === '200 -' );
+
+	check( 'the list of the projects and the card carry the divisions with them (the head of the answer), and the divisions of the clients list too', array_column( dvBody( $a, 'crm-projects/list' )['divisions'] ?? [], 'key' ) === [ 'beta' ] && array_column( $shown['divisions'] ?? [], 'key' ) === [ 'beta' ] );
+}
+catch( \Throwable $e ) {
+	dvCrashed( 'a project with a key that no element has', $e );
+}
+
+// Without a division
+try {
+
+	echo "No division at all\n";
+
+	[ $home, $a ] = dvWorld( 'divisions-project-none' );
+	$ada = dvBody( $a, 'crm-clients/save', [ 'name' => 'Ada Example' ] )['client'] ?? [];
+	$project = dvProject( $a, (string) $ada['number'], 'Plain' );
+	$list = dvBody( $a, 'crm-projects/list' );
+	$card = dvBody( $a, 'crm-projects/get', [ 'id' => $project ] );
+
+	check( 'where the owner made no division the answers are as they were besides the two new keys: division \'\' on the project and on the phases, divisions [] at the head', ( $list['divisions'] ?? null ) === [] && ( $card['divisions'] ?? null ) === [] && $list['projects'][0]['division'] === '' && $card['project']['division'] === ''
+		&& array_unique( array_column( $list['phases'], 'division' ) ) === [ '' ] && array_keys( $list['phases'][0] ) === [ 'key', 'title', 'division' ] && array_keys( $list ) === [ 'missing', 'native', 'phases', 'divisions', 'projects' ] );
+	check( 'a project is put into every phase of the unit, and a division is refused: there is none', dvAnswer( $a, 'crm-projects/phase', [ 'id' => $project, 'phase' => 'recording' ] ) === '200 -' && dvAnswer( $a, 'crm-projects/division', [ 'id' => $project, 'division' => 'alpha' ] ) === '400 crm_projects_division'
+		&& dvAnswer( $a, 'crm-projects/division', [ 'id' => $project, 'division' => '' ] ) === '200 -' && \Nino\Modules\Crm\Projects::get( $a, $project )['phase'] === 'recording' );
+}
+catch( \Throwable $e ) {
+	dvCrashed( 'no division at all', $e );
 }
 
 // The test phase

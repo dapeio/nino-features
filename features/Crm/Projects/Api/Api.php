@@ -5,6 +5,7 @@ namespace Nino\Modules\Crm\Projects {
 
 	use Nino\Modules\Crm\Api as Endpoint;
 	use Nino\Modules\Crm\Clients;
+	use Nino\Modules\Crm\Divisions;
 	use Nino\Modules\Crm\Logbook;
 	use Nino\Modules\Crm\Projects;
 	use Nino\Modules\Crm\Tasks;
@@ -14,11 +15,12 @@ namespace Nino\Modules\Crm\Projects {
 	 *											type /crm-projects, the figures the packages add and the counts from what the packages answer to the hooks of Projects - and the state of a project: its phase, its mark and its releases.
 	 *											The projects are made, changed and removed through the actions of the Elements panel that Values answers; these actions read, or change what the table project_states and project_shares hold:
 	 *
-	 *											crm-projects/list			the projects (a client's, the open ones, a search in the title or in P-0001) - and, for a client's, shared: the projects of other clients that are released to it - with their client
-	 *																						and the figures the packages add; native (the language the screens save in) and phases
+	 *											crm-projects/list			the projects (a client's, the open ones, a search in the title or in P-0001) - and, for a client's, shared: the projects of other clients that are released to it - with their client,
+	 *																						their division and the figures the packages add; native (the language the screens save in), phases (each with its division) and divisions
 	 *											crm-projects/get			one project with its client, its phase, what holds back what a package shows the client (waiting: its id and number, or null), how many tasks are open and the clients it is
 	 *																						released to; the data of a package is the package's own action
-	 *											crm-projects/phase		put a project into a phase or take it out of one (id, phase: the key of a phase or empty for none)
+	 *											crm-projects/phase		put a project into a phase or take it out of one (id, phase: the key of a phase that fits the division of the project, or empty for none)
+	 *											crm-projects/division	give a project a division or take it out of the one it has (id, division: the key of a division or empty for none): id, division, phase and phase_cleared (whether the phase of the project stopped fitting and was taken out)
 	 *											crm-projects/favorite	mark a project as a favorite of the owner or take the mark off (id, on)
 	 *											crm-projects/shares		the clients a project is released to (id): shares and owner, the id of the client the project belongs to
 	 *											crm-projects/share		release a project to a client (id, client: the id of a client): created (false where it was released to that client already: nothing is changed) and shares
@@ -40,6 +42,7 @@ namespace Nino\Modules\Crm\Projects {
 				'crm-projects/list'     => [ self::class, 'apiList' ],
 				'crm-projects/get'      => [ self::class, 'apiGet' ],
 				'crm-projects/phase'    => [ self::class, 'apiPhase' ],
+				'crm-projects/division' => [ self::class, 'apiDivision' ],
 				'crm-projects/favorite' => [ self::class, 'apiFavorite' ],
 				'crm-projects/shares'   => [ self::class, 'apiShares' ],
 				'crm-projects/share'    => [ self::class, 'apiShare' ],
@@ -72,7 +75,7 @@ namespace Nino\Modules\Crm\Projects {
 			Endpoint::run( $request, static function() use ( &$appData, &$request, $data, $client ): void {
 
 				$number = null;
-				$head = [ 'missing' => Projects::missing( $appData ), 'native' => \Nino\Locales::getNativeLocale( $appData ), 'phases' => Projects::phaseList( $appData ) ];
+				$head = [ 'missing' => Projects::missing( $appData ), 'native' => \Nino\Locales::getNativeLocale( $appData ), 'phases' => Projects::phaseList( $appData ), 'divisions' => Divisions::list( $appData ) ];
 
 				if( $client !== '' ) {
 
@@ -130,6 +133,7 @@ namespace Nino\Modules\Crm\Projects {
 				\Nino\Http::ok( $request, [
 					'native'  => \Nino\Locales::getNativeLocale( $appData ),
 					'phases'  => Projects::phaseList( $appData ),
+					'divisions' => Divisions::list( $appData ),
 					'project' => $shown,
 					'waiting' => $waiting === null ? null : [ 'id' => $waiting['id'], 'number' => $waiting['label'] ],
 					'client'  => $shown['client_id'] === 0 ? null : [ 'id' => $shown['client_id'], 'number' => $shown['client'], 'title' => $shown['client_title'], 'active' => $shown['client_active'] ],
@@ -142,7 +146,7 @@ namespace Nino\Modules\Crm\Projects {
 		}
 
 		/**
-		 *	Put a project into a phase: id and phase (one of Projects::phaseKeys(), or '' to take it out of one). Answers the project's id and its phase
+		 *	Put a project into a phase: id and phase (one of Projects::phasesFor() the division of the project, or '' to take it out of one). Answers the project's id and its phase
 		 */
 		public static function apiPhase( array &$appData, array &$request ): void {
 
@@ -166,6 +170,12 @@ namespace Nino\Modules\Crm\Projects {
 
 				$state = Projects::setPhase( $appData, $id, $data['phase'] );
 
+				// A phase of another division than the project's is no phase of the project: the answer of a phase that is none
+				if( $state === 'invalid' ) {
+					\Nino\Http::fail( $request, 400, 'the phase is none of the phases', 'crm_projects_phase', [], 'phase' );
+					return;
+				}
+
 				if( is_string( $state ) === true ) {
 					\Nino\Http::fail( $request, 404, 'there is no such project', 'crm_projects_unknown', [], 'id' );
 					return;
@@ -173,6 +183,46 @@ namespace Nino\Modules\Crm\Projects {
 
 				Endpoint::made( $appData, $data['phase'] === '' ? 'Took project '. $id. ' out of its phase' : 'Put project '. $id. ' into the phase '. $data['phase'] );
 				\Nino\Http::ok( $request, [ 'id' => $id, 'phase' => $state['phase'] ] );
+			} );
+		}
+
+		/**
+		 *	Give a project a division: id and division (a key of a division, the key the project has, or '' to take it out of one). Answers the project's id, its division, its phase and phase_cleared - whether the phase it was in stopped fitting and was taken out with the change
+		 */
+		public static function apiDivision( array &$appData, array &$request ): void {
+
+			if( \Nino\Modules\Crm\Values::permit( $appData, $request, \Nino\Modules\Crm::MANAGE_PERM ) === false )
+				return;
+
+			Endpoint::run( $request, static function() use ( &$appData, &$request ): void {
+
+				$data = \Nino\Modules\Crm\Values::posted();
+				$id = \Nino\Modules\Crm\Values::string( $data, 'id' );
+
+				if( is_string( $data['division'] ?? null ) === false ) {
+					\Nino\Http::fail( $request, 400, 'the division is no text', 'crm_projects_division', [], 'division' );
+					return;
+				}
+
+				if( Projects::missing( $appData ) === true ) {
+					\Nino\Http::fail( $request, 404, 'the element type of the projects is not there', 'crm_projects_missing', [], 'id' );
+					return;
+				}
+
+				$state = Projects::setDivision( $appData, $id, $data['division'] );
+
+				if( $state === 'invalid' ) {
+					\Nino\Http::fail( $request, 400, 'there is no such division', 'crm_projects_division', [], 'division' );
+					return;
+				}
+
+				if( is_string( $state ) === true ) {
+					\Nino\Http::fail( $request, 404, 'there is no such project', 'crm_projects_unknown', [], 'id' );
+					return;
+				}
+
+				Endpoint::made( $appData, $data['division'] === '' ? 'Took project '. $id. ' out of its division' : 'Put project '. $id. ' into the division '. $data['division'] );
+				\Nino\Http::ok( $request, [ 'id' => $id, 'division' => $state['division'], 'phase' => $state['phase'], 'phase_cleared' => $state['phase_cleared'] ] );
 			} );
 		}
 

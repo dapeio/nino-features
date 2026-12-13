@@ -295,7 +295,7 @@ try {
 				$warned[] = $name. ' '. $what;
 		}
 
-	check( 'every action of the endpoint - '. count( $names ). ' of them - asked with nothing, with ids and with ids that are none answers with no failure of the server', $failed === [] && count( $names ) === 42 );
+	check( 'every action of the endpoint - '. count( $names ). ' of them - asked with nothing, with ids and with ids that are none answers with no failure of the server', $failed === [] && count( $names ) === 43 );
 	check( 'and none raises a warning', $warned === [] );
 	[ $status, $body ] = aloPost( $where, $crm, 'crm-documents/list' );
 	check( 'an action of a package is no action: 404 or 400 and no failure', $status >= 400 && $status < 500 );

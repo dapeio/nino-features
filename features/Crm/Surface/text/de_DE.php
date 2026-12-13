@@ -715,6 +715,8 @@ return [
 	'veto.division-title' => 'Der Titel der Sparte %s ist ungültig: erwartet wird eine Zeile mit höchstens %s Zeichen.',
 	'veto.division-unanswered' => 'Ein Paket hat nicht beantwortet, ob es die Sparte %s noch verwendet, deshalb bleibt die Sparte unverändert.',
 	'veto.division-used' => 'Die Sparte %s wird noch verwendet (Kunden: %s, Projekte: %s, Phasen: %s, weitere Einträge: %s).',
+	'veto.phase-division-unknown' => 'Die Sparte der Phase %s gibt es nicht.',
+	'veto.phase-division-used' => 'Die Sparte der Phase %s lässt sich nicht ändern, weil Projekte anderer Sparten in ihr stehen (Anzahl: %s).',
 	'veto.phase-key' => '%s ist kein gültiger Schlüssel für eine Phase.',
 	'veto.phase-order' => 'Die Reihenfolge der Phase %s ist ungültig: erwartet wird eine ganze Zahl von 0 bis %s.',
 	'veto.phase-title' => 'Der Titel der Phase %s ist ungültig: erwartet wird eine Zeile mit höchstens %s Zeichen.',
