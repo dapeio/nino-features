@@ -353,6 +353,48 @@ foreach( array_keys( $shared ) as $path )
 check( 'a look that several blocks bring has the same bytes in each of them, and the strip is in the six heads'. ( $differ !== [] ? ': '. json_encode( $differ ) : '' ), $differ === [] && count( $files['parts/header/looks/header-actions.strip.css'] ?? [] ) === 6 );
 check( 'a look that several blocks bring has the same entry in the part.json of each of them'. ( $entryDiffer !== [] ? ': '. json_encode( $entryDiffer ) : '' ), $entryDiffer === [] && $shared !== [] );
 
+// A look a block brings that the look pool has under the same name is that look: the bytes of its file and its entry are the ones of the look pool, so taking it from either place gives one result
+$poolLooks = dirname( $pool ). '/pool-looks';
+$poolDiffer = [];
+$comparedFiles = 0;
+$comparedEntries = 0;
+$words = [];
+
+foreach( $folders as $name => $folder )
+	foreach( $folder as $path => $bytes ) {
+
+		if( preg_match( '#^parts/([a-z-]+)/part\.json$#D', $path, $found ) === 1 )
+			foreach( (array) ( ( (array) json_decode( $bytes, true ) )['looks'] ?? [] ) as $component => $looks )
+				foreach( (array) $looks as $word => $entry ) {
+
+					$words[$component][$word] = true;
+					$base = $poolLooks. '/'. $component. '-'. $word. '/parts/'. $found[1];
+
+					if( is_dir( $poolLooks. '/'. $component. '-'. $word ) === false )
+						continue;
+
+					$comparedEntries++;
+
+					if( $entry !== ( ( (array) json_decode( (string) @file_get_contents( $base. '/part.json' ), true ) )['looks'][$component][$word] ?? null ) )
+						$poolDiffer[] = $name. ': '. $component. '.'. $word. ' entry';
+				}
+
+		if( preg_match( '#^parts/([a-z-]+)/looks/([a-z-]+)\.([a-z-]+)\.css$#D', $path, $found ) === 1 && is_dir( $poolLooks. '/'. $found[2]. '-'. $found[3] ) === true ) {
+
+			$comparedFiles++;
+
+			if( $bytes !== @file_get_contents( $poolLooks. '/'. $found[2]. '-'. $found[3]. '/parts/'. $found[1]. '/looks/'. $found[2]. '.'. $found[3]. '.css' ) )
+				$poolDiffer[] = $name. ': '. $found[2]. '.'. $found[3]. ' css';
+		}
+	}
+
+check( 'a look that a block brings and the look pool has has the bytes of the look pool and its entry'. ( $poolDiffer !== [] ? ': '. json_encode( $poolDiffer ) : '' ), $poolDiffer === [] && $comparedFiles >= 1 && $comparedEntries >= $comparedFiles );
+
+// A theme holds at most MAX_LOOKS looks of a component, so the blocks of the pool together bring no more words of a component than that
+$most = array_map( 'count', $words );
+arsort( $most );
+check( 'the blocks of the pool together bring at most '. \Nino\Modules\ThemeLab\BlockPool::MAX_LOOKS. ' words of each component'. ( max( $most ?: [ 0 ] ) > \Nino\Modules\ThemeLab\BlockPool::MAX_LOOKS ? ': '. json_encode( array_filter( $most, static fn( int $count ): bool => $count > \Nino\Modules\ThemeLab\BlockPool::MAX_LOOKS ) ) : '' ), $words !== [] && max( $most ) <= \Nino\Modules\ThemeLab\BlockPool::MAX_LOOKS );
+
 // The looks of the forms the earlier pool had keep their bytes and their entries (the fixtures hold that pool): a theme that has one of them from there shows the new block right
 $wanted = [];
 
