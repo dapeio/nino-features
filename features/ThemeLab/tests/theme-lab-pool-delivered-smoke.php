@@ -254,6 +254,9 @@ $pages = [
 	'testimonials' => [ 'trust', [ 'single', 'portrait' ] ],
 	'stats-row' => [ 'trust', [ 'beside-text' ] ],
 	'contact-split' => [ 'contact', [ 'form-left', 'map', 'details' ] ],
+	'feature-rows' => [ 'content', [ 'three-rows', 'checklist' ] ],
+	'steps' => [ 'content', [ 'four', 'stacked' ] ],
+	'about-story' => [ 'content', [ 'two-pictures', 'figures' ] ],
 ];
 $containers = \Nino\Components::containers( $appData );
 $parse = static fn( string $source ): array => \Nino\Markup::parse( $source, $containers );

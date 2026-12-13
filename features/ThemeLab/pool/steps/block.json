@@ -1,0 +1,31 @@
+{
+	"name": {
+		"de_DE": "Ablauf in Schritten",
+		"en_US": "Process in steps"
+	},
+	"description": {
+		"de_DE": "Überschrift mit Einleitung und darunter nummerierte Schritte, drei oder vier nebeneinander oder untereinander.",
+		"en_US": "A headline with an introduction and below it numbered steps, three or four side by side or one below the other."
+	},
+	"category": "content",
+	"rank": 110,
+	"images": {},
+	"label": {
+		"de_DE": "Drei Schritte nebeneinander",
+		"en_US": "Three steps side by side"
+	},
+	"variants": {
+		"four": {
+			"label": {
+				"de_DE": "Vier Schritte",
+				"en_US": "Four steps"
+			}
+		},
+		"stacked": {
+			"label": {
+				"de_DE": "Untereinander",
+				"en_US": "One below the other"
+			}
+		}
+	}
+}

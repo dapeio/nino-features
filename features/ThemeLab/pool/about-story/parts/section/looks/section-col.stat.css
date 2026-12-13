@@ -1,0 +1,2 @@
+/*	Column, key figure: everything in the middle of the column, with the padding of the column and a bar in the accent across its top that is four times the width of the line of the column. The size and the colour of the figure are the title's own: the title of the column is the figure, and a large size of it is the editor's choice	*/
+.section-col--look-stat { align-items: center; padding: var(--section-col--inset); border-block-start: calc( var(--section-col-line) * 4 ) solid var(--brand-accent); text-align: center; }

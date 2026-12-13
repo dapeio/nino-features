@@ -1,0 +1,39 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"section-col": {
+			"stat": {
+				"label": {
+					"de_DE": "Kennzahl",
+					"en_US": "Key figure"
+				},
+				"directions": [
+					"poster",
+					"classic"
+				]
+			}
+		},
+		"section-title": {
+			"eyebrow": {
+				"label": {
+					"de_DE": "Dachzeile",
+					"en_US": "Eyebrow"
+				},
+				"directions": [
+					"clear",
+					"modern"
+				],
+				"tokens": {
+					"section-title.colour": "accent",
+					"section-title.size": "50%",
+					"section-title.size-l": "45%",
+					"section-title.size-s": "65%",
+					"section-title.size-xl": "40%",
+					"section-title.tracking": "0.12em",
+					"section-title.transform": "uppercase",
+					"section-title.weight": "600"
+				}
+			}
+		}
+	}
+}

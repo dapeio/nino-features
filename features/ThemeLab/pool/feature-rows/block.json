@@ -1,0 +1,59 @@
+{
+	"name": {
+		"de_DE": "Leistungen in Zeilen",
+		"en_US": "Features in rows"
+	},
+	"description": {
+		"de_DE": "Überschrift mit Einleitung und darunter Zeilen aus Bild und Text im Wechsel, zu zweit, zu dritt oder mit einer Aufzählung.",
+		"en_US": "A headline with an introduction and below it rows of a picture and a text in turn, two, three or with a list of points."
+	},
+	"category": "content",
+	"rank": 100,
+	"images": {
+		"a-picture": {
+			"placeholder": "/nino/placeholder/landscape",
+			"width": 800,
+			"height": 600,
+			"label": {
+				"de_DE": "Bild der ersten Zeile",
+				"en_US": "Picture of the first row"
+			}
+		},
+		"b-picture": {
+			"placeholder": "/nino/placeholder/landscape",
+			"width": 800,
+			"height": 600,
+			"label": {
+				"de_DE": "Bild der zweiten Zeile",
+				"en_US": "Picture of the second row"
+			}
+		},
+		"c-picture": {
+			"placeholder": "/nino/placeholder/landscape",
+			"width": 800,
+			"height": 600,
+			"label": {
+				"de_DE": "Bild der dritten Zeile",
+				"en_US": "Picture of the third row"
+			}
+		}
+	},
+	"label": {
+		"de_DE": "Zwei Zeilen im Wechsel",
+		"en_US": "Two rows in turn"
+	},
+	"variants": {
+		"three-rows": {
+			"label": {
+				"de_DE": "Drei Zeilen",
+				"en_US": "Three rows"
+			}
+		},
+		"checklist": {
+			"label": {
+				"de_DE": "Mit Aufzählung",
+				"en_US": "With a list"
+			}
+		}
+	}
+}

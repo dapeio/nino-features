@@ -1,0 +1,50 @@
+{
+	"name": {
+		"de_DE": "Geschichte des Betriebs",
+		"en_US": "Story of the business"
+	},
+	"description": {
+		"de_DE": "Der Betrieb stellt sich vor: Text neben einem hohen Bild, neben zwei versetzten Bildern oder mit drei Zahlen darunter.",
+		"en_US": "The business introduces itself: a text beside a tall picture, beside two pictures set off from each other, or with three figures below."
+	},
+	"category": "content",
+	"rank": 120,
+	"images": {
+		"picture": {
+			"placeholder": "/nino/placeholder/landscape",
+			"width": 800,
+			"height": 600,
+			"label": {
+				"de_DE": "Bild zur Geschichte",
+				"en_US": "Picture of the story"
+			}
+		},
+		"second-picture": {
+			"placeholder": "/nino/placeholder/landscape",
+			"width": 800,
+			"height": 600,
+			"label": {
+				"de_DE": "Zweites Bild zur Geschichte",
+				"en_US": "Second picture of the story"
+			}
+		}
+	},
+	"label": {
+		"de_DE": "Bild hoch",
+		"en_US": "Tall picture"
+	},
+	"variants": {
+		"two-pictures": {
+			"label": {
+				"de_DE": "Zwei Bilder versetzt",
+				"en_US": "Two pictures set off"
+			}
+		},
+		"figures": {
+			"label": {
+				"de_DE": "Mit drei Zahlen",
+				"en_US": "With three figures"
+			}
+		}
+	}
+}
