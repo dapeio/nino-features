@@ -1,0 +1,37 @@
+{
+	"name": {
+		"de_DE": "Vorteile mit Icons",
+		"en_US": "Features with icons"
+	},
+	"description": {
+		"de_DE": "Überschrift mit Einleitung und darunter drei oder vier Vorteile mit Icon, oben oder links daneben, auch als Leiste auf einer Fläche.",
+		"en_US": "A headline with an introduction and three or four advantages with an icon below it, above or beside the text, also as a bar on a surface."
+	},
+	"category": "offer",
+	"rank": 20,
+	"images": {},
+	"label": {
+		"de_DE": "Drei Spalten",
+		"en_US": "Three columns"
+	},
+	"variants": {
+		"cols-4": {
+			"label": {
+				"de_DE": "Vier Spalten",
+				"en_US": "Four columns"
+			}
+		},
+		"beside": {
+			"label": {
+				"de_DE": "Icon links",
+				"en_US": "Icon at the left"
+			}
+		},
+		"bar": {
+			"label": {
+				"de_DE": "Leiste auf Fläche",
+				"en_US": "Bar on a surface"
+			}
+		}
+	}
+}

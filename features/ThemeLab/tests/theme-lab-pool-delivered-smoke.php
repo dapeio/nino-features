@@ -257,6 +257,10 @@ $pages = [
 	'feature-rows' => [ 'content', [ 'three-rows', 'checklist' ] ],
 	'steps' => [ 'content', [ 'four', 'stacked' ] ],
 	'about-story' => [ 'content', [ 'two-pictures', 'figures' ] ],
+	'team-grid' => [ 'content', [ 'cols-4', 'round', 'contact' ] ],
+	'logo-band' => [ 'trust', [ 'grid', 'title-left' ] ],
+	'faq' => [ 'content', [ 'side', 'contact' ] ],
+	'icon-features' => [ 'offer', [ 'cols-4', 'beside', 'bar' ] ],
 ];
 $containers = \Nino\Components::containers( $appData );
 $parse = static fn( string $source ): array => \Nino\Markup::parse( $source, $containers );

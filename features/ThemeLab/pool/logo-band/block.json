@@ -1,0 +1,86 @@
+{
+	"name": {
+		"de_DE": "Logo-Band",
+		"en_US": "Logo band"
+	},
+	"description": {
+		"de_DE": "Überschrift und darunter sechs Logos von Partnern, in einer Zeile, als Raster mit Rahmen oder mit der Überschrift links daneben.",
+		"en_US": "A headline with six logos of partners below it, in one row, as a grid with frames or with the headline beside them on the left."
+	},
+	"category": "trust",
+	"rank": 90,
+	"images": {
+		"mark-a": {
+			"placeholder": "/nino/placeholder/mark",
+			"width": 160,
+			"height": 160,
+			"label": {
+				"de_DE": "Logo 1",
+				"en_US": "Logo 1"
+			}
+		},
+		"mark-b": {
+			"placeholder": "/nino/placeholder/mark",
+			"width": 160,
+			"height": 160,
+			"label": {
+				"de_DE": "Logo 2",
+				"en_US": "Logo 2"
+			}
+		},
+		"mark-c": {
+			"placeholder": "/nino/placeholder/mark",
+			"width": 160,
+			"height": 160,
+			"label": {
+				"de_DE": "Logo 3",
+				"en_US": "Logo 3"
+			}
+		},
+		"mark-d": {
+			"placeholder": "/nino/placeholder/mark",
+			"width": 160,
+			"height": 160,
+			"label": {
+				"de_DE": "Logo 4",
+				"en_US": "Logo 4"
+			}
+		},
+		"mark-e": {
+			"placeholder": "/nino/placeholder/mark",
+			"width": 160,
+			"height": 160,
+			"label": {
+				"de_DE": "Logo 5",
+				"en_US": "Logo 5"
+			}
+		},
+		"mark-f": {
+			"placeholder": "/nino/placeholder/mark",
+			"width": 160,
+			"height": 160,
+			"label": {
+				"de_DE": "Logo 6",
+				"en_US": "Logo 6"
+			}
+		}
+	},
+	"label": {
+		"de_DE": "Zeile",
+		"en_US": "Row"
+	},
+	"variants": {
+		"grid": {
+			"label": {
+				"de_DE": "Raster",
+				"en_US": "Grid"
+			}
+		},
+		"title-left": {
+			"label": {
+				"de_DE": "Überschrift links",
+				"en_US": "Headline at the left"
+			}
+		}
+	}
+}

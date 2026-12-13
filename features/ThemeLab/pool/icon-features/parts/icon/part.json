@@ -1,0 +1,17 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"icon": {
+			"circle": {
+				"label": {
+					"de_DE": "Kreis",
+					"en_US": "Circle"
+				},
+				"directions": [
+					"clear",
+					"classic"
+				]
+			}
+		}
+	}
+}

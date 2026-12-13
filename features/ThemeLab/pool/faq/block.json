@@ -1,0 +1,31 @@
+{
+	"name": {
+		"de_DE": "Häufige Fragen",
+		"en_US": "Frequently asked questions"
+	},
+	"description": {
+		"de_DE": "Überschrift und darunter Fragen und Antworten zum Aufklappen, einspaltig, mit dem Titel links neben den Fragen oder mit einer Zeile zum Kontakt darunter.",
+		"en_US": "A headline with questions and answers to unfold below it, in one column, with the title on the left beside the questions or with a line leading to the contact below."
+	},
+	"category": "content",
+	"rank": 140,
+	"images": {},
+	"label": {
+		"de_DE": "Einspaltig",
+		"en_US": "One column"
+	},
+	"variants": {
+		"side": {
+			"label": {
+				"de_DE": "Titel links",
+				"en_US": "Title at the left"
+			}
+		},
+		"contact": {
+			"label": {
+				"de_DE": "Mit Kontakt-Zeile",
+				"en_US": "With contact line"
+			}
+		}
+	}
+}

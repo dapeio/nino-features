@@ -1,0 +1,20 @@
+{
+	"eyebrow": "Fragen und Antworten",
+	"title": "Häufige Fragen",
+	"text": "Hier finden Sie Antworten auf das, was uns am häufigsten gefragt wird.",
+	"a-question": "Wie läuft eine Anfrage ab?",
+	"a-answer": "Sie schildern uns kurz Ihr Anliegen. Wir melden uns zeitnah und klären offene Punkte am Telefon oder per E-Mail.",
+	"b-question": "Was kostet die Zusammenarbeit?",
+	"b-answer": "Das hängt vom Umfang ab. Nach einem ersten Gespräch erhalten Sie ein verständliches Angebot, bevor wir etwas beginnen.",
+	"c-question": "Kann ich einen Termin verschieben?",
+	"c-answer": "Ja, sagen Sie uns einfach rechtzeitig Bescheid. Gemeinsam finden wir einen neuen Termin.",
+	"d-question": "Arbeiten Sie auch bei mir vor Ort?",
+	"d-answer": "Wenn es zur Aufgabe passt, kommen wir zu Ihnen. Andernfalls arbeiten wir in unserer Werkstatt.",
+	"e-question": "Wie kann ich bezahlen?",
+	"e-answer": "Sie erhalten eine Rechnung und überweisen bequem. Bei größeren Aufträgen sprechen wir auf Wunsch Teilzahlungen ab.",
+	"f-question": "Was ist, wenn etwas nicht passt?",
+	"f-answer": "Melden Sie sich bei uns. Wir sehen es uns gemeinsam an und bessern nach, bis es für Sie stimmt.",
+	"contact": "Ihre Frage ist nicht dabei? Schreiben Sie uns, wir antworten Ihnen gern persönlich.",
+	"button": "Kontakt aufnehmen",
+	"link": "page:/contact"
+}

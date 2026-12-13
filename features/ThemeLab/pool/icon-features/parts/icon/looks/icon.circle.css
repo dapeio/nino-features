@@ -1,0 +1,2 @@
+/*	Icon, circle: the picture in a round ring in the accent, with the middle space round it, so that the size of the token stays the size of the picture and the ring grows around it. There is no fill and the picture keeps its own colour: as the standard look of icon this reaches the arrows of a slider as well, which are icons whose picture is drawn in the ink of the ground, and a fill would hide it	*/
+.icon--look-circle { box-sizing: content-box; padding: var(--page-space-2); border: calc( var(--page-line) * 2 ) solid var(--brand-accent); border-radius: 50%; }

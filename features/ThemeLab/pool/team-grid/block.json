@@ -1,0 +1,74 @@
+{
+	"name": {
+		"de_DE": "Team",
+		"en_US": "Team"
+	},
+	"description": {
+		"de_DE": "Dachzeile, Überschrift und Text über den Menschen des Betriebs: drei oder vier Porträts mit Name und Aufgabe, rund oder mit Kontaktzeile.",
+		"en_US": "An eyebrow, a headline and a text above the people of the business: three or four portraits with name and role, round or with a line of contact details."
+	},
+	"category": "content",
+	"rank": 130,
+	"images": {
+		"a-portrait": {
+			"placeholder": "/nino/placeholder/mark",
+			"width": 160,
+			"height": 160,
+			"label": {
+				"de_DE": "Porträt der ersten Person",
+				"en_US": "Portrait of the first person"
+			}
+		},
+		"b-portrait": {
+			"placeholder": "/nino/placeholder/mark",
+			"width": 160,
+			"height": 160,
+			"label": {
+				"de_DE": "Porträt der zweiten Person",
+				"en_US": "Portrait of the second person"
+			}
+		},
+		"c-portrait": {
+			"placeholder": "/nino/placeholder/mark",
+			"width": 160,
+			"height": 160,
+			"label": {
+				"de_DE": "Porträt der dritten Person",
+				"en_US": "Portrait of the third person"
+			}
+		},
+		"d-portrait": {
+			"placeholder": "/nino/placeholder/mark",
+			"width": 160,
+			"height": 160,
+			"label": {
+				"de_DE": "Porträt der vierten Person",
+				"en_US": "Portrait of the fourth person"
+			}
+		}
+	},
+	"label": {
+		"de_DE": "Drei Spalten",
+		"en_US": "Three columns"
+	},
+	"variants": {
+		"cols-4": {
+			"label": {
+				"de_DE": "Vier Spalten",
+				"en_US": "Four columns"
+			}
+		},
+		"round": {
+			"label": {
+				"de_DE": "Rund",
+				"en_US": "Round"
+			}
+		},
+		"contact": {
+			"label": {
+				"de_DE": "Mit Kontaktzeile",
+				"en_US": "With contact line"
+			}
+		}
+	}
+}

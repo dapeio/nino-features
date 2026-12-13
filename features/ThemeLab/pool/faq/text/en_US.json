@@ -1,0 +1,20 @@
+{
+	"eyebrow": "Questions and answers",
+	"title": "Frequently asked questions",
+	"text": "Here you find answers to what we are asked most often.",
+	"a-question": "How does an inquiry work?",
+	"a-answer": "You tell us briefly what you need. We get back to you promptly and clear up open points by phone or email.",
+	"b-question": "What does it cost to work with you?",
+	"b-answer": "That depends on the scope. After a first conversation you receive a clear offer before we start anything.",
+	"c-question": "Can I move an appointment?",
+	"c-answer": "Yes, just let us know in good time. Together we find a new date.",
+	"d-question": "Do you also work at my place?",
+	"d-answer": "If it suits the task, we come to you. Otherwise we work in our workshop.",
+	"e-question": "How can I pay?",
+	"e-answer": "You receive an invoice and pay by bank transfer. For larger orders we agree on part payments if you wish.",
+	"f-question": "What if something is not right?",
+	"f-answer": "Get in touch with us. We look at it together and put it right until it works for you.",
+	"contact": "Your question is not here? Write to us, we are happy to answer in person.",
+	"button": "Get in touch",
+	"link": "page:/contact"
+}

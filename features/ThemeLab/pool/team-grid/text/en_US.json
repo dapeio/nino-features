@@ -1,0 +1,17 @@
+{
+	"eyebrow": "Team",
+	"title": "The people behind our work",
+	"text": "We are a small team and know many of our customers personally. Feel free to talk to us directly.",
+	"a-name": "Mara Lindner",
+	"a-role": "Owner and advice",
+	"a-contact": "mara@example.com\n01234 567 891",
+	"b-name": "Tom Berger",
+	"b-role": "Planning and appointments",
+	"b-contact": "tom@example.com\n01234 567 892",
+	"c-name": "Selin Yilmaz",
+	"c-role": "Work on site",
+	"c-contact": "selin@example.com\n01234 567 893",
+	"d-name": "Jonas Keller",
+	"d-role": "Customer care",
+	"d-contact": "jonas@example.com\n01234 567 894"
+}
