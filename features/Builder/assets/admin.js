@@ -3020,7 +3020,7 @@
 		return carrier.hasAttribute('data-nino-text') === true || carrier.hasAttribute('data-nino-image') === true ? carrier : null;
 	};
 
-	// Where the one pencil stands in the page: after the element of seatAfter, else as the first thing in a component that holds others - so that the components inside come after it
+	// Where the one pencil stands in the page: after the element of seatAfter, else as the last thing in a component that holds others - so that the components inside keep the places the page counts them at
 	const seatOf = function( carrier ) {
 		return seatAfter( carrier ) !== null ? 'after' : 'inside';
 	};
@@ -3770,8 +3770,11 @@
 			placePen();
 		};
 
-		// The pencil stands in the page next to its component for the Tab key: after a text or a picture, which hold nothing else, and as the first thing in a component that
-		// holds others - so that the one pencil is the next stop after the component, and the components inside come after it
+		// The pencil stands in the page next to its component for the Tab key: after a text or a picture, which hold nothing else, and as the last thing in a component that
+		// holds others. The selectors of a page count the children of a component - :first-child, :nth-child( n ), as `beside` and `bleed` of a column do, and the looks of the
+		// pool - and the pencil is one of them for as long as it stands there, though it is fixed and takes no room: as the first child it made the icon of a column the second one,
+		// and a column that was chosen or only passed over was laid out another way (measured with `beside` and `bleed`). As the last child it is where no such selector looks;
+		// the one that does is :last-child of a component that holds others, which takes the pencil for the last component
 		const anchorPen = function() {
 
 			const target = chosen ?? aimed;
@@ -3797,7 +3800,7 @@
 			if( behind !== null )
 				behind.after( penHost );
 			else
-				carrier.insertBefore( penHost, carrier.firstChild );
+				carrier.appendChild( penHost );
 		};
 
 		// The pencil of a component, with the focus on it: where the lightbox of the component was closed
@@ -11180,7 +11183,7 @@
 			addComponent : addComponent, relNode : relNode, sourceOf : sourceOf, setAttr : setAttr, widthsOf : widthsOf, widthsWritten : widthsWritten, fixAttrs : fixAttrs, hintOf : hintOf, partsOf : partsOf,
 			slugOf : slugOf, loopOf : loopOf, keyOf : keyOf, applySource : applySource, fallbackText : fallbackText, picturesNow : picturesNow, pictureTargets : pictureTargets, layoutsOf : layoutsOf, freshText : freshText, backOf : backOf, paintBar : paintBar, api : api, save : save,
 			build : build, keyAt : keyAt, atOf : atOf, rowOf : rowOf, outlineItems : outlineItems, leaveExtended : leaveExtended, penOf : penOf, iconOf : iconOf, activeOf : activeOf, lookOf : lookOf,
-			glyphOf : glyphOf, glyph : glyph, DEVICES : DEVICES, selectBlock : selectBlock, variantOfBlock : variantOfBlock, stepOver : stepOver, chooseVariant : chooseVariant, blockVariantField : blockVariantField, tileOf : tileOf, typeTitle : typeTitle, loopElements : loopElements, pageDrawn : pageDrawn, seatAfter : seatAfter, roveTo : roveTo, tileTo : tileTo, markedFrame : markedFrame, shownOf : shownOf, rowAction : rowAction, redrawBox : redrawBox, focusWork : focusWork, sortSteps : sortSteps, sortWritten : sortWritten, sortSentence : sortSentence, directionWord : directionWord, sortKind : sortKind, penSpot : penSpot, PEN_INSET : PEN_INSET, PEN_SIZE : PEN_SIZE, markBox : markBox, boxOf : boxOf, aimFor : aimFor, seamAt : seamAt, renameBlock : renameBlock, setFrames : setFrames, lookOfCall : lookOfCall, lookGroups : lookGroups, sideOfCall : sideOfCall, choiceOfCall : choiceOfCall, frameWord : frameWord, frameGroups : frameGroups, frameValues : frameValues, frameTileChoice : frameTileChoice, legacyTiles : legacyTiles, identProblem : identProblem, identWhy : identWhy, sectionPen : sectionPen, carrierOf : carrierOf, seatOf : seatOf, stopsOf : stopsOf, loopStopsOf : loopStopsOf, openProperties : openProperties, readsOf : readsOf, frameCss : frameCss, paintOutline : paintOutline, elementsOfKey : elementsOfKey, keyInPage : keyInPage,
+			glyphOf : glyphOf, glyph : glyph, DEVICES : DEVICES, selectBlock : selectBlock, variantOfBlock : variantOfBlock, stepOver : stepOver, chooseVariant : chooseVariant, blockVariantField : blockVariantField, tileOf : tileOf, typeTitle : typeTitle, loopElements : loopElements, pageDrawn : pageDrawn, instrument : instrument, seatAfter : seatAfter, roveTo : roveTo, tileTo : tileTo, markedFrame : markedFrame, shownOf : shownOf, rowAction : rowAction, redrawBox : redrawBox, focusWork : focusWork, sortSteps : sortSteps, sortWritten : sortWritten, sortSentence : sortSentence, directionWord : directionWord, sortKind : sortKind, penSpot : penSpot, PEN_INSET : PEN_INSET, PEN_SIZE : PEN_SIZE, markBox : markBox, boxOf : boxOf, aimFor : aimFor, seamAt : seamAt, renameBlock : renameBlock, setFrames : setFrames, lookOfCall : lookOfCall, lookGroups : lookGroups, sideOfCall : sideOfCall, choiceOfCall : choiceOfCall, frameWord : frameWord, frameGroups : frameGroups, frameValues : frameValues, frameTileChoice : frameTileChoice, legacyTiles : legacyTiles, identProblem : identProblem, identWhy : identWhy, sectionPen : sectionPen, carrierOf : carrierOf, seatOf : seatOf, stopsOf : stopsOf, loopStopsOf : loopStopsOf, openProperties : openProperties, readsOf : readsOf, frameCss : frameCss, paintOutline : paintOutline, elementsOfKey : elementsOfKey, keyInPage : keyInPage,
 		},
 
 		/**

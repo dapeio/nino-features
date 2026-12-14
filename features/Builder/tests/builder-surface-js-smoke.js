@@ -222,7 +222,7 @@ function world( options ) {
 		},
 	};
 
-	const sandbox = { console : console, document : doc, Nino : Nino, URL : URL, encodeURIComponent : encodeURIComponent, TextEncoder : TextEncoder };
+	const sandbox = { console : console, document : doc, Nino : Nino, URL : URL, encodeURIComponent : encodeURIComponent, TextEncoder : TextEncoder, AbortController : AbortController };
 
 	sandbox.window = {
 		Nino : Nino,
@@ -242,7 +242,7 @@ function world( options ) {
 	load( relative, context );
 
 	const w = {
-		Nino : Nino, served : options.page, view : view, title : title, timers : timers, ui : Nino.adminUi, doc : doc, page : page, list : list, form : form, requests : requests, dialogs : dialogs, said : said, answers : answers, state : state, codec : codec, dirty : dirty,
+		Nino : Nino, win : sandbox.window, served : options.page, view : view, title : title, timers : timers, ui : Nino.adminUi, doc : doc, page : page, list : list, form : form, requests : requests, dialogs : dialogs, said : said, answers : answers, state : state, codec : codec, dirty : dirty,
 		panel : Nino.admin.builder,
 
 		/** Answer the oldest request that waits, and say which it was */
@@ -1306,7 +1306,7 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 		return /if\( ownOf\( origin \) === false \)\s*hover\( event\.target \);/.test( script ) === true && /const hover = function\( target \) \{\s*hovered = pickAim\( target \);\s*placePen\(\);/.test( script ) === true
 			&& /const aim = function\( target \) \{\s*chosen = pickAim\( target \);/.test( script ) === true;
 	} )() );
-	check( 'G. every component that has a pencil is a stop of the Tab key and its pencil is the next one after it: a text and a picture are stops already, a column is given one - a loop has none - and the pencil stands after a text and as the first thing inside a column', ( function() {
+	check( 'G. every component that has a pencil is a stop of the Tab key and its pencil is the next one after it: a text and a picture are stops already, a column is given one - a loop has none - and the pencil stands after a text and as the last thing inside a column', ( function() {
 		const has = function( names ) { const el = { attrs : {}, hasAttribute : function( name ) { return names.indexOf( name ) !== -1 } }; return el };
 		const text = has( [ 'data-nino-text' ] );
 		const picture = has( [ 'data-nino-image' ] );
@@ -1317,6 +1317,93 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 
 		return stops.length === 1 && stops[0] === column && model.carrierOf( found, entries[1] ) === text && model.carrierOf( found, entries[2] ) === picture && model.carrierOf( found, entries[3] ) === null
 			&& model.seatOf( text ) === 'after' && model.seatOf( picture ) === 'after' && model.seatOf( column ) === 'inside' && model.stopsOf( found, entries, function() { return false } ).length === 0;
+	} )() );
+	/** A page in a frame as far as the pencil asks of it: the column of a block, with an icon and a title in it, between the trace comments of the drawing */
+	const framed = function() {
+
+		const x = opened();
+		const S = x.panel.model.state;
+		const rect = function() { return { top : 10, left : 10, width : 100, height : 50, right : 110, bottom : 60 } };
+		const heard = {};
+		const put = function( parent, node ) {
+
+			parent.appendChild( node );
+			Object.defineProperty( node, 'nextSibling', { configurable : true, get : function() { return parent.children[ parent.children.indexOf( node ) + 1 ] ?? null } } );
+
+			return node;
+		};
+		const made = function( tag ) {
+
+			const created = element( tag );
+
+			created.getBoundingClientRect = rect;
+			created.attachShadow = function() { created.shadow = element('shadow'); return created.shadow };
+			created.compareDocumentPosition = function() { return 4 };
+			// A node is in one place: put somewhere else, it leaves the one it was in
+			created.appendChild = function( child ) {
+
+				if( child.parentNode !== null && child.parentNode !== undefined )
+					child.parentNode.removeChild( child );
+
+				child.parentNode = created;
+				created.children.push( child );
+
+				return child;
+			};
+
+			return created;
+		};
+		const trace = function( parent, path, node ) {
+
+			put( parent, { nodeType : 8, data : 'nino:n '+ S.template+ ':'+ path, parentNode : null, children : [] } );
+			put( parent, node );
+			put( parent, { nodeType : 8, data : '/nino:n', parentNode : null, children : [] } );
+
+			return node;
+		};
+		const doc = { body : made('body'), head : made('head'), documentElement : made('html'), createElement : made, createTextNode : function() { return made('#text') }, querySelectorAll : function() { return [] }, querySelector : function() { return null },
+			elementFromPoint : function() { return null }, addEventListener : function( name, fn ) { ( heard[name] = heard[name] ?? [] ).push( fn ) } };
+		const win = { innerWidth : 1000, scrollX : 0, scrollY : 0, addEventListener : function() {}, requestAnimationFrame : function() {} };
+		const block = trace( doc.body, '4', made('section') );
+		const row = trace( block, '4.3', made('div') );
+		const column = trace( row, '4.3.0', made('div') );
+		const icon = put( column, made('span') );
+		const title = put( column, made('h3') );
+
+		doc.createTreeWalker = function( root ) {
+			const comments = [];
+			const walk = function( node ) { node.children.forEach( function( child ) { if( child.nodeType === 8 ) comments.push( child ); else walk( child ) } ) };
+			walk( root );
+			return { nextNode : function() { return comments.shift() ?? null } };
+		};
+		S.pending = [];
+		S.ready = true;
+		x.win.getComputedStyle = function() { return { getPropertyValue : function() { return '' } } };
+		x.win.addEventListener = function() {};
+		x.panel.model.instrument( { contentDocument : doc, contentWindow : win, getBoundingClientRect : rect } );
+
+		return {
+			column : column, icon : icon, title : title, pen : S.penHost,
+			children : function() { return column.children.filter( function( child ) { return child.nodeType === 1 } ) },
+			emit : function( name, target ) { ( heard[name] ?? [] ).forEach( function( fn ) { fn( { type : name, target : target, relatedTarget : null } ) } ) },
+		};
+	};
+
+	check( 'G. a pencil that is put next to a column - for the pointer that is over it and for the focus that is on it - is its last child and takes no place of its own: the first child of the column is still its first component, as the selectors of the page count them', ( function() {
+		const over = framed();
+		const before = over.children();
+
+		over.emit( 'pointerover', over.icon );
+
+		const hovered = over.children();
+		const chosen = framed();
+
+		chosen.emit( 'focusin', chosen.column );
+
+		const focused = chosen.children();
+
+		return before.length === 2 && hovered.length === 3 && hovered[0] === over.icon && hovered[1] === over.title && hovered[2] === over.pen && over.pen.tagName === 'NINO-BUILDER-PEN'
+			&& focused.length === 3 && focused[0] === chosen.icon && focused[1] === chosen.title && focused[2] === chosen.pen;
 	} )() );
 	check( 'G. a pencil never stands in a link or a button - it stands after it - an empty loop has a stop with a pencil of its own at the element that holds it, and the arrow keys lead from one component of a block to the next and stop at its ends', ( function() {
 		const has = function( names, holding ) { return { hasAttribute : function( name ) { return names.indexOf( name ) !== -1 }, closest : function() { return holding ?? null } } };
