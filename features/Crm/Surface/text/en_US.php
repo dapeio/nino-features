@@ -192,7 +192,6 @@ return [
 	// division
 	'division.all' => 'All divisions',
 	'division.none' => 'No division',
-	'division.overview' => 'The overview shows all divisions.',
 	'division.switch' => 'Division',
 	'division.unknown' => 'Unknown (%s)',
 

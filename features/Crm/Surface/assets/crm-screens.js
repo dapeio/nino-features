@@ -10,15 +10,21 @@
 	'use strict';
 
 	const core = wn.Nino.crm.core;
-	const { ADDRESS, CLIENT_FIELDS, DIVISION_ANY, PAGE_SIZE, WIPE_STAYS, addApp, addBlock, addCardTab, addKey, addMenu, addPage, addSearch, addSettingsSection, addSettingsTab, addTile, addWipe, api, append, ask, badge, call, card, cardFacts, cardList, cardStrip, clear, clientField, clientPicker, clientTitle, columnRole, columnTd, columnTh, copyText, coreValues, countOpen, dataList, deviceCard, dialog, divisionFeed, divisionNow, divisionSwitch, dmy, el, entryFailed, entryNode, errorText, extraText, failed, formDone, formList, formOf, formParts, formValues, guarded, has, head, headItems, headParts, holds, homeHint, iconButton, keepSearch, kitOf, kv, link, listColumns, listMarks, loadColumns, loadFailed, loading, logbookKind, mailtoOf, menu, needExtra, needKnown, note, overviewBlocks, overviewTiles, owe, packageStates, pagerOf, phaseFits, pickerClients, projectLabel, projectNo, refresh, refuseAt, reveal, saver, search, searchBox, sentenceWith, settingsOrdered, settingsTabs, setupStray, setupWhole, sortHead, stamp, state, step, stepList, stepStand, submitter, t, tabPattern, telOf, tile, toast, unsaver, valuesOfForm, wipeLines, wipeSentence, wordOf } = core;
+	const { ADDRESS, CLIENT_FIELDS, DIVISION_ANY, PAGE_SIZE, WIPE_STAYS, addApp, addBlock, addCardTab, addKey, addMenu, addPage, addSearch, addSettingsSection, addSettingsTab, addTile, addWipe, api, append, ask, badge, call, card, cardFacts, cardList, cardStrip, clear, clientField, clientPicker, clientTitle, columnRole, columnTd, columnTh, copyText, coreValues, countOpen, dataList, deviceCard, dialog, divisionFeed, divisionNow, divisionSwitch, dmy, el, entryFailed, entryNode, errorText, extraText, failed, formDone, formList, formOf, formParts, formValues, guarded, has, head, headItems, headParts, holds, homeHint, iconButton, keepSearch, kitOf, kv, link, listColumns, listMarks, loadColumns, loadFailed, loading, logbookKind, mailtoOf, menu, needExtra, needKnown, note, overviewAll, overviewBlocks, overviewTiles, owe, packageStates, pagerOf, phaseFits, pickerClients, projectLabel, projectNo, refresh, refuseAt, reveal, saver, search, searchBox, sentenceWith, settingsOrdered, settingsTabs, setupStray, setupWhole, sortHead, stamp, state, step, stepList, stepStand, submitter, t, tabPattern, telOf, tile, toast, unsaver, valuesOfForm, wipeLines, wipeSentence, wordOf } = core;
 
 	/**
 	 *	@param		{Object}	need						An entry of needs()
+	 *	@param		{Object}	overview				As the overview has it: division and filtered, which say whether the package of the need narrowed it to the division
 	 *
-	 *	@return		{Object|Array|null}				Its line, or lines: the core has no need of its own, a package registers the kinds it names (overview.addNeed)
+	 *	@return		{Object|Array|null}				Its line, or lines: the core has no need of its own, a package registers the kinds it names (overview.addNeed); each says all divisions where its package did not narrow it
 	 */
-	const needLine = function( need ) {
-		return needExtra( need );
+	const needLine = function( need, overview ) {
+
+		const made = needExtra( need );
+
+		( Array.isArray( made ) === true ? made : [ made ] ).forEach( function( line ) { overviewAll( need.package, overview, line ) } );
+
+		return made;
 	};
 	/**
 	 *	The card of what needs the owner: the lines the packages draw for the needs the server names, the first ten and the number of the others
@@ -33,11 +39,13 @@
 		const shown = needs.slice( 0, 10 );
 
 		return card( t( 'needs.title' ), el( 'ul', { class: 'list-mini' },
-			shown.length === 0 ? el( 'li', { class: 'muted', text: t( 'needs.none' ) } ) : shown.map( needLine ),
+			shown.length === 0 ? el( 'li', { class: 'muted', text: t( 'needs.none' ) } ) : shown.map( function( need ) { return needLine( need, overview ) } ),
 			needs.length > shown.length ? el( 'li', { class: 'muted', text: t( 'needs.more', needs.length - shown.length ) } ) : null ) );
 	};
 	/**
-	 *	The overview: what the core reads at a glance (crm/overview) and what the packages registered to load (overview.addData), then the search, the hint for the home screen, the tiles and the blocks
+	 *	The overview: what the core reads at a glance (crm/overview) and what the packages registered to load (overview.addData), then the search, the hint for the home screen, the tiles and the blocks. Where the switch stands
+	 *	on a division the request names it, and each tile, block and need of a package that did not narrow its part to it says all divisions (overviewAll()). The count of the clients in the rail stays the number of all of them: the
+	 *	answer of a request that names a division is not taken for it, the rail reads its own
 	 *
 	 *	@param		{Object}	where
 	 *	@param		{number}	mine
@@ -58,7 +66,9 @@
 			return Promise.resolve( made.ok === true ? made.value : null ).then( function( value ) { return [ source.key, value === undefined ? null : value ] }, function() { return [ source.key, null ] } );
 		} );
 
-		Promise.all( [ api( 'crm/overview' ), Promise.all( sources ) ] ).then( function( answers ) {
+		const chosen = divisionNow();
+
+		Promise.all( [ api( 'crm/overview', chosen === DIVISION_ANY ? {} : { division : chosen } ), Promise.all( sources ) ] ).then( function( answers ) {
 
 			const answer = answers[0];
 
@@ -70,7 +80,10 @@
 				return;
 			}
 
-			countOpen( answer.body );
+			if( chosen === DIVISION_ANY )
+				countOpen( answer.body );
+			else
+				refresh();
 
 			// What the tiles and the blocks are given: the answer of the overview, and what the packages loaded beside it
 			const loaded = Object.assign( {}, answer.body, Object.fromEntries( answers[1].filter( function( pair ) { return pair[0] !== 'summary' && pair[0] !== 'needs' && pair[0] !== 'packages' } ) ) );

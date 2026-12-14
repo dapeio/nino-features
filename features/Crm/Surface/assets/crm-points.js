@@ -654,6 +654,15 @@
 
 		return base;
 	};
+	// The package whose script registers: the core's own until a script makes its kit (makeKit), then the package of that kit. The scripts of the page load one after the other and register while they load, so that a tile or a block
+	// belongs to the package whose kit its script made last; one that is registered after the page has started belongs to none, and the overview does not say of it whether it narrows
+	let registering = 'crm';
+	/**
+	 *	@return		{string|null}							The key of the package the entry that is being registered belongs to; null where the page has started
+	 */
+	const registered = function() {
+		return state.booted === true ? null : registering;
+	};
 	/**
 	 *	The kit for a script at load time: what a function that is registered is given, without what belongs to a screen that is drawn (main, alive, title, the form)
 	 *
@@ -665,6 +674,9 @@
 
 		if( typeof key !== 'string' || SETTINGS_KEY.test( key ) === false )
 			throw new TypeError( 'The kit is made for a package with its key' );
+
+		// What the script registers from here on, until the next script makes its kit, is of this package (see registered())
+		registering = key;
 
 		return Object.freeze( Object.assign( kitCommon(), { key : key } ) );
 	};
@@ -1087,19 +1099,11 @@
 
 		divisionDraw();
 	};
-	// The screens whose rows the division narrows and that a choice of the switch draws anew: the lists of the clients and of the projects, and the app of the tasks. A card, a form and the rest keep what they hold
-	const DIVISION_SCREENS = [ 'clients', 'projects', 'tasks' ];
+	// The screens whose rows the division narrows and that a choice of the switch draws anew: the lists of the clients and of the projects, the overview and the app of the tasks. A card, a form and the rest keep what they hold
+	const DIVISION_SCREENS = [ 'clients', 'projects', 'overview', 'tasks' ];
 	/**
-	 *	Whether the switch of the divisions works on the screen that is open: the overview shows all divisions whatever the switch says (its figures are one sum), so the switch there is dimmed
-	 *
-	 *	@return		{boolean}
-	 */
-	const divisionLive = function() {
-		return state.app !== '' || state.lit !== 'overview';
-	};
-	/**
-	 *	The switch of the divisions, the choice that narrows the clients, the projects and the tasks: all divisions, each division in its order, and the ones that have none. It is the same switch in the rail and in the head of
-	 *	the app of the tasks. Where the business has no division there is none. On the overview it stands on all divisions and is dimmed, with the sentence that says why; the choice of the device is kept for the next screen
+	 *	The switch of the divisions, the choice that narrows the clients, the projects, the overview and the tasks: all divisions, each division in its order, and the ones that have none. It is the same switch in the rail and in the head of
+	 *	the app of the tasks. Where the business has no division there is none
 	 *
 	 *	@return		{Object|null}							The node; null where the business has no division
 	 */
@@ -1108,8 +1112,7 @@
 		if( state.divisions.length === 0 )
 			return null;
 
-		const live = divisionLive();
-		const select = el( 'select', { id: 'division-select', 'aria-labelledby': 'division-label', value: live ? divisionNow() : DIVISION_ANY, disabled: live === false, 'aria-describedby': live ? null : 'division-note', title: live ? null : t( 'division.overview' ), on: { change: function( event ) {
+		const select = el( 'select', { id: 'division-select', 'aria-labelledby': 'division-label', value: divisionNow(), on: { change: function( event ) {
 
 			divisionPick( event.target.value );
 
@@ -1122,12 +1125,11 @@
 			el( 'option', { value: '', text: t( 'division.none' ) } ) );
 
 		return el( 'div', { class: 'divswitch' },
-			el( 'label', { id: 'division-label', for: 'division-select', text: t( 'division.switch' ) } ), select,
-			el( 'span', { class: 'divnote', id: 'division-note', hidden: live, text: t( 'division.overview' ) } ) );
+			el( 'label', { id: 'division-label', for: 'division-select', text: t( 'division.switch' ) } ), select );
 	};
 	/**
-	 *	The switch in the rail: it is made where the page has the place for it (#division-switch) and where the business has divisions, and it follows the screen that is open. A switch that stands is not made
-	 *	anew where nothing about it changed, so that the focus stays on it
+	 *	The switch in the rail: it is made where the page has the place for it (#division-switch) and where the business has divisions. A switch that stands is not made anew where nothing about it changed, so that
+	 *	the focus stays on it
 	 *
 	 *	@return		{void}
 	 */
@@ -1139,7 +1141,7 @@
 			return;
 
 		const made = divisionSwitch();
-		const shape = made === null ? '' : state.divisions.map( function( one ) { return one.key+ '\n'+ one.title } ).join( '\n\n' )+ '\n\n'+ ( divisionLive() ? 'live' : 'dim' );
+		const shape = made === null ? '' : state.divisions.map( function( one ) { return one.key+ '\n'+ one.title } ).join( '\n\n' );
 
 		if( host.dataset.shape === shape && made !== null && host.firstChild !== null && host.firstChild !== undefined ) {
 
@@ -1848,7 +1850,7 @@
 
 		entryCheck( spec, 'tile', SETTINGS_KEY );
 		entryShape( tileList.list, spec, 'tile', [ 'draw' ] );
-		tileList.list.push( { key : spec.key, rank : spec.rank ?? ENTRY_RANK, draw : spec.draw, at : tileList.count++ } );
+		tileList.list.push( { key : spec.key, rank : spec.rank ?? ENTRY_RANK, draw : spec.draw, package : registered(), at : tileList.count++ } );
 		entryLate( function( found ) { return found.where.screen === 'overview' } );
 	};
 	/**
@@ -1866,8 +1868,29 @@
 			throw new TypeError( 'The size of the block "'+ spec.key+ '" is full or half' );
 
 		entryShape( blockList.list, spec, 'block', [ 'draw' ] );
-		blockList.list.push( { key : spec.key, rank : spec.rank ?? ENTRY_RANK, size : spec.size ?? 'full', draw : spec.draw, at : blockList.count++ } );
+		blockList.list.push( { key : spec.key, rank : spec.rank ?? ENTRY_RANK, size : spec.size ?? 'full', draw : spec.draw, package : registered(), at : blockList.count++ } );
 		entryLate( function( found ) { return found.where.screen === 'overview' } );
+	};
+	/**
+	 *	Say of a part of the overview that it shows all divisions where the overview is narrowed to one and the package of the part did not narrow it (the answer of crm/overview names the parts that did: filtered)
+	 *
+	 *	@param		{string|null}	owner					The key of the package of the part; null for a part that no package is known of
+	 *	@param		{Object}		overview				What the tiles and blocks are given: division (null for all) and filtered
+	 *	@param		{Object|null}	node						The part as it is drawn
+	 *
+	 *	@return		{Object|null}								The same node, with the words all divisions at its end where they apply
+	 */
+	const overviewAll = function( owner, overview, node ) {
+
+		if( node === null || node === undefined || typeof node.appendChild !== 'function' || owner === null || overview.division === null || overview.division === undefined )
+			return node;
+
+		if( Array.isArray( overview.filtered ) === true && overview.filtered.includes( owner ) === true )
+			return node;
+
+		node.appendChild( el( 'span', { class: 'divall', text: t( 'division.all' ) } ) );
+
+		return node;
 	};
 	/**
 	 *	The row of tiles
@@ -1882,7 +1905,7 @@
 		const kit = kitOf( mine );
 
 		return el( 'div', { class: 'tiles' }, settingsOrdered( tileList.list ).map( function( entry ) {
-			return entryNode( function() { return entry.draw( kit, overview ) }, 'extension.tile-failed', entry.key );
+			return overviewAll( entry.package, overview, entryNode( function() { return entry.draw( kit, overview ) }, 'extension.tile-failed', entry.key ) );
 		} ) );
 	};
 	/**
@@ -1901,7 +1924,7 @@
 
 		settingsOrdered( blockList.list ).forEach( function( entry ) {
 
-			const node = entryNode( function() { return entry.draw( kit, overview ) }, 'extension.block-failed', entry.key );
+			const node = overviewAll( entry.package, overview, entryNode( function() { return entry.draw( kit, overview ) }, 'extension.block-failed', entry.key ) );
 
 			if( node === null )
 				return;
@@ -2207,6 +2230,6 @@
 		return cardTabList[kind].list.map( function( tab ) { return tab.key } ).concat( more || [] ).join( '|' );
 	};
 
-	Object.assign( core, { WIPE_STAYS, addApp, addBlock, addCardTab, addKey, addMenu, addPage, addSearch, addSettingsSection, addSettingsTab, addTile, addWipe, appList, appOf, cardFacts, cardStrip, columnRole, columnTd, columnTh, copyText, coreValues, dataList, divisionDraw, divisionSwitch, drawMenu, entryFailed, entryNode, extraText, formDone, formParts, formValues, guarded, has, headItems, headParts, hitsOf, keyTable, kitOf, listColumns, listMarks, loadColumns, logbookKind, markRail, menuCounts, menuFeed, needExtra, needKnown, overviewBlocks, overviewTiles, packageStates, resolveHash, searchList, sentenceWith, settingsOrdered, settingsTabs, setupStray, setupWhole, showPage, stepList, stepStand, tabPattern, wipeLines, wipeSentence, wordOf } );
+	Object.assign( core, { WIPE_STAYS, addApp, addBlock, addCardTab, addKey, addMenu, addPage, addSearch, addSettingsSection, addSettingsTab, addTile, addWipe, appList, appOf, cardFacts, cardStrip, columnRole, columnTd, columnTh, copyText, coreValues, dataList, divisionDraw, divisionSwitch, drawMenu, entryFailed, entryNode, extraText, formDone, formParts, formValues, guarded, has, headItems, headParts, hitsOf, keyTable, kitOf, listColumns, listMarks, loadColumns, logbookKind, markRail, menuCounts, menuFeed, needExtra, needKnown, overviewAll, overviewBlocks, overviewTiles, packageStates, resolveHash, searchList, sentenceWith, settingsOrdered, settingsTabs, setupStray, setupWhole, showPage, stepList, stepStand, tabPattern, wipeLines, wipeSentence, wordOf } );
 
 } )( window, document );

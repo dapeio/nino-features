@@ -129,6 +129,11 @@ function world( options ) {
 	const mount = element('div');
 	mount.id = 'root';
 
+	// The place of the switch of the divisions, as the page has it in the rail: empty, hidden until the script draws the switch
+	const divisionHost = element('div');
+	divisionHost.id = 'division-switch';
+	divisionHost.hidden = true;
+
 	// The rail is empty: the script draws it from the entries of the core, of the features and of the page
 	const nav = element('nav');
 	nav.id = 'nav';
@@ -140,11 +145,11 @@ function world( options ) {
 	dialogRoot.id = 'dialogs';
 	const signout = element('button');
 	signout.id = 'signout';
-	[ nav, main, toast, dialogRoot, signout ].forEach( function( node ) { mount.appendChild( node ) } );
+	[ divisionHost, nav, main, toast, dialogRoot, signout ].forEach( function( node ) { mount.appendChild( node ) } );
 
 	const block = element('script');
 	block.id = 'crm-data';
-	block.textContent = JSON.stringify( { base : '', csrf : 'token-1', today : opts.today ?? '2026-11-24', locale : opts.locale ?? 'de_DE', user : { name : 'crm@example.com' }, app : opts.app, perm : '/_admin/crm/manage', perms : opts.perms === undefined ? { crm : true, elements : true, text : true } : opts.perms, device : opts.device, menu : opts.menu, texts : Object.assign( {}, ( opts.locale ?? 'de_DE' ) === 'de_DE' ? texts : textsEn, serverWords[opts.locale ?? 'de_DE'] ), links : { workbench : '/_admin/', site : '/', users : '/_admin/#users' }, packages : opts.packages ?? {} } );
+	block.textContent = JSON.stringify( { base : '', csrf : 'token-1', today : opts.today ?? '2026-11-24', locale : opts.locale ?? 'de_DE', user : { name : 'crm@example.com' }, app : opts.app, perm : '/_admin/crm/manage', perms : opts.perms === undefined ? { crm : true, elements : true, text : true } : opts.perms, device : opts.device, menu : opts.menu, texts : Object.assign( {}, ( opts.locale ?? 'de_DE' ) === 'de_DE' ? texts : textsEn, serverWords[opts.locale ?? 'de_DE'] ), links : { workbench : '/_admin/', site : '/', users : '/_admin/#users' }, packages : opts.packages ?? {}, divisions : opts.divisions ?? [] } );
 	mount.appendChild( block );
 
 	const page = documentOf( mount );
@@ -306,7 +311,7 @@ function world( options ) {
 	const app = win.Nino.crm.app;
 
 	const made = {
-		errors : errors, app : app, win : win, page : page, calls : calls, tabs : tabs, main : main, toast : toast, dialogRoot : dialogRoot, nav : nav, timers : timers, dialogs : dialogs, opened : opened, downloads : downloads, reloads : reloads, storage : storage, answers : opts.answers,
+		errors : errors, app : app, win : win, page : page, divisionHost : divisionHost, calls : calls, tabs : tabs, main : main, toast : toast, dialogRoot : dialogRoot, nav : nav, timers : timers, dialogs : dialogs, opened : opened, downloads : downloads, reloads : reloads, storage : storage, answers : opts.answers,
 		location : location, documentListeners : documentListeners, windowListeners : windowListeners, scrolled : scrolled, scrolls : scrolls,
 		queries : queries, local : local,
 		send : function( name, event ) { ( windowListeners[name] || [] ).forEach( function( fn ) { fn( event ) } ) },
@@ -696,7 +701,7 @@ const yes = function( w ) {
 	check( 'every member of the kit the script uses is declared by the core: '+ [ ...usedKit ].filter( function( one ) { return kitMembers.has( one ) === false } ).join( ', ' ), [ ...usedKit ].every( function( one ) { return kitMembers.has( one ) } ) );
 	check( 'every member of the object of a page the script uses is declared by the core: '+ [ ...usedPage ].filter( function( one ) { return pageMembers.has( one ) === false } ).join( ', ' ), [ ...usedPage ].every( function( one ) { return pageMembers.has( one ) } ) );
 	check( 'it posts to the actions of the package, to the settings of the core and to three reads of the core, and to no other: '+ ( script.match( /'(crm|crm-[a-z]+)\/[a-z-]+'/g ) || [] ).filter( function( name, at, list ) { return list.indexOf( name ) === at } ).join( ' ' ),
-		( script.match( /'(crm|crm-[a-z]+)\/[a-z-]+'/g ) || [] ).filter( function( name, at, list ) { return list.indexOf( name ) === at } ).every( function( name ) { return /^'(crm-documents\/(list|get|save|remove|finalise|state|from-offer|credit|copy|project|figures|templates|remind|restore-file|release|unrelease|sign|sign-remind|sign-cancel)|crm\/settings-(get|save)|crm-clients\/get|crm-projects\/list)'$/.test( name ) } ) );
+		( script.match( /'(crm|crm-[a-z]+)\/[a-z-]+'/g ) || [] ).filter( function( name, at, list ) { return list.indexOf( name ) === at } ).every( function( name ) { return /^'(crm-documents\/(list|get|save|remove|finalise|state|from-offer|credit|copy|project|figures|templates|remind|restore-file|release|unrelease|sign|sign-remind|sign-cancel|division)|crm\/settings-(get|save)|crm-clients\/get|crm-projects\/list)'$/.test( name ) } ) );
 	// The cards of the lines of a document: the grid names areas, and a cell with no area of its own is placed after the one before it, which put a price into the first column (measured at 320 and 390 px); the phone is the width
 	// of the core (759 px), not the next pixel
 	check( 'the cells of the card of the lines are each placed in the area of their name, and no rule of the sheet makes the phone one pixel wider than the core does', [ 'num', 'title', 'qty', 'unit', 'price', 'rate', 'amount' ].every( function( name ) {
@@ -2144,6 +2149,503 @@ const yes = function( w ) {
 	const markedEditor = open( { hash : '#draft-9', answers : answers( { 'crm-documents/get' : function() { return [ 200, getBody( 9, { document : { lines : [ line( 1, '<b>x</b>', 1000, 100, 1900, { description : '<img src=z>' } ) ], notes : '<img src=q>' } } ) ] } } ) } );
 	await settle();
 	check( '...and in the editor: the fields hold the text', inMain( markedEditor, 'img' ).length === 0 && inMain( markedEditor, 'b' ).length === 0 && byId( markedEditor, 'f-lines.0.title' ).value === '<b>x</b>' && byId( markedEditor, 'f-lines.0.description' ).value === '<img src=z>' );
+
+	// === H. the division: a field of the draft, the column and the filter of the list, the template of the division, the correction on the card, the logbook, the figures - and nothing of it where the business has no division
+	const KEY_DIVISION = 'crm-surface-division';
+	const DIVS = [ { key : 'alpha', title : 'Alpha Title', order : 10 }, { key : 'beta', title : 'Beta Title', order : 20 } ];
+	const DEFAULTS = { 1 : 'alpha', 2 : 'beta' };
+	const PROJECT_DEFAULTS = { '12' : 'beta' };
+	const inDivision = { 9 : 'alpha', 8 : '', 7 : 'alpha', 6 : 'beta', 5 : '', 4 : 'gone', 3 : 'alpha', 2 : '', 1 : 'alpha', 10 : 'beta', 11 : '' };
+	const DIV_ROWS = DOCS.map( function( one ) { return Object.assign( {}, one, { division : inDivision[one.id] } ) } );
+	const fieldDivision = function( w ) { return byId( w, 'f-division' ) };
+	const optionsOf = function( node ) { return node.children.map( function( one ) { return one.value+ '='+ one.textContent } ).join( '|' ) };
+	const select = function( node, value ) {
+		node.value = value;
+		fire( node, 'input', { target : node } );
+		fire( node, 'change', { target : node } );
+		fire( node, 'blur', { target : node } );
+	};
+	// A server that keeps the division of the draft as the rule of the model says: it is posted or it is the default of the client the draft had, and a draft that is not told one moves to the default of its new client
+	const divisionServer = function( start, client, over, gated ) {
+
+		const held = { division : start, client : client ?? 1, project : '', saves : [], steps : [] };
+		const made = function( id, extra ) { return full( 9, Object.assign( { id : id, division : held.division, client_id : held.client, version : held.saves.length + 4 }, extra || {} ) ) };
+
+		// A test that keeps the answer of the first save back says so: the save is on its way until the gate is let go
+		let release = null;
+		const gate = new Promise( function( resolve ) { release = resolve } );
+		held.release = function() { release() };
+
+		held.answers = answers( Object.assign( {
+			'crm-documents/list' : function( data ) { return [ 200, listBody( { documents : DIV_ROWS.filter( function( one ) { return data.division === undefined || one.division === data.division } ), clients : DOC_CLIENTS } ) ] },
+			'crm-documents/get' : function( data ) { return [ 200, getBody( Number( data.id ), { document : { division : held.division, client_id : held.client } } ) ] },
+			'crm-documents/save' : function( data ) {
+
+				held.saves.push( data );
+
+				if( data.division !== undefined )
+					held.division = data.division;
+				else if( data.id === undefined )
+					held.division = DEFAULTS[Number( data.client_id )] ?? '';
+				else if( data.client_id !== undefined && Number( data.client_id ) !== held.client && held.division === DEFAULTS[held.client] )
+					held.division = DEFAULTS[Number( data.client_id )] ?? '';
+				else if( data.project !== undefined && data.project !== held.project && held.division === ( PROJECT_DEFAULTS[held.project] ?? DEFAULTS[held.client] ) )
+					held.division = PROJECT_DEFAULTS[data.project] ?? DEFAULTS[held.client];
+
+				if( data.project !== undefined )
+					held.project = data.project;
+
+				if( data.client_id !== undefined )
+					held.client = Number( data.client_id );
+
+				const answer = [ 200, { document : made( data.id === undefined ? 20 : Number( data.id ), { category : data.category ?? 'invoice', state : 'draft', number : '', date : data.date, lines : [] } ), credit_before : null } ];
+
+				return gated === true && held.saves.length === 1 ? gate.then( function() { return answer } ) : answer;
+			},
+			// The lists of the core say the divisions of the business, as the server does: a list that said none would take them from the page
+			'crm-clients/list' : function() { return [ 200, { clients : CLIENTS, divisions : DIVS, erasing : [] } ] },
+			'crm-projects/list' : function() { return [ 200, { missing : false, native : 'de_DE', phases : PHASES, divisions : DIVS, projects : [ { id : '12', title : 'Winter EP', done : false, division : 'beta', client_id : 1, client : 'K-0001', client_title : 'Nordlicht Records GmbH', phase : '' } ] } ] },
+			'crm-documents/division' : function( data ) { held.steps.push( data ); held.division = data.division; return [ 200, { document : full( Number( data.id ), { division : data.division } ) } ] },
+		}, over || {} ) );
+
+		return held;
+	};
+
+	// no division: nothing of it is drawn, posted or asked for - whatever the device kept
+	{
+		const bare = open( { hash : '#documents', store : new Map( [ [ KEY_DIVISION, 'alpha' ] ] ) } );
+		await settle();
+		const noHead = inMain( bare, 'thead th' ).length;
+
+		check( 'where the business has no division the list has no column and no filter of it, and the request of the list has no word of a division', inMain( bare, '#d-division' ).length === 0 && bare.last( 'crm-documents/list' ).data.division === undefined && inMain( bare, 'thead th' ).map( textOf ).indexOf( texts['column.division'] ) === -1 );
+
+		const none = open( { hash : '#draft-9' } );
+		await settle();
+		check( '...the editor of a draft has no field of it and posts none', fieldDivision( none ) === undefined );
+		type( byId( none, 'f-lines.0.title' ), 'Changed' );
+		await settle();
+		check( '...the save of a draft posts no division', none.all( 'crm-documents/save' ).length > 0 && none.all( 'crm-documents/save' ).every( function( call ) { return call.data.division === undefined } ) );
+
+		const card = open( { hash : '#document-3' } );
+		await settle();
+		check( '...the card of a finalised document has no row of it', inMain( card, '#document-division' ).length === 0 && inMain( card, '#document-division-credit' ).length === 0 );
+
+		const figures = open( { hash : '#documents/figures', store : new Map( [ [ KEY_DIVISION, 'alpha' ] ] ) } );
+		await settle();
+		check( '...the figures are asked for with no division and say nothing of one', figures.last( 'crm-documents/figures' ).data.division === undefined && inMain( figures, '#figures-division' ).length === 0 );
+		check( '...and the list has the columns it had', noHead === 10 );
+	}
+
+	// the list: the column, the filter, the switch of the surface as the first filter
+	{
+		const server = divisionServer( 'alpha' );
+		const w = open( { hash : '#documents', divisions : DIVS, answers : server.answers, store : new Map( [ [ KEY_DIVISION, 'alpha' ] ] ) } );
+		await settle();
+		const ids = function() { return inMain( w, 'tbody tr' ).map( function( one ) { return one.dataset.id } ).join() };
+		const filter = function() { return inMain( w, '#d-division' )[0] };
+		// the rows in the order of the list: newest day first
+		const ALL_IDS = '9,8,7,10,6,5,4,11,3,2,1';
+
+		check( 'with divisions the list has the column Sparte and asks for the documents of the division the switch stands on: the filter stands on it', inMain( w, 'thead th' ).map( textOf ).indexOf( texts['column.division'] ) !== -1 && w.last( 'crm-documents/list' ).data.division === 'alpha' && filter().value === 'alpha' && ids() === '9,7,3,1' );
+		check( 'the filter offers all divisions, each division, none, and no key that no document of the list holds', optionsOf( filter() ) === '*='+ texts['division.all']+ '|='+ texts['division.none']+ '|alpha=Alpha Title|beta=Beta Title' );
+
+		select( filter(), '*' );
+		await settle();
+
+		check( 'the filter keeps the focus through the list that is drawn anew: the next key goes on from the choice that was made', inMain( w, '#d-division' )[0].focused === true );
+		check( 'a choice of all divisions asks for the documents with no word of a division: the column says the title, a dash for none and the word for a key no division has',
+			w.last( 'crm-documents/list' ).data.division === undefined && 'division' in w.last( 'crm-documents/list' ).data === false && ids() === ALL_IDS
+			&& textOf( inMain( w, 'tbody tr[data-id="9"]' )[0] ).indexOf( 'Alpha Title' ) !== -1 && textOf( inMain( w, 'tbody tr[data-id="8"]' )[0] ).indexOf( '–' ) !== -1 && textOf( inMain( w, 'tbody tr[data-id="4"]' )[0] ).indexOf( 'Unbekannt (gone)' ) !== -1 );
+		check( 'a key that a document holds and no division has is a choice of the filter once the list shows it', optionsOf( filter() ) === '*='+ texts['division.all']+ '|='+ texts['division.none']+ '|alpha=Alpha Title|beta=Beta Title|gone=Unbekannt (gone)' );
+
+		select( filter(), 'gone' );
+		await settle();
+
+		check( 'and it narrows the list to the documents that hold exactly it', w.last( 'crm-documents/list' ).data.division === 'gone' && ids() === '4' );
+
+		select( filter(), '' );
+		await settle();
+
+		check( 'the key stays a choice when the list is read for another division: the documents of it are not in that list', optionsOf( filter() ) === '*='+ texts['division.all']+ '|='+ texts['division.none']+ '|alpha=Alpha Title|beta=Beta Title|gone=Unbekannt (gone)' );
+		check( 'none is asked for with the empty text, which is the documents that have none - never all of them', w.last( 'crm-documents/list' ).data.division === '' && 'division' in w.last( 'crm-documents/list' ).data && ids() === '8,5,11,2' );
+
+		// The switch: a choice of it is the filter of the list, and the list is drawn anew
+		const sw = all( w.divisionHost, 'select' )[0];
+
+		select( sw, 'beta' );
+		await settle();
+
+		check( 'a choice of the switch of the surface is the filter of the list: it is asked for anew with that division and drawn with it', w.last( 'crm-documents/list' ).data.division === 'beta' && filter().value === 'beta' && ids() === '10,6' );
+
+		select( sw, '*' );
+		await settle();
+
+		check( 'and all divisions of the switch is a list that is asked for with no division', 'division' in w.last( 'crm-documents/list' ).data === false && ids() === ALL_IDS );
+
+		w.location.hash = '#documents/open';
+		w.send( 'hashchange', {} );
+		await settle();
+		select( sw, 'alpha' );
+		await settle();
+
+		check( 'a chip of the list that is open stays what it is while the switch is chosen', inMain( w, '#documents-chips button.on' )[0].dataset.chip === 'open' && w.last( 'crm-documents/list' ).data.division === 'alpha' );
+
+		// A filter of the list that a person set stays the list's own until the switch is chosen; a choice of the switch that is made on another screen is the filter of the list when it is opened
+		select( filter(), 'beta' );
+		await settle();
+		w.location.hash = '#documents/figures';
+		w.send( 'hashchange', {} );
+		await settle();
+		check( 'the figures follow the switch and not the filter of the list', w.last( 'crm-documents/figures' ).data.division === 'alpha' );
+
+		w.location.hash = '#clients';
+		w.send( 'hashchange', {} );
+		await settle();
+		select( sw, 'beta' );
+		await settle();
+		const calls = w.all( 'crm-documents/list' ).length;
+		w.location.hash = '#documents';
+		w.send( 'hashchange', {} );
+		await settle();
+
+		check( 'a choice of the switch on another screen does not read the list, and the list that is opened after it stands on it', w.all( 'crm-documents/list' ).length === calls + 1 && w.last( 'crm-documents/list' ).data.division === 'beta' && filter().value === 'beta' );
+	}
+
+	// the figures
+	{
+		const kept = new Map( [ [ KEY_DIVISION, 'beta' ] ] );
+		const w = open( { hash : '#documents/figures', divisions : DIVS, store : kept } );
+		await settle();
+
+		check( 'the figures are asked for with the division of the switch and say which one they are for', w.last( 'crm-documents/figures' ).data.division === 'beta' && hasText( inMain( w, '#figures-division' )[0], 'Beta Title' ) );
+
+		const sw = all( w.divisionHost, 'select' )[0];
+
+		select( sw, '' );
+		await settle();
+
+		check( 'a choice of the switch reads them anew: none is asked for with the empty text and said in its own sentence', w.last( 'crm-documents/figures' ).data.division === '' && 'division' in w.last( 'crm-documents/figures' ).data && textOf( inMain( w, '#figures-division' )[0] ) === texts['doc.figures-division-none'] );
+
+		select( sw, '*' );
+		await settle();
+
+		check( 'and all divisions are asked for with no word of a division, with no sentence of one', 'division' in w.last( 'crm-documents/figures' ).data === false && inMain( w, '#figures-division' ).length === 0 );
+	}
+
+	// the field of the draft
+	{
+		// A new draft: the field says that the draft follows its project and its client, nothing is posted of it, and the field shows the division the server stored
+		const server = divisionServer( '' );
+		const w = open( { hash : '#new-invoice-k1', divisions : DIVS, answers : server.answers } );
+		await settle();
+
+		check( 'a new draft has the field Sparte, which says it follows the project and the client, and offers none and the divisions', optionsOf( fieldDivision( w ) ) === '*='+ texts['doc.field-division-follow']+ '|='+ texts['division.none']+ '|alpha=Alpha Title|beta=Beta Title' && fieldDivision( w ).value === '*' && fieldDivision( w ).disabled !== true );
+
+		typeDraft( w, 'Mix' );
+		click( w, inMain( w, '#save' )[0] );
+		await settle();
+
+		check( 'the save posts no division where the person chose none, and the field shows the division the server gave the draft', server.saves.length === 1 && server.saves[0].division === undefined && fieldDivision( w ).value === 'alpha' && optionsOf( fieldDivision( w ) ).indexOf( texts['doc.field-division-follow'] ) === -1 );
+
+		// the draft follows its project where the person chose nothing: the field shows what the server answers
+		select( byId( w, 'f-project' ), '12' );
+		await settle();
+
+		check( 'a project is chosen: the save posts the project and no division, and the field shows the division the server moved the draft to', server.saves.length === 2 && server.saves[1].project === '12' && server.saves[1].division === undefined && fieldDivision( w ).value === 'beta' );
+	}
+	{
+		const server = divisionServer( 'alpha', 1 );
+		const w = open( { hash : '#draft-9', divisions : DIVS, answers : server.answers } );
+		await settle();
+
+		check( 'the editor of a draft stands on the division the draft has, and has no choice that says it follows', fieldDivision( w ).value === 'alpha' && optionsOf( fieldDivision( w ) ) === '='+ texts['division.none']+ '|alpha=Alpha Title|beta=Beta Title' );
+
+		type( byId( w, 'f-lines.0.title' ), 'Mixing second' );
+		await settle();
+
+		check( 'a draft that is saved without a choice of the person posts no division', server.saves.length > 0 && server.saves.every( function( call ) { return call.division === undefined } ) );
+
+		select( byId( w, 'f-project' ), '12' );
+		await settle();
+
+		check( 'a project is chosen where the draft stood on the default of its client: nothing is posted of the division, and the field shows the one the server answers', server.saves[server.saves.length - 1].project === '12' && server.saves[server.saves.length - 1].division === undefined && fieldDivision( w ).value === 'beta' );
+	}
+	{
+		// A choice of the person is posted with every save and is not put back by the answer of the server
+		const server = divisionServer( 'alpha', 1 );
+		const w = open( { hash : '#draft-9', divisions : DIVS, answers : server.answers } );
+		await settle();
+
+		select( fieldDivision( w ), 'beta' );
+		await settle();
+
+		check( 'a choice of the division is posted by the save that follows it, and the field stays on it', server.saves.length === 1 && server.saves[0].division === 'beta' && fieldDivision( w ).value === 'beta' );
+
+		type( byId( w, 'f-lines.0.title' ), 'Mixing second' );
+		await settle();
+
+		check( 'and by every save after it - the draft is told the division, so that it does not follow a project or a client any more', server.saves.length === 2 && server.saves[1].division === 'beta' && fieldDivision( w ).value === 'beta' );
+
+		// A choice that is made and the field is not left: the save follows after a moment, as for any field of the draft
+		const before = server.saves.length;
+		fieldDivision( w ).value = 'alpha';
+		fire( fieldDivision( w ), 'input', { target : fieldDivision( w ) } );
+		fire( fieldDivision( w ), 'change', { target : fieldDivision( w ) } );
+		const timer = w.timers.filter( function( one ) { return one.ms === 800 && one.cleared !== true } );
+		timer.forEach( function( one ) { one.fn() } );
+		await settle();
+
+		check( 'a choice of the division that is made without leaving the field is saved by the timer of the draft, with the choice', timer.length === 1 && server.saves.length === before + 1 && server.saves[server.saves.length - 1].division === 'alpha' );
+
+		select( fieldDivision( w ), '' );
+		await settle();
+
+		check( 'none is a choice, posted as the empty text', server.saves[server.saves.length - 1].division === '' && fieldDivision( w ).value === '' && 'division' in server.saves[server.saves.length - 1] );
+
+		select( byId( w, 'f-project' ), '12' );
+		await settle();
+
+		check( 'a project that is chosen after that does not take the choice back: the division is posted with the save, and the field stays on what the person chose', server.saves[server.saves.length - 1].project === '12' && server.saves[server.saves.length - 1].division === '' && fieldDivision( w ).value === '' );
+	}
+	{
+		// The answer of a save that was on its way when the person chose another is not the choice: the field stays on what was chosen last, and that is what the save that follows posts
+		const server = divisionServer( 'alpha', 1, {}, true );
+		const w = open( { hash : '#draft-9', divisions : DIVS, answers : server.answers } );
+		await settle();
+
+		select( fieldDivision( w ), 'beta' );
+		await settle();
+		select( fieldDivision( w ), '' );
+		server.release();
+		await settle();
+
+		check( 'a choice made while the save of the one before is on its way stays when that answer comes: the field stands on it, and the save that follows posts it', fieldDivision( w ).value === '' && server.saves.length === 2 && server.saves[0].division === 'beta' && server.saves[1].division === '' );
+	}
+	{
+		// The payload of a credit note has no division even where a choice was made: the unit of the script
+		const probe = open( { start : false, expose : true } );
+		const credit = probe.win.__docs.draftOf( getBody( 9, { document : { category : 'credit', division : 'beta', parent_id : 3 } } ).document );
+		const invoice = probe.win.__docs.draftOf( getBody( 9, { document : { division : 'beta' } } ).document );
+
+		check( 'a draft that was not told a division posts none, a draft that was posts it, and a credit note posts none whatever the draft says', probe.win.__docs.payloadOf( invoice ).division === undefined
+			&& probe.win.__docs.payloadOf( Object.assign( invoice, { divisionChosen : true } ) ).division === 'beta' && probe.win.__docs.payloadOf( Object.assign( credit, { divisionChosen : true } ) ).division === undefined );
+	}
+	{
+		// A refusal at the field of the division is said at it
+		const server = divisionServer( 'alpha', 1, { 'crm-documents/save' : function() { return [ 400, { error : 'x', code : 'crm_documents_format', field : 'division' } ] } } );
+		const w = open( { hash : '#draft-9', divisions : DIVS, answers : server.answers } );
+		await settle();
+		select( fieldDivision( w ), 'beta' );
+		await settle();
+		click( w, inMain( w, '#save' )[0] );
+		await settle();
+
+		check( 'a division the server refuses is marked at its field, which keeps the choice', fieldDivision( w ).getAttribute( 'aria-invalid' ) === 'true' && fieldDivision( w ).value === 'beta' && inMain( w, '#message .note.bad' ).length === 1 );
+	}
+	{
+		// A key that no division has stays the choice, with the word that says it is unknown, and is posted by nobody
+		const server = divisionServer( 'gone', 1 );
+		const w = open( { hash : '#draft-9', divisions : DIVS, answers : server.answers } );
+		await settle();
+
+		check( 'a draft that holds a key that no division has shows it as unknown and stands on it', fieldDivision( w ).value === 'gone' && optionsOf( fieldDivision( w ) ) === '='+ texts['division.none']+ '|alpha=Alpha Title|beta=Beta Title|gone=Unbekannt (gone)' );
+
+		type( byId( w, 'f-lines.0.title' ), 'Mixing second' );
+		await settle();
+
+		check( '...and it is saved without a word of the division, so that the key stays', server.saves.length > 0 && server.saves.every( function( call ) { return call.division === undefined } ) && fieldDivision( w ).value === 'gone' );
+	}
+	{
+		// A credit note has the division of its invoice: the field is shut and says so, and posts nothing
+		const server = divisionServer( 'beta', 1, { 'crm-documents/get' : function( data ) { return [ 200, getBody( Number( data.id ), { document : { category : 'credit', division : 'beta', parent_id : 3 } } ) ] } } );
+		const w = open( { hash : '#draft-9', divisions : DIVS, answers : server.answers } );
+		await settle();
+
+		check( 'the field of a credit note is shut, stands on the division of its invoice and says why', fieldDivision( w ).disabled === true && fieldDivision( w ).value === 'beta' && hasText( inMain( w, '#f-division-credit' )[0], texts['doc.field-division-credit'] ) );
+
+		type( byId( w, 'f-lines.0.title' ), 'Credit' );
+		await settle();
+
+		check( 'and no save of it posts a division', server.saves.length > 0 && server.saves.every( function( call ) { return call.division === undefined } ) );
+	}
+
+	// the template: the newest document of the division of the draft first
+	{
+		const row_ = function( id, template, division ) { return Object.assign( {}, DIV_ROWS[0], { id : id, category : 'offer', client_id : 2, template_key : template, division : division } ) };
+		const start = function( division ) {
+			const server = divisionServer( division, 2, {
+				'crm-documents/get' : function( data ) { return [ 200, getBody( Number( data.id ), { document : { category : 'offer', template_key : '', division : division, client_id : 2 } } ) ] },
+				'crm-documents/list' : function() { return [ 200, listBody( { documents : [ row_( 31, 'offer', 'alpha' ), row_( 30, 'offer-2', 'beta' ) ] } ) ] },
+			} );
+
+			return open( { hash : '#draft-8', divisions : DIVS, answers : server.answers } );
+		};
+		const beta = start( 'beta' );
+		await settle();
+		const alpha = start( 'alpha' );
+		await settle();
+		const other = start( '' );
+		await settle();
+
+		check( 'a draft without a template starts with the one of the newest document of its division: not the newest of the client', byId( beta, 'f-template_key' ).value === 'offer-2' && byId( alpha, 'f-template_key' ).value === 'offer' );
+		check( 'a division no document of the client has is the newest document of the client, as it was', byId( other, 'f-template_key' ).value === 'offer' );
+	}
+
+	// the template of a new draft: from the division the server will give it - the one of its project, else the default of its client
+	{
+		const rowOf = function( id, template, division ) { return Object.assign( {}, DIV_ROWS[0], { id : id, category : 'offer', client_id : 1, template_key : template, division : division } ) };
+		const start = function( hash, divisions ) {
+			const server = divisionServer( '', 1, {
+				'crm-documents/list' : function() { return [ 200, listBody( { documents : [ rowOf( 31, 'offer', 'beta' ), rowOf( 30, 'offer-2', 'alpha' ) ], clients : DOC_CLIENTS.map( function( one ) { return Object.assign( {}, one, { division : one.id === 1 ? 'alpha' : '' } ) } ) } ) ] },
+			} );
+
+			return open( { hash : hash, divisions : divisions, answers : server.answers } );
+		};
+		const byClient = start( '#new-offer-k1', DIVS );
+		await settle();
+		const byProject = start( '#new-offer-k1-p12', DIVS );
+		await settle();
+		const bare = start( '#new-offer-k1', [] );
+		await settle();
+
+		check( 'a new draft for a client starts with the template of the newest document of the default division of the client, not of the newest document of the client', byId( byClient, 'f-template_key' ).value === 'offer-2' );
+		check( 'and with a project it is the division of the project that counts', byId( byProject, 'f-template_key' ).value === 'offer' );
+		check( 'where the business has no division it is the newest document of the client', byId( bare, 'f-template_key' ).value === 'offer' );
+	}
+
+	// the list asks for no division once the business has none, though a filter was set by hand before
+	{
+		let divs = DIVS;
+		const server = divisionServer( 'alpha', 1, { 'crm-clients/list' : function() { return [ 200, { clients : CLIENTS, divisions : divs, erasing : [] } ] } } );
+		const w = open( { hash : '#documents', divisions : DIVS, answers : server.answers } );
+		await settle();
+
+		select( inMain( w, '#d-division' )[0], 'beta' );
+		await settle();
+		divs = [];
+		w.location.hash = '#clients';
+		w.send( 'hashchange', {} );
+		await settle();
+		w.location.hash = '#documents';
+		w.send( 'hashchange', {} );
+		await settle();
+
+		check( 'all divisions are deleted in the session while a filter of the list stands on one: the list asks for no division and shows no column of it', 'division' in w.last( 'crm-documents/list' ).data === false && inMain( w, '#d-division' ).length === 0 );
+	}
+
+	// the field of a new draft: after a choice of the person "like project or client" is no choice, and no save posts it
+	{
+		const server = divisionServer( '', 1 );
+		const w = open( { hash : '#new-invoice-k1', divisions : DIVS, answers : server.answers } );
+		await settle();
+
+		select( fieldDivision( w ), 'beta' );
+		await settle();
+		typeDraft( w, 'Mix' );
+		click( w, inMain( w, '#save' )[0] );
+		await settle();
+
+		check( 'after a choice the field no longer offers the choice that follows project and client, and no save posted a star', optionsOf( fieldDivision( w ) ).indexOf( '*=' ) === -1 && server.saves.length > 0 && server.saves.every( function( call ) { return call.division !== '*' } ) && server.saves[server.saves.length - 1].division === 'beta' );
+	}
+
+	// the card of a finalised document: its division and the correction, asked first
+	{
+		const server = divisionServer( 'alpha', 1 );
+		const w = open( { hash : '#document-3', divisions : DIVS, answers : server.answers } );
+		await settle();
+		const field = function() { return inMain( w, '#document-division' )[0] };
+
+		check( 'the card has a row Sparte with a choice that stands on the division of the document', field() !== undefined && field().value === 'alpha' && optionsOf( field() ) === '='+ texts['division.none']+ '|alpha=Alpha Title|beta=Beta Title' && field().getAttribute( 'aria-label' ) === texts['doc.document-division'] );
+
+		select( field(), 'beta' );
+		await settle();
+		const dialog = w.dialogs[w.dialogs.length - 1];
+
+		check( 'a choice asks first - with the document, the two divisions and what the change takes along: the credit note of the invoice - and posts nothing yet', dialog !== undefined && dialog.open === true && server.steps.length === 0 && hasText( dialog, 'R-2026-0001' ) && hasText( dialog, 'Alpha Title' ) && hasText( dialog, 'Beta Title' ) && hasText( dialog, texts['doc.division-text-credit'] ) && hasText( dialog, texts['doc.division-yes'] ) );
+
+		yes( w );
+		await settle();
+
+		check( 'the card that is drawn anew has the focus on the choice of the division, where the question was asked', inMain( w, '#document-division' )[0].focused === true );
+		check( 'the yes posts the correction with the id and the division, and says so', server.steps.length === 1 && server.steps[0].id === '3' && server.steps[0].division === 'beta' && textOf( w.toast ).indexOf( texts['doc.division-done'] ) !== -1 );
+		check( 'and the card is drawn anew with the division it has', field().value === 'beta' && w.all( 'crm-documents/get' ).length >= 2 );
+
+		select( field(), 'alpha' );
+		await settle();
+		const no = w.dialogs[w.dialogs.length - 1];
+		click( w, all( no, '.btn' ).filter( function( one ) { return one.classList.contains( 'primary' ) === false && one.classList.contains( 'danger' ) === false } )[0] );
+		await settle();
+
+		check( 'a no posts nothing and puts the field back on the division the document has', server.steps.length === 1 && field().value === 'beta' );
+	}
+	{
+		// A refusal of the server is said with its own sentence and the field goes back
+		const server = divisionServer( 'alpha', 1, { 'crm-documents/division' : function() { return [ 409, { error : 'x', code : 'crm_documents_division_credit', field : 'division' } ] } } );
+		const w = open( { hash : '#document-3', divisions : DIVS, answers : server.answers } );
+		await settle();
+		const field = inMain( w, '#document-division' )[0];
+
+		select( field, 'beta' );
+		await settle();
+		yes( w );
+		await settle();
+
+		check( 'a refusal is said in its sentence - the one of the code - and the field stands on what the document has', textOf( w.toast ).indexOf( texts['error.crm_documents_division_credit'] ) !== -1 && field.value === 'alpha' );
+
+		const draft = divisionServer( 'alpha', 1, { 'crm-documents/division' : function() { return [ 409, { error : 'x', code : 'crm_documents_division_draft', field : 'division' } ] } } );
+		const second = open( { hash : '#document-3', divisions : DIVS, answers : draft.answers } );
+		await settle();
+		select( inMain( second, '#document-division' )[0], 'beta' );
+		await settle();
+		yes( second );
+		await settle();
+
+		check( 'and so is the refusal for a draft', textOf( second.toast ).indexOf( texts['error.crm_documents_division_draft'] ) !== -1 );
+	}
+	{
+		// A credit note has the division of its invoice: the card shows it and has no choice
+		const server = divisionServer( 'beta', 1, { 'crm-documents/get' : function( data ) { return [ 200, getBody( Number( data.id ), { document : { division : 'beta' } } ) ] } } );
+		const w = open( { hash : '#document-7', divisions : DIVS, answers : server.answers } );
+		await settle();
+
+		check( 'the card of a credit note shows the division and says it is its invoice\'s, with no choice to change it', inMain( w, '#document-division' ).length === 0 && hasText( inMain( w, '#document-division-credit' )[0], 'Beta Title' ) && hasText( inMain( w, '#document-division-credit' )[0], texts['doc.field-division-credit'] ) );
+	}
+	{
+		// A document whose division no division has: the card shows it as unknown, and the choice stays on it
+		const server = divisionServer( 'gone', 1 );
+		const w = open( { hash : '#document-3', divisions : DIVS, answers : server.answers } );
+		await settle();
+
+		check( 'a key that no division has is on the card as unknown, and is the value of the choice', inMain( w, '#document-division' )[0].value === 'gone' && optionsOf( inMain( w, '#document-division' )[0] ).indexOf( 'gone=Unbekannt (gone)' ) !== -1 );
+	}
+
+	// the correction of an invoice with two credit notes says that both move
+	{
+		const kids = [ { id : 7, number : 'G-2026-0001', title : '', category : 'credit', state : 'open', gross : -23800 }, { id : 8, number : 'G-2026-0002', title : '', category : 'credit', state : 'open', gross : -100 } ];
+		const server = divisionServer( 'alpha', 1, { 'crm-documents/get' : function( data ) { return [ 200, getBody( Number( data.id ), { document : { division : 'alpha', children : kids } } ) ] } } );
+		const w = open( { hash : '#document-3', divisions : DIVS, answers : server.answers } );
+		await settle();
+
+		select( inMain( w, '#document-division' )[0], 'beta' );
+		await settle();
+		const dialog = w.dialogs[w.dialogs.length - 1];
+
+		check( 'the question of a correction with two credit notes says that the two move with it', dialog !== undefined && hasText( dialog, texts['doc.division-text-credits'].replace( '%s', '2' ) ) && hasText( dialog, texts['doc.division-text-credit'] ) === false );
+	}
+
+	// the logbook: the correction of a division is a sentence of the package
+	{
+		const entry = function( id, data ) { return { id : id, at : '2026-03-02T09:00:00Z', source : 'crm-documents', kind : 'document-division', text : '', by : 'owner@example.com', data : Object.assign( { document : 3, label : 'R-2026-0001' }, data ), project : '', project_label : '', project_known : false } };
+		const w = open( { hash : '#client-1-logbook', divisions : DIVS, answers : answers( { 'crm-logbook/list' : function() { return [ 200, { entries : [ entry( 9, { from : 'alpha', to : 'gone', credits : 2 } ), entry( 8, { from : '', to : 'beta', credits : 1 } ), entry( 7, { from : 'beta', to : '', credits : 0 } ) ], more : false } ] } } ) } );
+		await settle();
+		const rows = inMain( w, '.logbook-row' ).map( textOf );
+
+		check( 'the logbook says the correction of a division as a sentence: the titles of both divisions, the word for none, the word for a key no division has - and the credit notes that went with it', rows.length === 3
+			&& rows[0].indexOf( texts['logbook.kind-document-division-credits'].replace( '%s', 'Alpha Title' ).replace( '%s', 'Unbekannt (gone)' ).replace( '%s', '2' ) ) !== -1
+			&& rows[1].indexOf( texts['logbook.kind-document-division-credit'].replace( '%s', texts['division.none'] ).replace( '%s', 'Beta Title' ) ) !== -1
+			&& rows[2].indexOf( texts['logbook.kind-document-division'].replace( '%s', 'Beta Title' ).replace( '%s', texts['division.none'] ) ) !== -1 );
+		check( 'no raw kind and no place of a sentence is left, and the entry links to the document by its number', rows.every( function( row ) { return row.indexOf( 'document-division' ) === -1 && row.indexOf( '%s' ) === -1 } ) && inMain( w, '.logbook-link' )[0].getAttribute( 'href' ) === '#document-3' && textOf( inMain( w, '.logbook-link' )[0] ) === 'R-2026-0001' );
+	}
 
 	// the answers a draft takes: what is not the page's is not drawn
 	const failing = open( { hash : '#documents', answers : answers( { 'crm-documents/list' : function() { return [ 500, { error : 'x', code : 'crm_database' } ] } } ) } );

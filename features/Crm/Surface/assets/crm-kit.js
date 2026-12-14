@@ -1430,7 +1430,7 @@
 		core.menuCounts();
 	};
 	/**
-	 *	Read the overview again: the count of the rail follows what an action changed
+	 *	Read the overview anew, for all divisions: the count of the clients in the rail is the number of all of them, whatever the switch says; it follows what an action changed
 	 *
 	 *	@return		{Promise}
 	 */
@@ -2604,12 +2604,16 @@
 	 *	Nino.crm.division, the place of the kit where a package reads the division the surface is narrowed to and hears of a change
 	 *
 	 *	get() answers null for all divisions, '' for the ones that have none, else the key of a division - never a key that no division has.
+	 *	list() answers the divisions of the business as the page and the server's lists have them (key, title, order, in the order they are shown in), a copy that is the caller's own; empty where the business has none.
 	 *	listen( listener ) calls listener( division ) with the same forms after each change of it (a choice of the switch, a division that is gone, the first division of the business) and answers the function that takes the
 	 *	listener away; it throws for anything but a function. The choice belongs to the device: it is kept in the browser, and no request carries it
 	 */
 	core.expose( 'division', {
 		get : function() {
 			return divisionNow() === DIVISION_ANY ? null : divisionNow();
+		},
+		list : function() {
+			return state.divisions.map( function( one ) { return { key : one.key, title : one.title, order : one.order } } );
 		},
 		listen : function( listener ) {
 

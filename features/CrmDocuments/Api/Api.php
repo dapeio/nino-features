@@ -1098,7 +1098,7 @@ namespace Nino\Modules\CrmDocuments {
 		 */
 		private static function _clients( array &$appData ): array {
 
-			return array_map( static fn( array $client ): array => [ 'id' => $client['id'], 'number' => $client['number'], 'title' => $client['title'], 'ready' => Documents::invoiceReady( $client ), 'bare' => $client['company'] === '' && $client['name'] === '', 'active' => $client['active'], 'business' => $client['business'], 'buyer_reference' => $client['buyer_reference'] ], Clients::list( $appData ) );
+			return array_map( static fn( array $client ): array => [ 'id' => $client['id'], 'number' => $client['number'], 'title' => $client['title'], 'ready' => Documents::invoiceReady( $client ), 'bare' => $client['company'] === '' && $client['name'] === '', 'active' => $client['active'], 'business' => $client['business'], 'buyer_reference' => $client['buyer_reference'], 'division' => (string) ( $client['division'] ?? '' ) ], Clients::list( $appData ) );
 		}
 
 		/**

@@ -16,6 +16,10 @@
  *						link sent once more, the request taken back, and - for the owner whom the page data allow it (sign.link) - the link shown and not mailed (crm-documents/sign, sign-remind and sign-cancel). What the owner has to look at
  *						- a request that was seen and not signed, a link that ran out - is a line of the overview. The signing itself is made on the page of the signature, never here.
  *
+ *						Where the business has divisions (Nino.crm.division.list(); where it has none none of this is drawn or asked for) a draft has the field Sparte - a draft that is told none follows its project and its client by the rule of the
+ *						server, and the field shows the division the server answers; what the person chose is posted with every save - and the list has a column and a filter of it, which starts from the switch of the surface and is read by the
+ *						server (the request names the division), the figures follow the switch, the card of a finalised document corrects the division after a question (crm-documents/division), and the logbook says the correction (document-division).
+ *
  *						The sums of a draft are made here with the rules of the server (Money.php): cents, thousandths and hundredths of a percent, every rounding half away from zero, in integers (BigInt, since a product can pass
  *						2^53). tests/money-cases.json and the answers of the server in tests/fixtures/server-sums.json are run against both. What is typed is read with the rules of the server as well - 1.234,56, 1234,56 and 1234.56
  *						are the same price, and the quantity 1,000 is one, since the comma is the decimal sign of the server and a dot with three digits is none - and what stands in a field is written without a sign for the groups,
@@ -31,7 +35,7 @@
 	const KEY = 'crm-documents';
 
 	// What the page keeps while it is on: the list as it is filtered, sorted and chosen, the year it shows, the months and the sentence of the last choice
-	const own = crm.state.own( KEY, { filter : { chip : 'all', q : '', sort : 'date', dir : -1, page : 1, year : 0 }, picks : [], pending : 0, saving : false, queued : false, currency : '€' } );
+	const own = crm.state.own( KEY, { filter : { chip : 'all', q : '', sort : 'date', dir : -1, page : 1, year : 0, division : null }, divided : false, picks : [], pending : 0, saving : false, queued : false, currency : '€', refocus : '', lost : [] } );
 
 	// The kinds of document a new one can be of, in the order of the menu: the contract hangs on an offer, so a client's own menu has none
 	const NEW_KINDS = [ 'invoice', 'offer', 'contract', 'privacy', 'information' ];
@@ -51,6 +55,74 @@
 	const ONE = /^document-([1-9][0-9]{0,9})$/;
 	const DRAFT = /^draft-([1-9][0-9]{0,9})$/;
 	const NEW = /^new-(invoice|offer|contract|privacy|information)(?:-([1-9][0-9]{0,9}))?(?:-k([1-9][0-9]{0,9})(?:-p([A-Za-z0-9][A-Za-z0-9_-]{0,99}))?)?$/;
+
+	// --- the divisions: the list the surface keeps, the title of a key, the choices of a field ---------------------
+
+	// The choice of the field of a draft that has no division of its own yet: the server gives the draft the one of its project or of its client when it is stored first
+	const FOLLOW = '*';
+	// The choice of the filter of the list that is all the divisions: a key never has the character
+	const DIVISION_ALL = '*';
+
+	/**
+	 *	@return		{Array}										The divisions of the business as the surface has them (key, title, order); none where the business has none, and then no field, no column and no filter of a division is drawn
+	 */
+	const divisionList = function() {
+		return crm.division.list();
+	};
+
+	/**
+	 *	@param		{string}	key							'' for none
+	 *
+	 *	@return		{string}									The title of the division; the word for none; the word that says it is unknown for a key no division has
+	 */
+	const divisionWord = function( key ) {
+
+		if( key === '' )
+			return kit.t( 'division.none' );
+
+		const found = divisionList().find( function( one ) { return one.key === key } );
+
+		return found === undefined ? kit.t( 'division.unknown', key ) : found.title;
+	};
+
+	/**
+	 *	@param		{string}	key
+	 *
+	 *	@return		{boolean}									Whether the key is one of a division that is gone: a key that is no division and is not none
+	 */
+	const divisionLost = function( key ) {
+		return typeof key === 'string' && key !== '' && divisionList().some( function( one ) { return one.key === key } ) === false;
+	};
+
+	/**
+	 *	The options of a choice of a division: none, the divisions in their order, then the keys that no division has but the document or the filter holds
+	 *
+	 *	@param		{Array}		[kept]						Keys that stay a choice
+	 *
+	 *	@return		{Array}										[ value, text ] each
+	 */
+	const divisionChoices = function( kept ) {
+
+		const lost = [];
+
+		( kept || [] ).forEach( function( key ) {
+			if( divisionLost( key ) === true && lost.includes( key ) === false )
+				lost.push( key );
+		} );
+
+		return [ [ '', kit.t( 'division.none' ) ] ].concat( divisionList().map( function( one ) { return [ one.key, one.title ] } ), lost.map( function( key ) { return [ key, divisionWord( key ) ] } ) );
+	};
+
+	/**
+	 *	What the list and the figures post of the division they are narrowed to
+	 *
+	 *	@param		{string|null}	key						null for all of them
+	 *
+	 *	@return		{Object}									{ division } for a key and for none; nothing for all, and nothing where the business has no division
+	 */
+	const divisionData = function( key ) {
+		return key === null || key === undefined || divisionList().length === 0 ? {} : { division : key };
+	};
 
 	// --- the money: the arithmetic of the server, in the browser -------------------------------------------------
 
@@ -451,6 +523,7 @@
 		number : function( doc ) { return docName( doc ).toLowerCase() },
 		client : function( doc ) { return String( doc.client_title ).toLowerCase() },
 		project : function( doc ) { return kit.projectText( doc.project, doc.project_title ).toLowerCase() },
+		division : function( doc ) { return doc.division === '' ? '' : divisionWord( doc.division ).toLowerCase() },
 		date : function( doc ) { return doc.date },
 		due : function( doc ) { return doc.due_date || doc.valid_until || '' },
 		gross : function( doc ) { return doc.gross },
@@ -591,7 +664,7 @@
 			id : doc.id, category : doc.category, vat_mode : doc.vat_mode, client_id : String( doc.client_id ), parent_id : doc.parent_id === null ? '' : String( doc.parent_id ),
 			date : doc.date, due_date : doc.due_date || '', valid_until : doc.valid_until || '', period_from : doc.period_from || '', period_to : doc.period_to || '',
 			template_key : doc.template_key, inputs : Object.assign( {}, doc.inputs ), reverse_charge : doc.reverse_charge === true, title : doc.title, notes : doc.notes, project : doc.project || '',
-			buyer_reference : doc.buyer_reference || '', erechnung : doc.erechnung || null,
+			buyer_reference : doc.buyer_reference || '', erechnung : doc.erechnung || null, division : typeof doc.division === 'string' ? doc.division : '', divisionChosen : false,
 			lines : doc.lines.map( function( line ) { return lineOf( line ) } ), updated : doc.updated, version : doc.version ?? 0, dirty : false, rev : 0, before : null, templates : [],
 		};
 	};
@@ -630,16 +703,16 @@
 		return {
 			id : 0, category : category, vat_mode : settings.vat_mode, client_id : '', parent_id : offer || '', date : day,
 			due_date : category === 'invoice' ? daysAfter( day, settings.payment_days ) : '', valid_until : category === 'offer' ? daysAfter( day, settings.offer_days ) : '',
-			period_from : '', period_to : '', template_key : '', inputs : {}, reverse_charge : false, title : '', notes : '', project : '', buyer_reference : '', erechnung : null,
+			period_from : '', period_to : '', template_key : '', inputs : {}, reverse_charge : false, title : '', notes : '', project : '', buyer_reference : '', erechnung : null, division : null, divisionChosen : false,
 			lines : [], updated : '', version : 0, dirty : false, rev : 0, before : null, templates : [], mark : newMark(),
 		};
 	};
 
 	/**
 	 *	The template a draft starts with, so that the field is not left empty for the person to fill: the only template of the kind; else the one the newest document of the same kind (an invoice and a credit note
-	 *	are two) and the same client was made with, as long as it is one of the templates; else the template the setup made for the kind; else none
+	 *	are two) and the same client was made with, of the division of the draft first where it has one, as long as it is one of the templates; else the template the setup made for the kind; else none
 	 *
-	 *	@param		{Object}	draft						category, client_id
+	 *	@param		{Object}	draft						category, client_id, division (null where the draft has none yet: the division is the server's to give)
 	 *	@param		{Array}		templates				The templates of the kind, each with its key
 	 *	@param		{Array}		documents				The documents of the list, each with id, category, client_id and template_key
 	 *	@param		{string}	standard				The key of the template the setup made for the kind; '' for none
@@ -655,6 +728,12 @@
 		const mine = draft.client_id === '' ? [] : documents.filter( function( row ) {
 			return row.category === draft.category && String( row.client_id ) === draft.client_id && typeof row.template_key === 'string' && keys.includes( row.template_key );
 		} ).sort( function( a, b ) { return b.id - a.id } );
+
+		// The newest of the same division is looked at before the others
+		const alike = typeof draft.division === 'string' ? mine.filter( function( row ) { return ( row.division ?? '' ) === draft.division } ) : [];
+
+		if( alike.length > 0 )
+			return alike[0].template_key;
 
 		if( mine.length > 0 )
 			return mine[0].template_key;
@@ -694,6 +773,10 @@
 			data.parent_id = draft.parent_id;
 		else
 			data.client_id = draft.client_id;
+
+		// The division is posted where the person chose it: a draft that is not told one follows its project and its client, which is the server's rule; a credit note has its invoice's
+		if( draft.divisionChosen === true && draft.category !== 'credit' && typeof draft.division === 'string' )
+			data.division = draft.division;
 
 		if( isPlain( draft ) === true ) {
 			data.title = draft.title;
@@ -735,7 +818,7 @@
 		if( sent === null || stored === null || typeof stored !== 'object' || Array.isArray( stored.lines ) === false || ( stored.inputs !== null && typeof stored.inputs !== 'object' ) )
 			return false;
 
-		const mine = Object.assign( draftOf( stored ), { templates : templates } );
+		const mine = Object.assign( draftOf( stored ), { templates : templates, divisionChosen : true } );
 		const theirs = payloadOf( mine );
 		const kept = function( value ) { return String( value ?? '' ).replace( INVISIBLE, '' ).normalize( 'NFC' ) };
 		const plain = function( value ) { return phpTrim( kept( value ) ) };
@@ -902,6 +985,20 @@
 		return filter.year === ALL_YEARS ? {} : { year : String( filter.year ) };
 	};
 
+	/**
+	 *	The list and the figures start from the division the switch of the surface stands on: the first time one of them is drawn the filter takes it, and after that a choice of the switch puts it there (see the listener at the end).
+	 *	A filter that a person set on the list is the list's own until the next choice of the switch
+	 *
+	 *	@return		{void}
+	 */
+	const seedDivision = function() {
+
+		if( own.divided !== true ) {
+			own.divided = true;
+			own.filter.division = crm.division.get();
+		}
+	};
+
 	const list = function( inner, where ) {
 
 		const filter = own.filter;
@@ -920,9 +1017,10 @@
 		if( filter.year === 0 )
 			filter.year = thisYear();
 
+		seedDivision();
 		inner.loading();
 
-		inner.api( 'crm-documents/list', yearOf( filter ) ).then( function( answer ) {
+		inner.api( 'crm-documents/list', Object.assign( yearOf( filter ), divisionData( filter.division ) ) ).then( function( answer ) {
 
 			if( inner.alive() !== true )
 				return;
@@ -1002,7 +1100,7 @@
 
 		kit.refresh();
 
-		return inner.api( 'crm-documents/list', yearOf( own.filter ) ).then( function( answer ) {
+		return inner.api( 'crm-documents/list', Object.assign( yearOf( own.filter ), divisionData( own.filter.division ) ) ).then( function( answer ) {
 
 			if( inner.alive() !== true )
 				return;
@@ -1142,6 +1240,16 @@
 		const sum = rows.reduce( function( total, doc ) { return total+ ( owing === true ? doc.open : ( isPlain( doc ) === true ? 0 : doc.gross ) ) }, 0 );
 		const years = body.years.slice();
 		const redraw = function( typing ) { inner.keepSearch( function() { drawList( inner, body ) }, typing ) };
+		// The column and the filter of the division are there where the business has divisions. The keys that documents hold and no division has are choices of the filter as well: the list is read for one division, so the keys the page has
+		// seen stay choices - a list that was narrowed to another division does not hold the documents of that key
+		const divided = divisionList().length > 0 ? 1 : 0;
+
+		docs.forEach( function( doc ) {
+			if( divisionLost( doc.division ) === true && own.lost.includes( doc.division ) === false )
+				own.lost.push( doc.division );
+		} );
+
+		const orphans = divided === 0 ? [] : own.lost.concat( filter.division === null ? [] : [ filter.division ] );
 
 		if( filter.year !== ALL_YEARS && years.includes( filter.year ) === false )
 			years.push( filter.year );
@@ -1176,7 +1284,7 @@
 		} } } );
 
 		const body_ = kit.el( 'tbody', {}, shown.length === 0
-			? kit.el( 'tr', { class : 'plain' }, kit.el( 'td', { colspan : '10', class : 'muted', text : docs.length === 0 ? kit.t( 'doc.list-empty' ) : kit.t( 'doc.list-none' ) } ) )
+			? kit.el( 'tr', { class : 'plain' }, kit.el( 'td', { colspan : String( 10 + divided ), class : 'muted', text : docs.length === 0 ? kit.t( 'doc.list-empty' ) : kit.t( 'doc.list-none' ) } ) )
 			: shown.map( function( doc ) {
 
 				const file = doc.state === 'draft' ? base()+ '/crm/preview/'+ doc.id : pdfUrl( doc );
@@ -1199,6 +1307,7 @@
 					kit.el( 'td', { text : kit.t( 'category.'+ doc.category ) } ),
 					kit.el( 'td', { title : doc.client_title, text : doc.client_title } ),
 					kit.el( 'td', { title : kit.projectText( doc.project, doc.project_title ) }, doc.project === '' ? kit.el( 'span', { class : 'muted', text : '–' } ) : [ doc.project_title === '' ? null : [ kit.projectNo( doc.project ), ' ' ], kit.link( '#project-'+ doc.project, doc.project_title !== '' ? doc.project_title : kit.projectLabel( doc.project ), { on : { click : stop } } ) ] ),
+					divided === 0 ? null : kit.el( 'td', { class : doc.division === '' ? 'muted' : null, text : doc.division === '' ? '–' : divisionWord( doc.division ) } ),
 					kit.el( 'td', { text : kit.dmy( doc.date ) } ),
 					kit.el( 'td', { class : doc.overdue === true ? 'bad' : 'muted', dataset : { label : kit.t( doc.due_date ? 'doc.field-due' : 'doc.field-valid' ) }, text : kit.dmy( doc.due_date || doc.valid_until ) } ),
 					kit.el( 'td', { class : 'r num' }, isPlain( doc ) === true ? kit.el( 'span', { class : 'muted', text : '–' } ) : [ cash( doc.gross ), doc.credited > 0 && doc.open !== doc.gross ? kit.el( 'span', { class : 'open-left', title : kit.t( 'doc.open-after-credit' ), text : kit.t( 'doc.open-left', cash( doc.open ) ) } ) : null ] ),
@@ -1207,9 +1316,9 @@
 			} ) );
 
 		const table = kit.el( 'div', { class : 'card wrap-x' }, kit.el( 'table', { class : 'tbl' },
-			kit.el( 'thead', {}, kit.el( 'tr', {}, kit.el( 'th', { scope : 'col', class : 'pick' }, kit.el( 'label', { class : 'hit' }, all, kit.el( 'span', { class : 'pick-word', 'aria-hidden' : 'true', text : kit.t( 'doc.select-all' ) } ) ) ), heading( 'number', kit.t( 'column.number' ) ), kit.el( 'th', { scope : 'col', text : kit.t( 'doc.column-category' ) } ), heading( 'client', kit.t( 'column.client' ) ), heading( 'project', kit.t( 'doc.column-project' ) ), heading( 'date', kit.t( 'doc.column-date' ) ), heading( 'due', kit.t( 'doc.column-due' ) ), heading( 'gross', kit.t( 'doc.column-gross' ), true ), kit.el( 'th', { scope : 'col', text : kit.t( 'column.state' ) } ), kit.el( 'th', { scope : 'col' } ) ) ),
+			kit.el( 'thead', {}, kit.el( 'tr', {}, kit.el( 'th', { scope : 'col', class : 'pick' }, kit.el( 'label', { class : 'hit' }, all, kit.el( 'span', { class : 'pick-word', 'aria-hidden' : 'true', text : kit.t( 'doc.select-all' ) } ) ) ), heading( 'number', kit.t( 'column.number' ) ), kit.el( 'th', { scope : 'col', text : kit.t( 'doc.column-category' ) } ), heading( 'client', kit.t( 'column.client' ) ), heading( 'project', kit.t( 'doc.column-project' ) ), divided === 0 ? null : heading( 'division', kit.t( 'column.division' ) ), heading( 'date', kit.t( 'doc.column-date' ) ), heading( 'due', kit.t( 'doc.column-due' ) ), heading( 'gross', kit.t( 'doc.column-gross' ), true ), kit.el( 'th', { scope : 'col', text : kit.t( 'column.state' ) } ), kit.el( 'th', { scope : 'col' } ) ) ),
 			body_,
-			kit.el( 'tfoot', {}, kit.el( 'tr', {}, kit.el( 'td', { colspan : '7', text : kit.t( owing === true ? 'doc.list-sum-open' : 'doc.list-sum' ) } ), kit.el( 'td', { class : 'r num', id : 'sum', text : cash( sum ) } ), kit.el( 'td', { colspan : '2' } ) ) ) ) );
+			kit.el( 'tfoot', {}, kit.el( 'tr', {}, kit.el( 'td', { colspan : String( 7 + divided ), text : kit.t( owing === true ? 'doc.list-sum-open' : 'doc.list-sum' ) } ), kit.el( 'td', { class : 'r num', id : 'sum', text : cash( sum ) } ), kit.el( 'td', { colspan : '2' } ) ) ) ) );
 
 		const pager = inner.pagerOf( filter, pages, redraw );
 
@@ -1230,6 +1339,16 @@
 			inner.route();
 		} } }, [ kit.el( 'option', { value : String( ALL_YEARS ), text : kit.t( 'doc.list-year-all' ) } ) ].concat( years.filter( function( one ) { return one !== ALL_YEARS } ).map( function( one ) { return kit.el( 'option', { value : String( one ), text : String( one ) } ) } ) ) );
 
+		// The documents of one division: the filter is the server's (a request of its own), so that a choice reads the list anew
+		const division = divided === 0 ? null : kit.el( 'select', { id : 'd-division', 'aria-label' : kit.t( 'column.division' ), value : filter.division === null ? DIVISION_ALL : filter.division, on : { change : function( event ) {
+			filter.division = event.target.value === DIVISION_ALL ? null : event.target.value;
+			filter.page = 1;
+
+			// The list is read and drawn anew: the choice that was made with the keyboard is still the one the focus is on
+			own.refocus = 'd-division';
+			inner.route();
+		} } }, kit.el( 'option', { value : DIVISION_ALL, text : kit.t( 'division.all' ) } ), divisionChoices( orphans ).map( function( choice ) { return kit.el( 'option', { value : choice[0], text : choice[1] } ) } ) );
+
 		inner.reveal();
 
 		inner.main.appendChild( inner.head( kit.t( 'doc.title' ), kit.el( 'span', { class : 'sub', text : kit.t( 'doc.list-count', rows.length, docs.length ) } ), kit.el( 'span', { class : 'grow' } ),
@@ -1239,7 +1358,7 @@
 				redraw( true );
 			} } ), newMenu( kit.t( 'doc.new' ) ) ) );
 		inner.main.appendChild( strip( 'list' ) );
-		inner.main.appendChild( kit.el( 'div', { class : 'toolbar' }, tabs, year, handedOver( body, filter.year ) ) );
+		inner.main.appendChild( kit.el( 'div', { class : 'toolbar' }, tabs, year, division, handedOver( body, filter.year ) ) );
 		inner.main.appendChild( selection.bar );
 
 		// The pill a link of a tile chose may lie right of the visible part of the row: it is brought into view
@@ -1248,10 +1367,15 @@
 		if( onTab !== null && typeof onTab.scrollIntoView === 'function' )
 			onTab.scrollIntoView( { block : 'nearest', inline : 'nearest' } );
 
-		kit.append( inner.main, [ inner.cardList( table, 'documents', [ 'pick', 'id', 'kind', 'who', 'proj', 'date', 'due:l', 'sum', 'state', 'acts' ], filter, redraw ), pager, listNotes( body ) ] );
+		kit.append( inner.main, [ inner.cardList( table, 'documents', [ 'pick', 'id', 'kind', 'who', 'proj' ].concat( divided === 0 ? [] : [ 'division:l' ], [ 'date', 'due:l', 'sum', 'state', 'acts' ] ), filter, redraw ), pager, listNotes( body ) ] );
 		showChosen( tabs );
 		all.checked = allChecked();
 		selection.sync();
+
+		if( own.refocus === 'd-division' && division !== null ) {
+			own.refocus = '';
+			division.focus();
+		}
 	};
 
 	/**
@@ -1307,15 +1431,19 @@
 	};
 
 	/**
+	 *	The figures of the division the switch of the surface stands on: the sums of the documents of that division, of the ones that have none, or of all
+	 *
 	 *	@param		{Object}	inner
 	 *
 	 *	@return		{void}
 	 */
 	const figures = function( inner ) {
 
+		const narrowed = divisionList().length === 0 ? null : crm.division.get();
+
 		inner.loading();
 
-		inner.api( 'crm-documents/figures' ).then( function( answer ) {
+		inner.api( 'crm-documents/figures', divisionData( narrowed ) ).then( function( answer ) {
 
 			if( inner.alive() !== true )
 				return;
@@ -1335,6 +1463,7 @@
 			inner.main.appendChild( inner.head( kit.t( 'doc.title' ), kit.el( 'span', { class : 'grow' } ), newMenu( kit.t( 'doc.new' ) ) ) );
 			inner.main.appendChild( strip( 'figures' ) );
 			kit.append( inner.main, [
+				narrowed === null ? null : kit.el( 'p', { class : 'state-note', id : 'figures-division', text : narrowed === '' ? kit.t( 'doc.figures-division-none' ) : kit.t( 'doc.figures-division', divisionWord( narrowed ) ) } ),
 				figureTable( 'figures-months', kit.t( 'doc.figures-months' ), [ kit.t( 'doc.figures-month' ), kit.t( 'doc.figures-billed' ), kit.t( 'doc.figures-paid' ), kit.t( 'doc.figures-open' ) ],
 					body.months.map( function( one ) { return [ monthName( one.month ), cash( one.billed ), cash( one.paid ), cash( one.open ) ] } ),
 					[ kit.t( 'doc.figures-sum' ), cash( total( 'billed' ) ), cash( total( 'paid' ) ), cash( total( 'open' ) ) ] ),
@@ -1531,6 +1660,73 @@
 
 			move( inner, view, 'crm-documents/project', { project : values.project }, 'doc.error-project', function() { return kit.t( 'doc.project-done' ) } );
 		} );
+	};
+
+	/**
+	 *	The division of a document that is finalised, corrected: the person is asked first, with what follows from it - the credit notes of the invoice move with it, the PDF and the amounts do not, a line is written into the logbook -,
+	 *	and the step is posted. The field stands on what the document has until the card is drawn anew; a refusal or a no leaves it there
+	 *
+	 *	@param		{Object}	inner
+	 *	@param		{Object}	view
+	 *	@param		{Object}	select					The field of the card
+	 *
+	 *	@return		{void}
+	 */
+	const changeDivision = function( inner, view, select ) {
+
+		const doc = view.document;
+		const key = select.value;
+		const credits = Array.isArray( doc.children ) === true ? doc.children.filter( function( child ) { return child.category === 'credit' } ).length : 0;
+		const text = kit.t( 'doc.division-text', docName( doc ), divisionWord( doc.division ), divisionWord( key ) )+ ( credits === 0 ? '' : ' '+ ( credits === 1 ? kit.t( 'doc.division-text-credit' ) : kit.t( 'doc.division-text-credits', credits ) ) );
+
+		kit.ask( { title : kit.t( 'doc.division-title', docName( doc ) ), text : text, yes : kit.t( 'doc.division-yes' ) } ).then( function( yes ) {
+
+			if( yes !== true || inner.alive() !== true ) {
+				select.value = doc.division;
+				return null;
+			}
+
+			return move( inner, view, 'crm-documents/division', { division : key }, 'doc.error-division', function() { return kit.t( 'doc.division-done' ) } ).then( function( answer ) {
+
+				if( inner.alive() !== true )
+					return;
+
+				if( answer !== null && answer.ok !== true )
+					select.value = doc.division;
+
+				// The card was drawn anew with the division it has: the focus is on its field, where the question was asked
+				const next = dc.getElementById( 'document-division' );
+
+				if( next !== null && next !== undefined )
+					next.focus();
+			} );
+		} );
+	};
+
+	/**
+	 *	The row of the card of a finalised document for its division: a choice that corrects it, or - for a credit note, which has the division of its invoice - the division and the sentence that says so. Nothing where the business has no division
+	 *
+	 *	@param		{Object}	inner
+	 *	@param		{Object}	view
+	 *
+	 *	@return		{Object|string}							The node; '' where there is none to show
+	 */
+	const divisionRow = function( inner, view ) {
+
+		const doc = view.document;
+
+		if( divisionList().length === 0 )
+			return '';
+
+		if( doc.category === 'credit' )
+			return kit.el( 'span', { id : 'document-division-credit' }, doc.division === '' ? kit.t( 'division.none' ) : divisionWord( doc.division ), kit.el( 'span', { class : 'state-note', text : kit.t( 'doc.field-division-credit' ) } ) );
+
+		const select = kit.el( 'select', { id : 'document-division', 'aria-label' : kit.t( 'doc.document-division' ), value : doc.division }, divisionChoices( [ doc.division ] ).map( function( choice ) { return kit.el( 'option', { value : choice[0], text : choice[1] } ) } ) );
+
+		select.value = doc.division;
+		select.addEventListener( 'change', function() { changeDivision( inner, view, select ) } );
+
+		return select;
 	};
 
 	// What the customers did, in the words of the card of the document and of its history, by the kind of the record
@@ -2339,6 +2535,7 @@
 				[ kit.t( 'doc.document-valid' ), kit.dmy( doc.valid_until ) ],
 				[ kit.t( 'doc.document-period' ), doc.period_from && doc.period_to ? kit.dmy( doc.period_from )+ ' – '+ kit.dmy( doc.period_to ) : '' ],
 				[ kit.t( 'doc.document-project' ), doc.project === '' ? '' : kit.link( '#project-'+ doc.project, kit.projectText( doc.project, doc.project_title ) ) ],
+				[ kit.t( 'doc.document-division' ), divisionRow( inner, view ) ],
 				[ kit.t( 'doc.document-from' ), doc.parent === null ? '' : kit.link( '#document-'+ doc.parent.id, doc.parent.number || doc.parent.title ) ],
 				[ kit.t( 'doc.document-children' ), doc.children.length === 0 ? '' : kit.el( 'span', {}, doc.children.map( function( child, index ) { return [ index === 0 ? null : ', ', kit.link( hashOf( child ), docName( child ) ) ] } ) ) ],
 				[ kit.t( 'doc.document-pdf' ), doc.pdf_path === '' ? '' : external( pdfUrl( doc ), docFile( doc ) ) ],
@@ -2490,9 +2687,32 @@
 			}
 
 			draft.templates = answers[1].body.templates;
-			draft.template_key = templateFor( draft, draft.templates, answers[0].body.documents, answers[1].body.standard ?? '' );
 
-			editorOf( inner, { document : null, draft : draft, clients : answers[0].body.clients, settings : answers[0].body.settings, items : answers[0].body.items, offers : answers[1].body.offers, projects : [] } );
+			// The division the server will give the draft: the one of its project, else the default of its client. The template starts from it where the business has divisions
+			const expected = function( projects ) {
+
+				if( chosen === undefined || divisionList().length === 0 )
+					return null;
+
+				if( draft.project === '' )
+					return typeof chosen.division === 'string' ? chosen.division : null;
+
+				const found = projects === null ? undefined : projects.find( function( one ) { return one.id === draft.project } );
+
+				return found !== undefined && typeof found.division === 'string' ? found.division : null;
+			};
+
+			return ( chosen !== undefined && draft.project !== '' && divisionList().length > 0 ? inner.api( 'crm-projects/list', { client : where.client } ) : Promise.resolve( null ) ).then( function( looked ) {
+
+				if( inner.alive() !== true )
+					return;
+
+				const projects = looked !== null && looked.ok === true && Array.isArray( looked.body.projects ) === true ? looked.body.projects : null;
+
+				draft.template_key = templateFor( Object.assign( {}, draft, { division : expected( projects ) } ), draft.templates, answers[0].body.documents, answers[1].body.standard ?? '' );
+
+				editorOf( inner, { document : null, draft : draft, clients : answers[0].body.clients, settings : answers[0].body.settings, items : answers[0].body.items, offers : answers[1].body.offers, projects : [] } );
+			} );
 		} );
 	};
 
@@ -2570,6 +2790,9 @@
 			watch( node );
 			return node;
 		};
+
+		// What a save does with the division the server stored: the field shows it where the person chose none (set where the field is made)
+		let adoptDivision = function() {};
 
 		// --- the head
 		const gross = kit.el( 'span', { class : 'big num', id : 'gross' } );
@@ -2746,6 +2969,9 @@
 				draft.updated = saved.updated;
 				draft.version = saved.version ?? draft.version;
 				draft.erechnung = saved.erechnung || null;
+
+				// The division the server stored is the one the field shows: the one of the project or of the client where the person chose none
+				adoptDivision( saved.division );
 
 				// What the invoice of a credit note has given back is read again with every save, so that the sums do not rest on what was read when the editor opened
 				if( answer.body.credit_before !== undefined )
@@ -3196,6 +3422,67 @@
 		} );
 		offerSelect.addEventListener( 'change', clientChanged );
 
+		// --- the division: a choice where the business has divisions. A draft that is told none follows its project and its client - the server's rule, and the field shows the one the server answers; a choice of the person
+		// is posted with every save and is not put back. A credit note has the division of its invoice
+		const divisionSelect = kit.el( 'select', { id : 'f-division', disabled : draft.category === 'credit' } );
+		const divisionKept = [];
+		let followOption = null;
+
+		const keepDivision = function( key ) {
+			if( divisionLost( key ) === true && divisionKept.includes( key ) === false )
+				divisionKept.push( key );
+		};
+
+		const drawDivision = function() {
+
+			kit.clear( divisionSelect );
+			followOption = null;
+
+			if( draft.division === null ) {
+				followOption = kit.el( 'option', { value : FOLLOW, text : kit.t( 'doc.field-division-follow' ) } );
+				divisionSelect.appendChild( followOption );
+			}
+
+			divisionChoices( divisionKept ).forEach( function( choice ) { divisionSelect.appendChild( kit.el( 'option', { value : choice[0], text : choice[1] } ) ) } );
+			divisionSelect.value = draft.division === null ? FOLLOW : draft.division;
+		};
+
+		adoptDivision = function( stored ) {
+
+			if( draft.divisionChosen === true || typeof stored !== 'string' || divisionList().length === 0 )
+				return;
+
+			keepDivision( stored );
+
+			// A field that shows what the server stored is left as it is: nothing is drawn anew under the hand that is on it
+			if( stored !== draft.division || followOption !== null ) {
+				draft.division = stored;
+				drawDivision();
+			}
+		};
+
+		keepDivision( draft.division );
+		drawDivision();
+		fields.division = divisionSelect;
+
+		// The choice is the draft's before the field is watched: the save that the change of the field asks for after a moment finds a draft that was changed
+		divisionSelect.addEventListener( 'change', function() {
+
+			// The choice that says the draft follows its project and its client is no division: nothing is posted for it
+			draft.division = divisionSelect.value === FOLLOW ? null : divisionSelect.value;
+			draft.divisionChosen = draft.division !== null;
+
+			// The choice that says the draft follows its project and its client is made of nothing the person can choose a second time
+			if( draft.division !== null && followOption !== null && followOption.parentNode === divisionSelect ) {
+				divisionSelect.removeChild( followOption );
+				followOption = null;
+			}
+
+			touch();
+			mark( 'division', false );
+		} );
+		watch( divisionSelect );
+
 		const rows = [
 			[ kit.t( 'doc.document-kind' ), kit.t( 'category.'+ draft.category ) ],
 			draft.category === 'contract' ? [ kit.t( 'doc.field-offer' ), kit.el( 'span', {}, offerSelect, kit.el( 'span', { class : 'state-note', text : kit.t( 'doc.field-offer-follow' ) } ) ) ]
@@ -3210,6 +3497,9 @@
 			dl.appendChild( kit.el( 'dd', {}, node ) );
 		};
 		const optional = function( key ) { return kit.t( key )+ ' ('+ kit.t( 'form.optional' )+ ')' };
+
+		if( divisionList().length > 0 )
+			field( kit.t( 'doc.field-division' ), draft.category === 'credit' ? [ divisionSelect, kit.el( 'span', { class : 'state-note', id : 'f-division-credit', text : kit.t( 'doc.field-division-credit' ) } ) ] : divisionSelect, 'f-division' );
 
 		field( kit.t( 'doc.field-date' ), bind( 'date', 'date', kit.el( 'input', { id : 'f-date', type : 'date', value : draft.date } ) ), 'f-date' );
 
@@ -3830,6 +4120,34 @@
 	crm.overview.addNeed( { key : 'sign', draw : function( page, need ) {
 		return page.el( 'li', { dataset : { document : String( need.id ) } }, page.el( 'span', {}, page.el( 'span', { class : 'dot warn' } ), page.link( '#document-'+ need.id, ( need.number !== '' ? need.number : need.title )+ ' · '+ need.client_title ), ' · '+ page.t( need.sign_state === 'expired' ? 'doc.need-sign-expired' : 'doc.need-sign-viewed' ) ) );
 	} } );
+
+	// The sentence of the logbook for the correction of the division of a document: the division it had and the one it has, and the credit notes that moved with it, as the server set them down in the entry
+	crm.logbook.addKind( { kind : 'document-division', source : KEY, sentence : function( page, entry ) {
+
+		const data = entry.data !== null && typeof entry.data === 'object' ? entry.data : {};
+		const credits = Number.isInteger( data.credits ) === true ? data.credits : 0;
+		const word = credits === 0 ? 'logbook.kind-document-division' : ( credits === 1 ? 'logbook.kind-document-division-credit' : 'logbook.kind-document-division-credits' );
+
+		return page.t( word, divisionWord( typeof data.from === 'string' ? data.from : '' ), divisionWord( typeof data.to === 'string' ? data.to : '' ), credits );
+	}, link : function( page, entry ) {
+
+		const data = entry.data !== null && typeof entry.data === 'object' ? entry.data : {};
+
+		return Number.isInteger( data.document ) === true && typeof data.label === 'string' && data.label !== '' ? { href : '#document-'+ data.document, text : data.label } : null;
+	} } );
+
+	// A choice of the switch of the divisions narrows the list of the documents and their figures: the list takes it as its filter, and what is open on the screen is drawn anew
+	crm.division.listen( function( division ) {
+
+		own.divided = true;
+		own.filter.division = division;
+		own.filter.page = 1;
+
+		const where = parse( String( wn.location.hash ).replace( /^#/, '' ) );
+
+		if( where !== null && ( where.screen === 'list' || where.screen === 'figures' ) )
+			kit.route();
+	} );
 
 	crm.keys.add( { key : function() { return kit.t( 'doc.key' ) }, href : '#documents', word : kit.t( 'doc.key-word' ) } );
 

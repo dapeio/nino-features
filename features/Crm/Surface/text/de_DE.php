@@ -192,7 +192,6 @@ return [
 	// division
 	'division.all' => 'Alle Sparten',
 	'division.none' => 'Ohne Sparte',
-	'division.overview' => 'Die Übersicht zeigt alle Sparten.',
 	'division.switch' => 'Sparte',
 	'division.unknown' => 'Unbekannt (%s)',
 

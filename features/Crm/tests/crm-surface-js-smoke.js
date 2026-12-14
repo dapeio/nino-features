@@ -1488,22 +1488,129 @@ const values = function( w, selector ) { return inMain( w, selector ).map( funct
 			check( 'and a business that has no division at all reads a kept "no division" as all of them', ( function() { const none = world( { hash : '', store : new Map( [ [ KEY, '' ] ] ), answers : answers( function() { return [] } ) } ); return none.divisionHost.hidden === true && none.win.Nino.crm.division.get() === null } )() );
 		}
 
-		// The overview is not narrowed: the switch there stands on all and is dimmed, with the sentence that says why; the choice is back on the next screen and the request of the overview carries none
+		// The overview is narrowed to the division of the switch: the switch there works like on any list, the request names the division - none of it for all divisions -, the count of the clients in the rail stays the number of all of them
 		{
 			const store = new Map( [ [ KEY, 'alpha' ] ] );
-			const w = world( { hash : '#overview', divisions : DIVISIONS, store : store, answers : answers( fixed ) } );
+			const asked = [];
+			const counts = { '*' : 4, alpha : 2, beta : 1, '' : 1 };
+			const overview = server( {
+				'crm/overview' : function( data ) {
+					asked.push( data.division );
+					return [ 200, { summary : { clients : counts[data.division === undefined ? '*' : data.division] }, needs : [], packages : {}, division : data.division === undefined ? null : data.division, filtered : data.division === undefined ? [] : [ 'crm' ] } ];
+				},
+				'crm-clients/list' : function() { return [ 200, { clients : CL, divisions : DIVISIONS, erasing : [] } ] },
+			} );
+			const tile = function( w ) { return inMain( w, '.tiles .tile' )[0] };
+			const w = world( { hash : '#overview', divisions : DIVISIONS, store : store, answers : overview } );
 			await settle();
 
-			check( 'on the overview the switch stands on all divisions and is dimmed, with its sentence', sw( w ).value === '*' && sw( w ).disabled === true && all( w.divisionHost, '#division-note' )[0].hidden === false && hasText( w.divisionHost, texts['division.overview'] ) && sw( w ).getAttribute( 'aria-describedby' ) === 'division-note' );
-			check( 'the request of the overview says nothing of a division, the place of the kit keeps the choice of the device', JSON.stringify( w.last( 'crm/overview' ).data ).indexOf( 'division' ) === -1 && kit( w ).get() === 'alpha' && w.local.get( KEY ) === 'alpha' );
+			check( 'on the overview the switch works: it stands on the choice, is not dimmed and has no sentence of why it would be', sw( w ).value === 'alpha' && sw( w ).disabled === false && all( w.divisionHost, '#division-note' ).length === 0 && sw( w ).getAttribute( 'aria-describedby' ) === null && sw( w ).title === '' );
+			check( 'the request of the overview names the division of the switch, the place of the kit keeps the choice of the device', w.all( 'crm/overview' ).filter( function( call ) { return call.data.division === 'alpha' } ).length === 1 && kit( w ).get() === 'alpha' && w.local.get( KEY ) === 'alpha' );
+			check( 'the tile of the clients counts the clients of the division, and the rail says the number of all of them: it is read by a request that names none', hasText( tile( w ), '2' ) && w.all( 'crm/overview' ).some( function( call ) { return call.data.division === undefined } ) && textOf( w.nav ).indexOf( texts['nav.clients']+ ' 4' ) !== -1 );
+
+			await pick( w, 'beta' );
+
+			check( 'a choice of the switch on the overview draws it anew with the request of that division, the address stays, the rail stays the number of all', asked.includes( 'beta' ) && hasText( tile( w ), '1' ) && w.location.hash === '#overview' && textOf( w.nav ).indexOf( texts['nav.clients']+ ' 4' ) !== -1 );
+
+			await pick( w, '' );
+
+			check( 'no division is asked for with the empty text, which is no leave to show all', asked.includes( '' ) && w.all( 'crm/overview' ).filter( function( call ) { return call.data.division === '' } ).length === 1 );
+
+			const before = w.all( 'crm/overview' ).length;
+
+			await pick( w, '*' );
+
+			check( 'all divisions is asked for with no word of a division, and the rail reads nothing more than the answer of that request', w.all( 'crm/overview' ).length === before + 1 && w.last( 'crm/overview' ).data.division === undefined && 'division' in w.last( 'crm/overview' ).data === false && hasText( tile( w ), '4' ) );
 
 			await go( w, '#clients' );
 
-			check( 'on the next screen the switch works and stands on the choice', sw( w ).disabled === false && sw( w ).value === 'alpha' && all( w.divisionHost, '#division-note' )[0].hidden === true && sw( w ).getAttribute( 'aria-describedby' ) === null && ids( w ) === '1,4' );
+			check( 'on the next screen the switch stands on the choice', sw( w ).disabled === false && sw( w ).value === '*' );
+		}
 
-			await go( w, '#overview' );
+		// Where the business has no division the overview is what it was: no switch, no word of a division in the request, a part that is not narrowed says nothing - whatever the device kept
+		{
+			const store = new Map( [ [ KEY, 'alpha' ] ] );
+			const probe = function( win ) {
+				const crm = win.Nino.crm;
+				const made = crm.kit.make( 'plain-pack' );
 
-			check( 'and on the overview the switch is dimmed once more', sw( w ).disabled === true && sw( w ).value === '*' );
+				crm.overview.addTile( { key : 'plain', rank : 20, draw : function() { return made.el( 'div', { id : 'plain-tile', class : 'card tile', text : 'plain tile' } ) } } );
+			};
+			const w = world( { hash : '#overview', store : store, package : probe, answers : server( { 'crm/overview' : function() { return [ 200, { summary : { clients : 3 }, needs : [], packages : {}, division : null, filtered : [] } ] } } ) } );
+			await settle();
+
+			check( 'without a division the request of the overview has no word of one even where the device kept a choice, and there is no switch', w.all( 'crm/overview' ).every( function( call ) { return Object.keys( call.data ).length === 0 } ) && w.divisionHost.hidden === true && sw( w ) === undefined );
+			check( 'and no part of the overview says all divisions', all( w.main, '.divall' ).length === 0 && inMain( w, '#plain-tile' ).length === 1 );
+		}
+
+		// The parts of the packages that are not narrowed say so: a tile, a block and a need of a package that is not among the narrowed ones carry the words all divisions where the overview is narrowed to a division, and the ones of a package that is narrowed do not
+		{
+			const store = new Map( [ [ KEY, 'alpha' ] ] );
+			const probe = function( win ) {
+				const crm = win.Nino.crm;
+				const narrow = crm.kit.make( 'narrow-pack' );
+
+				crm.overview.addTile( { key : 'narrow', rank : 20, draw : function() { return narrow.el( 'div', { id : 'narrow-tile', class : 'card tile', text : 'narrow tile' } ) } } );
+				crm.overview.addBlock( { key : 'narrow', rank : 30, draw : function() { return narrow.card( 'Narrow block', narrow.el( 'p', { id : 'narrow-block', text : 'narrow block' } ) ) } } );
+
+				const plain = crm.kit.make( 'plain-pack' );
+
+				crm.overview.addTile( { key : 'plain', rank : 21, draw : function() { return plain.el( 'a', { id : 'plain-tile', class : 'card tile', href : '#x', text : 'plain tile' } ) } } );
+				crm.overview.addBlock( { key : 'plain', rank : 31, draw : function() { return plain.card( 'Plain block', plain.el( 'p', { id : 'plain-block', text : 'plain block' } ) ) } } );
+				crm.overview.addNeed( { key : 'plain-need', draw : function( inner, need ) { return plain.el( 'li', { class : 'plain-need', text : 'plain need '+ need.id } ) } } );
+				crm.overview.addNeed( { key : 'narrow-need', draw : function( inner, need ) { return narrow.el( 'li', { class : 'narrow-need', text : 'narrow need '+ need.id } ) } } );
+			};
+			const answers = server( { 'crm/overview' : function( data ) {
+				const narrowed = data.division !== undefined;
+
+				return [ 200, { summary : { clients : 1 }, needs : [ { kind : 'plain-need', package : 'plain-pack', id : 1 }, { kind : 'narrow-need', package : 'narrow-pack', id : 2 } ], packages : { 'narrow-pack' : {}, 'plain-pack' : {} }, division : narrowed ? data.division : null, filtered : narrowed ? [ 'crm', 'narrow-pack' ] : [] } ];
+			} } );
+			const marks = function( w, selector ) { return all( inMain( w, selector )[0], '.divall' ).map( function( one ) { return one.textContent } ).join() };
+			const w = world( { hash : '#overview', divisions : DIVISIONS, store : store, package : probe, answers : answers } );
+			await settle();
+
+			check( 'a tile and a block of a package that is not narrowed say all divisions, in the word of the core', marks( w, '#plain-tile' ) === texts['division.all'] && hasText( inMain( w, '#plain-block' )[0].parentNode, texts['division.all'] ) );
+			check( 'a tile and a block of a package that is narrowed say nothing, and the tile of the clients of the core is narrowed', marks( w, '#narrow-tile' ) === '' && hasText( inMain( w, '#narrow-block' )[0].parentNode, texts['division.all'] ) === false && all( tile_of( w, 'clients' ), '.divall' ).length === 0 );
+			check( 'a need of a package that is not narrowed says all divisions, one of a package that is narrowed says nothing, and the card of the needs itself says nothing', marks( w, '.plain-need' ) === texts['division.all'] && marks( w, '.narrow-need' ) === '' && all( inMain( w, '.list-mini' )[0].parentNode, '.divall' ).length === 1 );
+
+			await pick( w, '*' );
+
+			check( 'with all divisions no part says it', all( w.main, '.divall' ).length === 0 && inMain( w, '#plain-tile' ).length === 1 );
+
+			await pick( w, '' );
+
+			check( 'and with the clients that have none the parts say it the same way', marks( w, '#plain-tile' ) === texts['division.all'] && marks( w, '#narrow-tile' ) === '' );
+
+			function tile_of( w, key ) { return inMain( w, '.tiles .tile' ).filter( function( one ) { return one.id !== 'plain-tile' && one.id !== 'narrow-tile' } )[0] || key }
+		}
+
+		// A script that registers after the page started is of no package the overview knows: it says nothing of the division
+		{
+			const store = new Map( [ [ KEY, 'alpha' ] ] );
+			const w = world( { hash : '#overview', divisions : DIVISIONS, store : store, answers : server( { 'crm/overview' : function() { return [ 200, { summary : { clients : 1 }, needs : [], packages : {}, division : 'alpha', filtered : [ 'crm' ] } ] } } ) } );
+			await settle();
+			const crm = w.win.Nino.crm;
+
+			crm.kit.make( 'late-pack' );
+			crm.overview.addTile( { key : 'late', rank : 25, draw : function( inner ) { return inner.el( 'div', { id : 'late-tile', class : 'card tile', text : 'late tile' } ) } } );
+			await settle();
+
+			check( 'a tile that is registered after the page started has no package, and no word of a division', inMain( w, '#late-tile' ).length === 1 && all( inMain( w, '#late-tile' )[0], '.divall' ).length === 0 );
+		}
+
+		// The names a package calls: the list of the divisions is the one the switch has, a copy that is the caller's own
+		{
+			const w = world( { hash : '#clients', divisions : DIVISIONS, answers : answers( fixed ) } );
+			await settle();
+			const given = kit( w ).list();
+
+			check( 'Nino.crm.division.list() says the divisions with key, title and order, in the order of the switch', JSON.stringify( given ) === JSON.stringify( DIVISIONS ) );
+
+			given.push( { key : 'x', title : 'X', order : 1 } );
+			given[0].title = 'changed';
+
+			check( 'and what the caller does with the list is not done to the list of the switch', kit( w ).list().length === 2 && kit( w ).list()[0].title === 'Alpha Title' && sw( w ).children[1].textContent === 'Alpha Title' );
+			check( 'a business without a division has none to list', kit( world( { hash : '#clients', answers : answers( function() { return [] } ) } ) ).list().length === 0 );
 		}
 
 		// What listens: it is told of each change, one that throws takes nothing from the next, one that is taken away is not called, and a thing that is no function is refused

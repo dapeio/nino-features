@@ -44,9 +44,6 @@ input::placeholder, textarea::placeholder { color: var(--fg-3); opacity: 1 }
 .divswitch { display: grid; gap: 2px; min-width: 0 }
 .divswitch label { font-size: 11px; color: var(--fg-3); letter-spacing: .06em; text-transform: uppercase }
 .divswitch select { width: 100%; min-width: 0; height: 28px; border: 1px solid var(--control); border-radius: var(--radius); background: var(--surface); color: inherit; font: inherit; padding: 0 6px; text-overflow: ellipsis }
-.divswitch select:disabled { opacity: .6 }
-.divswitch .divnote { font-size: 11px; color: var(--fg-3); line-height: 1.4 }
-.divswitch .divnote[hidden] { display: none }
 main { padding-block: 16px 48px; padding-left: max(20px, env(safe-area-inset-left, 0px)); padding-right: max(20px, env(safe-area-inset-right, 0px)); min-width: 0 }
 .head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-bottom: 14px }
 .head h1 { font-size: 18px; font-weight: 600; margin: 0; letter-spacing: -.01em }
@@ -105,6 +102,10 @@ main { padding-block: 16px 48px; padding-left: max(20px, env(safe-area-inset-lef
 .tile .v.bad { color: var(--bad) }
 .tile .v.good { color: var(--good) }
 .tile .h { color: var(--fg-2); font-size: 12px; margin-top: 2px }
+/* What an overview that is narrowed to a division says of a part that shows all of them: a line at the foot of the tile or the block, and beside the line of a need */
+.divall { display: block; margin-top: 8px; font-size: 11px; color: var(--fg-3); letter-spacing: .06em; text-transform: uppercase }
+.card:not(.tile) > .divall { margin: 0; padding: 8px 14px 10px }
+li > .divall { display: inline; margin: 0 0 0 8px; padding: 0 }
 .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: start }
 .cols.one { grid-template-columns: minmax(0, 1fr) }
 main > .cols, main > .card { margin-bottom: 12px }
@@ -367,7 +368,6 @@ dialog.dlg .field > span { color: var(--fg-2) }
 	#division-switch ~ .nav { order: 2 }
 	.divswitch label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
 	.divswitch select { min-height: 44px }
-	.divswitch .divnote { display: none }
 	.nav { order: 1; flex: 1 1 100%; min-width: 0; flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: none }
 	/* The row clips, so the ring lies inside the entry */
 	.nav a:focus-visible { outline-offset: -3px }
