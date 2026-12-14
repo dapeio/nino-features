@@ -22,6 +22,16 @@ namespace Nino\Modules\Sysadmin {
 	 */
 	class Report {
 
+		/**	The hook a feature adds findings with: its callback is handed an array of feature key => list of findings and appends { key, rank, event, text } to the list of its own key; what does not fit the shape of _contribute() is left out	*/
+		public const string HOOK = '/sysadmin/findings';
+
+		// The longest sentence a feature may bring with a finding
+		public const int TEXT_LENGTH = 300;
+
+		// The longest key of a finding, and the characters it is made of (what the status of the website carries, see \Nino\Modules\Sysadmin\Status)
+		public const int KEY_LENGTH = 120;
+		public const string KEY_PATTERN = '/^[a-z0-9:\/._-]+$/D';
+
 		public const int NOTICE = 1;
 		public const int WARNING = 2;
 		public const int ERROR = 3;
@@ -45,7 +55,7 @@ namespace Nino\Modules\Sysadmin {
 		private const float DISK_WARNING_SHARE = 0.10;
 
 		/**
-		 *	Everything the report knows right now: the findings, worst first, and the facts
+		 *	Everything the report knows at the time of the call: the findings - worst first, those the features bring (see HOOK) behind the ones of their rank - and the facts
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		string		$locale				The language the sentences are in, a language of the site
@@ -94,7 +104,67 @@ namespace Nino\Modules\Sysadmin {
 
 			usort( $found, static fn( array $a, array $b ): int => $b['rank'] <=> $a['rank'] );
 
+			// What the features bring is merged by rank, each behind the findings that have its rank already: the findings of the report keep their order
+			foreach( self::_contribute( $appData, array_column( $found, 'key' ) ) as $finding ) {
+
+				$at = count( $found );
+
+				foreach( $found as $index => $other )
+					if( $other['rank'] < $finding['rank'] ) {
+						$at = $index;
+						break;
+					}
+
+				array_splice( $found, $at, 0, [ $finding ] );
+			}
+
 			return [ 'findings' => $found, 'facts' => $facts ];
+		}
+
+		/**
+		 *	The findings the features bring through HOOK. A listener appends to the list of its own feature key, which is what the key of
+		 *	each of its findings begins with ("<feature>:"); a finding with another beginning, a key that does not fit KEY_PATTERN or
+		 *	KEY_LENGTH, one that the report has already, a rank that is not 1 to 3 or a sentence that is empty or longer than TEXT_LENGTH
+		 *	is left out
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array 		$taken				The keys the report has already
+		 *
+		 *	@return 	array										A list of { key, rank, event, text }
+		 */
+		private static function _contribute( array &$appData, array $taken ): array {
+
+			$ask = [];
+
+			\Nino\Callbacks::doCallbacks( $appData, self::HOOK, $ask );
+
+			$brought = [];
+
+			foreach( is_array( $ask ) === true ? $ask : [] as $feature => $list ) {
+
+				if( is_string( $feature ) === false || preg_match( \Nino\Features::KEY_PATTERN, $feature ) !== 1 || is_array( $list ) === false )
+					continue;
+
+				foreach( $list as $finding ) {
+
+					if( is_array( $finding ) === false || is_string( $finding['key'] ?? null ) === false || is_int( $finding['rank'] ?? null ) === false || is_string( $finding['text'] ?? null ) === false )
+						continue;
+
+					$key = $finding['key'];
+					$text = self::line( $finding['text'] );
+
+					if( str_starts_with( $key, $feature. ':' ) === false || strlen( $key ) > self::KEY_LENGTH || preg_match( self::KEY_PATTERN, $key ) !== 1 || in_array( $key, $taken, true ) === true )
+						continue;
+
+					if( $finding['rank'] < self::NOTICE || $finding['rank'] > self::ERROR || $text === '' || mb_strlen( $text ) > self::TEXT_LENGTH )
+						continue;
+
+					$taken[] = $key;
+					$brought[] = [ 'key' => $key, 'rank' => $finding['rank'], 'event' => ( $finding['event'] ?? false ) === true, 'text' => $text ];
+				}
+			}
+
+			return $brought;
 		}
 
 		/**

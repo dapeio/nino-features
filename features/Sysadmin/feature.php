@@ -5,13 +5,18 @@ return [
 	'key'					=> 'sysadmin',
 	'name'				=> [ 'en_US' => 'Sysadmin', 'de_DE' => 'Sysadmin' ],
 	'description'	=> [
-		'en_US' => 'Sysadmin tells the person who looks after the site when something is wrong, by mail: a problem mail as soon as the Dashboard shows a notice that was not there before, the backup did not run, a feature was refused or the disk runs full, and a sign of life at a fixed rhythm that says all is well. A page request sets it off, so it needs no cron job.',
-		'de_DE' => 'Sysadmin sagt dem, der die Website betreut, per Mail Bescheid, wenn etwas nicht stimmt: eine Problem-Mail, sobald das Dashboard einen Hinweis zeigt, der vorher nicht da war, das Backup ausgeblieben ist, ein Feature abgelehnt wurde oder die Platte voll läuft, und ein Lebenszeichen in festem Rhythmus, das sagt, dass alles in Ordnung ist. Ein Seitenaufruf löst es aus, einen Cronjob braucht es nicht.',
+		'en_US' => 'Sysadmin tells the person who looks after the site when something is wrong, by mail: a problem mail as soon as the Dashboard shows a notice that was not there before, the backup did not run, a feature was refused or the disk runs full, and a sign of life at a fixed rhythm that says all is well. A page request sets it off, so it needs no cron job. With a key from the CRM it also answers a signed request for its status, which holds numbers and keys of findings and no sentence of the site.',
+		'de_DE' => 'Sysadmin sagt dem, der die Website betreut, per Mail Bescheid, wenn etwas nicht stimmt: eine Problem-Mail, sobald das Dashboard einen Hinweis zeigt, der vorher nicht da war, das Backup ausgeblieben ist, ein Feature abgelehnt wurde oder die Platte voll läuft, und ein Lebenszeichen in festem Rhythmus, das sagt, dass alles in Ordnung ist. Ein Seitenaufruf löst es aus, einen Cronjob braucht es nicht. Mit einem Schlüssel aus dem CRM beantwortet es außerdem einen signierten Abruf seines Status, der Zahlen und Schlüssel von Befunden enthält, aber keinen Satz der Webseite.',
 	],
 	'manual'			=> [
 		'shortcodes' => [],
 		'markup' => [],
-		'routes' => [],
+		'routes' => [
+			'/.sysadmin/status' => [
+				'en_US' => 'Answers a request signed with the status key with the status of the website, and every other request as a page that is not there.',
+				'de_DE' => 'Beantwortet eine mit dem Statusschlüssel signierte Anfrage mit dem Status der Webseite, jede andere wie eine Seite, die es nicht gibt.',
+			],
+		],
 		'panel' => [
 			'Sysadmin' => [
 				'en_US' => 'Lists who is told, the two clocks and what the report finds right now, and sends a test mail to the saved recipients; the settings are on the Settings tab.',
@@ -79,6 +84,17 @@ return [
 				'monthly'		=> [ 'en_US' => 'Monthly', 'de_DE' => 'Monatlich' ],
 			],
 			'default'		=> 'weekly',
+		],
+		'statusKey' => [
+			'type'			=> 'secret',
+			'label'			=> [ 'en_US' => 'Status key', 'de_DE' => 'Schlüssel für den Status' ],
+			'hint'			=> [
+				'en_US' => 'The 64 hexadecimal characters the CRM shows for this website. Only with this key can the status of the website be read. Without a key the status is off.',
+				'de_DE' => 'Die 64 Zeichen (0–9, a–f), die das CRM für diese Webseite anzeigt. Nur damit lässt sich der Status der Webseite abrufen. Ohne Schlüssel ist der Status ausgeschaltet.',
+			],
+			// The kernel reads a pattern of a setting of the type 'string' only: what is not 64 hexadecimal characters is no key
+			// and the status stays off (see \Nino\Modules\Sysadmin\Status::key())
+			'maxlength'	=> 64,
 		],
 	],
 ];

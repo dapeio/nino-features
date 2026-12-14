@@ -100,7 +100,7 @@ echo "Sysadmin - the manifest, the unit and the words\n";
 $manifest = \Nino\Features::manifest( $feature );
 check( 'the manifest validates without a warning', is_array( $manifest ) === true && ninoWarnings() === [] );
 check( 'the feature has a manual in every section, the settings of the brief, and the data file its state is in', is_array( $manifest ) === true
-	&& array_keys( $manifest['settings'] ) === [ 'to', 'problemGap', 'beat' ] && $manifest['data'] === [ \Nino\Modules\Sysadmin::STATE ]
+	&& array_keys( $manifest['settings'] ) === [ 'to', 'problemGap', 'beat', 'statusKey' ] && $manifest['data'] === [ \Nino\Modules\Sysadmin::STATE ]
 	&& array_keys( $manifest['manual'] ) === \Nino\Features::MANUAL_SECTIONS && $manifest['category'] === 'system' );
 check( 'its constraint names the kernel of Nino 2 and it brings no components', is_array( $manifest ) === true
 	&& $manifest['version'] === '2.0.0' && $manifest['nino'] === '^2.0' && \Nino\Features::satisfies( $manifest['nino'] ) === true && isset( $manifest['components'] ) === false );

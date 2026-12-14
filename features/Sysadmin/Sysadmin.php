@@ -23,6 +23,10 @@ namespace Nino\Modules {
 	 *												time. The beat clock is the rhythm of the settings, counted from a fixed slot and
 	 *												not from the moment the mail went. A send that failed is noted and tried again
 	 *												after RETRY, never with every request
+	 *
+	 *												Besides the mails the feature answers a signed request for the status of the site
+	 *												(see \Nino\Modules\Sysadmin\Status): the route is made by init() whether there is an
+	 *												address or not, and nothing of it is written to STATE
 	 */
 	class Sysadmin {
 
@@ -52,6 +56,9 @@ namespace Nino\Modules {
 		private const array GAPS = [ 1, 6, 24, 72, 168 ];
 
 		public static function init( array &$appData ): void {
+
+			// The status is answered whether there is an address or not: it is no mail. Nothing is read here, the key is the callback's
+			\Nino\Modules\Sysadmin\Status::init( $appData );
 
 			// The cost of a request that has nothing to do: the stored settings, which are in memory - read as they are
 			// stored, since \Nino\Features::setting() reads every manifest of the catalogue on the first call of a request, which
