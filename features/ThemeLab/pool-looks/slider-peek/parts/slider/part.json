@@ -1,0 +1,16 @@
+{
+	"contract": "slider@^1.0",
+	"looks": {
+		"slider": {
+			"peek": {
+				"label": {
+					"de_DE": "Anschnitt",
+					"en_US": "Peek"
+				},
+				"directions": [
+					"modern"
+				]
+			}
+		}
+	}
+}

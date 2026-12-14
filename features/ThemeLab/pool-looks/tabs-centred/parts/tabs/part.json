@@ -1,0 +1,17 @@
+{
+	"contract": "tabs@^1.0",
+	"looks": {
+		"tabs": {
+			"centred": {
+				"label": {
+					"de_DE": "Mittig",
+					"en_US": "Centred"
+				},
+				"directions": [
+					"editorial",
+					"classic"
+				]
+			}
+		}
+	}
+}

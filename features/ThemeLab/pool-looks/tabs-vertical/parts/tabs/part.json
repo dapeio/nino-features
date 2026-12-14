@@ -1,0 +1,17 @@
+{
+	"contract": "tabs@^1.0",
+	"looks": {
+		"tabs": {
+			"vertical": {
+				"label": {
+					"de_DE": "Leiste links",
+					"en_US": "Bar at the side"
+				},
+				"directions": [
+					"technical",
+					"classic"
+				]
+			}
+		}
+	}
+}

@@ -1,0 +1,2 @@
+/*	Tabs, centred: the labels stand in the middle of the bar. The word safe keeps the first label reachable where the bar is too narrow and rolls: without it the labels would spill out at the start, where the bar cannot be rolled to	*/
+.tabs--look-centred .tabs-bar { justify-content: safe center; }

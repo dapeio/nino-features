@@ -1,0 +1,8 @@
+/*	Tabs, bar at the side: from the width of a tablet up the bar is a column at the left of the fields, with the line of the bar on its right edge and the chosen label marked there; below that width the bar lies above the fields as in the standard look. The labels may wrap, as a column has no room for a long one in one line. The script sets the chosen label and knows the arrow keys right and left, Home and End	*/
+@media (min-width: 768px) {
+	.tabs--look-vertical { flex-direction: row; align-items: flex-start; }
+	.tabs--look-vertical > .tabs-bar { flex: none; flex-direction: column; max-inline-size: 33%; overflow: visible; box-shadow: inset calc( var(--tabs-line) * -1 ) 0 0 color-mix( in srgb, var(--brand-ink) 25%, transparent ); }
+	.tabs--look-vertical .tabs-tab { border-bottom-width: 0; border-inline-end: var(--tabs-line) solid transparent; border-radius: var(--tab-radius) 0 0 var(--tab-radius); text-wrap-mode: wrap; }
+	.tabs--look-vertical .tabs-tab.tabs-tab-is-selected { border-inline-end-color: var(--brand-ink); }
+	.tabs--look-vertical > .tabs-panels { flex: 1 1 0; }
+}

@@ -1,0 +1,17 @@
+{
+	"contract": "tabs@^1.0",
+	"looks": {
+		"tabs": {
+			"segmented": {
+				"label": {
+					"de_DE": "Segmente",
+					"en_US": "Segments"
+				},
+				"directions": [
+					"soft",
+					"modern"
+				]
+			}
+		}
+	}
+}

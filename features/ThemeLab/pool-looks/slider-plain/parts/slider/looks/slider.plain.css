@@ -1,0 +1,2 @@
+/*	Slider, no fill: a slide has no surface and no room inside, so that pictures and logos stand on the ground itself. The corners are a value of a token, in the part.json of the look. The ring of the focus lies inside the row, over the first words	*/
+.slider--look-plain .slide { padding: 0; background: none; }

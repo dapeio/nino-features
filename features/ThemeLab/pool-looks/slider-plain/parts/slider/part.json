@@ -1,0 +1,20 @@
+{
+	"contract": "slider@^1.0",
+	"looks": {
+		"slider": {
+			"plain": {
+				"label": {
+					"de_DE": "Ohne Fläche",
+					"en_US": "No fill"
+				},
+				"directions": [
+					"clear",
+					"editorial"
+				],
+				"tokens": {
+					"slider.radius": "0"
+				}
+			}
+		}
+	}
+}

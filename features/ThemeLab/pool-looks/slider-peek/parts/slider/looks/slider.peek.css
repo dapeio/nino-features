@@ -1,0 +1,2 @@
+/*	Slider, peek: the slides are narrower by a third of a slide, so that the next one shows at the right edge and says there is more. The row has no inner padding on purpose: the buttons roll by the width of the row, and a padding would make them skip a slide	*/
+.slider--look-peek .slide { flex-basis: calc( ( 100% - var(--slider-show) * var(--slider-gap) ) / ( var(--slider-show) + .3 ) ); }

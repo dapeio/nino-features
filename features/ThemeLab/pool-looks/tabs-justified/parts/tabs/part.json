@@ -1,0 +1,17 @@
+{
+	"contract": "tabs@^1.0",
+	"looks": {
+		"tabs": {
+			"justified": {
+				"label": {
+					"de_DE": "Volle Breite",
+					"en_US": "Full width"
+				},
+				"directions": [
+					"technical",
+					"classic"
+				]
+			}
+		}
+	}
+}
