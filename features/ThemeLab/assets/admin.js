@@ -53,6 +53,9 @@
  *										Under the brand stand "Save as theme" (a name, which Theme makes a key of; a key that is taken asks whether to replace it or to give another name) and "Download as file";
  *										both are made of the saved theme and wait while a draft stands.
  *
+ *										The list of the groups of components has the shapes three to a row, four to a row and the table, the table first; the picture of a tile is the demo of its group, as the working theme stores it. While the draft
+ *										holds a change, a sentence over the tiles says that the pictures show the saved theme.
+ *
  *	@package					Dape/Nino
  *	@author						David Perchermeier <mail@dape.io>
  *	@link							https://github.com/dapeio/nino
@@ -3795,7 +3798,7 @@
 
 	// The component of the style of the page: the word is only in the address, the label is the title of its editor
 	const PAGE_STYLE = { component : 'page', get label() { return word('components/page') } };
-	const CO = { lab : null, body : null, list : null, table : null, held : {}, views : Object.create( null ), group : '', edit : null, tab : SUBS[0], before : '', jumped : '', level : null, stale : false, focus : '' };
+	const CO = { lab : null, body : null, list : null, note : null, table : null, held : {}, views : Object.create( null ), group : '', edit : null, tab : SUBS[0], before : '', jumped : '', level : null, stale : false, focus : '' };
 
 	// The components of the answer: the groups of the tokens but the page, in the order of the answer, then the groups only the looks or only the parts have - each with the name of the first list that gives one
 	const componentList = function() {
@@ -3924,6 +3927,34 @@
 		return cell;
 	};
 
+	// The pictures of the tiles are the demos of the saved theme: while a draft stands, the list says so - in the shapes that have pictures
+	const draftNote = function() {
+
+		if( CO.note !== null && CO.table !== null )
+			CO.note.hidden = isDirty() === false || CO.table.state().view === 'table';
+	};
+
+	// The tile of a row: the picture is the demo of the group in the stylesheet of the working theme as it is stored (theme-lab/demo-tile; the page has the demo of the page), the name and under it what the table says of
+	// the styles and tokens. A press on the picture opens the group, as a press on the row does. The stamp is part of the key of the picture: a theme that was saved since is another picture
+	const componentTile = function( row, item ) {
+
+		const lines = [ [ row.looks, row.tokens ].filter( function( one ) { return one !== '' } ).join(' \u00b7 ') ];
+
+		if( row.inactive !== null && row.inactive !== '' )
+			lines.push( row.inactive );
+
+		Nino.admin['theme-lab'].tile( CO.lab, item, {
+			side		: 'page',
+			title		: row.name,
+			lines		: lines,
+			badges	: row.inactive !== null ? [ { text : word('components/state/inactive'), state : 'warn' } ] : [],
+			image		: { key : [ 'demo', row.key, CO.lab.stamp() ].join('|'), action : 'demo-tile', payload : function( token ) { return { group : row.key, token : token } } },
+			onOpen	: function() { openByHand( row.key ) },
+			openId	: 'theme-lab-component-open-'+ row.key,
+			name		: word( 'components/open/of', row.name ),
+		} );
+	};
+
 	// The table, drawn anew into its place when it is there: the draft changed what it says. The search and the sort stay as the person left them
 	const drawList = function() {
 
@@ -3931,6 +3962,8 @@
 
 		if( CO.table !== null )
 			CO.table.setRows( tableRows(), { keep : true } );
+
+		draftNote();
 	};
 
 	// The draft changed what the table says of a group, and the tabs of its editors what they count: the tokens each style has
@@ -4785,9 +4818,12 @@
 		CO.stale = false;
 		CO.table = null;
 		CO.list = el( 'div', 'theme-lab-components-list' );
+		CO.note = el( 'p', 'nino-admin-hint theme-lab-components-draft', word('components/draft') );
+		CO.note.hidden = true;
 
 		const mount = el( 'div', 'theme-lab-components-rows' );
 
+		CO.list.appendChild( CO.note );
 		CO.list.appendChild( mount );
 		body.appendChild( CO.list );
 		CO.views.page = pageView( lab );
@@ -4805,10 +4841,17 @@
 			labels		: { search : word('components/search'), empty : word('components/nomatch'), noMatch : word('components/nomatch') },
 			// The key is read by the search besides what the cells say: a group is found by its word as well
 			searchText	: function( row ) { return row.key },
+			views			: Nino.admin['theme-lab'].views( 'theme-lab-components', componentTile ),
 			state			: CO.held,
-			onState		: function( state ) { CO.held = state },
+			onState		: function( state ) {
+
+				CO.held = state;
+				draftNote();
+			},
 			onOpen		: function( row ) { openByHand( row.key ) },
 		} );
+
+		draftNote();
 
 		// Import and Import from a theme in the bar open the look pool and the dialog of the themes over the lab; the pool is given the lab and reads nothing until it is opened
 		if( typeof lookPool() === 'object' ) {
@@ -4851,6 +4894,8 @@
 
 		if( take !== null )
 			take.hidden = false;
+
+		draftNote();
 
 		if( button === null )
 			return;

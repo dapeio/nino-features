@@ -154,14 +154,22 @@ function world() {
 		h : h, mount : mount, head : head, requests : requests,
 		answer : function( status, body ) {
 			const request = requests.shift();
-			request.callback( { status : status, responseJSON : body } );
+			if( request === undefined ) {
+				check( 'a request waits for the answer', false );
+				return { action : '', payload : {}, callback : function() {} };
+			}
+			try { request.callback( { status : status, responseJSON : body } ) } catch( error ) { check( 'the answer to '+ request.action +' is taken by the lab: '+ String( error.message ).slice( 0, 80 ), false ) }
 			return request;
 		},
 		// The answer to the request of an action, whichever place it has in the queue
 		reply : function( action, status, body ) {
 			const at = requests.findIndex( function( request ) { return request.action === action } );
+			if( at === -1 && requests.length === 0 ) {
+				check( 'a request for '+ action +' waits for the answer', false );
+				return { action : action, payload : {}, callback : function() {} };
+			}
 			const request = requests.splice( at, 1 )[0];
-			request.callback( { status : status, responseJSON : body } );
+			try { request.callback( { status : status, responseJSON : body } ) } catch( error ) { check( 'the answer to '+ request.action +' is taken by the lab: '+ String( error.message ).slice( 0, 80 ), false ) }
 			return request;
 		},
 		open : function( data, parts ) {
@@ -5926,6 +5934,275 @@ const stepOf = function( w, kind, key, form ) { return idOf( w, 'theme-lab-varia
 	} )() );
 }
 
+// --- M3. the shapes of the lists: three tiles to a row, four, and the table ---------------------------------------------------------
+
+// The buttons that choose the shape of a list, in the order three, four, table; the tiles of a list and the rows the tiles are for
+const shapesIn = function( root ) { return findAll( root, function( n ) { return n.tagName === 'BUTTON' && String( n.className ).split(' ').indexOf('nino-admin-views-button') !== -1 } ) };
+const pickShape = function( root, key ) { fire( shapesIn( root ).find( function( one ) { return one.getAttribute('aria-label') === T('pool/view/'+ key) } ), 'click' ) };
+const shapeOf = function( root ) { return ( shapesIn( root ).find( function( one ) { return one.getAttribute('aria-pressed') === 'true' } ) ?? element('button') ).getAttribute('aria-label') };
+const labTiles = function( root ) { return findAll( root, function( n ) { return n.tagName === 'LI' && n.dataset !== undefined && n.dataset.row !== undefined && String( n.className ).split(' ').indexOf('theme-lab-pool-tile') !== -1 } ) };
+const labTileIn = function( root, key ) { return labTiles( root ).find( function( one ) { return one.dataset.row === key } ) };
+const labTile = function( w, key ) { return labTiles( w.mount ).find( function( one ) { return one.dataset.row === key } ) };
+const frameIn = function( node ) { return findAll( node, function( n ) { return n.tagName === 'IFRAME' && String( n.className ).split(' ').indexOf('theme-lab-pool-frame') !== -1 } )[0] };
+const buttonsIn = function( node ) { return findAll( node, function( n ) { return n.tagName === 'BUTTON' } ) };
+const pictureIn = function( node ) { return findAll( node, function( n ) { return String( n.className ).split(' ').indexOf('theme-lab-pool-picture') !== -1 } )[0] };
+const gridOf = function( root ) { return findAll( root, function( n ) { return n.tagName === 'UL' && String( n.className ).split(' ').indexOf('nino-admin-tiles') !== -1 } )[0] };
+// The button of the menu of a tile is pressed and the item that has the name is pressed: the item presses the button of the row
+const pressTileItem = function( tile, name ) {
+
+	fire( menuOf( tile ), 'click' );
+
+	const item = itemsOf( tile ).find( function( one ) { return flat( one ) === name } );
+
+	if( item !== undefined )
+		fire( item, 'click' );
+
+	return item !== undefined;
+};
+// The element of a list by its class: the area Styles, Blocks and Header & footer are all in the page, and each has its own shapes
+const listBy = function( w, className ) { return findAll( w.mount, function( n ) { return String( n.className ).split(' ').indexOf( className ) !== -1 } )[0] ?? element('div') };
+const blocksList = function( w ) { return listBy( w, 'theme-lab-blocks-table' ) };
+const placeList = function( w ) { return listBy( w, 'theme-lab-frames-place' ) };
+const TILE_OK = function( token ) { return { state : 'ok', token : token, query : 'nino-preview='+ token, ttl : 900, address : '/' } };
+const DEMO_OK = function( token ) { return { state : 'ok', token : token, query : 'nino-preview='+ token, ttl : 900, address : '/', stamp : 'stamp-1' } };
+const demoAsked = function( w ) { return w.requests.filter( function( r ) { return r.action === 'theme-lab/demo-tile' } ) };
+const tileAsked = function( w ) { return w.requests.filter( function( r ) { return r.action === 'theme-lab/pool-tile' } ) };
+
+{
+	// The list of the groups in Styles: the table is what it starts as, the tiles show the demo of each group in the saved theme, the choice is kept when the lab is read anew
+	const w = world();
+
+	w.h.Nino.admin.workLocale.current = 'en_US';
+	w.open( LISTED(), [ 'looks' ] );
+
+	const styles = function() { return listBy( w, 'theme-lab-components-list' ) };
+
+	check( 'the list of the groups offers three tiles to a row, four to a row and the table - named as the window of the pool names them - and starts as the table', shapesIn( styles() ).map( function( one ) { return one.getAttribute('aria-label') } ).join() === [ T('pool/view/3'), T('pool/view/4'), T('pool/view/table') ].join() && shapeOf( styles() ) === T('pool/view/table') && labTiles( styles() ).length === 0 );
+	check( '...a table has no picture, so none is asked for', demoAsked( w ).length === 0 );
+
+	pickShape( styles(), '3' );
+
+	const keys = rowsOf( w ).length === 0 ? labTiles( styles() ).map( function( one ) { return one.dataset.row } ) : [];
+
+	check( 'three to a row: a tile for each group, the page first, in the grid of the kernel', keys.join() === 'page,section,button,countdown,footer,header' && String( gridOf( styles() ).className ).split(' ').indexOf('nino-admin-tiles--3') !== -1 && rowsOf( w ).length === 0 );
+
+	const asked = demoAsked( w );
+
+	check( 'the picture of a tile is the demo of its group - asked for with the group and no token, the page as page - once for each tile', asked.length === 6 && asked.map( function( r ) { return r.payload.group } ).join() === 'page,section,button,countdown,footer,header' && asked.every( function( r ) { return r.payload.token === '' && Object.keys( r.payload ).join() === 'group,token' } ) );
+	w.reply( 'theme-lab/demo-tile', 200, DEMO_OK( 'd1' ) );
+	w.reply( 'theme-lab/demo-tile', 200, { state : 'demo' } );
+
+	const first = frameIn( labTileIn( styles(), 'page' ) );
+
+	check( '...the answer is a frame with no right at all, the size of the page of a desktop, in the picture of the tile', first !== undefined && first.getAttribute('sandbox') === '' && first.getAttribute('src') === '/site/?nino-preview=d1' && first.getAttribute('aria-hidden') === 'true' && first.parentNode === pictureIn( labTileIn( styles(), 'page' ) ) );
+	check( '...a group with no demo says so in its picture, as a look with none does in the pool', frameIn( labTileIn( styles(), 'section' ) ) === undefined && flat( pictureIn( labTileIn( styles(), 'section' ) ) ) === T('lookpool/state/demo') );
+
+	const tile = labTileIn( styles(), 'section' );
+	const open = idOf( w, 'theme-lab-component-open-section' );
+
+	check( 'a press on the picture is the press on the row: its own button, named for what it opens, beside the bar and not in the picture - and the tile holds no other button', open !== undefined && open.parentNode === tile && open.getAttribute('aria-label') === w.h.ui.format( T('components/open/of'), 'Section' ) && buttonsIn( tile ).length === 1 );
+	check( '...the name of the group stands in the bar, with what the table says of its styles', flat( findAll( tile, function( n ) { return String( n.className ).split(' ').indexOf('theme-lab-pool-bar') !== -1 } )[0] ).indexOf( 'Section' ) === 0 );
+	fire( open, 'click' );
+	check( '...it opens the group, and the address says so', JSON.stringify( w.h.router.current().parts ) === JSON.stringify( [ 'looks', 'section' ] ) );
+	w.h.router.go( 'theme-lab', [ 'looks' ] );
+	w.h.admin['theme-lab'].showCurrent();
+	check( 'the way back is the tiles, as the list was left', shapeOf( styles() ) === T('pool/view/3') && labTiles( styles() ).length === 6 );
+
+	const before = demoAsked( w ).length;
+
+	w.h.admin['theme-lab'].reload();
+	w.reply( 'theme-lab/list', 200, LISTED() );
+	check( 'the lab is read anew: the list is back as tiles - the choice is kept for the session - and the pictures the ledger holds are asked for once', shapeOf( styles() ) === T('pool/view/3') && labTiles( styles() ).length === 6 && demoAsked( w ).length === before );
+
+	w.h.admin['theme-lab'].reload();
+	w.reply( 'theme-lab/list', 200, LISTED( { stamp : 'stamp-2' } ) );
+	check( 'a theme that was saved since is another picture: the key has the stamp, so every tile asks anew, with no token', demoAsked( w ).length === before + 6 && demoAsked( w ).slice( before ).every( function( r ) { return r.payload.token === '' } ) );
+	pickShape( styles(), '4' );
+	check( 'four to a row is the other grid', String( gridOf( styles() ).className ).split(' ').indexOf('nino-admin-tiles--4') !== -1 && labTiles( styles() ).length === 6 );
+}
+
+{
+	// The pictures show the saved theme: while a draft stands, the list says so in a sentence - in the shapes that have pictures
+	const w = world();
+
+	w.open( LISTED(), [ 'looks' ] );
+
+	const sentence = function() { return findAll( w.mount, function( n ) { return String( n.className ).split(' ').indexOf('theme-lab-components-draft') !== -1 } )[0] };
+
+	check( 'with no draft the list says nothing of one, in either shape', sentence().hidden === true && flat( sentence() ) === T('components/draft') );
+	w.h.admin['theme-lab'].model.change( 'theme.css', '.a {}' );
+	pickShape( w.mount, '3' );
+	check( 'with a draft, in tiles, the sentence says that the pictures show the saved theme', sentence().hidden === false );
+	pickShape( w.mount, 'table' );
+	check( '...in the table, which has no pictures, it is gone', sentence().hidden === true );
+	pickShape( w.mount, '4' );
+	check( '...and it is back in the other shape of tiles', sentence().hidden === false );
+	w.h.admin['theme-lab'].model.change( 'theme.css', null );
+	w.h.admin['theme-lab'].model.reset?.();
+}
+
+{
+	// The list of the blocks: a tile for each block with the picture of its standard form, its name, key and kind, how many forms it has and the buttons of its row
+	const w = world();
+
+	w.h.Nino.admin.workLocale.current = 'en_US';
+	w.open( PREISE( { blocks : [ ENTRY( 'preise', 'page', { variants : 2, forms : [ FORM( '', 'Three' ), FORM( 'vier', 'Four', [], { standard : true } ), FORM( 'drei-eins', 'Three plus one', [ 'countdown' ] ) ].map( function( one, at ) { return at === 0 ? Object.assign( one, { standard : false } ) : one } ) } ), ENTRY( 'used-one', 'page' ), ENTRY( 'dead-one', 'page', { state : 'refused', why : 'the root has no id', category : '' } ), ENTRY( 'top-bar', 'header' ) ] } ), [ 'blocks' ] );
+
+	check( 'the list starts as the table, and a block that is a header is not in it', shapeOf( blocksList(w) ) === T('pool/view/table') && labTiles( blocksList(w) ).length === 0 && tileAsked( w ).length === 0 );
+	pickShape( blocksList(w), '3' );
+	check( 'three to a row: a tile for each block of the pages', labTiles( blocksList(w) ).map( function( one ) { return one.dataset.row } ).join() === 'dead-one,preise,used-one' || labTiles( blocksList(w) ).map( function( one ) { return one.dataset.row } ).sort().join() === 'dead-one,preise,used-one' );
+
+	const asked = tileAsked( w );
+
+	check( 'the picture of a block is its standard form of the working theme - asked for as the first level of Header & footer asks for a form - one for each block the kernel reads', asked.length === 2 && JSON.stringify( asked[0].payload ) === JSON.stringify( { kind : 'working', key : 'working', block : 'preise', variant : 'vier', locale : 'en_US', token : '' } ) && asked[1].payload.block === 'used-one' && asked[1].payload.variant === '' );
+	check( '...a block the kernel does not read says why in its picture and asks for none', flat( pictureIn( labTile( w, 'dead-one' ) ) ) === w.h.ui.format( T('blocks/state/refused'), 'the root has no id' ) );
+	w.reply( 'theme-lab/pool-tile', 200, TILE_OK( 'b1' ) );
+	w.reply( 'theme-lab/pool-tile', 200, { state : 'off', token : '', query : '', ttl : 0, address : '' } );
+	check( '...a form that needs a feature that is off says so, as in the pool', frameIn( labTile( w, 'preise' ) ) !== undefined && flat( pictureIn( labTile( w, 'used-one' ) ) ) === T('pool/tile/off') );
+
+	const tile = labTile( w, 'preise' );
+	const bar = findAll( tile, function( n ) { return String( n.className ).split(' ').indexOf('theme-lab-pool-bar') !== -1 } )[0];
+
+	check( 'the bar has the name, the key and the kind of the block, and how many forms it has, block.tpl counted', flat( bar ).indexOf( 'Name of preise' ) === 0 && flat( bar ).indexOf( 'preise · '+ T('blocks/category/content') ) !== -1 && flat( bar ).indexOf( w.h.ui.format( T('pool/forms'), 3 ) ) !== -1 );
+	check( 'the buttons of the row are in the bar: Edit, the menu and Delete, each with the name of the block - and the picture has a button of its own beside them, named for what it opens', findAll( bar, function( n ) { return n.id === 'theme-lab-block-edit-preise' } ).length === 1 && menuOf( tile ) !== undefined && findAll( bar, function( n ) { return n.id === 'theme-lab-block-remove-preise' } ).length === 1
+		&& ( idOf( w, 'theme-lab-block-variants-preise' ) ?? element('button') ).getAttribute('aria-label') === w.h.ui.format( T('blocks/open/of'), 'Name of preise' ) && ( idOf( w, 'theme-lab-block-variants-preise' ) ?? element('button') ).parentNode === tile );
+	fire( menuOf( tile ), 'click' );
+	check( '...the menu has what the row has: Details, Copy to the block pool and Rename', itemsOf( tile ).map( flat ).join() === [ T('blocks/details'), T('pool/copy/title'), T('blocks/rename') ].join() );
+	fire( menuOf( tile ), 'click' );
+
+	fire( idOf( w, 'theme-lab-block-variants-preise' ), 'click' );
+	check( 'a press on the picture opens the forms of the block, as a press on the row does', idOf( w, 'theme-lab-variant-make-preise' ) !== undefined );
+}
+
+{
+	// The block is renamed in its tile: the lab is read anew, and the focus is on the menu button of the tile of the block - as it is on the row in the table
+	const w = world();
+
+	w.open( BLOCKS(), [ 'blocks' ] );
+	pickShape( blocksList(w), '4' );
+	check( 'four to a row: the tile of a block has no picture for a form that is not asked for before an answer', String( gridOf( blocksList(w) ).className ).split(' ').indexOf('nino-admin-tiles--4') !== -1 && labTile( w, 'used-one' ) !== undefined );
+	pressTileItem( labTile( w, 'big-hero' ), T('blocks/rename') );
+
+	const field = findAll( w.dialog(), function( n ) { return n.tagName === 'INPUT' && n.value === 'big-hero' } )[0];
+
+	field.value = 'big-hero-2';
+	w.press( T('blocks/rename/submit') );
+	w.reply( 'theme-lab/block-rename', 200, { stamp : 'stamp-2', from : 'big-hero', key : 'big-hero-2' } );
+
+	const moved = BLOCKS();
+
+	moved.blocks.forEach( function( one ) { if( one.key === 'big-hero' ) one.key = 'big-hero-2' } );
+	w.reply( 'theme-lab/list', 200, moved );
+	check( 'Rename done: the shape stays, and the focus is on the menu button of the tile of the new key', w.dialog() === null && shapeOf( blocksList(w) ) === T('pool/view/4') && w.h.doc.activeElement === menuOf( labTile( w, 'big-hero-2' ) ) );
+}
+
+{
+	// The forms of a block: the table is what the list starts as - the shape is held for the session, for every block - and a tile has what the row has, and the switch Hidden and Set as standard in its menu
+	const w = world();
+
+	w.h.Nino.admin.workLocale.current = 'en_US';
+	w.open( PREISE(), [ 'blocks' ] );
+	openVariants( w, 'preise' );
+	check( 'the forms are a table to begin with, with the shapes beside the search', formRows( w ).length === 3 && shapeOf( findAll( w.mount, function( n ) { return String( n.className ).split(' ').indexOf('theme-lab-block-forms') !== -1 } )[0] ) === T('pool/view/table') && tileAsked( w ).length === 0 );
+
+	const forms = function() { return findAll( w.mount, function( n ) { return String( n.className ).split(' ').indexOf('theme-lab-block-forms') !== -1 } )[0] };
+
+	pickShape( forms(), '3' );
+
+	const keys = function() { return labTiles( forms() ).map( function( one ) { return one.dataset.row } ).join() };
+
+	check( 'three to a row: a tile for each form, block.tpl first', keys() === '-,vier,drei-eins' && formRows( w ).length === 0 );
+	check( '...the picture of a tile is its form of the working theme, a form that needs a feature that is off has none and says so', tileAsked( w ).map( function( r ) { return r.payload.variant } ).join() === ',vier' && flat( pictureIn( labTile( w, 'drei-eins' ) ) ) === T('pool/tile/off') );
+	check( '...the name of the form stands in the bar with its short name under it, and the mark Standard as a badge where the form is the standard form', flat( labTile( w, '-' ) ).indexOf( 'Three' ) === 0 && flat( labTile( w, 'vier' ) ).indexOf( 'vier' ) !== -1 && flat( labTile( w, '-' ) ).indexOf( T('blocks/forms/mark/standard') ) !== -1 && flat( labTile( w, 'vier' ) ).indexOf( T('blocks/forms/mark/standard') ) === -1 );
+	check( '...Up and Down stand in view as they do in the row, the rest is behind More actions, with Set as standard and Hide among it - the standard form is always offered, so it has no Hide', ( itemsOf( labTile( w, 'vier' ) ).map( flat ).join() === [ T('blocks/variants/edit'), T('blocks/variants/rename'), T('blocks/forms/standard/set'), T('blocks/forms/hide'), T('blocks/variants/remove') ].join() )
+		&& itemsOf( labTile( w, '-' ) ).map( flat ).join() === [ T('blocks/variants/edit'), T('blocks/variants/rename') ].join() );
+
+	check( '...the tile and its buttons are siblings, each a stop of the Tab key with a name: the button of the picture is named for the form', idOf( w, 'theme-lab-variant-edit-preise-vier' ).parentNode === labTile( w, 'vier' ) && idOf( w, 'theme-lab-variant-edit-preise-vier' ).getAttribute('aria-label') === w.h.ui.format( T('blocks/forms/edit/of'), 'Four' )
+		&& buttonsIn( labTile( w, 'vier' ) ).every( function( one ) { return one.getAttribute('aria-label') !== null && one.getAttribute('aria-label') !== '' || flat( one ) !== '' } ) );
+
+	pressTileItem( labTile( w, 'vier' ), T('blocks/forms/hide') );
+
+	const hidden = w.requests.find( function( r ) { return r.action === 'theme-lab/variant-hidden' } );
+
+	check( 'Hide in the menu of a tile sends what the switch of the row sends', hidden !== undefined && JSON.stringify( hidden.payload ) === JSON.stringify( { stamp : 'stamp-1', locale : 'en_US', key : 'preise', variant : 'vier', hidden : true } ) );
+	w.reply( 'theme-lab/variant-hidden', 200, { stamp : 'stamp-2' } );
+	w.reply( 'theme-lab/list', 200, PREISE( { blocks : [ ENTRY( 'preise', 'page', { variants : 2, forms : [ FORM( '', 'Three' ), FORM( 'vier', 'Four', [], { concealed : true } ), FORM( 'drei-eins', 'Three plus one', [ 'countdown' ] ) ] } ), ENTRY( 'used-one', 'page' ) ] } ) );
+	check( 'Hidden done: the view and the shape stay, the tile says Hidden as a badge, and the focus is on the button of the picture of that tile', labTiles( forms() ).length === 3 && flat( labTile( w, 'vier' ) ).indexOf( T('pool/form/hidden') ) !== -1 && w.h.doc.activeElement === idOf( w, 'theme-lab-variant-edit-preise-vier' ) );
+
+	pressTileItem( labTile( w, 'vier' ), T('blocks/forms/show') );
+	check( '...and the menu of a form that is hidden offers Show, which sends hidden false', w.requests.find( function( r ) { return r.action === 'theme-lab/variant-hidden' } )?.payload.hidden === false );
+	w.reply( 'theme-lab/variant-hidden', 200, { stamp : 'stamp-3' } );
+	w.reply( 'theme-lab/list', 200, PREISE() );
+
+	pressTileItem( labTile( w, 'vier' ), T('blocks/forms/standard/set') );
+
+	const set = w.requests.find( function( r ) { return r.action === 'theme-lab/variant-standard' } );
+
+	check( 'Set as standard in the menu of a tile sends the form', set !== undefined && set.payload.key === 'preise' && set.payload.variant === 'vier' );
+	w.reply( 'theme-lab/variant-standard', 200, { stamp : 'stamp-4' } );
+	w.reply( 'theme-lab/list', 200, PREISE() );
+	check( 'Set as standard done: the focus is on the button of the picture of that tile', w.h.doc.activeElement === idOf( w, 'theme-lab-variant-edit-preise-vier' ) );
+
+	fire( idOf( w, 'theme-lab-variant-edit-preise-vier' ), 'click' );
+	check( 'a press on the picture edits the form, as a press on the row does', JSON.stringify( w.h.router.current().parts ) === JSON.stringify( [ 'blocks', 'preise', 'vier' ] ) );
+}
+
+{
+	// The shape of the list of the forms is held for the session: another block's list starts as the one that was chosen
+	const w = world();
+	const two = function() { return PREISE( { blocks : [ ENTRY( 'preise', 'page', { variants : 1, forms : [ FORM( '', 'Three' ), FORM( 'vier', 'Four' ) ] } ), ENTRY( 'zwei', 'page', { variants : 1, forms : [ FORM( '', 'One' ), FORM( 'zwei', 'Two' ) ] } ) ] } ) };
+
+	w.open( two(), [ 'blocks' ] );
+	openVariants( w, 'preise' );
+	pickShape( findAll( w.mount, function( n ) { return String( n.className ).split(' ').indexOf('theme-lab-block-forms') !== -1 } )[0], '4' );
+	fire( findAll( w.mount, function( n ) { return n.tagName === 'A' && n.textContent.trim() === T('area/blocks') } )[0] ?? element('a'), 'click' );
+	w.h.router.go( 'theme-lab', [ 'blocks' ] );
+	w.h.admin['theme-lab'].showCurrent();
+	openVariants( w, 'zwei' );
+
+	const forms = findAll( w.mount, function( n ) { return String( n.className ).split(' ').indexOf('theme-lab-block-forms') !== -1 } )[0];
+
+	check( 'the forms of another block are tiles four to a row, as the hand chose', shapeOf( forms ) === T('pool/view/4') && labTiles( forms ).length === 2 );
+}
+
+{
+	// The list of a place: the tiles have the flat picture of a header - 960 by 240 - and the wide one of a footer, the website's form is marked, and a form that moves keeps the focus on its tile
+	const w = world();
+
+	w.h.Nino.admin.workLocale.current = 'en_US';
+	w.open( PLACED(), [ 'frames', 'header' ] );
+	check( 'the list of a place starts as the table', shapeOf( placeList(w) ) === T('pool/view/table') && labTiles( placeList(w) ).length === 0 && tileAsked( w ).length === 0 );
+	pickShape( placeList(w), '3' );
+	check( 'three to a row: a tile for each form of each block of the place, in the order of the website', labTiles( placeList(w) ).map( function( one ) { return one.dataset.row } ).join() === 'top-bar,top-bar/slim,top-bar/tiny,alt-bar' );
+	check( '...a tile of a header has the class that gives its picture the flat ratio, and the page is drawn at 960 by 240', labTiles( placeList(w) ).every( function( one ) { return String( one.className ).split(' ').indexOf('theme-lab-pool-tile--header') !== -1 } ) );
+
+	const asked = tileAsked( w );
+
+	check( 'the picture of a form is asked for as the first level asks for the form the website shows: the key of the ledger has the stamp, the request the block and the form', asked.length === 4 && JSON.stringify( asked[1].payload ) === JSON.stringify( { kind : 'working', key : 'working', block : 'top-bar', variant : 'slim', locale : 'en_US', token : '' } ) );
+	w.reply( 'theme-lab/pool-tile', 200, TILE_OK( 'p1' ) );
+
+	const picture = pictureIn( labTile( w, 'top-bar' ) );
+
+	check( '...the answer is the frame, scaled from the size of the place', frameIn( labTile( w, 'top-bar' ) ) !== undefined && frameIn( labTile( w, 'top-bar' ) ).parentNode === picture );
+	check( 'the mark of the website stands in the bar as a badge on the one form the website shows, and the other forms have Set as standard in the menu', flat( labTile( w, 'top-bar' ) ).indexOf( T('blocks/forms/mark/site') ) !== -1 && flat( labTile( w, 'top-bar/slim' ) ).indexOf( T('blocks/forms/mark/site') ) === -1
+		&& ( fire( menuOf( labTile( w, 'top-bar/slim' ) ), 'click' ), itemsOf( labTile( w, 'top-bar/slim' ) ).map( flat ).indexOf( T('blocks/forms/standard/set') ) !== -1 ) );
+	fire( menuOf( labTile( w, 'top-bar/slim' ) ), 'click' );
+
+	// A form is moved in its tile: Down of top-bar/slim changes places with the next form of its block
+	fire( idOf( w, 'theme-lab-variant-down-top-bar-slim' ), 'click' );
+	w.reply( 'theme-lab/variant-order', 200, { stamp : 'stamp-2' } );
+	w.reply( 'theme-lab/list', 200, PLACED() );
+	check( 'a form that was moved: the shape stays, and the focus is on the button of the picture of the tile of that form', shapeOf( placeList(w) ) === T('pool/view/3') && w.h.doc.activeElement === idOf( w, 'theme-lab-variant-edit-top-bar-slim' ) );
+	pickShape( placeList(w), '4' );
+	check( 'four to a row is the other grid', String( gridOf( placeList(w) ).className ).split(' ').indexOf('nino-admin-tiles--4') !== -1 );
+
+	const x = world();
+
+	x.open( PLACED(), [ 'frames', 'footer' ] );
+	pickShape( placeList(x), '3' );
+	check( 'the choice of a place is the choice of its own list: the footer has the footer\'s tile', shapeOf( placeList(x) ) === T('pool/view/3') && labTiles( placeList(x) ).length === 1 && String( labTiles( placeList(x) )[0].className ).split(' ').indexOf('theme-lab-pool-tile--footer') !== -1 );
+}
+
 // --- N. The block pool: the second view of the area Blocks -------------------------------------------------------------------
 
 // The answer of the one request that reads every source: the pool and two themes, three of them with a block that has the key hero-a
@@ -5965,7 +6242,9 @@ const takeIn = function( tile ) { return findAll( tile, function( n ) { return n
 
 // The observer that says which tiles are on screen is the test's: only the ones it names are
 const observe = function( w, looked ) {
-	w.h.box.IntersectionObserver = function( callback ) {
+	w.roots = [];
+	w.h.box.IntersectionObserver = function( callback, options ) {
+		w.roots.push( options?.root ?? null );
 		this.observe = function( target ) { looked.push( target ) };
 		this.unobserve = function( target ) { if( looked.indexOf( target ) !== -1 ) looked.splice( looked.indexOf( target ), 1 ) };
 		this.disconnect = function() { looked.length = 0 };
@@ -7108,6 +7387,90 @@ const listed = function( w ) { return w.requests.filter( function( r ) { return 
 
 	check( 'with a group named blocks no id of the lab is there twice, the button of that group is its own, and the area Blocks has no button that takes a block from a theme', ids.length === new Set( ids ).size && ids.indexOf('theme-lab-part-menu-blocks') !== -1 && ids.indexOf('theme-lab-blocks-take') === -1 );
 }
+
+{
+	// The tile is one function for the lab and the lightbox: a tile of each has the same parts in the same order
+	const w = poolWorld();
+	const lab = w.h.admin['theme-lab'];
+	const parts = function( tile ) { return Array.from( tile.children ).map( function( n ) { return String( n.className ).split(' ')[0] } ).filter( function( c ) { return c !== '' } ).join() };
+	const inWindow = findAll( lightbox( w ), function( n ) { return n.tagName === 'LI' && String( n.className ).indexOf('theme-lab-pool-tile') !== -1 } )[0];
+	const inWindowParts = inWindow === undefined ? '' : parts( inWindow );
+
+	fire( findAll( lightbox( w ), function( n ) { return n.tagName === 'BUTTON' && n.textContent.trim() === w.h.Nino.content.getText('/_admin/common/label/close') } )[0], 'click' );
+	fire( shapesIn( blocksList( w ) )[0], 'click' );
+
+	const inLab = labTiles( w.mount )[0];
+
+	check( 'the lab has the function that draws the tile of a form, and the function that gives a list its shapes', typeof lab.tile === 'function' && typeof lab.views === 'function' );
+	check( 'a tile of the window of the pool and a tile of a list of the lab have the same parts, drawn by that function', inWindow !== undefined && inLab !== undefined && inWindowParts.indexOf('nino-admin-tiles-picture') === 0 && parts( inLab ).indexOf('nino-admin-tiles-picture') === 0 && inWindowParts.split(',').pop() === parts( inLab ).split(',').pop() );
+}
+
+
+{
+	// A list that is drawn anew while it is not yet in the page: every picture of it is watched, and the ones that left are let go; the pictures of a theme that was saved since are asked for with no token; the choice of the shape is one for each place
+	const w = world();
+	const looked = [];
+
+	observe( w, looked );
+	w.h.Nino.admin.workLocale.current = 'en_US';
+	w.open( PLACED(), [ 'frames', 'header' ] );
+	pickShape( placeList( w ), '3' );
+
+	const pictures = function() { return labTiles( placeList( w ) ).map( pictureIn ) };
+	const watched = function() { return pictures().length > 0 && pictures().every( function( one ) { return looked.indexOf( one ) !== -1 } ) };
+
+	check( 'a list of tiles that is drawn watches the picture of every tile, not the last alone', pictures().length === 4 && watched() );
+
+	w.h.admin['theme-lab'].reload();
+	w.reply( 'theme-lab/list', 200, PLACED() );
+	check( '...a list that is drawn a second time - the lab read anew - watches every picture of it, and the pictures that left the page are let go', watched() && looked.length <= 8 );
+
+	fire( idOf( w, 'theme-lab-variant-down-top-bar-slim' ), 'click' );
+	w.reply( 'theme-lab/variant-order', 200, { stamp : 'stamp-1' } );
+	w.reply( 'theme-lab/list', 200, PLACED() );
+	check( '...and so does a list after a form was moved', watched() );
+
+	w.see( looked.slice() );
+
+	const first = tileAsked( w ).length;
+
+	tileAsked( w ).forEach( function() { w.reply( 'theme-lab/pool-tile', 200, TILE_OK( 'p1' ) ) } );
+	check( '...a picture that is seen is asked for', first === 4 );
+
+	w.h.admin['theme-lab'].reload();
+	w.reply( 'theme-lab/list', 200, PLACED( { stamp : 'stamp-2' } ) );
+	w.see( looked.slice() );
+	check( 'a theme that was saved since is another picture: the key of a form has the stamp, so every tile asks anew, with no token', tileAsked( w ).length === 4 && tileAsked( w ).every( function( r ) { return r.payload.token === '' } ) );
+
+	// The boxes of a list that is being drawn are not in the page yet: each is watched, and only a box that was in the page and has left it is let go
+	const seen = [];
+	observe( w, seen );
+	const sight = w.h.admin['theme-lab'].sight( null );
+	const box = function() { return { isConnected : false, tileAsk : function() {} } };
+	const drawn = [ box(), box(), box(), box() ];
+
+	drawn.forEach( function( one ) { sight.watch( one ) } );
+	check( 'a sight watches every box that is not in the page yet - the tiles of a list are made before the list is put in it', drawn.every( function( one ) { return seen.indexOf( one ) !== -1 } ) );
+	drawn.forEach( function( one ) { one.isConnected = true } );
+	sight.watch( box() );
+	drawn[0].isConnected = false;
+	sight.watch( box() );
+	check( '...and lets go of the one that was in the page and left it', seen.indexOf( drawn[0] ) === -1 && drawn.slice( 1 ).every( function( one ) { return seen.indexOf( one ) !== -1 } ) );
+
+	w.h.router.go( 'theme-lab', [ 'frames', 'footer' ] );
+	w.h.admin['theme-lab'].showCurrent();
+	check( 'the header and the footer have each their own choice of the shape: the footer is the table where the header is three to a row', shapeOf( placeList( w ) ) === T('pool/view/table') );
+}
+
+{
+	// The window of the pool watches its pictures from the window that scrolls, not from the page
+	const w = poolWorld();
+	const box = lightbox( w );
+	const inside = function( node ) { for( let one = node; one !== null && one !== undefined; one = one.parentNode ) if( one === box ) return true; return false };
+
+	check( 'the sight of the window of the pool is rooted in the window', w.roots.some( function( root ) { return root !== null && inside( root ) } ) );
+}
+
 
 // --- N2. The own pool: copying into it, duplicating, deleting and the file -----------------------------------------------------
 

@@ -26,6 +26,9 @@
  *											the working theme into the look pool (called from the tab Looks of a component), any tile is duplicated into it, an entry of it is deleted, and in either window both pools are downloaded as one file (a post into a hidden frame, as the lab's file is). A toast does not show above a window that fills the
  *											screen: what the window has to say it says in a line of its own at the top of its content, besides the toast that a screen reader reads.
  *
+ *											The tile of a form (tile(), shown to the other files as panel().tile) is one function for the lab and for these windows: the picture, the bar with the title, its lines, the badges and the buttons, and - where a list of the lab
+ *											is its place - the button over the picture that does what a press on its row does. The shapes of a list (views(), panel().views) give a directory its three to a row, four to a row and table, and the choice is kept for the session by the id of the list.
+ *
  *	@package					Dape/Nino
  *	@author						David Perchermeier <mail@dape.io>
  *	@link							https://github.com/dapeio/nino
@@ -148,6 +151,257 @@
 		} );
 	};
 
+	// --- the tile of a form ---------------------------------------------------------------------------------------------
+
+	// The size of the page a tile of a side shows: a header and a footer are flat, a block of a page keeps the page of a desktop
+	const sizeOf = function( side ) {
+		return SIZES[side] ?? TILE;
+	};
+
+	// What a picture says in place of the page. The bar of a tile in the small tiles stands in the picture, and stays: the buttons of the tile are in it
+	const noteIn = function( box, text ) {
+
+		Array.from( box.children ).filter( function( child ) { return String( child.className ).split(' ').indexOf('theme-lab-pool-bar') === -1 } ).forEach( function( child ) { child.remove() } );
+		box.classList.add('theme-lab-pool-picture--note');
+		box.appendChild( el( 'span', 'theme-lab-pool-note', text ) );
+	};
+
+	// The frame of a tile, once there is an address for it: a picture and no page, with no right at all
+	const frameOf = function( box, held, size ) {
+
+		const dir = typeof Nino.dir === 'string' ? Nino.dir : '';
+		const frame = el( 'iframe', 'theme-lab-pool-frame' );
+
+		frame.setAttribute( 'sandbox', '' );
+		frame.setAttribute( 'loading', 'lazy' );
+		frame.setAttribute( 'tabindex', '-1' );
+		frame.setAttribute( 'aria-hidden', 'true' );
+		frame.setAttribute( 'src', dir+ held.address+ ( held.address.indexOf('?') === -1 ? '?' : '&' )+ held.query );
+		box.appendChild( frame );
+
+		Nino.adminUi.scaleFrame( frame, box, size.width, size.height );
+	};
+
+	// What the server says of a form that has no picture, in the words of the tile: a block that needs a feature that is off, a block the kernel does not read, a group that has no demo
+	const sayOf = function( response ) {
+
+		if( response.state === 'off' )
+			return word('pool/tile/off');
+
+		return response.state === 'demo' ? word('lookpool/state/demo') : word('pool/tile/refused');
+	};
+
+	/**
+	 *	The picture of a tile is asked for: from the ledger of the drafts (draft()), and drawn in the box as a frame - or, where the server says why there is none, as the sentence. A box that has its frame asks no second time
+	 *
+	 *	@param		{Object}		lab
+	 *	@param		{Element}		box
+	 *	@param		{Object}		spec					What tile() was given
+	 *	@param		{number}		together			How many tiles are asked for in the same turn, this one included
+	 *
+	 *	@return		{void}
+	 */
+	const pictureOf = function( lab, box, spec, together ) {
+
+		if( box.querySelector('iframe') !== null || ( typeof spec.pictured === 'function' && spec.pictured() === false ) )
+			return;
+
+		draft( lab, spec.image, box, together, function( boxes, held, response ) {
+
+			if( held === null && response === null ) {
+				boxes.forEach( function( one ) { noteIn( one, word('pool/tile/failed') ) } );
+				return;
+			}
+
+			// A picture that says why it is none: the one that owns the tile says it, or the tile does
+			if( held === null ) {
+
+				if( typeof spec.said === 'function' )
+					spec.said( response );
+				else
+					boxes.forEach( function( one ) { noteIn( one, sayOf( response ) ) } );
+
+				return;
+			}
+
+			boxes.forEach( function( one ) {
+
+				frameOf( one, held, sizeOf( one.tileSide ) );
+
+				// The theme has no room for every look of the block: the picture says so
+				if( response !== null && response.cut === true )
+					one.appendChild( el( 'span', 'theme-lab-pool-cut', word('pool/tile/cut') ) );
+			} );
+		} );
+	};
+
+	/**
+	 *	The sight of a list of tiles: the picture of a tile is asked for when its box is near the screen (a little before it is), not before. The root is what scrolls - the window of a pool - or none, for the page
+	 *
+	 *	@param		{Element|null}		root
+	 *
+	 *	@return		{Object}											{ watch( box ), stop() } - the box has what asks for its picture, box.tileAsk( together )
+	 */
+	const sight = function( root ) {
+
+		let look = null;
+		let boxes = [];
+
+		if( typeof wn.IntersectionObserver === 'function' )
+			look = new wn.IntersectionObserver( function( seen ) {
+
+				seen.forEach( function( one ) {
+
+					if( one.isIntersecting === true && look !== null ) {
+						look.unobserve( one.target );
+						one.target.tileAsk( seen.length );
+					}
+				} );
+			}, { root : root, rootMargin : '120px' } );
+
+		return {
+
+			watch : function( box ) {
+
+				// A box that stood in the page and has left it is let go; a box that is not in the page yet is the one of a list that is being drawn, and waits for it
+				boxes = boxes.filter( function( one ) {
+
+					if( one.isConnected === true ) {
+						one.tileLive = true;
+						return true;
+					}
+
+					if( one.tileLive !== true )
+						return true;
+
+					if( look !== null )
+						look.unobserve( one );
+
+					return false;
+				} );
+
+				if( look === null ) {
+					box.tileAsk( 1 );
+					return;
+				}
+
+				boxes.push( box );
+				look.observe( box );
+			},
+
+			stop : function() {
+
+				if( look !== null )
+					look.disconnect();
+
+				look = null;
+				boxes = [];
+			},
+		};
+	};
+
+	// The sight of the lists of the lab, which the page scrolls: one for all of them, made when the first tile is drawn
+	let labSight = null;
+
+	/**
+	 *	One tile of a directory: the picture of a form, and under it the bar with the name, the lines under it, the marks as badges and the buttons. The bar is under the picture in every shape: a bar over the foot of the
+	 *	picture hides the foot of a footer, and in a narrow tile it leaves no room for the title. The pool of the blocks, the pool of the looks and the lists of the lab - Styles, Blocks, the forms of a block, the forms of a
+	 *	place - draw their tiles with this, each from what it says of its row
+	 *
+	 *	A tile that opens something has a button for the picture, beside the buttons of the bar and not round them: the picture is no button and holds none, and each button is a stop of the Tab key with its own name
+	 *
+	 *	@param		{Object}		lab								What the screen gives an area
+	 *	@param		{Element}		item							The li the directory gave
+	 *	@param		{Object}		spec							{ side, title, lines, badges, buttons, note, image, pictured, said, sight, onOpen, openId, name }
+	 *															- side       page, header or footer: the size of the page the picture shows and the ratio of the tile
+	 *															- title      the name; lines the sentences under it; badges [ { text, state, className } ]; buttons the elements at the end of the bar
+	 *															- note       the sentence the picture says in place of a page, '' where there is a page
+	 *															- image      { key, action, payload( token ) }: the picture, as draft() asks for it
+	 *															- pictured   pictured() is false for a picture that is not asked for any more; said( response ) is told what the server says of a picture it has none of
+	 *															- sight      the sight that asks for the picture (sight()), the one of the lab where none is given
+	 *															- onOpen     what a press of the picture does, with the id of its button and its name
+	 *
+	 *	@return		{void}
+	 */
+	const tile = function( lab, item, spec ) {
+
+		const picture = el( 'div', 'nino-admin-tiles-picture theme-lab-pool-picture' );
+		const bar = el( 'div', 'theme-lab-pool-bar' );
+		const text = el( 'span', 'theme-lab-pool-text' );
+		const title = el( 'strong', 'theme-lab-pool-title', spec.title );
+		const side = spec.side ?? 'page';
+		const note = spec.note ?? '';
+
+		item.classList.add( 'theme-lab-pool-tile' );
+
+		// The picture of a header or a footer is flat: the class gives it the ratio of its place
+		if( SIZES[side] !== undefined )
+			item.classList.add( 'theme-lab-pool-tile--'+ side );
+
+		title.title = spec.title;
+		text.appendChild( title );
+
+		( spec.lines ?? [] ).filter( function( line ) { return typeof line === 'string' && line !== '' } ).forEach( function( line ) {
+
+			const about = el( 'span', 'theme-lab-pool-about', line );
+
+			about.title = line;
+			text.appendChild( about );
+		} );
+
+		bar.appendChild( text );
+
+		( spec.badges ?? [] ).forEach( function( mark ) {
+
+			const badge = el( 'span', 'nino-admin-badge theme-lab-pool-badge'+ ( mark.className === undefined ? '' : ' '+ mark.className ), mark.text );
+
+			if( mark.state !== undefined )
+				badge.setAttribute( 'data-state', mark.state );
+
+			bar.appendChild( badge );
+		} );
+
+		const buttons = el( 'span', 'theme-lab-pool-buttons' );
+
+		( spec.buttons ?? [] ).forEach( function( one ) { buttons.appendChild( one ) } );
+
+		if( buttons.firstChild !== null )
+			bar.appendChild( buttons );
+
+		picture.tileSide = side;
+		picture.tileAsk = function( together ) { pictureOf( lab, picture, spec, together ) };
+
+		if( note !== '' )
+			noteIn( picture, note );
+
+		item.appendChild( picture );
+
+		if( typeof spec.onOpen === 'function' )
+			item.appendChild( Nino.adminUi.button( '', spec.onOpen, { id : spec.openId, name : spec.name, className : 'theme-lab-pool-open' } ) );
+
+		item.appendChild( bar );
+
+		if( spec.image !== undefined && spec.image !== null && note === '' ) {
+
+			if( spec.sight === undefined || spec.sight === null )
+				labSight = labSight ?? sight( null );
+
+			( spec.sight ?? labSight ).watch( picture );
+		}
+	};
+
+	// The shapes of the rows of a list of the lab, as the directory has them: three tiles to a row, four, and the table, which is the one it starts as. tileOf( row, item ) draws a tile
+	const viewsOf = function( id, tileOf, options = {} ) {
+
+		return Object.assign( {
+			id		: id,
+			list	: VIEWS.map( function( one ) { return { key : one.key, icon : one.icon, label : word( 'pool/view/'+ one.key ) } } ),
+			value	: 'table',
+			label	: word('pool/view'),
+			tile	: tileOf,
+		}, options );
+	};
+
 	/**
 	 *	One pool: the window, what it read and what the hand chose, drawn from the description of its pool (blocksPool() and looksPool() say what a description holds)
 	 *
@@ -166,10 +420,10 @@
 
 		// What the window holds: the lab, what the list read (the answer, its tiles - a row for each form of a block, a row for each look - its rows - a row for each block in the table - and when), what the hand chose that outlives every drawing and
 		// every opening (the state of the directory, the source, the shape), the pictures that were asked for (the newest 192 by the row and its source), what a tile said of its row (off, refused), the
-		// directory that is drawn, the observer of the tiles, the id of the button that has the focus once the window is drawn, the rows that were imported while the window is open, the stamp the last import
+		// directory that is drawn, the sight of the tiles, the id of the button that has the focus once the window is drawn, the rows that were imported while the window is open, the stamp the last import
 		// answered ('' before the first), and the window itself with the elements of its content (the line, the body, the step that takes the place of the body) and what called it
 		const P = {
-			lab : null, data : null, cards : [], rows : [], at : 0, wait : false, failed : '', held : {}, source : '', view : '', tiles : DRAFTS.tiles, marks : {}, table : null, look : null, boxes : [],
+			lab : null, data : null, cards : [], rows : [], at : 0, wait : false, failed : '', held : {}, source : '', view : '', tiles : DRAFTS.tiles, marks : {}, table : null, sight : null,
 			focus : '', focusRow : '', entry : false, taking : false, copying : false, scope : '', memory : {},
 			dialog : null, done : null, mount : null, line : null, body : null, step : null, scroll : 0, pressed : '', imported : {}, touched : false, stamp : '',
 		};
@@ -221,32 +475,6 @@
 			return K.state( row ) === '';
 		};
 
-		// The frame of a tile, once there is an address for it: a picture and no page, with no right at all
-		const frameOf = function( box, held, row ) {
-
-			const dir = typeof Nino.dir === 'string' ? Nino.dir : '';
-			const frame = el( 'iframe', 'theme-lab-pool-frame' );
-
-			frame.setAttribute( 'sandbox', '' );
-			frame.setAttribute( 'loading', 'lazy' );
-			frame.setAttribute( 'tabindex', '-1' );
-			frame.setAttribute( 'aria-hidden', 'true' );
-			frame.setAttribute( 'src', dir+ held.address+ ( held.address.indexOf('?') === -1 ? '?' : '&' )+ held.query );
-			box.appendChild( frame );
-
-			const size = SIZES[row?.side] ?? TILE;
-
-			Nino.adminUi.scaleFrame( frame, box, size.width, size.height );
-		};
-
-		// What a picture says in place of the page. The bar of a tile in the small tiles stands in the picture, and stays: the buttons of the tile are in it
-		const noteIn = function( box, text ) {
-
-			Array.from( box.children ).filter( function( child ) { return String( child.className ).split(' ').indexOf('theme-lab-pool-bar') === -1 } ).forEach( function( child ) { child.remove() } );
-			box.classList.add('theme-lab-pool-picture--note');
-			box.appendChild( el( 'span', 'theme-lab-pool-note', text ) );
-		};
-
 		// The tile of a row that has no picture: its picture says why, and where it cannot be imported either its button is gone
 		const settle = function( row ) {
 
@@ -266,74 +494,6 @@
 				if( picture !== null )
 					noteIn( picture, K.state( row ) );
 			} );
-		};
-
-		/**
-		 *	The picture of a tile is asked for when its box is on screen (draft() says how: once for as long as the draft holds, under the ledger of every picture there is). Every form of a block is a draft of its own:
-		 *	the form is the variant of the request
-		 *
-		 *	@param		{Element}		box
-		 *	@param		{Object}		row
-		 *	@param		{number}		together			How many tiles are asked for in the same turn, this one included
-		 *
-		 *	@return		{void}
-		 */
-		const ask = function( box, row, together = 1 ) {
-
-			if( box.querySelector('iframe') !== null || pictured( row ) === false )
-				return;
-
-			draft( P.lab, { key : K.tile.key( row ), action : K.tile.action, payload : function( token ) { return K.tile.payload( row, token ) } }, box, together, function( boxes, held, response ) {
-
-				if( held === null && response === null ) {
-					boxes.forEach( function( one ) { noteIn( one, word('pool/tile/failed') ) } );
-					return;
-				}
-
-				// A row that says why it has no picture
-				if( held === null ) {
-					P.marks[row.id] = { state : response.state, reason : typeof response.reason === 'string' ? response.reason : '' };
-					settle( row );
-					return;
-				}
-
-				boxes.forEach( function( one ) {
-
-					frameOf( one, held, one.poolRow ?? row );
-
-					// The theme has no room for every look of the block: the picture says so
-					if( response !== null && response.cut === true )
-						one.appendChild( el( 'span', 'theme-lab-pool-cut', word('pool/tile/cut') ) );
-				} );
-			} );
-		};
-
-		// The tile is looked at: its picture is asked for once it is on screen (a little before it is)
-		const watch = function( box, row ) {
-
-			P.boxes = P.boxes.filter( function( one ) {
-
-				if( one.isConnected === true )
-					return true;
-
-				if( P.look !== null )
-					P.look.unobserve( one );
-
-				return false;
-			} );
-
-			box.poolRow = row;
-
-			if( pictured( row ) === false )
-				return;
-
-			if( P.look === null ) {
-				ask( box, row );
-				return;
-			}
-
-			P.boxes.push( box );
-			P.look.observe( box );
 		};
 
 		// --- importing ----------------------------------------------------------------------------------------------------
@@ -666,7 +826,7 @@
 		};
 
 		/**
-		 *	One tile of the directory: the picture, and the bar with the name of the form or of the look, the line under it (K.about) and the buttons. The bar is under the picture in every shape: a bar over the foot of the picture hides the foot of a footer, and in a narrow tile it leaves no room for the title
+		 *	One tile of the directory: the picture, and the bar with the name of the form or of the look, the line under it (K.about) and the buttons (tile() draws it, as the lists of the lab draw theirs)
 		 *
 		 *	@param		{Object}		row
 		 *	@param		{Element}		item					The li the directory gave
@@ -675,65 +835,46 @@
 		 */
 		const tileOf = function( row, item ) {
 
-			const picture = el( 'div', 'nino-admin-tiles-picture theme-lab-pool-picture' );
-			const bar = el( 'div', 'theme-lab-pool-bar' );
-			const text = el( 'span', 'theme-lab-pool-text' );
-			const title = el( 'strong', 'theme-lab-pool-title', row.title );
-
-			item.classList.add( 'theme-lab-pool-tile' );
-
-			// The picture of a header or a footer is flat: the class gives it the ratio of its place
-			if( SIZES[row.side] !== undefined )
-				item.classList.add( 'theme-lab-pool-tile--'+ row.side );
-
-			item.dataset.poolRow = row.id;
-			title.title = row.title;
-			text.appendChild( title );
-
-			const line = K.about( row );
-
-			if( line !== '' ) {
-
-				const about = el( 'span', 'theme-lab-pool-about', line );
-
-				about.title = line;
-				text.appendChild( about );
-			}
-
-			bar.appendChild( text );
-
+			const buttons = [];
+			const badges = [];
 			const badge = K.badge( row );
 
-			if( badge !== '' )
-				bar.appendChild( el( 'span', 'nino-admin-badge theme-lab-pool-badge', badge ) );
-
-			// A form that is left out of the choice of a page is listed all the same, and says so
-			if( row.formHidden === true )
-				bar.appendChild( el( 'span', 'nino-admin-badge theme-lab-pool-badge theme-lab-pool-hidden', word( 'pool/form/hidden' ) ) );
-
-			const buttons = el( 'span', 'theme-lab-pool-buttons' );
-
 			if( K.takeable( row ) === true )
-				buttons.appendChild( takeButton( row ) );
+				buttons.push( takeButton( row ) );
 			else
 				item.classList.add('theme-lab-pool-tile--off');
 
-			if( pictured( row ) === false )
-				noteIn( picture, K.state( row ) );
-
 			// The server reads the entry and refuses what it cannot read, so that every tile has it, the one that shows no picture too
-			buttons.appendChild( duplicateButton( row ) );
+			buttons.push( duplicateButton( row ) );
 
 			if( K.removable( row ) === true )
-				buttons.appendChild( removeButton( row ) );
+				buttons.push( removeButton( row ) );
 
-			if( buttons.firstChild !== null )
-				bar.appendChild( buttons );
+			if( badge !== '' )
+				badges.push( { text : badge } );
 
-			item.appendChild( picture );
-			item.appendChild( bar );
+			// A form that is left out of the choice of a page is listed all the same, and says so
+			if( row.formHidden === true )
+				badges.push( { text : word( 'pool/form/hidden' ), className : 'theme-lab-pool-hidden' } );
 
-			watch( picture, row );
+			item.dataset.poolRow = row.id;
+
+			tile( P.lab, item, {
+				side		: row.side,
+				title		: row.title,
+				lines		: [ K.about( row ) ],
+				badges	: badges,
+				buttons	: buttons,
+				note		: pictured( row ) === false ? K.state( row ) : '',
+				image		: { key : K.tile.key( row ), action : K.tile.action, payload : function( token ) { return K.tile.payload( row, token ) } },
+				pictured	: function() { return pictured( row ) },
+				sight		: P.sight,
+				said		: function( response ) {
+
+					P.marks[row.id] = { state : response.state, reason : typeof response.reason === 'string' ? response.reason : '' };
+					settle( row );
+				},
+			} );
 		};
 
 		// --- the table --------------------------------------------------------------------------------------------------
@@ -773,12 +914,10 @@
 
 		const stop = function() {
 
-			if( P.look !== null ) {
-				P.look.disconnect();
-				P.look = null;
+			if( P.sight !== null ) {
+				P.sight.stop();
+				P.sight = null;
 			}
-
-			P.boxes = [];
 
 			if( P.table !== null && typeof P.table.destroy === 'function' )
 				P.table.destroy();
@@ -831,17 +970,8 @@
 				return;
 			}
 
-			// The tiles that are near the edge of the window are asked for: the window is what scrolls, so that it is the root of the observer
-			P.look = typeof wn.IntersectionObserver === 'function' ? new wn.IntersectionObserver( function( seen ) {
-
-				seen.forEach( function( one ) {
-
-					if( one.isIntersecting === true && P.mount !== null ) {
-						P.look.unobserve( one.target );
-						ask( one.target, one.target.poolRow, seen.length );
-					}
-				} );
-			}, { root : bar, rootMargin : '120px' } ) : null;
+			// The tiles that are near the edge of the window are asked for: the window is what scrolls, so that it is the root of the sight
+			P.sight = sight( bar );
 
 			P.body.appendChild( K.notes() );
 
@@ -873,13 +1003,7 @@
 				searchText	: function( row ) { return row.searchText },
 				actions			: actionsOf,
 				actionsInline	: 3,
-				views				: {
-					id		: viewsId(),
-					list	: VIEWS.map( function( one ) { return { key : one.key, icon : one.icon, label : word( 'pool/view/'+ one.key ) } } ),
-					value	: P.view,
-					label	: word('pool/view'),
-					tile	: tileOf,
-				},
+				views				: viewsOf( viewsId(), tileOf, { value : P.view } ),
 				state				: P.held,
 				onState			: function( state ) {
 
@@ -2071,6 +2195,9 @@
 
 	// The area Header & footer draws two pictures of its own: they are drafts of the same budget as the tiles of the windows
 	panel().draft = draft;
+	panel().tile = tile;
+	panel().sight = sight;
+	panel().views = viewsOf;
 	panel().pool = make( 'theme-lab-pool', blocksPool );
 	panel().lookpool = make( 'theme-lab-looks', looksPool );
 

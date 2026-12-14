@@ -40,6 +40,9 @@
  *												are the block's. A form that needs a feature that is off rests: it says so and has no sheet. A variant a template names is not renamed by its key and is taken away only by a
  *												hard change, as a block is. A block with no variants has no form in the answer: the view shows block.tpl as the one form, the standard one, with no label to change.
  *
+ *											The lists of this file have the shapes three to a row, four to a row and the table (the table is the first): the blocks, the forms of a block and the list of a place. A tile is drawn by the tile function of admin-pool.js - the picture
+ *											is the form of its row, the bar has its name, its line and its badges, and the actions of the row, with Set as standard and Hide, are in the menu of the bar. The shape of the list of the forms is held in B beside the choice of the table.
+ *
  *	@package					Dape/Nino
  *	@author						David Perchermeier <mail@dape.io>
  *	@link							https://github.com/dapeio/nino
@@ -67,7 +70,7 @@
 	// place and what it was left as (the pictures of the two tiles are drafts of the server that the ledger of admin-pool.js holds, with the tiles of the windows of the pools)
 	const B = {
 		lab : null, body : null, main : null, sub : null, table : null, held : {}, variants : '', level : null, open : '', form : '', sheet : null, focus : '',
-		frames : null, tiles : null, list : null, place : '', placed : '', plevel : null, ptable : null, pheld : { header : {}, footer : {} }, shown : false, pooled : false,
+		frames : null, tiles : null, list : null, place : '', placed : '', plevel : null, ptable : null, pheld : { header : {}, footer : {} }, shown : false, pooled : false, vview : '',
 	};
 
 	const word = function( key, ...params ) {
@@ -543,6 +546,10 @@
 			return;
 		}
 
+		// The tile has no switch: its menu says what a press does, and there is nothing to put back
+		if( input === null )
+			return;
+
 		const state = input.parentNode !== null ? input.parentNode.querySelector('.nino-admin-switch-state') : null;
 
 		input.checked = ! hide;
@@ -567,7 +574,7 @@
 
 		input.addEventListener( 'change', function() {
 
-			concealForm( entry, row, input );
+			concealForm( entry, row, input.checked === true, input );
 		} );
 
 		return field;
@@ -617,6 +624,68 @@
 		return buttons;
 	};
 
+	// --- the tiles of the lists ---------------------------------------------------------------------------------------
+
+	// What the picture of a tile says of a form of a block of the working theme: the page of the website with the form alone on it, in the stylesheet of the theme as it is stored (theme-lab/pool-tile of the working
+	// theme) - or why there is none: the kernel does not read the block, or the form needs a feature that is off. The draft is a snapshot of the stored theme, so the stamp of the theme is part of its key: a theme
+	// that was saved since is another picture and is asked for with no token, where the key of a draft that is only to be renewed stays the same. The first level of the area Header & footer asks for the same key
+	const pictureOfForm = function( entry, form ) {
+
+		if( readable( entry ) === false )
+			return { note : stateText( entry ) !== '' ? stateText( entry ) : word('pool/tile/refused'), image : null };
+
+		if( form.missing.length > 0 )
+			return { note : word('pool/tile/off'), image : null };
+
+		const locale = Nino.admin.workLocale.current;
+
+		return {
+			note	: '',
+			image	: {
+				key			: [ 'working', 'working', entry.key, form.name, locale, B.lab.stamp() ].join('|'),
+				action	: 'pool-tile',
+				payload	: function( token ) { return { kind : 'working', key : 'working', block : entry.key, variant : form.name, locale : locale, token : token } },
+			},
+		};
+	};
+
+	// The buttons at the end of the bar of a tile: what the row has at its end - the first two in view, the rest behind More actions, the one that takes something away last (the kernel's _rowActionsMenu, which
+	// the table uses for the row) - and the two things a row has in its cells: Set as standard, which the cell of the mark has, and Hide or Show, which the switch has
+	const tileButtons = function( entry, row, buttons ) {
+
+		const extra = [];
+
+		if( settledOf( entry, row ) === false )
+			extra.push( button( word('blocks/forms/standard/set'), function() { standardForm( entry, row ) }, 'theme-lab-variant-standard-'+ row.fid, '' ) );
+
+		// The standard form is always offered: there is nothing to hide
+		if( row.standard !== true )
+			extra.push( button( word( row.concealed === true ? 'blocks/forms/show' : 'blocks/forms/hide' ), function() { concealForm( entry, row, row.concealed !== true ) }, 'theme-lab-variant-conceal-'+ row.fid, '' ) );
+
+		// The menu puts what takes something away last, whatever the order is
+		return [ Nino.adminUi._rowActionsMenu( buttons.concat( extra ), 3 ) ];
+	};
+
+	// The tile of a form of a block in a list of the lab: the picture of the form, the name and what is said under it, the marks as badges and the buttons of the row. A press on the picture edits the form, as a press on the row does.
+	// The button of the picture has the id of the name of the form in the table, which is where the focus goes after the sheet of the form is left and after the form was moved, made the standard form or hidden
+	const formTile = function( entry, row, item, options ) {
+
+		const shown = pictureOfForm( entry, row );
+
+		panel().tile( B.lab, item, {
+			side		: options.side,
+			title		: row.text,
+			lines		: [ options.line ],
+			badges	: options.badges.concat( row.concealed === true ? [ { text : word('pool/form/hidden'), className : 'theme-lab-pool-hidden' } ] : [] ),
+			buttons	: tileButtons( entry, row, options.buttons ),
+			note		: shown.note,
+			image		: shown.image,
+			onOpen	: row.missing.length === 0 ? function() { edit( entry.key, row.name ) } : null,
+			openId	: 'theme-lab-variant-edit-'+ row.fid,
+			name		: word( 'blocks/forms/edit/of', row.text ),
+		} );
+	};
+
 	// The forms of a block, in the view the lab has for them: the sentence that says what they are, New variant and Copy to the block pool, and the table with a row for each form. The order is the
 	// order of block.json; the standard form is marked, not moved. A form is a sheet of its own
 	const formsOf = function( entry ) {
@@ -657,6 +726,17 @@
 			labels		: { search : word('blocks/search'), empty : word('blocks/none'), noMatch : word('blocks/nomatch') },
 			actions		: function( row ) { return formButtons( entry, row, forms.length ) },
 			actionsInline	: 3,
+			// The shape is held for the session, for all the lists of forms: this table has no id to keep it under
+			views			: panel().views( undefined, function( row, item ) {
+
+				formTile( entry, row, item, {
+					side		: 'page',
+					line		: row.name !== PLAIN ? row.name : ( row.label !== '' ? word('blocks/forms/base') : '' ),
+					badges	: row.standard === true ? [ { text : word('blocks/forms/mark/standard'), state : 'ok' } ] : [],
+					buttons	: formButtons( entry, row, forms.length ),
+				} );
+			}, { onChange : function( key ) { B.vview = key } } ),
+			state			: { view : B.vview },
 			onRowClick	: function( row ) {
 
 				if( row.missing.length === 0 )
@@ -678,13 +758,13 @@
 		return entry.state === 'ok' || entry.state === 'resting';
 	};
 
-	// The menu button of the row of a block: the row is the one of the table that has the block's key
+	// The menu button of the row of a block: the row is the one of the table - or the tile of the list - that has the block's key
 	const menuButtonOf = function( node, key ) {
 
 		if( node === null || node === undefined )
 			return null;
 
-		if( node.tagName === 'TR' && node.dataset?.row === key )
+		if( ( node.tagName === 'TR' || node.tagName === 'LI' ) && node.dataset?.row === key )
 			return Array.from( node.querySelectorAll('button') ).find( function( one ) { return one.getAttribute('aria-haspopup') === 'menu' } ) ?? null;
 
 		for( const child of Array.from( node.children ?? [] ) ) {
@@ -699,7 +779,8 @@
 	};
 
 	// The focus goes to the element of the screen that has this id, once the screen is drawn: a screen that is read anew has lost it. 'menu:<key>' is the menu button of the row of that block - a button of the
-	// menu has no id - and 'search' the search of the table, where the row the focus was on is gone, 'place' the search of the list of a place
+	// menu has no id - and 'search' the search of the table, where the row the focus was on is gone, 'place' the search of the list of a place, 'hidden:<form>' the switch Hidden of a form - or, in a list of tiles, which has
+	// no switch, the button of the picture of its tile
 	const focusAt = function( id ) {
 
 		let target = null;
@@ -710,6 +791,8 @@
 			B.ptable?.focusSearch();
 		else if( id.indexOf('menu:') === 0 )
 			target = menuButtonOf( B.main, id.slice( 5 ) ) ?? menuButtonOf( B.list, id.slice( 5 ) );
+		else if( id.indexOf('hidden:') === 0 )
+			target = dc.getElementById( 'theme-lab-variant-hidden-'+ id.slice( 7 ) ) ?? dc.getElementById( 'theme-lab-variant-edit-'+ id.slice( 7 ) );
 		else if( id !== '' )
 			target = dc.getElementById( id );
 
@@ -902,6 +985,29 @@
 		return buttons;
 	};
 
+	// The tile of a block of the pages: the picture of its standard form, the name, its key and kind - and the forms it has, as a badge - and the buttons of its row. A press on the picture opens its forms, as a press on the
+	// row does. A block the kernel does not read has the sentence that says why in the place of the picture, and the buttons of its row: Rename and Delete
+	const blockTile = function( row, item ) {
+
+		const forms = formsOfEntry( row );
+		const form = forms.find( function( one ) { return one.standard === true } ) ?? forms[0];
+		const shown = pictureOfForm( row, form );
+		const count = readable( row ) === true ? forms.length : 0;
+
+		panel().tile( B.lab, item, {
+			side		: 'page',
+			title		: row.name,
+			lines		: [ row.kind !== '' ? row.key+ ' · '+ row.kind : row.key, row.hides.length > 0 ? word( 'blocks/hides', hidesText( row ) ) : '' ],
+			badges	: count > 0 ? [ { text : word( count === 1 ? 'pool/forms/one' : 'pool/forms', count ) } ] : [],
+			buttons	: [ Nino.adminUi._rowActionsMenu( actionsOf( row ), 3 ) ],
+			note		: shown.note,
+			image		: shown.image,
+			onOpen	: readable( row ) === true ? function() { openVariants( row.key, { focus : true } ) } : null,
+			openId	: 'theme-lab-block-variants-'+ row.key,
+			name		: word( 'blocks/open/of', row.name ),
+		} );
+	};
+
 	const draw = function() {
 
 		// The blocks of the pages, in the order the answer has them. A header and a footer are the rows of the area Header & footer; a block the kernel does not read has no place the website shows it in
@@ -964,6 +1070,7 @@
 			},
 			// The short name, the names in each language and the labels of the forms are read by the search besides what the cells say
 			searchText	: searchTextOf,
+			views				: panel().views( 'theme-lab-blocks', blockTile ),
 			actions			: actionsOf,
 			// Edit, the menu and Delete stand in view: with two the kernel would put Delete behind the menu
 			actionsInline	: 3,
@@ -1366,10 +1473,9 @@
 		Nino.adminUi.confirm( 'destructive', { title : title, message : message, yes : title, no : Nino.content.getText('/_admin/common/label/cancel'), onChoose : function( yes ) { if( yes === true ) send( true ) } } );
 	};
 
-	// The switch Hidden of a form was pressed: the form is left out of the choice in "Pages", or offered. The switch stands as the server answered: a refusal puts it back. Soft, on the stamp the screen read
-	const concealForm = function( entry, form, input ) {
-
-		const hide = input.checked === true;
+	// The switch Hidden of a form was pressed - or Hide in the menu of its tile, which has no switch (input is null): the form is left out of the choice in "Pages", or offered. The switch stands as the server answered:
+	// a refusal puts it back. Soft, on the stamp the screen read
+	const concealForm = function( entry, form, hide, input = null ) {
 
 		if( B.lab.isDirty() === true ) {
 			revert( input, hide, true );
@@ -1381,7 +1487,7 @@
 
 			if( status === 200 ) {
 				Nino.adminUi.say( word( hide === true ? 'blocks/forms/hidden/done' : 'blocks/forms/hidden/undone', nameOf( form ) ) );
-				B.focus = 'theme-lab-variant-hidden-'+ formId( entry, form );
+				B.focus = 'hidden:'+ formId( entry, form );
 				panel().reload();
 				return;
 			}
@@ -1732,6 +1838,17 @@
 			],
 			labels	: { search : word('frames/search'), empty : word( 'frames/empty/'+ place ), noMatch : word('frames/nomatch') },
 			searchText	: function( row ) { return row.search },
+			views				: panel().views( 'theme-lab-frames-'+ place, function( row, item ) {
+
+				const entry = entryOf( row.blockKey );
+
+				formTile( entry, row, item, {
+					side		: place,
+					line		: entry.key+ ( row.count > 1 ? ' · '+ ( row.name === PLAIN ? word('blocks/forms/base') : row.name ) : '' ),
+					badges	: settledOf( entry, row ) === true ? [ { text : word('blocks/forms/mark/site'), state : 'ok' } ] : [],
+					buttons	: placeButtons( entry, row, place ),
+				} );
+			} ),
 			actions			: function( row ) { return placeButtons( entryOf( row.blockKey ), row, place ) },
 			actionsInline	: 3,
 			state				: B.pheld[place],
