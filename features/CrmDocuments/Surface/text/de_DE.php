@@ -498,6 +498,7 @@ return [
 	'export.col-category' => 'Art',
 	'export.col-client' => 'Kunde',
 	'export.col-date' => 'Datum',
+	'export.col-division' => 'Sparte',
 	'export.col-gross' => 'Brutto',
 	'export.col-net' => 'Netto',
 	'export.col-number' => 'Nummer',

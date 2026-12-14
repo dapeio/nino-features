@@ -211,6 +211,7 @@ return [
 	'[[/_admin/error/crm_brand_contact]]' => 'The company details have no valid email address.',
 	'[[/_admin/error/crm_brand_limit]]' => 'The limit of mails per hour has been reached. Try again later.',
 	'[[/_admin/error/crm_brand_failed]]' => 'The test mail couldn\'t be created.',
+	'[[/_admin/error/crm_overview_division]]' => 'The division is invalid: use the key of a division (lowercase letters and digits with single hyphens, starting with a letter, at most 30 characters) or leave it empty.',
 	'[[/_admin/error/crm_notify_key]]' => 'This notification doesn\'t exist.',
 	'[[/_admin/error/crm_notify_value]]' => 'The value of a notification is invalid: use 0 or 1.',
 	'[[/_admin/error/crm_notify_write]]' => 'The notification couldn\'t be saved.',

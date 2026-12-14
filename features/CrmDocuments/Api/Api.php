@@ -175,15 +175,31 @@ namespace Nino\Modules\CrmDocuments {
 		}
 
 		/**
-		 *	The figures of the block of the figures on the first screen: the last twelve months, the five clients that were billed most this year and the offers of the year (see Figures::figures()), with the settings the amounts are written by
+		 *	The figures of the block of the figures on the first screen: the last twelve months, the five clients that were billed most this year and the offers of the year (see Figures::figures()), with the settings the amounts are written by.
+		 *	The division narrows them as it narrows the list: without the word division all documents, '' those without a division, a key those that hold exactly that key - one that no division has any more too -; a division that is no text or no key is the 400
+		 *	crm_documents_format at division
 		 */
 		public static function apiFigures( array &$appData, array &$request ): void {
 
 			if( Values::permit( $appData, $request, \Nino\Modules\Crm::MANAGE_PERM ) === false )
 				return;
 
-			Endpoint::run( $request, static function() use ( &$appData, &$request ): void {
-				\Nino\Http::ok( $request, Figures::figures( $appData ) + [ 'settings' => self::_settings( $appData ) ] );
+			$data = Values::posted();
+			$division = null;
+
+			// The same form as the filter of the list: no word of it is all, and a value that is no key is no leave to show all
+			if( array_key_exists( 'division', $data ) === true ) {
+
+				if( is_string( $data['division'] ) === false || ( $data['division'] !== '' && preg_match( Projects::PHASE_KEY, $data['division'] ) !== 1 ) ) {
+					\Nino\Http::fail( $request, 400, 'the filter is not valid', 'crm_documents_format', [], 'division' );
+					return;
+				}
+
+				$division = $data['division'];
+			}
+
+			Endpoint::run( $request, static function() use ( &$appData, &$request, $division ): void {
+				\Nino\Http::ok( $request, Figures::figures( $appData, null, $division ) + [ 'settings' => self::_settings( $appData ) ] );
 			} );
 		}
 

@@ -266,6 +266,19 @@ try {
 	[ $status, $overview ] = aloPost( $where, $crm, 'crm/overview' );
 	check( 'the overview answers with what the core knows: no part of a package, no need of one', $status === 200 && (array) ( $overview['packages'] ?? [] ) === [] && (array) ( $overview['needs'] ?? [] ) === [] );
 
+	// The overview narrowed to a division: with no package and no division at all, the core narrows its own count and is the only part that says so
+	$overviewKeys = array_keys( $overview );
+	sort( $overviewKeys );
+	[ $statusAll, $overviewAll ] = aloPost( $where, $crm, 'crm/overview', [] );
+	[ $statusNone, $overviewNone ] = aloPost( $where, $crm, 'crm/overview', [ 'division' => '' ] );
+	[ $statusKey, $overviewKey ] = aloPost( $where, $crm, 'crm/overview', [ 'division' => 'qzone' ] );
+	[ $statusBad, $overviewBad ] = aloPost( $where, $crm, 'crm/overview', [ 'division' => 'QZ one' ] );
+	check( 'the overview says the division it was asked for and the parts it narrowed: no word of a division is all of them (null, none narrowed), none is the clients that have none, a key that no division has is a division of its own - the core narrows its count and names itself, and no package is named where none is there',
+		$overviewKeys === [ 'division', 'filtered', 'needs', 'packages', 'summary' ] && $statusAll === 200 && $overviewAll['division'] === null && $overviewAll['filtered'] === [] && $overviewAll['summary'] === [ 'clients' => 1 ]
+		&& $statusNone === 200 && $overviewNone['division'] === '' && $overviewNone['filtered'] === [ 'crm' ] && $overviewNone['summary'] === [ 'clients' => 1 ] && (array) $overviewNone['packages'] === [] && $overviewNone['needs'] === []
+		&& $statusKey === 200 && $overviewKey['division'] === 'qzone' && $overviewKey['filtered'] === [ 'crm' ] && $overviewKey['summary'] === [ 'clients' => 0 ] && (array) $overviewKey['packages'] === [] );
+	check( 'a division that is no key is the 400 crm_overview_division and is not all of them', $statusBad === 400 && ( $overviewBad['code'] ?? '' ) === 'crm_overview_division' && ( $overviewBad['field'] ?? '' ) === 'division' );
+
 	[ $status, $card ] = aloPost( $where, $crm, 'crm-clients/get', [ 'id' => $clientId ] );
 	[ $listed, $list ] = aloPost( $where, $crm, 'crm-clients/list' );
 	check( 'with no package the card of a client and the list of the clients say nothing of one: packages is an empty object - not a list - in the card and in every row, the fields of the core are as they were, and nobody is asked for a part', $status === 200 && $listed === 200 && json_encode( $card['client']['packages'] ?? null ) === '{}' && $card['client']['name'] === 'Ada Example' && $card['client']['number'] === $number

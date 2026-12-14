@@ -3784,6 +3784,43 @@ $over = domBody( $a, 'crm/overview' );
 check( 'a package adds its part under its key and what needs the owner as needs that have a kind and a package: what is not that shape is left out', (array) $over['packages'] === [ 'crm-probe' => [ 'open' => 3 ] ] && $over['needs'] === [ [ 'kind' => 'overdue', 'package' => 'crm-probe', 'count' => 2 ] ] );
 unset( $a['./crm-probe/steer'] );
 
+// The overview narrowed to a division: the listeners are told the division and say what they narrowed, and the screen keeps what is true of it
+$asked = static function() use ( &$a ): array { $told = $a['./crm-probe/told'][\Nino\Modules\Crm\Overview::HOOK]; return end( $told ); };
+domBody( $a, 'crm/overview' );
+$askedAll = $asked();
+domBody( $a, 'crm/overview', [ 'division' => '' ] );
+$askedNone = $asked();
+domBody( $a, 'crm/overview', [ 'division' => 'qzone' ] );
+$askedKey = $asked();
+check( 'the hook of the overview is asked with the division of the request: null where the request names none (all of them), the empty text for none, else the key - also one no division has - and with an empty list of the parts that were narrowed',
+	$askedAll === [ 'packages' => [], 'needs' => [], 'division' => null, 'filtered' => [] ] && $askedNone === [ 'packages' => [], 'needs' => [], 'division' => '', 'filtered' => [] ] && $askedKey === [ 'packages' => [], 'needs' => [], 'division' => 'qzone', 'filtered' => [] ] );
+
+$a['./crm-probe/steer'][\Nino\Modules\Crm\Overview::HOOK] = [ 'merge' => [ 'packages' => [ 'crm-probe' => [ 'open' => 3 ] ], 'filtered' => [ 'crm-probe', 'crm-ghost', 'crm-probe', 'Bad Key', 7, 'crm', 'crm-probe' ] ] ];
+$all = domBody( $a, 'crm/overview' );
+$none = domBody( $a, 'crm/overview', [ 'division' => '' ] );
+$key = domBody( $a, 'crm/overview', [ 'division' => 'qzone' ] );
+check( 'the answer has the division that was asked and the parts that were narrowed: the core first, then the packages that said so and have a part of their own on the screen, each once - a key with no part, a key that is no text and a package that says it for all of them are left out, and for all the divisions nothing was narrowed',
+	$all['division'] === null && $all['filtered'] === [] && $none['division'] === '' && $none['filtered'] === [ 'crm', 'crm-probe' ] && $key['division'] === 'qzone' && $key['filtered'] === [ 'crm', 'crm-probe' ] && (array) $key['packages'] === [ 'crm-probe' => [ 'open' => 3 ] ] );
+$a['./crm-probe/steer'][\Nino\Modules\Crm\Overview::HOOK] = [ 'merge' => [ 'packages' => [ 'crm-probe' => [ 'open' => 3 ] ], 'filtered' => 'crm-probe' ] ];
+$text = domBody( $a, 'crm/overview', [ 'division' => 'qzone' ] );
+$a['./crm-probe/steer'][\Nino\Modules\Crm\Overview::HOOK] = [ 'merge' => [ 'packages' => [ 'crm-probe' => [ 'open' => 3 ] ] ] ];
+$silent = domBody( $a, 'crm/overview', [ 'division' => 'qzone' ] );
+check( 'a list of the narrowed parts that is no list, and a package that says nothing, leave the core alone in it: what is not said is not narrowed', $text['filtered'] === [ 'crm' ] && $silent['filtered'] === [ 'crm' ] && (array) $silent['packages'] === [ 'crm-probe' => [ 'open' => 3 ] ] );
+unset( $a['./crm-probe/steer'] );
+
+$clientRow = \Nino\Modules\Crm\Db::row( $a, 'SELECT id, division FROM clients ORDER BY id LIMIT 1' );
+$counted = static function( mixed $division ) use ( &$a ): int { return (int) ( domBody( $a, 'crm/overview', $division === '#' ? [] : [ 'division' => $division ] )['summary']['clients'] ?? -1 ); };
+$before = [ $counted( '#' ), $counted( '' ), $counted( 'qzone' ) ];
+\Nino\Modules\Crm\Db::exec( $a, 'UPDATE clients SET division = \'qzone\' WHERE id = :id', [ 'id' => $clientRow['id'] ] );
+$after = [ $counted( '#' ), $counted( '' ), $counted( 'qzone' ), $counted( 'qztwo' ) ];
+check( 'the count of the active clients on the overview is narrowed by the division the client holds as its default - none, a key, and a key that has no element - and the count of all is the same for each', $clientRow['division'] === '' && $before === [ 1, 1, 0 ] && $after === [ 1, 0, 1, 0 ] );
+\Nino\Modules\Crm\Db::exec( $a, 'UPDATE clients SET division = \'\' WHERE id = :id', [ 'id' => $clientRow['id'] ] );
+
+$sentOver = [ 'a list' => [ 'qzone' ], 'a number' => 1, 'nothing' => null, 'a flag' => true, 'capitals' => 'QZONE', 'a space' => 'qz one', 'a null byte' => "qzone\0", 'too long' => str_repeat( 'a', 31 ), 'a digit first' => '1qz', 'a double hyphen' => 'qz--one' ];
+$toldBefore = count( $a['./crm-probe/told'][\Nino\Modules\Crm\Overview::HOOK] );
+$refusedOver = array_map( static fn( mixed $division ): string => domAnswer( $a, 'crm/overview', [ 'division' => $division ] ), $sentOver );
+check( 'a division that is no text and no key is the 400 crm_overview_division, never the overview of all of them and never of none, and the hook is not asked', array_values( array_unique( $refusedOver ) ) === [ '400 crm_overview_division' ] && count( $a['./crm-probe/told'][\Nino\Modules\Crm\Overview::HOOK] ) === $toldBefore );
+
 // The notifications
 $notify = domBody( $a, 'crm/notifications' );
 check( 'the notifications are answered with the switches that were entered, the address the mails to the owner go to, the one they go out as and the cap of the kernel', array_keys( $notify ) === [ 'switches', 'owner', 'sender', 'cap' ] && (array) $notify['switches'] === [ 'probe_owner' => '0' ] && $notify['owner'] === 'owner@example.org' && is_int( $notify['cap'] ) === true );

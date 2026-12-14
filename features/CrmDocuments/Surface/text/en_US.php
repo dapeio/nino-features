@@ -498,6 +498,7 @@ return [
 	'export.col-category' => 'Kind',
 	'export.col-client' => 'Client',
 	'export.col-date' => 'Date',
+	'export.col-division' => 'Division',
 	'export.col-gross' => 'Gross',
 	'export.col-net' => 'Net',
 	'export.col-number' => 'Number',

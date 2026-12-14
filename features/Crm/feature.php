@@ -111,8 +111,8 @@ return [
 				'de_DE' => 'Meldet den Paketen, dass die Testphase die Kunden gelöscht hat, damit sie gespeicherte Nummern und IDs vergessen; was ein Paket nicht vergessen kann, meldet es in failed.',
 			],
 			'/crm/overview' => [
-				'en_US' => 'Asks what a package shows on the first screen: a part under packages and its key, and what needs the owner\'s attention.',
-				'de_DE' => 'Fragt, was ein Paket auf dem ersten Bildschirm zeigt: einen Teil unter packages und seinem Schlüssel sowie das, was auf den Inhaber wartet.',
+				'en_US' => 'Asks what a package shows on the first screen: a part under packages and what needs the owner; division is the chosen division, and a package that follows it adds itself to filtered.',
+				'de_DE' => 'Fragt, was ein Paket auf dem ersten Bildschirm zeigt: einen Teil unter packages und was auf den Inhaber wartet; division ist die Sparte, und wer ihr folgt, trägt sich in filtered ein.',
 			],
 			'/crm/settings/save' => [
 				'en_US' => 'Asked before the settings are written; a package may add the keys it manages itself to clean, or refuse the whole request.',

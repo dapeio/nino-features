@@ -211,6 +211,7 @@ return [
 	'[[/_admin/error/crm_brand_contact]]' => 'In den Firmendaten fehlt eine gültige E-Mail-Adresse.',
 	'[[/_admin/error/crm_brand_limit]]' => 'Das Limit für Mails pro Stunde ist erreicht. Versuch es später noch einmal.',
 	'[[/_admin/error/crm_brand_failed]]' => 'Die Testmail ließ sich nicht erstellen.',
+	'[[/_admin/error/crm_overview_division]]' => 'Die Sparte ist ungültig: erwartet wird der Schlüssel einer Sparte (Kleinbuchstaben und Ziffern mit einzelnen Bindestrichen, vorn ein Buchstabe, höchstens 30 Zeichen) oder ein leerer Wert.',
 	'[[/_admin/error/crm_notify_key]]' => 'Diese Benachrichtigung gibt es nicht.',
 	'[[/_admin/error/crm_notify_value]]' => 'Der Wert einer Benachrichtigung ist ungültig: erwartet wird 0 oder 1.',
 	'[[/_admin/error/crm_notify_write]]' => 'Die Benachrichtigung konnte nicht gespeichert werden.',

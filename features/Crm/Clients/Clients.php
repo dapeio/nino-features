@@ -403,12 +403,13 @@ namespace Nino\Modules\Crm {
 		 *	How many clients are active
 		 *
 		 *	@param		array 		&$appData
+		 *	@param		string|null	$division			null for all of them, '' for those whose default division is none, else those that hold exactly that key (also one no division has any more)
 		 *
 		 *	@return 	int
 		 */
-		public static function countActive( array &$appData ): int {
+		public static function countActive( array &$appData, ?string $division = null ): int {
 
-			return (int) ( Db::row( $appData, 'SELECT COUNT(*) AS n FROM clients WHERE active = 1' )['n'] ?? 0 );
+			return (int) ( Db::row( $appData, 'SELECT COUNT(*) AS n FROM clients WHERE active = 1'. ( $division === null ? '' : ' AND division = :division' ), $division === null ? [] : [ 'division' => $division ] )['n'] ?? 0 );
 		}
 
 		/**

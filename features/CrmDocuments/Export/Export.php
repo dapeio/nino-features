@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Nino\Modules\CrmDocuments {
 
+	use Nino\Modules\Crm\Divisions;
 	use Nino\Modules\Crm\Format;
 	use Nino\Modules\Crm\Projects;
 	use Nino\Modules\Crm\Surface\Texts;
@@ -13,10 +14,11 @@ namespace Nino\Modules\CrmDocuments {
 	 *							that counts - "Exported ..." - and names no client, no number and no amount.
 	 *
 	 *							GET /crm/export/documents.csv?year=2026			the documents of the year that are no drafts and have a number and an amount - the offers, the invoices and the credit notes - one line each, the oldest first:
-	 *																													number, category, date, client, net, VAT, gross, state, paid on, project. UTF-8 with the byte order mark, a semicolon between the cells, CRLF at the end of a line,
+	 *																													number, category, date, client, net, VAT, gross, state, paid on, project, division. UTF-8 with the byte order mark, a semicolon between the cells, CRLF at the end of a line,
 	 *																													the amounts as the German books write them (1234,56, a minus for a credit note, no thousands mark), the days as d.m.Y. A cell of text that begins with = + - @, a tab or a carriage
 	 *																													return is led by an apostrophe, so that a spreadsheet reads it as text and never as a formula - the amounts are ours and are not text. A cell that holds a semicolon, a quote or a line
-	 *																													break is quoted; a null byte is dropped. The year is four digits or the answer is 400
+	 *																													break is quoted; a null byte is dropped. The year is four digits or the answer is 400. The last cell is the division of the document - its title in the native language of the site, a key that no division has any more as it is
+	 *																													held (never "Unknown (...)": the accountant reads what is stored), no text for a document without one - and goes through the same cleaning as the other cells of text, so that a title that begins with = is read as text
 	 *							GET /crm/export/documents-2026.zip						the PDFs of the year, each as <number>.pdf, and the electronic invoice of a document that has one beside it as <number>.xml: only documents that are finalised and whose file is
 	 *																													there and is the file the database has the SHA-256 of (a file that is gone or not the same is left out, as the download of the document refuses it, and named in missing.txt in the ZIP -
 	 *																													there only where one was left out; the log counts them: "Exported 13 of 16 documents of 2026 as a zip, 3 left out"). More than MAX_FILES documents is the answer 413 and no ZIP
@@ -105,12 +107,14 @@ namespace Nino\Modules\CrmDocuments {
 		 *
 		 *	@param		array 		$rows					As Figures::ledger() has them
 		 *	@param		array 		$texts				The words of the surface
+		 *	@param		array 		$divisions		The titles of the divisions by their key; a key of a document that is not among them is written as it is
 		 *
 		 *	@return 	string										With the byte order mark in front
 		 */
-		public static function csv( array $rows, array $texts ): string {
+		public static function csv( array $rows, array $texts, array $divisions = [] ): string {
 
-			$lines = [ self::line( array_map( static fn( string $key ): string => (string) ( $texts['export.col-'. $key] ?? $key ), [ 'number', 'category', 'date', 'client', 'net', 'vat', 'gross', 'state', 'paid', 'project' ] ) ) ];
+			// The column of the division is the last one: a file that is read by the position of its columns reads what it read before
+			$lines = [ self::line( array_map( static fn( string $key ): string => (string) ( $texts['export.col-'. $key] ?? $key ), [ 'number', 'category', 'date', 'client', 'net', 'vat', 'gross', 'state', 'paid', 'project', 'division' ] ) ) ];
 
 			// The days are d.m.Y whatever language the surface is in: the file is for the accountant's books
 			foreach( $rows as $row )
@@ -125,6 +129,7 @@ namespace Nino\Modules\CrmDocuments {
 					self::text( (string) ( $texts['state.'. $row['state']] ?? $row['state'] ) ),
 					Format::day( $row['paid_at'], 'de_DE' ),
 					self::text( Projects::named( (string) $row['project'], (string) $row['project_title'] ) ),
+					self::text( $row['division'] === '' ? '' : (string) ( $divisions[$row['division']] ?? $row['division'] ) ),
 				] );
 
 			return self::BOM. implode( "\r\n", $lines ). "\r\n";
@@ -197,7 +202,10 @@ namespace Nino\Modules\CrmDocuments {
 				return;
 			}
 
-			\Nino\Http::download( $request, self::csv( Figures::ledger( $appData, $year ), $texts ), 'documents-'. $year. '.csv', 'text/csv; charset=utf-8' );
+			// The titles are the ones of the native language of the site: the file is for the accountant's books, whatever language the surface is in
+			$divisions = array_column( Divisions::list( $appData, \Nino\Locales::getNativeLocale( $appData ) ), 'title', 'key' );
+
+			\Nino\Http::download( $request, self::csv( Figures::ledger( $appData, $year ), $texts, $divisions ), 'documents-'. $year. '.csv', 'text/csv; charset=utf-8' );
 
 			\Nino\Modules\Crm\Api::record( $appData, 'Exported the documents of '. $year. ' as a csv' );
 		}

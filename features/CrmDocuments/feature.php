@@ -98,8 +98,8 @@ return [
 				'de_DE' => 'Liefert die Platzhalter, die Bereiche und die Beispielwerte, die eine Vorlage für Belege verwenden kann.',
 			],
 			'/crm/overview' => [
-				'en_US' => 'Adds the books at a glance, the latest documents and what needs the owner\'s attention to the first screen of the CRM.',
-				'de_DE' => 'Ergänzt den ersten Bildschirm des CRM um die Buchhaltung auf einen Blick, die neuesten Belege und das, worum sich der Inhaber kümmern muss.',
+				'en_US' => 'Adds the books at a glance, the latest documents and what needs the owner\'s attention to the first screen of the CRM, narrowed to the division that is chosen.',
+				'de_DE' => 'Ergänzt den ersten Bildschirm des CRM um die Buchhaltung auf einen Blick, die neuesten Belege und das, worum sich der Inhaber kümmern muss, eingegrenzt auf die gewählte Sparte.',
 			],
 			'/crm/client/view' => [
 				'en_US' => 'Adds what the client still owes to the client card: the open invoices, the amount due after credit notes, and how many are overdue.',

@@ -143,19 +143,26 @@ namespace Nino\Modules\CrmDocuments {
 		}
 
 		/**
-		 *	'/crm/overview': what the documents show on the first screen - the books at a glance, the documents of the latest dates and the currency the amounts are written in - and what needs the owner
+		 *	'/crm/overview': what the documents show on the first screen - the books at a glance, the documents of the latest dates and the currency the amounts are written in - and what needs the owner. Where the overview is narrowed to a division (the
+		 *	argument division: '' for the documents without one, a key for those that hold exactly it, also one no division has any more) the three are read for that division, and the package says so by adding its key to the list filtered; for all the divisions
+		 *	(null) it reads everything and says nothing
 		 *
 		 *	@param		array 		&$appData
-		 *	@param		array 		&$args				packages and needs
+		 *	@param		array 		&$args				packages, needs, division and filtered
 		 *
 		 *	@return 	void
 		 */
 		public static function callbackOverview( array &$appData, array &$args ): void {
 
-			$args['packages']['crm-documents'] = [ 'summary' => Figures::summary( $appData ), 'recent' => Figures::recent( $appData, 8 ), 'currency' => Settings::get( $appData, 'currency' ) ];
+			$division = is_string( $args['division'] ?? null ) === true ? $args['division'] : null;
 
-			foreach( Figures::needs( $appData ) as $need )
+			$args['packages']['crm-documents'] = [ 'summary' => Figures::summary( $appData, $division ), 'recent' => Figures::recent( $appData, 8, $division ), 'currency' => Settings::get( $appData, 'currency' ) ];
+
+			foreach( Figures::needs( $appData, $division ) as $need )
 				$args['needs'][] = [ 'package' => 'crm-documents' ] + $need;
+
+			if( $division !== null )
+				$args['filtered'][] = 'crm-documents';
 		}
 
 		/**
