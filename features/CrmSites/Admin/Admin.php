@@ -5,7 +5,8 @@ namespace Nino\Modules\CrmSites {
 
 	/**
 	 *	Admin		The panel of the workbench that carries the permission of the package: the roles tab offers a permission through the panel that names it, and the package has no screen of its own. The websites are worked on
-	 *						at /crm; the permission here is what lets an account that holds the permission of the CRM write, delete and make a key as well. The panel has no action: what it answers is the permission and its name in the rail.
+	 *						at /crm; the permission here is what lets an account that holds the permission of the CRM write, delete and make a key as well. The panel has no action and no script: what it answers is the permission and its name
+	 *						in the rail, and its pane is a template with one sentence that says where the websites are worked on.
 	 *
 	 *	@package						Dape/Nino
 	 */
@@ -33,6 +34,14 @@ namespace Nino\Modules\CrmSites {
 		public static function nav(): array {
 
 			return [ 'crm-sites', '/_admin/crm-sites/nav', 31 ];
+		}
+
+		/**
+		 *	@return 	string										The template of the pane: a sentence, with no mount point and no script
+		 */
+		public static function template(): string {
+
+			return \Nino\Admin\Panels::relative( dirname( __DIR__ ). '/templates/panel' );
 		}
 
 		/**

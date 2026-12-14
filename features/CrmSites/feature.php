@@ -12,6 +12,10 @@ return [
 		'markup' => [],
 		'routes' => [],
 		'panel' => [
+			'/crm#websites' => [
+				'en_US' => 'The Websites page of the CRM: all websites, the form for a new one and one website with its key, shown once; the Websites tab is on every client card.',
+				'de_DE' => 'Die Seite „Webseiten“ im CRM: alle Webseiten, das Formular für eine neue und eine Webseite mit ihrem Schlüssel, der einmal angezeigt wird; der Reiter „Webseiten“ steht auf jeder Kundenkarte.',
+			],
 			'crm-sites/list, crm-sites/client' => [
 				'en_US' => 'The CRM endpoint actions that read the websites of all clients and of one client; the permission of the CRM is enough.',
 				'de_DE' => 'Die Aktionen des CRM-Endpunkts, die die Webseiten aller Kunden und eines Kunden lesen; die Berechtigung des CRM genügt.',
@@ -21,8 +25,8 @@ return [
 				'de_DE' => 'Die Aktionen des CRM-Endpunkts, die eine Webseite anlegen, ändern und löschen und ihren Schlüssel erzeugen; sie brauchen zusätzlich die Berechtigung des Panels „CRM-Webseiten“.',
 			],
 			'/_admin/crm-sites' => [
-				'en_US' => 'The CRM websites panel, which offers the permission that lets an account with the right of the CRM change the websites; the websites themselves are worked on in the CRM.',
-				'de_DE' => 'Das Panel „CRM-Webseiten“, das die Berechtigung anbietet, mit der ein Konto mit dem Recht des CRM die Webseiten ändern darf; die Webseiten selbst bearbeitest Du im CRM.',
+				'en_US' => 'The CRM websites panel, which offers the permission that lets an account with the right of the CRM change the websites and says where they are worked on: in the CRM.',
+				'de_DE' => 'Das Panel „CRM-Webseiten“, das die Berechtigung anbietet, mit der ein Konto mit dem Recht des CRM die Webseiten ändern darf, und sagt, wo sie bearbeitet werden: im CRM.',
 			],
 			'sites (table)' => [
 				'en_US' => 'Stores each website with its client in the CRM database, so that the CRM backup carries the directory and the keys.',

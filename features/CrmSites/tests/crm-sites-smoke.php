@@ -582,7 +582,9 @@ $panels = array_filter( \Nino\Admin\Admin::allPanels( $a ), static fn( array $pa
 check( 'the workbench has one panel that carries the permission of the package, and the roles tab offers it', count( $panels ) === 1 && ( array_values( $panels )[0]['class'] ?? '' ) === \Nino\Modules\CrmSites\Admin::class
 	&& array_values( array_filter( \Nino\Modules\Users\Admin::permOptions( $a ), static fn( array $option ): bool => $option['perm'] === '/_admin/crm-sites/manage' && $option['offered'] === true && $option['label'] === '/_admin/crm-sites/nav' ) ) !== [] );
 $words = [ 'de_DE' => (array) include $source. '/text/de_DE.php', 'en_US' => (array) include $source. '/text/en_US.php' ];
-check( 'the name of the panel is a word of both languages of the workbench', array_keys( $words['de_DE'] ) === [ '[[/_admin/crm-sites/nav]]' ] && array_keys( $words['en_US'] ) === [ '[[/_admin/crm-sites/nav]]' ] && $words['de_DE']['[[/_admin/crm-sites/nav]]'] !== '' && $words['en_US']['[[/_admin/crm-sites/nav]]'] !== '' );
+check( 'the name of the panel and the sentence of its pane are words of both languages of the workbench', array_keys( $words['de_DE'] ) === [ '[[/_admin/crm-sites/intro]]', '[[/_admin/crm-sites/nav]]' ] && array_keys( $words['en_US'] ) === array_keys( $words['de_DE'] ) && array_filter( array_merge( $words['de_DE'], $words['en_US'] ), static fn( string $word ): bool => $word === '' ) === [] );
+$pane = array_values( $panels )[0] ?? [];
+check( 'the pane of the panel is a template and no script: the panel has a template, no asset and no action, and the file of the template is there', ( $pane['template'] ?? '' ) !== '' && ( $pane['assets'] ?? null ) === [] && \Nino\Modules\CrmSites\Admin::actions() === [] && is_file( $source. '/templates/panel.tpl' ) === true );
 check( 'the table is in the database with the columns of the schema and a unique index on the host', ( static function() use ( $where ): bool {
 	$b = csRequest( $where );
 	$columns = array_column( \Nino\Modules\Crm\Db::rows( $b, 'PRAGMA table_info( sites )' ), 'name' );
@@ -988,12 +990,20 @@ csQuiet( 'no warning or notice of PHP was raised by the overview' );
 echo "\nThe data and the words of the page\n";
 
 $page = csGet( $where5, '/crm', $s5['sites@example.org'] );
+$page5 = (string) $page[1];
 $block = preg_match( '~<script type="application/json" id="crm-data">(.*?)</script>~s', (string) $page[1], $found ) === 1 ? (array) json_decode( $found[1], true ) : [];
 check( 'the page of the account that writes carries the data of the package under its key: write and the limit, and nothing of a client or a website', $page[0] === 200 && ( $block['packages']['crm-sites'] ?? [] ) === [ 'write' => true, 'limit' => 50 ] );
 $page = csGet( $where5, '/crm', $s5['crm@example.org'] );
 $block = preg_match( '~<script type="application/json" id="crm-data">(.*?)</script>~s', (string) $page[1], $found ) === 1 ? (array) json_decode( $found[1], true ) : [];
 check( 'the page of an account that only reads has write false, and the words of the package in its language', ( $block['packages']['crm-sites'] ?? [] ) === [ 'write' => false, 'limit' => 50 ] && ( $block['texts']['sites.hold-label'] ?? '' ) !== '' && ( $block['texts']['error.crm_sites_host'] ?? '' ) !== '' );
 check( 'the page of a visitor has none of it', str_contains( (string) csGet( $where5, '/crm', null )[1], 'crm-sites' ) === false );
+$entered = csRequest( $where5, $s5['sites@example.org'] );
+$scripts = array_values( array_filter( \Nino\Modules\Crm\Surface\Scripts::entries( $entered ), static fn( array $one ): bool => $one['package'] === 'crm-sites' ) );
+check( 'the style sheet and the script of the package are on the list of the page, the style first, each of the package and in its folder, and none was refused', array_column( $scripts, 'name' ) === [ 'crm-sites.css', 'crm-sites.js' ] && \Nino\Modules\Crm\Surface\Scripts::refused( $entered ) === []
+	&& array_filter( $scripts, static fn( array $one ): bool => str_starts_with( (string) realpath( $one['file'] ), (string) realpath( $one['folder'] ) ) === false ) === [] );
+check( 'the page of the account that writes names both files, the style and the script, among what it loads', ( static function() use ( $page5 ): bool {
+	return preg_match( '~<link[^>]+crm-sites\.css~', $page5 ) === 1 && preg_match( '~<script[^>]+crm-sites\.js~', $page5 ) === 1;
+} )() === true );
 
 $texts = [ 'de_DE' => (array) include $source. '/Surface/text/de_DE.php', 'en_US' => (array) include $source. '/Surface/text/en_US.php' ];
 check( 'the words of the surface are the same keys in both languages, none empty', array_keys( $texts['de_DE'] ) === array_keys( $texts['en_US'] ) && array_filter( array_merge( $texts['de_DE'], $texts['en_US'] ), static fn( mixed $word ): bool => is_string( $word ) === false || $word === '' ) === [] );
@@ -1101,16 +1111,31 @@ for( $i = 1; $i <= 200; $i++ ) {
 	$many[] = [ (int) ( $made['client']['id'] ?? 0 ), (string) ( $made['client']['number'] ?? '' ) ];
 }
 
-csExec( $where8, 'DELETE FROM sites' );
-$answers = csRace( $features, $where8, [
-	[ $admin8, array_map( static fn( array $client, int $i ): array => [ 'crm-sites/save', [ 'client_id' => $client[0], 'host' => "gone-$i.example" ] ], $many, array_keys( $many ) ) ],
-	[ $admin8, array_map( static fn( array $client ): array => [ 'crm-clients/delete', [ 'id' => (string) $client[0], 'confirm' => $client[1] ] ], $many ) ],
-] );
-$saved = array_count_values( $answers[0] );
-$deleted = array_count_values( $answers[1] );
+// Five blocks of forty clients: the websites a block makes are at most forty, so the limit of the directory is never reached by a process that is ahead of the other, and every answer is one of the two the orders give
+$saved = [];
+$deleted = [];
+$left = 0;
+
+foreach( array_chunk( $many, 40, true ) as $block ) {
+
+	csExec( $where8, 'DELETE FROM sites' );
+	$answers = csRace( $features, $where8, [
+		[ $admin8, array_map( static fn( array $client, int $i ): array => [ 'crm-sites/save', [ 'client_id' => $client[0], 'host' => "gone-$i.example" ] ], $block, array_keys( $block ) ) ],
+		[ $admin8, array_map( static fn( array $client ): array => [ 'crm-clients/delete', [ 'id' => (string) $client[0], 'confirm' => $client[1] ] ], $block ) ],
+	] );
+
+	foreach( array_count_values( $answers[0] ) as $answer => $count )
+		$saved[$answer] = ( $saved[$answer] ?? 0 ) + $count;
+
+	foreach( array_count_values( $answers[1] ) as $answer => $count )
+		$deleted[$answer] = ( $deleted[$answer] ?? 0 ) + $count;
+
+	$left += count( csRows( $where8 ) );
+}
+
 ksort( $saved );
 check( 'a website made while its client is deleted is made before the deletion, which takes it along, or is refused for a client that is not there: 200 or 404 crm_sites_client_unknown, nothing else, in two hundred rounds', array_diff( array_keys( $saved ), [ '200 -', '404 crm_sites_client_unknown' ] ) === [] && array_sum( $saved ) === 200 );
-check( 'and every client is deleted, whatever the order, and no website is left that names one', $deleted === [ '200 -' => 200 ] && csRows( $where8 ) === [] );
+check( 'and every client is deleted, whatever the order, and no website is left that names one', $deleted === [ '200 -' => 200 ] && $left === 0 );
 echo '        ', json_encode( [ $saved, $deleted ] ), "\n";
 check( 'no process of the race raised a warning or notice of PHP', ( $GLOBALS['csRaceWarnings'] ?? [] ) === [] );
 csQuiet( 'no warning or notice of PHP was raised by the race in this process' );

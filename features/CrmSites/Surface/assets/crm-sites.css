@@ -1,0 +1,11 @@
+/* The websites on the surface of the CRM: the badge of a domain that has run out, the buttons of a row and the rows of their lists as cards on the phone, in the places the core names the cells of a card */
+.b-bad { background: var(--bad-soft); color: var(--bad) }
+.tbl td.acts { text-align: right }
+.tbl td.acts .btn { margin-left: 4px }
+@media (max-width: 759px) {
+	.tbl.cards[data-cards="websites"] tbody tr { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; grid-template-areas: "id id state" "who who who" "date sub sub" }
+	.tbl.cards[data-cards="client-websites"] tbody tr { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; grid-template-areas: "id id state" "date sub sub" "key key key" "acts acts acts" }
+	.tbl.cards td[data-col="key"] { grid-area: key; color: var(--fg-2); font-size: 12.5px }
+	.tbl.cards td[data-col="acts"] { grid-area: acts; display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px }
+	.tbl.cards td[data-col="acts"] .btn { margin-left: 0; min-height: 44px; min-width: 44px }
+}

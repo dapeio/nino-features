@@ -15,6 +15,7 @@ namespace Nino\Modules {
 	use Nino\Modules\Crm\Db;
 	use Nino\Modules\Crm\Overview as CoreOverview;
 	use Nino\Modules\Crm\Surface\Data;
+	use Nino\Modules\Crm\Surface\Scripts;
 	use Nino\Modules\Crm\Surface\Texts;
 	use Nino\Modules\CrmSites\Admin;
 	use Nino\Modules\CrmSites\Api;
@@ -39,7 +40,7 @@ namespace Nino\Modules {
 	 *
 	 *										THE PLACES THE PACKAGE DOCKS TO in the core are the actions, the step of the deletion of a client and of the test phase (Erasure), the hold on the deletion of a client with a live website (Erasure::callbackHolds()),
 	 *										the part of the card and of the list of the clients (Hooks), the need of the overview - a domain that is paid until a day in the next DAYS days or that ran out (Overview), no task: a domain is no work of a project -, the
-	 *										words and the data of the surface, and the panel of the workbench that carries the permission (Admin). The script of the surface is another part.
+	 *										style sheet, script, words and data of the surface, and the panel of the workbench that carries the permission (Admin).
 	 *
 	 *										init() registers behaviour and writes nothing: the database is opened on first use, never in an init().
 	 *
@@ -81,6 +82,8 @@ namespace Nino\Modules {
 			\Nino\Modules\Crm\Wipe::add( $appData, $package + [ 'key' => Erasure::KEY, 'count' => true, 'rows_before' => 'clients', 'rows' => [ Erasure::class, 'rowsAll' ], 'perm' => self::PERM ] );
 
 			Texts::add( $appData, __DIR__. '/Surface/text', $package );
+			Scripts::addStyle( $appData, 'crm-sites.css', __DIR__. '/Surface/assets/crm-sites.css', $package );
+			Scripts::add( $appData, 'crm-sites.js', __DIR__. '/Surface/assets/crm-sites.js', $package );
 			Data::add( $appData, [ Surface::class, 'data' ], $package );
 
 			\Nino\Callbacks::registerCallback( $appData, \Nino\Modules\Crm\Erasure::HOLDS, [ Erasure::class, 'callbackHolds' ] );
