@@ -599,6 +599,12 @@
 	overflow-wrap: anywhere;
 }
 
+/* Four to a row at 768 px the title is the width of 170 px: it takes three lines, so that the longest title of a form of a header is shown whole */
+.theme-lab-pool-lightbox .nino-admin-tiles--4 .theme-lab-pool-title {
+	-webkit-line-clamp: 3;
+	line-clamp: 3;
+}
+
 .theme-lab-pool-lightbox .theme-lab-pool-about {
 	font-size: var(--nino-admin-text-sm);
 	color: var(--editor-text-secondary);
@@ -648,13 +654,24 @@
 	padding-left: var(--nino-admin-space-4);
 }
 
-/* The small tiles are narrow: the title takes the width of the bar and the badge and the buttons wrap under it, inside the tile (measured at 1280, 1024 and 768 px) */
+/* The tiles are narrow, three to a row as four: the title takes the width of the bar and the badge and the buttons wrap under it, inside the tile, so that no title is cut by the buttons (measured at 1280, 1024 and 768 px) */
+.theme-lab-pool-lightbox .nino-admin-tiles--3 .theme-lab-pool-bar,
 .theme-lab-pool-lightbox .nino-admin-tiles--4 .theme-lab-pool-bar {
 	flex-wrap: wrap;
 }
 
+.theme-lab-pool-lightbox .nino-admin-tiles--3 .theme-lab-pool-text,
 .theme-lab-pool-lightbox .nino-admin-tiles--4 .theme-lab-pool-text {
 	flex: 1 1 100%;
+}
+
+/* The picture of a header is flat and the one of a footer is wide, in three to a row as in four: the ratio is the property the picture of a tile reads (--nino-admin-tile-ratio), and the frame in it is 960 by 240 and 960 by 540 (admin-pool.js SIZES) */
+.theme-lab-pool-lightbox .theme-lab-pool-tile--header {
+	--nino-admin-tile-ratio: 4 / 1;
+}
+
+.theme-lab-pool-lightbox .theme-lab-pool-tile--footer {
+	--nino-admin-tile-ratio: 16 / 9;
 }
 
 .theme-lab-pool-lightbox .theme-lab-pool-source {
@@ -728,8 +745,10 @@
 	display: none;
 }
 
+/* The two pictures differ in height (4 : 1 and 16 : 9): a tile is as high as its own content, or the button that covers the tile would frame empty space under the flatter one (measured at 1280 px) */
 #theme-lab-list .theme-lab-frames-tiles {
 	grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+	align-items: start;
 }
 
 #theme-lab-list .theme-lab-frames-tile {
@@ -741,6 +760,15 @@
 
 #theme-lab-list .theme-lab-frames-picture {
 	pointer-events: none;
+}
+
+/* The picture of the header is flat and the one of the footer is wide: the same ratios as the tiles of the pool have (admin-blocks.js SIZES) */
+#theme-lab-list .theme-lab-frames-tile[data-place="header"] {
+	--nino-admin-tile-ratio: 4 / 1;
+}
+
+#theme-lab-list .theme-lab-frames-tile[data-place="footer"] {
+	--nino-admin-tile-ratio: 16 / 9;
 }
 
 #theme-lab-list .theme-lab-frames-frame {

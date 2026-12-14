@@ -218,6 +218,15 @@ check( 'a block is made with Basis, Design, Theme, Builder and the lab alone: 20
 $alone = $status === 200 ? aloneAnswer( $appData, (string) $blockDraft['address']. '?'. $blockDraft['query'] ) : [ 'statusCode' => 0, 'body' => '' ];
 check( 'the block is drawn alone on a page of its own for the account that has the token: the root of the block is in it and no other section of the page', $status === 200 && $alone['statusCode'] === 200 && str_contains( (string) $alone['body'], 'id="alone-block"' ) === true
 	&& substr_count( (string) $alone['body'], 'class="section-wrap"' ) === 1 );
+// The place the footer of a block stands under: the editor's preview draws it with its hint, as a tall place that the footer stands at the foot of
+unset( $appData['./nino/template/swapped'] );
+[ $status, $footMade ] = aloneCall( $appData, 'block-make', [ 'name' => 'Alone foot', 'category' => 'footer', 'side' => 'footer', 'locale' => 'de_DE', 'stamp' => $open['stamp'] ] );
+[ , $footOpen ] = aloneCall( $appData, 'block-open', [ 'key' => 'alone-foot', 'locale' => 'de_DE' ] );
+[ $footStatus, $footDraft ] = aloneCall( $appData, 'block-preview', [ 'key' => 'alone-foot', 'locale' => 'de_DE', 'tree' => $footOpen['tree'] ?? [], 'stamp' => $footOpen['stamp'] ?? '', 'hint' => 'Page content' ] );
+$footPage = $footStatus === 200 ? aloneAnswer( $appData, (string) $footDraft['address']. '?'. $footDraft['query'] ) : [ 'statusCode' => 0, 'body' => '' ];
+check( 'the preview of a footer in the editor has its hint in the place above it, and the place is tall: the footer stands at the foot of the preview', $status === 200 && $footStatus === 200 && $footPage['statusCode'] === 200 && preg_match( '~<main class="theme-lab-place"[^>]*>Page content</main>~', (string) $footPage['body'] ) === 1
+	&& str_contains( (string) $footPage['body'], 'main.theme-lab-place{min-height:40vh;' ) === true );
+
 check( 'the draft of a block is no write: the block has the files it was made with', array_keys( array_filter( Theme::current( $appData )['files'], static fn( string $path ): bool => str_starts_with( $path, 'blocks/alone-block/' ) === true, ARRAY_FILTER_USE_KEY ) ) === [ 'blocks/alone-block/block.json', 'blocks/alone-block/block.tpl', 'blocks/alone-block/text/de_DE.json', 'blocks/alone-block/text/en_US.json' ] );
 
 // The next request: the halves of the page that the drawing of the block alone put in place of the frame are the request's own

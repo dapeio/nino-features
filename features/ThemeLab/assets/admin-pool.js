@@ -12,10 +12,10 @@
  *											has two shapes of tiles - three and four to a row, both with the bar under the picture - and the table; over them stand the choice of the category, the search and, in the
  *											block pool, the choice of the source, and the choice of the shape (the block pool starts with three to a row, the look pool with four). A block is a block of its source and its key: the same key in the pool and in two themes are three
  *											blocks, and each says its source and its key. A tile of the block pool is a form of a block - block.tpl and each variant - so that a block with seven forms has seven tiles, each in its own style, and the table
- *											has one row for the block with how many forms it has. A tile of the look pool is a look of a component, and so is a row of its table. What the hand chose - the shape, the source, the category, the search - is kept when the window is closed and is there when it is opened.
+ *											has one row for the block with how many forms it has. A tile of the look pool is a look of a component, and so is a row of its table. What the hand chose - the shape, the source, the category, the search - is kept when the window is closed and is there when it is opened; the block pool is opened for a kind of call - the blocks of the pages from Blocks, the headers or the footers from the list of a place - which holds the blocks of that side alone, and what the hand chose is kept for each kind.
  *
  *											The picture of a tile is a page of the website in the stylesheet of the working theme (a frame the browser draws as a picture): the form of a block alone on it (theme-lab/pool-tile), the demo of the group of a
- *											component with the look as the look of that component (theme-lab/lookpool-tile). It is asked for when the tile is on screen and not before, once for as long as the draft the server keeps for it holds, and the server keeps the newest 192 (TILES), which the tiles of the blocks and the tiles of the looks of the look pool share. A block the kernel does not read says why in its
+ *											component with the look as the look of that component (theme-lab/lookpool-tile). It is asked for when the tile is on screen and not before, once for as long as the draft the server keeps for it holds, and the server keeps the newest 192 (TILES), which the tiles of the blocks, the tiles of the looks of the look pool and the two pictures of the area Header & footer share: one ledger holds them in the order they were asked for. A block the kernel does not read says why in its
  *											picture, a block that needs a feature that is off says so, and neither has a button; the look pool has the same for a look that is refused and for one whose component has no feature that is on. The button imports the block - every form of it - into the working theme (theme-lab/pool-take, soft, on the stamp)
  *											and the window stays open: the block says Imported on every tile and row it is in, and the next block is imported on the stamp the answer gave (the lab itself is read anew when the window is
  *											closed). Of a theme the looks the block names that the working theme has not are offered (admin-take.js), of the pool the looks the block brings (parts/) are offered the same way, the ones
@@ -37,8 +37,10 @@
 
 	// The shapes of the rows: the key is the class of the grid (nino-admin-tiles--3) and the sizes of the kernel's tiles
 	const VIEWS = [ { key : '3', icon : 'layout-grid' }, { key : '4', icon : 'grid-3x3' }, { key : 'table', icon : 'table' } ];
-	// The page a tile shows is laid out as a desktop lays it out and scaled into its box
+	// The page a tile shows is laid out as a desktop lays it out and scaled into its box. A header is a flat picture (4 : 1) and a footer a wide one (16 : 9): the frame of a tile has the ratio of the picture
+	// of its place, which the stylesheet gives the tile (--nino-admin-tile-ratio) and the height of the frame is as high as that. A block of a page keeps the page of a desktop
 	const TILE = { width : 960, height : 600 };
+	const SIZES = { header : { width : 960, height : 240 }, footer : { width : 960, height : 540 } };
 	// How many drafts of tiles the server keeps (two pages of 96: BlockPool::TILES), and how long before they end the picture is asked for anew
 	const TILES = 192;
 	const GRACE = 30000;
@@ -76,6 +78,76 @@
 		return typeof text === 'string' && text !== '' ? text : fallback;
 	};
 
+	// The drafts of the pictures the server keeps (the newest TILES, for every picture of every consumer: the two windows of the pools and the two tiles of the area Header & footer), in the order in
+	// which they were asked for: the ones the lab holds by the key of the picture - the token, the address, when it ends - and how many requests are out. One ledger for all of them, because the
+	// server has one budget: a consumer that counted its own drafts only would take a draft of another for one that is still there
+	const DRAFTS = { tiles : {}, pending : 0, out : {} };
+
+	/**
+	 *	The picture of a tile is asked for once for as long as the draft holds: the token goes with the request, so that the server renews the draft that is its own and does not keep a second one. A token that is
+	 *	held is used for the frame at once only where so few drafts can be made before the frame has loaded - the ones that are newer than it, the requests that are out and the tiles that are asked for together with
+	 *	this one - that it cannot be the oldest to fall out; any other is asked for with its token, which renews it (it becomes the newest) or, where it was dropped, makes a new one, and the frame is made from the answer.
+	 *	A tile whose request is out is not asked for a second time: a box that is drawn a second time for it waits for that answer, or the server would make a second draft that the ledger does not know of and its
+	 *	order of the drafts would be ahead of the server's
+	 *
+	 *	@param		{Object}		lab						What the screen gives an area
+	 *	@param		{Object}		request				{ key, action, payload( token ) } - the key of the picture in the ledger and the request that makes its draft
+	 *	@param		{Element}		box
+	 *	@param		{number}		together			How many tiles are asked for in the same turn, this one included
+	 *	@param		{Function}		done					done( boxes, held, response ): the boxes that wait for the picture, the draft ({ token, query, address, until }) - null where there is none - and the answer, null where the request failed or none was made
+	 *
+	 *	@return		{void}
+	 */
+	const draft = function( lab, request, box, together, done ) {
+
+		const key = request.key;
+		const held = DRAFTS.tiles[key];
+		const keys = Object.keys( DRAFTS.tiles );
+
+		if( held !== undefined && Date.now() < held.until && keys.length - 1 - keys.indexOf( key ) + DRAFTS.pending + together < TILES ) {
+			done( [ box ], held, null );
+			return;
+		}
+
+		if( DRAFTS.out[key] !== undefined ) {
+			DRAFTS.out[key].push( box );
+			return;
+		}
+
+		const waiting = DRAFTS.out[key] = [ box ];
+
+		DRAFTS.pending++;
+		lab.call( request.action, request.payload( held === undefined ? '' : held.token ), function( status, response ) {
+
+			const answered = response !== null && typeof response === 'object';
+			const boxes = waiting.filter( function( one ) { return one.isConnected !== false && one.querySelector('iframe') === null } );
+
+			DRAFTS.pending--;
+
+			if( DRAFTS.out[key] === waiting )
+				delete DRAFTS.out[key];
+
+			if( status !== 200 || answered === false ) {
+				done( boxes, null, null );
+				return;
+			}
+
+			// A tile that says why it has no picture: the block is refused or needs a feature that is off, the look has no demo or no room in the theme
+			if( response.state !== 'ok' && typeof response.state === 'string' ) {
+				delete DRAFTS.tiles[key];
+				done( boxes, null, response );
+				return;
+			}
+
+			delete DRAFTS.tiles[key];
+			DRAFTS.tiles[key] = { token : response.token, query : response.query, address : response.address, until : Date.now() + response.ttl * 1000 - GRACE };
+
+			Object.keys( DRAFTS.tiles ).slice( 0, Math.max( 0, Object.keys( DRAFTS.tiles ).length - TILES ) ).forEach( function( old ) { delete DRAFTS.tiles[old] } );
+
+			done( boxes, DRAFTS.tiles[key], response );
+		} );
+	};
+
 	/**
 	 *	One pool: the window, what it read and what the hand chose, drawn from the description of its pool (blocksPool() and looksPool() say what a description holds)
 	 *
@@ -97,14 +169,19 @@
 		// directory that is drawn, the observer of the tiles, the id of the button that has the focus once the window is drawn, the rows that were imported while the window is open, the stamp the last import
 		// answered ('' before the first), and the window itself with the elements of its content (the line, the body, the step that takes the place of the body) and what called it
 		const P = {
-			lab : null, data : null, cards : [], rows : [], at : 0, wait : false, failed : '', held : {}, source : '', view : '', tiles : {}, marks : {}, table : null, look : null, boxes : [],
-			focus : '', focusRow : '', entry : false, taking : false, copying : false, pending : 0, out : {},
+			lab : null, data : null, cards : [], rows : [], at : 0, wait : false, failed : '', held : {}, source : '', view : '', tiles : DRAFTS.tiles, marks : {}, table : null, look : null, boxes : [],
+			focus : '', focusRow : '', entry : false, taking : false, copying : false, scope : '', memory : {},
 			dialog : null, done : null, mount : null, line : null, body : null, step : null, scroll : 0, pressed : '', imported : {}, touched : false, stamp : '',
 		};
 
 		// A word of the pool: the description names the key
 		const w = function( key, ...params ) {
 			return word( K.t[key], ...params );
+		};
+
+		// The title of the window: the description says it where it has one for the kind of the call
+		const heading = function() {
+			return typeof K.title === 'function' ? K.title() : w('title');
 		};
 
 
@@ -145,7 +222,7 @@
 		};
 
 		// The frame of a tile, once there is an address for it: a picture and no page, with no right at all
-		const frameOf = function( box, held ) {
+		const frameOf = function( box, held, row ) {
 
 			const dir = typeof Nino.dir === 'string' ? Nino.dir : '';
 			const frame = el( 'iframe', 'theme-lab-pool-frame' );
@@ -156,7 +233,10 @@
 			frame.setAttribute( 'aria-hidden', 'true' );
 			frame.setAttribute( 'src', dir+ held.address+ ( held.address.indexOf('?') === -1 ? '?' : '&' )+ held.query );
 			box.appendChild( frame );
-			Nino.adminUi.scaleFrame( frame, box, TILE.width, TILE.height );
+
+			const size = SIZES[row?.side] ?? TILE;
+
+			Nino.adminUi.scaleFrame( frame, box, size.width, size.height );
 		};
 
 		// What a picture says in place of the page. The bar of a tile in the small tiles stands in the picture, and stays: the buttons of the tile are in it
@@ -189,12 +269,8 @@
 		};
 
 		/**
-		 *	The picture of a tile is asked for when its box is on screen, and once for as long as the draft holds: the token goes with the request, so that the server renews the draft that is its
-		 *	own and does not keep a second one. The server keeps the newest TILES drafts and drops the oldest where a new one is made, in the order in which it was asked for: P.tiles has the same order. A
-		 *	token that is held is used for the frame at once only where so few drafts can be made before the frame has loaded - the ones that are newer than it, the requests that are out and the tiles that
-		 *	are asked for together with this one - that it cannot be the oldest to fall out; any other is asked for with its token, which renews it (it becomes the newest) or, where it was dropped, makes a
-		 *	new one, and the frame is made from the answer. A tile whose request is out is not asked for a second time: a box that is drawn a second time for it waits for that answer, or the server would make a second draft that
-		 *	the client does not know of and its order of the drafts would be ahead of the client's. Every form of a block is a draft of its own: the form is the variant of the request
+		 *	The picture of a tile is asked for when its box is on screen (draft() says how: once for as long as the draft holds, under the ledger of every picture there is). Every form of a block is a draft of its own:
+		 *	the form is the variant of the request
 		 *
 		 *	@param		{Element}		box
 		 *	@param		{Object}		row
@@ -207,61 +283,26 @@
 			if( box.querySelector('iframe') !== null || pictured( row ) === false )
 				return;
 
-			const key = K.tile.key( row );
-			const held = P.tiles[key];
+			draft( P.lab, { key : K.tile.key( row ), action : K.tile.action, payload : function( token ) { return K.tile.payload( row, token ) } }, box, together, function( boxes, held, response ) {
 
-			const keys = Object.keys( P.tiles );
-
-			if( held !== undefined && Date.now() < held.until && keys.length - 1 - keys.indexOf( key ) + P.pending + together < TILES ) {
-				frameOf( box, held );
-				return;
-			}
-
-			// The tile is already asked for and its answer is not in: this box waits for it and does not make a second draft
-			if( P.out[key] !== undefined ) {
-				P.out[key].push( box );
-				return;
-			}
-
-			const waiting = P.out[key] = [ box ];
-
-			P.pending++;
-			P.lab.call( K.tile.action, K.tile.payload( row, held === undefined ? '' : held.token ), function( status, response ) {
-
-				const answered = response !== null && typeof response === 'object';
-				const boxes = waiting.filter( function( one ) { return one.isConnected !== false && one.querySelector('iframe') === null } );
-
-				P.pending--;
-
-				if( P.out[key] === waiting )
-					delete P.out[key];
-
-				if( status !== 200 || answered === false ) {
-
+				if( held === null && response === null ) {
 					boxes.forEach( function( one ) { noteIn( one, word('pool/tile/failed') ) } );
 					return;
 				}
 
-				// A row that says why it has no picture: the block is refused or needs a feature that is off, the look has no demo or no room in the theme
-				if( response.state !== 'ok' && typeof response.state === 'string' ) {
-
+				// A row that says why it has no picture
+				if( held === null ) {
 					P.marks[row.id] = { state : response.state, reason : typeof response.reason === 'string' ? response.reason : '' };
-					delete P.tiles[key];
 					settle( row );
 					return;
 				}
 
-				delete P.tiles[key];
-				P.tiles[key] = { token : response.token, query : response.query, address : response.address, until : Date.now() + response.ttl * 1000 - GRACE };
-
-				Object.keys( P.tiles ).slice( 0, Math.max( 0, Object.keys( P.tiles ).length - TILES ) ).forEach( function( old ) { delete P.tiles[old] } );
-
 				boxes.forEach( function( one ) {
 
-					frameOf( one, P.tiles[key] );
+					frameOf( one, held, one.poolRow ?? row );
 
 					// The theme has no room for every look of the block: the picture says so
-					if( response.cut === true )
+					if( response !== null && response.cut === true )
 						one.appendChild( el( 'span', 'theme-lab-pool-cut', word('pool/tile/cut') ) );
 				} );
 			} );
@@ -640,6 +681,11 @@
 			const title = el( 'strong', 'theme-lab-pool-title', row.title );
 
 			item.classList.add( 'theme-lab-pool-tile' );
+
+			// The picture of a header or a footer is flat: the class gives it the ratio of its place
+			if( SIZES[row.side] !== undefined )
+				item.classList.add( 'theme-lab-pool-tile--'+ row.side );
+
 			item.dataset.poolRow = row.id;
 			title.title = row.title;
 			text.appendChild( title );
@@ -741,6 +787,24 @@
 		};
 
 
+		// The rows of the answer for the window that is open: a window for a place holds the blocks of that place only. The server does not choose: the answer has every block, and the side of each is in its row
+		const arrange = function() {
+
+			if( P.data === null )
+				return;
+
+			const rows = K.rows( P.data );
+
+			P.cards = rows.cards;
+			P.rows = rows.table;
+		};
+
+		// What the hand chose in a window is kept for the kind of its call - the blocks of the pages, the headers, the footers - and is there when that kind is opened next: the search for a footer does not stand in the
+		// window that imports blocks. The session keeps the shape of the tiles under the id of the window, and the id says the kind as well
+		const viewsId = function() {
+			return P.scope === '' || P.scope === 'page' ? id : id+ '-'+ P.scope;
+		};
+
 		const draw = function() {
 
 			if( P.mount === null )
@@ -785,7 +849,7 @@
 			const categories = K.categories();
 
 			// A category the rows have none of is not kept: the choice goes back to all
-			if( categories.some( function( one ) { return one.value === ( P.held.category ?? '' ) } ) === false )
+			if( categories !== null && categories.some( function( one ) { return one.value === ( P.held.category ?? '' ) } ) === false )
 				P.held = Object.assign( {}, P.held, { category : '' } );
 
 			P.held = K.keep( P.held );
@@ -797,7 +861,8 @@
 				rowKey	: 'id',
 				columns	: K.columns( nameCell ),
 				labels	: { search : w('search'), get empty() { return K.empty() }, noMatch : w('nomatch') },
-				category	: {
+				// The rows of a place are of one category: there is no choice of it
+				category	: categories === null ? undefined : {
 					id			: PREFIX+ 'category',
 					label		: w('category'),
 					value		: P.held.category ?? '',
@@ -809,7 +874,7 @@
 				actions			: actionsOf,
 				actionsInline	: 3,
 				views				: {
-					id		: id,
+					id		: viewsId(),
 					list	: VIEWS.map( function( one ) { return { key : one.key, icon : one.icon, label : word( 'pool/view/'+ one.key ) } } ),
 					value	: P.view,
 					label	: word('pool/view'),
@@ -897,11 +962,8 @@
 					return;
 				}
 
-				const rows = K.rows( response );
-
 				P.data = response;
-				P.cards = rows.cards;
-				P.rows = rows.table;
+				arrange();
 				P.at = Date.now();
 				P.marks = {};
 
@@ -959,6 +1021,16 @@
 			P.stamp = '';
 			P.entry = true;
 
+			// The call says what the window holds - the blocks of the pages or the blocks of one place - and what the hand chose in a window of that kind is back
+			P.scope = K.scope( options.scope );
+
+			const kept = P.memory[P.scope];
+
+			P.held = kept === undefined ? {} : kept.held;
+			P.source = kept === undefined ? '' : kept.source;
+			P.view = kept === undefined ? K.view : kept.view;
+			arrange();
+
 			// The component of a view is chosen for this opening alone: what the hand had chosen is back at the next opening, unless the hand chose in the window
 			P.before = null;
 
@@ -979,8 +1051,8 @@
 				P.data = null;
 
 			const shown = Nino.adminUi.choiceDialog( {
-				title		: w('title'),
-				message	: w('title'),
+				title		: heading(),
+				message	: heading(),
 				content	: P.mount,
 				size		: 'full',
 				className	: 'theme-lab-pool-lightbox '+ id+ '-lightbox',
@@ -1020,6 +1092,7 @@
 						P.held = Object.assign( {}, P.held, { category : P.before } );
 
 					P.before = null;
+					P.memory[P.scope] = { held : P.held, source : P.source, view : P.view };
 
 					P.done = null;
 					teardown();
@@ -1058,7 +1131,8 @@
 	 *		rows( data )		the rows of the answer of the list: { cards, table } - what a tile is and what a row of the table is - each with an id, a unit (what is imported and marked Imported), a title and an n
 	 *		valid( data ), read( data ), list, tile, take, label		the answer that is a list, what the pool does with it, the requests and the words of the buttons
 	 *		state( row ), takeable( row ), about( row ), note( row ), badge( row ), removable( row )		what a row says in place of its picture, whether it has an import button, the line under its name, the note in the table, the badge, whether it can be deleted
-	 *		categories(), filters(), keep( held ), source( state ), columns( nameCell ), empty(), notes()		the choices over the rows, the columns, the sentence of an empty list and what the list says besides the rows
+	 *		scope( value ), title()		the kind of call a window is opened for (the blocks of the pages, or of one place) with the title of the window of that kind - what the hand chose is kept for each kind
+	 *		categories(), filters(), keep( held ), source( state ), columns( nameCell ), empty(), notes()		the choices over the rows - the categories are null where the rows have one - the columns, the sentence of an empty list and what the list says besides the rows
 	 *		copy( ... ), duplicate( row ), remove( row )		what writes the own pool
 	 *	and, for a pool that asks before it replaces, replace( row, go ): the question, which calls go( 'replace' )
 	 *
@@ -1100,6 +1174,10 @@
 			data.sources.forEach( function( one ) { sources[one.kind+ '|'+ one.key] = one } );
 
 			data.blocks.forEach( function( block ) {
+
+				// The window holds the blocks of its kind of call alone: the answer has every block of every side
+				if( ( block.side ?? 'page' ) !== P.scope )
+					return;
 
 				const source = sources[block.source.kind+ '|'+ block.source.key] ?? { kind : block.source.kind, key : block.source.key, name : '' };
 				const name = named( block.names, block.key );
@@ -1191,6 +1269,10 @@
 
 		// The categories of the rows of the source with how many each has: the ones of the lab first, in its order, then what else is there
 		const categoryOptions = function() {
+
+			// A place has one category: its rows are the header or the footer, and there is nothing to choose
+			if( P.scope !== 'page' )
+				return null;
 
 			const rows = inSource();
 			const known = Array.isArray( P.lab.data.blockMeta?.categories ) === true ? P.lab.data.blockMeta.categories : [];
@@ -1451,6 +1533,9 @@
 		return {
 			id			: 'theme-lab-pool',
 			view		: '3',
+			// What a window of this pool is opened for: the blocks of the pages, or those of one place (the header or the footer). The call says which; none says the pages
+			scope		: function( value ) { return value === 'header' || value === 'footer' ? value : 'page' },
+			title		: function() { return word( P.scope === 'page' ? 'pool/title' : 'pool/title/'+ P.scope ) },
 			t				: { title : 'pool/title', search : 'pool/search', nomatch : 'pool/nomatch', loading : 'pool/loading', category : 'pool/category', wait : 'pool/wait' },
 			list		: { action : 'pool-list', error : '/_admin/theme-lab/error/pool' },
 			tile		: {
@@ -1912,6 +1997,7 @@
 		return {
 			id			: 'theme-lab-looks',
 			view		: '4',
+			scope		: function() { return '' },
 			t				: { title : 'lookpool/title', search : 'lookpool/search', nomatch : 'lookpool/nomatch', loading : 'lookpool/loading', category : 'lookpool/category', wait : 'lookpool/wait' },
 			list		: { action : 'lookpool-list', error : '/_admin/theme-lab/error/lookpool' },
 			tile		: {
@@ -1983,6 +2069,8 @@
 		};
 	};
 
+	// The area Header & footer draws two pictures of its own: they are drafts of the same budget as the tiles of the windows
+	panel().draft = draft;
 	panel().pool = make( 'theme-lab-pool', blocksPool );
 	panel().lookpool = make( 'theme-lab-looks', looksPool );
 

@@ -21,8 +21,8 @@
  *												each form of each block of it, in the order of the website: the forms of a block stand together, Up and Down move a form among the forms of its block and the form at the end of its block moves the block
  *												(theme-lab/block-order). It is a level under the area with an address of its own, #theme-lab/frames/<place>.
  *
- *												Import in the bar, at its left, opens in Blocks the block pool (admin-pool.js) as a window over the lab: the blocks of every source there is to import from, a tile for each
- *												form of a block. The window has no address; the step back of the browser closes it. An address that ends in a word behind blocks/ - the pool had one - shows the table.
+ *												Import in the bar, at its left, opens in Blocks the block pool (admin-pool.js) as a window over the lab: the blocks of the pages of every source there is to import from, a tile for each
+ *												form of a block; in the list of a place it opens the window for the blocks of that place alone. The window has no address; the step back of the browser closes it. An address that ends in a word behind blocks/ - the pool had one - shows the table.
  *
  *												A block is made from a name (which makes the key) and a kind - a category of a page; the header and the footer are made in the list of their place, where the kind is the place - and is written soft, on the stamp. A key that only a
  *												block of a feature holds is made over it only after the dialog says that the feature's block is hidden. The editor of the Builder (Nino.admin.builder.editor) works on the
@@ -56,17 +56,18 @@
 	const MOST = 8;
 	// The name of the form that block.tpl is: no variant
 	const PLAIN = '';
-	// The page a tile of the area Header & footer shows is laid out as a desktop lays it out and scaled into its box (the tiles of the pool have the same: admin-pool.js TILE)
-	const TILE = { width : 960, height : 540 };
+	// The page a tile of the area Header & footer shows is laid out as a desktop lays it out and scaled into its box: the header is a flat picture (4 : 1) and the footer a wide one (16 : 9), the ratio the stylesheet
+	// gives the tile of the place (the tiles of the pool have the same: admin-pool.js SIZES)
+	const SIZES = { header : { width : 960, height : 240 }, footer : { width : 960, height : 540 } };
 
 	// What the area holds while it is on screen: the answer the lab was drawn from, the lab's interface, the elements of the area (the table, and the view of the forms of a block), the table
 	// and what it was left as - the search, the choice of the side, the order and the page - which outlive every reading of the lab, the block whose variants are in view ('' for the table) with the level under the area
 	// that says so, the block whose sheet is open with its form, and the id of the button that has the focus once the screen is drawn. The area Header & footer has its own: its element and the two it
 	// holds (the two tiles, and the list of a place), the place whose list is in view ('' for the tiles) with the level under the area that says so and the place that level was drawn for, the list of the
-	// place and what it was left as, and the pictures of the two tiles - the draft the server keeps for each, which a new reading of the lab asks for once more with the token it holds
+	// place and what it was left as (the pictures of the two tiles are drafts of the server that the ledger of admin-pool.js holds, with the tiles of the windows of the pools)
 	const B = {
 		lab : null, body : null, main : null, sub : null, table : null, held : {}, variants : '', level : null, open : '', form : '', sheet : null, focus : '',
-		frames : null, tiles : null, list : null, place : '', placed : '', plevel : null, ptable : null, pheld : { header : {}, footer : {} }, pictures : {}, shown : false, pooled : false,
+		frames : null, tiles : null, list : null, place : '', placed : '', plevel : null, ptable : null, pheld : { header : {}, footer : {} }, shown : false, pooled : false,
 	};
 
 	const word = function( key, ...params ) {
@@ -933,7 +934,7 @@
 						B.focus = 'theme-lab-bar-import';
 						panel().reload();
 					}
-				} );
+				}, { scope : 'page' } );
 			}, 'blocks' );
 		}
 
@@ -1863,7 +1864,7 @@
 	};
 
 	// The frame of a tile, once there is an address for it: a picture and no page, with no right at all
-	const pictureFrame = function( box, held ) {
+	const pictureFrame = function( box, held, place ) {
 
 		const dir = typeof Nino.dir === 'string' ? Nino.dir : '';
 		const frame = el( 'iframe', 'theme-lab-frames-frame' );
@@ -1874,40 +1875,44 @@
 		frame.setAttribute( 'aria-hidden', 'true' );
 		frame.setAttribute( 'src', dir+ held.address+ ( held.address.indexOf('?') === -1 ? '?' : '&' )+ held.query );
 		box.appendChild( frame );
-		Nino.adminUi.scaleFrame( frame, box, TILE.width, TILE.height );
+		Nino.adminUi.scaleFrame( frame, box, SIZES[place].width, SIZES[place].height );
 	};
 
 	// The picture of a tile: the form of the block the website shows, on a page of the website in the stylesheet of the working theme as it is stored (theme-lab/pool-tile of the working theme). It is asked
-	// for once the area is shown, and with the token the lab holds for the place, so that the server renews the draft that is its own - the server keeps the newest 192 drafts for the pool, the lightbox and
-	// these two, and a second draft for the same place would push another out. A box that has its picture, or whose request is out, is not asked for again
+	// for once the area is shown, as the tiles of the windows of the pools are (draft() of admin-pool.js): the server keeps the newest 192 drafts for the two windows and these two pictures, one ledger holds the
+	// order they were asked for in, and a picture whose draft may be gone by the time its frame loads - after a window paged through its tiles - is asked for with the token the ledger holds, which makes a new
+	// draft where the old one was dropped. The draft is a snapshot of the stored theme, so the stamp of the theme is part of the key: a theme that was saved since - a block edited in the editor - is another picture and
+	// is asked for with no token, where the key of a draft that is only to be renewed stays the same. A box that has its picture, or whose request is out, is not asked for a second time
 	const askPicture = function( place, box ) {
 
 		const frame = B.lab.data.frames?.[place];
-		const held = B.pictures[place];
+		const locale = Nino.admin.workLocale.current;
 
-		if( box.querySelector('iframe') !== null || box.dataset.asked === 'true' )
+		if( box.querySelector('iframe') !== null || box.dataset.asked === 'true' || typeof panel().draft !== 'function' )
 			return;
 
 		box.dataset.asked = 'true';
 
-		B.lab.call( 'pool-tile', { kind : 'working', key : 'working', block : frame.block, variant : frame.form, locale : Nino.admin.workLocale.current, token : held === undefined ? '' : held.token }, function( status, response ) {
+		panel().draft( B.lab, { key : [ 'working', 'working', frame.block, frame.form, locale, B.lab.stamp() ].join('|'), action : 'pool-tile', payload : function( token ) { return { kind : 'working', key : 'working', block : frame.block, variant : frame.form, locale : locale, token : token } } }, box, 1, function( boxes, held, response ) {
 
-			if( box.isConnected === false )
-				return;
+			boxes.forEach( function( one ) {
 
-			if( status !== 200 || response === null || typeof response !== 'object' ) {
-				noteOf( box, word('pool/tile/failed') );
-				return;
-			}
+				if( one.isConnected === false )
+					return;
 
-			// The form needs a feature that is off, or the kernel does not read the block: the picture says it
-			if( response.state !== 'ok' ) {
-				noteOf( box, word( response.state === 'off' ? 'pool/tile/off' : 'pool/tile/refused' ) );
-				return;
-			}
+				if( held === null && response === null ) {
+					noteOf( one, word('pool/tile/failed') );
+					return;
+				}
 
-			B.pictures[place] = { token : response.token, query : response.query, address : response.address };
-			pictureFrame( box, B.pictures[place] );
+				// The form needs a feature that is off, or the kernel does not read the block: the picture says it
+				if( held === null ) {
+					noteOf( one, word( response.state === 'off' ? 'pool/tile/off' : 'pool/tile/refused' ) );
+					return;
+				}
+
+				pictureFrame( one, held, place );
+			} );
 		} );
 	};
 
@@ -1994,7 +1999,7 @@
 		B.frames.appendChild( B.tiles );
 		B.frames.appendChild( B.list );
 
-		// New header (New footer) and Import from pool in the bar belong to the list of a place: the pool opens on the categories of the place
+		// New header (New footer) and Import from pool in the bar belong to the list of a place: the pool opens for the blocks of the place alone
 		B.lab.onLead( 'make', function() { makeDialog( B.place ) }, 'frames' );
 
 		if( typeof panel().pool === 'object' ) {
@@ -2012,7 +2017,7 @@
 						B.focus = 'theme-lab-bar-import';
 						panel().reload();
 					}
-				}, { category : B.place } );
+				}, { scope : B.place } );
 			}, 'frames' );
 		}
 	};

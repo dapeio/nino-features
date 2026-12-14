@@ -533,6 +533,8 @@ return [
 	'[[/_admin/theme-lab/take/block/taken/as]]'	=> 'Block %s imported from %s as %s because its short name was already taken.',
 	'[[/_admin/theme-lab/take/block/named]]'	=> 'Its name was already taken, so the copy is called %s.',
 	'[[/_admin/theme-lab/pool/title]]'	=> 'Import blocks',
+	'[[/_admin/theme-lab/pool/title/header]]'	=> 'Import headers',
+	'[[/_admin/theme-lab/pool/title/footer]]'	=> 'Import footers',
 	'[[/_admin/theme-lab/pool/search]]'	=> 'Search block pool',
 	'[[/_admin/theme-lab/pool/none]]'	=> 'This source has no blocks to import.',
 	'[[/_admin/theme-lab/pool/empty]]'	=> 'The block pool is empty. Use "Copy to block pool" on a block to add it here.',

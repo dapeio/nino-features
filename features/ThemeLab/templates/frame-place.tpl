@@ -1,1 +1,1 @@
-<main class="theme-lab-place" style="min-height:40vh;padding:3rem 1rem;text-align:center;color:#6b7280;font:14px/1.4 system-ui,sans-serif">[[hint]]</main>
+<style>main.theme-lab-place{min-height:40vh;padding:3rem 1rem}main.theme-lab-place:empty{min-height:0;padding:0}</style><main class="theme-lab-place" style="text-align:center;color:#6b7280;font:14px/1.4 system-ui,sans-serif">[[hint]]</main>

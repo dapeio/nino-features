@@ -533,6 +533,8 @@ return [
 	'[[/_admin/theme-lab/take/block/taken/as]]'	=> 'Block %s wurde aus %s als %s importiert, weil sein Kurzname bereits vergeben war.',
 	'[[/_admin/theme-lab/take/block/named]]'	=> 'Sein Name war bereits vergeben, die Kopie heißt %s.',
 	'[[/_admin/theme-lab/pool/title]]'	=> 'Blocks importieren',
+	'[[/_admin/theme-lab/pool/title/header]]'	=> 'Kopfbereiche importieren',
+	'[[/_admin/theme-lab/pool/title/footer]]'	=> 'Fußbereiche importieren',
 	'[[/_admin/theme-lab/pool/search]]'	=> 'Blockpool durchsuchen',
 	'[[/_admin/theme-lab/pool/none]]'	=> 'Diese Quelle hat keine Blocks zum Importieren.',
 	'[[/_admin/theme-lab/pool/empty]]'	=> 'Der Blockpool ist leer. Mit „In den Blockpool kopieren“ an einem Block legst Du ihn hier ab.',

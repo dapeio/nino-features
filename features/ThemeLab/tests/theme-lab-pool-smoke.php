@@ -268,6 +268,9 @@ check( 'the same key of two other sources has a draft of its own each', ( $other
 $headerPage = poolAnswer( $appData, (string) $header['address']. '?'. $header['query'] );
 check( 'a block of the side header is drawn at the top of its page, with the place of a page under it: the delivered one as the own one is', ( $header['state'] ?? '' ) === 'ok' && $headerPage['statusCode'] === 200 && str_contains( (string) $headerPage['body'], '<header id="header"' ) === true && strpos( (string) $headerPage['body'], '<header' ) < strpos( (string) $headerPage['body'], 'theme-lab-place' ) );
 
+check( 'the place of the page of a tile has no hint in it and collapses: the page gives an empty place no height and no padding, so that the form of a footer fills the picture', preg_match( '~<main class="theme-lab-place"[^>]*></main>~', (string) $headerPage['body'] ) === 1
+	&& str_contains( (string) $headerPage['body'], 'main.theme-lab-place:empty{min-height:0;padding:0}' ) === true );
+
 [ $status, $off ] = poolCall( $appData, 'pool-tile', [ 'kind' => 'pool', 'key' => 'pool', 'block' => 'hero-launch' ] );
 check( 'a block that needs a feature that is off has no draft: the answer says off', $status === 200 && $off === [ 'state' => 'off' ] );
 [ $status, $refused ] = poolCall( $appData, 'pool-tile', [ 'kind' => 'pool', 'key' => 'pool', 'block' => 'bad-one' ] );

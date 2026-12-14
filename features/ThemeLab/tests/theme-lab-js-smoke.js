@@ -5943,7 +5943,7 @@ const POOL = function() {
 		{ source : { kind : 'pool', key : 'pool' }, own : false, key : 'hero-a', names : { en_US : 'Hero A of the pool' }, category : 'intro', side : 'page', variants : 0, reason : '' },
 		{ source : { kind : 'pool', key : 'pool' }, own : true, key : 'solo', names : { en_US : 'Solo' }, category : 'content', side : 'page', variants : 1, reason : '' },
 		{ source : { kind : 'own', key : 'stock' }, own : false, key : 'hero-a', names : { en_US : 'Hero A' }, category : 'intro', side : 'page', variants : 2, reason : '' },
-		{ source : { kind : 'own', key : 'stock' }, own : false, key : 'top-bar', names : {}, category : 'header', side : 'header', variants : 0, reason : '' },
+		{ source : { kind : 'own', key : 'stock' }, own : false, key : 'top-bar', names : {}, category : 'trust', side : 'page', variants : 0, reason : '' },
 		{ source : { kind : 'own', key : 'stock' }, own : false, key : 'broken', names : { en_US : 'Broken' }, category : 'content', side : 'page', variants : 0, reason : 'the root has no id' },
 		{ source : { kind : 'shipped', key : 'nino' }, own : false, key : 'hero-a', names : { en_US : 'Hero A of Nino' }, category : 'intro', side : 'page', variants : 0, reason : '' },
 	] };
@@ -6339,6 +6339,248 @@ const poolWorld = function( data ) {
 	check( 'the first tile of a page is held, 168 drafts are newer and 23 more are asked for with it: it is asked for with its token, not framed at once', asks().length === 24 && asks()[0].payload.token === 'h-b-00' );
 }
 
+// --- The window of the pool is opened for a kind of call: the blocks of the pages, the headers or the footers ----------------------------------------------
+
+// The answer of the pool with blocks of the sides header and footer as well: the server does not choose, the script does
+const PLACE_POOL = function() {
+
+	const data = POOL();
+	const add = function( kind, source, key, side, forms ) {
+		data.blocks.push( { source : { kind : kind, key : source }, own : false, key : key, names : { en_US : 'Name of '+ key }, category : side, side : side, variants : forms.length - 1, reason : '', forms : forms.map( function( one ) { return { key : one, label : one === '' ? 'Name of '+ key : one } } ) } );
+	};
+
+	add( 'pool', 'pool', 'bar-foot', 'footer', [ '', 'wide' ] );
+	add( 'pool', 'pool', 'plain-foot', 'footer', [ '' ] );
+	add( 'own', 'stock', 'stock-foot', 'footer', [ '' ] );
+	add( 'pool', 'pool', 'head-line', 'header', [ '', 'lite' ] );
+	add( 'own', 'stock', 'stock-head', 'header', [ '' ] );
+
+	return data;
+};
+
+// The lab at the list of a place, the window opened from its bar and the one request of the pool answered
+const placeWorld = function( place, data ) {
+
+	const w = world();
+	const looked = [];
+
+	observe( w, looked );
+	w.looked = looked;
+	w.open( PLACED(), [ 'frames', place ] );
+	w.requests.length = 0;
+	fire( idOf( w, 'theme-lab-bar-import' ), 'click' );
+	w.asked = w.requests.map( function( r ) { return { action : r.action, payload : r.payload } } );
+	w.reply( 'theme-lab/pool-list', 200, copy( data ?? PLACE_POOL() ) );
+	w.requests.length = 0;
+
+	return w;
+};
+const poolTiles = function( w ) { return findAll( poolIn( w ), function( n ) { return n.tagName === 'LI' && n.dataset !== undefined && n.dataset.poolRow !== undefined } ).map( function( n ) { return n.dataset.poolRow } ).sort() };
+const poolField = function( w, id ) { return findAll( poolIn( w ), function( n ) { return n.id === id } )[0] };
+const poolOptions = function( w, id ) { return Array.from( findAll( poolField( w, id ), function( n ) { return n.tagName === 'OPTION' } ) ).map( function( n ) { return n.textContent } ) };
+const poolSearch = function( w ) { return findAll( poolIn( w ), function( n ) { return n.tagName === 'INPUT' && n.type === 'search' } )[0] };
+const poolShapes = function( w ) { return findAll( poolIn( w ), function( n ) { return n.tagName === 'BUTTON' && String( n.className ).split(' ').indexOf('nino-admin-views-button') !== -1 } ) };
+const poolPicture = function( w, source, key, form = '' ) { return findAll( tileOf( w, source, key, form ), function( n ) { return String( n.className ).split(' ').indexOf('theme-lab-pool-picture') !== -1 } )[0] };
+const shutPool = function( w ) { fire( findAll( lightbox( w ), function( n ) { return n.tagName === 'BUTTON' && n.textContent.trim() === w.h.Nino.content.getText('/_admin/common/label/close') } )[0], 'click' ) };
+
+{
+	// From Blocks the window holds the blocks of the pages: no tile of a header or a footer, no choice of the category for them, and the counts are those of the pages
+	const w = poolWorld( PLACE_POOL() );
+	const f = w.h.ui.format;
+	const labels = poolOptions( w, 'theme-lab-pool-category' );
+
+	check( 'from Blocks the window is titled Import blocks and has no tile of a header or a footer, whichever source it is of', text( lightbox( w ) ).indexOf( T('pool/title') ) !== -1 && poolTiles( w ).length === 6
+		&& [ 'bar-foot', 'plain-foot', 'head-line' ].every( function( key ) { return tileOf( w, 'pool|pool', key ) === undefined } ) && [ 'stock-foot', 'stock-head' ].every( function( key ) { return tileOf( w, 'own|stock', key ) === undefined } ) );
+	check( '...the choice of the category has none of them and counts the blocks of the pages: all categories are the six tiles', labels[0] === f( T('pool/category/all'), 6 ) && labels.every( function( one ) { return one.indexOf('Header') === -1 && one.indexOf('Footer') === -1 } ) );
+	check( '...and so does the choice of the source: the pool has two blocks, as it has without the places', poolOptions( w, 'theme-lab-pool-source' )[1] === f( T('pool/source/choice'), 'Block pool', 2 ) );
+}
+
+for( const place of [ 'footer', 'header' ] ) {
+
+	// From the list of a place the window holds the blocks of that place: its title, no choice of a category, and nothing is asked of the server but the pool
+	const w = placeWorld( place );
+	const f = w.h.ui.format;
+	const wanted = place === 'footer' ? [ 'own|stock|stock-foot|', 'pool|pool|bar-foot|', 'pool|pool|bar-foot|wide', 'pool|pool|plain-foot|' ] : [ 'own|stock|stock-head|', 'pool|pool|head-line|', 'pool|pool|head-line|lite' ];
+
+	check( 'from the list of the '+ place+ ' the window is titled '+ T( 'pool/title/'+ place )+ ' and has a tile for each form of each block of that place, and no other', text( lightbox( w ) ).indexOf( T( 'pool/title/'+ place ) ) !== -1 && poolTiles( w ).join() === wanted.join() );
+	check( '...there is one category and so no choice of it, the source and the search are there, and the request has no word of the place: the server does not choose', poolField( w, 'theme-lab-pool-category' ) === undefined && poolField( w, 'theme-lab-pool-source' ) !== undefined && poolSearch( w ) !== undefined
+		&& w.asked.length === 1 && w.asked[0].action === 'theme-lab/pool-list' && JSON.stringify( w.asked[0].payload ) === '{}' );
+	check( '...the source counts the blocks of the place alone', poolOptions( w, 'theme-lab-pool-source' )[0] === f( T('pool/source/all'), wanted.length ) );
+	check( '...Download pool is there as it is in every window of the pool', findAll( lightbox( w ), function( n ) { return n.tagName === 'BUTTON' && n.textContent.trim() === T('pool/download') } ).length === 1 );
+}
+
+{
+	// What the hand chose is kept for each kind of call: the search, the source and the shape of a footer do not stand in Blocks or in the headers
+	const w = placeWorld( 'footer' );
+
+	choose( poolField( w, 'theme-lab-pool-source' ), 'pool|pool' );
+	w.rest();
+	typeInto( poolSearch( w ), 'wide' );
+	w.rest();
+	fire( poolShapes( w )[1], 'click' );
+	w.rest();
+	check( 'in the window of the footers: a source, a search and the small tiles are chosen, and the tiles are the ones that fit', poolTiles( w ).join() === 'pool|pool|bar-foot|wide' && poolField( w, 'theme-lab-pool-source' ).value === 'pool|pool' );
+	shutPool( w );
+
+	w.h.router.set( 'theme-lab', [ 'frames', 'header' ] );
+	w.h.admin['theme-lab'].showCurrent();
+	fire( idOf( w, 'theme-lab-bar-import' ), 'click' );
+	check( 'the window of the headers starts as it is: no search, every source, large tiles', poolSearch( w ).value === '' && poolField( w, 'theme-lab-pool-source' ).value === '' && poolTiles( w ).length === 3
+		&& findAll( poolIn( w ), function( n ) { return n.tagName === 'UL' && String( n.className ).indexOf('nino-admin-tiles--3') !== -1 } ).length === 1 );
+	shutPool( w );
+
+	w.h.router.set( 'theme-lab', [ 'blocks' ] );
+	w.h.admin['theme-lab'].showCurrent();
+	fire( idOf( w, 'theme-lab-bar-import' ), 'click' );
+	check( 'the window of Blocks starts as it is too: the search for a footer does not stand in it', poolSearch( w ).value === '' && poolField( w, 'theme-lab-pool-source' ).value === '' && poolTiles( w ).length === 6
+		&& findAll( poolIn( w ), function( n ) { return n.tagName === 'UL' && String( n.className ).indexOf('nino-admin-tiles--3') !== -1 } ).length === 1 );
+	fire( poolShapes( w )[2], 'click' );
+	w.rest();
+	shutPool( w );
+
+	w.h.router.set( 'theme-lab', [ 'frames', 'footer' ] );
+	w.h.admin['theme-lab'].showCurrent();
+	fire( idOf( w, 'theme-lab-bar-import' ), 'click' );
+	check( 'the window of the footers is as the hand left it - the search, the source and the small tiles - and the table that was chosen in Blocks is not its shape', poolSearch( w ).value === 'wide' && poolField( w, 'theme-lab-pool-source' ).value === 'pool|pool'
+		&& poolTiles( w ).join() === 'pool|pool|bar-foot|wide' && findAll( poolIn( w ), function( n ) { return n.tagName === 'UL' && String( n.className ).indexOf('nino-admin-tiles--4') !== -1 } ).length === 1 );
+}
+
+{
+	// The ratio of the picture is the place's: the frame of a header is 960 by 240, of a footer 960 by 540 and of a page 960 by 600, and the tile says its place
+	const heights = function( w, source, key, form ) {
+
+		w.see( [ poolPicture( w, source, key, form ) ] );
+		w.reply( 'theme-lab/pool-tile', 200, TILE_ANSWER( 'r-'+ key ) );
+
+		const frame = findAll( poolPicture( w, source, key, form ), function( n ) { return n.tagName === 'IFRAME' } )[0];
+
+		return frame === undefined ? '' : frame.style.width+ ' '+ frame.style.height;
+	};
+	const header = placeWorld( 'header' );
+	const footer = placeWorld( 'footer' );
+	const page = poolWorld( PLACE_POOL() );
+
+	check( 'the frame of a header tile is 960 by 240, and the tile says its place', heights( header, 'pool|pool', 'head-line', '' ) === '960px 240px' && tileOf( header, 'pool|pool', 'head-line' ).className.split(' ').indexOf('theme-lab-pool-tile--header') !== -1 );
+	check( 'the frame of a footer tile is 960 by 540, and the tile says its place', heights( footer, 'pool|pool', 'bar-foot', 'wide' ) === '960px 540px' && tileOf( footer, 'pool|pool', 'bar-foot', 'wide' ).className.split(' ').indexOf('theme-lab-pool-tile--footer') !== -1 );
+	check( 'the frame of the tile of a block of a page is 960 by 600 and the tile has no ratio of a place', heights( page, 'pool|pool', 'hero-a', '' ) === '960px 600px' && tileOf( page, 'pool|pool', 'hero-a' ).className.indexOf('theme-lab-pool-tile--') === -1 );
+
+	fire( poolShapes( header )[1], 'click' );
+	check( 'the small tiles keep the class of the place: the ratio is the same in four to a row', tileOf( header, 'pool|pool', 'head-line', 'lite' ).className.split(' ').indexOf('theme-lab-pool-tile--header') !== -1 );
+}
+
+{
+	// The two tiles of the area Header & footer have the ratio of their place too: the frame of the header is 960 by 240 and the one of the footer 960 by 540
+	const w = world();
+
+	w.open( PLACED(), [ 'frames' ] );
+	w.reply( 'theme-lab/pool-tile', 200, TILE_ANSWER( 'h1' ) );
+	w.reply( 'theme-lab/pool-tile', 200, TILE_ANSWER( 'f1' ) );
+
+	const sizes = findAll( w.mount, function( n ) { return n.tagName === 'IFRAME' && String( n.className ).indexOf('theme-lab-frames-frame') !== -1 } ).map( function( n ) { return n.style.width+ ' '+ n.style.height } );
+
+	check( 'the picture of the header tile is laid out 960 by 240 and the one of the footer tile 960 by 540', sizes.join() === '960px 240px,960px 540px' );
+}
+
+{
+	// The tiles of the area and the tiles of the window share the budget of the server (192 drafts): a picture of the window that the two of the area pushed out of the server is asked for with its token, and is not framed at once
+	const w = world();
+	const looked = [];
+
+	observe( w, looked );
+
+	w.h.Nino.admin.workLocale.current = 'en_US';
+
+	const locale = w.h.Nino.admin.workLocale.current;
+	const book = w.h.admin['theme-lab'].pool.state.tiles;
+	const far = Date.now() + 600000;
+
+	// The window holds 191 drafts, the oldest of them the picture of the block hero-a: it is there for as long as nothing pushes it out
+	book[ 'pool|pool|hero-a||'+ locale ] = { token : 'tok-hero', query : 'nino-preview=tok-hero', address : '/', until : far };
+
+	for( let at = 1; at < 191; at++ )
+		book[ 'pool|pool|filler-'+ at+ '||'+ locale ] = { token : 'tok-'+ at, query : '', address : '/', until : far };
+
+	w.open( PLACED(), [ 'frames' ] );
+	w.reply( 'theme-lab/pool-tile', 200, TILE_ANSWER( 'h1' ) );
+	w.reply( 'theme-lab/pool-tile', 200, TILE_ANSWER( 'f1' ) );
+
+	check( 'the two pictures of the area are drafts of the same budget: 193 drafts are one too many, the oldest - the picture of hero-a - is not held any more, and the newest are the two of the area', Object.keys( book ).length === 192 && book[ 'pool|pool|hero-a||'+ locale ] === undefined
+		&& book[ 'working|working|top-bar||'+ locale+ '|stamp-1' ].token === 'h1' && Object.keys( book ).slice( -2 ).join() === 'working|working|top-bar||'+ locale+ '|stamp-1,working|working|bottom-bar||'+ locale+ '|stamp-1' );
+
+	w.h.router.set( 'theme-lab', [ 'blocks' ] );
+	w.h.admin['theme-lab'].showCurrent();
+	fire( idOf( w, 'theme-lab-bar-import' ), 'click' );
+	w.reply( 'theme-lab/pool-list', 200, copy( POOL() ) );
+	w.requests.length = 0;
+	w.see( [ poolPicture( w, 'pool|pool', 'hero-a' ) ] );
+
+	const asked = w.requests.filter( function( r ) { return r.action === 'theme-lab/pool-tile' } );
+
+	check( 'the picture of hero-a is asked for in the window: the draft it had is gone, so no frame is made of it before the answer', asked.length === 1 && asked[0].payload.block === 'hero-a' && findAll( poolPicture( w, 'pool|pool', 'hero-a' ), function( n ) { return n.tagName === 'IFRAME' } ).length === 0 );
+}
+
+{
+	// A picture of the area is asked for with the token it holds where the window has asked for so many after it that the draft may be gone before the frame loads
+	const w = world();
+	w.h.Nino.admin.workLocale.current = 'en_US';
+
+	const locale = w.h.Nino.admin.workLocale.current;
+	const book = w.h.admin['theme-lab'].pool.state.tiles;
+
+	w.open( PLACED(), [ 'frames' ] );
+	w.reply( 'theme-lab/pool-tile', 200, TILE_ANSWER( 'h1' ) );
+	w.reply( 'theme-lab/pool-tile', 200, TILE_ANSWER( 'f1' ) );
+
+	for( let at = 1; at < 191; at++ )
+		book[ 'pool|pool|filler-'+ at+ '||'+ locale ] = { token : 'tok-'+ at, query : '', address : '/', until : Date.now() + 600000 };
+
+	w.requests.length = 0;
+	w.h.admin['theme-lab'].reload();
+	w.reply( 'theme-lab/list', 200, PLACED() );
+
+	const asked = w.requests.filter( function( r ) { return r.action === 'theme-lab/pool-tile' } );
+
+	check( 'the lab read anew draws its two tiles and asks for each picture with the token the ledger holds: the window asked for 190 pictures after them, so the draft may be gone before the frame loads', asked.length === 2 && asked[0].payload.token === 'h1' && asked[1].payload.token === 'f1' );
+}
+
+{
+	// The picture of a tile of the area is a snapshot of the stored theme: once the theme was saved (another stamp) the tile is asked for with no token, and a theme that did not move is not asked for at all
+	const w = world();
+
+	w.open( PLACED(), [ 'frames' ] );
+	w.reply( 'theme-lab/pool-tile', 200, TILE_ANSWER( 'h1' ) );
+	w.reply( 'theme-lab/pool-tile', 200, TILE_ANSWER( 'f1' ) );
+	w.requests.length = 0;
+	w.h.admin['theme-lab'].reload();
+	w.reply( 'theme-lab/list', 200, PLACED() );
+	check( 'the lab read anew at the same stamp draws its tiles from the drafts it holds: no request', none( w, 'theme-lab/pool-tile' ) );
+	w.h.admin['theme-lab'].reload();
+	w.reply( 'theme-lab/list', 200, PLACED( { stamp : 'stamp-7' } ) );
+
+	const asked = w.requests.filter( function( r ) { return r.action === 'theme-lab/pool-tile' } );
+
+	check( 'the lab read anew at another stamp - the theme was saved - asks for both pictures with no token: the old draft shows the theme as it was', asked.length === 2 && asked.every( function( r ) { return r.payload.token === '' } ) );
+}
+
+{
+	// A block imported from the list of a place is in that list: the window closes, the lab is read anew at the same address, and the focus is on the button of the bar
+	const w = placeWorld( 'footer' );
+	const told = [];
+
+	w.h.ui.say = function( words ) { told.push( words ) };
+	fire( takeIn( tileOf( w, 'pool|pool', 'plain-foot' ) ), 'click' );
+
+	const sent = w.requests.find( function( r ) { return r.action === 'theme-lab/pool-take' } );
+
+	check( 'Import on a tile of a footer sends the block of the pool, as it does from Blocks', sent !== undefined && JSON.stringify( sent.payload ) === JSON.stringify( { stamp : 'stamp-1', kind : 'pool', key : 'pool', block : 'plain-foot' } ) );
+	w.reply( 'theme-lab/pool-take', 200, TAKE_ANSWER( { as : 'plain-foot', taken : { block : 'plain-foot', as : 'plain-foot', source : { key : 'pool', name : 'Block pool', version : '1.0.0' } } } ) );
+	shutPool( w );
+	check( 'closing the window reads the lab anew', w.requests.some( function( r ) { return r.action === 'theme-lab/list' } ) );
+	w.reply( 'theme-lab/list', 200, PLACED( { blocks : [ ENTRY( 'bottom-bar', 'footer', { rank : 10 } ), ENTRY( 'plain-foot', 'footer', { rank : 20 } ), ENTRY( 'top-bar', 'header', { rank : 10 } ), ENTRY( 'used-one', 'page' ) ] } ) );
+	check( 'the block stands in the list of the footer, the address is the list\'s, and the focus is on Import in the bar', JSON.stringify( w.h.router.current().parts ) === JSON.stringify( [ 'frames', 'footer' ] ) && placeRowsOf( w ).map( function( row ) { return row.dataset.row } ).join() === 'bottom-bar,plain-foot'
+		&& w.h.doc.activeElement !== null && w.h.doc.activeElement.id === 'theme-lab-bar-import' );
+}
+
 {
 	// The window draws a tile for each block it read; another area closes it, and a tile that is reported seen after that asks for no picture
 	const w = poolWorld();
@@ -6363,15 +6605,15 @@ const poolWorld = function( data ) {
 	const tiles = function() { return findAll( poolIn( w ), function( n ) { return n.tagName === 'LI' && n.dataset !== undefined && n.dataset.poolRow !== undefined } ) };
 	const fmt = w.h.ui.format;
 
-	check( 'the categories are listed with how many blocks each has, all of them first, the categories of the lab in its order and then what else there is', labels('theme-lab-pool-category').join() === [ fmt( T('pool/category/all'), 6 ), fmt( T('pool/category/choice'), 'Intro', 3 ), fmt( T('pool/category/choice'), 'Content', 2 ), fmt( T('pool/category/choice'), 'Header', 1 ) ].join() );
+	check( 'the categories are listed with how many blocks each has, all of them first, the categories of the lab in its order and then what else there is', labels('theme-lab-pool-category').join() === [ fmt( T('pool/category/all'), 6 ), fmt( T('pool/category/choice'), 'Intro', 3 ), fmt( T('pool/category/choice'), 'Content', 2 ), fmt( T('pool/category/choice'), 'Trust', 1 ) ].join() );
 	check( '...the sources are listed with the name and the number of their blocks: all of them, the pool, the themes together and each theme by its name', labels('theme-lab-pool-source').join() === [ fmt( T('pool/source/all'), 6 ), fmt( T('pool/source/choice'), 'Block pool', 2 ), fmt( T('pool/source/themes'), 4 ), fmt( T('pool/source/choice'), 'Stock', 3 ), fmt( T('pool/source/choice'), 'Nino', 1 ) ].join() && tiles().length === 6 );
 
 	choose( select('theme-lab-pool-source'), 'own|stock' );
 	w.rest();
 
-	check( 'a source that is chosen narrows the tiles to its blocks and gives the categories the counts of that source', tiles().length === 3 && labels('theme-lab-pool-category').join() === [ fmt( T('pool/category/all'), 3 ), fmt( T('pool/category/choice'), 'Intro', 1 ), fmt( T('pool/category/choice'), 'Content', 1 ), fmt( T('pool/category/choice'), 'Header', 1 ) ].join() );
+	check( 'a source that is chosen narrows the tiles to its blocks and gives the categories the counts of that source', tiles().length === 3 && labels('theme-lab-pool-category').join() === [ fmt( T('pool/category/all'), 3 ), fmt( T('pool/category/choice'), 'Intro', 1 ), fmt( T('pool/category/choice'), 'Content', 1 ), fmt( T('pool/category/choice'), 'Trust', 1 ) ].join() );
 
-	choose( select('theme-lab-pool-category'), 'header' );
+	choose( select('theme-lab-pool-category'), 'trust' );
 	check( 'a category narrows the tiles of the source', tiles().length === 1 && tiles()[0].dataset.poolRow === 'own|stock|top-bar|' );
 
 	choose( select('theme-lab-pool-source'), '@themes' );
@@ -6379,7 +6621,7 @@ const poolWorld = function( data ) {
 	check( 'the themes together are every source but the pool: the counts of the categories are those of the four blocks of the themes, and the category that is chosen narrows them', labels('theme-lab-pool-category')[0] === fmt( T('pool/category/all'), 4 ) && tiles().length === 1 && tiles()[0].dataset.poolRow === 'own|stock|top-bar|' );
 	choose( select('theme-lab-pool-category'), '' );
 	check( '...without a category they are four tiles and none of them is of the pool', tiles().length === 4 && tiles().every( function( one ) { return one.dataset.poolRow.indexOf('pool|') !== 0 } ) );
-	choose( select('theme-lab-pool-category'), 'header' );
+	choose( select('theme-lab-pool-category'), 'trust' );
 
 	choose( select('theme-lab-pool-source'), '' );
 	w.rest();
@@ -6450,14 +6692,14 @@ const poolWorld = function( data ) {
 	const labels = function( id ) { return Array.from( findAll( select( id ), function( n ) { return n.tagName === 'OPTION' } ) ).map( function( n ) { return n.textContent } ) };
 	const fmt = w.h.ui.format;
 
-	check( 'in the shape of tiles the categories count tiles: a block with three forms is three in its category and in all of them', labels('theme-lab-pool-category').join() === [ fmt( T('pool/category/all'), 8 ), fmt( T('pool/category/choice'), 'Intro', 5 ), fmt( T('pool/category/choice'), 'Content', 2 ), fmt( T('pool/category/choice'), 'Header', 1 ) ].join() );
+	check( 'in the shape of tiles the categories count tiles: a block with three forms is three in its category and in all of them', labels('theme-lab-pool-category').join() === [ fmt( T('pool/category/all'), 8 ), fmt( T('pool/category/choice'), 'Intro', 5 ), fmt( T('pool/category/choice'), 'Content', 2 ), fmt( T('pool/category/choice'), 'Trust', 1 ) ].join() );
 	check( '...and the sources count tiles: the source of that block has three more, the themes together have them too', labels('theme-lab-pool-source').join() === [ fmt( T('pool/source/all'), 8 ), fmt( T('pool/source/choice'), 'Block pool', 2 ), fmt( T('pool/source/themes'), 6 ), fmt( T('pool/source/choice'), 'Stock', 5 ), fmt( T('pool/source/choice'), 'Nino', 1 ) ].join() );
 
 	const shapes = findAll( poolIn( w ), function( n ) { return n.tagName === 'BUTTON' && String( n.className ).split(' ').indexOf('nino-admin-views-button') !== -1 } );
 
 	fire( shapes[2], 'click' );
 	w.rest();
-	check( 'in the table both count blocks: a row for each, whatever forms it has', labels('theme-lab-pool-category').join() === [ fmt( T('pool/category/all'), 6 ), fmt( T('pool/category/choice'), 'Intro', 3 ), fmt( T('pool/category/choice'), 'Content', 2 ), fmt( T('pool/category/choice'), 'Header', 1 ) ].join()
+	check( 'in the table both count blocks: a row for each, whatever forms it has', labels('theme-lab-pool-category').join() === [ fmt( T('pool/category/all'), 6 ), fmt( T('pool/category/choice'), 'Intro', 3 ), fmt( T('pool/category/choice'), 'Content', 2 ), fmt( T('pool/category/choice'), 'Trust', 1 ) ].join()
 		&& labels('theme-lab-pool-source').join() === [ fmt( T('pool/source/all'), 6 ), fmt( T('pool/source/choice'), 'Block pool', 2 ), fmt( T('pool/source/themes'), 4 ), fmt( T('pool/source/choice'), 'Stock', 3 ), fmt( T('pool/source/choice'), 'Nino', 1 ) ].join() );
 }
 
