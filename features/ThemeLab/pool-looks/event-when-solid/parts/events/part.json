@@ -1,0 +1,17 @@
+{
+	"contract": "events@^2.0",
+	"looks": {
+		"event-when": {
+			"solid": {
+				"label": {
+					"de_DE": "Gefüllt",
+					"en_US": "Solid"
+				},
+				"directions": [
+					"poster",
+					"classic"
+				]
+			}
+		}
+	}
+}

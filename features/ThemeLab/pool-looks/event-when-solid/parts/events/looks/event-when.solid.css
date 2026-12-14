@@ -1,0 +1,3 @@
+/*	Event date, solid: the date sits on a filled chip in the accent with the text in the colour made for the accent; a date that is over has no fill, keeps the accent border and takes the ink, because this rule sits in the theme layer and would otherwise paint a past date like an upcoming one	*/
+.event-when--look-solid { border-color: var(--brand-accent); background-color: var(--brand-accent); color: var(--brand-on-accent); }
+.event-when--look-solid.event-when--past { background-color: transparent; color: var(--brand-ink); }

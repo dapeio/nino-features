@@ -1,0 +1,21 @@
+{
+	"contract": "events@^2.0",
+	"looks": {
+		"event-when": {
+			"pill": {
+				"label": {
+					"de_DE": "Rund",
+					"en_US": "Round"
+				},
+				"directions": [
+					"soft",
+					"modern"
+				],
+				"tokens": {
+					"event-when.radius": "999px",
+					"event-when.space": "200%"
+				}
+			}
+		}
+	}
+}
