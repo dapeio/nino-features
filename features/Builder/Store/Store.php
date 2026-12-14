@@ -448,7 +448,7 @@ namespace Nino\Modules\Builder {
 			$reads = array_flip( \Nino\Modules\Builder\Tree::readKeys( $nodes, $registry, $template, $source ) );
 			$images = [];
 			$attributes = [];
-			$named = [];
+			$linked = [];
 
 			foreach( $sources as $entry ) {
 
@@ -459,7 +459,9 @@ namespace Nino\Modules\Builder {
 				if( $entry['attribute'] !== '' && $entry['key'] !== '' && in_array( $entry['kind'], [ 'text', 'link' ], true ) === true && \Nino\Modules\Builder\Tree::own( $entry['key'], $template ) === true ) {
 
 					$attributes[$entry['key']] = ( $attributes[$entry['key']] ?? 'link' ) === 'link' && $entry['kind'] === 'link' ? 'link' : 'text';
-					$named[$entry['key']][$entry['attribute']] = true;
+
+					if( $entry['kind'] === 'link' )
+						$linked[$entry['key']] = true;
 				}
 			}
 			$locales = \Nino\Locales::getTextLocales( $appData );
@@ -476,8 +478,8 @@ namespace Nino\Modules\Builder {
 				if( isset( $reads[$key] ) === false )
 					continue;
 
-				// A word that a call reads in an attribute - the text of a link, an alt - is no word the page is written in: it is kept as it is saved, and it is new only as the
-				// block that was put in brings it or as the original of the copy has it, never as a person wrote it, and never as an address that runs a script or leaves the site
+				// A word that a call reads in an attribute - the text of a link, an alt, a title - is no word the page is written in: it is kept as it is saved, and it is new only as the
+				// block that was put in brings it or as the original of the copy has it, or as a person wrote it where the rule below allows, and never as an address that runs a script or leaves the site
 				if( isset( $formats[$key] ) === false ) {
 
 					if( $values === array_intersect_key( (array) ( $state['texts'][$key] ?? [] ), $values ) )
@@ -491,9 +493,10 @@ namespace Nino\Modules\Builder {
 						$may = $may && is_string( $text ) === true && preg_match( '#^\s*(?:(?:javascript|data|vbscript):|//)#i', $text ) !== 1
 							&& ( $text === ( $brought[$key][$locale] ?? null ) || $text === ( $brought[$key][\Nino\Blocks::FALLBACK] ?? null ) || $text === ( $state['texts'][$origin][$locale] ?? null ) );
 
-					// The word of an attribute of a call of the page is a text of its own - the alt of a picture, the text of a link - and it is a plain text: a person who designs writes any of them,
-					// a person who may change the content or build writes where a link goes and the alt of a picture; what a link reads is held to the rule for a target above
-					if( $may === false && isset( $attributes[$key] ) === true && ( $level >= \Nino\Modules\Builder::LEVEL_DESIGN || $attributes[$key] === 'link' || array_keys( $named[$key] ) === [ 'alt' ] ) )
+					// The word of an attribute of a call of the page is a text of its own - the alt of a picture, the title of an item, the text of a link - and it is a plain text: a person who designs writes any of them,
+					// a person who may change the content or build writes where a link goes and every text attribute of its own; a key that a link reads as well is a target, not a caption, and is left to
+					// the one who designs; what a link reads is held to the rule for a target above
+					if( $may === false && isset( $attributes[$key] ) === true && ( $level >= \Nino\Modules\Builder::LEVEL_DESIGN || $attributes[$key] === 'link' || isset( $linked[$key] ) === false ) )
 						$may = array_filter( $values, static fn( mixed $text ): bool => is_string( $text ) === false ) === [];
 
 					if( $may === false )

@@ -9050,11 +9050,13 @@
 
 	// What the content of a component is made of, for the account: a text that is written here, a picture that is exchanged here, and - for the one that may design - the sentence
 	// of every other value with the button that changes its source. An account that may write the content only is given the texts of the page and its pictures, the alt of a
-	// picture among them, and where a link goes - the text of the key it reads or the address it holds - what the server lets it write
+	// picture and every text attribute of its own among them, and where a link goes - the text of the key it reads or the address it holds - what the server lets it write; a key that a
+	// link reads as well is the target of that link, and it is changed there, not as a text
 	const contentPlan = function( rel, reads ) {
 
 		const own = '/template/'+ S.template+ '/';
 		const plan = [];
+		const targets = reads.filter( function( read ) { return read.kind === 'link' && read.form === 'attribute' && read.written.charAt(0) === '~' } ).map( function( read ) { return keyOf( rel, read.written ) } );
 
 		reads.forEach( function( read ) {
 
@@ -9066,7 +9068,7 @@
 
 			if( read.kind === 'text' && read.form === 'fixed' && S.level >= DESIGN )
 				plan.push( { how : 'text', read : read, key : '' } );
-			else if( read.kind === 'text' && mine === true && ( S.level >= DESIGN || read.form === 'first' || read.attr === 'alt' ) && ( read.form !== 'first' || read.source.editable === true ) )
+			else if( read.kind === 'text' && mine === true && ( S.level >= DESIGN || read.form === 'first' || ( read.form === 'attribute' && targets.indexOf( key ) === -1 ) ) && ( read.form !== 'first' || read.source.editable === true ) )
 				plan.push( { how : 'text', read : read, key : key } );
 			else if( read.kind === 'image' && mine === true && ( S.images[key] !== undefined || S.pictures[key] !== undefined ) )
 				plan.push( { how : 'picture', read : read, key : key } );

@@ -1608,17 +1608,17 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 		return Object.keys( root ).join() === 'id,block,variant,ground' && root.block === 'split-image-text' && x.undone === 0;
 	} )() );
 
-	check( 'H. the account that may only write the content is given the words of the page and the alt of a picture as fields, and no other: no button that changes a source but the one that changes where its link goes, no field for a fixed text, for the text of a tip or of a target, and no markup', ( function() {
+	check( 'H. the account that may only write the content is given the words of the page and every text attribute of its own - the alt of a picture, a tip - as fields, and no other: no button that changes a source but the one that changes where its link goes, no field for a fixed text, for a target, and no markup', ( function() {
 		const x = ofLevel( 1 );
 		const title = show( x, '1' );
 		title.close();
 		const fixed = x.model.penOf( '2.3', x.S.top[2].c[3] );
 		const markup = x.model.penOf( '2.5', x.S.top[2].c[5] );
 
-		return title.keys.filter( function( key ) { return /:source:/.test( key ) } ).join() === '1:source:href' && title.keys.indexOf('1:content') !== -1 && title.keys.indexOf('1:alt') !== -1 && title.keys.indexOf('1:tip') === -1 && title.keys.indexOf('1:href') === -1
-			&& title.controls === 2 && fixed === null && markup === null;
+		return title.keys.filter( function( key ) { return /:source:/.test( key ) } ).join() === '1:source:href' && title.keys.indexOf('1:content') !== -1 && title.keys.indexOf('1:alt') !== -1 && title.keys.indexOf('1:tip') !== -1 && title.keys.indexOf('1:href') === -1
+			&& title.controls === 3 && fixed === null && markup === null;
 	} )() );
-	check( 'H. the account that builds is given what the one that writes the content is - the words of the page and the alt of a picture as fields, and no other: no button that changes a source but the one that changes where its link goes, no field for a fixed text, for the text of a tip or of a target, and no markup', ( function() {
+	check( 'H. the account that builds is given what the one that writes the content is - the words of the page and every text attribute of its own as fields, and no other: no button that changes a source but the one that changes where its link goes, no field for a fixed text, for a target, and no markup', ( function() {
 		const x = ofLevel( 2 );
 		const title = show( x, '1' );
 		title.close();
@@ -1635,9 +1635,74 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 
 			return who.w.requests.filter( function( request ) { return request.action === 'builder/pageframes' } ).length;
 		};
-		return title.keys.filter( function( key ) { return /:source:/.test( key ) } ).join() === '1:source:href' && title.keys.indexOf('1:content') !== -1 && title.keys.indexOf('1:alt') !== -1 && title.keys.indexOf('1:tip') === -1 && title.keys.indexOf('1:href') === -1
-			&& title.controls === 2 && fixed === null && markup === null
+		return title.keys.filter( function( key ) { return /:source:/.test( key ) } ).join() === '1:source:href' && title.keys.indexOf('1:content') !== -1 && title.keys.indexOf('1:alt') !== -1 && title.keys.indexOf('1:tip') !== -1 && title.keys.indexOf('1:href') === -1
+			&& title.controls === 3 && fixed === null && markup === null
 			&& x.model.setFrames( { header : 'landing' } ) === false && framesOf( x ) === 0 && framesOf( designs ) === 1;
+	} )() );
+	// The text attributes of a component that is no title: an item with its own title, a fixed title, the title of another page, and a caption that a link of the component reads as its target
+	const ofTexts = function( level ) {
+
+		const entry = schema( 'Entry', 'list', 'none', { attributes : { title : { type : 'text', label : 'Title', hint : '', default : '' } } } );
+		const figure = schema( 'Figure', 'image', 'none', { attributes : {
+			caption : { type : 'text', label : 'Caption', hint : '', default : '' },
+			href : { type : 'link', label : 'Target', hint : '', default : '' },
+		} } );
+		const list = [ { t : '\n' }, { n : 'entry', s : '', a : { title : '~question' }, c : null }, { t : '\n' }, { n : 'entry', s : '', a : { title : 'Fixed title' }, c : null }, { t : '\n' },
+			{ n : 'entry', s : '', a : { title : '/template/page-other/x/title' }, c : null }, { t : '\n' }, { n : 'figure', s : '', a : { caption : '~cap', href : '~cap' }, c : null }, { t : '\n' } ];
+		const sheet = [ { n : 'template', s : '/templates/html-header', a : {}, c : null }, { t : '\n' }, { n : 'section-wrap', s : '', a : { id : 'x' }, c : list }, { t : '\n' }, { n : 'template', s : '/templates/html-footer', a : {}, c : null }, { t : '\n' } ];
+		const w = opened( { page : pageAnswer( { tree : sheet, level : level, texts : { '/template/page-home/x/question' : { de_DE : 'Frage' }, '/template/page-home/x/cap' : { de_DE : '/a' } }, schemas : Object.assign( {}, pageAnswer().schemas, { entry : entry, figure : figure } ) } ) } );
+
+		return { w : w, model : w.panel.model, S : w.panel.model.state };
+	};
+
+	check( 'H. a component that has no text of the page but a text attribute of its own has a pencil for the account that writes the content and the one that builds, and its lightbox has the field of that attribute', ( function() {
+		const keysOf = function( level ) {
+
+			const x = ofTexts( level );
+			const pen = x.model.penOf( '2.1', x.S.top[2].c[1] );
+			const box = show( x, '1' );
+
+			box.close();
+
+			return { pen : pen, keys : box.keys, controls : box.controls };
+		};
+		const content = keysOf( 1 );
+		const build = keysOf( 2 );
+
+		return content.pen !== null && content.keys.indexOf('1:title') !== -1 && content.controls === 1 && build.pen !== null && build.keys.indexOf('1:title') !== -1 && build.controls === 1;
+	} )() );
+	check( 'H. a text attribute that reads the key of another page is no field for the account that writes the content or the one that builds', ( function() {
+		const keysOf = function( level ) {
+
+			const box = show( ofTexts( level ), '5' );
+
+			box.close();
+
+			return box.keys.filter( function( key ) { return /^5:(title|content)$/.test( key ) } );
+		};
+
+		return keysOf( 1 ).length === 0 && keysOf( 2 ).length === 0;
+	} )() );
+	check( 'H. a text attribute that holds a fixed word and reads no place is no field for the account that writes the content or the one that builds, and the component has no pencil', ( function() {
+		const x = ofTexts( 1 );
+		const y = ofTexts( 2 );
+
+		return x.model.penOf( '2.3', x.S.top[2].c[3] ) === null && y.model.penOf( '2.3', y.S.top[2].c[3] ) === null;
+	} )() );
+	check( 'H. a text that a link of the component reads as well is the target of that link: the account that writes the content or builds has the button of the target and no field for the caption, and the account that designs has the field', ( function() {
+		const keysOf = function( level ) {
+
+			const box = show( ofTexts( level ), '7' );
+
+			box.close();
+
+			return box.keys;
+		};
+		const content = keysOf( 1 );
+		const build = keysOf( 2 );
+		const design = keysOf( 3 );
+
+		return content.indexOf('7:caption') === -1 && content.indexOf('7:source:href') !== -1 && build.indexOf('7:caption') === -1 && build.indexOf('7:source:href') !== -1 && design.indexOf('7:caption') !== -1;
 	} )() );
 	// The sheet of a block of the library: a text of a call that reads no place is given one by a button, and only a text - not the alt of a picture, not an address
 	const placed = function() {

@@ -160,6 +160,7 @@ foreach( [ 'page-home', 'page-contact' ] as $name )
 \Nino\Filesystem::putFileContent( $site, '/templates/html-header.tpl', "<header>head</header>\n" );
 \Nino\Filesystem::putFileContent( $site, '/templates/html-footer.tpl', "<footer>foot</footer>\n" );
 \Nino\Filesystem::putFileContent( $site, '/templates/page-loop.tpl', "<!-- nino:template-name Loop -->\n[template /templates/html-header]\n[section-wrap id=\"list\"]\n\t[section-row]\n\t\t[section-col]\n\t\t\t[image ~picture alt=\"A map\"]\n\t\t\t[collection /_placeholder]\n\t\t\t\t[section-title .title]\n\t\t\t[/collection]\n\t\t[/section-col]\n\t[/section-row]\n[/section-wrap]\n[template /templates/html-footer]\n" );
+\Nino\Filesystem::putFileContent( $site, '/templates/page-texts.tpl', "<!-- nino:template-name Texts -->\n[template /templates/html-header]\n[section-wrap id=\"faq\"]\n\t[accordion id=\"list\"]\n\t\t[accordion-item id=\"q-1\" title=\"~question\"]\n\t\t\t[text ~answer]\n\t\t[/accordion-item]\n\t[/accordion]\n\t[icon name=\"clock\" label=\"~tag\"]\n\t[icon name=\"check\" label=\"/template/page-home/hero/title\"]\n\t[image ~shot caption=\"~cap\"]\n\t[button ~go href=\"~cap\"]\n[/section-wrap]\n[template /templates/html-footer]\n" );
 
 $home = [ '/template/page-home/hero/title' => 'Willkommen', '/template/page-home/hero/subtitle' => 'Dein erster Eindruck', '/template/page-home/start/title' => 'Was Du findest', '/template/page-home/start/text' => 'Karten', '/template/page-home/start-1/title' => 'Eins', '/template/page-home/start-1/text' => 'Erstens', '/template/page-home/start-2/title' => 'Zwei', '/template/page-home/start-2/text' => 'Zweitens', '/template/page-home/start-3/title' => 'Drei', '/template/page-home/start-3/text' => 'Drittens', '/project/company/general/name' => 'Muster GmbH' ];
 
@@ -170,7 +171,7 @@ $site['/nino/html/images']['/template/page-home/hero/background'] = [ 'label' =>
 $site['/nino/html/images']['/template/page-loop/list/picture'] = [ 'label' => 'Picture', 'width' => 640, 'height' => 480, 'filename' => null ];
 \Nino\Images::restore( $site, 'template/page-home/hero/background.svg', '<svg xmlns="http://www.w3.org/2000/svg"><!-- the original --></svg>' );
 // The pages the links of the blocks go to: a page of the site is one the site has
-$site['/nino/http/routes'] = [ 'GET://contact' => [ 'uri' => '/contact', 'body' => '[template /templates/page-contact]' ], 'GET://home' => [ 'uri' => '/home', 'body' => '[template /templates/page-home]' ], 'GET://loop' => [ 'uri' => '/loop', 'body' => '[template /templates/page-loop]' ] ];
+$site['/nino/http/routes'] = [ 'GET://contact' => [ 'uri' => '/contact', 'body' => '[template /templates/page-contact]' ], 'GET://home' => [ 'uri' => '/home', 'body' => '[template /templates/page-home]' ], 'GET://loop' => [ 'uri' => '/loop', 'body' => '[template /templates/page-loop]' ], 'GET://texts' => [ 'uri' => '/texts', 'body' => '[template /templates/page-texts]' ] ];
 \Nino\Filesystem::putFileContent( $site, '/config.php', [ '/nino/html/images' => $site['/nino/html/images'], '/nino/html/navs' => [ 'main' ], '/nino/http/routes' => $site['/nino/http/routes'] ] );
 
 ninoUser( $site, 'designer@example.com', [ '/_admin/builder/manage', '/_admin/builder/design/*', '/_admin/routes/manage' ] );
@@ -780,7 +781,7 @@ $before = sourceSnapshot( $site );
 
 check( 'the last state of an earlier version brings back no address that runs a script - 403 builder_refused_link of the design, and the page is as it was', $status === 403 && ( $told['code'] ?? '' ) === 'builder_refused_link' && sourceSnapshot( $site ) === $before );
 
-// the content step writes the alt of a picture and no other word of an attribute
+// the content step writes the text attributes of a call of the page: the alt of a picture and its caption
 [ , $loop ] = sourceCall( $site, 'builder/open', [ 'template' => 'page-loop' ] );
 $image = sourceAt( $loop['tree'], 'image' );
 $caption = sourceEdit( $loop['tree'], $image, static fn( array $node ): array => sourceWith( $node, null, [ 'alt' => '~alt', 'caption' => '~cap' ] ) );
@@ -790,13 +791,78 @@ ninoUser( $site, 'content@example.com', [ '/_admin/builder/manage', '/_admin/bui
 [ , $loop ] = sourceCall( $site, 'builder/open', [ 'template' => 'page-loop' ] );
 $before = sourceSnapshot( $site );
 $step = static fn( array $texts ): int => sourceCall( $site, 'builder/save', [ 'template' => 'page-loop', 'tree' => $loop['tree'], 'texts' => $texts, 'base' => $loop['stamp'] ] )[0];
-$refused = [ $step( [ '/template/page-loop/list/cap' => [ 'de_DE' => 'Neu' ] ] ), $step( [ '/template/page-loop/list/cap' => [ 'de_DE' => 'Neu' ], '/template/page-loop/list/alt' => [ 'de_DE' => 'Neue Karte' ] ] ) ];
+$foreign = [ $step( [ '/template/page-home/hero/title' => [ 'de_DE' => 'Fremd' ] ] ), $step( [ '/template/frame-header/header/name' => [ 'de_DE' => 'Fremd' ] ] ) ];
 $same = sourceSnapshot( $site ) === $before;
-$allowed = $step( [ '/template/page-loop/list/alt' => [ 'de_DE' => 'Neue Karte' ] ] );
+$allowed = $step( [ '/template/page-loop/list/cap' => [ 'de_DE' => 'Neu' ] ] );
+[ , $loop ] = sourceCall( $site, 'builder/open', [ 'template' => 'page-loop' ] );
+$step = static fn( array $texts ): int => sourceCall( $site, 'builder/save', [ 'template' => 'page-loop', 'tree' => $loop['tree'], 'texts' => $texts, 'base' => $loop['stamp'] ] )[0];
+$allowedBoth = $step( [ '/template/page-loop/list/cap' => [ 'de_DE' => 'Neu zwei' ], '/template/page-loop/list/alt' => [ 'de_DE' => 'Neue Karte' ] ] );
 $words = \Nino\Text::values( $site, '/template/page-loop' );
 
-check( 'the content step writes the alt of a picture of the page and no other attribute that is no link: the caption is 403 - alone or beside an alt - and nothing is written, the alt alone is 200 and is the one that changed',
-	$designed === 200 && $refused === [ 403, 403 ] && $same === true && $allowed === 200 && $words['/template/page-loop/list/alt']['de_DE'] === 'Neue Karte' && $words['/template/page-loop/list/cap']['de_DE'] === 'Unterschrift' );
+check( 'the content step writes the alt and the caption of a picture of the page - 200, alone or together, and the words are the ones written - and a key of another page or of the head of the theme is 403 builder_key and nothing is written',
+	$designed === 200 && $foreign === [ 403, 403 ] && $same === true && $allowed === 200 && $allowedBoth === 200 && $words['/template/page-loop/list/alt']['de_DE'] === 'Neue Karte' && $words['/template/page-loop/list/cap']['de_DE'] === 'Neu zwei' );
+
+// every text attribute of a call of the page: the title of an entry and the label of an icon, written by the content step and by the build, and shown escaped on the page
+\Nino\Text::put( $site, [ '/template/page-texts/q-1/question' => [ 'de_DE' => 'Frage' ], '/template/page-texts/q-1/answer' => [ 'de_DE' => 'Antwort' ], '/template/page-texts/faq/tag' => [ 'de_DE' => 'Uhr' ], '/template/page-texts/faq/cap' => [ 'de_DE' => 'Unterschrift' ], '/template/page-texts/faq/go' => [ 'de_DE' => 'Los' ] ] );
+$question = '/template/page-texts/q-1/question';
+$tag = '/template/page-texts/faq/tag';
+$cap = '/template/page-texts/faq/cap';
+$texts = static function() use ( &$site ): array {
+
+	$now = \Nino\Text::values( $site, '/template/page-texts' );
+
+	return [ $now['/template/page-texts/q-1/question']['de_DE'] ?? '', $now['/template/page-texts/faq/tag']['de_DE'] ?? '', $now['/template/page-texts/faq/cap']['de_DE'] ?? '' ];
+};
+$onPage = static function() use ( &$site ): string {
+
+	$app = $site;
+	$call = ninoVisit( $app, '/texts' );
+	unset( $app['./nino/html/cache'] );
+	$call['/nino/http/response']['body'] = '[template /templates/page-texts]';
+	\Nino\Html::response( $app, $call );
+
+	return (string) $call['/nino/http/response']['body'];
+};
+$account = [ 'content' => [ '/_admin/builder/manage', '/_admin/builder/content/*' ], 'build' => [ '/_admin/builder/manage', '/_admin/builder/build/*' ] ];
+$wrote = [];
+$kept = [];
+
+foreach( $account as $level => $perms ) {
+
+	ninoUser( $site, $level. '-texts@example.com', $perms );
+	$write = static function( array $texts ) use ( &$site ): int {
+
+		[ , $open ] = sourceCall( $site, 'builder/open', [ 'template' => 'page-texts' ] );
+
+		return sourceCall( $site, 'builder/save', [ 'template' => 'page-texts', 'tree' => $open['tree'], 'texts' => $texts, 'base' => $open['stamp'] ] )[0];
+	};
+	$before = sourceSnapshot( $site );
+	$kept[$level] = [ $write( [ '/template/page-texts/q-1/answer' => [ 'de_DE' => 'Ohne Recht' ], '/template/page-home/hero/title' => [ 'de_DE' => 'Fremd' ] ] ), $write( [ '/template/page-home/hero/title' => [ 'de_DE' => 'Fremd' ] ] ), $write( [ '/template/frame-header/header/name' => [ 'de_DE' => 'Fremd' ] ] ), $write( [ $cap => [ 'de_DE' => 'Mixed '. $level ] ] ) ];
+	$kept[$level][] = sourceSnapshot( $site ) === $before;
+	$wrote[$level] = [ $write( [ $question => [ 'de_DE' => 'Frage '. $level ] ] ) ];
+	$wrote[$level][] = $write( [ $tag => [ 'de_DE' => 'Uhr '. $level ] ] );
+	$wrote[$level][] = $texts();
+}
+
+check( 'the content step and the build write the title of an entry and the label of an icon of the page - 200, the words are the ones written -, and no key of another page or of the head of the theme, no text that a link reads as its target as well, is written: 403 builder_key and nothing is written',
+	$wrote === [ 'content' => [ 200, 200, [ 'Frage content', 'Uhr content', 'Unterschrift' ] ], 'build' => [ 200, 200, [ 'Frage build', 'Uhr build', 'Unterschrift' ] ] ]
+	&& $kept === [ 'content' => [ 403, 403, 403, 403, true ], 'build' => [ 403, 403, 403, 403, true ] ] );
+
+$evil = '"><script>alert(1)</script>';
+ninoUser( $site, 'content-texts@example.com', $account['content'] );
+[ , $texty ] = sourceCall( $site, 'builder/open', [ 'template' => 'page-texts' ] );
+$put = sourceCall( $site, 'builder/save', [ 'template' => 'page-texts', 'tree' => $texty['tree'], 'texts' => [ $question => [ 'de_DE' => $evil ], $tag => [ 'de_DE' => $evil ] ], 'base' => $texty['stamp'] ] )[0];
+$page = $onPage();
+
+check( 'a script that the content step writes as the title of an entry and the label of an icon is escaped on the page: the title and the aria-label carry the quote and the bracket as entities and the page has no script of it',
+	$put === 200 && str_contains( $page, '<script>alert(1)' ) === false && str_contains( $page, '<h3 class="accordion-item-title">&quot;&gt;alert(1)</h3>' ) === true && str_contains( $page, 'aria-label="&quot;&gt;alert(1)"' ) === true );
+
+// the same text that a link reads as its target is the one that designs: 200, and the link goes where the text says
+ninoUser( $site, 'designer@example.com', [ '/_admin/builder/manage', '/_admin/builder/design/*', '/_admin/routes/manage' ] );
+[ , $texty ] = sourceCall( $site, 'builder/open', [ 'template' => 'page-texts' ] );
+$mixed = sourceCall( $site, 'builder/save', [ 'template' => 'page-texts', 'tree' => $texty['tree'], 'texts' => [ $cap => [ 'de_DE' => 'page:/home' ] ], 'base' => $texty['stamp'] ] )[0];
+
+check( 'a text that a link reads as its target as well is written by the design: 200', $mixed === 200 );
 
 // the text a link reads is where the link goes: the content step writes it, a good target being the only one it takes
 [ , $home ] = sourceCall( $site, 'builder/open', [ 'template' => 'page-home' ] );
