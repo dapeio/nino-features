@@ -101,6 +101,7 @@ return [
 	// client
 	'client.address' => 'Address',
 	'client.company' => 'Company',
+	'client.division' => 'Division',
 	'client.email' => 'Email',
 	'client.name' => 'Name',
 	'client.vat' => 'VAT ID',
@@ -112,6 +113,8 @@ return [
 	'clientfield.city' => 'City',
 	'clientfield.company' => 'Company',
 	'clientfield.country' => 'Country (code)',
+	'clientfield.division' => 'Division',
+	'clientfield.division-hint' => 'The division is the default for new projects of this client. Existing projects, invoices and quotes don\'t change.',
 	'clientfield.email' => 'Email',
 	'clientfield.name' => 'Name',
 	'clientfield.phone' => 'Phone',
@@ -123,6 +126,7 @@ return [
 	'clients.active' => 'active',
 	'clients.bare' => 'no data yet',
 	'clients.count' => '%s of %s',
+	'clients.division' => 'Division',
 	'clients.empty' => 'No clients yet. Add the first one with "New client".',
 	'clients.inactive' => 'inactive',
 	'clients.new' => 'New client',
@@ -135,6 +139,7 @@ return [
 	'column.city' => 'City',
 	'column.client' => 'Client',
 	'column.company' => 'Company',
+	'column.division' => 'Division',
 	'column.number' => 'Number',
 	'column.person' => 'Name',
 	'column.state' => 'Status',
@@ -185,6 +190,8 @@ return [
 	'dialog.yes' => 'Yes',
 
 	// division
+	'division.all' => 'All divisions',
+	'division.none' => 'No division',
 	'division.unknown' => 'Unknown (%s)',
 
 	// down

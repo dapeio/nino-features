@@ -10,7 +10,7 @@
 	'use strict';
 
 	const core = wn.Nino.crm.core;
-	const { ADDRESS, CLIENT_FIELDS, PAGE_SIZE, WIPE_STAYS, addApp, addBlock, addCardTab, addKey, addMenu, addPage, addSearch, addSettingsSection, addSettingsTab, addTile, addWipe, api, append, ask, badge, call, card, cardFacts, cardList, cardStrip, clear, clientField, clientPicker, clientTitle, columnRole, columnTd, columnTh, copyText, coreValues, countOpen, dataList, deviceCard, dialog, dmy, el, entryFailed, entryNode, errorText, extraText, failed, formDone, formList, formOf, formParts, formValues, guarded, has, head, headItems, headParts, holds, homeHint, iconButton, keepSearch, kitOf, kv, link, listColumns, listMarks, loadColumns, loadFailed, loading, logbookKind, mailtoOf, menu, needExtra, needKnown, note, overviewBlocks, overviewTiles, owe, packageStates, pagerOf, pickerClients, projectLabel, projectNo, refresh, refuseAt, reveal, saver, search, searchBox, sentenceWith, settingsOrdered, settingsTabs, setupStray, setupWhole, sortHead, stamp, state, step, stepList, stepStand, submitter, t, tabPattern, telOf, tile, toast, unsaver, valuesOfForm, wipeLines, wipeSentence, wordOf } = core;
+	const { ADDRESS, CLIENT_FIELDS, DIVISION_ANY, PAGE_SIZE, WIPE_STAYS, addApp, addBlock, addCardTab, addKey, addMenu, addPage, addSearch, addSettingsSection, addSettingsTab, addTile, addWipe, api, append, ask, badge, call, card, cardFacts, cardList, cardStrip, clear, clientField, clientPicker, clientTitle, columnRole, columnTd, columnTh, copyText, coreValues, countOpen, dataList, deviceCard, dialog, dmy, el, entryFailed, entryNode, errorText, extraText, failed, formDone, formList, formOf, formParts, formValues, guarded, has, head, headItems, headParts, holds, homeHint, iconButton, keepSearch, kitOf, kv, link, listColumns, listMarks, loadColumns, loadFailed, loading, logbookKind, mailtoOf, menu, needExtra, needKnown, note, overviewBlocks, overviewTiles, owe, packageStates, pagerOf, pickerClients, projectLabel, projectNo, refresh, refuseAt, reveal, saver, search, searchBox, sentenceWith, settingsOrdered, settingsTabs, setupStray, setupWhole, sortHead, stamp, state, step, stepList, stepStand, submitter, t, tabPattern, telOf, tile, toast, unsaver, valuesOfForm, wipeLines, wipeSentence, wordOf } = core;
 
 	/**
 	 *	@param		{Object}	need						An entry of needs()
@@ -102,6 +102,78 @@
 
 		return el( 'input', { id : id || 'f-'+ name, type : name === 'email' ? 'email' : 'text', value : value, maxlength : limit, autocomplete : 'off', inputmode : name === 'phone' ? 'tel' : null, list : name === 'country' ? 'countries' : null } );
 	};
+	// The division of a client is the key of one of the divisions that crm-clients/list and crm-clients/get name with their answer ('' for none). The key is no field of CLIENT_FIELDS: it stands in the form only where the
+	// business has divisions, and what the form does not hold is not posted. A key that no division has (its element is gone) stays what the client has, is shown as unknown and is posted as it is
+	/**
+	 *	@param		{Array}		divisions				As the server lists them: key, title, order
+	 *	@param		{string}	key
+	 *
+	 *	@return		{string}									The title of the division; the word for an unknown one where no division has the key
+	 */
+	const divisionWord = function( divisions, key ) {
+
+		const found = divisions.find( function( one ) { return one.key === key } );
+
+		return found === undefined ? t( 'division.unknown', key ) : found.title;
+	};
+	/**
+	 *	The choices of a division, none first: the divisions in the order the server lists them, then a key that no division has (the one a client has)
+	 *
+	 *	@param		{Array}		divisions
+	 *	@param		{Array}		[kept]					Keys that are no division but stay a choice
+	 *
+	 *	@return		{Array}									[ key, word ] of each
+	 */
+	const divisionChoices = function( divisions, kept ) {
+		return [ [ '', t( 'division.none' ) ] ].concat( divisions.map( function( one ) { return [ one.key, one.title ] } ), ( kept || [] ).map( function( key ) { return [ key, divisionWord( divisions, key ) ] } ) );
+	};
+	/**
+	 *	The row of the form of a client for its division
+	 *
+	 *	@param		{Array}		divisions
+	 *	@param		{string}	value						The key the client has
+	 *
+	 *	@return		{Array}									The row; none where the business has no division
+	 */
+	const divisionRows = function( divisions, value ) {
+
+		if( divisions.length === 0 )
+			return [];
+
+		const unknown = value !== '' && divisions.some( function( one ) { return one.key === value } ) === false ? [ value ] : [];
+
+		return [ { name : 'division', label : t( 'clientfield.division' ), hint : t( 'clientfield.division-hint' ), control : el( 'select', { id : 'f-division', value : value },
+			divisionChoices( divisions, unknown ).map( function( choice ) { return el( 'option', { value : choice[0], text : choice[1] } ) } ) ) } ];
+	};
+	/**
+	 *	@param		{Array}		clients
+	 *	@param		{Array}		divisions
+	 *
+	 *	@return		{Array}									The keys that clients have and no division has
+	 */
+	const divisionOrphans = function( clients, divisions ) {
+
+		const keys = [];
+
+		clients.forEach( function( client ) {
+			if( client.division !== undefined && client.division !== '' && keys.includes( client.division ) === false && divisions.some( function( one ) { return one.key === client.division } ) === false )
+				keys.push( client.division );
+		} );
+
+		return keys.sort();
+	};
+	/**
+	 *	Narrow the list of the clients to a division: the one place that sets the choice (the switch of the bar, which the surface keeps for the device, sets it before the list is drawn)
+	 *
+	 *	@param		{string}	key						DIVISION_ANY for all, '' for the clients that have none, else a key
+	 *
+	 *	@return		{void}
+	 */
+	const clientDivision = function( key ) {
+
+		state.cfilter.division = key;
+		state.cfilter.page = 1;
+	};
 	/**
 	 *	The row of the form of a client that says whether it is a business
 	 *
@@ -144,10 +216,10 @@
 		active : function( client ) { return client.active === true ? 1 : 0 },
 	};
 	/**
-	 *	The rows the list of the clients shows: the search over number, company, name, mail and city, then the order (a tie goes by the id)
+	 *	The rows the list of the clients shows: those of the division the filter names, the search over number, company, name, mail and city, then the order (a tie goes by the id)
 	 *
 	 *	@param		{Array}		clients
-	 *	@param		{Object}	filter					q, sort, dir
+	 *	@param		{Object}	filter					q, sort, dir, division
 	 *
 	 *	@return		{Array}
 	 */
@@ -157,7 +229,7 @@
 		const key = clientKeys[filter.sort] || clientKeys.number;
 
 		const rows = clients.filter( function( client ) {
-			return query === '' || ( client.number+ ' '+ client.company+ ' '+ client.name+ ' '+ client.email+ ' '+ client.city ).toLowerCase().includes( query );
+			return ( filter.division === DIVISION_ANY || ( client.division || '' ) === filter.division ) && ( query === '' || ( client.number+ ' '+ client.company+ ' '+ client.name+ ' '+ client.email+ ' '+ client.city ).toLowerCase().includes( query ) );
 		} );
 
 		rows.sort( function( a, b ) {
@@ -189,6 +261,7 @@
 			}
 
 			state.people = answer.body.clients;
+			state.divisions = Array.isArray( answer.body.divisions ) === true ? answer.body.divisions : [];
 			state.erasing = Array.isArray( answer.body.erasing ) === true ? answer.body.erasing : [];
 			state.wiping = answer.body.wiping === true;
 
@@ -202,6 +275,13 @@
 	const drawClients = function() {
 
 		const filter = state.cfilter;
+		const divisions = state.divisions;
+		const orphans = divisionOrphans( state.people, divisions );
+
+		// A choice that is none of the divisions (the last one was deleted, a key is gone) would narrow the list to nothing: the list takes all of the clients
+		if( filter.division !== DIVISION_ANY && ( divisions.length === 0 || divisionChoices( divisions, orphans ).some( function( choice ) { return choice[0] === filter.division } ) === false ) )
+			filter.division = DIVISION_ANY;
+
 		const rows = visibleClients( state.people, filter );
 		const pages = Math.max( 1, Math.ceil( rows.length / PAGE_SIZE ) );
 
@@ -211,9 +291,10 @@
 		const again = function() { drawClients() };
 		const heading = function( key, label, right ) { return sortHead( filter, key, label, right, again, 1 ) };
 		const extra = listColumns( 'client' );
+		const divided = divisions.length > 0 ? 1 : 0;
 
 		const body = el( 'tbody', {}, shown.length === 0
-			? el( 'tr', { class: 'plain' }, el( 'td', { colspan: String( 5 + extra.length ), class: 'muted', text: state.people.length === 0 ? t( 'clients.empty' ) : t( 'clients.none' ) } ) )
+			? el( 'tr', { class: 'plain' }, el( 'td', { colspan: String( 5 + divided + extra.length ), class: 'muted', text: state.people.length === 0 ? t( 'clients.empty' ) : t( 'clients.none' ) } ) )
 			: shown.map( function( client ) {
 				return el( 'tr', { dataset: { id: client.id }, on: { click: function() { wn.location.hash = '#client-'+ client.id } } },
 					el( 'td', { class: 'num' }, link( '#client-'+ client.id, client.number ) ),
@@ -221,12 +302,13 @@
 						listMarks( 'client', client ) ),
 					el( 'td', { text: client.name } ),
 					el( 'td', {}, client.city, client.country !== 'DE' ? el( 'span', { class: 'muted', text: ' ('+ client.country+ ')' } ) : null ),
+					divided === 0 ? null : el( 'td', { class: ( client.division || '' ) === '' ? 'muted' : null, text: ( client.division || '' ) === '' ? '–' : divisionWord( divisions, client.division ) } ),
 					extra.map( function( column ) { return columnTd( column, client ) } ),
 					el( 'td', {}, clientBadge( client ) ) );
 			} ) );
 
 		const table = el( 'div', { class: 'card wrap-x' }, el( 'table', { class: 'tbl' },
-			el( 'thead', {}, el( 'tr', {}, heading( 'number', t( 'column.number' ) ), heading( 'company', t( 'column.company' ) ), heading( 'person', t( 'column.person' ) ), heading( 'city', t( 'column.city' ) ), extra.map( columnTh ), heading( 'active', t( 'column.state' ) ) ) ),
+			el( 'thead', {}, el( 'tr', {}, heading( 'number', t( 'column.number' ) ), heading( 'company', t( 'column.company' ) ), heading( 'person', t( 'column.person' ) ), heading( 'city', t( 'column.city' ) ), divided === 0 ? null : el( 'th', { scope: 'col', text: t( 'column.division' ) } ), extra.map( columnTh ), heading( 'active', t( 'column.state' ) ) ) ),
 			body ) );
 
 		reveal();
@@ -236,10 +318,13 @@
 				filter.q = event.target.value;
 				filter.page = 1;
 				keepSearch( drawClients, true );
-			} } ), state.wiping === true
+			} } ), divided === 0 ? null : el( 'select', { id: 'c-division', 'aria-label': t( 'clients.division' ), value: filter.division, on: { change: function( event ) {
+				clientDivision( event.target.value );
+				again();
+			} } }, el( 'option', { value: DIVISION_ANY, text: t( 'division.all' ) } ), divisionChoices( divisions, orphans ).map( function( choice ) { return el( 'option', { value: choice[0], text: choice[1] } ) } ) ), state.wiping === true
 				? [ el( 'button', { type : 'button', class : 'btn primary', id : 'new-client', disabled : true, 'aria-describedby' : 'new-client-why', title : t( 'clients.new-wiping' ) , text : t( 'clients.new' ) } ), el( 'span', { class : 'state-note', id : 'new-client-why', text : t( 'clients.new-wiping' ) } ) ]
 				: link( '#client-new', t( 'clients.new' ), { class: 'btn primary', id: 'new-client' } ) ) );
-		append( state.main, [ state.wiping === true ? pendingWipe( state.view ) : null, state.erasing.map( pendingDelete ), cardList( table, 'clients', [ 'id', 'who', 'sub', 'city' ].concat( extra.map( columnRole ), [ 'state' ] ), filter, again ), pagerOf( filter, pages, again ) ] );
+		append( state.main, [ state.wiping === true ? pendingWipe( state.view ) : null, state.erasing.map( pendingDelete ), cardList( table, 'clients', [ 'id', 'who', 'sub', 'city' ].concat( divided === 0 ? [] : [ 'division:l' ], extra.map( columnRole ), [ 'state' ] ), filter, again ), pagerOf( filter, pages, again ) ] );
 	};
 	// --- The card of a client -------------------------------------------------------------------------------------------------
 
@@ -267,7 +352,7 @@
 				if( state.view !== mine )
 					return;
 
-				drawClient( { client : answers[0].body.client, projects : projects === null ? null : projects.projects, shared : projects !== null && Array.isArray( projects.shared ) ? projects.shared : [], editing : false, box : null, master : null } );
+				drawClient( { client : answers[0].body.client, divisions : Array.isArray( answers[0].body.divisions ) === true ? answers[0].body.divisions : [], projects : projects === null ? null : projects.projects, shared : projects !== null && Array.isArray( projects.shared ) ? projects.shared : [], editing : false, box : null, master : null } );
 			} );
 		} );
 	};
@@ -293,12 +378,13 @@
 				[ t( 'client.vat' ), client.vat_id ],
 				[ t( 'card.business' ), client.business === true ? t( 'card.business-yes' ) : t( 'card.business-no' ) ],
 				[ t( 'card.buyer-reference' ), client.buyer_reference ],
+				[ t( 'client.division' ), view.divisions.length === 0 || ( client.division || '' ) === '' ? '' : divisionWord( view.divisions, client.division ) ],
 				[ t( 'card.since' ), dmy( client.created ) ],
 			].concat( cardFacts( 'client', view ) ) ) );
 		}
 
 		const form = formOf();
-		const rows = CLIENT_FIELDS.map( function( name ) { return { name : name, label : t( 'clientfield.'+ name ), control : clientControl( name, client[name] ) } } ).concat( [ businessRow( client.business === true ) ] );
+		const rows = CLIENT_FIELDS.map( function( name ) { return { name : name, label : t( 'clientfield.'+ name ), control : clientControl( name, client[name] ) } } ).concat( [ businessRow( client.business === true ) ], divisionRows( view.divisions, client.division || '' ) );
 		const save = el( 'button', { type: 'submit', class: 'btn sm primary', id: 'client-save', title: t( 'save.shortcut' ), text: t( 'form.save' ) } );
 
 		const kit = kitOf( view.mine );
@@ -919,9 +1005,27 @@
 
 	const clientNewScreen = function( where, mine ) {
 
+		loading();
+
+		// The divisions are the answer of the list: the form has the choice of them where the business has some, and a list that cannot be read is no list without them
+		api( 'crm-clients/list' ).then( function( answer ) {
+
+			if( state.view !== mine )
+				return;
+
+			if( answer.ok !== true ) {
+				loadFailed( answer, 'error.load', function() { core.route() } );
+				return;
+			}
+
+			drawClientNew( Array.isArray( answer.body.divisions ) === true ? answer.body.divisions : [], mine );
+		} );
+	};
+	const drawClientNew = function( divisions, mine ) {
+
 		const form = formOf();
 		const kit = kitOf( mine, form );
-		const rows = CLIENT_FIELDS.map( function( name ) { return { name : name, label : t( 'clientfield.'+ name ), control : clientControl( name, name === 'country' ? 'DE' : '' ) } } ).concat( [ businessRow( false ) ] );
+		const rows = CLIENT_FIELDS.map( function( name ) { return { name : name, label : t( 'clientfield.'+ name ), control : clientControl( name, name === 'country' ? 'DE' : '' ) } } ).concat( [ businessRow( false ) ], divisionRows( divisions, '' ) );
 		const create = el( 'button', { type: 'submit', class: 'btn primary', id: 'client-create', title: t( 'save.shortcut' ), text: t( 'newclient.create' ) } );
 		const master = formList( rows, form );
 		const parts = formParts( 'client-new', kit, form );

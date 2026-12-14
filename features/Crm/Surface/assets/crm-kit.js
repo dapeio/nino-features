@@ -42,6 +42,8 @@
 	const PICK_MAX = 10;
 	// An address a package may give: a hash of the page or a path of this site, never a second host
 	const ADDRESS = /^(?:#|\/(?!\/))[^\s\\\u0000-\u001f\u007f]*$/;
+	// The choice of a list that narrows to a division: all of them. '' is the clients that have none; a key never has the character
+	const DIVISION_ANY = '*';
 	const CLIENT_FIELDS = [ 'company', 'name', 'street', 'zip', 'city', 'country', 'email', 'phone', 'vat_id', 'buyer_reference' ];
 	const RELOAD_KEY = 'crm-reloaded';
 	const HOME_KEY = 'crm-surface-homescreen';
@@ -61,7 +63,7 @@
 		Object.assign( state, {
 			base : '', day : '', csrf : '', perm : '', locale : 'en_US', perms : { crm : true, elements : false, text : false }, user : '', texts : {}, links : {}, packages : {},
 			settings : {}, clients : [], summary : null, people : [], erasing : [], wiping : false,
-			cfilter : { q : '', sort : 'number', dir : 1, page : 1 },
+			cfilter : { q : '', sort : 'number', dir : 1, page : 1, division : DIVISION_ANY }, divisions : [],
 			row : null, chord : false,
 			wfilter : { q : '', page : 1 }, wbody : null, phases : [], jclients : [], jpick : null, jfilter : { q : '', all : false, client : '', phase : '', page : 1 }, jbody : null, busy : null, saver : {}, company : null,
 			app : '', device : { remembered : false, count : 0 }, follow : null, view : 0, entered : false, seen : null, tab : '', at : '', leaving : '', draft : null, saving : false, queued : false, pending : null, mailnotes : null, settingsRedraw : null, settingsInput : null, tabFocus : false, timer : null, main : null, toast : null, dialogs : null, booted : false, lit : '',
@@ -2448,6 +2450,6 @@
 		return el( 'span', { class: 'pno num', text: projectLabel( id ) } );
 	};
 
-	Object.assign( core, { ADDRESS, CLIENT_FIELDS, PAGE_SIZE, PHONE, SEARCH_MAX, api, append, ask, badge, call, card, cardList, charCount, clear, clientField, clientPicker, clientTitle, closeMenus, countOpen, deviceCard, dialog, dmy, el, errorText, failed, formList, formOf, head, hm, holds, home, homeHint, homeOffer, homePut, icon, iconButton, keepRoles, keepSearch, kv, leave, link, loadFailed, loading, mailtoOf, menu, note, owe, pagerOf, phone, pickerClients, post, projectLabel, projectNo, projectText, quietField, quietText, refresh, refuseAt, refusedText, reset, reveal, saver, search, searchBox, unsaved, shortcut, showLink, sortHead, stamp, state, step, submitter, t, telOf, tile, toast, today, unsaver, valuesOfForm } );
+	Object.assign( core, { ADDRESS, CLIENT_FIELDS, DIVISION_ANY, PAGE_SIZE, PHONE, SEARCH_MAX, api, append, ask, badge, call, card, cardList, charCount, clear, clientField, clientPicker, clientTitle, closeMenus, countOpen, deviceCard, dialog, dmy, el, errorText, failed, formList, formOf, head, hm, holds, home, homeHint, homeOffer, homePut, icon, iconButton, keepRoles, keepSearch, kv, leave, link, loadFailed, loading, mailtoOf, menu, note, owe, pagerOf, phone, pickerClients, post, projectLabel, projectNo, projectText, quietField, quietText, refresh, refuseAt, refusedText, reset, reveal, saver, search, searchBox, unsaved, shortcut, showLink, sortHead, stamp, state, step, submitter, t, telOf, tile, toast, today, unsaver, valuesOfForm } );
 
 } )( window, document );

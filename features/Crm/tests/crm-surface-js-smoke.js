@@ -959,6 +959,188 @@ const values = function( w, selector ) { return inMain( w, selector ).map( funct
 		check( 'a new client: the fields of the master data are posted - the core\'s own and nothing else - and the card of the client opens', post !== undefined && post.data.company === 'Fresh Ltd' && post.data.email === 'fresh@example.com' && post.data.business === false && Object.keys( post.data ).every( function( name ) { return [ 'company', 'name', 'street', 'zip', 'city', 'country', 'email', 'phone', 'vat_id', 'buyer_reference', 'business' ].includes( name ) } ) && w.location.hash === '#client-9' );
 	}
 
+	// the division of a client: where the business has divisions the form, the card and the list have it (a choice with "no division" first, a column, a filter); where it has none nothing of it is drawn or posted
+	{
+		const DIVISIONS = [ { key : 'alpha', title : 'Alpha Title', order : 10 }, { key : 'beta', title : 'Beta Title', order : 20 } ];
+		const ONE = Object.assign( {}, CLIENTS[0], { division : 'alpha' } );
+		const TWO = Object.assign( {}, CLIENTS[1], { division : '' } );
+		const THREE = Object.assign( {}, CLIENTS[2], { division : 'gone' } );
+		const FOUR = Object.assign( {}, CLIENTS[0], { id : 4, number : 'K-0004', title : 'Beta Co', company : 'Beta Co', name : '', division : 'beta' } );
+		const WITH = [ ONE, TWO, THREE, FOUR ];
+		const divided = function( clients, refusal ) {
+			return server( {
+				'crm-clients/list' : function() { return [ 200, { clients : clients, divisions : DIVISIONS, erasing : [] } ] },
+				'crm-clients/get' : function( data ) { const one = clients.find( function( client ) { return String( client.id ) === data.id } ); return one === undefined ? [ 404, { error : 'x', code : 'crm_clients_unknown' } ] : [ 200, { client : one, divisions : DIVISIONS } ] },
+				'crm-clients/save' : function( data ) { return refusal !== undefined ? refusal : [ 200, { client : Object.assign( {}, clients[0], data, { id : data.id === undefined ? 9 : Number( data.id ), number : 'K-0009' } ), packages : {} } ] },
+			} );
+		};
+		const options = function( w, selector ) { return inMain( w, selector+ ' option' ).map( function( node ) { return node.value+ '='+ node.textContent } ).join( '|' ) };
+		const numbers = function( w ) { return inMain( w, 'tbody tr' ).map( function( row ) { return row.dataset.id } ).join() };
+		const edit = async function( w ) {
+			click( w, inMain( w, '.menu button' ).find( function( button ) { return button.textContent === texts['card.edit'] } ) );
+			await settle();
+		};
+		const save = async function( w, selector ) {
+			fire( inMain( w, selector )[0], 'submit', { preventDefault : function() {} } );
+			await settle();
+		};
+
+		// Without a division: no choice in the forms, no column and no filter in the list, no row in the card, and no division in what is posted
+		{
+			const list = world( { hash : '#clients', answers : server() } );
+			const card = world( { hash : '#client-1', answers : server() } );
+			const fresh = world( { hash : '#client-new', answers : server() } );
+
+			await settle();
+			await edit( card );
+			type( inMain( card, '#f-city' )[0], 'Lübeck' );
+			await save( card, '#master' );
+			type( inMain( fresh, '#f-company' )[0], 'Fresh Ltd' );
+			await save( fresh, '#new-client-form' );
+
+			check( 'where the business has no division the list of the clients has no column and no filter for it', inMain( list, '#c-division' ).length === 0 && inMain( list, 'th' ).every( function( head ) { return head.textContent.indexOf( texts['column.division'] ) === -1 } ) && inMain( list, 'tbody tr' )[0].children.length === 5 );
+			check( 'the card of a client has no row for it, and the forms of a client no choice', inMain( card, '#f-division' ).length === 0 && inMain( fresh, '#f-division' ).length === 0 && hasText( card.main, texts['client.division'] ) === false );
+			check( 'and what the forms post has no division, the posts of the card and of a new client', card.last( 'crm-clients/save' ).data.city === 'Lübeck' && card.last( 'crm-clients/save' ).data.division === undefined && fresh.last( 'crm-clients/save' ).data.company === 'Fresh Ltd' && fresh.last( 'crm-clients/save' ).data.division === undefined );
+		}
+
+		// The list: a column with the title of the division of each client ("unknown" with the key for one no division has), a filter of all, none, each division and each unknown key
+		{
+			const w = world( { hash : '#clients', answers : divided( WITH ) } );
+			await settle();
+
+			const cells = inMain( w, 'tbody tr' ).map( function( row ) { return row.children[4].textContent } ).join( '|' );
+
+			check( 'where the business has divisions the list of the clients has a column with the title of the division of each client, a dash where it has none and the word for an unknown key', inMain( w, 'th' ).some( function( head ) { return head.textContent === texts['column.division'] } ) && cells === 'Alpha Title|–|'+ texts['division.unknown'].replace( '%s', 'gone' )+ '|Beta Title' );
+			check( 'the filter offers all divisions, none, the divisions in their order and the key that no division has', options( w, '#c-division' ) === '*='+ texts['division.all']+ '|='+ texts['division.none']+ '|alpha=Alpha Title|beta=Beta Title|gone='+ texts['division.unknown'].replace( '%s', 'gone' ) && inMain( w, '#c-division' )[0].value === '*' && numbers( w ) === '1,2,3,4' );
+
+			selectValue( inMain( w, '#c-division' )[0], 'alpha' );
+			const alpha = numbers( w );
+			selectValue( inMain( w, '#c-division' )[0], '' );
+			const none = numbers( w );
+			selectValue( inMain( w, '#c-division' )[0], 'gone' );
+			const gone = numbers( w );
+			selectValue( inMain( w, '#c-division' )[0], 'beta' );
+			type( inMain( w, '#q' )[0], 'zzz' );
+
+			check( 'the filter shows the clients of the division, the clients that have none for "no division" and the clients of an unknown key', alpha === '1' && none === '2' && gone === '3' );
+			check( 'the filter and the search narrow together, and the count says how many of all', inMain( w, 'tbody tr' ).length === 1 && hasText( w.main, texts['clients.none'] ) && inMain( w, '#c-division' )[0].value === 'beta' );
+
+			type( inMain( w, '#q' )[0], '' );
+
+			check( 'with the search cleared the filter holds', numbers( w ) === '4' && hasText( w.main, texts['clients.count'].replace( '%s', '1' ).replace( '%s', '4' ) ) );
+
+			const english = world( { hash : '#clients', answers : divided( WITH ), locale : 'en_US' } );
+			await settle();
+
+			check( 'the words of the list are the page\'s: all divisions in English', options( english, '#c-division' ).indexOf( '*='+ textsEn['division.all']+ '|='+ textsEn['division.none'] ) === 0 && inMain( english, 'th' ).some( function( head ) { return head.textContent === textsEn['column.division'] } ) );
+		}
+
+		// A division that is gone from the divisions while the filter stands on it: the list is all of the clients, not none
+		{
+			let divisions = DIVISIONS;
+			const w = world( { hash : '#clients', answers : server( { 'crm-clients/list' : function() { return [ 200, { clients : [ ONE, TWO ], divisions : divisions, erasing : [] } ] } } ) } );
+			await settle();
+
+			selectValue( inMain( w, '#c-division' )[0], 'alpha' );
+			divisions = [];
+			w.location.hash = '#projects';
+			w.send( 'hashchange', {} );
+			await settle();
+			w.location.hash = '#clients';
+			w.send( 'hashchange', {} );
+			await settle();
+
+			check( 'where the last division is gone the filter is all of the clients, and the list has no filter and no column', numbers( w ) === '1,2' && inMain( w, '#c-division' ).length === 0 );
+		}
+
+		// The card: the title of the division under the facts, the word for an unknown key, nothing for a client with none
+		{
+			const one = world( { hash : '#client-1', answers : divided( WITH ) } );
+			const two = world( { hash : '#client-2', answers : divided( WITH ) } );
+			const three = world( { hash : '#client-3', answers : divided( WITH ) } );
+			await settle();
+
+			check( 'the card shows the title of the division of the client, the word for an unknown key with it, and nothing for a client that has none', hasText( inMain( one, '#master' )[0], texts['client.division']+ 'Alpha Title' ) && hasText( inMain( three, '#master' )[0], texts['client.division']+ texts['division.unknown'].replace( '%s', 'gone' ) ) && hasText( inMain( two, '#master' )[0], texts['client.division'] ) === false );
+		}
+
+		// The form of the master data: a choice that stands on the division of the client; a change posts the key, and a save that leaves it posts it as it is - an unknown key too
+		{
+			const w = world( { hash : '#client-1', answers : divided( WITH ) } );
+			await settle();
+			await edit( w );
+
+			check( 'the form of the master data has the choice of the divisions, no division first, standing on the division of the client, with the sentence that the division is the default of new projects only', options( w, '#f-division' ) === '='+ texts['division.none']+ '|alpha=Alpha Title|beta=Beta Title' && inMain( w, '#f-division' )[0].value === 'alpha' && hasText( inMain( w, '#master' )[0], texts['clientfield.division-hint'] ) && /Bestehende Projekte und Belege/.test( texts['clientfield.division-hint'] ) );
+
+			selectValue( inMain( w, '#f-division' )[0], 'beta' );
+			await save( w, '#master' );
+
+			check( 'a save with another choice posts the key, and the card shows the title of the new one', w.last( 'crm-clients/save' ).data.division === 'beta' && w.last( 'crm-clients/save' ).data.id === '1' && hasText( inMain( w, '#master' )[0], 'Beta Title' ) );
+
+			const none = world( { hash : '#client-1', answers : divided( WITH ) } );
+			await settle();
+			await edit( none );
+			selectValue( inMain( none, '#f-division' )[0], '' );
+			await save( none, '#master' );
+
+			check( 'no division is posted as the empty key', none.last( 'crm-clients/save' ).data.division === '' );
+
+			const gone = world( { hash : '#client-3', answers : divided( WITH ) } );
+			await settle();
+			await edit( gone );
+
+			check( 'a key that no division has is a choice of its own, the last, and stands selected', options( gone, '#f-division' ) === '='+ texts['division.none']+ '|alpha=Alpha Title|beta=Beta Title|gone='+ texts['division.unknown'].replace( '%s', 'gone' ) && inMain( gone, '#f-division' )[0].value === 'gone' );
+
+			type( inMain( gone, '#f-city' )[0], 'Kiel' );
+			await save( gone, '#master' );
+
+			check( 'a save of another field posts the unknown key as it is', gone.last( 'crm-clients/save' ).data.city === 'Kiel' && gone.last( 'crm-clients/save' ).data.division === 'gone' );
+
+			// The notes are saved with the client as it is: the key of its division goes with them, not a division of the form
+			const notes = world( { hash : '#client-3', answers : divided( WITH ) } );
+			await settle();
+			click( notes, inMain( notes, '[data-tab="notes"]' )[0] );
+			await settle();
+			type( inMain( notes, '#notes' )[0], 'A note' );
+			click( notes, inMain( notes, '#notes-save' )[0] );
+			await settle();
+
+			check( 'the notes of a client leave its division as it is: nothing of it is posted', notes.last( 'crm-clients/save' ).data.notes === 'A note' && notes.last( 'crm-clients/save' ).data.division === undefined );
+		}
+
+		// A new client: the choice stands on no division, the key chosen is posted; a refusal of it stands at the choice; a list that cannot be read draws no form
+		{
+			const w = world( { hash : '#client-new', answers : divided( WITH ) } );
+			await settle();
+
+			check( 'the form of a new client has the choice, standing on no division, and the sentence', options( w, '#f-division' ) === '='+ texts['division.none']+ '|alpha=Alpha Title|beta=Beta Title' && inMain( w, '#f-division' )[0].value === '' && hasText( w.main, texts['clientfield.division-hint'] ) );
+
+			type( inMain( w, '#f-company' )[0], 'Fresh Ltd' );
+			selectValue( inMain( w, '#f-division' )[0], 'beta' );
+			await save( w, '#new-client-form' );
+
+			check( 'a new client posts the key chosen', w.last( 'crm-clients/save' ).data.company === 'Fresh Ltd' && w.last( 'crm-clients/save' ).data.division === 'beta' );
+
+			const plain = world( { hash : '#client-new', answers : divided( WITH ) } );
+			await settle();
+			type( inMain( plain, '#f-company' )[0], 'Plain Ltd' );
+			await save( plain, '#new-client-form' );
+
+			check( 'a new client with no choice made posts the empty key: none, not the first division', plain.last( 'crm-clients/save' ).data.division === '' );
+
+			const refused = world( { hash : '#client-new', answers : divided( WITH, [ 400, { error : 'there is no such division', code : 'crm_clients_division', params : [], field : 'division' } ] ) } );
+			await settle();
+			type( inMain( refused, '#f-company' )[0], 'Fresh Ltd' );
+			await save( refused, '#new-client-form' );
+
+			check( 'a division the server refuses is said as a sentence in the toast and at the choice, which is marked', textOf( refused.toast ) === serverWords.de_DE['error.crm_clients_division'] && serverWords.de_DE['error.crm_clients_division'] !== undefined && hasText( inMain( refused, '#f-division' )[0].closest( 'dd' ), serverWords.de_DE['error.crm_clients_division'] ) && inMain( refused, '#f-division' )[0].getAttribute( 'aria-invalid' ) === 'true' );
+
+			const down = world( { hash : '#client-new', answers : server( { 'crm-clients/list' : function() { return [ 500, { error : 'x', code : 'crm_failed' } ] } } ) } );
+			await settle();
+
+			check( 'where the divisions cannot be read the form of a new client is not drawn: no list is no list without divisions', inMain( down, '#new-client-form' ).length === 0 && inMain( down, '#f-company' ).length === 0 );
+		}
+	}
+
 	{
 		const w = world( { hash : '#projects', answers : server() } );
 		await settle();

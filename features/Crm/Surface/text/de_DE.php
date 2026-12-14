@@ -101,6 +101,7 @@ return [
 	// client
 	'client.address' => 'Anschrift',
 	'client.company' => 'Firma',
+	'client.division' => 'Sparte',
 	'client.email' => 'E-Mail',
 	'client.name' => 'Name',
 	'client.vat' => 'USt-IdNr.',
@@ -112,6 +113,8 @@ return [
 	'clientfield.city' => 'Ort',
 	'clientfield.company' => 'Firma',
 	'clientfield.country' => 'Land (Ländercode)',
+	'clientfield.division' => 'Sparte',
+	'clientfield.division-hint' => 'Die Sparte ist die Vorgabe für neue Projekte dieses Kunden. Bestehende Projekte und Belege ändern sich nicht.',
 	'clientfield.email' => 'E-Mail',
 	'clientfield.name' => 'Name',
 	'clientfield.phone' => 'Telefon',
@@ -123,6 +126,7 @@ return [
 	'clients.active' => 'aktiv',
 	'clients.bare' => 'noch ohne Daten',
 	'clients.count' => '%s von %s',
+	'clients.division' => 'Sparte',
 	'clients.empty' => 'Noch keine Kunden. Leg mit „Neuer Kunde“ den ersten an.',
 	'clients.inactive' => 'inaktiv',
 	'clients.new' => 'Neuer Kunde',
@@ -135,6 +139,7 @@ return [
 	'column.city' => 'Ort',
 	'column.client' => 'Kunde',
 	'column.company' => 'Firma',
+	'column.division' => 'Sparte',
 	'column.number' => 'Nummer',
 	'column.person' => 'Name',
 	'column.state' => 'Status',
@@ -185,6 +190,8 @@ return [
 	'dialog.yes' => 'Ja',
 
 	// division
+	'division.all' => 'Alle Sparten',
+	'division.none' => 'Ohne Sparte',
 	'division.unknown' => 'Unbekannt (%s)',
 
 	// down

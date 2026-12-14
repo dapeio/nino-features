@@ -335,7 +335,7 @@
 		formList_[kind].list.filter( function( part ) { return part.done !== null } ).forEach( function( part ) { guarded( function() { return part.done( kit, answer ) } ) } );
 	};
 	/**
-	 *	The fields of a client's form the core posts: the form holds the controls of the packages as well, and they travel under packages
+	 *	The fields of a client's form the core posts: those of CLIENT_FIELDS, the flag business and - where the business has divisions, so that the form has the choice - the division; the form holds the controls of the packages as well, and they travel under packages
 	 *
 	 *	@param		{Object}	form
 	 *
@@ -346,7 +346,7 @@
 		const all = valuesOfForm( form );
 		const values = {};
 
-		CLIENT_FIELDS.concat( [ 'business' ] ).forEach( function( name ) {
+		CLIENT_FIELDS.concat( [ 'business', 'division' ] ).forEach( function( name ) {
 			if( all[name] !== undefined )
 				values[name] = all[name];
 		} );
