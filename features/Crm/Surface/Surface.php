@@ -198,6 +198,8 @@ namespace Nino\Modules\Crm {
 				'texts'    => Surface\Texts::all( $appData ),
 				'links'    => $links + array_map( static function( string $panel ) use ( &$appData ): string { return Hosts::address( $appData, '/_admin/'. \Nino\AdminAddress::of( $panel ) ); }, self::PANELS ),
 				'packages' => (object) Surface\Data::all( $appData ),
+				// The divisions of the business (none where the owner made none): the switch of the rail and of the tasks is drawn from them, and it is not drawn without them
+				'divisions' => \Nino\Modules\Crm\Divisions::list( $appData ),
 			];
 
 			if( $app !== '' )

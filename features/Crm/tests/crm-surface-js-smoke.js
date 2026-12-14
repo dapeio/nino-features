@@ -116,6 +116,10 @@ function world( options ) {
 	mount.id = 'root';
 
 	// The rail is empty: the script draws it from the entries of the core, of the features and of the page
+	// The place of the switch of the divisions, as the page has it in the rail: empty, hidden until the script draws the switch
+	const divisionHost = element('div');
+	divisionHost.id = 'division-switch';
+	divisionHost.hidden = true;
 	const nav = element('nav');
 	nav.id = 'nav';
 	const main = element('main');
@@ -126,11 +130,11 @@ function world( options ) {
 	dialogRoot.id = 'dialogs';
 	const signout = element('button');
 	signout.id = 'signout';
-	[ nav, main, toast, dialogRoot, signout ].forEach( function( node ) { mount.appendChild( node ) } );
+	[ divisionHost, nav, main, toast, dialogRoot, signout ].forEach( function( node ) { mount.appendChild( node ) } );
 
 	const block = element('script');
 	block.id = 'crm-data';
-	block.textContent = JSON.stringify( { base : '', csrf : 'token-1', today : opts.today ?? '2026-11-24', locale : opts.locale ?? 'de_DE', dayLocale : opts.dayLocale, user : { name : 'crm@example.com' }, app : opts.app, perm : '/_admin/crm/manage', perms : opts.perms === undefined ? { crm : true, elements : true, text : true } : opts.perms, device : opts.device, menu : opts.menu, texts : Object.assign( {}, ( opts.locale ?? 'de_DE' ) === 'de_DE' ? texts : textsEn, serverWords[opts.locale ?? 'de_DE'], opts.words ?? {} ), links : { workbench : '/_admin/', site : '/', users : '/_admin/#users' }, packages : opts.packages ?? {} } );
+	block.textContent = JSON.stringify( { base : '', csrf : 'token-1', today : opts.today ?? '2026-11-24', locale : opts.locale ?? 'de_DE', dayLocale : opts.dayLocale, user : { name : 'crm@example.com' }, app : opts.app, perm : '/_admin/crm/manage', perms : opts.perms === undefined ? { crm : true, elements : true, text : true } : opts.perms, device : opts.device, menu : opts.menu, divisions : opts.divisions, texts : Object.assign( {}, ( opts.locale ?? 'de_DE' ) === 'de_DE' ? texts : textsEn, serverWords[opts.locale ?? 'de_DE'], opts.words ?? {} ), links : { workbench : '/_admin/', site : '/', users : '/_admin/#users' }, packages : opts.packages ?? {} } );
 	mount.appendChild( block );
 
 	const page = documentOf( mount );
@@ -233,7 +237,7 @@ function world( options ) {
 		clearTimeout : function( id ) { if( id > 0 && timers[id - 1] ) timers[id - 1].cleared = true },
 		sessionStorage : { getItem : function( key ) { return storage[key] ?? null }, setItem : function( key, value ) { storage[key] = value }, removeItem : function( key ) { delete storage[key] } },
 		// The storage of the device: a map the test can hold on to, or one that throws as a browser with the storage shut does
-		localStorage : { getItem : function( key ) { if( opts.brokenStore === true ) throw new Error('shut'); return local.has( key ) ? local.get( key ) : null }, setItem : function( key, value ) { if( opts.brokenStore === true ) throw new Error('shut'); local.set( key, String( value ) ) } },
+		localStorage : { getItem : function( key ) { if( opts.brokenStore === true ) throw new Error('shut'); return local.has( key ) ? local.get( key ) : null }, setItem : function( key, value ) { if( opts.brokenStore === true ) throw new Error('shut'); local.set( key, String( value ) ) }, removeItem : function( key ) { if( opts.brokenStore === true ) throw new Error('shut'); local.delete( key ) } },
 		open : function( url, target, features ) { opened.push( [ url, target, features ] ); if( opts.blocked === true ) return null; const tab = { opener : 'window' }; tabs.push( tab ); return tab; },
 		// A picture is posted as a form: the action, the data and the file as its fields
 		navigator : opts.clipboard === undefined && opts.iosStandalone !== true ? undefined : Object.assign( opts.clipboard === undefined ? {} : { clipboard : opts.clipboard }, opts.iosStandalone === true ? { standalone : true } : {} ),
@@ -279,7 +283,7 @@ function world( options ) {
 	const app = win.Nino.crm.app;
 
 	const made = {
-		errors : errors, app : app, win : win, page : page, calls : calls, tabs : tabs, main : main, toast : toast, dialogRoot : dialogRoot, nav : nav, timers : timers, dialogs : dialogs, opened : opened, downloads : downloads, reloads : reloads, storage : storage, answers : opts.answers,
+		errors : errors, app : app, win : win, page : page, divisionHost : divisionHost, calls : calls, tabs : tabs, main : main, toast : toast, dialogRoot : dialogRoot, nav : nav, timers : timers, dialogs : dialogs, opened : opened, downloads : downloads, reloads : reloads, storage : storage, answers : opts.answers,
 		location : location, documentListeners : documentListeners, windowListeners : windowListeners, scrolled : scrolled, scrolls : scrolls,
 		queries : queries, local : local,
 		send : function( name, event ) { ( windowListeners[name] || [] ).forEach( function( fn ) { fn( event ) } ) },
@@ -1341,6 +1345,228 @@ const values = function( w, selector ) { return inMain( w, selector ).map( funct
 			const post = w.last( 'elements/save' );
 
 			check( 'a new project has no choice of a division and posts none, the card that opens has the division the server gave it', inMain( w, '#f-division' ).length === 0 && post.data.fields.division === undefined && Object.keys( post.data.fields ).every( function( name ) { return [ 'title', 'client' ].includes( name ) } ) && w.location.hash === '#project-27' && inMain( w, '#project-division' )[0].value === 'alpha' && posts( w ) === 0 );
+		}
+	}
+
+	// the switch of the divisions: one choice in the rail and in the app of the tasks that narrows the clients, the projects and the tasks, kept for the device; none where the business has no division; dimmed on the overview;
+	// read and heard by the packages at Nino.crm.division
+	{
+		const KEY = 'crm-surface-division';
+		const DIVISIONS = [ { key : 'alpha', title : 'Alpha Title', order : 10 }, { key : 'beta', title : 'Beta Title', order : 20 } ];
+		const CL = [ Object.assign( {}, CLIENTS[0], { division : 'alpha' } ), Object.assign( {}, CLIENTS[1], { division : '' } ), Object.assign( {}, CLIENTS[2], { division : 'beta' } ), Object.assign( {}, CLIENTS[0], { id : 4, number : 'K-0004', title : 'Alpha Two', division : 'alpha' } ) ];
+		const row = function( id, division ) { return Object.assign( {}, PROJECTS[0], { id : id, title : 'Project '+ id, division : division, phase : '', done : false } ) };
+		const PR = [ row( '31', 'alpha' ), row( '32', '' ), row( '33', 'beta' ), row( '34', 'alpha' ) ];
+		const open = function( id, division ) { return { id : id, label : 'P-00'+ id, title : 'Project '+ id, client_title : 'Nordlicht', division : division, open : 1 } };
+		const answers = function( divisions ) {
+			return server( {
+				'crm-clients/list' : function() { return [ 200, { clients : CL, divisions : divisions(), erasing : [] } ] },
+				'crm-projects/list' : function() { return [ 200, { missing : false, native : 'de_DE', phases : PHASES, divisions : divisions(), projects : PR } ] },
+				'crm-tasks/open' : function() { return [ 200, { projects : [ open( '31', 'alpha' ), open( '32', '' ), open( '33', 'beta' ) ], others : [ open( '34', 'alpha' ) ] } ] },
+			} );
+		};
+		const fixed = function() { return DIVISIONS };
+		const ids = function( w ) { return inMain( w, 'tbody tr' ).map( function( one ) { return one.dataset.id } ).join() };
+		const sw = function( w ) { return all( w.divisionHost, 'select' )[0] };
+		const pick = async function( w, value ) { selectValue( sw( w ), value ); await settle() };
+		const go = async function( w, hash ) { w.location.hash = hash; w.send( 'hashchange', {} ); await settle() };
+		const kit = function( w ) { return w.win.Nino.crm.division };
+		const tabs = function( w ) { return inMain( w, '.todo-tabs a' ).map( function( one ) { return one.dataset.project } ).join() };
+
+		// Without a division there is no switch, and the lists are all of their rows
+		{
+			const w = world( { hash : '#clients', answers : answers( function() { return [] } ) } );
+			await settle();
+
+			check( 'where the business has no division the rail has no switch: the place stays hidden and empty', w.divisionHost.hidden === true && sw( w ) === undefined && all( w.divisionHost, 'label' ).length === 0 );
+			check( 'and the place of the kit says all divisions, and the list is all of the clients', kit( w ).get() === null && ids( w ) === '1,2,3,4' );
+		}
+
+		// With divisions: all divisions, each division in its order, the clients that have none; standing on all
+		{
+			const w = world( { hash : '#clients', divisions : DIVISIONS, answers : answers( fixed ) } );
+			await settle();
+
+			check( 'the switch has the choices all divisions, each division, no division, and stands on all; its word is the label of it', w.divisionHost.hidden === false && all( w.divisionHost, 'option' ).map( function( one ) { return one.value+ '='+ one.textContent } ).join( '|' ) === '*='+ texts['division.all']+ '|alpha=Alpha Title|beta=Beta Title|='+ texts['division.none'] && sw( w ).value === '*' && hasText( w.divisionHost, texts['division.switch'] ) && all( w.divisionHost, 'label' )[0].getAttribute( 'for' ) === sw( w ).id );
+			check( 'and where the page said the divisions the switch is drawn before any list is read', all( w.divisionHost, 'select' ).length === 1 && ids( w ) === '1,2,3,4' );
+		}
+
+		// A choice narrows the list of the clients, the list of the projects - and what the lists keep: a post carries nothing of it
+		{
+			const w = world( { hash : '#clients', divisions : DIVISIONS, answers : answers( fixed ) } );
+			await settle();
+			const heard = [];
+			kit( w ).listen( function( key ) { heard.push( key ) } );
+
+			await pick( w, 'alpha' );
+
+			check( 'the choice of a division narrows the list of the clients to it, the filter of the list stands on it, the place of the kit says it, and what listens hears it', ids( w ) === '1,4' && inMain( w, '#c-division' )[0].value === 'alpha' && kit( w ).get() === 'alpha' && heard.join() === 'alpha' );
+			check( 'the choice is kept for the device and posted nowhere', w.local.get( KEY ) === 'alpha' && w.calls.every( function( call ) { return JSON.stringify( call.data ).indexOf( 'alpha' ) === -1 } ) && w.calls.every( function( call ) { return call.action.indexOf( 'division' ) === -1 } ) );
+
+			await go( w, '#projects' );
+
+			check( 'the list of the projects is narrowed to the same choice, with the same switch standing on it', ids( w ) === '31,34' && inMain( w, '#p-division' )[0].value === 'alpha' && sw( w ).value === 'alpha' );
+
+			await pick( w, '' );
+
+			check( 'the choice "no division" narrows the projects to those that have none, and the place of the kit says it with the empty text', ids( w ) === '32' && kit( w ).get() === '' && w.local.get( KEY ) === '' && heard.join() === 'alpha,' );
+
+			await go( w, '#clients' );
+
+			check( 'the choice is held over a change of the screen: the list of the clients has the clients that have none', ids( w ) === '2' );
+
+			await pick( w, '*' );
+
+			check( 'all divisions is the list of all and nothing kept; the place of the kit says null', ids( w ) === '1,2,3,4' && kit( w ).get() === null && w.local.has( KEY ) === false && heard.join() === 'alpha,,' );
+		}
+
+		// A list that is narrowed by hand is that view's own; the next choice of the switch puts it right
+		{
+			const w = world( { hash : '#clients', divisions : DIVISIONS, answers : answers( fixed ) } );
+			await settle();
+			await pick( w, 'alpha' );
+			selectValue( inMainOne( w, '#c-division' ), 'beta' );
+
+			check( 'the filter of a list can narrow to another division for its view: the switch and the place of the kit keep the choice', ids( w ) === '3' && sw( w ).value === 'alpha' && kit( w ).get() === 'alpha' && w.local.get( KEY ) === 'alpha' );
+
+			await pick( w, 'beta' );
+			await pick( w, 'alpha' );
+
+			check( 'a choice of the switch is the filter of the list once more', ids( w ) === '1,4' && inMain( w, '#c-division' )[0].value === 'alpha' );
+		}
+
+		// The app of the tasks: the tasks of the projects of the division - the switch in its head, the tabs and the other projects narrowed
+		{
+			const w = world( { app : 'todo', hash : '', divisions : DIVISIONS, answers : answers( fixed ) } );
+			await settle();
+
+			check( 'the app of the tasks has the switch in its head, standing on all divisions, and a tab for each project that has open tasks', inMain( w, '#fb-top #division-select' ).length === 1 && inMain( w, '#division-select' )[0].value === '*' && tabs( w ) === '31,32,33' );
+
+			selectValue( inMainOne( w, '#division-select' ), 'alpha' );
+			await settle();
+
+			check( 'a choice there narrows the tabs to the projects of the division, and the project of it that has no open task is one of the others', tabs( w ) === '31' && inMain( w, '#division-select' )[0].value === 'alpha' && w.local.get( KEY ) === 'alpha' && kit( w ).get() === 'alpha' );
+
+			selectValue( inMainOne( w, '#division-select' ), '' );
+			await settle();
+
+			check( 'no division is the projects that have none', tabs( w ) === '32' );
+
+			selectValue( inMainOne( w, '#division-select' ), 'beta' );
+			await settle();
+			click( w, inMain( w, '#fb-more button' )[0] );
+			click( w, inMain( w, '#fb-more [role="menuitem"]' ).find( function( item ) { return item.textContent === texts['todo.other'] } ) );
+			await settle();
+
+			check( 'the other projects the menu offers are those of the division too: of beta there is none that has no open task', w.dialogs.length === 0 && textOf( w.toast ) === texts['todo.other-none'] );
+		}
+
+		// Kept for the device: a page that starts over - another world over the same storage - stands on the choice, over the first screen and the next
+		{
+			const store = new Map( [ [ KEY, 'beta' ] ] );
+			const w = world( { hash : '#clients', divisions : DIVISIONS, store : store, answers : answers( fixed ) } );
+			await settle();
+
+			check( 'a choice the device kept narrows the first list that is drawn, and the switch stands on it', ids( w ) === '3' && sw( w ).value === 'beta' && kit( w ).get() === 'beta' );
+
+			await go( w, '#projects' );
+
+			check( 'and the next screen', ids( w ) === '33' );
+
+			const tasks = world( { app : 'todo', hash : '', divisions : DIVISIONS, store : store, answers : answers( fixed ) } );
+			await settle();
+
+			check( 'and the app of the tasks over the same storage', tabs( tasks ) === '33' );
+		}
+
+		// A key the device kept and no division has is all of them: the lists are whole, the switch stands on all, the key is not written over
+		{
+			const store = new Map( [ [ KEY, 'gone' ] ] );
+			const w = world( { hash : '#clients', divisions : DIVISIONS, store : store, answers : answers( fixed ) } );
+			await settle();
+
+			check( 'a kept key that no division has is all divisions: the whole list, the switch on all, the place of the kit says null', ids( w ) === '1,2,3,4' && sw( w ).value === '*' && kit( w ).get() === null );
+			check( 'and a business that has no division at all reads a kept "no division" as all of them', ( function() { const none = world( { hash : '', store : new Map( [ [ KEY, '' ] ] ), answers : answers( function() { return [] } ) } ); return none.divisionHost.hidden === true && none.win.Nino.crm.division.get() === null } )() );
+		}
+
+		// The overview is not narrowed: the switch there stands on all and is dimmed, with the sentence that says why; the choice is back on the next screen and the request of the overview carries none
+		{
+			const store = new Map( [ [ KEY, 'alpha' ] ] );
+			const w = world( { hash : '#overview', divisions : DIVISIONS, store : store, answers : answers( fixed ) } );
+			await settle();
+
+			check( 'on the overview the switch stands on all divisions and is dimmed, with its sentence', sw( w ).value === '*' && sw( w ).disabled === true && all( w.divisionHost, '#division-note' )[0].hidden === false && hasText( w.divisionHost, texts['division.overview'] ) && sw( w ).getAttribute( 'aria-describedby' ) === 'division-note' );
+			check( 'the request of the overview says nothing of a division, the place of the kit keeps the choice of the device', JSON.stringify( w.last( 'crm/overview' ).data ).indexOf( 'division' ) === -1 && kit( w ).get() === 'alpha' && w.local.get( KEY ) === 'alpha' );
+
+			await go( w, '#clients' );
+
+			check( 'on the next screen the switch works and stands on the choice', sw( w ).disabled === false && sw( w ).value === 'alpha' && all( w.divisionHost, '#division-note' )[0].hidden === true && sw( w ).getAttribute( 'aria-describedby' ) === null && ids( w ) === '1,4' );
+
+			await go( w, '#overview' );
+
+			check( 'and on the overview the switch is dimmed once more', sw( w ).disabled === true && sw( w ).value === '*' );
+		}
+
+		// What listens: it is told of each change, one that throws takes nothing from the next, one that is taken away is not called, and a thing that is no function is refused
+		{
+			const w = world( { hash : '#clients', divisions : DIVISIONS, answers : answers( fixed ) } );
+			await settle();
+			const first = [];
+			const second = [];
+			const off = kit( w ).listen( function( key ) { first.push( key ) } );
+
+			kit( w ).listen( function() { throw new Error( 'a listener that breaks' ) } );
+			kit( w ).listen( function( key ) { second.push( key ) } );
+			await pick( w, 'beta' );
+			off();
+			await pick( w, 'alpha' );
+
+			check( 'a listener that throws is no end of the choice or of the next listener, and its error is said to the console', second.join() === 'beta,alpha' && ids( w ) === '1,4' && w.errors.length === 2 );
+			check( 'a listener that was taken away is not called after that, and what is no function is refused', first.join() === 'beta' && ( function() { try { kit( w ).listen( 'x' ); return false } catch( error ) { return error.name === 'TypeError' } } )() );
+		}
+
+		// The divisions change while the page lives: the first one brings the switch, the last one that goes takes it - and the place of the kit says that the narrowing is gone
+		{
+			let divisions = [];
+			const w = world( { hash : '#clients', answers : answers( function() { return divisions } ) } );
+			await settle();
+			const heard = [];
+			kit( w ).listen( function( key ) { heard.push( key ) } );
+
+			divisions = DIVISIONS;
+			await go( w, '#projects' );
+
+			check( 'the first division of the business brings the switch where the lists have it', w.divisionHost.hidden === false && sw( w ).value === '*' && ids( w ) === '31,32,33,34' );
+
+			await pick( w, 'alpha' );
+			divisions = [ DIVISIONS[1] ];
+			await go( w, '#clients' );
+
+			check( 'a division that is gone is all divisions: the switch stands on all, the lists are whole, and what listens hears null', sw( w ).value === '*' && kit( w ).get() === null && ids( w ) === '1,2,3,4' && heard.join() === 'alpha,' );
+
+			divisions = [];
+			await go( w, '#projects' );
+
+			check( 'and the last one that goes takes the switch', w.divisionHost.hidden === true && sw( w ) === undefined );
+		}
+
+		// The screen of the values hands the divisions it shows to the switch: the first one made brings it, the one that is deleted takes it - the lists are not drawn on the way
+		{
+			let elements = [];
+			const types = function() { return [ 200, { types : [ { type : 'crm-divisions', title : 'Sparten', model : { title : { type : 'string', locale : true, required : true, maxlength : 60, label : 'Titel' }, order : { type : 'integer', label : 'Reihenfolge' } }, rights : {}, autoincrement : false, nextUri : '', defaults : [], hidden : [] } ], missing : [], native : 'de_DE', locales : [ 'de_DE' ] } ] };
+			const w = world( { hash : '#clients', answers : server( { 'elements/types' : types, 'elements/list' : function() { return [ 200, { columns : [ 'title', 'order' ], elements : elements } ] } } ) } );
+			await settle();
+
+			check( 'before the screen of the values the business has no division and the page no switch', w.divisionHost.hidden === true );
+
+			elements = [ { uri : 'zeta', label : 'Zeta', values : { title : 'Zeta Title', order : 20 } }, { uri : 'omega', label : 'Omega', values : { title : '', order : 10 } } ];
+			await go( w, '#values/crm-divisions' );
+
+			check( 'the divisions the screen of the values lists are the switch: in the order of their field order, the key for a division with no title', w.divisionHost.hidden === false && all( w.divisionHost, 'option' ).map( function( one ) { return one.value+ '='+ one.textContent } ).join( '|' ) === '*='+ texts['division.all']+ '|omega=omega|zeta=Zeta Title|='+ texts['division.none'] );
+
+			elements = [];
+			await go( w, '#values/crm-divisions/new' );
+
+			check( 'and when the last division is gone the screen takes the switch away', w.divisionHost.hidden === true && sw( w ) === undefined );
 		}
 	}
 

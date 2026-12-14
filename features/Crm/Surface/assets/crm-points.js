@@ -15,7 +15,7 @@
 	'use strict';
 
 	const core = wn.Nino.crm.core;
-	const { ADDRESS, CLIENT_FIELDS, PAGE_SIZE, PHONE, SEARCH_MAX, api, append, ask, badge, call, card, cardList, charCount, clear, clientField, clientTitle, dialog, dmy, el, errorText, failed, formList, formOf, head, hm, icon, iconButton, keepRoles, keepSearch, kv, link, loadFailed, loading, menu, note, pagerOf, phone, pickerClients, post, projectLabel, projectNo, projectText, quietField, quietText, refresh, refuseAt, refusedText, reveal, saver, search, showLink, sortHead, stamp, state, step, submitter, t, toast, today, unsaver, valuesOfForm } = core;
+	const { ADDRESS, CLIENT_FIELDS, DIVISION_ANY, PAGE_SIZE, PHONE, SEARCH_MAX, api, append, ask, badge, call, card, cardList, charCount, clear, clientField, clientTitle, dialog, divisionNow, divisionPick, dmy, el, errorText, failed, formList, formOf, head, hm, icon, iconButton, keepRoles, keepSearch, kv, link, loadFailed, loading, menu, note, pagerOf, phone, pickerClients, post, projectLabel, projectNo, projectText, quietField, quietText, refresh, refuseAt, refusedText, reveal, saver, search, showLink, sortHead, stamp, state, step, submitter, t, toast, today, unsaver, valuesOfForm } = core;
 
 	/**
 	 *	The hits of a text in the lists the search sources have loaded: for each source, at most SEARCH_MAX hits, in the order of the source and of its list
@@ -1084,6 +1084,79 @@
 			else
 				anchor.removeAttribute( 'aria-current' );
 		} );
+
+		divisionDraw();
+	};
+	// The screens whose rows the division narrows and that a choice of the switch draws anew: the lists of the clients and of the projects, and the app of the tasks. A card, a form and the rest keep what they hold
+	const DIVISION_SCREENS = [ 'clients', 'projects', 'tasks' ];
+	/**
+	 *	Whether the switch of the divisions works on the screen that is open: the overview shows all divisions whatever the switch says (its figures are one sum), so the switch there is dimmed
+	 *
+	 *	@return		{boolean}
+	 */
+	const divisionLive = function() {
+		return state.app !== '' || state.lit !== 'overview';
+	};
+	/**
+	 *	The switch of the divisions, the choice that narrows the clients, the projects and the tasks: all divisions, each division in its order, and the ones that have none. It is the same switch in the rail and in the head of
+	 *	the app of the tasks. Where the business has no division there is none. On the overview it stands on all divisions and is dimmed, with the sentence that says why; the choice of the device is kept for the next screen
+	 *
+	 *	@return		{Object|null}							The node; null where the business has no division
+	 */
+	const divisionSwitch = function() {
+
+		if( state.divisions.length === 0 )
+			return null;
+
+		const live = divisionLive();
+		const select = el( 'select', { id: 'division-select', 'aria-labelledby': 'division-label', value: live ? divisionNow() : DIVISION_ANY, disabled: live === false, 'aria-describedby': live ? null : 'division-note', title: live ? null : t( 'division.overview' ), on: { change: function( event ) {
+
+			divisionPick( event.target.value );
+
+			// A screen the choice narrows is drawn anew with the rows of it; the address stays
+			if( state.app !== '' || DIVISION_SCREENS.includes( resolveHash( wn.location.hash ).where.screen ) === true )
+				core.route();
+		} } },
+			el( 'option', { value: DIVISION_ANY, text: t( 'division.all' ) } ),
+			state.divisions.map( function( one ) { return el( 'option', { value: one.key, text: one.title } ) } ),
+			el( 'option', { value: '', text: t( 'division.none' ) } ) );
+
+		return el( 'div', { class: 'divswitch' },
+			el( 'label', { id: 'division-label', for: 'division-select', text: t( 'division.switch' ) } ), select,
+			el( 'span', { class: 'divnote', id: 'division-note', hidden: live, text: t( 'division.overview' ) } ) );
+	};
+	/**
+	 *	The switch in the rail: it is made where the page has the place for it (#division-switch) and where the business has divisions, and it follows the screen that is open. A switch that stands is not made
+	 *	anew where nothing about it changed, so that the focus stays on it
+	 *
+	 *	@return		{void}
+	 */
+	const divisionDraw = function() {
+
+		const host = dc.getElementById( 'division-switch' );
+
+		if( host === null || host === undefined )
+			return;
+
+		const made = divisionSwitch();
+		const shape = made === null ? '' : state.divisions.map( function( one ) { return one.key+ '\n'+ one.title } ).join( '\n\n' )+ '\n\n'+ ( divisionLive() ? 'live' : 'dim' );
+
+		if( host.dataset.shape === shape && made !== null && host.firstChild !== null && host.firstChild !== undefined ) {
+
+			const kept = host.querySelector( 'select' );
+
+			if( kept.value !== made.querySelector( 'select' ).value )
+				kept.value = made.querySelector( 'select' ).value;
+
+			return;
+		}
+
+		clear( host );
+		host.dataset.shape = shape;
+		host.hidden = made === null;
+
+		if( made !== null )
+			host.appendChild( made );
 	};
 	/**
 	 *	The entries the server added to the rail (Surface\Menu::add) enter the list here, in the order it names them
@@ -2132,6 +2205,6 @@
 		return cardTabList[kind].list.map( function( tab ) { return tab.key } ).concat( more || [] ).join( '|' );
 	};
 
-	Object.assign( core, { WIPE_STAYS, addApp, addBlock, addCardTab, addKey, addMenu, addPage, addSearch, addSettingsSection, addSettingsTab, addTile, addWipe, appList, appOf, cardFacts, cardStrip, columnRole, columnTd, columnTh, copyText, coreValues, dataList, drawMenu, entryFailed, entryNode, extraText, formDone, formParts, formValues, guarded, has, headItems, headParts, hitsOf, keyTable, kitOf, listColumns, listMarks, loadColumns, logbookKind, markRail, menuCounts, menuFeed, needExtra, needKnown, overviewBlocks, overviewTiles, packageStates, resolveHash, searchList, sentenceWith, settingsOrdered, settingsTabs, setupStray, setupWhole, showPage, stepList, stepStand, tabPattern, wipeLines, wipeSentence, wordOf } );
+	Object.assign( core, { WIPE_STAYS, addApp, addBlock, addCardTab, addKey, addMenu, addPage, addSearch, addSettingsSection, addSettingsTab, addTile, addWipe, appList, appOf, cardFacts, cardStrip, columnRole, columnTd, columnTh, copyText, coreValues, dataList, divisionDraw, divisionSwitch, drawMenu, entryFailed, entryNode, extraText, formDone, formParts, formValues, guarded, has, headItems, headParts, hitsOf, keyTable, kitOf, listColumns, listMarks, loadColumns, logbookKind, markRail, menuCounts, menuFeed, needExtra, needKnown, overviewBlocks, overviewTiles, packageStates, resolveHash, searchList, sentenceWith, settingsOrdered, settingsTabs, setupStray, setupWhole, showPage, stepList, stepStand, tabPattern, wipeLines, wipeSentence, wordOf } );
 
 } )( window, document );

@@ -8,7 +8,7 @@
 	'use strict';
 
 	const core = wn.Nino.crm.core;
-	const { api, appList, appOf, cardList, clear, clientTitle, closeMenus, dialog, drawMenu, el, entryFailed, errorText, fieldKind, guarded, hitsOf, home, homeOffer, homePut, keyTable, kitOf, leave, loading, logbookSentence, mailtoOf, markRail, menuFeed, packageStates, phaseWord, projectLabel, refresh, reset, resolveHash, reveal, shortcut, showPage, state, t, telOf, toast, unsaved, valueDraftOf, valueKey, valuePosts, visibleClients, wipeSentence, wordOf } = core;
+	const { api, appList, appOf, cardList, clear, clientTitle, closeMenus, dialog, divisionStart, drawMenu, el, entryFailed, errorText, fieldKind, guarded, hitsOf, home, homeOffer, homePut, keyTable, kitOf, leave, loading, logbookSentence, mailtoOf, markRail, menuFeed, packageStates, phaseWord, projectLabel, refresh, reset, resolveHash, reveal, shortcut, showPage, state, t, telOf, toast, unsaved, valueDraftOf, valueKey, valuePosts, visibleClients, wipeSentence, wordOf } = core;
 
 	// --- the router --------------------------------------------------------------------------------------------------
 
@@ -376,6 +376,8 @@
 		state.main = dc.getElementById( 'main' );
 		state.toast = dc.getElementById( 'toast' );
 		state.dialogs = dc.getElementById( 'dialogs' );
+		// The divisions of the business, and the switch of them on the choice the device kept: the lists start narrowed to it
+		divisionStart( data.divisions );
 		// The rail is drawn from the entries of the core, of the scripts of the features and of the server
 		menuFeed( data.menu );
 		drawMenu();

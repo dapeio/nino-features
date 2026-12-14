@@ -104,7 +104,7 @@ namespace Nino\Modules\Crm {
 		 *
 		 *	@param		array 		&$appData
 		 *
-		 *	@return 	array											projects and others: id, label (P-0001), title, client_title and open (how many open tasks) of each
+		 *	@return 	array											projects and others: id, label (P-0001), title, client_title, division (the key; '' for none) and open (how many open tasks) of each
 		 */
 		public static function openProjects( array &$appData ): array {
 
@@ -131,7 +131,7 @@ namespace Nino\Modules\Crm {
 				if( $count === 0 && $project['done'] === true )
 					continue;
 
-				$entry = [ 'id' => $project['id'], 'label' => Projects::label( $project['id'] ), 'title' => $project['title'], 'client_title' => $clients[$project['client']] ?? '', 'open' => $count ];
+				$entry = [ 'id' => $project['id'], 'label' => Projects::label( $project['id'] ), 'title' => $project['title'], 'client_title' => $clients[$project['client']] ?? '', 'division' => $project['division'], 'open' => $count ];
 
 				if( $count > 0 )
 					$with[] = $entry;

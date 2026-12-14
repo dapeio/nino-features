@@ -21,6 +21,7 @@
 	<div class="app">
 		<aside class="rail">
 			<div class="brand"><b>[[brand]]</b><span>[[tag]]</span></div>
+			<div id="division-switch" hidden></div>
 			<nav class="nav" id="nav" aria-label="[[t.nav.label]]">[[entries]]</nav>
 			<div class="foot">
 				<span class="who">[[user]]</span>

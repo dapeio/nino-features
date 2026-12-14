@@ -12,7 +12,7 @@ namespace Nino\Modules\Crm\Tasks {
 	 *									CRM. Every action that writes answers with the whole list of the project, so that the screen draws it from the answer:
 	 *
 	 *									crm-tasks/list		the tasks of a project (project): tasks - id, text, done, done_at, created_at, source and ref of each, the open ones from the top and then the done ones - and open (how many are open)
-	 *									crm-tasks/open		the projects the app lists: projects (those with open tasks) and others (those not finished that have none), each with id, label, title, client_title and open
+	 *									crm-tasks/open		the projects the app lists: projects (those with open tasks) and others (those not finished that have none), each with id, label, title, client_title, division and open
 	 *									crm-tasks/add			make a task at the top (project, text)
 	 *									crm-tasks/text		change the text of a task (id, text)
 	 *									crm-tasks/done		mark a task as done or open it again (id, on: true or false); an opened task is the top of the open ones

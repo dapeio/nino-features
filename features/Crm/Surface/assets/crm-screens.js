@@ -10,7 +10,7 @@
 	'use strict';
 
 	const core = wn.Nino.crm.core;
-	const { ADDRESS, CLIENT_FIELDS, DIVISION_ANY, PAGE_SIZE, WIPE_STAYS, addApp, addBlock, addCardTab, addKey, addMenu, addPage, addSearch, addSettingsSection, addSettingsTab, addTile, addWipe, api, append, ask, badge, call, card, cardFacts, cardList, cardStrip, clear, clientField, clientPicker, clientTitle, columnRole, columnTd, columnTh, copyText, coreValues, countOpen, dataList, deviceCard, dialog, dmy, el, entryFailed, entryNode, errorText, extraText, failed, formDone, formList, formOf, formParts, formValues, guarded, has, head, headItems, headParts, holds, homeHint, iconButton, keepSearch, kitOf, kv, link, listColumns, listMarks, loadColumns, loadFailed, loading, logbookKind, mailtoOf, menu, needExtra, needKnown, note, overviewBlocks, overviewTiles, owe, packageStates, pagerOf, phaseFits, pickerClients, projectLabel, projectNo, refresh, refuseAt, reveal, saver, search, searchBox, sentenceWith, settingsOrdered, settingsTabs, setupStray, setupWhole, sortHead, stamp, state, step, stepList, stepStand, submitter, t, tabPattern, telOf, tile, toast, unsaver, valuesOfForm, wipeLines, wipeSentence, wordOf } = core;
+	const { ADDRESS, CLIENT_FIELDS, DIVISION_ANY, PAGE_SIZE, WIPE_STAYS, addApp, addBlock, addCardTab, addKey, addMenu, addPage, addSearch, addSettingsSection, addSettingsTab, addTile, addWipe, api, append, ask, badge, call, card, cardFacts, cardList, cardStrip, clear, clientField, clientPicker, clientTitle, columnRole, columnTd, columnTh, copyText, coreValues, countOpen, dataList, deviceCard, dialog, divisionFeed, divisionNow, divisionSwitch, dmy, el, entryFailed, entryNode, errorText, extraText, failed, formDone, formList, formOf, formParts, formValues, guarded, has, head, headItems, headParts, holds, homeHint, iconButton, keepSearch, kitOf, kv, link, listColumns, listMarks, loadColumns, loadFailed, loading, logbookKind, mailtoOf, menu, needExtra, needKnown, note, overviewBlocks, overviewTiles, owe, packageStates, pagerOf, phaseFits, pickerClients, projectLabel, projectNo, refresh, refuseAt, reveal, saver, search, searchBox, sentenceWith, settingsOrdered, settingsTabs, setupStray, setupWhole, sortHead, stamp, state, step, stepList, stepStand, submitter, t, tabPattern, telOf, tile, toast, unsaver, valuesOfForm, wipeLines, wipeSentence, wordOf } = core;
 
 	/**
 	 *	@param		{Object}	need						An entry of needs()
@@ -261,7 +261,7 @@
 			}
 
 			state.people = answer.body.clients;
-			state.divisions = Array.isArray( answer.body.divisions ) === true ? answer.body.divisions : [];
+			divisionFeed( answer.body.divisions );
 			state.erasing = Array.isArray( answer.body.erasing ) === true ? answer.body.erasing : [];
 			state.wiping = answer.body.wiping === true;
 
@@ -1484,6 +1484,25 @@
 		} );
 	};
 	/**
+	 *	The divisions as the elements of their type stand, handed to the switch of the divisions: the screen of the values changes them, and the lists that give the switch its divisions are not drawn on the way
+	 *
+	 *	@return		{void}
+	 */
+	const divisionReload = function() {
+		api( 'elements/list', { type : DIVISION_TYPE, locale : state.locale } ).then( function( answer ) {
+
+			// A list that cannot be read leaves the switch as it is
+			if( answer.ok !== true || Array.isArray( answer.body.elements ) === false )
+				return;
+
+			const orderOf = function( one ) { return one.values !== null && typeof one.values === 'object' && one.values.order !== null && one.values.order !== undefined ? Number( one.values.order ) : 0 };
+
+			divisionFeed( answer.body.elements.slice().sort( function( a, b ) { return orderOf( a ) - orderOf( b ) || a.uri.localeCompare( b.uri ) } ).map( function( one ) {
+				return { key : one.uri, title : typeof one.values.title === 'string' && one.values.title !== '' ? one.values.title : one.uri, order : orderOf( one ) };
+			} ) );
+		} );
+	};
+	/**
 	 *	The screen of the values: the tabs of the types, the list of the elements of the chosen type, or the form of one
 	 *
 	 *	@param		{Object}	where						type ('' for the first), view (list, new or edit) and uri of an element that is there; legacy for an old address, which is put right
@@ -1523,6 +1542,10 @@
 				state.main.appendChild( note( '', types.length > 0 && missing.includes( where.type ) === false ? [ t( 'values.unknown' ), ' ' ] : ( types.length === 0 ? sentenceWith( t( 'values.no-types' ), 'values-no-types' ) : sentenceWith( t( 'values.missing', typeWord( { type : where.type } ) ), 'values-missing' ) ) ) );
 				return;
 			}
+
+			// The elements of this type are the divisions the switch offers: what a save, a move or a deletion left is read for it
+			if( found.type === DIVISION_TYPE )
+				divisionReload();
 
 			// The divisions are read for a type that has a field for one: the screen draws it as a choice of them
 			divided( found, mine ).then( function( type ) {
@@ -2562,7 +2585,7 @@
 
 			state.jbody = answers[0].body;
 			state.phases = answers[0].body.phases || [];
-			state.divisions = Array.isArray( answers[0].body.divisions ) === true ? answers[0].body.divisions : [];
+			divisionFeed( answers[0].body.divisions );
 			state.jclients = answers[1].ok === true ? answers[1].body.clients : [];
 
 			// The filter by client: one picker for as long as the screen is open, so that what is typed in it survives the list being drawn anew
@@ -2823,7 +2846,7 @@
 
 			state.tab = where.tab;
 			state.phases = answer.body.phases || [];
-			state.divisions = Array.isArray( answer.body.divisions ) === true ? answer.body.divisions : [];
+			divisionFeed( answer.body.divisions );
 			drawProject( Object.assign( {}, answer.body, { editing : false, info : null, mine : mine } ) );
 		} );
 	};
@@ -2849,7 +2872,7 @@
 			}
 
 			state.phases = answer.body.phases || [];
-			state.divisions = Array.isArray( answer.body.divisions ) === true ? answer.body.divisions : [];
+			divisionFeed( answer.body.divisions );
 			drawProject( Object.assign( {}, answer.body, { editing : false, info : null, mine : mine } ) );
 		} );
 	};
@@ -3599,11 +3622,12 @@
 	 *
 	 *	@param		{Object}	title					The head of the app
 	 *	@param		{Array}		items					The items of the menu, as menu() has them; none, no menu
+	 *	@param		{Object}	[divided]			The switch of the divisions, between the title and the menu; none where the business has no division
 	 *
 	 *	@return		{Object}
 	 */
-	const appTop = function( title, items ) {
-		return el( 'div', { class: 'fb-top', id: 'fb-top' }, title, items.length === 0 ? null : el( 'div', { class: 'fb-more', id: 'fb-more' }, menu( { label : '⋯', aria : t( 'todo.more' ), button : 'quiet', items : items } ) ) );
+	const appTop = function( title, items, divided ) {
+		return el( 'div', { class: 'fb-top', id: 'fb-top' }, title, divided ?? null, items.length === 0 ? null : el( 'div', { class: 'fb-more', id: 'fb-more' }, menu( { label : '⋯', aria : t( 'todo.more' ), button : 'quiet', items : items } ) ) );
 	};
 	/**
 	 *	Which project the hash of the app names
@@ -3669,8 +3693,11 @@
 				return;
 			}
 
-			const projects = answer.body.projects;
-			const others = answer.body.others;
+			// The tasks are those of the projects of the division of the switch (the division of a project is the one the server lists with it)
+			const narrowed = divisionNow();
+			const inDivision = function( project ) { return narrowed === DIVISION_ANY || ( project.division || '' ) === narrowed };
+			const projects = answer.body.projects.filter( inDivision );
+			const others = answer.body.others.filter( inDivision );
 			const everyone = projects.concat( others );
 			const asked = where.id === '' ? null : everyone.find( function( project ) { return project.id === where.id } );
 			const chosen = asked !== undefined && asked !== null ? asked : projects[0];
@@ -3682,7 +3709,7 @@
 				items.push( { label : t( 'todo.surface' ), href : state.base+ '/crm#project-'+ chosen.id+ '-tasks' } );
 
 			reveal();
-			state.main.appendChild( appTop( head( el( 'h1', { text: t( 'tasks.title' ) } ) ), items ) );
+			state.main.appendChild( appTop( head( el( 'h1', { text: t( 'tasks.title' ) } ) ), items, divisionSwitch() ) );
 
 			const hint = homeHint();
 

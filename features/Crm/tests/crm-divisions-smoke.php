@@ -1232,6 +1232,30 @@ catch( \Throwable $e ) {
 	dvCrashed( 'a project with a key that no element has', $e );
 }
 
+// The tasks the app lists: each project with the key of its division, which the switch of the divisions narrows the tabs by
+try {
+
+	echo "The projects of the app of the tasks\n";
+
+	[ $home, $a ] = dvWorld( 'divisions-tasks' );
+	dvMake( $a, 'alpha', 'Alpha', 10 );
+	$ada = dvBody( $a, 'crm-clients/save', [ 'name' => 'Ada Example', 'division' => 'alpha' ] )['client'] ?? [];
+	$bea = dvBody( $a, 'crm-clients/save', [ 'name' => 'Bea Example' ] )['client'] ?? [];
+	$withDivision = dvProject( $a, (string) $ada['number'], 'Of alpha' );
+	$without = dvProject( $a, (string) $bea['number'], 'Of none' );
+	$idle = dvProject( $a, (string) $ada['number'], 'Of alpha, no task' );
+	dvAnswer( $a, 'crm-tasks/add', [ 'project' => $withDivision, 'text' => 'One task' ] );
+	dvAnswer( $a, 'crm-tasks/add', [ 'project' => $without, 'text' => 'Another task' ] );
+	\Nino\Modules\Crm\Db::exec( $a, 'UPDATE project_states SET division = \'gone\' WHERE project = :id', [ 'id' => $without ] );
+	\Nino\Modules\Crm\Projects::forget( $a );
+	$open = dvBody( $a, 'crm-tasks/open' );
+
+	check( 'the projects of the app of the tasks name the division of each - a key no element has too, and none as \'\' - those with open tasks and the others alike', array_column( $open['projects'] ?? [], 'division', 'id' ) === [ $withDivision => 'alpha', $without => 'gone' ] && array_column( $open['others'] ?? [], 'division', 'id' ) === [ $idle => 'alpha' ] );
+}
+catch( \Throwable $e ) {
+	dvCrashed( 'the projects of the app of the tasks', $e );
+}
+
 // Without a division
 try {
 

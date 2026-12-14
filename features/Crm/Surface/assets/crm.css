@@ -38,6 +38,15 @@ input::placeholder, textarea::placeholder { color: var(--fg-3); opacity: 1 }
 .nav a.on .n { background: var(--surface); }
 .rail .foot { margin-top: auto; font-size: 11px; color: var(--fg-3); padding: 8px; border-top: 1px solid var(--line); line-height: 1.5 }
 .rail .foot a { display: block; padding: 4px 0; min-height: 24px }
+/* The switch of the divisions: in the rail below the name, in the head of the app of the tasks. A hidden place has no height */
+#division-switch { margin: 0 0 8px }
+#division-switch[hidden] { display: none }
+.divswitch { display: grid; gap: 2px; min-width: 0 }
+.divswitch label { font-size: 11px; color: var(--fg-3); letter-spacing: .06em; text-transform: uppercase }
+.divswitch select { width: 100%; min-width: 0; height: 28px; border: 1px solid var(--control); border-radius: var(--radius); background: var(--surface); color: inherit; font: inherit; padding: 0 6px; text-overflow: ellipsis }
+.divswitch select:disabled { opacity: .6 }
+.divswitch .divnote { font-size: 11px; color: var(--fg-3); line-height: 1.4 }
+.divswitch .divnote[hidden] { display: none }
 main { padding-block: 16px 48px; padding-left: max(20px, env(safe-area-inset-left, 0px)); padding-right: max(20px, env(safe-area-inset-right, 0px)); min-width: 0 }
 .head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-bottom: 14px }
 .head h1 { font-size: 18px; font-weight: 600; margin: 0; letter-spacing: -.01em }
@@ -352,6 +361,13 @@ dialog.dlg .field > span { color: var(--fg-2) }
 	.brand b { min-width: 0 }
 	.brand span { display: none }
 	.rail .foot { flex: 0 0 auto }
+	/* The switch is a line of its own between the name and the row of entries (measured at 320px: beside the name, a name of 12 letters breaks inside the word); the word over it is read by a screen reader and not drawn,
+	   the sentence of the overview is the title of the control */
+	#division-switch { order: 1; flex: 1 1 100%; min-width: 0; margin: 4px 0 }
+	#division-switch ~ .nav { order: 2 }
+	.divswitch label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
+	.divswitch select { min-height: 44px }
+	.divswitch .divnote { display: none }
 	.nav { order: 1; flex: 1 1 100%; min-width: 0; flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: none }
 	/* The row clips, so the ring lies inside the entry */
 	.nav a:focus-visible { outline-offset: -3px }
@@ -472,6 +488,8 @@ dialog.dlg select:disabled { opacity: .6 }
 .app.solo a:hover, .app.solo a:focus, .app.solo a:focus-visible { text-decoration: none }
 /* The head of a level: the arrow, the title and the menu are one box, the way and the buttons of a wide window are one with it */
 .fb-top { display: contents }
+/* In the app of the tasks the switch of the divisions stands under the title where the head is not a bar; the bar of the phone has it in a row of its own */
+.fb-top .divswitch { max-width: 260px; margin: 0 0 12px }
 .fb-more { display: none }
 @media (max-width: 759px) {
 	.app.solo main:has(> .fb-top) { padding-top: 0 }
@@ -482,6 +500,9 @@ dialog.dlg select:disabled { opacity: .6 }
 	.fb-top .fb-more .btn { width: 44px; height: 44px; min-height: 44px; padding: 0; justify-content: center; font-size: 20px }
 	.fb-top .fb-more .menu .list { top: 46px }
 	.fb-top .head .search { grid-column: 1 / -1; grid-row: 2; margin-top: 8px }
+	.fb-top .divswitch { grid-column: 1 / -1; grid-row: 2; max-width: none; margin: 8px 0 0 }
+	.fb-top .divswitch label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
+	.fb-top .divswitch select { min-height: 44px }
 	.fb-top .crumb, .fb-top .head .sub, .fb-top .head .grow, .fb-top .head > .btn { display: none }
 }
 @media (forced-colors: active) {

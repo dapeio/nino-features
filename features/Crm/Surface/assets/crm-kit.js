@@ -44,6 +44,8 @@
 	const ADDRESS = /^(?:#|\/(?!\/))[^\s\\\u0000-\u001f\u007f]*$/;
 	// The choice of a list that narrows to a division: all of them. '' is the clients that have none; a key never has the character
 	const DIVISION_ANY = '*';
+	// The key the browser of the device keeps the choice of the switch of the divisions under: a key, or '' for none; nothing kept is all of them
+	const DIVISION_KEY = 'crm-surface-division';
 	const CLIENT_FIELDS = [ 'company', 'name', 'street', 'zip', 'city', 'country', 'email', 'phone', 'vat_id', 'buyer_reference' ];
 	const RELOAD_KEY = 'crm-reloaded';
 	const HOME_KEY = 'crm-surface-homescreen';
@@ -63,13 +65,15 @@
 		Object.assign( state, {
 			base : '', day : '', csrf : '', perm : '', locale : 'en_US', perms : { crm : true, elements : false, text : false }, user : '', texts : {}, links : {}, packages : {},
 			settings : {}, clients : [], summary : null, people : [], erasing : [], wiping : false,
-			cfilter : { q : '', sort : 'number', dir : 1, page : 1, division : DIVISION_ANY }, divisions : [],
+			cfilter : { q : '', sort : 'number', dir : 1, page : 1, division : DIVISION_ANY }, divisions : [], division : DIVISION_ANY, divisionSeen : DIVISION_ANY,
 			row : null, chord : false,
 			wfilter : { q : '', page : 1 }, wbody : null, phases : [], jclients : [], jpick : null, jfilter : { q : '', all : false, client : '', phase : '', page : 1, division : DIVISION_ANY }, jbody : null, busy : null, saver : {}, company : null,
 			app : '', device : { remembered : false, count : 0 }, follow : null, view : 0, entered : false, seen : null, tab : '', at : '', leaving : '', draft : null, saving : false, queued : false, pending : null, mailnotes : null, settingsRedraw : null, settingsInput : null, tabFocus : false, timer : null, main : null, toast : null, dialogs : null, booted : false, lit : '',
 		} );
 	};
 	reset();
+	// Those who listen for a change of the division (Nino.crm.division.listen): packages listen once, when they load, so the list is not part of what boot() starts over
+	const divisionListeners = [];
 	// --- the element helper ------------------------------------------------------------------------------------------
 
 	/**
@@ -2456,6 +2460,163 @@
 		return own === '' || division === '' || own === division || divisions.some( function( one ) { return one.key === own } ) === false;
 	};
 	/**
+	 *	The division the device kept for the switch of the divisions
+	 *
+	 *	@return		{string}									DIVISION_ANY where it kept none or the browser keeps nothing; '' for none; else a key
+	 */
+	const divisionKept = function() {
+
+		try {
+			const kept = wn.localStorage.getItem( DIVISION_KEY );
+
+			return typeof kept === 'string' ? kept : DIVISION_ANY;
+		}
+		catch( e ) {
+			return DIVISION_ANY;
+		}
+	};
+	/**
+	 *	The division the surface is narrowed to: what the switch stands on - unless that is a key no division has (its element is gone) or the business has no division at all, which is all of them. The key the device
+	 *	kept is not written over by this: it is only read as all
+	 *
+	 *	@return		{string}									DIVISION_ANY, '' for the ones that have none, else the key of a division
+	 */
+	const divisionNow = function() {
+
+		const key = state.division;
+
+		if( key === DIVISION_ANY || state.divisions.length === 0 )
+			return DIVISION_ANY;
+
+		return key === '' || state.divisions.some( function( one ) { return one.key === key } ) === true ? key : DIVISION_ANY;
+	};
+	/**
+	 *	Narrow the lists to the division of the switch: the filters of the clients and of the projects start from it, on their first page. A filter a person set on a list is the choice of that view only and is
+	 *	put to the division of the switch by the next choice of the switch
+	 *
+	 *	@return		{void}
+	 */
+	const divisionSeed = function() {
+
+		const chosen = divisionNow();
+
+		state.cfilter.division = chosen;
+		state.cfilter.page = 1;
+		state.jfilter.division = chosen;
+		state.jfilter.page = 1;
+	};
+	/**
+	 *	Tell what listens that the division of the switch is another: the filters of the lists are put to it, the switch is drawn anew, each listener is called with the division in the form the packages have it (null for
+	 *	all, '' for none, else the key). A listener that throws ends its own call only
+	 *
+	 *	@return		{void}
+	 */
+	const divisionTell = function() {
+
+		const chosen = divisionNow();
+
+		if( chosen === state.divisionSeen )
+			return;
+
+		state.divisionSeen = chosen;
+		divisionSeed();
+
+		if( typeof core.divisionDraw === 'function' )
+			core.divisionDraw();
+
+		divisionListeners.slice().forEach( function( listener ) {
+			try {
+				listener( chosen === DIVISION_ANY ? null : chosen );
+			}
+			catch( e ) {
+				console.error( e );
+			}
+		} );
+	};
+	/**
+	 *	The divisions of the business as an answer of the server lists them: the choice of the switch is read against them, so that a key no division has is all of them
+	 *
+	 *	@param		{*}			list						[ { key, title, order } ]
+	 *
+	 *	@return		{void}
+	 */
+	const divisionFeed = function( list ) {
+
+		const before = JSON.stringify( state.divisions );
+
+		state.divisions = Array.isArray( list ) === true ? list : [];
+
+		// A division that came or went, or has another title, is a switch drawn anew even where the choice stays what it was
+		if( JSON.stringify( state.divisions ) !== before && typeof core.divisionDraw === 'function' )
+			core.divisionDraw();
+
+		divisionTell();
+	};
+	/**
+	 *	Start the switch of the divisions with what the page says of them and what the device kept
+	 *
+	 *	@param		{*}			list						The divisions, as divisionFeed() takes them
+	 *
+	 *	@return		{void}
+	 */
+	const divisionStart = function( list ) {
+
+		state.divisions = Array.isArray( list ) === true ? list : [];
+		state.division = divisionKept();
+		state.divisionSeen = divisionNow();
+		divisionSeed();
+	};
+	/**
+	 *	A choice of the switch: it is kept for the device (all of them is nothing kept), the lists are narrowed to it (by the change that is told) and what listens is told. Nothing is posted: the choice belongs to this browser
+	 *
+	 *	@param		{string}	key							DIVISION_ANY, '' or the key of a division
+	 *
+	 *	@return		{void}
+	 */
+	const divisionPick = function( key ) {
+
+		state.division = key;
+
+		try {
+			if( key === DIVISION_ANY )
+				wn.localStorage.removeItem( DIVISION_KEY );
+			else
+				wn.localStorage.setItem( DIVISION_KEY, key );
+		}
+		catch( e ) {
+			// A browser that keeps nothing holds the choice for as long as the page lives
+		}
+
+		divisionTell();
+	};
+	/**
+	 *	Nino.crm.division, the place of the kit where a package reads the division the surface is narrowed to and hears of a change
+	 *
+	 *	get() answers null for all divisions, '' for the ones that have none, else the key of a division - never a key that no division has.
+	 *	listen( listener ) calls listener( division ) with the same forms after each change of it (a choice of the switch, a division that is gone, the first division of the business) and answers the function that takes the
+	 *	listener away; it throws for anything but a function. The choice belongs to the device: it is kept in the browser, and no request carries it
+	 */
+	core.expose( 'division', {
+		get : function() {
+			return divisionNow() === DIVISION_ANY ? null : divisionNow();
+		},
+		listen : function( listener ) {
+
+			if( typeof listener !== 'function' )
+				throw new TypeError( 'A listener of the division is a function' );
+
+			divisionListeners.push( listener );
+
+			return function() {
+
+				const at = divisionListeners.indexOf( listener );
+
+				if( at !== -1 )
+					divisionListeners.splice( at, 1 );
+			};
+		},
+	} );
+	/**
 	 *	The name a project is shown by (P-0001) as the small number that stands before its title in a list
 	 *
 	 *	@param		{string}	id
@@ -2466,6 +2627,6 @@
 		return el( 'span', { class: 'pno num', text: projectLabel( id ) } );
 	};
 
-	Object.assign( core, { ADDRESS, CLIENT_FIELDS, DIVISION_ANY, PAGE_SIZE, PHONE, SEARCH_MAX, api, append, ask, badge, call, card, cardList, charCount, clear, clientField, clientPicker, clientTitle, closeMenus, countOpen, deviceCard, dialog, dmy, el, errorText, failed, formList, formOf, head, hm, holds, home, homeHint, homeOffer, homePut, icon, iconButton, keepRoles, keepSearch, kv, leave, link, loadFailed, loading, mailtoOf, menu, note, owe, pagerOf, phone, pickerClients, phaseFits, post, projectLabel, projectNo, projectText, quietField, quietText, refresh, refuseAt, refusedText, reset, reveal, saver, search, searchBox, unsaved, shortcut, showLink, sortHead, stamp, state, step, submitter, t, telOf, tile, toast, today, unsaver, valuesOfForm } );
+	Object.assign( core, { ADDRESS, CLIENT_FIELDS, DIVISION_ANY, PAGE_SIZE, PHONE, SEARCH_MAX, api, append, ask, badge, call, card, cardList, charCount, clear, clientField, clientPicker, clientTitle, closeMenus, countOpen, deviceCard, dialog, divisionFeed, divisionNow, divisionPick, divisionStart, dmy, el, errorText, failed, formList, formOf, head, hm, holds, home, homeHint, homeOffer, homePut, icon, iconButton, keepRoles, keepSearch, kv, leave, link, loadFailed, loading, mailtoOf, menu, note, owe, pagerOf, phone, pickerClients, phaseFits, post, projectLabel, projectNo, projectText, quietField, quietText, refresh, refuseAt, refusedText, reset, reveal, saver, search, searchBox, unsaved, shortcut, showLink, sortHead, stamp, state, step, submitter, t, telOf, tile, toast, today, unsaver, valuesOfForm } );
 
 } )( window, document );
