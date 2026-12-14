@@ -9292,6 +9292,35 @@
 		redrawBox();
 	};
 
+	// The row of a text attribute that reads no place: a button that makes the place - an id from the name of the attribute, a sample of its own words, and the words the call
+	// holds already where it holds a fixed text - and binds the attribute to it
+	const addPlaceRow = function( rel, node, read, scope ) {
+
+		const row = el( 'div', 'nino-admin-field builder-box-row' );
+		const value = el( 'div', 'builder-box-value' );
+		const button = Nino.adminUi.button( word('place/add'), function() {
+
+			const name = freeName( read.attr, scope );
+			const key = '/template/'+ S.template+ '/'+ scope+ '/'+ name;
+			const sample = read.written !== '' ? read.written : loremOf( name, /(title|label)$/.test( read.attr ) === true ? 3 : 8, kindOfPlace( node, 'plain' ) );
+
+			change( function() {
+				ensureAttrs( node )[read.attr] = '~'+ name;
+				S.texts[key] = {};
+				sampleLocales().forEach( function( locale ) { S.texts[key][locale] = sample } );
+			} );
+			redrawBox();
+		}, { className : 'nino-admin-btn--small', icon : 'plus', name : word( 'place/add-of', read.label ) } );
+
+		button.dataset.key = rel+ ':add:'+ read.attr;
+		row.appendChild( el( 'span', '', read.label ) );
+		value.appendChild( el( 'p', 'builder-box-sentence', word( 'place/add-note', read.label ) ) );
+		value.appendChild( button );
+		row.appendChild( value );
+
+		return row;
+	};
+
 	// The rows of the place of a content in a block of the library: its id - the name of the place in the block, and where it becomes the page's -, how long its sample is for a
 	// text, what format it is for a picture, and for an address nothing: where that goes is chosen on the page
 	const placeRows = function( rel, reads ) {
@@ -9341,6 +9370,13 @@
 				return;
 			}
 
+			// A text of the component that no place gives its words: the way to give it one is here, as the call is put into the block without it - binding it as it is put in would
+			// make an icon with a label announce itself and show a caption nobody wrote. The alt of a picture is chosen on the page, and a text of the website that the call reads is the website's: a place would show its key
+			if( read.form === 'attribute' && read.kind === 'text' && read.attr !== 'alt' && read.where === 'own' && read.written.charAt( 0 ) !== '~' && scope !== '' && S.adapter.readOnly !== true ) {
+				rows.push( addPlaceRow( rel, node, read, scope ) );
+				return;
+			}
+
 			if( read.form === 'type' || read.written.charAt( 0 ) !== '~' || read.written.length < 2 )
 				return;
 
@@ -9382,7 +9418,10 @@
 				const format = read.form === 'first' ? read.source.format : 'plain';
 				const kind = kindOfPlace( node, format );
 				const lengths = lengthsOf( kind ).map( function( entry ) { return { value : entry[0], label : kind.button === true ? ( entry[1] === 1 ? word('place/words-1') : word( 'place/words-n', entry[1] ) ) : word( 'place/len-'+ entry[0], entry[1] ) } } ).concat( [ { value : 'own', label : word('place/len-own') } ] );
-				const current = lengthOf( name, key, kind ) ?? 'own';
+				// The sample of a place is made from a length, and lengthOf() takes it for that length: "Own sample text" is no state of the words until something else is typed, so the choice
+				// is kept for the session, per place, and drops when a length is chosen
+				const chosenOwn = S.ownSample !== undefined && S.ownSample[key] === true;
+				const current = chosenOwn === true ? 'own' : lengthOf( name, key, kind ) ?? 'own';
 				const select = Nino.adminUi.selectField( { key : rel+ ':length:'+ name, label : word('place/length'), help : word('place/length-help'), options : lengths, value : current } );
 
 				select.querySelector('select').addEventListener( 'change', function( event ) {
@@ -9390,9 +9429,20 @@
 					const chosen = lengthsOf( kind ).find( function( entry ) { return entry[0] === event.target.value } );
 
 					if( chosen === undefined ) {
+
+						S.ownSample = Object.assign( S.ownSample ?? {}, { [key] : true } );
 						redrawBox();
+
+						const field = dc.querySelector( 'textarea[data-key="'+ rel+ ':own:'+ name+ ':'+ sampleLocales()[0]+ '"]' );
+
+						if( field !== null )
+							field.focus();
+
 						return;
 					}
+
+					if( S.ownSample !== undefined )
+						delete S.ownSample[key];
 
 					const sample = loremOf( name, chosen[1], kind );
 
@@ -9418,6 +9468,8 @@
 				if( current === 'own' ) {
 
 					const own = el( 'details', 'builder-place-own' );
+
+					own.open = chosenOwn === true;
 
 					own.appendChild( el( 'summary', '', word('place/len-own') ) );
 					sampleLocales().forEach( function( locale ) {

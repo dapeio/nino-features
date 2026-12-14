@@ -1450,8 +1450,14 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 	};
 	const show = function( x, rel, one ) {
 
+		const count = x.w.dialogs.length;
+
 		x.S.box = null;
 		x.model.openProperties( 2, rel, element('button'), function() {} );
+
+		// A component with nothing to show opens no lightbox
+		if( x.w.dialogs.length === count )
+			return { dialog : null, keys : [], controls : 0, close : function() {} };
 
 		const dialog = x.w.dialogs[x.w.dialogs.length - 1];
 		const heads = findAll( dialog, function( el ) { return el.tagName === 'BUTTON' && el.attributes['aria-expanded'] !== undefined && el.attributes['aria-controls'] !== undefined && el.className.indexOf('nino-admin-help-button') === -1 } );
@@ -1633,6 +1639,181 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 			&& title.controls === 2 && fixed === null && markup === null
 			&& x.model.setFrames( { header : 'landing' } ) === false && framesOf( x ) === 0 && framesOf( designs ) === 1;
 	} )() );
+	// The sheet of a block of the library: a text of a call that reads no place is given one by a button, and only a text - not the alt of a picture, not an address
+	const placed = function() {
+
+		const entry = schema( 'Entry', 'list', 'none', { attributes : {
+			title : { type : 'text', label : 'Title', hint : '', default : '' },
+			tip : { type : 'text', label : 'Tip', hint : '', default : '' },
+			alt : { type : 'text', label : 'Alt', hint : '', default : '' },
+			href : { type : 'link', label : 'Target', hint : '', default : '' },
+			photo : { type : 'image', label : 'Photo', hint : '', default : '' },
+		} } );
+		const list = [ { t : '\n' }, { n : 'entry', s : '', a : {}, c : null }, { t : '\n' }, { n : 'entry', s : '', a : { title : '~question', tip : 'Fixed tip' }, c : null }, { t : '\n' },
+			{ n : 'entry', s : '', a : { tip : '/project/company/general/name' }, c : null }, { t : '\n' }, { n : 'section-title', s : '', a : { text : 'Fixed' }, c : null }, { t : '\n' }, { n : 'section-title', s : '/project/company/general/name', a : {}, c : null }, { t : '\n' } ];
+		const sheet = [ { n : 'template', s : '/templates/html-header', a : {}, c : null }, { t : '\n' }, { n : 'section-wrap', s : '', a : { id : 'x' }, c : list }, { t : '\n' }, { n : 'template', s : '/templates/html-footer', a : {}, c : null }, { t : '\n' } ];
+		const w = opened( { page : pageAnswer( { tree : sheet, level : 4, texts : { '/template/page-home/x/question' : { de_DE : 'Frage', en_US : 'Question' } }, shared : { '/project/company/general/name' : 'Beispiel GmbH' }, schemas : Object.assign( {}, pageAnswer().schemas, { entry : entry } ) } ) } );
+		const x = { w : w, model : w.panel.model, S : w.panel.model.state };
+
+		x.S.sheet = 'block';
+
+		return x;
+	};
+	const addKeys = function( x, rel ) {
+
+		const box = show( x, rel );
+
+		box.close();
+
+		return box.keys.filter( function( key ) { return /:add:/.test( key ) } );
+	};
+
+	check( 'H. a text of a call in a block of the library that reads no place has the button "Add place" in its sheet - the empty one and the fixed one -, and a text that reads one, the alt of a picture and an address have none', ( function() {
+		const x = placed();
+		const empty = addKeys( x, '1' );
+		const bound = addKeys( x, '3' );
+
+		return empty.join() === '1:add:title,1:add:tip' && bound.join() === '3:add:tip';
+	} )() );
+	check( 'H. "Add place" makes the place of the text: the attribute reads a key of its own in the scope, the key has a sample in each language, nothing else of the call changes and the sheet shows the row of the place in the place of the button', ( function() {
+		const x = placed();
+		const box = show( x, '1' );
+		const button = findAll( box.dialog, function( el ) { return el.tagName === 'BUTTON' && el.dataset.key === '1:add:title' } )[0];
+		const steps = x.S.undo.length;
+
+		fire( button, 'click' );
+
+		const after = findAll( box.dialog, function( el ) { return el.dataset !== undefined && el.dataset.key !== undefined } ).map( function( el ) { return el.dataset.key } );
+		const call = x.S.top[2].c[1];
+		const words = x.S.texts['/template/page-home/x/title'] ?? {};
+
+		box.close();
+
+		return button !== undefined && call.a.title === '~title' && Object.keys( call.a ).join() === 'title' && typeof words.de_DE === 'string' && words.de_DE !== '' && words.de_DE === words.en_US
+			&& x.S.undo.length === steps + 1 && after.indexOf('1:add:title') === -1 && after.indexOf('1:place:title') !== -1 && after.indexOf('1:add:tip') !== -1;
+	} )() );
+	check( 'H. "Add place" for a fixed text keeps the words the call holds as the sample of the place', ( function() {
+		const x = placed();
+		const box = show( x, '3' );
+
+		fire( findAll( box.dialog, function( el ) { return el.tagName === 'BUTTON' && el.dataset.key === '3:add:tip' } )[0], 'click' );
+		box.close();
+
+		const words = x.S.texts['/template/page-home/x/tip'] ?? {};
+
+		return x.S.top[2].c[3].a.tip === '~tip' && words.de_DE === 'Fixed tip' && words.en_US === 'Fixed tip';
+	} )() );
+	check( 'H. "Add place" takes an id that no place of the scope has', ( function() {
+		const x = placed();
+		const box = show( x, '1' );
+
+		x.S.texts['/template/page-home/x/title'] = { de_DE : 'Taken' };
+		fire( findAll( box.dialog, function( el ) { return el.tagName === 'BUTTON' && el.dataset.key === '1:add:title' } )[0], 'click' );
+		box.close();
+
+		return x.S.top[2].c[1].a.title === '~title-2' && x.S.texts['/template/page-home/x/title-2'] !== undefined && x.S.texts['/template/page-home/x/title'].de_DE === 'Taken';
+	} )() );
+
+	check( 'H. a text of the website that a call reads, a fixed first text and a first text from the website have no button "Add place", and pressing it for the empty text leaves the website text alone', ( function() {
+		const x = placed();
+
+		return addKeys( x, '5' ).join() === '5:add:title' && addKeys( x, '7' ).length === 0 && addKeys( x, '9' ).length === 0;
+	} )() );
+	check( 'H. a sheet that is read only has no button "Add place"', ( function() {
+		const x = placed();
+
+		x.S.adapter.readOnly = true;
+
+		return addKeys( x, '1' ).length === 0;
+	} )() );
+	check( 'H. "Add place" makes a sample of three words for a title or a label and of eight for another text', ( function() {
+		const x = placed();
+		const box = show( x, '1' );
+
+		fire( findAll( box.dialog, function( el ) { return el.tagName === 'BUTTON' && el.dataset.key === '1:add:title' } )[0], 'click' );
+		fire( findAll( box.dialog, function( el ) { return el.tagName === 'BUTTON' && el.dataset.key === '1:add:tip' } )[0], 'click' );
+		box.close();
+
+		return x.S.texts['/template/page-home/x/title'].de_DE.split( ' ' ).length === 3 && x.S.texts['/template/page-home/x/tip'].de_DE.split( ' ' ).length === 8;
+	} )() );
+
+	// The place of a text, made by "Add place": the choice "Own sample text" opens the fields of the words, typing writes them, a length closes them
+	const withPlace = function() {
+
+		const x = placed();
+		const box = show( x, '1' );
+
+		fire( findAll( box.dialog, function( el ) { return el.tagName === 'BUTTON' && el.dataset.key === '1:add:title' } )[0], 'click' );
+
+		return { x : x, box : box, key : '/template/page-home/x/title' };
+	};
+	const lengthSelect = function( box ) {
+		return findAll( box.dialog, function( el ) { return el.tagName === 'SELECT' && el.dataset !== undefined && el.dataset.key === '1:length:title' } )[0];
+	};
+	const ownFields = function( box ) {
+		return findAll( box.dialog, function( el ) { return el.tagName === 'TEXTAREA' && el.dataset !== undefined && /^1:own:title:/.test( el.dataset.key ) } );
+	};
+	const choose = function( box, value ) {
+
+		const select = lengthSelect( box );
+
+		select.value = value;
+		fire( select, 'change', { target : select } );
+	};
+
+	check( 'H. "Own sample text" chosen for a place whose words are a length opens the field of each language, and puts nothing into the texts or the block', ( function() {
+		const w = withPlace();
+		const before = JSON.stringify( [ w.x.S.top, w.x.S.texts ] );
+		const none = ownFields( w.box ).length;
+
+		choose( w.box, 'own' );
+
+		const fields = ownFields( w.box );
+		const same = JSON.stringify( [ w.x.S.top, w.x.S.texts ] ) === before;
+		const folds = findAll( w.box.dialog, function( el ) { return el.tagName === 'DETAILS' && String( el.className ).indexOf('builder-place-own') !== -1 } );
+		const focused = fields.length > 0 && fields[0].focused === true;
+
+		w.box.close();
+
+		return none === 0 && fields.length === 2 && same === true && folds.length === 1 && folds[0].open === true && focused === true;
+	} )() );
+	check( 'H. words typed into the field of an own sample text are the words of the place in that language', ( function() {
+		const w = withPlace();
+
+		choose( w.box, 'own' );
+
+		const field = ownFields( w.box ).find( function( el ) { return el.dataset.key === '1:own:title:de_DE' } );
+
+		if( field === undefined )
+			return false;
+
+		field.value = 'Wo finde ich Hilfe?';
+		fire( field, 'change', { target : field } );
+
+		const texts = w.x.S.texts[w.key];
+		const kept = ownFields( w.box ).length === 2;
+
+		w.box.close();
+
+		return texts.de_DE === 'Wo finde ich Hilfe?' && texts.en_US !== 'Wo finde ich Hilfe?' && kept === true;
+	} )() );
+	check( 'H. a length chosen after an own sample text drops the fields and writes that length', ( function() {
+		const w = withPlace();
+
+		choose( w.box, 'own' );
+
+		const open = ownFields( w.box ).length;
+
+		choose( w.box, 'line' );
+
+		const fields = ownFields( w.box ).length;
+		const words = w.x.S.texts[w.key].de_DE;
+
+		w.box.close();
+
+		return open === 2 && fields === 0 && typeof words === 'string' && words.split( ' ' ).length === 8;
+	} )() );
+
 	// The lightbox "Appearance of this page" over the real tiles of the workbench: what the server says of the looks of the page, drawn as the first group
 	const appearance = function( look, extra ) {
 
