@@ -1,1 +1,1 @@
-<ul class="[[class]]">[[items]]</ul>
+<ul class="[[class]]"[[aria]]>[[items]]</ul>

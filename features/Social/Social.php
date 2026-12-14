@@ -14,7 +14,8 @@ namespace Nino\Modules {
 	 *	Social links. The links are elements of the type /social, which the install unit adds, add-only, with four of
 	 *	them - the Elements panel is where an editor keeps them, and there is no screen of this feature's own. This class
 	 *	draws them: the components social (a list), social-link (one link) and social-icon (an icon alone), whose markup
-	 *	is in components/<name>/template.tpl.
+	 *	is in components/<name>/template.tpl. A list with share="1" draws links that pass the page on: one for each
+	 *	target of SHARE, which no element holds.
 	 *
 	 *	Every value an element holds is an editor's, and treated as untrusted: the address is held to a list of schemes
 	 *	(safeUrl()), the icon to the fixed list of the icons of this feature (ICONS), the name escaped. An svg is a file
@@ -45,12 +46,36 @@ namespace Nino\Modules {
 		private const string REL_PROFILE		= ' rel="me noopener"';
 		private const string TARGET_BLANK	= ' target="_blank"';
 
+		// The attributes of a link that passes the page on: it is no profile of the site, so no rel="me"
+		private const string REL_SHARE			= ' rel="noopener"';
+
+		// The targets of share="1", in the order of their default: name => [ address, what joins the title and the address
+		// where the address has one place for both ]. {title}, {url} and {text} are put in as rawurlencode() writes them, in
+		// one pass. Checked against the pages of the providers on 14 December 2026; a provider changes its addresses over the
+		// years (twitter.com became x.com, threads.net became threads.com), and this is the one place that holds them. The
+		// name of a target is its icon in ICONS and the end of its word /feature/social/share/<name>
+		private const array SHARE = [
+			'whatsapp'	=> [ 'https://wa.me/?text={text}', ' – ' ],
+			'mail'			=> [ 'mailto:?subject={title}&body={url}', '' ],
+			'linkedin'	=> [ 'https://www.linkedin.com/sharing/share-offsite/?url={url}', '' ],
+			'facebook'	=> [ 'https://www.facebook.com/sharer/sharer.php?u={url}', '' ],
+			'telegram'	=> [ 'https://t.me/share/url?url={url}&text={title}', '' ],
+			'xing'			=> [ 'https://www.xing.com/spi/shares/new?url={url}', '' ],
+			'bluesky'		=> [ 'https://bsky.app/intent/compose?text={text}', ' ' ],
+			'threads'		=> [ 'https://www.threads.com/intent/post?text={title}&url={url}', '' ],
+		];
+
+		// The text of the project that is the domain of the website: the page of a share link is https:// and this and the path of the request
+		private const string DOMAIN_KEY	= '/project/website/general/url';
+
 		// One item of the list: the link is finished markup of this class
 		private const string ITEM					= '<li class="social-item">[[link]]</li>';
 
 		/**
 		 *	The renderer of the component social, [social only="a,b" exclude="c" show="both" size="large"]: the links as a
-		 *	list, in the order of their position. only and exclude pick by element id and leave that order as it is
+		 *	list, in the order of their position. only and exclude pick by element id and leave that order as it is.
+		 *	With share="1" the list is the targets that pass this page on (shareLinks()), in the order of the setting
+		 *	share, and only and exclude pick by the name of a target; the list is named for a screen reader
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		array			$args					The attributes of the call, made ready by the register
@@ -64,11 +89,13 @@ namespace Nino\Modules {
 			$only			= self::_ids( $args['only'] );
 			$exclude	= self::_ids( $args['exclude'] );
 			$items		= '';
+			$share		= $args['share'] === '1';
+			$links		= $share === true ? self::shareLinks( $appData ) : self::links( $appData );
 
 			// The class of a link that stands in the list: the way the list shows it is the class a lone link writes for it
 			$class		= 'social-link'. ( $args['show'] === 'both' ? '' : ' social-link--show-'. $args['show'] );
 
-			foreach( self::links( $appData ) as $id => $link ) {
+			foreach( $links as $id => $link ) {
 
 				// (string): an id of digits alone is an integer as an array key
 				$id = (string) $id;
@@ -76,14 +103,17 @@ namespace Nino\Modules {
 				if( ( $only !== [] && in_array( $id, $only, true ) === false ) || in_array( $id, $exclude, true ) === true )
 					continue;
 
-				$items .= strtr( self::ITEM, [ '[[link]]' => self::_anchor( $appData, $link, $args['show'], $class ) ] );
+				$items .= strtr( self::ITEM, [ '[[link]]' => self::_anchor( $appData, $link, $args['show'], $class, $share === true ? self::REL_SHARE : self::REL_PROFILE ) ] );
 			}
 
 			// An empty list is no list: a frame that holds this where no link is left gets nothing, not an <ul> with nothing in it
 			if( $items === '' )
 				return '';
 
-			return \Nino\Components::fill( $appData, 'social', $args, $content, [ '[[items]]' => $items ] );
+			// Without share="1" the place of the name is empty, and so is the space before it
+			$aria = $share === true ? ' aria-label="'. \Nino\Components::escape( self::_text( $appData, '/feature/social/share/label' ) ?? '[[/feature/social/share/label]]' ). '"' : '';
+
+			return \Nino\Components::fill( $appData, 'social', $args, $content, [ '[[aria]]' => $aria, '[[items]]' => $items ] );
 		}
 
 		/**
@@ -223,6 +253,67 @@ namespace Nino\Modules {
 		}
 
 		/**
+		 *	The links of a list with share="1": one for each target of the setting share, that passes this page on.
+		 *
+		 *	The address of the page is what the head writes as canonical: https://, the text /project/website/general/url
+		 *	and the path of the request, which carries no query - never the host of the request, and never the token of a
+		 *	preview. Where the text is none, or is no domain, there is no address and so no link. The title is the one the
+		 *	head writes, read the way a text is read for an attribute: a page that sets its own title at run time (Posts)
+		 *	has stored it escaped, and it is decoded before it is encoded for the address of the provider. A page without
+		 *	a title is shared by its address alone. The path is the page's in a loop too: it comes from the request, not
+		 *	from the element a list stands in
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *
+		 *	@return 	array										[ target => [ 'title', 'icon', 'url' ], ... ]
+		 */
+		public static function shareLinks( array &$appData ): array {
+
+			$domain = trim( self::_text( $appData, self::DOMAIN_KEY ) ?? '' );
+
+			if( preg_match( '#^[\p{L}\p{N}][\p{L}\p{N}.-]*(?::[0-9]{1,5})?(?:/[\p{L}\p{N}._~/-]*)?$#Du', $domain ) !== 1 )
+				return [];
+
+			$request	= \Nino\Http::getRequest( $appData );
+			$path		= is_array( $request ) === true && is_string( $request['/nino/http/request']['uri'] ?? null ) === true ? $request['/nino/http/request']['uri'] : '/';
+			$path		= str_starts_with( $path, '/' ) === true ? $path : '/';
+
+			// The page the head reads its title under: the fill the kernel sets once the route is known, /blog/post for every post
+			// at /blog/<slug> - the copy of the request that getRequest() keeps still has the path asked for (measured on a post)
+			$page		= \Nino\Html::resolveTextfill( $appData, '/nino/http/response/uri' );
+			$page		= is_string( $page ) === true && str_starts_with( $page, '/' ) === true ? $page : ( is_array( $request ) === true && is_string( $request['/nino/http/response']['uri'] ?? null ) === true ? $request['/nino/http/response']['uri'] : $path );
+			$title	= trim( self::_text( $appData, '/_nino/webpage'. $page. '/title' ) ?? '' );
+			$url		= rawurlencode( 'https://'. $domain. $path );
+
+			$chosen	= \Nino\Features::setting( $appData, 'social', 'share', [] );
+			$chosen	= is_array( $chosen ) === true ? array_values( array_unique( array_filter( $chosen, static fn( mixed $name ): bool => is_string( $name ) === true && isset( self::SHARE[$name] ) === true ) ) ) : [];
+			$links	= [];
+
+			// A list that names no target the feature knows is the eight, in the order of SHARE
+			foreach( $chosen === [] ? array_keys( self::SHARE ) : $chosen as $name ) {
+
+				[ $pattern, $join ] = self::SHARE[$name];
+
+				$address = self::safeUrl( strtr( $pattern, [
+					'{title}'	=> rawurlencode( $title ),
+					'{url}'		=> $url,
+					'{text}'	=> rawurlencode( $title === '' ? 'https://'. $domain. $path : $title. $join. 'https://'. $domain. $path ),
+				] ) );
+
+				if( $address === null )
+					continue;
+
+				$links[$name] = [
+					'title'	=> self::_text( $appData, '/feature/social/share/'. $name ) ?? '[[/feature/social/share/'. $name. ']]',
+					'icon'	=> $name,
+					'url'		=> $address,
+				];
+			}
+
+			return $links;
+		}
+
+		/**
 		 *	An address that may go into href, or null: http(s) with a host and nothing before it, mailto:, tel:, or a path
 		 *	on this site. Whitespace and control characters anywhere are a refusal - a browser drops a tab or a newline from
 		 *	an address before it reads it, so "/<tab>/elsewhere" would be a link to another host that looked like one to
@@ -254,18 +345,19 @@ namespace Nino\Modules {
 		}
 
 		/**
-		 *	One anchor. An address on the web opens in a new tab and carries rel="me noopener"; a path of this website,
-		 *	mailto: and tel: carry neither. A path of this website gets the directory the website is served from in front
+		 *	One anchor. An address on the web opens in a new tab and carries the rel the caller names (a profile: me noopener,
+		 *	a link that passes the page on: noopener); a path of this website, mailto: and tel: carry neither. A path of this website gets the directory the website is served from in front
 		 *	of it, as the kernel writes the link to a page - an editor writes /contact, the website may stand at /shop
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		array			$link					[ 'title', 'icon', 'url' ] as links() has it
 		 *	@param		string		$show					icon, text or both
 		 *	@param		string		$class				The class of the anchor as the register or the list made it
+		 *	@param		string		$rel					The attribute rel of an address on the web
 		 *
 		 *	@return 	string
 		 */
-		private static function _anchor( array &$appData, array $link, string $show, string $class ): string {
+		private static function _anchor( array &$appData, array $link, string $show, string $class, string $rel = self::REL_PROFILE ): string {
 
 			$web = preg_match( '#^https?://#i', $link['url'] ) === 1;
 
@@ -273,7 +365,7 @@ namespace Nino\Modules {
 			return \Nino\Components::fill( $appData, 'social-link', [ 'class' => $class ], '', [
 				'[[url]]'		=> \Nino\Components::escape( str_starts_with( $link['url'], '/' ) === true ? rtrim( \Nino\Filesystem::getDir( $appData ), '/' ). $link['url'] : $link['url'] ),
 				'[[target]]'	=> $web === true ? self::TARGET_BLANK : '',
-				'[[rel]]'		=> $web === true ? self::REL_PROFILE : '',
+				'[[rel]]'		=> $web === true ? $rel : '',
 				'[[icon]]'	=> $show === 'text' ? '' : self::_icon( $appData, $link['icon'], 'social-icon', ' aria-hidden="true"' ),
 				'[[title]]'	=> \Nino\Components::escape( $link['title'] ),
 			] );
@@ -311,6 +403,23 @@ namespace Nino\Modules {
 			$svg = is_string( $svg ) === true ? trim( $svg ) : '';
 
 			return str_starts_with( $svg, '<svg' ) === true ? $svg : '';
+		}
+
+		/**
+		 *	The text of a key as the characters it is, for the caller to escape or to encode once: the Text panel stores a text
+		 *	as html, and a page that set its title at run time has it escaped, so the tags are stripped, the entities decoded and
+		 *	the control characters cleaned - what an entity spells is text from here on
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$key					Without brackets
+		 *
+		 *	@return 	string|null							Null where no language of the project has the key
+		 */
+		private static function _text( array &$appData, string $key ): ?string {
+
+			$text = \Nino\Html::resolveTextfill( $appData, $key );
+
+			return $text === null ? null : \Nino\Components::clean( html_entity_decode( strip_tags( $text ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ) );
 		}
 
 		/**

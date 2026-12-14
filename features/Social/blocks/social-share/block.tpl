@@ -1,0 +1,8 @@
+[section-wrap id="share" ground="base"]
+	[section-row width="narrow"]
+		[section-col]
+			[section-title ~title tag="h2" size="m"]
+			[social share="1" show="both"]
+		[/section-col]
+	[/section-row]
+[/section-wrap]

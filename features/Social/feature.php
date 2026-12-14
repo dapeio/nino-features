@@ -18,6 +18,10 @@ return [
 				'en_US' => 'show chooses icon, text (the name alone) or both; size is regular, small or large; look is badges (a round ground behind each icon) or outline (a ring round it), and none is plain.',
 				'de_DE' => 'show wählt icon, text (nur der Name) oder both; size ist regular, small oder large; look ist badges (ein runder Grund hinter jedem Icon) oder outline (ein Ring darum), keine Angabe ist schlicht.',
 			],
+			'[social share="1"]' => [
+				'en_US' => 'Links that pass this page on in place of the profiles, with the targets chosen by the setting share; they are links, so nothing is asked of a provider before somebody clicks.',
+				'de_DE' => 'Links, mit denen Besucher diese Seite weitergeben, an Stelle der Profile und mit den Zielen der Einstellung share; es sind Links: nichts wird bei einem Anbieter angefragt, bevor jemand klickt.',
+			],
 			'[social-link profile="instagram" show="both"]' => [
 				'en_US' => 'One link with icon and name, for running text; profile is the id of an element of the type, and a profile that is none draws nothing.',
 				'de_DE' => 'Ein einzelner Link mit Icon und Name, für den Fließtext; profile ist die ID eines Elements des Typs, und ein Profil, das es nicht gibt, zeichnet nichts.',
@@ -29,8 +33,12 @@ return [
 		],
 		'markup' => [
 			'target="_blank" rel="me noopener"' => [
-				'en_US' => 'On every http(s) link and no other; javascript:, data:, an address that begins with two slashes and one with a space are refused and the link is left out.',
-				'de_DE' => 'Steht an jedem http(s)-Link und an keinem anderen; javascript:, data:, eine Adresse, die mit zwei Schrägstrichen beginnt, und eine mit Leerzeichen werden abgelehnt, der Link bleibt weg.',
+				'en_US' => 'On every http(s) link and no other, with me on a profile and without it on a link that shares the page; javascript:, data: and an address with a space are refused.',
+				'de_DE' => 'Steht an jedem http(s)-Link und an keinem anderen, bei einem Profil mit me und bei einem Link zum Teilen ohne; javascript:, data: und eine Adresse mit Leerzeichen werden abgelehnt.',
+			],
+			'aria-label="Share this page"' => [
+				'en_US' => 'The name of a list with share="1" for a screen reader, the word /feature/social/share/label, escaped once; a list without the switch has none.',
+				'de_DE' => 'Der Name einer Liste mit share="1" für Vorleseprogramme, das Wort /feature/social/share/label, einmal escaped; eine Liste ohne den Schalter hat keinen.',
 			],
 			'href="/contact"' => [
 				'en_US' => 'A path of the website is written without the directory and gets the directory the website is served from.',
@@ -63,8 +71,8 @@ return [
 				'de_DE' => 'Enthält [social], damit ein Template des Projekts es einbinden kann.',
 			],
 			'text/<locale>.php' => [
-				'en_US' => 'Puts the labels of the type\'s fields into the Elements panel, only added, never replaced.',
-				'de_DE' => 'Bringt die Beschriftungen der Typfelder ins Panel Elemente, nur hinzugefügt, nie ersetzt.',
+				'en_US' => 'Puts the labels of the type\'s fields into the Elements panel and the words of the share links into the Text panel, only added, never replaced.',
+				'de_DE' => 'Bringt die Beschriftungen der Typfelder ins Panel Elemente und die Wörter der Teilen-Links ins Panel Texte, nur hinzugefügt, nie ersetzt.',
 			],
 			'icons/*.svg (not installed)' => [
 				'en_US' => 'One Lucide icon per option, named after its purpose; replacing icons/telegram.svg changes every Telegram link.',
@@ -73,6 +81,10 @@ return [
 			'blocks/social-row/' => [
 				'en_US' => 'A block: a headline and the row of links.',
 				'de_DE' => 'Ein Block: eine Überschrift und die Reihe der Links.',
+			],
+			'blocks/social-share/' => [
+				'en_US' => 'A block: a line of text and the links that pass the page on.',
+				'de_DE' => 'Ein Block: eine Zeile Text und die Links, mit denen Besucher die Seite weitergeben.',
 			],
 		],
 	],
@@ -84,6 +96,17 @@ return [
 	// The links are elements, in /elements/social.php - the project's own type file, which a backup carries like every other
 	'data'				=> [],
 	'assets'			=> [],
-	// Nothing to set: which links, how many and how large is said where they are drawn, and a header and a footer want different answers
-	'settings'		=> [],
+	// Which links, how many and how large is said where they are drawn, and a header and a footer want different answers; the
+	// one setting is the targets a list with share="1" offers, since they are no elements an editor keeps
+	'settings'		=> [
+		'share' => [
+			'type'		=> 'lines',
+			'label'		=> [ 'en_US' => 'Targets for sharing', 'de_DE' => 'Ziele zum Teilen' ],
+			'hint'		=> [
+				'en_US' => 'Chooses the targets of a list with "Share this page", one name per line, and the order of the lines is the order of the links: whatsapp, mail, linkedin, facebook, telegram, xing, bluesky, threads. An unknown name is skipped; an empty list offers all eight.',
+				'de_DE' => 'Wählt die Ziele einer Liste mit „Diese Seite teilen“, ein Name pro Zeile. Die Reihenfolge der Zeilen ist die Reihenfolge der Links: whatsapp, mail, linkedin, facebook, telegram, xing, bluesky, threads. Ein unbekannter Name wird übersprungen; bei einer leeren Liste gibt es alle acht.',
+			],
+			'default'	=> [ 'whatsapp', 'mail', 'linkedin', 'facebook', 'telegram', 'xing', 'bluesky', 'threads' ],
+		],
+	],
 ];

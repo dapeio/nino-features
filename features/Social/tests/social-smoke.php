@@ -168,6 +168,205 @@ check( 'the block is listed with the feature as its origin, valid and without a 
 check( 'the block reads no key of the project and draws the list', preg_match( '#\[\[|/project/|\s/#', (string) file_get_contents( $dir. '/blocks/social-row/block.tpl' ) ) !== 1 && str_contains( $draw( $appData, (string) file_get_contents( $dir. '/blocks/social-row/block.tpl' ) ), '<ul class="social">' ) === true );
 check( 'the part is in the style bundle', str_contains( \Nino\Modules\Assets::stylesheet( $appData, '/.cache/style.css' ), '.social-link' ) === true );
 
+// share="1": the links that pass this page on. The page is the request: its path, with no query, and the domain of the project
+// as the head writes canonical; the title is the one the head writes, which a page may set at run time
+$baseLinks = array_diff_key( $type['*'], [ '*' => 1 ] ) + [ 'mail' => [ 'title' => 'Mail', 'icon' => 'mail', 'link' => 'mailto:a@example.org', 'order' => 50 ] ];
+
+// The bytes of the seven calls as the list, the link and the icon wrote them before the switch was added: sha1 and length, made by
+// rendering these calls over this very fixture with the files of that state. A list without the switch, and with share="0", is the same bytes
+$base = $site( $baseLinks );
+$bytes = [
+	'[social]'																											=> [ 'bb2ddb7e177e710add1e7d64b549234c0c191bdc', 3016 ],
+	'[social show="both"]'																					=> [ 'ccd30cf5864b0b5b7c685660e126cba777cf64f9', 2919 ],
+	'[social show="text" size="large" look="badges"]'								=> [ '2d5e8d530e56ce98f859a16636277a142d7f30cd', 966 ],
+	'[social only="instagram,mail"]'																=> [ 'de98de823198dfbd2c7701ef7d5d383c4c4e36a3', 1172 ],
+	'[social exclude="telegram" look="outline"]'										=> [ 'db8248b3e5d9f3e1c8f995ebe9ee614dd205b5f7', 2408 ],
+	'[social-link profile="instagram" show="both"]'									=> [ 'c67accc0ec61320ac6e61d64702687781c512af0', 575 ],
+	'[social-icon name="telegram" label="Telegram"]'								=> [ '5f19baab9b01b7888dca38aceb1ec57eb78487b6', 467 ],
+];
+$changed = [];
+foreach( $bytes as $call => [ $sha, $length ] ) {
+
+	$out = \Nino\Html::renderSource( $base, $call, [ 'template' => 'page-home' ] + \Nino\Html::context( $base ) );
+
+	if( sha1( $out ) !== $sha || strlen( $out ) !== $length )
+		$changed[] = $call;
+
+	// The switch is a list's: the two calls that are no list have none, and the list says it is off with the same bytes
+	if( str_starts_with( $call, '[social ' ) === true || $call === '[social]' ) {
+
+		$off = \Nino\Html::renderSource( $base, str_replace( '[social', '[social share="0"', $call ), [ 'template' => 'page-home' ] + \Nino\Html::context( $base ) );
+
+		if( sha1( $off ) !== $sha || strlen( $off ) !== $length )
+			$changed[] = $call. ' with share="0"';
+	}
+}
+check( 'with the switch off, in either way, the seven calls of the list, the link and the icon are the same bytes as without the switch', $changed === [] );
+check( 'without the switch the list has no name for a screen reader and no space where it would stand', str_starts_with( $draw( $base, '[social]' ), '<ul class="social">' ) === true && str_contains( $draw( $base, '[social share="0"]' ), 'aria-label="Diese' ) === false );
+
+// A page of the site as a visitor asks for it: the project's domain, a path, and a title the page may have set
+$words = [];
+foreach( [ 'de_DE', 'en_US' ] as $language )
+	foreach( require $dir. '/install/text/'. $language. '.php' as $key => $word )
+		if( str_starts_with( $key, '[[/feature/social/share/' ) === true )
+			$words[$language][substr( $key, 2, -2 )] = $word;
+
+$shareSite = static function( string $uri = '/blog/post', ?string $title = 'Beitrag', ?string $domain = 'www.example.com', string $locale = 'de_DE', ?string $route = null ) use ( $site, $baseLinks, $words ): array {
+
+	// $route is the page of the response where it is not the path asked for (a post at /blog/<slug> is the page /blog/post): the kernel sets it as
+	// a fill once the route is known, while the copy of the request that getRequest() answers still has the path asked for
+	$route ??= $uri;
+	$appData = $site( $baseLinks, $locale );
+	$fills = $words[$locale] + ( $title === null ? [] : [ '/_nino/webpage'. $route. '/title' => $title ] ) + ( $domain === null ? [] : [ '/project/website/general/url' => $domain ] ) + [ '/nino/http/response/uri' => $route ];
+	\Nino\Html::addFills( $appData, $fills, '*' );
+	array_unshift( $appData['./nino/http/requests'], [ '/nino/http/request' => [ 'uri' => $uri, 'host' => 'evil.example' ], '/nino/http/response' => [ 'uri' => $uri ] ] );
+
+	return $appData;
+};
+$names = [ 'whatsapp', 'mail', 'linkedin', 'facebook', 'telegram', 'xing', 'bluesky', 'threads' ];
+$hostile = 'A & B "q" <b>x</b> [csrf] [[/project/company/general/name]] [template /templates/evil] Ü 😀 100% [x';
+$uri = '/seite%20eins?a=1&b=%22#frag';
+$page = $shareSite( $uri, \Nino\Html::fieldValue( $hostile, [] ) );
+$url = 'https://www.example.com'. $uri;
+$expect = [
+	'whatsapp'	=> [ 'wa.me', '/', [ 'text' => $hostile. ' – '. $url ] ],
+	'mail'			=> [ '', '', [ 'subject' => $hostile, 'body' => $url ] ],
+	'linkedin'	=> [ 'www.linkedin.com', '/sharing/share-offsite/', [ 'url' => $url ] ],
+	'facebook'	=> [ 'www.facebook.com', '/sharer/sharer.php', [ 'u' => $url ] ],
+	'telegram'	=> [ 't.me', '/share/url', [ 'url' => $url, 'text' => $hostile ] ],
+	'xing'			=> [ 'www.xing.com', '/spi/shares/new', [ 'url' => $url ] ],
+	'bluesky'		=> [ 'bsky.app', '/intent/compose', [ 'text' => $hostile. ' '. $url ] ],
+	'threads'		=> [ 'www.threads.com', '/intent/post', [ 'text' => $hostile, 'url' => $url ] ],
+];
+$wrong = [];
+foreach( $names as $name ) {
+
+	$html = $draw( $page, '[social share="1" show="both" only="'. $name. '"]' );
+
+	if( preg_match_all( '#<a [^>]*href="([^"]*)"#', $html, $found ) !== 1 ) {
+		$wrong[$name] = 'no single link';
+		continue;
+	}
+
+	// What the browser sees: the entities of the attribute read, then the address taken apart
+	$href = html_entity_decode( $found[1][0], ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+	$parts = parse_url( $href );
+	parse_str( (string) ( $parts['query'] ?? '' ), $query );
+	[ $host, $path, $values ] = $expect[$name];
+
+	if( $parts === false || ( $parts['scheme'] ?? '' ) !== ( $name === 'mail' ? 'mailto' : 'https' ) || ( $parts['host'] ?? '' ) !== $host || ( $parts['path'] ?? '' ) !== $path || $query !== $values
+		|| preg_match( '#^[A-Za-z0-9:/?=&%._~-]+$#D', $href ) !== 1 )
+		$wrong[$name] = $href;
+
+	// Text from the page's own words: no tag, no call, no fill, no new attribute came out of the title
+	if( preg_match( '#<(?!/?(?:ul|li|a|span|svg|path|circle|rect|line|polyline|g)\b)#i', $html ) === 1 || str_contains( $html, '[csrf]' ) === true || str_contains( $html, '[template' ) === true || str_contains( $html, 'name="csrf"' ) === true
+		|| str_contains( $html, '[[/project' ) === true || str_contains( $html, 'evil.example' ) === true || substr_count( $html, '<a ' ) !== 1 )
+		$wrong[$name. ' markup'] = $html;
+}
+check( 'each target is a valid address that carries the title and the address of the page back out exactly - an ampersand, quotes, a tag, a call, a fill, an umlaut, an emoji, a percent sign and a bracket in the title, a query and a fragment in the path - and no markup, call or fill comes of it', $wrong === [] );
+
+$html = $draw( $page, '[social share="1"]' );
+check( 'the title and the address of the page are the words of the links only: the list is eight links and the names are the words of the feature, escaped once',
+	substr_count( $html, '<li class="social-item">' ) === 8 && str_contains( $html, '<span class="social-label">Auf WhatsApp teilen</span>' ) === true && str_contains( $html, '<span class="social-label">Per E-Mail senden</span>' ) === true
+	&& str_contains( $html, '&amp;amp;' ) === false );
+
+// The domain is the text of the project, never the host of the request
+$none = [ 'missing' => $shareSite( '/blog/post', 'Beitrag', null ), 'empty' => $shareSite( '/blog/post', 'Beitrag', '' ), 'blank' => $shareSite( '/blog/post', 'Beitrag', '  ' ), 'not a domain' => $shareSite( '/blog/post', 'Beitrag', 'a b.example' ), 'a scheme' => $shareSite( '/blog/post', 'Beitrag', 'https://x.example' ), 'a user' => $shareSite( '/blog/post', 'Beitrag', 'a@x.example' ) ];
+check( 'without the domain of the project - none, empty, no domain - the list draws nothing',
+	array_filter( $none, static function( array $appData ) use ( $draw ): bool { return $draw( $appData, '[social share="1"]' ) !== ''; } ) === [] );
+$html = html_entity_decode( $draw( $shareSite( '/kontakt', 'Kontakt', 'shop.example.org' ), '[social share="1" only="facebook"]' ), ENT_QUOTES | ENT_HTML5 );
+check( 'the address is https:// and the text of the project and the path of the request, and the host the request came with is in none of it', str_contains( $html, 'u=https%3A%2F%2Fshop.example.org%2Fkontakt"' ) === true && str_contains( $html, 'evil' ) === false );
+check( 'a page with no title is shared by its address alone', str_contains( $draw( $shareSite( '/kontakt', null ), '[social share="1" only="whatsapp"]' ), 'text=https%3A%2F%2Fwww.example.com%2Fkontakt"' ) === true
+	&& str_contains( $draw( $shareSite( '/kontakt', null ), '[social share="1" only="bluesky"]' ), 'text=https%3A%2F%2Fwww.example.com%2Fkontakt"' ) === true );
+check( 'the title is the one of the response, as the head reads it, and a title that stands in none of the keys of this page is none',
+	str_contains( $draw( $shareSite( '/kontakt', 'Kontakt' ), '[social share="1" only="telegram"]' ), '&amp;text=Kontakt"' ) === true && str_contains( $draw( $shareSite( '/kontakt', 'Kontakt' ), '[social share="1" only="telegram"]' ), '/nino/' ) === false
+	&& str_contains( $draw( $shareSite( '/kontakt', null ), '[social share="1" only="telegram"]' ), '&amp;text="' ) === true );
+
+$post = $draw( $shareSite( '/blog/post-1', 'Beitrag 1', 'www.example.com', 'de_DE', '/blog/post' ), '[social share="1" only="telegram"]' );
+check( 'on the page of a post the address is the one asked for and the title is the one of the page the route made of it, as the head reads it', str_contains( $post, 'url=https%3A%2F%2Fwww.example.com%2Fblog%2Fpost-1&amp;text=Beitrag%201"' ) === true );
+
+// The names, the order and the setting
+$targets = static function( string $html ): array {
+
+	preg_match_all( '#href="([^"]+)"#', html_entity_decode( $html ), $hrefs );
+
+	return array_map( static fn( string $href ): string => match( true ) {
+		str_starts_with( $href, 'https://wa.me' ) => 'whatsapp', str_starts_with( $href, 'mailto:' ) => 'mail', str_contains( $href, 'linkedin' ) === true => 'linkedin', str_contains( $href, 'facebook' ) === true => 'facebook',
+		str_starts_with( $href, 'https://t.me' ) => 'telegram', str_contains( $href, 'xing' ) === true => 'xing', str_contains( $href, 'bsky' ) === true => 'bluesky', default => 'threads',
+	}, $hrefs[1] );
+};
+$html = $draw( $page, '[social share="1"]' );
+$iconless = [];
+foreach( $names as $name ) {
+
+	$icon = trim( (string) file_get_contents( $dir. '/icons/'. $name. '.svg' ) );
+	$one = $draw( $page, '[social share="1" only="'. $name. '"]' );
+
+	// The svg of the file of the target sits in the link of that target, and no other
+	if( substr_count( $one, '<svg' ) !== 1 || str_contains( $one, $icon ) === false )
+		$iconless[] = $name;
+}
+check( 'by default the eight are drawn, in the order of their default, each with the icon of its own: the svg of icons/<target>.svg is in the link of that target', $targets( $html ) === $names && substr_count( $html, '<svg' ) === 8
+	&& array_diff( $names, \Nino\Modules\Social::ICONS ) === [] && $iconless === [] );
+check( 'only takes the names of the targets and keeps the order of the setting, exclude leaves some out, and a name that is none is read over',
+	$targets( $draw( $page, '[social share="1" only="threads, mail, nobody, instagram"]' ) ) === [ 'mail', 'threads' ] && $targets( $draw( $page, '[social share="1" exclude="whatsapp,xing,nobody"]' ) ) === [ 'mail', 'linkedin', 'facebook', 'telegram', 'bluesky', 'threads' ]
+	&& $draw( $page, '[social share="1" only="nobody"]' ) === '' && $draw( $page, '[social share="1" only="mail" exclude="mail"]' ) === '' );
+
+$active = ninoSandbox( 'social-share' );
+$active['./nino/filesystem/path'] = $root;
+check( 'Basis and the feature are switched on', \Nino\Features::activate( $active, 'basis' ) === true && \Nino\Features::activate( $active, 'social' ) === true );
+$active['/nino/modules'] = (array) ( \Nino\Filesystem::getFileContent( $active, '/config.php', [] )['/nino/modules'] ?? [] );
+\Nino\Html::init( $active );
+\Nino\Features::registerComponents( $active );
+\Nino\Modules::callModules( $active, 'init' );
+\Nino\Features::registerParts( $active );
+\Nino\Html::addFills( $active, [ '/project/website/general/url' => 'www.example.com', '/_nino/webpage/seite/title' => 'Seite' ], '*' );
+array_unshift( $active['./nino/http/requests'], [ '/nino/http/request' => [ 'uri' => '/seite' ], '/nino/http/response' => [ 'uri' => '/seite' ] ] );
+$setting = ( \Nino\Features::manifest( $dir )['settings']['share'] ?? [] );
+check( 'the setting is a list of lines, and its default is the eight in order', ( $setting['type'] ?? '' ) === 'lines' && ( $setting['default'] ?? [] ) === $names && isset( $setting['label']['de_DE'], $setting['label']['en_US'], $setting['hint']['de_DE'], $setting['hint']['en_US'] ) === true );
+check( 'the words of the unit are in the project once the feature is on, and the list is named by them', $targets( $draw( $active, '[social share="1"]' ) ) === $names
+	&& str_contains( $draw( $active, '[social share="1"]' ), 'aria-label="Diese Seite teilen"' ) === true && str_contains( $draw( $active, '[social share="1" show="text"]' ), '>Auf Bluesky teilen<' ) === true );
+check( 'the setting chooses and orders the targets, a name it does not know is skipped, and a list that names none the feature knows - or none at all - is the eight',
+	\Nino\Features::saveSettings( $active, 'social', [ 'share' => [ 'threads', 'nobody', 'mail', 'threads', 'whatsapp' ] ] ) === [] && $targets( $draw( $active, '[social share="1"]' ) ) === [ 'threads', 'mail', 'whatsapp' ]
+	&& $targets( $draw( $active, '[social share="1" only="whatsapp,threads"]' ) ) === [ 'threads', 'whatsapp' ]
+	&& \Nino\Features::saveSettings( $active, 'social', [ 'share' => [ 'nobody', 'x' ] ] ) === [] && $targets( $draw( $active, '[social share="1"]' ) ) === $names
+	&& \Nino\Features::saveSettings( $active, 'social', [ 'share' => [] ] ) === [] && $targets( $draw( $active, '[social share="1"]' ) ) === $names );
+check( 'the setting is the list of the switch only: the profiles keep their order', substr_count( $draw( $active, '[social]' ), '<li class' ) === 4 );
+
+// The attributes of a link
+$html = $draw( $page, '[social share="1"]' );
+preg_match_all( '#<a [^>]*>#', $html, $anchors );
+check( 'an address on the web opens in a new tab with rel="noopener" and never rel="me", and the mail carries neither',
+	count( $anchors[0] ) === 8 && array_filter( $anchors[0], static fn( string $a ): bool => str_contains( $a, 'href="mailto:' ) === true ? ( str_contains( $a, 'target=' ) === true || str_contains( $a, 'rel=' ) === true ) : str_contains( $a, ' target="_blank" rel="noopener">' ) === false ) === []
+	&& str_contains( $html, 'rel="me' ) === false && str_contains( $html, 'noopener me' ) === false );
+check( 'the list is named for a screen reader in the language of the page, and the profiles are named by no list name', str_contains( $html, '<ul class="social" aria-label="Diese Seite teilen">' ) === true
+	&& str_contains( $draw( $shareSite( '/seite', 'Seite', 'www.example.com', 'en_US' ), '[social share="1" show="text"]' ), '<ul class="social social--show-text" aria-label="Share this page">' ) === true
+	&& str_contains( $draw( $shareSite( '/seite', 'Seite', 'www.example.com', 'en_US' ), '[social share="1" show="text"]' ), '>Share on WhatsApp<' ) === true
+	&& str_contains( $draw( $page, '[social]' ), 'aria-label' ) === false && str_contains( $draw( $page, '[social-link profile="instagram"]' ), 'aria-label' ) === false );
+$labelled = $shareSite();
+\Nino\Html::addFills( $labelled, [ '/feature/social/share/label' => 'Teilen "x" a < b & [[/key]]' ], '*' );
+$label = $draw( $labelled, '[social share="1"]' );
+check( 'the name of the list is text of the project: a quote, an angle bracket, an ampersand and a fill in it are escaped in aria-label and never close the attribute',
+	str_contains( $label, '<ul class="social" aria-label="Teilen &quot;x&quot; a &lt; b &amp; [[/key]]">' ) === true && preg_match( '#^<ul [^>]*>#', $label, $open ) === 1 && substr_count( $open[0], '"' ) === 4 );
+check( 'show and the looks work for the links of the switch as for the profiles', str_contains( $draw( $page, '[social share="1" show="icon"]' ), 'social-link social-link--show-icon' ) === true && str_contains( $draw( $page, '[social share="1" size="large" look="badges"]' ), 'class="social social--size-large social--look-badges"' ) === true
+	&& substr_count( $draw( $page, '[social share="1" show="text"]' ), '<svg' ) === 0 );
+
+// In a loop the address is the one of the page
+$loop = $draw( $page, '[elements /social][social share="1" only="facebook"][/elements]' );
+check( 'in a loop the address is the one of the page, drawn once for each element', substr_count( $loop, '<ul class="social"' ) === count( $baseLinks ) && substr_count( $loop, 'sharer.php?u=https%3A%2F%2Fwww.example.com%2Fseite%2520eins%3Fa%3D1%26b%3D%2522%23frag"' ) === count( $baseLinks ) );
+
+// The block
+$block = \Nino\Blocks::get( $appData, 'social-share' );
+$source = (string) file_get_contents( $dir. '/blocks/social-share/block.tpl' );
+check( 'the block is listed with the feature as its origin, valid, with its own id of at most 32 characters, and draws the list of the switch under the line of text',
+	is_array( $block ) === true && in_array( 'social', $block['features'] ?? [], true ) === true && ( $block['missing'] ?? [] ) === [] && \Nino\Blocks::rejected( $appData ) === [] && preg_match( '#id="share"#', $source ) === 1
+	&& str_contains( $draw( $page, $source ), 'aria-label="Diese Seite teilen"' ) === true );
+$texts = [ json_decode( (string) file_get_contents( $dir. '/blocks/social-share/text/de_DE.json' ), true ), json_decode( (string) file_get_contents( $dir. '/blocks/social-share/text/en_US.json' ), true ) ];
+check( 'the block has its line of text in both languages', array_keys( $texts[0] ?? [] ) === [ 'title' ] && array_keys( $texts[1] ?? [] ) === [ 'title' ] && ( $texts[0]['title'] ?? '' ) !== '' && ( $texts[1]['title'] ?? '' ) !== '' );
+check( 'the words of the targets are in both languages, the same keys, and the manual has the same number of lines in both', array_keys( $words['de_DE'] ) === array_keys( $words['en_US'] ) && count( $words['de_DE'] ) === 9
+	&& count( array_filter( \Nino\Features::manifest( $dir )['manual']['shortcodes'] ?? [], static fn( array $line ): bool => isset( $line['de_DE'], $line['en_US'] ) === false ) ) === 0 );
+$ignored = ninoWarnings();
+
 $off = ninoSandbox( 'social-off' );
 \Nino\Html::init( $off );
 \Nino\Features::registerComponents( $off );
