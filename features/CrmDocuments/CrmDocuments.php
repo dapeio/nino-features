@@ -19,6 +19,7 @@ namespace Nino\Modules {
 	use Nino\Modules\CrmDocuments\Dock;
 	use Nino\Modules\CrmDocuments\Export;
 	use Nino\Modules\CrmDocuments\Hooks;
+	use Nino\Modules\CrmDocuments\Items;
 	use Nino\Modules\CrmDocuments\Notify;
 	use Nino\Modules\CrmDocuments\Orders;
 	use Nino\Modules\CrmDocuments\Preview;
@@ -79,6 +80,7 @@ namespace Nino\Modules {
 
 			Api::register( $appData );
 			\Nino\Modules\Crm\Values::addType( $appData, [ 'package' => self::KEY, 'type' => 'crm-items', 'screen' => 'values', 'rank' => 300 ] );
+			Items::register( $appData );
 			Hooks::register( $appData );
 			\Nino\Callbacks::registerCallback( $appData, '/nino/admin/restore', [ Hooks::class, 'callbackRestore' ] );
 			Status::register( $appData );

@@ -461,6 +461,7 @@ return [
 	'error.crm_documents_id' => 'Belegnummer ist ungültig.',
 	'error.crm_documents_inactive' => 'Der Kunde ist deaktiviert. Aktiviere ihn auf der Kundenkarte.',
 	'error.crm_documents_inputs' => 'Fülle die Pflichtfelder der Vorlage aus.',
+	'error.crm_documents_item_division' => 'Diese Sparte gibt es nicht.',
 	'error.crm_documents_line_amount' => 'Position %s: Menge oder Preis ist keine gültige Zahl, oder der Betrag ist zu groß.',
 	'error.crm_documents_line_empty' => 'Position %s: Die Bezeichnung fehlt.',
 	'error.crm_documents_line_format' => 'Position %s: Ein Wert hat ein ungültiges Format.',
@@ -657,6 +658,9 @@ return [
 	'doc.history-order' => 'Beauftragt durch %s',
 	'doc.history-decline' => 'Abgelehnt durch %s',
 	'doc.history-payment' => 'Zahlung gemeldet durch %s',
+
+	// veto
+	'veto.item-division' => 'Die Sparte des Artikels %s gibt es nicht.',
 
 	// sign
 	'error.crm_documents_account' => 'Das Konto gehört nicht zum Kunden dieses Belegs.',

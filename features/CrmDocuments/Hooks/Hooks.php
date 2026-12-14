@@ -11,7 +11,7 @@ namespace Nino\Modules\CrmDocuments {
 
 	/**
 	 *	Hooks		What the documents answer where the core asks and what they hold of a client: the deletion of a client (a client with a document that is fixed is not deleted, and its drafts go with it), the test phase,
-	 *							the projects (documents that name a project keep it from being deleted and from changing its client; an offer that can still be ordered holds the files of its project back), the divisions (documents that hold a division keep it from being deleted),
+	 *							the projects (documents that name a project keep it from being deleted and from changing its client; an offer that can still be ordered holds the files of its project back), the divisions (documents and items that hold a division keep it from being deleted),
 	 *							the first screen of the CRM, what each client still owes and the settings.
 	 *
 	 *							A document that is finalised is the books and is never deleted by a step of a package: the deletion of a client refuses while the client has one - the plan names the refusal in front of those of the core -,
@@ -97,7 +97,7 @@ namespace Nino\Modules\CrmDocuments {
 			if( is_string( $args['division'] ?? null ) === false || $args['division'] === '' || is_array( $args['holds'] ?? null ) === false )
 				return;
 
-			$count = (int) ( Db::row( $appData, 'SELECT COUNT(*) AS n FROM documents WHERE division = :division', [ 'division' => $args['division'] ] )['n'] ?? 0 );
+			$count = (int) ( Db::row( $appData, 'SELECT COUNT(*) AS n FROM documents WHERE division = :division', [ 'division' => $args['division'] ] )['n'] ?? 0 ) + Items::naming( $appData, $args['division'] );
 
 			if( $count > 0 )
 				$args['holds'][] = [ 'key' => 'crm-documents', 'count' => $count, 'why' => Texts::word( $appData, 'division-hold.why' ), 'names' => Texts::word( $appData, 'division-hold.names' ) ];

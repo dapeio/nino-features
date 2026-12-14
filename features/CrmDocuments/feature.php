@@ -114,8 +114,8 @@ return [
 				'de_DE' => 'Meldet, dass Belege auf ein Projekt verweisen, damit das Projekt weder gelöscht noch einem anderen Kunden zugeordnet wird.',
 			],
 			'/crm/division/holds' => [
-				'en_US' => 'Reports that documents carry a division, so the division is not deleted while one does.',
-				'de_DE' => 'Meldet, dass Belege eine Sparte tragen, damit die Sparte nicht gelöscht wird, solange es einen gibt.',
+				'en_US' => 'Reports that documents and items carry a division, so the division is not deleted while one does.',
+				'de_DE' => 'Meldet, dass Belege und Artikel eine Sparte tragen, damit die Sparte nicht gelöscht wird, solange es welche gibt.',
 			],
 			'/crm/project/withheld' => [
 				'en_US' => 'Reports that a project\'s files are withheld from its client while a released offer for the project can still be ordered; with the portal off nothing is withheld.',
@@ -133,6 +133,10 @@ return [
 				'en_US' => 'Converts the VAT rates entered in percent into the values the settings store, or rejects the save.',
 				'de_DE' => 'Wandelt die in Prozent eingegebenen Steuersätze in die Werte um, die die Einstellungen speichern, oder lehnt das Speichern ab.',
 			],
+			'/crm/element/check' => [
+				'en_US' => 'Refuses a division of an item that no division has, with the code crm_documents_item_division; the same rule holds for writes of the type in the Elements panel.',
+				'de_DE' => 'Lehnt eine Sparte eines Artikels ab, die es nicht gibt, mit dem Code crm_documents_item_division; dieselbe Regel gilt für Schreibzugriffe auf den Typ im Panel Elemente.',
+			],
 			'/crm/element/start' => [
 				'en_US' => 'Starts a new item with the highest VAT rate from the settings, and with no rate for a small business.',
 				'de_DE' => 'Legt eine neue Position mit dem höchsten Steuersatz der Einstellungen an, bei Kleinunternehmern ohne Steuersatz.',
@@ -148,8 +152,8 @@ return [
 				'de_DE' => 'Die Teile der Belegseite im Portal, nur ergänzend: ein Projekt, das sie schon hat, behält seine eigenen und kopiert geänderte Vorlagen von Hand.',
 			],
 			'crm-items' => [
-				'en_US' => 'The element type for the items that fill a line of a document, with price, VAT rate and unit code, add-only.',
-				'de_DE' => 'Der Elementtyp für die Artikel, aus denen eine Zeile eines Belegs gefüllt wird, mit Preis, Steuersatz und Einheitencode, nur ergänzend.',
+				'en_US' => 'The element type for the items that fill a line of a document, with price, VAT rate, unit code and division, add-only.',
+				'de_DE' => 'Der Elementtyp für die Artikel, aus denen eine Zeile eines Belegs gefüllt wird, mit Preis, Steuersatz, Einheitencode und Sparte, nur ergänzend.',
 			],
 			'install/pdf-<locale>.php' => [
 				'en_US' => 'The templates, text blocks and layout of the six document types, which the status line sets up in PDF in the site\'s main language, add-only.',

@@ -2647,6 +2647,117 @@ const yes = function( w ) {
 		check( 'no raw kind and no place of a sentence is left, and the entry links to the document by its number', rows.every( function( row ) { return row.indexOf( 'document-division' ) === -1 && row.indexOf( '%s' ) === -1 } ) && inMain( w, '.logbook-link' )[0].getAttribute( 'href' ) === '#document-3' && textOf( inMain( w, '.logbook-link' )[0] ) === 'R-2026-0001' );
 	}
 
+	// the items of the picker: those that fit the division of the draft, the ones for every division and - for a draft with none - all of them; a line that is in the draft stays whatever the division does
+	const FITTING_ITEMS = [ Object.assign( {}, ITEMS[0], { division : 'alpha' } ), Object.assign( {}, ITEMS[1], { division : 'beta' } ), Object.assign( {}, ITEMS[0], { id : 'both', title : 'Both kinds', division : '' } ), Object.assign( {}, ITEMS[0], { id : 'old', title : 'Old one', division : 'gone' } ) ];
+	{
+		const offered = function( w ) { return inMain( w, '#items' )[0].children.map( function( one ) { return one.value } ).join( '|' ) };
+		const server = divisionServer( 'alpha', 1, { 'crm-documents/get' : function( data ) { return [ 200, getBody( Number( data.id ), { document : { division : server.division, client_id : server.client }, items : FITTING_ITEMS } ) ] } } );
+		const w = open( { hash : '#draft-9', divisions : DIVS, answers : server.answers } );
+		await settle();
+
+		check( 'a draft of a division is offered the items of its division and the items for every division, in the order of the catalogue: not the item of another division, and not the one of a key that no division has', offered( w ) === 'Mixing|Both kinds' );
+
+		const picked = inMain( w, '#additem' )[0];
+		type( picked, 'master', false );
+		fire( picked, 'keydown', { key : 'Enter', target : picked, preventDefault : function() {} } );
+		await settle();
+
+		check( 'the Enter takes an item of the offer and none of another division: a text that only an item of another division has is a line of its own', byId( w, 'f-lines.2.title' ).value === 'master' && byId( w, 'f-lines.2.price' ).value === '' );
+
+		const lines = inMain( w, 'button.del' ).length;
+		const first = byId( w, 'f-lines.0.title' ).value;
+
+		select( fieldDivision( w ), 'beta' );
+		await settle();
+
+		check( 'a choice of another division draws the offer anew: the items of that division and the ones for every division', offered( w ) === 'Mastering|Both kinds' );
+		check( '...and the lines that are in the draft stay, with the words and the numbers they hold', inMain( w, 'button.del' ).length === lines && byId( w, 'f-lines.0.title' ).value === first && byId( w, 'f-lines.2.title' ).value === 'master' );
+
+		select( fieldDivision( w ), '' );
+		await settle();
+
+		check( 'a draft that has no division is offered every item, those of a key that no division has too', offered( w ) === 'Mixing|Mastering|Both kinds|Old one' );
+
+	}
+	{
+		const lost = divisionServer( 'gone', 1, { 'crm-documents/get' : function( data ) { return [ 200, getBody( Number( data.id ), { document : { division : lost.division, client_id : lost.client }, items : FITTING_ITEMS } ) ] } } );
+		const w = open( { hash : '#draft-9', divisions : DIVS, answers : lost.answers } );
+		await settle();
+
+		check( 'a draft of a key that no division has is offered the items of that key and the ones for every division, and not those of the divisions that are there', inMain( w, '#items' )[0].children.map( function( one ) { return one.value } ).join( '|' ) === 'Both kinds|Old one' );
+	}
+	{
+		// A new draft follows its project and its client: it has no division until the server gives it one, and is offered every item until then; the division the server stored narrows the offer, and so does the one it moves the draft to
+		const server = divisionServer( '', 1, { 'crm-documents/list' : function() { return [ 200, listBody( { documents : [], clients : DOC_CLIENTS, items : FITTING_ITEMS } ) ] } } );
+		const w = open( { hash : '#new-invoice-k1', divisions : DIVS, answers : server.answers } );
+		await settle();
+		const offered = function() { return inMain( w, '#items' )[0].children.map( function( one ) { return one.value } ).join( '|' ) };
+
+		check( 'a new draft that follows its project and its client is offered every item', offered() === 'Mixing|Mastering|Both kinds|Old one' );
+
+		typeDraft( w, 'Mix' );
+		click( w, inMain( w, '#save' )[0] );
+		await settle();
+
+		check( '...and once the server has given it a division the offer is that division\'s items and the ones for every division', fieldDivision( w ).value === 'alpha' && offered() === 'Mixing|Both kinds' );
+
+		select( byId( w, 'f-project' ), '12' );
+		await settle();
+
+		check( '...and the one the server moves the draft to takes the offer along', fieldDivision( w ).value === 'beta' && offered() === 'Mastering|Both kinds' );
+	}
+	{
+		// Without a division in the business nothing narrows the picker, and an item that carries none is for every division
+		const none = open( { hash : '#draft-9' } );
+		await settle();
+
+		check( 'where the business has no division the picker offers every item', inMain( none, '#items' )[0].children.map( function( one ) { return one.value } ).join( '|' ) === ITEMS.map( function( one ) { return one.title } ).join( '|' ) );
+	}
+
+	// the screen of the values: the field division of the items is a text in the type and a choice of the divisions on the screen, drawn by the screen itself - the package brings nothing of it
+	{
+		const ITEM_MODEL = { title : { type : 'string', locale : true, required : true, maxlength : 200, label : 'Bezeichnung' }, price : { type : 'double', required : true, label : 'Nettopreis' }, division : { type : 'string', label : 'Sparte' } };
+		const ITEM_TYPE = { type : 'crm-items', title : 'Artikel', descr : '', model : ITEM_MODEL, rights : {}, autoincrement : false, nextUri : '', defaults : [], hidden : [] };
+		const ELEMENTS = DIVS.map( function( one ) { return { uri : one.key, label : one.title, values : { title : one.title, order : one.order } } } );
+		const kernel = function( division, over, none ) {
+			return answers( Object.assign( {
+				'elements/types' : function() { return [ 200, { types : [ ITEM_TYPE ], missing : [], native : 'de_DE', locales : [ 'de_DE', 'en_US' ] } ] },
+				'elements/list' : function( data ) {
+					return [ 200, data.type === 'crm-divisions' ? { columns : [ 'title', 'order' ], elements : none === true ? [] : ELEMENTS }
+						: { columns : [ 'title', 'price', 'division' ], elements : [ { uri : 'mix', label : 'Mix', values : { title : 'Mix', price : 80, division : division } }, { uri : 'all', label : 'All', values : { title : 'All', price : 5, division : '' } } ] } ];
+				},
+				'elements/get' : function() { return [ 200, { global : { price : 80, division : division }, locales : { de_DE : { title : 'Mix' }, en_US : { title : 'Mix' } }, raw : {} } ] },
+				'elements/save' : function() { return [ 200, { element : { price : 80 }, nextUri : '' } ] },
+			}, over || {} ) );
+		};
+		const choices = function( w ) { return inMain( w, '#f-division option' ).map( function( node ) { return node.value+ '='+ node.textContent } ).join( '|' ) };
+
+		const w = open( { hash : '#values/crm-items/e/mix', divisions : DIVS, answers : kernel( 'beta' ) } );
+		await settle();
+
+		check( 'the form of an item has the division as a choice - all divisions, then the divisions by their order with their titles - standing on the one the item has', inMain( w, '#f-division' )[0] !== undefined && inMain( w, '#f-division' )[0].tagName.toLowerCase() === 'select'
+			&& choices( w ) === '='+ texts['values.division-all']+ '|alpha=Alpha Title|beta=Beta Title' && inMain( w, '#f-division' )[0].value === 'beta' );
+
+		const list = open( { hash : '#values/crm-items', divisions : DIVS, answers : kernel( 'alpha' ) } );
+		await settle();
+		const row = inMain( list, 'tr' ).filter( function( node ) { return node.dataset.id === 'all' } )[0];
+
+		check( 'the list of the items has a column of the division with its title, and "all" for an item that has none', inMain( list, 'th' ).map( textOf ).indexOf( 'Sparte' ) !== -1 && hasText( list.main, 'Alpha Title' ) && row !== undefined && hasText( row, texts['values.division-cell-all'] ) );
+
+		const refused = open( { hash : '#values/crm-items/e/mix', divisions : DIVS, answers : kernel( 'alpha', { 'elements/save' : function() { return [ 400, { error : 'there is no such division', code : 'crm_documents_item_division', params : [], field : 'division' } ] } } ) } );
+		await settle();
+		inMain( refused, '#f-division' )[0].value = 'beta';
+		fire( inMain( refused, '#value-form' )[0], 'submit', { preventDefault : function() {} } );
+		await settle();
+
+		check( 'a division that no division has is refused in the sentence of the package, and the choice is the field that is marked', textOf( refused.toast ) === texts['error.crm_documents_item_division'] && hasText( inMain( refused, '#value-shared' )[0], texts['error.crm_documents_item_division'] ) && inMain( refused, '#f-division' )[0].getAttribute( 'aria-invalid' ) === 'true' );
+
+		const bare = open( { hash : '#values/crm-items/e/mix', answers : kernel( '', {}, true ) } );
+		await settle();
+
+		check( 'where the business has no division the form of an item has no field for it', inMain( bare, '#f-division' ).length === 0 && inMain( bare, '#f-price' ).length === 1 );
+	}
+
 	// the answers a draft takes: what is not the page's is not drawn
 	const failing = open( { hash : '#documents', answers : answers( { 'crm-documents/list' : function() { return [ 500, { error : 'x', code : 'crm_database' } ] } } ) } );
 	await settle();

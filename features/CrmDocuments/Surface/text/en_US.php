@@ -461,6 +461,7 @@ return [
 	'error.crm_documents_id' => 'Invalid document ID.',
 	'error.crm_documents_inactive' => 'The client is deactivated. Activate them on the client\'s card.',
 	'error.crm_documents_inputs' => 'Fill in the required fields of the template.',
+	'error.crm_documents_item_division' => 'This division doesn\'t exist.',
 	'error.crm_documents_line_amount' => 'Line %s: quantity or price isn\'t a valid number, or the amount is too large.',
 	'error.crm_documents_line_empty' => 'Line %s: the title is missing.',
 	'error.crm_documents_line_format' => 'Line %s: a value has an invalid format.',
@@ -657,6 +658,9 @@ return [
 	'doc.history-order' => 'Ordered by %s',
 	'doc.history-decline' => 'Declined by %s',
 	'doc.history-payment' => 'Payment reported by %s',
+
+	// veto
+	'veto.item-division' => 'The division of the item %s doesn\'t exist.',
 
 	// sign
 	'error.crm_documents_account' => 'The account does not belong to the client of this document.',

@@ -19,6 +19,8 @@
  *						Where the business has divisions (Nino.crm.division.list(); where it has none none of this is drawn or asked for) a draft has the field Sparte - a draft that is told none follows its project and its client by the rule of the
  *						server, and the field shows the division the server answers; what the person chose is posted with every save - and the list has a column and a filter of it, which starts from the switch of the surface and is read by the
  *						server (the request names the division), the figures follow the switch, the card of a finalised document corrects the division after a question (crm-documents/division), and the logbook says the correction (document-division).
+ *						The picker of the catalogue in the editor of a draft offers the items that fit the division the draft has at the moment - those of its division and those for every division, all of them where the draft has none - and is drawn
+ *						anew where the division changes; a line that is in the draft is not touched by it.
  *
  *						The sums of a draft are made here with the rules of the server (Money.php): cents, thousandths and hundredths of a percent, every rounding half away from zero, in integers (BigInt, since a product can pass
  *						2^53). tests/money-cases.json and the answers of the server in tests/fixtures/server-sums.json are run against both. What is typed is read with the rules of the server as well - 1.234,56, 1234,56 and 1234.56
@@ -111,6 +113,18 @@
 		} );
 
 		return [ [ '', kit.t( 'division.none' ) ] ].concat( divisionList().map( function( one ) { return [ one.key, one.title ] } ), lost.map( function( key ) { return [ key, divisionWord( key ) ] } ) );
+	};
+
+	/**
+	 *	Whether an item of the catalogue is offered to a draft of a division: the item is for every division, the draft has none (or is not told one yet) or both name the same key. The same rule as Items::fits() of the server
+	 *
+	 *	@param		{string}	item						The division of the item
+	 *	@param		{string|null}	division		The division of the draft; '' and null are none
+	 *
+	 *	@return		{boolean}
+	 */
+	const itemFits = function( item, division ) {
+		return item === '' || division === null || division === '' || item === division;
 	};
 
 	/**
@@ -2794,6 +2808,11 @@
 		// What a save does with the division the server stored: the field shows it where the person chose none (set where the field is made)
 		let adoptDivision = function() {};
 
+		// The items the picker offers are those that fit the division the draft has at the moment (the items of a line that is in the draft stay as they are: a line holds its own words and numbers); the list of the picker is drawn
+		// anew where the division changes (set where the picker is made)
+		let redrawItems = function() {};
+		const offered = function() { return items.filter( function( one ) { return itemFits( one.division ?? '', draft.division ) } ) };
+
 		// --- the head
 		const gross = kit.el( 'span', { class : 'big num', id : 'gross' } );
 		const savedAt = kit.el( 'span', { class : 'sub', id : 'saved' } );
@@ -3458,6 +3477,7 @@
 			if( stored !== draft.division || followOption !== null ) {
 				draft.division = stored;
 				drawDivision();
+				redrawItems();
 			}
 		};
 
@@ -3478,6 +3498,7 @@
 				followOption = null;
 			}
 
+			redrawItems();
 			touch();
 			mark( 'division', false );
 		} );
@@ -3696,7 +3717,7 @@
 				const wanted = typed.toLowerCase();
 
 				// The change a browser reports takes the item that was chosen from the list, the title as it is; the Enter takes the first item the list offers for the text
-				const item = free === true ? firstItem( items, typed ) : ( wanted === '' ? undefined : items.find( function( one ) { return one.title.toLowerCase() === wanted } ) );
+				const item = free === true ? firstItem( offered(), typed ) : ( wanted === '' ? undefined : offered().find( function( one ) { return one.title.toLowerCase() === wanted } ) );
 
 				if( item === undefined && ( free !== true || typed === '' ) )
 					return;
@@ -3735,8 +3756,16 @@
 				}
 			} );
 
+			const itemList = kit.el( 'datalist', { id : 'items' } );
+
+			redrawItems = function() {
+				kit.clear( itemList );
+				offered().forEach( function( one ) { itemList.appendChild( kit.el( 'option', { value : one.title, text : one.unit+ ' · '+ cash( one.price_net ) } ) ) } );
+			};
+			redrawItems();
+
 			return kit.el( 'span', { class : 'picker' }, input,
-				kit.el( 'datalist', { id : 'items' }, items.map( function( one ) { return kit.el( 'option', { value : one.title, text : one.unit+ ' · '+ cash( one.price_net ) } ) } ) ),
+				itemList,
 				kit.el( 'button', { type : 'button', class : 'btn sm', id : 'addline', text : kit.t( 'doc.line-add' ), on : { click : function() {
 					draft.lines.push( lineOf( undefined, regular === true ? ( settings.rates[0] ?? 0 ) : 0 ) );
 					touch();

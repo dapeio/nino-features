@@ -8,7 +8,7 @@ declare(strict_types=1);
 // The shape is the one \Nino\Elements::insertElementType() writes: the model, then one bucket per locale plus '*' for what is not translated. Empty - an item that was seeded is an item somebody has to find and delete.
 //
 // The words are per language, so that a page can offer what the owner sells in the language of the visitor, and a language that has none shows the native one's. The numbers are global: the net price in euros with
-// at most two decimals and the rate in percent (19, 7, 0) are the same in every language. A line of a document copies them in cents and in hundredths when the editor adds it
+// at most two decimals and the rate in percent (19, 7, 0) are the same in every language. A line of a document copies them in cents and in hundredths when the editor adds it. An item may name a division (the key of an element of the type crm-divisions; empty is for all of them): the editor offers the items that fit the division of the draft
 return [
 	'title' => 'CRM items',
 	'model' => [
@@ -64,6 +64,11 @@ return [
 		'sort' => [
 			'type'			=> 'integer',
 			'label'			=> [ 'en_US' => 'Order', 'de_DE' => 'Reihenfolge' ],
+		],
+		// The key of the division the item is for ('' for all divisions): the name of an element of the type crm-divisions. An item whose type has no such field is one for all divisions
+		'division' => [
+			'type'			=> 'string',
+			'label'			=> [ 'en_US' => 'Division', 'de_DE' => 'Sparte' ],
 		],
 	],
 	'*' => [

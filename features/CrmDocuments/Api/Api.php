@@ -112,7 +112,7 @@ namespace Nino\Modules\CrmDocuments {
 
 		/**
 		 *	The documents by the filters (category, state, year, client, project and division: without the word division all documents, '' those without a division, a key those that hold exactly that key - one that no division has any more too -; a division that
-		 *	is no text or no key is the 400 crm_documents_format at division), the clients and years to filter by, the settings the screen draws with, the active items of the catalogue a line is filled from and what the export of the list can do (export: whether the ZIP
+		 *	is no text or no key is the 400 crm_documents_format at division), the clients and years to filter by, the settings the screen draws with, the active items of the catalogue a line is filled from - those that fit a division that is named, Items::fits() - and what the export of the list can do (export: whether the ZIP
 		 *	can be made, for how many documents, and how many documents of the year of the filter have a PDF file)
 		 */
 		public static function apiList( array &$appData, array &$request ): void {
@@ -167,7 +167,7 @@ namespace Nino\Modules\CrmDocuments {
 					'years'     => Documents::years( $appData ),
 					'clients'   => self::_clients( $appData ),
 					'settings'  => self::_settings( $appData ),
-					'items'     => self::_catalogue( $appData ),
+					'items'     => self::_catalogue( $appData, (string) ( $filter['division'] ?? '' ) ),
 					'offers'    => self::_offers( $appData ),
 					'export'    => [ 'zip' => Export::zipAvailable(), 'limit' => Export::MAX_FILES, 'files' => isset( $filter['year'] ) === true ? Figures::exportable( $appData, $filter['year'] ) : 0 ],
 				] );
@@ -774,26 +774,35 @@ namespace Nino\Modules\CrmDocuments {
 		}
 
 		/**
-		 *	The templates of Pdf for a category, each with its inputs
+		 *	The templates of Pdf for a category, each with its inputs, the offers a contract can hang on and the active items of the catalogue; with a division (a key, or '' for none) the items that fit it, Items::fits(), else all
 		 */
 		public static function apiTemplates( array &$appData, array &$request ): void {
 
 			if( Values::permit( $appData, $request, \Nino\Modules\Crm::MANAGE_PERM ) === false )
 				return;
 
-			$category = Values::string( Values::posted(), 'category' );
+			$data = Values::posted();
+			$category = Values::string( $data, 'category' );
 
 			if( in_array( $category, Documents::CATEGORIES, true ) === false ) {
 				\Nino\Http::fail( $request, 400, 'the category is none', 'crm_documents_category', [], 'category' );
 				return;
 			}
 
-			Endpoint::run( $request, static function() use ( &$appData, &$request, $category ): void {
+			// The same form as the filter of the list: a value that is no key is no leave to show all the items
+			if( array_key_exists( 'division', $data ) === true && ( is_string( $data['division'] ) === false || ( $data['division'] !== '' && preg_match( Projects::PHASE_KEY, $data['division'] ) !== 1 ) ) ) {
+				\Nino\Http::fail( $request, 400, 'the filter is not valid', 'crm_documents_format', [], 'division' );
+				return;
+			}
+
+			$division = (string) ( $data['division'] ?? '' );
+
+			Endpoint::run( $request, static function() use ( &$appData, &$request, $category, $division ): void {
 
 				$templates = Templates::of( $appData, $category );
 				$standard = Documents::STANDARD[$category];
 
-				\Nino\Http::ok( $request, [ 'templates' => $templates, 'standard' => in_array( $standard, array_column( $templates, 'key' ), true ) === true ? $standard : '', 'offers' => self::_offers( $appData ), 'items' => self::_catalogue( $appData ) ] );
+				\Nino\Http::ok( $request, [ 'templates' => $templates, 'standard' => in_array( $standard, array_column( $templates, 'key' ), true ) === true ? $standard : '', 'offers' => self::_offers( $appData ), 'items' => self::_catalogue( $appData, $division ) ] );
 			} );
 		}
 
@@ -1039,13 +1048,15 @@ namespace Nino\Modules\CrmDocuments {
 
 		/**
 		 *	The items a line is filled from: the active elements of the type of the items in the native language, as the editor reads them (price_net in cents, vat_rate in hundredths). Where the project is a small business the rate is
-		 *	not asked for and 0 is written
+		 *	not asked for and 0 is written. The editor of a draft narrows what it is given to the division the draft has at the moment (the person may change it before the next request), so a request that has a draft in hand asks for all
+		 *	of them, each with its division; one that names a division gets the items that fit it (Items::fits())
 		 *
 		 *	@param		array 		&$appData
+		 *	@param		string		$division			The division the items are for; '' for all
 		 *
-		 *	@return 	array											id, title, description, unit, unit_code, price_net, vat_rate, active and sort of each
+		 *	@return 	array											id, title, description, unit, unit_code, price_net, vat_rate, active, sort and division of each
 		 */
-		private static function _catalogue( array &$appData ): array {
+		private static function _catalogue( array &$appData, string $division = '' ): array {
 
 			$small = Settings::get( $appData, 'vat_mode' ) === 'small_business';
 
@@ -1059,7 +1070,8 @@ namespace Nino\Modules\CrmDocuments {
 				'vat_rate'    => $small === true ? 0 : $item['vat'],
 				'active'      => $item['active'],
 				'sort'        => $item['sort'],
-			], Items::list( $appData ) );
+				'division'    => $item['division'],
+			], Items::list( $appData, '', true, $division ) );
 		}
 
 		/**
