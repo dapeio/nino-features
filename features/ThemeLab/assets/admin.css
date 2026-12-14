@@ -704,6 +704,116 @@
 	color: var(--editor-text-secondary);
 }
 
+/* The table of the blocks: the name has the most room and the number of forms is narrow; the table has no fixed layout, so these are hints the browser weighs against the content */
+#theme-lab-list .theme-lab-blocks-table th:nth-child(1) { width: 34%; }
+#theme-lab-list .theme-lab-blocks-table th:nth-child(4) { width: 6rem; }
+
+/* The area Header & footer: two tiles over the whole width - one for the header, one for the footer - or, where a tile was pressed, the list of its place. A display above overrides hidden, so what is not in
+   view stays out of the layout. The tiles are the kernel's list of tiles with two columns (one under 20 rem of a column); a tile is one button, which covers the picture and the bar and holds no button of its own */
+#theme-lab-list .theme-lab-frames-area {
+	display: grid;
+	gap: var(--nino-admin-space-3);
+	min-width: 0;
+}
+
+#theme-lab-list .theme-lab-frames-view,
+#theme-lab-list .theme-lab-frames-place {
+	display: grid;
+	gap: var(--nino-admin-space-3);
+	min-width: 0;
+}
+
+#theme-lab-list .theme-lab-frames-tiles[hidden],
+#theme-lab-list .theme-lab-frames-view[hidden] {
+	display: none;
+}
+
+#theme-lab-list .theme-lab-frames-tiles {
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+}
+
+#theme-lab-list .theme-lab-frames-tile {
+	position: relative;
+	display: grid;
+	align-content: start;
+	gap: var(--nino-admin-space-2);
+}
+
+#theme-lab-list .theme-lab-frames-picture {
+	pointer-events: none;
+}
+
+#theme-lab-list .theme-lab-frames-frame {
+	position: absolute;
+	border: 0;
+	background: #fff;
+	transform-origin: 0 0;
+}
+
+/* A picture that says why there is none: the website has no header or footer, shows one of its own, or the picture could not be made */
+#theme-lab-list .theme-lab-frames-picture--note {
+	display: grid;
+	place-items: center;
+	padding: var(--nino-admin-space-3);
+	background: repeating-linear-gradient(135deg, var(--editor-bg-elevated), var(--editor-bg-elevated) .5rem, var(--editor-bg) .5rem, var(--editor-bg) 1rem);
+	text-align: center;
+}
+
+#theme-lab-list .theme-lab-frames-note {
+	font-size: var(--nino-admin-text-sm);
+	color: var(--editor-text-secondary);
+	overflow-wrap: anywhere;
+}
+
+#theme-lab-list .theme-lab-frames-bar {
+	display: flex;
+	align-items: center;
+	gap: var(--nino-admin-space-2);
+	min-width: 0;
+}
+
+#theme-lab-list .theme-lab-frames-text {
+	display: grid;
+	flex: 1 1 auto;
+	min-width: 0;
+}
+
+#theme-lab-list .theme-lab-frames-title,
+#theme-lab-list .theme-lab-frames-about {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+#theme-lab-list .theme-lab-frames-about {
+	font-size: var(--nino-admin-text-sm);
+	color: var(--editor-text-secondary);
+}
+
+#theme-lab-list .theme-lab-frames-count {
+	flex: 0 0 auto;
+}
+
+/* The button of a tile covers the tile: it has no text of its own, its name is the word of what it opens, and the focus is a ring round the whole tile */
+#theme-lab-list .theme-lab-frames-open {
+	position: absolute;
+	inset: 0;
+	padding: 0;
+	border: 0;
+	border-radius: var(--editor-radius-sm);
+	background: none;
+	cursor: pointer;
+}
+
+#theme-lab-list .theme-lab-frames-open:hover {
+	box-shadow: 0 0 0 1px var(--editor-blue);
+}
+
+#theme-lab-list .theme-lab-frames-open:focus-visible {
+	outline: 2px solid var(--editor-blue);
+	outline-offset: 2px;
+}
+
 /* The level of the editor of the Builder beside the lab: it is the screen while a block is edited */
 #theme-lab-sheet {
 	min-height: 0;

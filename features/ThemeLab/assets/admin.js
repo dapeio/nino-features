@@ -4,7 +4,7 @@
  *										the area under it with the preview beside it - the tools of the preview stand in the bar over the preview - and the bar of a work surface at the foot.
  *
  *										The address is #theme-lab/theme-lab/<area>/<part>...: the area is the first part, and no theme is named - there is one working theme. The areas are
- *										the registry AREAS, in the order of their tabs: Page, Components, Blocks (admin-blocks.js), Theme CSS and Details. Each has its render( body, lab ), which draws into the element it is given and
+ *										the registry AREAS, in the order of their tabs: Page, Components, Blocks and Header & footer (admin-blocks.js), Theme CSS and Details. Each has its render( body, lab ), which draws into the element it is given and
  *										changes the draft through lab.change( path, text ). Page, Theme CSS and a component that is open stand beside the preview; Blocks, Details and the list of the components have the whole width (WHOLE): the one surface stays
  *										in the tree and a mark on the level hides the preview. An address that names no area is the first one.
  *
@@ -67,7 +67,7 @@
 	const WIDTHS = { mobile : 390, tablet : 768, desktop : 1280 };
 	const GROUP = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 
-	// The areas of the lab, in the order of their tabs (admin-blocks.js adds Blocks before Details). An area that is built has its render( body, lab ): it draws into the element it is given and says what it
+	// The areas of the lab, in the order of their tabs (admin-blocks.js adds Blocks and Header & footer before Details). An area that is built has its render( body, lab ): it draws into the element it is given and says what it
 	// changes of the draft through lab.change( path, text ), with null for a file that is back to what the working theme has; one that has none shows the sentence
 	// of /_admin/theme-lab/area/<key>/empty. What else an area is given: lab.parts (the parts of the address behind the area), lab.onFrame( fn ) (called with the document
 	// of the frame each time the frame has loaded, and when the preview is back on the screen after an area that has the whole width), lab.onReset( fn ) (called where the draft is thrown away), lab.onSaved( fn ) (called where the draft was saved, with the parts and the
@@ -81,7 +81,7 @@
 	];
 
 	// The areas that have the whole width: the preview is hidden by a mark on the level, and the one surface stays in the tree
-	const WHOLE = [ 'blocks', 'details' ];
+	const WHOLE = [ 'blocks', 'frames', 'details' ];
 
 	// What the screen holds: the answer it was drawn from, the stamp of the working theme the draft was made on, the draft (the changed text files by their paths), the page
 	// of the preview as 'page:<path>' or 'demo:<group>', the width of it, the area that is open and the parts of the screen

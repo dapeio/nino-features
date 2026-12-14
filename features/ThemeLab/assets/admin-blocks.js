@@ -3,24 +3,28 @@
  *	Theme lab / Blocks		The area Blocks of the panel "Theme lab" (see admin.js beside this file): the blocks of the working theme - blocks/<key>/ - as a table over the whole width, made, edited in the
  *												editor of the Builder, renamed and taken away.
  *
- *												The table (Nino.adminUi.directory) has a row for each block: its name, its slug (the key), its kind (its category, or the header or the footer), its forms - their number, block.tpl
- *												counted, and their labels, the standard form first, block.tpl without a label as the base form - and on how many templates the finder of the Builder finds it (not known where nobody answers,
- *												which is not none) and which. A choice of the side - page, header or footer - and the search narrow it; what they and the order and the page hold is kept in B and outlives the reading of
+ *												The table (Nino.adminUi.directory) has a row for each block of the pages - a header or a footer is in the area Header & footer, not here -: its name, its slug (the key), its kind (its category),
+ *												the number of its forms, block.tpl counted, and on how many templates the finder of the Builder finds it (not known where nobody answers,
+ *												which is not none) and which. A choice of the category and the search - which reads the labels of the forms as well - narrow it; what they and the order and the page hold is kept in B and outlives the reading of
  *												the lab anew. A block that the kernel does not read - a project block has its key, or the folder is no block - or that rests says why in its row and can be renamed or taken away; where the
  *												block has the key of a block of a feature it says that it hides that block. A press on a row, or on the name in it or on Edit, opens the list of its forms. Details, Copy to the block pool and Rename are
  *												in the menu of the row between Edit and Delete, which is the icon at its end: the button of a menu item is in the page only while it is pressed, and the dialogs it opens take it as their opener, which gives the focus
  *												back to the menu button of the row. The button New block stands in the bar of the lab, beside Import from pool.
  *
  *												The block of a header or a footer is the one the website shows where theme.json names it under frames: Set as standard on one of its forms makes the form the header or the footer of the
- *												website in the same write, and the standard form of that block is marked Standard of the website, in the list of the forms and in the table. A notice above the table says that the website has no
- *												header or footer where theme.json names no block of the side or the working theme lacks it, and that it shows one of its own where the template of the side is the project's: Set as standard
- *												on the form of the block named then asks first (Nino.admin.theme.hard) and replaces it, after a backup. Renaming the block of the website carries frames, taking it away asks and says that the
+ *												website in the same write, and that form is marked Standard of the website in the list of its place. A notice above that list says that the website has no
+ *												header or footer where theme.json names no block of the place or the working theme lacks it, and that it shows one of its own where the template of the place is the project's: Set as standard
+ *												on a form then asks first (Nino.admin.theme.hard) and replaces it, after a backup. Renaming the block of the website carries frames, taking it away asks and says that the
  *												website has no header or footer afterwards, and the editor of its forms says that the website shows the form after saving.
+ *
+ *												The area Header & footer (key frames, see the end of this file) has two tiles on its first level, the picture of the form the website shows, and behind each tile a list of the place with a row for
+ *												each form of each block of it, in the order of the website: the forms of a block stand together, Up and Down move a form among the forms of its block and the form at the end of its block moves the block
+ *												(theme-lab/block-order). It is a level under the area with an address of its own, #theme-lab/frames/<place>.
  *
  *												Import in the bar, at its left, opens in Blocks the block pool (admin-pool.js) as a window over the lab: the blocks of every source there is to import from, a tile for each
  *												form of a block. The window has no address; the step back of the browser closes it. An address that ends in a word behind blocks/ - the pool had one - shows the table.
  *
- *												A block is made from a name (which makes the key), a kind - a category of a page, or the header or the footer - and is written soft, on the stamp. A key that only a
+ *												A block is made from a name (which makes the key) and a kind - a category of a page; the header and the footer are made in the list of their place, where the kind is the place - and is written soft, on the stamp. A key that only a
  *												block of a feature holds is made over it only after the dialog says that the feature's block is hidden. The editor of the Builder (Nino.admin.builder.editor) works on the
  *												sheet of a block: the two calls of the frame of the site round the block, drawn alone on a page of the lab (the draft is held by the kernel's preview), and saves
  *												through the action block-save, soft. The sheet is the level theme-lab-sheet beside the surface of the lab and carries .builder-hosted; its address is
@@ -46,16 +50,24 @@
 	wn.Nino.admin = wn.Nino.admin || {};
 
 	const LEVEL = 'theme-lab-sheet';
-	const SIDES = [ 'page', 'header', 'footer' ];
+	// The two places of the website a block can stand in besides a page: the header and the footer
+	const PLACES = [ 'header', 'footer' ];
 	// What a block may have of variants besides block.tpl: the kernel's limit, which the server holds to as well
 	const MOST = 8;
 	// The name of the form that block.tpl is: no variant
 	const PLAIN = '';
+	// The page a tile of the area Header & footer shows is laid out as a desktop lays it out and scaled into its box (the tiles of the pool have the same: admin-pool.js TILE)
+	const TILE = { width : 960, height : 540 };
 
 	// What the area holds while it is on screen: the answer the lab was drawn from, the lab's interface, the elements of the area (the table, and the view of the forms of a block), the table
 	// and what it was left as - the search, the choice of the side, the order and the page - which outlive every reading of the lab, the block whose variants are in view ('' for the table) with the level under the area
-	// that says so, the block whose sheet is open with its form, and the id of the button that has the focus once the screen is drawn
-	const B = { lab : null, body : null, main : null, sub : null, table : null, held : {}, variants : '', level : null, open : '', form : '', sheet : null, focus : '' };
+	// that says so, the block whose sheet is open with its form, and the id of the button that has the focus once the screen is drawn. The area Header & footer has its own: its element and the two it
+	// holds (the two tiles, and the list of a place), the place whose list is in view ('' for the tiles) with the level under the area that says so and the place that level was drawn for, the list of the
+	// place and what it was left as, and the pictures of the two tiles - the draft the server keeps for each, which a new reading of the lab asks for once more with the token it holds
+	const B = {
+		lab : null, body : null, main : null, sub : null, table : null, held : {}, variants : '', level : null, open : '', form : '', sheet : null, focus : '',
+		frames : null, tiles : null, list : null, place : '', placed : '', plevel : null, ptable : null, pheld : { header : {}, footer : {} }, pictures : {}, shown : false, pooled : false,
+	};
 
 	const word = function( key, ...params ) {
 		return Nino.adminUi.format( Nino.content.getText( '/_admin/theme-lab/'+ key ), ...params );
@@ -79,6 +91,11 @@
 
 	const hardTools = function() {
 		return typeof Nino.admin.theme === 'object' && Nino.admin.theme !== null && typeof Nino.admin.theme.hard === 'object' ? Nino.admin.theme.hard : null;
+	};
+
+	// Whether a side is a place of the website besides the pages: the header or the footer
+	const framed = function( side ) {
+		return PLACES.indexOf( side ) !== -1;
 	};
 
 	// How many templates name a block, as the finder counts them: the pages that choose a form of a header or a footer by its word name it too
@@ -192,7 +209,7 @@
 
 	const adapterOf = function( key, response, variant = PLAIN ) {
 
-		const frameBlock = response.side === 'header' || response.side === 'footer';
+		const frameBlock = framed( response.side );
 		let taken = Array.isArray( response.taken ) === true ? response.taken : [];
 
 		return {
@@ -228,7 +245,10 @@
 			set				: function() { Nino.admin.router.set( 'theme-lab', variant === '' ? [ 'blocks', key ] : [ 'blocks', key, variant ] ) },
 			show			: function() { Nino.adminUi.showLevel( LEVEL, { focus : false } ) },
 			fail			: function( level, status, answer ) { fail( level, status, answer ) },
-			back			: function() { return { parts : [ 'blocks' ], name : word('area/blocks'), keep : false, block : false } },
+			// The sheet of a header or a footer is left for the list of its place, the sheet of a block of a page for the table of Blocks. Two ways lead to the one sheet - the row of a list of a place and the
+			// address #theme-lab/blocks/<key>[/<variant>], which pages and bookmarks hold - and both come back to the list of the place: the place is read from the side of the block the server answered,
+			// and no state of the lab is needed for it, so it holds after the lab is read anew and after a reload of the page. Measured in the browser: open by address, press back - the list of the header, the focus on the name of the form
+			back			: function() { return frameBlock === true ? { parts : [ 'frames', response.side ], name : word( 'blocks/side/'+ response.side+ '/one' ), keep : false, block : false } : { parts : [ 'blocks' ], name : word('area/blocks'), keep : false, block : false } },
 			reload		: function() { openSheet( key, variant ) },
 			canon			: canonOf,
 			out				: outOf,
@@ -253,8 +273,8 @@
 		if( B.open === '' )
 			return;
 
-		// The focus goes back to what opened the sheet: the name of the form in the view of the forms, the name of the block in the table
-		B.focus = B.variants === '' ? 'theme-lab-block-variants-'+ B.open : 'theme-lab-variant-edit-'+ B.open+ ( B.form === '' ? '' : '-'+ B.form );
+		// The focus goes back to what opened the sheet: the name of the form in the view of the forms and in the list of a place, the name of the block in the table
+		B.focus = B.variants === '' && ( B.sheet === null || framed( B.sheet.side ) === false ) ? 'theme-lab-block-variants-'+ B.open : 'theme-lab-variant-edit-'+ B.open+ ( B.form === '' ? '' : '-'+ B.form );
 		editor().close();
 		B.open = '';
 		B.form = '';
@@ -279,6 +299,16 @@
 		const where = router();
 		const named = where === null ? { panel : '', parts : [] } : where.current();
 		const blocks = named.panel === 'theme-lab' && named.parts[0] === 'blocks';
+
+		// The address of the area Header & footer names the place whose list is in view: #theme-lab/frames/header. A part behind frames/ that is no place is cut. The area is shown by the lab itself (showCurrent
+		// asks for it once this function has said no), which has the area draw the list: show()
+		if( named.panel === 'theme-lab' && named.parts[0] === 'frames' ) {
+
+			B.place = PLACES.indexOf( named.parts[1] ) !== -1 ? named.parts[1] : '';
+
+			if( named.parts.length > ( B.place === '' ? 1 : 2 ) && where !== null )
+				where.set( 'theme-lab', B.place === '' ? [ 'frames' ] : [ 'frames', B.place ] );
+		}
 
 		// A word behind blocks/ is no block (a key is never a word): the address #theme-lab/blocks/@pool, which the pool had, shows the table, and is written as the address of the table
 		const wordAt = blocks === true && where !== null && where.wordOf( named.parts, 1 ) !== '';
@@ -320,8 +350,9 @@
 		B.open = '';
 		B.form = '';
 
-		// The sheet of a variant is a form of the block's variants and is left for them; the sheet of block.tpl is left for the view it was opened from - the table, where the hand did not come from the variants
-		B.variants = variant !== '' ? key : ( B.variants === key ? key : '' );
+		// The sheet of a variant is a form of the block's variants and is left for them; the sheet of block.tpl is left for the view it was opened from - the table, where the hand did not come from the variants.
+		// A header or a footer has no view of its variants: its sheet is left for the list of its place (adapterOf()), which the answer of the sheet says
+		B.variants = framed( entryOf( key )?.side ) === true ? '' : ( variant !== '' ? key : ( B.variants === key ? key : '' ) );
 
 		// The form is named only where it is a variant: block.tpl is the sheet a request without a form asks for
 		const asked = { key : key, locale : Nino.admin.workLocale.current };
@@ -348,7 +379,7 @@
 			level.innerHTML = '';
 
 			if( editor().open( adapterOf( key, response, variant ), response ) === false ) {
-				Nino.admin.router.go( 'theme-lab', [ 'blocks' ] );
+				Nino.admin.router.go( 'theme-lab', framed( response.side ) === true ? [ 'frames', response.side ] : [ 'blocks' ] );
 				follow();
 				return;
 			}
@@ -357,9 +388,13 @@
 			B.form = variant;
 			B.sheet = response;
 
-			// The preview of the editor draws the form on a page of the lab: the header or the footer of the website changes when the form is saved
-			if( response.side === 'header' || response.side === 'footer' )
+			// The preview of the editor draws the form on a page of the lab: the header or the footer of the website changes when the form is saved. The lab was not read when the address was opened
+			// by hand, so the answer is what knows the block for a header or a footer
+			if( framed( response.side ) === true ) {
+
+				B.variants = '';
 				level.insertBefore( el( 'p', 'nino-admin-hint theme-lab-block-site-note', word( 'blocks/sheet/site/'+ response.side ) ), level.firstChild );
+			}
 		} );
 	};
 
@@ -428,6 +463,11 @@
 	// What a form is called: its label; block.tpl without one is the base form
 	const formName = function( form ) {
 		return form.label !== '' ? form.label : ( form.name === PLAIN ? word('blocks/forms/base') : form.name );
+	};
+
+	// What a row of a list says of its form in a sentence: the text of the row - in the list of a place the name of the block and the form - where it has one
+	const nameOf = function( form ) {
+		return typeof form.text === 'string' && form.text !== '' ? form.text : formName( form );
 	};
 
 	// The id of the things of a form: the key of the block and the name of the variant, block.tpl has the key alone
@@ -658,15 +698,17 @@
 	};
 
 	// The focus goes to the element of the screen that has this id, once the screen is drawn: a screen that is read anew has lost it. 'menu:<key>' is the menu button of the row of that block - a button of the
-	// menu has no id - and 'search' the search of the table, where the row the focus was on is gone
+	// menu has no id - and 'search' the search of the table, where the row the focus was on is gone, 'place' the search of the list of a place
 	const focusAt = function( id ) {
 
 		let target = null;
 
 		if( id === 'search' )
 			B.table?.focusSearch();
+		else if( id === 'place' )
+			B.ptable?.focusSearch();
 		else if( id.indexOf('menu:') === 0 )
-			target = menuButtonOf( B.main, id.slice( 5 ) );
+			target = menuButtonOf( B.main, id.slice( 5 ) ) ?? menuButtonOf( B.list, id.slice( 5 ) );
 		else if( id !== '' )
 			target = dc.getElementById( id );
 
@@ -689,6 +731,16 @@
 
 		if( entry === undefined || readable( entry ) === false ) {
 			closeVariants();
+			return;
+		}
+
+		// The forms of a header or a footer are the rows of the list of its place, which is where this goes: the address names the place, and the lab shows the area it belongs to. There is no second list of
+		// forms for such a block, and so no second place for Set as standard of a header. B.variants stays empty for it: a leftover key there would draw the list of the forms of a block of a page over the list of the place
+		if( framed( entry.side ) === true ) {
+
+			B.variants = '';
+			Nino.admin.router.go( 'theme-lab', [ 'frames', entry.side ] );
+			panel().showCurrent();
 			return;
 		}
 
@@ -753,18 +805,14 @@
 		return readable( entry ) === true ? categoryText( entry.category ) : '';
 	};
 
-	// The forms of a block in the table: how many - block.tpl counts - and their labels, the standard form first and then the others in the order of block.json
+	// The forms of a block in the table: how many - block.tpl counts -, narrow, so that the name has the room. The labels of the forms are in the list of the forms, and the search reads them (searchTextOf())
 	const variantsOf = function( entry ) {
+		return readable( entry ) === false ? '' : String( formsOfEntry( entry ).length );
+	};
 
-		if( readable( entry ) === false )
-			return '';
-
-		const forms = formsOfEntry( entry );
-		const ordered = forms.filter( function( form ) { return form.standard === true } ).concat( forms.filter( function( form ) { return form.standard !== true } ) );
-		const site = siteBlock( entry );
-
-		// The standard form of the block that the website shows as its header or footer says so in the list
-		return word( 'blocks/col/variants/list', forms.length, ordered.map( function( form ) { return site === true && form.standard === true ? word( 'blocks/forms/mark/site/of', formName( form ) ) : formName( form ) } ).join(', ') );
+	// What the search of the table reads of a block besides what its cells say: the short name, the names in each language and the labels of its forms in each language
+	const searchTextOf = function( row ) {
+		return [ row.key ].concat( Object.values( row.names ?? {} ) ).concat( formsOfEntry( row ).map( function( form ) { return [ form.name, form.label ].concat( Object.values( form.labels ?? {} ) ).join(' ') } ) ).join(' ');
 	};
 
 	// Where the finder finds the block: the templates, or why it names none
@@ -810,9 +858,9 @@
 	};
 
 	// The block is copied into the own pool of the lab (admin-pool.js asks what there is to ask)
-	const toPool = function( entry ) {
+	const toPool = function( entry, rowId = entry.key ) {
 		// What gets the focus back is found when it is needed: the menu button of the row and the button of the view are there
-		panel().pool.copy( entry.key, entry.name, function() { return B.open === entry.key ? dc.getElementById( 'theme-lab-block-pool-view-'+ entry.key ) : menuButtonOf( B.main, entry.key ) } );
+		panel().pool.copy( entry.key, entry.name, function() { return B.open === entry.key ? dc.getElementById( 'theme-lab-block-pool-view-'+ entry.key ) : ( menuButtonOf( B.main, rowId ) ?? menuButtonOf( B.list, rowId ) ) } );
 	};
 
 	// The end of the row of a block: Edit, which opens what a press on the row opens, a menu of Details, Copy to the block pool and Rename, and Delete as the icon of a row, last. A block the kernel does not
@@ -855,8 +903,9 @@
 
 	const draw = function() {
 
-		// The blocks of the pages first, then the headers and the footers, each in the order the answer has them
-		const blocks = ( Array.isArray( B.lab.data.blocks ) === true ? B.lab.data.blocks : [] ).slice().sort( function( a, b ) { return SIDES.indexOf( a.side ) - SIDES.indexOf( b.side ) } );
+		// The blocks of the pages, in the order the answer has them. A header and a footer are the rows of the area Header & footer; a block the kernel does not read has no place the website shows it in
+		// and stays here, with the sentence that says why (measured: the answer gives it the side page)
+		const blocks = ( Array.isArray( B.lab.data.blocks ) === true ? B.lab.data.blocks : [] ).filter( function( entry ) { return framed( entry.side ) === false } );
 
 		B.body.innerHTML = '';
 		B.main = el( 'div', 'theme-lab-blocks-main' );
@@ -868,21 +917,6 @@
 
 		if( B.lab.data.blockMeta?.shell === false )
 			B.main.appendChild( Nino.adminUi.notice( word('blocks/no-shell'), { kind : 'info' } ) );
-
-		// What the website shows as its header and its footer, where that is not a block of the theme: a side that the theme names no block for, or a block it has not, has none; a template of the
-		// project's own is shown in place of the theme's, until the standard form of a block takes the side over
-		[ 'header', 'footer' ].forEach( function( side ) {
-
-			const frame = B.lab.data.frames?.[side];
-
-			if( frame === undefined || frame === null )
-				return;
-
-			if( frame.foreign === true )
-				B.main.appendChild( Nino.adminUi.notice( word( 'blocks/frames/foreign/'+ side ), { kind : 'info' } ) );
-			else if( frame.block === '' || frame.found === false )
-				B.main.appendChild( Nino.adminUi.notice( word( 'blocks/frames/none/'+ side ), { kind : 'info' } ) );
-		} );
 
 		// New block in the bar opens the dialog that makes one, and is there only where the website has a page to show it on
 		B.lab.onLead( 'make', function() { makeDialog() }, 'blocks' );
@@ -915,19 +949,20 @@
 				{ key : 'name', label : word('blocks/col/name'), primary : true, render : nameCell },
 				{ key : 'key', label : word('blocks/col/slug'), render : slugCell },
 				{ key : 'kind', label : word('blocks/col/kind') },
-				{ key : 'variantsText', label : word('blocks/col/variants'), cell : 'clamp', sortable : false },
+				{ key : 'variantsText', label : word('blocks/col/variants'), sortable : false },
 				{ key : 'usedText', label : word('blocks/col/used'), cell : 'clamp', sortable : false },
 			],
 			labels	: { search : word('blocks/search'), empty : word('blocks/none'), noMatch : word('blocks/nomatch') },
+			// The categories of the blocks of the pages narrow the table
 			category	: {
-				id			: 'theme-lab-blocks-side',
-				label		: word('blocks/side/label'),
+				id			: 'theme-lab-blocks-category',
+				label		: word('blocks/categories/label'),
 				value		: '',
-				options	: [ { value : '', label : word('blocks/side/all') } ].concat( SIDES.map( function( side ) { return { value : side, label : word( 'blocks/side/choice/'+ side ) } } ) ),
-				match		: function( row, value ) { return value === '' || row.side === value },
+				options	: [ { value : '', label : word('blocks/categories/all') } ].concat( categories().map( function( category ) { return { value : category, label : categoryText( category ) } } ) ),
+				match		: function( row, value ) { return value === '' || row.category === value },
 			},
-			// The short name and the names in each language are read by the search besides what the cells say
-			searchText	: function( row ) { return row.key+ ' '+ Object.values( row.names ?? {} ).join(' ') },
+			// The short name, the names in each language and the labels of the forms are read by the search besides what the cells say
+			searchText	: searchTextOf,
 			actions			: actionsOf,
 			// Edit, the menu and Delete stand in view: with two the kernel would put Delete behind the menu
 			actionsInline	: 3,
@@ -976,33 +1011,33 @@
 
 	const kindOptions = function() {
 
-		return categories().map( function( category ) { return { value : category, label : categoryText( category ) } } ).concat( [ { value : 'header', label : word('blocks/side/header/one') }, { value : 'footer', label : word('blocks/side/footer/one') } ] );
+		return categories().map( function( category ) { return { value : category, label : categoryText( category ) } } );
 	};
 
-	const makeDialog = function() {
+	// A block is made from a name and a kind: a category of a page in Blocks. In the list of a place the kind is the place - the side and the category of a header or a footer are its name - and the dialog has no choice of it
+	const makeDialog = function( place = '' ) {
 
 		if( B.lab.isDirty() === true ) {
 			Nino.adminUi.say( word('blocks/wait'), { kind : 'info' } );
 			return;
 		}
 
+		const fixed = place !== '';
+
 		Nino.adminUi.formDialog( {
-			title		: word('blocks/make/title'),
+			title		: word( fixed === true ? 'frames/make/'+ place : 'blocks/make/title' ),
 			message	: word('blocks/make/message'),
-			submit	: word('blocks/make/submit'),
+			submit	: word( fixed === true ? 'frames/make/'+ place : 'blocks/make/submit' ),
 			cancel	: Nino.content.getText('/_admin/common/label/cancel'),
 			opener	: B.lab.lead('make'),
-			fields	: [
-				{ key : 'name', type : 'text', label : word('blocks/make/name'), required : true, maxLength : limits().name },
-				{ key : 'kind', type : 'select', label : word('blocks/make/kind'), required : true, options : kindOptions(), value : 'content' },
-			],
+			fields	: [ { key : 'name', type : 'text', label : word('blocks/make/name'), required : true, maxLength : limits().name } ].concat( fixed === true ? [] : [ { key : 'kind', type : 'select', label : word('blocks/make/kind'), required : true, options : kindOptions(), value : 'content' } ] ),
 			onSubmit	: function( values, ctl ) {
 
-				const framed = values.kind === 'header' || values.kind === 'footer';
+				const kind = fixed === true ? place : values.kind;
 
 				const send = function( over ) {
 
-					B.lab.call( 'block-make', { stamp : B.lab.stamp(), locale : Nino.admin.workLocale.current, name : values.name, side : framed === true ? values.kind : 'page', category : values.kind, over : over === true }, function( status, response ) {
+					B.lab.call( 'block-make', { stamp : B.lab.stamp(), locale : Nino.admin.workLocale.current, name : values.name, side : fixed === true ? place : 'page', category : kind, over : over === true }, function( status, response ) {
 
 						if( status === 200 ) {
 
@@ -1029,7 +1064,9 @@
 		} );
 	};
 
-	const detailsDialog = function( entry, opener ) {
+	// The details of a block: its names and descriptions in each language and, for a block of a page, its category. With `only` the dialog asks for the names alone - the rename of a block that has one form, whose
+	// name is what its row is called by - and keeps the descriptions as they are
+	const detailsDialog = function( entry, opener, only = false ) {
 
 		if( B.lab.isDirty() === true ) {
 			Nino.adminUi.say( word('blocks/wait'), { kind : 'info' } );
@@ -1037,22 +1074,23 @@
 		}
 
 		const locales = Array.isArray( B.lab.data.locales ) === true && B.lab.data.locales.length > 0 ? B.lab.data.locales : [ Nino.admin.workLocale.current ];
-		const framed = entry.side !== 'page';
+		const beside = framed( entry.side );
+		const names = { key : 'names', type : 'locales', label : word('blocks/make/name'), locales : locales, work : Nino.admin.workLocale.current, values : entry.names, required : true, maxLength : limits().name };
 
 		Nino.adminUi.formDialog( {
-			title		: word( 'blocks/details/title', entry.name ),
-			submit	: word('blocks/details/submit'),
+			title		: only === true ? word( 'blocks/variants/rename/title', entry.name ) : word( 'blocks/details/title', entry.name ),
+			submit	: only === true ? word('blocks/variants/rename/submit') : word('blocks/details/submit'),
 			cancel	: Nino.content.getText('/_admin/common/label/cancel'),
 			opener	: opener,
-			fields	: [
-				{ key : 'names', type : 'locales', label : word('blocks/make/name'), locales : locales, work : Nino.admin.workLocale.current, values : entry.names, required : true, maxLength : limits().name },
+			fields	: only === true ? [ names ] : [
+				names,
 				{ key : 'descriptions', type : 'locales', label : word('blocks/details/description'), locales : locales, work : Nino.admin.workLocale.current, values : entry.descriptions, maxLength : limits().description, multiline : true },
-			].concat( framed === true ? [] : [ { key : 'category', type : 'select', label : word('blocks/details/category'), required : true, options : categories().map( function( category ) { return { value : category, label : categoryText( category ) } } ), value : entry.category } ] ),
+			].concat( beside === true ? [] : [ { key : 'category', type : 'select', label : word('blocks/details/category'), required : true, options : categories().map( function( category ) { return { value : category, label : categoryText( category ) } } ), value : entry.category } ] ),
 			onSubmit	: function( values, ctl ) {
 
-				const details = { names : values.names, descriptions : values.descriptions };
+				const details = { names : values.names, descriptions : only === true ? entry.descriptions : values.descriptions };
 
-				if( framed === false )
+				if( beside === false && only === false )
 					details.category = values.category;
 
 				B.lab.call( 'block-save', { key : entry.key, locale : Nino.admin.workLocale.current, base : B.lab.stamp(), details : details }, function( status, response ) {
@@ -1121,7 +1159,7 @@
 
 	// A variant is made from a label, which makes its key: empty, or as a copy of block.tpl or of another variant; the first one of a block also gives block.tpl the label it is offered under.
 	// It is made to be worked on: its sheet opens
-	const makeVariantDialog = function( entry ) {
+	const makeVariantDialog = function( entry, opener = dc.getElementById( 'theme-lab-variant-make-'+ entry.key ) ) {
 
 		if( B.lab.isDirty() === true ) {
 			Nino.adminUi.say( word('blocks/wait'), { kind : 'info' } );
@@ -1145,7 +1183,7 @@
 			message	: word('blocks/variants/make/message'),
 			submit	: word('blocks/variants/make/submit'),
 			cancel	: Nino.content.getText('/_admin/common/label/cancel'),
-			opener	: dc.getElementById( 'theme-lab-variant-make-'+ entry.key ),
+			opener	: opener,
 			fields	: fields,
 			onSubmit	: function( values, ctl ) {
 
@@ -1183,7 +1221,7 @@
 		}
 
 		const locales = Array.isArray( B.lab.data.locales ) === true && B.lab.data.locales.length > 0 ? B.lab.data.locales : [ Nino.admin.workLocale.current ];
-		const name = formName( form );
+		const name = nameOf( form );
 		const id = formId( entry, form );
 		const fields = [ { key : 'label', type : 'locales', label : word('blocks/variants/rename/label'), locales : locales, work : Nino.admin.workLocale.current, values : form.labels, required : true, maxLength : limits().name } ];
 
@@ -1280,9 +1318,9 @@
 				if( status === 200 ) {
 
 					if( response.backup !== undefined && response.backup !== '' )
-						Nino.adminUi.say( word( 'blocks/frames/taken/'+ side, formName( form ), response.backup ) );
+						Nino.adminUi.say( word( 'blocks/frames/taken/'+ side, nameOf( form ), response.backup ) );
 					else
-						Nino.adminUi.say( side === '' ? word( 'blocks/forms/standard/done', formName( form ) ) : word( 'blocks/forms/standard/done/'+ side, formName( form ) ) );
+						Nino.adminUi.say( side === '' ? word( 'blocks/forms/standard/done', nameOf( form ) ) : word( 'blocks/forms/standard/done/'+ side, nameOf( form ) ) );
 
 					B.focus = 'theme-lab-variant-edit-'+ formId( entry, form );
 					panel().reload();
@@ -1341,7 +1379,7 @@
 		B.lab.call( 'variant-hidden', { stamp : B.lab.stamp(), locale : Nino.admin.workLocale.current, key : entry.key, variant : form.name, hidden : hide }, function( status, response ) {
 
 			if( status === 200 ) {
-				Nino.adminUi.say( word( hide === true ? 'blocks/forms/hidden/done' : 'blocks/forms/hidden/undone', formName( form ) ) );
+				Nino.adminUi.say( word( hide === true ? 'blocks/forms/hidden/done' : 'blocks/forms/hidden/undone', nameOf( form ) ) );
 				B.focus = 'theme-lab-variant-hidden-'+ formId( entry, form );
 				panel().reload();
 				return;
@@ -1371,7 +1409,7 @@
 		const count = used === null ? 0 : tally( used );
 		const hard = used === null || count > 0;
 		const tools = hardTools();
-		const name = formName( form );
+		const name = nameOf( form );
 		// The standard form that goes leaves block.tpl as the standard form
 		const note = form.standard === true ? ' '+ word('blocks/variants/remove/standard') : '';
 
@@ -1384,7 +1422,7 @@
 
 				if( status === 200 ) {
 					Nino.adminUi.say( response.hard === true ? word( 'blocks/variants/removed/hard', form.name ) : word( 'blocks/variants/removed', form.name ) );
-					B.focus = 'theme-lab-variant-make-'+ entry.key;
+					B.focus = B.place !== '' ? 'place' : 'theme-lab-variant-make-'+ entry.key;
 					panel().reload();
 					return;
 				}
@@ -1453,7 +1491,7 @@
 
 				if( status === 200 ) {
 					Nino.adminUi.say( response.hard === true ? word( 'blocks/removed/hard', entry.key ) : word( 'blocks/removed', entry.key ) );
-					B.focus = 'search';
+					B.focus = B.place !== '' ? 'place' : 'search';
 					panel().reload();
 					return;
 				}
@@ -1498,6 +1536,555 @@
 		Nino.adminUi.confirm( 'destructive', { title : word('blocks/remove/title'), message : message+ ' '+ word('blocks/remove/pages'), yes : word('blocks/remove/yes'), no : Nino.content.getText('/_admin/common/label/cancel'), onChoose : function( yes ) { if( yes === true ) send( {} ) } } );
 	};
 
+	// --- the area Header & footer ------------------------------------------------------------------------------------
+
+	// The blocks of a place in the order the website has them: the kernel's, by rank and then by key, which is the order of the answer
+	const blocksOf = function( place ) {
+		return ( Array.isArray( B.lab.data.blocks ) === true ? B.lab.data.blocks : [] ).filter( function( entry ) { return entry.side === place && readable( entry ) === true } );
+	};
+
+	// The id of the row of a form in the list of its place: the key of the block, and for a variant the key and the name - a key has no slash
+	const rowIdOf = function( entry, form ) {
+		return form.name === PLAIN ? entry.key : entry.key+ '/'+ form.name;
+	};
+
+	// What a form is called in the list of its place: the name of the block and the form - a block with one form is called by its name alone
+	const placeName = function( entry, form, count ) {
+		return count === 1 ? entry.name : word( 'pool/tile/title', entry.name, formName( form ) );
+	};
+
+	// The rows of the list of a place: a row for each form of each block, the forms of a block together and in the order of block.json
+	const placeRows = function( place ) {
+
+		const rows = [];
+
+		blocksOf( place ).forEach( function( entry ) {
+
+			const forms = formsOfEntry( entry );
+
+			forms.forEach( function( form, index ) {
+
+				rows.push( Object.assign( {}, form, {
+					id			: rowIdOf( entry, form ),
+					blockKey	: entry.key,
+					fid			: formId( entry, form ),
+					index		: index,
+					count		: forms.length,
+					text		: placeName( entry, form, forms.length ),
+					usedText	: formUsedText( entry.key, form.name ),
+					// The search reads the short name of the block, the names in each language and what the form is called in each
+					search		: [ entry.key, form.name ].concat( Object.values( entry.names ?? {} ) ).concat( [ form.label ] ).concat( Object.values( form.labels ?? {} ) ).join(' '),
+				} ) );
+			} );
+		} );
+
+		return rows;
+	};
+
+	// The number of forms the blocks of a place have together: what the tile of the place says
+	const formsIn = function( place ) {
+		return blocksOf( place ).reduce( function( sum, entry ) { return sum + formsOfEntry( entry ).length }, 0 );
+	};
+
+	// The cell of the name of a form in the list of a place: the label as a button that opens its sheet and under it the short name of the block and the word of the form
+	const placeCell = function( entry, row ) {
+
+		const cell = el( 'span', 'theme-lab-block-form-name' );
+
+		if( row.missing.length === 0 )
+			cell.appendChild( Nino.adminUi.button( row.text, function() { edit( entry.key, row.name ) }, { kind : 'link', id : 'theme-lab-variant-edit-'+ row.fid } ) );
+		else
+			cell.appendChild( el( 'strong', 'theme-lab-block-form-label', row.text ) );
+
+		cell.appendChild( el( 'code', 'theme-lab-block-form-key', entry.key+ ( row.count > 1 ? ' · '+ ( row.name === PLAIN ? word('blocks/forms/base') : row.name ) : '' ) ) );
+
+		if( row.missing.length > 0 )
+			cell.appendChild( el( 'span', 'theme-lab-block-form-state', word( 'blocks/variants/off', row.missing.join(', ') ) ) );
+
+		return cell;
+	};
+
+	// The cell of the mark in the list of a place: one mark, Standard of the website, on the one form the website shows; every other form has the button that makes it that
+	const placeMark = function( entry, row ) {
+
+		const cell = el( 'span', 'theme-lab-block-form-marks' );
+
+		if( settledOf( entry, row ) === true ) {
+
+			const site = el( 'span', 'nino-admin-badge theme-lab-block-form-site', word('blocks/forms/mark/site') );
+
+			site.setAttribute( 'data-state', 'ok' );
+			cell.appendChild( site );
+		}
+		else
+			cell.appendChild( button( word('blocks/forms/standard/set'), function() { standardForm( entry, row ) }, 'theme-lab-variant-standard-'+ row.fid, '' ) );
+
+		return cell;
+	};
+
+	// One step in the order of the blocks of a place: the block changes places with its neighbour, and every block of the place gets the rank of its place in the list (soft, on the stamp the screen read)
+	const moveBlock = function( entry, place, step, row ) {
+
+		if( B.lab.isDirty() === true ) {
+			Nino.adminUi.say( word('blocks/wait'), { kind : 'info' } );
+			return;
+		}
+
+		const order = blocksOf( place ).map( function( one ) { return one.key } );
+		const at = order.indexOf( entry.key );
+
+		if( at === -1 || at + step < 0 || at + step >= order.length )
+			return;
+
+		order.splice( at + step, 0, order.splice( at, 1 )[0] );
+
+		B.lab.call( 'block-order', { stamp : B.lab.stamp(), place : place, order : order }, function( status, response ) {
+
+			if( status === 200 ) {
+				Nino.adminUi.say( word('frames/ordered') );
+				B.focus = 'theme-lab-variant-edit-'+ row.fid;
+				panel().reload();
+				return;
+			}
+
+			if( response !== null && typeof response === 'object' && response.code === 'theme-lab_changed' ) {
+				B.lab.moved();
+				return;
+			}
+
+			Nino.adminUi.say( Nino.adminUi.api.errorText( status, response, '/_admin/theme-lab/error/block' ), { kind : 'error' } );
+		} );
+	};
+
+	// The buttons of the row of a form in the list of a place. Up and Down stand in view and move the row: a form changes places with the next form of its block - block.tpl stays the first -, and a form at the
+	// edge of its block moves the block as a whole over or under the next block (the header or the footer is a list of blocks, and the forms of a block stand together). A form that cannot move says so: the
+	// button is off - block.tpl of a block with variants has nothing under it that it could change places with, and the first variant has nothing over it but block.tpl, the first and the last row of the list are
+	// at the end of the list. Edit, Rename, what is of the block - Details, New variant, Copy to the block pool, Rename block - and Delete stand behind More actions (the kernel's _rowActionsMenu: three buttons
+	// at most in view, with actionsInline 3 the first two); Delete of block.tpl takes the block with all its forms. The names of the buttons are the words of the actions
+	const placeButtons = function( entry, row, place ) {
+
+		const id = row.fid;
+		const blocks = blocksOf( place );
+		const at = blocks.findIndex( function( one ) { return one.key === entry.key } );
+		const upBlock = row.index === 0;
+		const downBlock = row.index === row.count - 1;
+		const buttons = [];
+
+		const up = Nino.adminUi.iconButton( 'arrow-up', word('blocks/variants/up'), function() { upBlock === true ? moveBlock( entry, place, -1, row ) : moveVariant( entry, row.name, -1 ) }, { small : true, id : 'theme-lab-variant-up-'+ id } );
+		const down = Nino.adminUi.iconButton( 'arrow-down', word('blocks/variants/down'), function() { downBlock === true ? moveBlock( entry, place, 1, row ) : moveVariant( entry, row.name, 1 ) }, { small : true, id : 'theme-lab-variant-down-'+ id } );
+
+		up.disabled = ( upBlock === false && row.index < 2 ) || ( upBlock === true && at < 1 );
+		down.disabled = ( downBlock === false && row.index === 0 ) || ( downBlock === true && at === blocks.length - 1 );
+		buttons.push( up, down );
+
+		if( row.missing.length === 0 )
+			buttons.push( Nino.adminUi.iconButton( 'pencil', word('blocks/variants/edit'), function() { edit( entry.key, row.name ) }, { small : true, id : 'theme-lab-variant-pencil-'+ id } ) );
+
+		// A block with one form has no label to change: what its row is called by is the name of the block
+		buttons.push( button( word('blocks/variants/rename'), function() { row.count === 1 ? detailsDialog( entry, dc.getElementById( 'theme-lab-variant-rename-'+ id ), true ) : renameVariantDialog( entry, row ) }, 'theme-lab-variant-rename-'+ id, '' ) );
+		buttons.push( button( word('blocks/details'), function() { detailsDialog( entry, dc.getElementById( 'theme-lab-place-details-'+ id ) ) }, 'theme-lab-place-details-'+ id, '' ) );
+
+		if( row.count - 1 <= MOST )
+			buttons.push( button( word('blocks/variants/make'), function() { makeVariantDialog( entry, dc.getElementById( 'theme-lab-variant-make-'+ id ) ) }, 'theme-lab-variant-make-'+ id, '' ) );
+
+		buttons.push( button( word('pool/copy/title'), function() { toPool( entry, rowIdOf( entry, row ) ) }, 'theme-lab-block-pool-'+ id, '' ) );
+		buttons.push( button( word('frames/menu/block-rename'), function() { renameDialog( entry, dc.getElementById( 'theme-lab-block-rename-'+ id ) ) }, 'theme-lab-block-rename-'+ id, '' ) );
+
+		// block.tpl takes the block with all its forms, any other form is a variant of it: the icon is the trash either way, the word of the first says what goes
+		if( row.name === PLAIN )
+			buttons.push( Nino.adminUi.iconButton( 'trash-2', word( row.count === 1 ? 'blocks/remove' : 'frames/menu/block-remove' ), function() { removeBlock( entry ) }, { small : true, danger : true, id : 'theme-lab-block-remove-'+ id } ) );
+		else
+			buttons.push( Nino.adminUi.iconButton( 'trash-2', word('blocks/variants/remove'), function() { removeVariant( entry, row ) }, { small : true, danger : true, id : 'theme-lab-variant-remove-'+ id } ) );
+
+		return buttons;
+	};
+
+	// The list of a place: the sentence of what the website shows there where that is no form of the theme, and a table with a row for each form of each block of the place, in the order the website has
+	// them. The cells and the dialogs are those of the list of the forms of a block (formsOf()); a row opens the sheet of its form. What the hand left in the search stays while the lab is read anew
+	const listOf = function( place ) {
+
+		const box = el( 'div', 'theme-lab-frames-place' );
+		const frame = B.lab.data.frames?.[place];
+		const rows = placeRows( place );
+
+		// The notice that the website has no page to show a block on stands once, over the tiles and the list (drawFrames()): both are in its element
+
+		// "Set as standard" on a form replaces the header or the footer the project has of its own: the sentence stands over the list that has the button
+		if( frame?.foreign === true )
+			box.appendChild( Nino.adminUi.notice( word( 'blocks/frames/foreign/'+ place ), { kind : 'info' } ) );
+		else if( rows.length > 0 && frame !== undefined && frame !== null && ( frame.block === '' || frame.found === false ) )
+			box.appendChild( Nino.adminUi.notice( word( 'blocks/frames/none/'+ place ), { kind : 'info' } ) );
+
+		const mount = el( 'div', 'theme-lab-frames-table' );
+
+		box.appendChild( mount );
+
+		B.ptable = Nino.adminUi.directory( {
+			mount		: mount,
+			rows		: rows,
+			rowKey	: 'id',
+			columns	: [
+				{ key : 'text', label : word('blocks/forms/col/name'), primary : true, sortable : false, render : function( value, row ) { return placeCell( entryOf( row.blockKey ), row ) } },
+				{ key : 'standard', label : word('blocks/forms/col/mark'), sortable : false, render : function( value, row ) { return placeMark( entryOf( row.blockKey ), row ) } },
+				{ key : 'concealed', label : word('blocks/forms/col/hidden'), sortable : false, render : function( value, row ) { return concealCell( entryOf( row.blockKey ), row ) } },
+				{ key : 'usedText', label : word('blocks/col/used'), sortable : false, cell : 'clamp' },
+			],
+			labels	: { search : word('frames/search'), empty : word( 'frames/empty/'+ place ), noMatch : word('frames/nomatch') },
+			searchText	: function( row ) { return row.search },
+			actions			: function( row ) { return placeButtons( entryOf( row.blockKey ), row, place ) },
+			actionsInline	: 3,
+			state				: B.pheld[place],
+			onState			: function( state ) { B.pheld[place] = state },
+			onOpen			: function( row ) {
+
+				if( row.missing.length === 0 )
+					edit( row.blockKey, row.name );
+			},
+		} );
+
+		return box;
+	};
+
+	// The bar of the lab in the area Header & footer: Import from pool and New header (New footer) stand in it where the list of a place is in view, and are gone from the tiles
+	const frameBar = function() {
+
+		if( B.shown === false )
+			return;
+
+		const inList = B.plevel !== null;
+		const button = B.lab.lead('import');
+		const make = B.lab.lead('make');
+
+		if( button !== null )
+			button.hidden = inList === false;
+
+		if( make !== null ) {
+
+			make.hidden = inList === false;
+
+			if( inList === true )
+				make.textContent = word( 'frames/new/'+ B.placed );
+		}
+	};
+
+	/**
+	 *	The list of a place is a level of its own under the area: the context bar says the way back to Header & footer and the name of the place, and the tiles are not in view. The address names it
+	 *	(#theme-lab/frames/header), and it is held in B, so that it is back after the lab is read anew and after the sheet of a form is left
+	 *
+	 *	@param		{string}		place					header or footer
+	 *	@param		{Object}		[options]				{ focus } - focus puts the focus on the name, where the hand opened the list
+	 *
+	 *	@return		{void}
+	 */
+	const openPlace = function( place, options = {} ) {
+
+		B.place = place;
+
+		// The list stands: it is drawn once for each reading of the lab and for each place
+		if( B.plevel !== null && B.placed === place )
+			return;
+
+		if( B.plevel !== null ) {
+			B.plevel.leave();
+			B.plevel = null;
+		}
+
+		B.placed = place;
+		B.list.innerHTML = '';
+		B.list.appendChild( listOf( place ) );
+		B.tiles.hidden = true;
+		B.list.hidden = false;
+
+		const where = router();
+
+		B.plevel = B.lab.under( {
+			title	: word( 'blocks/side/'+ place+ '/one' ),
+			back	: {
+				to			: word('area/frames'),
+				href		: where === null ? undefined : where.href( 'theme-lab', [ 'frames' ] ),
+				onClick	: function() { leavePlace( { focus : true } ) },
+			},
+			focus	: options.focus === true,
+		} );
+
+		frameBar();
+	};
+
+	/**
+	 *	The tiles are back in view and the list of the place is gone; the address is the area's. The focus goes to the tile of the place that was left, where the hand came back
+	 *
+	 *	@param		{Object}		[options]				{ focus }
+	 *
+	 *	@return		{void}
+	 */
+	const closePlace = function( options = {} ) {
+
+		const place = B.place;
+
+		B.place = '';
+
+		if( B.plevel !== null ) {
+			B.plevel.leave();
+			B.plevel = null;
+		}
+
+		B.ptable = null;
+		B.placed = '';
+
+		if( B.tiles === null || B.list === null )
+			return;
+
+		B.list.innerHTML = '';
+		B.list.hidden = true;
+		B.tiles.hidden = false;
+		frameBar();
+
+		// The pictures of the tiles were not asked for while the list was in view
+		if( B.shown === true )
+			askPictures();
+
+		if( options.focus === true && place !== '' )
+			focusAt( 'theme-lab-frames-open-'+ place );
+	};
+
+	// The hand went back to the tiles: the address says so as well
+	const leavePlace = function( options = {} ) {
+
+		closePlace( options );
+		Nino.admin.router.go( 'theme-lab', [ 'frames' ] );
+	};
+
+	// A picture the server could not make or says why it has none: the tile says it in the place of the picture
+	const noteOf = function( box, text ) {
+
+		box.innerHTML = '';
+		box.classList.add('theme-lab-frames-picture--note');
+		box.appendChild( el( 'span', 'theme-lab-frames-note', text ) );
+	};
+
+	// The frame of a tile, once there is an address for it: a picture and no page, with no right at all
+	const pictureFrame = function( box, held ) {
+
+		const dir = typeof Nino.dir === 'string' ? Nino.dir : '';
+		const frame = el( 'iframe', 'theme-lab-frames-frame' );
+
+		frame.setAttribute( 'sandbox', '' );
+		frame.setAttribute( 'loading', 'lazy' );
+		frame.setAttribute( 'tabindex', '-1' );
+		frame.setAttribute( 'aria-hidden', 'true' );
+		frame.setAttribute( 'src', dir+ held.address+ ( held.address.indexOf('?') === -1 ? '?' : '&' )+ held.query );
+		box.appendChild( frame );
+		Nino.adminUi.scaleFrame( frame, box, TILE.width, TILE.height );
+	};
+
+	// The picture of a tile: the form of the block the website shows, on a page of the website in the stylesheet of the working theme as it is stored (theme-lab/pool-tile of the working theme). It is asked
+	// for once the area is shown, and with the token the lab holds for the place, so that the server renews the draft that is its own - the server keeps the newest 192 drafts for the pool, the lightbox and
+	// these two, and a second draft for the same place would push another out. A box that has its picture, or whose request is out, is not asked for again
+	const askPicture = function( place, box ) {
+
+		const frame = B.lab.data.frames?.[place];
+		const held = B.pictures[place];
+
+		if( box.querySelector('iframe') !== null || box.dataset.asked === 'true' )
+			return;
+
+		box.dataset.asked = 'true';
+
+		B.lab.call( 'pool-tile', { kind : 'working', key : 'working', block : frame.block, variant : frame.form, locale : Nino.admin.workLocale.current, token : held === undefined ? '' : held.token }, function( status, response ) {
+
+			if( box.isConnected === false )
+				return;
+
+			if( status !== 200 || response === null || typeof response !== 'object' ) {
+				noteOf( box, word('pool/tile/failed') );
+				return;
+			}
+
+			// The form needs a feature that is off, or the kernel does not read the block: the picture says it
+			if( response.state !== 'ok' ) {
+				noteOf( box, word( response.state === 'off' ? 'pool/tile/off' : 'pool/tile/refused' ) );
+				return;
+			}
+
+			B.pictures[place] = { token : response.token, query : response.query, address : response.address };
+			pictureFrame( box, B.pictures[place] );
+		} );
+	};
+
+	// What a tile shows: the block and the form the website shows - none where the theme names no block for the place or has not the block, and not the theme's where the website shows a template of its own
+	const tileState = function( place ) {
+
+		const frame = B.lab.data.frames?.[place] ?? { block : '', found : false, form : '', foreign : false };
+
+		if( frame.foreign === true )
+			return { note : word( 'frames/tile/foreign/'+ place ), line : '' };
+
+		const entry = frame.block !== '' && frame.found === true ? entryOf( frame.block ) : undefined;
+
+		if( entry === undefined || readable( entry ) === false )
+			return { note : word( 'frames/tile/none/'+ place ), line : '' };
+
+		const forms = formsOfEntry( entry );
+		const form = forms.find( function( one ) { return one.name === frame.form } ) ?? forms[0];
+
+		return { note : '', line : placeName( entry, form, forms.length ) };
+	};
+
+	// The tile of a place: the picture, and under it the bar with the name of the place, the block and the form the website shows and how many forms the place has. The whole tile is one button that opens the list of the
+	// place - it holds no button of its own, a button holds no button - and the picture does not take the press: the button covers the tile and carries the name. Measured in the browser: Tab goes from the tile of the header to the tile
+	// of the footer, Enter opens the list, and every control of the area has a name
+	const tileOf = function( place ) {
+
+		const item = el( 'li', 'theme-lab-frames-tile' );
+		const picture = el( 'div', 'nino-admin-tiles-picture theme-lab-frames-picture' );
+		const bar = el( 'div', 'theme-lab-frames-bar' );
+		const text = el( 'span', 'theme-lab-frames-text' );
+		const state = tileState( place );
+		const count = formsIn( place );
+		const title = word( 'blocks/side/'+ place+ '/one' );
+
+		item.dataset.place = place;
+		picture.dataset.place = place;
+		text.appendChild( el( 'strong', 'theme-lab-frames-title', title ) );
+
+		if( state.line !== '' )
+			text.appendChild( el( 'span', 'theme-lab-frames-about', state.line ) );
+
+		bar.appendChild( text );
+		bar.appendChild( el( 'span', 'nino-admin-badge theme-lab-frames-count', word( count === 1 ? 'pool/forms/one' : 'pool/forms', count ) ) );
+
+		if( state.note !== '' )
+			noteOf( picture, state.note );
+
+		item.appendChild( picture );
+		item.appendChild( bar );
+		item.appendChild( Nino.adminUi.button( '', function() { openPlace( place, { focus : true } ); Nino.admin.router.go( 'theme-lab', [ 'frames', place ] ) }, { id : 'theme-lab-frames-open-'+ place, name : word( 'frames/open/'+ place ), className : 'theme-lab-frames-open' } ) );
+
+		return item;
+	};
+
+	// The pictures of the two tiles are asked for: a place that shows nothing has none
+	const askPictures = function() {
+
+		if( B.tiles === null )
+			return;
+
+		Array.from( B.tiles.querySelectorAll('.theme-lab-frames-picture') ).forEach( function( box ) {
+
+			if( box.classList.contains('theme-lab-frames-picture--note') === false )
+				askPicture( box.dataset.place, box );
+		} );
+	};
+
+	// The area is drawn: the notice that the website has no page to show a block on, the two tiles and, hidden until a tile is pressed, the list of a place
+	const drawFrames = function() {
+
+		B.frames.innerHTML = '';
+		B.tiles = el( 'ul', 'nino-admin-tiles theme-lab-frames-tiles' );
+		B.list = el( 'div', 'theme-lab-frames-view' );
+		B.list.hidden = true;
+		B.plevel = null;
+		B.ptable = null;
+		B.placed = '';
+
+		if( B.lab.data.blockMeta?.shell === false )
+			B.frames.appendChild( Nino.adminUi.notice( word('blocks/no-shell'), { kind : 'info' } ) );
+
+		PLACES.forEach( function( place ) { B.tiles.appendChild( tileOf( place ) ) } );
+		B.frames.appendChild( B.tiles );
+		B.frames.appendChild( B.list );
+
+		// New header (New footer) and Import from pool in the bar belong to the list of a place: the pool opens on the categories of the place
+		B.lab.onLead( 'make', function() { makeDialog( B.place ) }, 'frames' );
+
+		if( typeof panel().pool === 'object' ) {
+
+			panel().pool.attach( B.lab );
+			B.lab.onLead( 'import', function() {
+
+				B.pooled = true;
+				panel().pool.open( B.lab.lead('import'), function( imported ) {
+
+					B.pooled = false;
+
+					// A block that was imported is in the list: the lab is read anew, and the focus is on the button that opened the window
+					if( imported === true ) {
+						B.focus = 'theme-lab-bar-import';
+						panel().reload();
+					}
+				}, { category : B.place } );
+			}, 'frames' );
+		}
+	};
+
+	/**
+	 *	The area Header & footer: two tiles, one for the header and one for the footer, with the form the website shows, and behind each the list of every form of every block of the place
+	 *
+	 *	@param		{Element}		body
+	 *	@param		{Object}		lab						What the screen gives an area
+	 *
+	 *	@return		{void}
+	 */
+	const renderFrames = function( body, lab ) {
+
+		B.lab = lab;
+		B.frames = el( 'div', 'theme-lab-frames-area' );
+		body.appendChild( B.frames );
+
+		// The list that is in view is the one the address names: a lab that is read anew at another address - the rail, the sheet of a block of a page - shows the tiles
+		const named = router() === null ? { panel : '', parts : [] } : router().current();
+
+		B.place = named.panel === 'theme-lab' && named.parts[0] === 'frames' && PLACES.indexOf( named.parts[1] ) !== -1 ? named.parts[1] : '';
+		drawFrames();
+	};
+
+	// The area is the one that is shown: the list of the place the address names is in view, or the tiles with their pictures; the bar has the buttons of the list only where a list is in view
+	const showFrames = function() {
+
+		if( B.frames === null )
+			return;
+
+		B.shown = true;
+
+		if( B.place !== '' )
+			openPlace( B.place );
+		else {
+
+			if( B.plevel !== null )
+				closePlace();
+
+			askPictures();
+		}
+
+		frameBar();
+
+		if( B.focus !== '' ) {
+			focusAt( B.focus );
+			B.focus = '';
+		}
+	};
+
+	// Another area is the one that is shown: the list is left - the address of the area that is shown is the next one's -, and the bar has none of the buttons of this one
+	const hideFrames = function() {
+
+		B.shown = false;
+
+		const button = B.lab === null ? null : B.lab.lead('import');
+		const make = B.lab === null ? null : B.lab.lead('make');
+
+		if( button !== null )
+			button.hidden = true;
+
+		if( make !== null )
+			make.hidden = true;
+
+		if( B.pooled === true && typeof panel().pool === 'object' )
+			panel().pool.close();
+
+		if( B.frames !== null && ( B.plevel !== null || B.place !== '' ) )
+			closePlace();
+	};
+
 	// --- the area ---------------------------------------------------------------------------------------------------
 
 	/**
@@ -1528,8 +2115,10 @@
 		if( button !== null )
 			button.hidden = false;
 
-		if( make !== null )
+		if( make !== null ) {
 			make.hidden = B.lab.data.blockMeta?.shell === false;
+			make.textContent = word('bar/make');
+		}
 
 		if( B.variants !== '' )
 			openVariants( B.variants );
@@ -1542,8 +2131,6 @@
 
 	// Another area is the one that is shown: the variants and the pool are left, and the table is what Blocks shows when it is shown the next time
 	const hide = function() {
-
-		B.focus = '';
 
 		const button = B.lab === null ? null : B.lab.lead('import');
 		const make = B.lab === null ? null : B.lab.lead('make');
@@ -1567,6 +2154,10 @@
 	// Between Styles and Details. Details is looked for by its key: a key that is not in the list would put Blocks in front of Styles
 	areas.splice( Math.max( 0, areas.findIndex( function( one ) { return one.key === 'details' } ) ), 0, { key : 'blocks', render : render, show : show, hide : hide } );
 
+	// Header & footer stands between Blocks and Details. The key of the area is frames and it is drawn in this file, with the state and the dialogs it shares with Blocks: a script or an identifier of the
+	// area named after the words that the guard of the catalogue forbids would fail it (grep of the catalogue for those words stays empty)
+	areas.splice( Math.max( 0, areas.findIndex( function( one ) { return one.key === 'details' } ) ), 0, { key : 'frames', render : renderFrames, show : showFrames, hide : hideFrames } );
+
 	// The shell shows the panel by its address: an address that names a block is its sheet, anything else is the lab
 	const asked = lab.showCurrent;
 
@@ -1578,6 +2169,6 @@
 		asked();
 	};
 
-	Object.assign( lab, { blocks : { state : B, render : render, follow : follow, adapterOf : adapterOf, tally : tally, usedOf : usedOf, formUsedOf : formUsedOf } } );
+	Object.assign( lab, { blocks : { state : B, render : render, renderFrames : renderFrames, follow : follow, adapterOf : adapterOf, tally : tally, usedOf : usedOf, formUsedOf : formUsedOf } } );
 
 } )(window,document);
