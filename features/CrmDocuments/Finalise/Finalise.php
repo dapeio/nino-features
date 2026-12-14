@@ -737,15 +737,33 @@ namespace Nino\Modules\CrmDocuments {
 		 */
 		public static function creditOf( array &$appData, int $id ): array|string {
 
-			$invoice = Documents::get( $appData, $id );
+			// The invoice is read in the transaction that inserts the credit note: a correction of its division (Documents::setDivision()) is before it - the credit note takes the new one - or after it - and moves the credit note
+			$pdo = Db::pdo( $appData );
+			$pdo->exec( 'BEGIN IMMEDIATE' );
 
-			if( $invoice === null )
-				return 'unknown';
+			try {
+				$invoice = Documents::get( $appData, $id );
 
-			if( $invoice['category'] !== 'invoice' || in_array( $invoice['state'], [ 'open', 'sent', 'paid' ], true ) === false )
-				return 'state';
+				if( $invoice === null ) {
+					$pdo->exec( 'ROLLBACK' );
+					return 'unknown';
+				}
 
-			return self::derive( $appData, $invoice, 'credit', -1, $invoice['vat_mode'], false );
+				if( $invoice['category'] !== 'invoice' || in_array( $invoice['state'], [ 'open', 'sent', 'paid' ], true ) === false ) {
+					$pdo->exec( 'ROLLBACK' );
+					return 'state';
+				}
+
+				$draft = self::derive( $appData, $invoice, 'credit', -1, $invoice['vat_mode'], true );
+
+				$pdo->exec( is_string( $draft ) === true ? 'ROLLBACK' : 'COMMIT' );
+			}
+			catch( \Throwable $e ) {
+				$pdo->exec( 'ROLLBACK' );
+				throw $e;
+			}
+
+			return $draft;
 		}
 
 		/**

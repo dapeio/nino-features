@@ -430,6 +430,8 @@ return [
 	'error.crm_documents_credit_parent' => 'Eine Stornorechnung gehört zu einer offenen, versendeten oder bezahlten Rechnung dieses Kunden. Leg sie mit „Stornieren“ an der Rechnung an.',
 	'error.crm_documents_date' => 'Datum ist ungültig.',
 	'error.crm_documents_date_range' => 'Der Tag liegt vor dem Datum des Belegs, vor dem Versand oder in der Zukunft.',
+	'error.crm_documents_division_credit' => 'Eine Stornorechnung hat die Sparte ihrer Rechnung. Ändere die Sparte der Rechnung, die Stornorechnungen folgen ihr.',
+	'error.crm_documents_division_draft' => 'Die Sparte eines Entwurfs änderst Du im Entwurf selbst.',
 	'error.crm_documents_draft_changed' => 'Der Entwurf wurde an anderer Stelle geändert, zum Beispiel in einem anderen Fenster. Hier wird nichts mehr gespeichert, damit nichts überschrieben wird.',
 	'error.crm_documents_notes_changed' => 'Die Notizen wurden an anderer Stelle geändert, zum Beispiel in einem anderen Fenster. Hier siehst Du, was dort gespeichert ist; entscheide, welche Fassung gilt.',
 	'error.crm_documents_glyph_invisible' => 'Das unsichtbare Zeichen %s steht in: %s. Im PDF erscheint es nicht. Speichere den Entwurf oder die Einstellung neu, dabei wird es entfernt. Schreib den Beleg danach fest.',
@@ -570,6 +572,11 @@ return [
 	'lack.seller_street' => 'In den Einstellungen fehlt Deine Straße (Rechnungsaussteller).',
 	'lack.seller_vat_id' => 'In den Einstellungen fehlt Deine USt-IdNr. (Rechnungsaussteller). Die Steuernummer allein genügt für eine E-Rechnung nicht (Regel BR-CO-26).',
 	'lack.seller_zip' => 'In den Einstellungen fehlt Deine Postleitzahl (Rechnungsaussteller).',
+
+	// logbook
+	'logbook.kind-document-division' => 'Sparte von %s auf %s geändert',
+	'logbook.kind-document-division-credit' => 'Sparte von %s auf %s geändert, zusammen mit 1 Stornorechnung',
+	'logbook.kind-document-division-credits' => 'Sparte von %s auf %s geändert, zusammen mit %d Stornorechnungen',
 
 	// preview
 	'preview.forbidden' => 'Deinem Konto fehlt das Recht für das CRM.',

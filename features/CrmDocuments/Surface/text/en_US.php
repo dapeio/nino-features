@@ -430,6 +430,8 @@ return [
 	'error.crm_documents_credit_parent' => 'A credit note belongs to an open, sent or paid invoice of this client. Create it with “Credit” on the invoice.',
 	'error.crm_documents_date' => 'Invalid date.',
 	'error.crm_documents_date_range' => 'The day is before the date of the document, before it was sent, or in the future.',
+	'error.crm_documents_division_credit' => 'A credit note has the division of its invoice. Change the division of the invoice, and the credit notes follow.',
+	'error.crm_documents_division_draft' => 'The division of a draft is changed in the draft itself.',
 	'error.crm_documents_draft_changed' => 'The draft was changed elsewhere, for example in another window. Saving here is stopped so nothing gets overwritten.',
 	'error.crm_documents_notes_changed' => 'The notes were changed elsewhere, for example in another window. You\'re seeing what\'s saved there; decide which version to keep.',
 	'error.crm_documents_glyph_invisible' => 'The invisible character %s is in: %s. It doesn\'t appear in the PDF. Save the draft or the setting again to remove it, then finalize the document.',
@@ -570,6 +572,11 @@ return [
 	'lack.seller_street' => 'Your street is missing in the settings (invoice issuer).',
 	'lack.seller_vat_id' => 'Your VAT ID is missing in the settings (invoice issuer). The tax number alone isn\'t enough for an e-invoice (rule BR-CO-26).',
 	'lack.seller_zip' => 'Your postal code is missing in the settings (invoice issuer).',
+
+	// logbook
+	'logbook.kind-document-division' => 'Division changed from %s to %s',
+	'logbook.kind-document-division-credit' => 'Division changed from %s to %s, together with 1 credit note',
+	'logbook.kind-document-division-credits' => 'Division changed from %s to %s, together with %d credit notes',
 
 	// preview
 	'preview.forbidden' => 'Your account doesn\'t have the permission for the CRM.',

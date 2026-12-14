@@ -15,7 +15,7 @@ namespace Nino\Modules\CrmDocuments {
 	 *						items of the catalogue, the figures) and the note of a payment reminder. It validates what it is posted and answers the failures a person can cause with codes, whose sentences are the surface's (error.<code>); the rules of
 	 *						the data are the classes of the package's, the storage the core's. A database failure is answered 500 with the code crm_database.
 	 *
-	 *						A finalised document is the books: the only actions that write one are the step of its state (sent, paid, accepted, declined), the change of its project, its internal notes and the note of a reminder - what a
+	 *						A finalised document is the books: the only actions that write one are the step of its state (sent, paid, accepted, declined), the change of its project, the correction of its division (which writes that column and the credit notes' of the invoice and nothing else), its internal notes and the note of a reminder - what a
 	 *						finalised document says (its number, its date, its lines, its amounts, its client, its PDF and its hash) no action changes, and no action deletes it. save answers 409 crm_documents_fixed for anything but the notes.
 	 *						Every action asks the permission of the CRM itself, on top of what the endpoint asks.
 	 *
@@ -64,6 +64,8 @@ namespace Nino\Modules\CrmDocuments {
 			'note'     => [ 400, 'crm_documents_note', 'note' ],
 			'note_mail' => [ 409, 'crm_documents_note_mail', 'note' ],
 			'project'  => [ 400, 'crm_documents_project', 'project' ],
+			'draft_division'  => [ 409, 'crm_documents_division_draft', 'division' ],
+			'credit_division' => [ 409, 'crm_documents_division_credit', 'division' ],
 			'project_client' => [ 409, 'crm_documents_project_foreign', 'project' ],
 			'pending'  => [ 409, 'crm_documents_pending', '' ],
 			'days'     => [ 400, 'crm_documents_days', 'days' ],
@@ -92,6 +94,7 @@ namespace Nino\Modules\CrmDocuments {
 				'crm-documents/save'       => [ self::class, 'apiSave' ],
 				'crm-documents/remove'     => [ self::class, 'apiRemove' ],
 				'crm-documents/project'    => [ self::class, 'apiProject' ],
+				'crm-documents/division'   => [ self::class, 'apiDivision' ],
 				'crm-documents/finalise'   => [ self::class, 'apiFinalise' ],
 				'crm-documents/state'      => [ self::class, 'apiState' ],
 				'crm-documents/from-offer' => [ self::class, 'apiFromOffer' ],
@@ -625,6 +628,44 @@ namespace Nino\Modules\CrmDocuments {
 				}
 
 				Endpoint::made( $appData, 'Changed the project of document '. Render::name( $moved ). ' to '. ( $moved['project'] === '' ? 'none' : 'project '. $moved['project'] ) );
+
+				\Nino\Http::ok( $request, [ 'document' => self::_shown( $appData, $moved ) ] );
+			} );
+		}
+
+		/**
+		 *	Correct the division of a finalised document that is no credit note: id and division ('' for none, the key of a division of the CRM or the key the document holds). Writes the division and nothing else - the PDF, the electronic invoice, their hashes, the version and the
+		 *	time of the last change stay - moves the credit notes of the invoice with it and writes one line into the logbook. A draft is 409 crm_documents_division_draft (it takes save), a credit note 409 crm_documents_division_credit, a division that is none is 400
+		 *	crm_documents_format at division. Answers the document as save does
+		 */
+		public static function apiDivision( array &$appData, array &$request ): void {
+
+			if( Values::permit( $appData, $request, \Nino\Modules\Crm::MANAGE_PERM ) === false )
+				return;
+
+			Endpoint::run( $request, static function() use ( &$appData, &$request ): void {
+
+				$data = Values::posted();
+				$document = self::_document( $appData, $request, $data );
+
+				if( $document === null )
+					return;
+
+				$division = is_string( $data['division'] ?? null ) === true ? $data['division'] : null;
+
+				if( $division === null ) {
+					\Nino\Http::fail( $request, 400, 'the value has a wrong format', 'crm_documents_format', [], 'division' );
+					return;
+				}
+
+				$moved = Documents::setDivision( $appData, $document['id'], $division );
+
+				if( is_string( $moved ) === true ) {
+					self::_refused( $appData, $request, $moved );
+					return;
+				}
+
+				Endpoint::made( $appData, 'Changed the division of document '. Render::name( $moved ). ' to '. ( $moved['division'] === '' ? 'none' : 'division '. $moved['division'] ) );
 
 				\Nino\Http::ok( $request, [ 'document' => self::_shown( $appData, $moved ) ] );
 			} );

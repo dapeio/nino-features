@@ -607,12 +607,12 @@ $actions = array_keys( \Nino\Modules\Crm\Api::actions( $web ) );
 $own = array_values( array_filter( $actions, static fn( string $action ): bool => str_starts_with( $action, 'crm-documents/' ) ) );
 sort( $own );
 
-check( 'the actions of the package are entered under its key, and only these', $own === [ 'crm-documents/copy', 'crm-documents/credit', 'crm-documents/figures', 'crm-documents/finalise', 'crm-documents/from-offer', 'crm-documents/get', 'crm-documents/items',
+check( 'the actions of the package are entered under its key, and only these', $own === [ 'crm-documents/copy', 'crm-documents/credit', 'crm-documents/division', 'crm-documents/figures', 'crm-documents/finalise', 'crm-documents/from-offer', 'crm-documents/get', 'crm-documents/items',
 	'crm-documents/list', 'crm-documents/project', 'crm-documents/release', 'crm-documents/remind', 'crm-documents/remove', 'crm-documents/restore-file', 'crm-documents/save', 'crm-documents/state', 'crm-documents/templates', 'crm-documents/unrelease' ] );
 check( 'the package owns three number sequences and the core the one of the clients', \Nino\Modules\Crm\Sequences::categories( $web ) === [ 'client' => 'crm', 'offer' => 'crm-documents', 'invoice' => 'crm-documents', 'credit' => 'crm-documents' ] );
 check( 'the element type of the items is entered for the screen of the values', in_array( 'crm-items', \Nino\Modules\Crm\Values::types( $web, 'values' ), true ) === true );
 check( 'the step of the deletion of a client that refuses a fixed document and the step that deletes the drafts are entered, and the test phase has its step', array_keys( \Nino\Modules\Crm\Erasure::entered( $web ) ) === [ 'fixed', 'drafts' ] && array_keys( \Nino\Modules\Crm\Wipe::entered( $web ) ) === [ 'documents' ] );
-check( 'the six kinds of the logbook are the package\'s', \Nino\Modules\CrmDocuments\Hooks::KINDS === [ 'document-finalised', 'document-released', 'document-sent', 'document-paid', 'document-reminded', 'document-signed' ] && \Nino\Modules\CrmDocuments\Hooks::PORTAL_KINDS === [ 'document-unreleased', 'offer-ordered', 'offer-declined', 'payment-reported', 'document-sign-declined' ] && array_filter( \Nino\Modules\CrmDocuments\Hooks::KINDS, static fn( string $kind ): bool => \Nino\Modules\Crm\Logbook::kindOf( $web, 'crm-documents', $kind ) === false ) === [] );
+check( 'the seven kinds of the logbook are the package\'s', \Nino\Modules\CrmDocuments\Hooks::KINDS === [ 'document-finalised', 'document-released', 'document-sent', 'document-paid', 'document-reminded', 'document-signed', 'document-division' ] && \Nino\Modules\CrmDocuments\Hooks::PORTAL_KINDS === [ 'document-unreleased', 'offer-ordered', 'offer-declined', 'payment-reported', 'document-sign-declined' ] && array_filter( \Nino\Modules\CrmDocuments\Hooks::KINDS, static fn( string $kind ): bool => \Nino\Modules\Crm\Logbook::kindOf( $web, 'crm-documents', $kind ) === false ) === [] );
 check( 'the files of the books and the owner\'s links to them are shared on every host', \Nino\Modules\Crm\Hosts::shared( $web, '/.crm/pdf/1' ) === true && \Nino\Modules\Crm\Hosts::shared( $web, '/.crm/xml/1' ) === true );
 
 $keys = array_keys( \Nino\Modules\Crm\Settings::defaults( $web ) );
@@ -2690,7 +2690,7 @@ $unguarded = array_keys( array_filter( $targets, static function( array $target,
 	return $denied[0] !== 403 || $rows !== Db::row( $plain, 'SELECT COUNT(*) AS n FROM documents' )['n'];
 }, ARRAY_FILTER_USE_BOTH ) );
 
-check( 'each of the seventeen methods of the actions refuses an account without the permission of the CRM by itself: the 403', count( $targets ) === 17 && $unguarded === [] );
+check( 'each of the eighteen methods of the actions refuses an account without the permission of the CRM by itself: the 403', count( $targets ) === 18 && $unguarded === [] );
 
 // --- The bytes of a document are what they were -------------------------------------------------------------------------------------------------
 

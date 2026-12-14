@@ -23,6 +23,7 @@ namespace Nino\Modules\CrmDocuments {
 	 *								  category, client, inactive   the category is none; the client is none; the client is not active
 	 *								  offer                   a contract without an offer of the client in any state but draft
 	 *								  fixed                   the document is no draft any more
+	 *								  draft_division, credit_division   setDivision(): the document is a draft (change() takes it), or a credit note (it holds its invoice's division)
 	 *								  state                   the state does not allow it
 	 *								  changed, notes_changed  the draft, or the notes of a finalised document, was written since the version the caller read
 	 *								  date:<field>, period    a date that is none; a period of one day or from after to
@@ -42,6 +43,7 @@ namespace Nino\Modules\CrmDocuments {
 	 *								The division of a document (the key of a division of the core, '' for none) is set where the document is made and is read as it stands, never from the client it is frozen with (client_json): a key whose element is gone stays on the
 	 *								document and is shown as it is. A new document that is not told one takes the division of its project (also none, where the project has none), else - for a document without a project - the default of its client, else none; a draft that moves to another project or client takes the new default where it
 	 *								held the old one; a credit note holds the division of its invoice (a draft of one that is told another is refused), and an invoice made from an offer and a copy hold the division of their source.
+	 *								The owner may correct the division of a finalised document that is no credit note (setDivision()): the one column changes, with the credit notes of the invoice in the same transaction, and nothing else of the document.
 	 *								A database failure is a \PDOException the caller answers. Beside the steps there are the readings of Figures (summary, figures, ledger, needs, recent), the finalising of Finalise and the hooks of Hooks.
 	 *
 	 *	@package						Dape/Nino
@@ -475,6 +477,16 @@ namespace Nino\Modules\CrmDocuments {
 					return 'changed';
 				}
 
+				// The division of a credit note is its invoice's as the lock finds it: a correction of that division (setDivision()) may have come between the read and the lock, and the draft is written with the new one
+				if( $current['category'] === 'credit' && $current['parent_id'] !== null ) {
+					$invoice = $pdo->prepare( 'SELECT division FROM documents WHERE id = :id' );
+					$invoice->execute( [ 'id' => $current['parent_id'] ] );
+					$bound = $invoice->fetchColumn();
+
+					if( $bound !== false )
+						$values['division'] = (string) $bound;
+				}
+
 				// The client the draft is moved to was looked at before the lock: the deletion of that client may have come between, and the reference to it would refuse the write
 				if( $values['client_id'] !== $current['client_id'] ) {
 					$client = $pdo->prepare( 'SELECT id FROM clients WHERE id = :id' );
@@ -539,6 +551,88 @@ namespace Nino\Modules\CrmDocuments {
 
 			Db::exec( $appData, 'UPDATE documents SET project = :project'. ( $division === null ? '' : ', division = CASE WHEN state = \'draft\' AND division = :was THEN :division ELSE division END' ). ', version = version + CASE WHEN state = \'draft\' THEN 1 ELSE 0 END, updated = :now WHERE id = :id',
 				[ 'project' => $project, 'now' => Clock::time(), 'id' => $id ] + ( $division === null ? [] : [ 'division' => $division, 'was' => $document['division'] ] ) );
+
+			return (array) self::get( $appData, $id );
+		}
+
+		/**
+		 *	The division of a finalised document that is no credit note, corrected: the one column division of the document and of its credit notes, in one transaction, and a line in the logbook (document-division: document, label, from, to, credits - how many credit notes
+		 *	went with it) in the same one. Nothing else is written - not version, not updated, not a file, a hash or the frozen client -, so the finalised document is the bytes it was; the division is no part of what the PDF, the electronic invoice and the portal say.
+		 *	A draft changes its division through change(), and a credit note holds the division of its invoice: it moves with the invoice, in any state (a draft of one too, which finalises with the division it holds), and is never corrected alone.
+		 *
+		 *	The orders it may run in against the others, each of which gives the whole of the result: a credit note that is finalised before the transaction (it moves with the invoice) or after it (the draft it was moved as); a credit note that is made from the invoice (creditOf()) before it
+		 *	(it moves) or after it (it is made with the new division: the invoice is read in the transaction that inserts it); a credit note draft that is saved (change()) before it (it moves) or after it (it takes the division its invoice holds, read in the transaction that writes it); a second
+		 *	correction of the same document before or after it (the last one stands, and each writes its own line); the deletion of the client or the test phase before it (the document is gone: unknown) or after it (the rows go with their entry); the deletion of the element of the division before it (a key
+		 *	that is no division of the core is refused, unless the document holds it) or after it (the key stays on the documents, as a division whose element is gone does anywhere). A division that is asked for is looked at before the lock, never under it
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		int				$id
+		 *	@param		string		$key					'' for none, the key of a division of the core, or the key the document holds - also where no division has it any more, which changes nothing and writes nothing
+		 *
+		 *	@return 	array|string							The document as get() has it; or unknown, draft_division (a draft: it takes change()), credit_division (a credit note: its invoice's), format:division (not a key, or the key of no division that the document does not hold)
+		 */
+		public static function setDivision( array &$appData, int $id, string $key ): array|string {
+
+			$document = Db::row( $appData, 'SELECT state, category, division FROM documents WHERE id = :id', [ 'id' => $id ] );
+
+			if( $document === null )
+				return 'unknown';
+
+			if( $document['state'] === 'draft' )
+				return 'draft_division';
+
+			if( $document['category'] === 'credit' )
+				return 'credit_division';
+
+			if( $key !== '' && preg_match( Projects::PHASE_KEY, $key ) !== 1 )
+				return 'format:division';
+
+			// The elements are read before the lock: what the Elements panel does with a division holds its own lock and asks the documents
+			$known = $key === '' || Divisions::known( $appData, $key ) === true;
+
+			if( $known === false && $key !== $document['division'] )
+				return 'format:division';
+
+			$pdo = Db::pdo( $appData );
+			$pdo->exec( 'BEGIN IMMEDIATE' );
+
+			try {
+				$held = $pdo->prepare( 'SELECT id, number, title, state, category, division, client_id, project FROM documents WHERE id = :id' );
+				$held->execute( [ 'id' => $id ] );
+				$row = $held->fetch();
+
+				// A row that is gone is a document that was deleted since it was read (the client, the test phase); the state of one that is there cannot go back to a draft, and a credit note does not become an invoice - but what is read under the lock is what counts
+				if( $row === false ) {
+					$pdo->exec( 'ROLLBACK' );
+					return 'unknown';
+				}
+
+				if( $row['state'] === 'draft' || $row['category'] === 'credit' ) {
+					$pdo->exec( 'ROLLBACK' );
+					return $row['state'] === 'draft' ? 'draft_division' : 'credit_division';
+				}
+
+				// A key that no division has is valid only as the one the document holds at that moment: a second correction may have taken it away since it was read
+				if( $known === false && $key !== $row['division'] ) {
+					$pdo->exec( 'ROLLBACK' );
+					return 'format:division';
+				}
+
+				if( $key !== $row['division'] ) {
+
+					$moved = $pdo->prepare( 'UPDATE documents SET division = :division WHERE id = :id OR ( parent_id = :id AND category = \'credit\' )' );
+					$moved->execute( [ 'division' => $key, 'id' => $id ] );
+
+					// The entry is written in the transaction: it is there exactly when the new division is
+					self::logged( $appData, 'document-division', [ 'id' => $id, 'number' => $row['number'], 'title' => $row['title'], 'client_id' => (int) $row['client_id'], 'project' => $row['project'] ], [ 'from' => (string) $row['division'], 'to' => $key, 'credits' => $moved->rowCount() - 1 ] );
+				}
+
+				$pdo->exec( 'COMMIT' );
+			}
+			catch( \Throwable $e ) {
+				$pdo->exec( 'ROLLBACK' );
+				throw $e;
+			}
 
 			return (array) self::get( $appData, $id );
 		}

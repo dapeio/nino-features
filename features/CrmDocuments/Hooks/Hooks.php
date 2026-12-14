@@ -23,9 +23,9 @@ namespace Nino\Modules\CrmDocuments {
 	class Hooks {
 
 		/**	The kinds of entry the documents write in the logbook; the key of the package is their source	*/
-		public const array KINDS = [ 'document-finalised', 'document-released', 'document-sent', 'document-paid', 'document-reminded', 'document-signed' ];
+		public const array KINDS = [ 'document-finalised', 'document-released', 'document-sent', 'document-paid', 'document-reminded', 'document-signed', 'document-division' ];
 
-		/**	The kinds of entry that only the portal part writes: the package enters them where crm-portal is on (Orders::register()), the six above in every case	*/
+		/**	The kinds of entry that only the portal part writes: the package enters them where crm-portal is on (Orders::register()), the seven of KINDS in every case	*/
 		public const array PORTAL_KINDS = [ 'document-unreleased', 'offer-ordered', 'offer-declined', 'payment-reported', 'document-sign-declined' ];
 
 		/**	What a client that has no invoice open owes	*/

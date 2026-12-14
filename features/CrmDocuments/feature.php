@@ -67,6 +67,10 @@ return [
 				'en_US' => 'Asks an account of the client for a signature on a contract or privacy document through Sign, sends the link again or withdraws the request.',
 				'de_DE' => 'Fordert über Sign die Unterschrift eines Kundenkontos unter einen Vertrag oder ein Datenschutzdokument an, sendet den Link erneut oder zieht die Anfrage zurück.',
 			],
+			'crm-documents/division' => [
+				'en_US' => 'Corrects the division of a finalized document that is no credit note, with the credit notes of the invoice; nothing else of the document changes, and the logbook gets a line.',
+				'de_DE' => 'Korrigiert die Sparte eines festgeschriebenen Belegs, der keine Stornorechnung ist, samt den Stornorechnungen der Rechnung; sonst ändert sich nichts am Beleg, und das Logbuch bekommt eine Zeile.',
+			],
 			'crm-documents/restore-file' => [
 				'en_US' => 'Recreates the missing file of a finalized document and writes it only if it matches the stored hash; the button is on the document card.',
 				'de_DE' => 'Erzeugt die fehlende Datei eines festgeschriebenen Belegs neu und schreibt sie nur, wenn sie zum gespeicherten Hash passt; der Button steht auf der Karte des Belegs.',
