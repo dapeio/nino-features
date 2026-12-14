@@ -65,7 +65,7 @@
 			settings : {}, clients : [], summary : null, people : [], erasing : [], wiping : false,
 			cfilter : { q : '', sort : 'number', dir : 1, page : 1, division : DIVISION_ANY }, divisions : [],
 			row : null, chord : false,
-			wfilter : { q : '', page : 1 }, wbody : null, phases : [], jclients : [], jpick : null, jfilter : { q : '', all : false, client : '', phase : '', page : 1 }, jbody : null, busy : null, saver : {}, company : null,
+			wfilter : { q : '', page : 1 }, wbody : null, phases : [], jclients : [], jpick : null, jfilter : { q : '', all : false, client : '', phase : '', page : 1, division : DIVISION_ANY }, jbody : null, busy : null, saver : {}, company : null,
 			app : '', device : { remembered : false, count : 0 }, follow : null, view : 0, entered : false, seen : null, tab : '', at : '', leaving : '', draft : null, saving : false, queued : false, pending : null, mailnotes : null, settingsRedraw : null, settingsInput : null, tabFocus : false, timer : null, main : null, toast : null, dialogs : null, booted : false, lit : '',
 		} );
 	};
@@ -2440,6 +2440,22 @@
 		return typeof client.title === 'string' && client.title !== '' ? client.title : ( client.company || client.name || client.email || '' );
 	};
 	/**
+	 *	Whether a phase fits a project of a division, the rule of Projects::phaseFits(): the phase is for all divisions (''), or the project has none (''), or both are of the same division, or no division has the key the phase names
+	 *	(a phase that cannot be placed loses nobody a phase). The one place the surface asks: the phases a choice offers, the question before a change of the division that takes the phase out
+	 *
+	 *	@param		{Object}	phase						key and division of the phase, as crm-projects/list has them
+	 *	@param		{string}	division				The division of the project; '' for none
+	 *	@param		{Array}		divisions				As the server lists them: key, title, order
+	 *
+	 *	@return		{boolean}
+	 */
+	const phaseFits = function( phase, division, divisions ) {
+
+		const own = phase.division || '';
+
+		return own === '' || division === '' || own === division || divisions.some( function( one ) { return one.key === own } ) === false;
+	};
+	/**
 	 *	The name a project is shown by (P-0001) as the small number that stands before its title in a list
 	 *
 	 *	@param		{string}	id
@@ -2450,6 +2466,6 @@
 		return el( 'span', { class: 'pno num', text: projectLabel( id ) } );
 	};
 
-	Object.assign( core, { ADDRESS, CLIENT_FIELDS, DIVISION_ANY, PAGE_SIZE, PHONE, SEARCH_MAX, api, append, ask, badge, call, card, cardList, charCount, clear, clientField, clientPicker, clientTitle, closeMenus, countOpen, deviceCard, dialog, dmy, el, errorText, failed, formList, formOf, head, hm, holds, home, homeHint, homeOffer, homePut, icon, iconButton, keepRoles, keepSearch, kv, leave, link, loadFailed, loading, mailtoOf, menu, note, owe, pagerOf, phone, pickerClients, post, projectLabel, projectNo, projectText, quietField, quietText, refresh, refuseAt, refusedText, reset, reveal, saver, search, searchBox, unsaved, shortcut, showLink, sortHead, stamp, state, step, submitter, t, telOf, tile, toast, today, unsaver, valuesOfForm } );
+	Object.assign( core, { ADDRESS, CLIENT_FIELDS, DIVISION_ANY, PAGE_SIZE, PHONE, SEARCH_MAX, api, append, ask, badge, call, card, cardList, charCount, clear, clientField, clientPicker, clientTitle, closeMenus, countOpen, deviceCard, dialog, dmy, el, errorText, failed, formList, formOf, head, hm, holds, home, homeHint, homeOffer, homePut, icon, iconButton, keepRoles, keepSearch, kv, leave, link, loadFailed, loading, mailtoOf, menu, note, owe, pagerOf, phone, pickerClients, phaseFits, post, projectLabel, projectNo, projectText, quietField, quietText, refresh, refuseAt, refusedText, reset, reveal, saver, search, searchBox, unsaved, shortcut, showLink, sortHead, stamp, state, step, submitter, t, telOf, tile, toast, today, unsaver, valuesOfForm } );
 
 } )( window, document );

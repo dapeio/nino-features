@@ -369,7 +369,7 @@ dialog.dlg .field > span { color: var(--fg-2) }
 	dialog.dlg .wipe-lists { grid-template-columns: minmax(0, 1fr) }
 	#numbers, #seller, #company-holder, #mailnotes, #testphase { scroll-margin-top: 64px }
 	.settings-panel > [id], .settings-panel #numbers, .settings-panel #seller { scroll-margin-top: 64px }
-	.btn, .field input, .field select, .kv input, .kv select, .toolbar select, .head select, .search input, .phase select, #p-phase { min-height: 44px }
+	.btn, .field input, .field select, .kv input, .kv select, .toolbar select, .head select, .search input, .phase select, #p-phase, #p-division { min-height: 44px }
 	.kv input[role="switch"] { min-height: 24px; height: 24px }
 	.kv dt:has(+ dd input[role="switch"]) label { display: flex; align-items: center; min-height: 44px }
 	.search { height: 44px }
@@ -451,7 +451,7 @@ a.tile:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
 /* a long title of a phase does not widen the page: the select takes what is left of the line */
 .phase { max-width: 100%; min-width: 0 }
 .phase select { min-width: 0; max-width: 100%; flex: 0 1 auto; text-overflow: ellipsis }
-.phase select, #p-phase { height: 28px; border: 1px solid var(--control); border-radius: var(--radius); background: var(--surface); color: inherit; font: inherit; padding: 0 6px }
+.phase select, #p-phase, #p-division { height: 28px; border: 1px solid var(--control); border-radius: var(--radius); background: var(--surface); color: inherit; font: inherit; padding: 0 6px }
 dialog.dlg select { width: 100%; height: 28px; border: 1px solid var(--control); border-radius: var(--radius); background: var(--surface); color: inherit; font: inherit; padding: 0 8px }
 dialog.dlg select:disabled { opacity: .6 }
 /* The hint to put the surface on the home screen: on the overview, on a phone only */

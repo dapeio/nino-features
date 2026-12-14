@@ -10,7 +10,7 @@
 	'use strict';
 
 	const core = wn.Nino.crm.core;
-	const { ADDRESS, CLIENT_FIELDS, DIVISION_ANY, PAGE_SIZE, WIPE_STAYS, addApp, addBlock, addCardTab, addKey, addMenu, addPage, addSearch, addSettingsSection, addSettingsTab, addTile, addWipe, api, append, ask, badge, call, card, cardFacts, cardList, cardStrip, clear, clientField, clientPicker, clientTitle, columnRole, columnTd, columnTh, copyText, coreValues, countOpen, dataList, deviceCard, dialog, dmy, el, entryFailed, entryNode, errorText, extraText, failed, formDone, formList, formOf, formParts, formValues, guarded, has, head, headItems, headParts, holds, homeHint, iconButton, keepSearch, kitOf, kv, link, listColumns, listMarks, loadColumns, loadFailed, loading, logbookKind, mailtoOf, menu, needExtra, needKnown, note, overviewBlocks, overviewTiles, owe, packageStates, pagerOf, pickerClients, projectLabel, projectNo, refresh, refuseAt, reveal, saver, search, searchBox, sentenceWith, settingsOrdered, settingsTabs, setupStray, setupWhole, sortHead, stamp, state, step, stepList, stepStand, submitter, t, tabPattern, telOf, tile, toast, unsaver, valuesOfForm, wipeLines, wipeSentence, wordOf } = core;
+	const { ADDRESS, CLIENT_FIELDS, DIVISION_ANY, PAGE_SIZE, WIPE_STAYS, addApp, addBlock, addCardTab, addKey, addMenu, addPage, addSearch, addSettingsSection, addSettingsTab, addTile, addWipe, api, append, ask, badge, call, card, cardFacts, cardList, cardStrip, clear, clientField, clientPicker, clientTitle, columnRole, columnTd, columnTh, copyText, coreValues, countOpen, dataList, deviceCard, dialog, dmy, el, entryFailed, entryNode, errorText, extraText, failed, formDone, formList, formOf, formParts, formValues, guarded, has, head, headItems, headParts, holds, homeHint, iconButton, keepSearch, kitOf, kv, link, listColumns, listMarks, loadColumns, loadFailed, loading, logbookKind, mailtoOf, menu, needExtra, needKnown, note, overviewBlocks, overviewTiles, owe, packageStates, pagerOf, phaseFits, pickerClients, projectLabel, projectNo, refresh, refuseAt, reveal, saver, search, searchBox, sentenceWith, settingsOrdered, settingsTabs, setupStray, setupWhole, sortHead, stamp, state, step, stepList, stepStand, submitter, t, tabPattern, telOf, tile, toast, unsaver, valuesOfForm, wipeLines, wipeSentence, wordOf } = core;
 
 	/**
 	 *	@param		{Object}	need						An entry of needs()
@@ -2364,10 +2364,10 @@
 
 	const PROJECT_TYPE = 'crm-projects';
 	/**
-	 *	The projects the list shows: the done ones only where the switch is on, those in the phase the filter names (all phases for none), then the search over the title, the client and its number
+	 *	The projects the list shows: the done ones only where the switch is on, those of the division the filter names (DIVISION_ANY for all, '' for those that have none), those in the phase the filter names (all phases for none), then the search over the title, the client and its number
 	 *
 	 *	@param		{Array}		projects				As crm-projects/list has them, the newest first
-	 *	@param		{Object}	filter					q, all (the done ones too), client (the id of a client; '' for every one), phase ('' for every phase)
+	 *	@param		{Object}	filter					q, all (the done ones too), client (the id of a client; '' for every one), phase ('' for every phase), division
 	 *
 	 *	@return		{Array}
 	 */
@@ -2376,7 +2376,7 @@
 		const query = filter.q.trim().toLowerCase();
 
 		return projects.filter( function( project ) {
-			return ( filter.all === true || project.done === false ) && ( filter.client === undefined || filter.client === '' || String( project.client_id ) === filter.client ) && ( !filter.phase || project.phase === filter.phase ) && ( query === '' || ( project.title+ ' '+ projectLabel( project.id )+ ' '+ project.id+ ' '+ project.client_title+ ' '+ project.client ).toLowerCase().includes( query ) );
+			return ( filter.all === true || project.done === false ) && ( filter.client === undefined || filter.client === '' || String( project.client_id ) === filter.client ) && ( filter.division === DIVISION_ANY || ( project.division || '' ) === filter.division ) && ( !filter.phase || project.phase === filter.phase ) && ( query === '' || ( project.title+ ' '+ projectLabel( project.id )+ ' '+ project.id+ ' '+ project.client_title+ ' '+ project.client ).toLowerCase().includes( query ) );
 		} );
 	};
 	/**
@@ -2406,12 +2406,15 @@
 		return phase.title !== '' ? phase.title : ( typeof state.texts['phase.'+ key] === 'string' ? t( 'phase.'+ key ) : key );
 	};
 	/**
-	 *	The options of a select of phases
+	 *	The options of a select of phases: those that fit a division (phaseFits(), the one rule) and the phase the select stands on, whether it fits or not
+	 *
+	 *	@param		{string}	division				The division of the project; '' for none (and for a list of all divisions: every phase fits)
+	 *	@param		{string}	keep						The key of the phase that stays a choice
 	 *
 	 *	@return		{Array}
 	 */
-	const phaseOptions = function() {
-		return state.phases.map( function( phase ) { return el( 'option', { value: phase.key, text: phaseWord( phase.key ) } ) } );
+	const phaseOptions = function( division, keep ) {
+		return state.phases.filter( function( phase ) { return phase.key === keep || phaseFits( phase, division, state.divisions ) } ).map( function( phase ) { return el( 'option', { value: phase.key, text: phaseWord( phase.key ) } ) } );
 	};
 	/**
 	 *	The select in the head of a project's card that puts the project into a phase: it saves at once
@@ -2441,9 +2444,81 @@
 				if( state.view === view.mine )
 					reloadProject( view );
 			} );
-		} } }, el( 'option', { value: '', text: t( 'projects.phase-none' ) } ), phaseOptions() );
+		} } }, el( 'option', { value: '', text: t( 'projects.phase-none' ) } ), phaseOptions( project.division || '', project.phase ) );
 
 		return el( 'label', { class: 'phase', for: 'project-phase' }, el( 'span', { text: t( 'projects.phase' ) } ), select );
+	};
+	/**
+	 *	The select in the head of a project's card that gives the project a division: it saves at once. A change that takes the phase out of the project - the phase does not fit the division chosen, also for a project that had
+	 *	none - is asked first, with the phase named; the card is read from the server after the answer and drawn anew, so that it shows no phase where the server took it out
+	 *
+	 *	@param		{Object}	view
+	 *
+	 *	@return		{Object|null}							null where the business has no division
+	 */
+	const divisionSelect = function( view ) {
+
+		const project = view.project;
+		const divisions = state.divisions;
+
+		if( divisions.length === 0 )
+			return null;
+
+		const own = project.division || '';
+		const unknown = own !== '' && divisions.some( function( one ) { return one.key === own } ) === false ? [ own ] : [];
+		const select = el( 'select', { id: 'project-division', value: own, on: { change: function() {
+
+			const key = select.value;
+			const phase = state.phases.find( function( one ) { return one.key === project.phase } );
+			const clears = phase !== undefined && phaseFits( phase, key, divisions ) === false;
+			const word = phaseWord( project.phase );
+
+			const go = function() {
+
+				select.disabled = true;
+
+				call( 'crm-projects/division', { id : project.id, division : key }, 'projects.error-division' ).then( function( answer ) {
+
+					select.disabled = false;
+
+					if( answer.ok !== true ) {
+						select.value = own;
+						return;
+					}
+
+					toast( answer.body.phase_cleared === true ? t( 'projects.division-cleared', word ) : t( 'projects.division-saved' ) );
+
+					if( state.view === view.mine )
+						reloadProject( view );
+				} );
+			};
+
+			if( clears === false ) {
+				go();
+				return;
+			}
+
+			ask( { title : t( 'projects.division-ask-title' ), text : t( 'projects.division-ask', word, divisionWord( divisions, key ) ), yes : t( 'projects.division-ask-yes' ) } ).then( function( yes ) {
+				if( yes === true )
+					go();
+				else
+					select.value = own;
+			} );
+		} } }, divisionChoices( divisions, unknown ).map( function( choice ) { return el( 'option', { value: choice[0], text: choice[1] } ) } ) );
+
+		return el( 'label', { class: 'phase', for: 'project-division' }, el( 'span', { text: t( 'projects.division' ) } ), select );
+	};
+	/**
+	 *	Narrow the list of the projects to a division: the one place that sets the choice, as clientDivision() is for the clients
+	 *
+	 *	@param		{string}	key						DIVISION_ANY for all, '' for the projects that have none, else a key
+	 *
+	 *	@return		{void}
+	 */
+	const projectDivision = function( key ) {
+
+		state.jfilter.division = key;
+		state.jfilter.page = 1;
 	};
 	const projectBadge = function( project ) {
 
@@ -2487,6 +2562,7 @@
 
 			state.jbody = answers[0].body;
 			state.phases = answers[0].body.phases || [];
+			state.divisions = Array.isArray( answers[0].body.divisions ) === true ? answers[0].body.divisions : [];
 			state.jclients = answers[1].ok === true ? answers[1].body.clients : [];
 
 			// The filter by client: one picker for as long as the screen is open, so that what is typed in it survives the list being drawn anew
@@ -2511,6 +2587,20 @@
 		const body = state.jbody;
 		const filter = state.jfilter;
 		const edits = state.perms.elements === true;
+		const divisions = state.divisions;
+		const orphans = body.missing === true ? [] : divisionOrphans( body.projects, divisions );
+
+		// A choice that is none of the divisions (the last one was deleted, a key is gone) would narrow the list to nothing: the list takes all of the projects
+		if( filter.division !== DIVISION_ANY && ( divisions.length === 0 || divisionChoices( divisions, orphans ).some( function( choice ) { return choice[0] === filter.division } ) === false ) )
+			filter.division = DIVISION_ANY;
+
+		// The filter of the phases offers the phases of the division the list is narrowed to (every phase for all of them and for none); a phase that is no choice any more is no filter
+		const phaseChoices = phaseOptions( filter.division === DIVISION_ANY ? '' : filter.division, '' );
+
+		if( filter.phase !== '' && phaseChoices.some( function( option ) { return option.value === filter.phase } ) === false )
+			filter.phase = '';
+
+		const divided = divisions.length > 0 ? 1 : 0;
 		const rows = body.missing === true ? [] : visibleProjects( body.projects, filter );
 		const pages = Math.max( 1, Math.ceil( rows.length / PAGE_SIZE ) );
 
@@ -2534,11 +2624,15 @@
 				filter.page = 1;
 				again();
 			} } } ), el( 'span', { text: t( 'projects.show-done' ) } ) ),
+			body.missing === true || divided === 0 ? null : el( 'select', { id: 'p-division', 'aria-label': t( 'projects.division' ), value: filter.division, on: { change: function( event ) {
+				projectDivision( event.target.value );
+				again();
+			} } }, el( 'option', { value: DIVISION_ANY, text: t( 'division.all' ) } ), divisionChoices( divisions, orphans ).map( function( choice ) { return el( 'option', { value: choice[0], text: choice[1] } ) } ) ),
 			body.missing === true ? null : el( 'select', { id: 'p-phase', 'aria-label': t( 'projects.phase' ), value: filter.phase, on: { change: function( event ) {
 				filter.phase = event.target.value;
 				filter.page = 1;
 				again();
-			} } }, el( 'option', { value: '', text: t( 'projects.phase-all' ) } ), phaseOptions() ),
+			} } }, el( 'option', { value: '', text: t( 'projects.phase-all' ) } ), phaseChoices ),
 			edits === true && body.missing !== true ? link( '#projects-new', t( 'projects.new' ), { class: 'btn primary', id: 'projects-new' } ) : null ) );
 
 		if( body.missing === true ) {
@@ -2547,19 +2641,20 @@
 		}
 
 		append( state.main, [ cardList( el( 'div', { class: 'card wrap-x' }, el( 'table', { class: 'tbl', id: 'projects' },
-			el( 'thead', {}, el( 'tr', {}, el( 'th', { scope: 'col', text: t( 'projects.column-project' ) } ), el( 'th', { scope: 'col', text: t( 'column.client' ) } ), el( 'th', { scope: 'col', text: t( 'projects.column-started' ) } ),
+			el( 'thead', {}, el( 'tr', {}, el( 'th', { scope: 'col', text: t( 'projects.column-project' ) } ), el( 'th', { scope: 'col', text: t( 'column.client' ) } ), divided === 0 ? null : el( 'th', { scope: 'col', text: t( 'column.division' ) } ), el( 'th', { scope: 'col', text: t( 'projects.column-started' ) } ),
 				extra.map( columnTh ), el( 'th', { scope: 'col', text: t( 'column.state' ) } ), el( 'th', { scope: 'col', text: t( 'projects.phase' ) } ) ) ),
 			el( 'tbody', {}, shown.length === 0
-				? el( 'tr', { class: 'plain' }, el( 'td', { colspan: String( 5 + extra.length ), class: 'muted', text: t( body.projects.length === 0 ? 'projects.empty' : 'projects.none' ) } ) )
+				? el( 'tr', { class: 'plain' }, el( 'td', { colspan: String( 5 + divided + extra.length ), class: 'muted', text: t( body.projects.length === 0 ? 'projects.empty' : 'projects.none' ) } ) )
 				: shown.map( function( project ) {
 					return el( 'tr', { dataset: { id: project.id }, class: project.done === true ? 'dim' : null, on: { click: function() { wn.location.hash = '#project-'+ project.id } } },
 						el( 'td', { class: 'wrap' }, projectNo( project.id ), ' ', projectLink( project ) ),
 						el( 'td', {}, project.client_id === 0 ? project.client : link( '#client-'+ project.client_id, project.client_title, { on: { click: function( event ) { event.stopPropagation() } } } ) ),
+						divided === 0 ? null : el( 'td', { class: ( project.division || '' ) === '' ? 'muted' : null, text: ( project.division || '' ) === '' ? '–' : divisionWord( divisions, project.division ) } ),
 						el( 'td', { text: dmy( project.started ) } ),
 						extra.map( function( column ) { return columnTd( column, project ) } ),
 						el( 'td', {}, projectBadge( project ), listMarks( 'project', project ) ),
 						el( 'td', {}, phaseBadge( project ) ) );
-				} ) ) ) ), 'projects', [ 'id', 'who', 'date:l' ].concat( extra.map( columnRole ), [ 'state', 'phase' ] ) ) ] );
+				} ) ) ) ), 'projects', [ 'id', 'who' ].concat( divided === 0 ? [] : [ 'division:l' ], [ 'date:l' ], extra.map( columnRole ), [ 'state', 'phase' ] ) ) ] );
 		append( state.main, [ pagerOf( filter, pages, again ), el( 'p', { class: 'state-note top', text: t( edits === true ? 'projects.note-edit' : 'projects.note' ) } ) ] );
 	};
 	/**
@@ -2728,6 +2823,7 @@
 
 			state.tab = where.tab;
 			state.phases = answer.body.phases || [];
+			state.divisions = Array.isArray( answer.body.divisions ) === true ? answer.body.divisions : [];
 			drawProject( Object.assign( {}, answer.body, { editing : false, info : null, mine : mine } ) );
 		} );
 	};
@@ -2753,6 +2849,7 @@
 			}
 
 			state.phases = answer.body.phases || [];
+			state.divisions = Array.isArray( answer.body.divisions ) === true ? answer.body.divisions : [];
 			drawProject( Object.assign( {}, answer.body, { editing : false, info : null, mine : mine } ) );
 		} );
 	};
@@ -3470,6 +3567,7 @@
 		state.main.appendChild( el( 'div', { class: 'crumb' }, link( '#projects', t( 'projects.title' ) ), ' › '+ projectName( project ) ) );
 		state.main.appendChild( head( el( 'h1', { text: projectName( project ) } ), projectBadge( project ),
 			el( 'span', { class: 'sub' }, el( 'span', { class: 'num', id: 'project-no', text: projectLabel( project.id ) } ), ' · ', view.client === null ? project.client : link( '#client-'+ view.client.id, view.client.title ), project.started === '' ? null : ' · '+ t( 'projects.since', dmy( project.started ) ) ),
+			divisionSelect( view ),
 			phaseSelect( view ),
 			el( 'span', { class: 'grow' } ),
 			headParts( 'project', 'actions', view ),

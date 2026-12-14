@@ -1141,6 +1141,209 @@ const values = function( w, selector ) { return inMain( w, selector ).map( funct
 		}
 	}
 
+	// the division of a project: shown and changed on the card and shown in the list with a column and a filter; the choice of the phases offers the phases that fit it and the phase the project is in; a change of the division that
+	// takes the phase out is asked first; where the business has no division nothing of it is drawn
+	{
+		const DIVISIONS = [ { key : 'alpha', title : 'Alpha Title', order : 10 }, { key : 'beta', title : 'Beta Title', order : 20 } ];
+		const PHASES_D = [ { key : 'recording', title : 'Aufnahme', order : 10, division : 'alpha' }, { key : 'mix', title : 'Mix', order : 20, division : '' }, { key : 'design', title : 'Gestaltung', order : 30, division : 'beta' }, { key : 'old', title : 'Alt', order : 40, division : 'gone' } ];
+		const row = function( id, division, phase ) { return Object.assign( {}, PROJECTS[0], { id : id, title : 'Project '+ id, division : division, phase : phase, done : false } ) };
+		const fresh = function() { return [ row( '21', 'alpha', 'recording' ), row( '22', '', 'recording' ), row( '23', 'beta', 'design' ), row( '24', '', '' ), row( '25', 'gone', '' ), row( '26', 'beta', 'recording' ) ] };
+		const divided = function( rows, over ) {
+
+			const find = function( id ) { return rows.find( function( one ) { return one.id === id } ) };
+			const fits = function( phase, key ) { return phase.division === '' || key === '' || phase.division === key || phase.division === 'gone' };
+
+			return server( Object.assign( {
+				'crm-projects/list' : function() { return [ 200, { missing : false, native : 'de_DE', phases : PHASES_D, divisions : DIVISIONS, projects : rows } ] },
+				'crm-projects/get' : function( data ) { const one = find( data.id ); return one === undefined ? [ 404, { error : 'x', code : 'crm_projects_unknown' } ] : [ 200, { native : 'de_DE', phases : PHASES_D, divisions : DIVISIONS, project : one, waiting : null, client : { id : 1, number : 'K-0001', title : 'Nordlicht Records GmbH', active : true }, tasks : 0, shares : [] } ] },
+				'crm-projects/phase' : function( data ) { find( data.id ).phase = data.phase; return [ 200, { id : data.id, phase : data.phase } ] },
+				'crm-projects/division' : function( data ) {
+					const one = find( data.id );
+					const phase = PHASES_D.find( function( candidate ) { return candidate.key === one.phase } );
+					const cleared = phase !== undefined && fits( phase, data.division ) === false;
+					one.division = data.division;
+					one.phase = cleared ? '' : one.phase;
+					return [ 200, { id : data.id, division : one.division, phase : one.phase, phase_cleared : cleared } ];
+				},
+			}, over || {} ) );
+		};
+		const options = function( w, selector ) { return inMain( w, selector+ ' option' ).map( function( node ) { return node.value+ '='+ node.textContent } ).join( '|' ) };
+		const keys = function( w, selector ) { return inMain( w, selector+ ' option' ).map( function( node ) { return node.value } ).join() };
+		const shownIds = function( w ) { return inMain( w, 'tbody tr' ).map( function( one ) { return one.dataset.id } ).join() };
+		const posts = function( w ) { return w.sent().filter( function( name ) { return name === 'crm-projects/division' || name === 'crm-projects/phase' } ).length };
+		const card = async function( id, answers ) { const w = world( { hash : '#project-'+ id, answers : answers } ); await settle(); return w };
+
+		// Without a division: the list has no column and no filter, the card no choice, and the phases are all of them
+		{
+			const list = world( { hash : '#projects', answers : server() } );
+			const one = world( { hash : '#project-12', answers : server() } );
+			await settle();
+
+			check( 'where the business has no division the list of the projects has no column and no filter for it', inMain( list, '#p-division' ).length === 0 && inMain( list, 'th' ).every( function( head ) { return head.textContent !== texts['column.division'] } ) && inMain( list, 'tbody tr' )[0].children.length === 5 );
+			check( 'the card of a project has no choice of a division there, and the phases are all of them', inMain( one, '#project-division' ).length === 0 && keys( one, '#project-phase' ) === ',recording,mix' && keys( list, '#p-phase' ) === ',recording,mix' );
+		}
+
+		// The card: the division the project has (no division, an unknown key too) and the phases that fit it, with the phase the project is in
+		{
+			const alpha = await card( '21', divided( fresh() ) );
+			const none = await card( '22', divided( fresh() ) );
+			const beta = await card( '23', divided( fresh() ) );
+			const unknown = await card( '25', divided( fresh() ) );
+			const odd = await card( '26', divided( fresh() ) );
+
+			check( 'the card has the choice of the divisions, no division first, standing on the division of the project, with the word of it', options( alpha, '#project-division' ) === '='+ texts['division.none']+ '|alpha=Alpha Title|beta=Beta Title' && inMain( alpha, '#project-division' )[0].value === 'alpha' && hasText( alpha.main, texts['projects.division'] ) );
+			check( 'a division no element has is a choice of its own, last, standing selected, with the word for an unknown key', options( unknown, '#project-division' ) === '='+ texts['division.none']+ '|alpha=Alpha Title|beta=Beta Title|gone='+ texts['division.unknown'].replace( '%s', 'gone' ) && inMain( unknown, '#project-division' )[0].value === 'gone' );
+			check( 'the phases a project of a division is offered are those of the division and those for all, and a phase of an unknown division', keys( alpha, '#project-phase' ) === ',recording,mix,old' && keys( beta, '#project-phase' ) === ',mix,design,old' && inMain( alpha, '#project-phase' )[0].value === 'recording' );
+			check( 'a project of no division is offered every phase', keys( none, '#project-phase' ) === ',recording,mix,design,old' && inMain( none, '#project-phase' )[0].value === 'recording' );
+			check( 'the phase a project is in is a choice also where it does not fit the division', keys( odd, '#project-phase' ) === ',recording,mix,design,old' && inMain( odd, '#project-phase' )[0].value === 'recording' );
+		}
+
+		// A change that leaves the phase as it is is saved at once: no question
+		{
+			const w = await card( '23', divided( fresh() ) );
+
+			selectValue( inMainOne( w, '#project-division' ), '' );
+			await settle();
+
+			check( 'a change to no division keeps every phase: posted at once with no question, the card says it is saved and keeps the phase', w.dialogs.length === 0 && w.last( 'crm-projects/division' ).data.division === '' && w.last( 'crm-projects/division' ).data.id === '23' && textOf( w.toast ) === texts['projects.division-saved'] && inMain( w, '#project-phase' )[0].value === 'design' && inMain( w, '#project-division' )[0].value === '' );
+
+			const free = await card( '24', divided( fresh() ) );
+			selectValue( inMainOne( free, '#project-division' ), 'alpha' );
+			await settle();
+
+			check( 'a project that has no phase is given a division with no question', free.dialogs.length === 0 && free.last( 'crm-projects/division' ).data.division === 'alpha' );
+
+			const fitting = await card( '22', divided( fresh() ) );
+			selectValue( inMainOne( fitting, '#project-division' ), 'alpha' );
+			await settle();
+
+			check( 'a project of no division in the phase of a division is given that division with no question, and keeps the phase', fitting.dialogs.length === 0 && fitting.last( 'crm-projects/division' ).data.division === 'alpha' && inMain( fitting, '#project-phase' )[0].value === 'recording' );
+		}
+
+		// A change that takes the phase out is asked first, the phase and the division named: the no leaves everything, the yes empties the phase on the card at once
+		{
+			const rows = fresh();
+			const w = await card( '21', divided( rows ) );
+
+			selectValue( inMainOne( w, '#project-division' ), 'beta' );
+			await settle();
+
+			check( 'a change to a division the phase does not fit asks first, naming the phase and the division, and posts nothing', w.dialogs.length === 1 && hasText( w.dialogs[0], texts['projects.division-ask'].replace( '%s', 'Aufnahme' ).replace( '%s', 'Beta Title' ) ) && hasText( w.dialogs[0], texts['projects.division-ask-title'] ) && w.last( 'crm-projects/division' ) === undefined );
+
+			click( w, all( w.dialogs[0], 'button' ).find( function( button ) { return button.textContent === texts['dialog.no'] } ) );
+			await settle();
+
+			check( 'the no leaves the division as it was, the phase and the server as they are', w.last( 'crm-projects/division' ) === undefined && inMain( w, '#project-division' )[0].value === 'alpha' && inMain( w, '#project-phase' )[0].value === 'recording' && rows[0].division === 'alpha' && rows[0].phase === 'recording' );
+
+			selectValue( inMainOne( w, '#project-division' ), 'beta' );
+			await settle();
+			click( w, all( w.dialogs[1], 'button' ).find( function( button ) { return button.textContent === texts['projects.division-ask-yes'] } ) );
+			await settle();
+
+			check( 'the yes posts the division, says that the phase was removed, and the card has the division and no phase', w.last( 'crm-projects/division' ).data.division === 'beta' && textOf( w.toast ) === texts['projects.division-cleared'].replace( '%s', 'Aufnahme' ) && inMain( w, '#project-division' )[0].value === 'beta' && inMain( w, '#project-phase' )[0].value === '' && keys( w, '#project-phase' ) === ',mix,design,old' );
+
+			// A project of no division in a phase of a division, given another division: the same rule, on the way from none to a division
+			const loose = await card( '22', divided( fresh() ) );
+			selectValue( inMainOne( loose, '#project-division' ), 'beta' );
+			await settle();
+
+			check( 'a project of no division in the phase of a division asks too, when it is given another division', loose.dialogs.length === 1 && hasText( loose.dialogs[0], 'Aufnahme' ) && loose.last( 'crm-projects/division' ) === undefined );
+		}
+
+		// A refusal is said as a sentence, and the choice goes back to what the project has
+		{
+			const refused = await card( '24', divided( fresh(), { 'crm-projects/division' : function() { return [ 400, { error : 'there is no such division', code : 'crm_projects_division', params : [], field : 'division' } ] } } ) );
+			selectValue( inMainOne( refused, '#project-division' ), 'beta' );
+			await settle();
+
+			check( 'a division the server refuses is said in the sentence of the code, and the choice stands on the division the project has', textOf( refused.toast ) === serverWords.de_DE['error.crm_projects_division'] && serverWords.de_DE['error.crm_projects_division'] !== undefined && inMain( refused, '#project-division' )[0].value === '' );
+
+			const phase = await card( '24', divided( fresh(), { 'crm-projects/phase' : function() { return [ 400, { error : 'the phase is none of the phases', code : 'crm_projects_phase', params : [], field : 'phase' } ] } } ) );
+			selectValue( inMainOne( phase, '#project-phase' ), 'recording' );
+			await settle();
+
+			check( 'a phase the server refuses is said in the sentence of the code, and the choice goes back', textOf( phase.toast ) === serverWords.de_DE['error.crm_projects_phase'] && inMain( phase, '#project-phase' )[0].value === '' );
+
+			const english = world( { hash : '#project-21', answers : divided( fresh() ), locale : 'en_US' } );
+			await settle();
+			selectValue( inMainOne( english, '#project-division' ), 'beta' );
+			await settle();
+
+			check( 'the question is in the language of the page', hasText( english.dialogs[0], textsEn['projects.division-ask'].replace( '%s', 'Aufnahme' ).replace( '%s', 'Beta Title' ) ) && textsEn['projects.division-ask'] !== texts['projects.division-ask'] );
+		}
+
+		// The list: a column with the title of the division of each project, a filter of all, none, each division and each unknown key; the filter of the phases offers the phases of the division
+		{
+			const w = world( { hash : '#projects', answers : divided( fresh() ) } );
+			await settle();
+
+			const cells = inMain( w, 'tbody tr' ).map( function( one ) { return one.children[2].textContent } ).join( '|' );
+
+			check( 'the list has a column with the title of the division of each project, a dash where it has none and the word for an unknown key', inMain( w, 'th' ).some( function( head ) { return head.textContent === texts['column.division'] } ) && cells === 'Alpha Title|–|Beta Title|–|'+ texts['division.unknown'].replace( '%s', 'gone' )+ '|Beta Title' );
+			check( 'the filter offers all divisions, none, the divisions in their order and the key that no division has, and stands on all', options( w, '#p-division' ) === '*='+ texts['division.all']+ '|='+ texts['division.none']+ '|alpha=Alpha Title|beta=Beta Title|gone='+ texts['division.unknown'].replace( '%s', 'gone' ) && inMain( w, '#p-division' )[0].value === '*' && shownIds( w ) === '21,22,23,24,25,26' && keys( w, '#p-phase' ) === ',recording,mix,design,old' );
+
+			selectValue( inMainOne( w, '#p-division' ), 'alpha' );
+			const alpha = shownIds( w );
+			const alphaPhases = keys( w, '#p-phase' );
+			selectValue( inMainOne( w, '#p-division' ), '' );
+			const none = shownIds( w );
+			const nonePhases = keys( w, '#p-phase' );
+			selectValue( inMainOne( w, '#p-division' ), 'gone' );
+			const gone = shownIds( w );
+			selectValue( inMainOne( w, '#p-division' ), 'beta' );
+			const beta = shownIds( w );
+			const betaPhases = keys( w, '#p-phase' );
+
+			check( 'the filter shows the projects of the division, the projects that have none for "no division" and the projects of an unknown key', alpha === '21' && none === '22,24' && gone === '25' && beta === '23,26' );
+			check( 'the filter of the phases offers the phases of the division chosen and those for all: every phase for none', alphaPhases === ',recording,mix,old' && betaPhases === ',mix,design,old' && nonePhases === ',recording,mix,design,old' );
+
+			selectValue( inMainOne( w, '#p-phase' ), 'design' );
+			const design = shownIds( w );
+			selectValue( inMainOne( w, '#p-division' ), 'alpha' );
+
+			check( 'the filter of the phases narrows with the division, and a phase the new division does not offer is no filter any more: all phases', design === '23' && inMain( w, '#p-phase' )[0].value === '' && shownIds( w ) === '21' );
+
+			const english = world( { hash : '#projects', answers : divided( fresh() ), locale : 'en_US' } );
+			await settle();
+
+			check( 'the words of the list are the page\'s: all divisions in English', options( english, '#p-division' ).indexOf( '*='+ textsEn['division.all']+ '|='+ textsEn['division.none'] ) === 0 && inMain( english, 'th' ).some( function( head ) { return head.textContent === textsEn['column.division'] } ) );
+		}
+
+		// A division that is gone while the filter stands on it: the list is all of the projects, not none
+		{
+			let divisions = DIVISIONS;
+			const rows = fresh();
+			const w = world( { hash : '#projects', answers : divided( rows, { 'crm-projects/list' : function() { return [ 200, { missing : false, native : 'de_DE', phases : PHASES_D, divisions : divisions, projects : rows } ] } } ) } );
+			await settle();
+
+			selectValue( inMainOne( w, '#p-division' ), 'alpha' );
+			divisions = [];
+			w.location.hash = '#clients';
+			w.send( 'hashchange', {} );
+			await settle();
+			w.location.hash = '#projects';
+			w.send( 'hashchange', {} );
+			await settle();
+
+			check( 'where the last division is gone the list is all of the projects, with no filter and no column', shownIds( w ) === '21,22,23,24,25,26' && inMain( w, '#p-division' ).length === 0 && inMain( w, 'th' ).every( function( head ) { return head.textContent !== texts['column.division'] } ) );
+		}
+
+		// A new project: nothing of the division is chosen or posted, the server gives it the default of the client, and the card of it shows that
+		{
+			const rows = fresh();
+			const w = world( { hash : '#projects-new-k1', answers : divided( rows, { 'elements/save' : function() { rows.push( row( '27', 'alpha', '' ) ); return [ 200, { element : { '.uri' : 'crm-projects/27' } } ] } } ) } );
+			await settle();
+
+			type( inMain( w, '#f-title' )[0], 'Spring EP' );
+			fire( inMain( w, '#project-form' )[0], 'submit', { preventDefault : function() {} } );
+			await settle();
+
+			const post = w.last( 'elements/save' );
+
+			check( 'a new project has no choice of a division and posts none, the card that opens has the division the server gave it', inMain( w, '#f-division' ).length === 0 && post.data.fields.division === undefined && Object.keys( post.data.fields ).every( function( name ) { return [ 'title', 'client' ].includes( name ) } ) && w.location.hash === '#project-27' && inMain( w, '#project-division' )[0].value === 'alpha' && posts( w ) === 0 );
+		}
+	}
+
 	{
 		const w = world( { hash : '#projects', answers : server() } );
 		await settle();
