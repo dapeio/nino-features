@@ -327,7 +327,7 @@ namespace Nino\Modules {
 
 				$key = '/feature/countdown/'. $part. '/'. strtolower( $moment->format( $name ) );
 
-				$written .= $moment->format( $run ). ( \Nino\Html::resolveTextfill( $appData, $key ) ?? '[['. $key. ']]' );
+				$written .= $moment->format( $run ). ( self::_text( $appData, $key ) ?? '[['. $key. ']]' );
 				$run = '';
 			}
 
@@ -372,7 +372,7 @@ namespace Nino\Modules {
 		}
 
 		/**
-		 *	A word of the counter as it is written into html: the text of the key in the language of the page, escaped;
+		 *	A word of the counter as it is written into html: the text of the key in the language of the page, escaped once;
 		 *	where no language has it, the key stands there, as it does everywhere else
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
@@ -381,7 +381,27 @@ namespace Nino\Modules {
 		 *	@return 	string
 		 */
 		private static function _word( array &$appData, string $key ): string {
-			return \Nino\Components::escape( \Nino\Html::resolveTextfill( $appData, $key ) ?? '[['. $key. ']]' );
+			return \Nino\Components::escape( self::_text( $appData, $key ) ?? '[['. $key. ']]' );
+		}
+
+		/**
+		 *	The text of a key as the characters it is, for the caller to escape once. The Text panel stores a text as html - a quote
+		 *	is &#039;, a tag is cut out - and a page that escaped that a second time would show the entity (Kunden&#039;s) in the
+		 *	words of the parts, in the sentence for afterwards and in the names of months and days, which the script writes with
+		 *	textContent. So the stored form is read back the way the kernel reads a text it writes into an attribute: the tags are
+		 *	stripped, the entities decoded, the control characters cleaned. What an entity spells (&lt;b&gt;, a call, a fill) is
+		 *	text from here on and stays text when it is escaped
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$key
+		 *
+		 *	@return 	string|null							Null where no language of the project has the key
+		 */
+		private static function _text( array &$appData, string $key ): ?string {
+
+			$text = \Nino\Html::resolveTextfill( $appData, $key );
+
+			return $text === null ? null : \Nino\Components::clean( html_entity_decode( strip_tags( $text ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ) );
 		}
 
 		/**

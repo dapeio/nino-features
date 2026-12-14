@@ -119,17 +119,59 @@ $with = static function( array $words ) use ( &$appData, $texts ): void {
 		\Nino\Filesystem::putFileContent( $appData, '/text/'. $locale. '.php', $content );
 	}
 };
-$with( [ '/feature/countdown/month/december' => '<i>[csrf]</i>" [countdown to="2026-12-24 18:00"] X[[parts]]Y' ] );
+// The Text panel stores a text as html: a quote is &#039; or &quot;, a tag typed into it is cut out, and the characters of a tag are entities. The words below are in that form
+$with( [ '/feature/countdown/month/december' => '&lt;i&gt;[csrf]&lt;/i&gt;&quot; [countdown to=&quot;2026-12-24 18:00&quot;] X[[parts]]Y' ] );
 $written = $draw( '[countdown to="2026-12-24 18:00" dateFormat="F Y"]' );
-check( 'a word that spells a tag, a call or a fill is text in the date: it opens nothing and the counter keeps its four parts', str_contains( $written, '<i>' ) === false && str_contains( $written, '&lt;i&gt;[csrf]&lt;/i&gt;&quot; [countdown to=&quot;2026-12-24 18:00&quot;] X[[parts]]Y 2026</time>' ) === true
+check( 'a word that spells a tag, a call or a fill is text in the date: it opens nothing and the counter keeps its four parts', str_contains( $written, '<i>' ) === false && str_contains( $written, 'name="csrf"' ) === false
+	&& str_contains( $written, '&lt;i&gt;[csrf]&lt;/i&gt;&quot; [countdown to=&quot;2026-12-24 18:00&quot;] X[[parts]]Y 2026</time>' ) === true
 	&& substr_count( $written, 'class="countdown-part"' ) === 4 && substr_count( $written, 'class="countdown"' ) === 1 );
+$with( [ '/feature/countdown/month/december' => 'D&#039;zember &quot;neu&quot;' ] );
+$written = $draw( '[countdown to="2026-12-24 18:00" dateFormat="F Y"]' );
+preg_match( '~<time class="countdown-date" datetime="[^"]*">([^<]*)</time>~', $written, $found );
+check( 'a quote in the name of a month is the character on the page, escaped once: the entity of the stored text is not shown', html_entity_decode( $found[1] ?? '', ENT_QUOTES | ENT_HTML5, 'UTF-8' ) === 'D\'zember "neu" 2026'
+	&& str_contains( $written, '&amp;' ) === false );
 $with( [ '/feature/countdown/month/december' => null ] );
 check( 'a month nobody has a word for shows its key, and the words around it stay', str_contains( $date( 'F Y' ), '[[/feature/countdown/month/december]] 2026' ) === true && $date( 'M' ) === $word( 'month-short/december' ) );
-$with( [ '/feature/countdown/unit-day/one' => '<i>"', '/feature/countdown/unit-day/many' => '"><b>x</b>', '/feature/countdown/end/message' => '"><u>done</u>' ] );
+$with( [ '/feature/countdown/unit-day/one' => 'Kunden&#039;s &quot;Tag&quot;', '/feature/countdown/unit-day/many' => 'Tage &quot;&gt;&lt;b&gt;x&lt;/b&gt;', '/feature/countdown/end/message' => 'Kunden&#039;s Tag &quot;mehr&quot;' ] );
 $named = $draw( '[countdown to="2026-12-24 18:00"]' );
-check( 'the names of the parts and the sentence of the project for afterwards are text in the markup, wherever they stand: they break out of no attribute',
-	str_contains( $named, '<i>' ) === false && str_contains( $named, '<b>' ) === false && str_contains( $named, '<u>' ) === false && str_contains( $named, 'data-countdown-one="&lt;i&gt;&quot;"' ) === true
-	&& str_contains( $named, 'data-countdown-done="&quot;&gt;&lt;u&gt;done&lt;/u&gt;"' ) === true );
+$attribute = static function( string $html, string $name ): string {
+	return preg_match( '~'. $name. '="([^"]*)"~', $html, $match ) === 1 ? html_entity_decode( $match[1], ENT_QUOTES | ENT_HTML5, 'UTF-8' ) : '';
+};
+check( 'a quote in a name of a part or in the sentence of the project for afterwards is the character in the markup and in the attribute the script reads, escaped once',
+	$attribute( $named, 'data-countdown-one' ) === 'Kunden\'s "Tag"' && $attribute( $named, 'data-countdown-done' ) === 'Kunden\'s Tag "mehr"'
+	&& str_contains( $named, 'data-countdown-one="Kunden&#039;s &quot;Tag&quot;"' ) === true && str_contains( $named, '<span class="countdown-name">Tage &quot;&gt;&lt;b&gt;x&lt;/b&gt;</span>' ) === true
+	&& str_contains( $named, '&amp;#039;' ) === false && str_contains( $named, '&amp;quot;' ) === false );
+check( 'a name that spells a tag is text in the markup and breaks out of no attribute: the parts stay four and there is one counter',
+	str_contains( $named, '<b>' ) === false && str_contains( $named, 'data-countdown-many="Tage &quot;&gt;&lt;b&gt;x&lt;/b&gt;"' ) === true
+	&& substr_count( $named, 'class="countdown-part"' ) === 4 && substr_count( $named, 'class="countdown"' ) === 1 );
+$with( [ '/feature/countdown/unit-day/one' => '<i>Tag</i>&quot;', '/feature/countdown/end/message' => '&quot;&gt;&lt;u&gt;[csrf] [[parts]]&lt;/u&gt;<script>alert(1)</script>ok' ] );
+$named = $draw( '[countdown to="2026-12-24 18:00"]' );
+check( 'a tag in the stored text is cut out, not drawn: what is left is the text, and what an entity spells in the sentence for afterwards stays text',
+	str_contains( $named, '<i>' ) === false && str_contains( $named, '<script' ) === false && str_contains( $named, '<u>' ) === false && str_contains( $named, 'name="csrf"' ) === false
+	&& $attribute( $named, 'data-countdown-one' ) === 'Tag"' && $attribute( $named, 'data-countdown-done' ) === '"><u>[csrf] [[parts]]</u>alert(1)ok'
+	&& str_contains( $named, 'data-countdown-done="&quot;&gt;&lt;u&gt;[csrf] [[parts]]&lt;/u&gt;alert(1)ok"' ) === true && substr_count( $named, 'class="countdown-part"' ) === 4 );
+// The panel stores a bracket as &#91; and &#93; and a non-breaking space as &nbsp;: the page shows the characters, and nothing in them is called
+$with( [ '/feature/countdown/unit-day/one' => '&#91;x&#93;&nbsp;y', '/feature/countdown/unit-day/many' => '&#91;x&#93;&nbsp;z', '/feature/countdown/end/message' => '&#91;x&#93;&nbsp;done', '/feature/countdown/month/december' => '&#91;x&#93;&nbsp;Dez' ] );
+$named = $draw( '[countdown to="2026-12-24 18:00" dateFormat="F"]' );
+check( 'a bracket and a non-breaking space of the stored text are the characters in a name of a part, the sentence for afterwards and a month name',
+	$attribute( $named, 'data-countdown-one' ) === "[x]\u{A0}y" && $attribute( $named, 'data-countdown-many' ) === "[x]\u{A0}z" && $attribute( $named, 'data-countdown-done' ) === "[x]\u{A0}done"
+	&& str_contains( $named, ">[x]\u{A0}Dez</time>" ) === true && str_contains( $named, '&amp;' ) === false );
+// An entity that spells an entity is read once: the text is what the entity says, not what that says
+$with( [ '/feature/countdown/unit-day/one' => '&amp;lt;b&amp;gt;', '/feature/countdown/unit-day/many' => 'm', '/feature/countdown/end/message' => '&amp;lt;b&amp;gt;', '/feature/countdown/month/december' => null ] );
+$named = $draw( '[countdown to="2026-12-24 18:00"]' );
+check( 'an entity that spells an entity is read once: the text is the entity, escaped once, and no tag',
+	str_contains( $named, '<b>' ) === false && $attribute( $named, 'data-countdown-one' ) === '&lt;b&gt;' && $attribute( $named, 'data-countdown-done' ) === '&lt;b&gt;'
+	&& str_contains( $named, 'data-countdown-one="&amp;lt;b&amp;gt;"' ) === true );
+// A name that spells a call or a fill is the text of it: it is not drawn as a source
+$with( [ '/feature/countdown/unit-day/one' => '&#91;csrf&#93;', '/feature/countdown/unit-day/many' => '&#91;[/project/company/general/name]&#93;' ] );
+$named = $draw( '[countdown to="2026-12-24 18:00"]' );
+check( 'a name that spells a call is the text of the call: nothing is called, the four parts and the one counter stay',
+	str_contains( $named, 'name="csrf"' ) === false && $attribute( $named, 'data-countdown-one' ) === '[csrf]'
+	&& substr_count( $named, 'class="countdown-part"' ) === 4 && substr_count( $named, 'class="countdown"' ) === 1 );
+$with( [ '/feature/countdown/unit-day/one' => '&#91;countdown to=&quot;2026-12-24 18:00&quot;&#93;', '/feature/countdown/unit-day/many' => 'm' ] );
+$named = $draw( '[countdown to="2026-12-24 18:00"]' );
+check( 'a name that spells a call of the countdown is its text: the counter is not drawn a second time inside itself',
+	$attribute( $named, 'data-countdown-one' ) === '[countdown to="2026-12-24 18:00"]' && substr_count( $named, 'class="countdown-part"' ) === 4 && substr_count( $named, 'class="countdown"' ) === 1 );
 foreach( $texts as $locale => $content )
 	\Nino\Filesystem::putFileContent( $appData, '/text/'. $locale. '.php', $content );
 
