@@ -1009,6 +1009,142 @@ const values = function( w, selector ) { return inMain( w, selector ).map( funct
 		check( 'the head of a column of a type is the label its model has in the language, the key where it has none, and the sentence over the list is the hint the server sends for the type', hasText( phases.main, 'Label of the order' ) && inMain( phases, '#values-hint' ).length === 1 && inMain( phases, '#values-hint' )[0].textContent === 'The hint of the type');
 	}
 
+	// the division of an element: where the business has divisions the field of a type is a choice of them with "all divisions" first, a key no division has stays a choice of its own and is saved as it is, where there is
+	// none the field is not drawn, listed or posted; and the refusals and the empty list say what they are about
+	{
+		const DIVISIONS = [ { uri : 'alpha', label : 'Alpha Title', values : { title : 'Alpha Title', order : 20 } }, { uri : 'beta', label : 'Beta Title', values : { title : 'Beta Title', order : 10 } } ];
+		const MODEL = { title : { type : 'string', locale : true, required : true, maxlength : 60, label : 'Titel' }, order : { type : 'integer', label : 'Reihenfolge' }, division : { type : 'string', label : 'Sparte' } };
+		const PHASE = { type : 'crm-phases', title : 'Phasen', model : MODEL, rights : {}, autoincrement : false, nextUri : '', defaults : [], hidden : [] };
+		const kernel = function( divisions, division, refusal ) {
+
+			const answers = server( {
+				'elements/types' : function() { return [ 200, { types : [ PHASE ], missing : [], native : 'de_DE', locales : [ 'de_DE', 'en_US' ] } ] },
+				'elements/list' : function( data ) {
+					return [ 200, data.type === 'crm-divisions' ? { columns : [ 'title', 'order' ], elements : divisions }
+						: { columns : [ 'title', 'order', 'division' ], elements : [ { uri : 'mix', label : 'Mix', values : { title : 'Mix', order : 20, division : division } }, { uri : 'review', label : 'Abnahme', values : { title : 'Abnahme', order : 40, division : '' } } ] } ];
+				},
+				'elements/get' : function() { return [ 200, { global : { order : 20, division : division }, locales : { de_DE : { title : 'Mix' }, en_US : { title : 'Mix' } }, raw : {} } ] },
+				'elements/save' : function() { return refusal !== undefined ? refusal : [ 200, { element : { order : 20 }, nextUri : '' } ] },
+			} );
+
+			return answers;
+		};
+		const open = async function( hash, divisions, division, refusal, options ) {
+
+			const w = world( Object.assign( { hash : hash, answers : kernel( divisions, division, refusal ) }, options || {} ) );
+
+			await settle();
+
+			return w;
+		};
+		const save = async function( w ) {
+			fire( inMain( w, '#value-form' )[0], 'submit', { preventDefault : function() {} } );
+			await settle();
+		};
+		const options = function( w ) { return inMain( w, '#f-division option' ).map( function( node ) { return node.value+ '='+ node.textContent } ).join( '|' ) };
+		const heads = function( w ) { return inMain( w, 'th' ).map( function( node ) { return node.textContent } ).join( '|' ) };
+
+		// Without a division: no field in the form, no column in the list, and a save of the phase posts nothing of it
+		{
+			const w = await open( '#values/crm-phases/e/mix', [], '' );
+			const list = await open( '#values/crm-phases', [], '' );
+
+			type( inMain( w, '#f-title-de_DE' )[0], 'Mix 2' );
+			await save( w );
+
+			check( 'where the business has no division the form of a phase has no field for it, and a save posts no division and no was of it', inMain( w, '#f-division' ).length === 0 && w.all( 'elements/save' ).length === 1 && w.last( 'elements/save' ).data.fields.division === undefined && w.last( 'elements/save' ).data.was.division === undefined );
+			check( 'and the list of the phases has no column for it', heads( list ).indexOf( 'Sparte' ) === -1 && hasText( list.main, 'Abnahme' ) );
+		}
+
+		// With two divisions: the choice has three options - all divisions, then the divisions in their order with their titles - and stands on what the phase has
+		{
+			const w = await open( '#values/crm-phases/e/mix', DIVISIONS, 'alpha' );
+			const select = inMain( w, '#f-division' )[0];
+
+			check( 'where the business has divisions the field of a phase is a choice of three: all divisions, then the divisions by their order with their titles, standing on the one the phase has', select !== undefined && select.tagName.toLowerCase() === 'select' && options( w ) === '='+ texts['values.division-all']+ '|beta=Beta Title|alpha=Alpha Title' && select.value === 'alpha' && hasText( w.main, texts['values.hint-division'] ) );
+
+			select.value = 'beta';
+			await save( w );
+
+			check( 'a save of the phase with another choice posts the key of the division, and the one that was read as was', w.all( 'elements/save' ).length === 1 && w.last( 'elements/save' ).data.fields.division === 'beta' && w.last( 'elements/save' ).data.was.division === 'alpha' );
+
+			const all = await open( '#values/crm-phases/e/mix', DIVISIONS, 'alpha' );
+
+			inMain( all, '#f-division' )[0].value = '';
+			await save( all );
+
+			check( 'all divisions is posted as the empty key', all.all( 'elements/save' ).length === 1 && all.last( 'elements/save' ).data.fields.division === '' );
+
+			const list = await open( '#values/crm-phases', DIVISIONS, 'alpha' );
+			const row = inMain( list, 'tr' ).filter( function( node ) { return node.dataset.id === 'review' } )[0];
+
+			check( 'the list of the phases has a column of the division with its title, and "all" for a phase that has none', heads( list ).indexOf( 'Sparte' ) !== -1 && hasText( list.main, 'Alpha Title' ) && row !== undefined && hasText( row, texts['values.division-cell-all'] ) );
+
+			const english = await open( '#values/crm-phases/e/mix', DIVISIONS, 'alpha', undefined, { locale : 'en_US' } );
+
+			check( 'the words of the choice are the page\'s: all divisions in English', options( english ).indexOf( '='+ textsEn['values.division-all'] ) === 0 );
+		}
+
+		// A key that no division has: its own choice, last, standing selected, and a save that does not touch it posts nothing of it
+		{
+			const w = await open( '#values/crm-phases/e/mix', DIVISIONS, 'gone' );
+
+			check( 'a stored key that no division has is a choice of its own, the last, and the one that stands', options( w ) === '='+ texts['values.division-all']+ '|beta=Beta Title|alpha=Alpha Title|gone='+ texts['division.unknown'].replace( '%s', 'gone' ) && inMain( w, '#f-division' )[0].value === 'gone' );
+
+			type( inMain( w, '#f-title-de_DE' )[0], 'Mix 2' );
+			await save( w );
+
+			check( 'and a save of another field leaves it as it is: the division is not posted', w.all( 'elements/save' ).length === 1 && w.last( 'elements/save' ).data.fields.division === undefined && w.last( 'elements/save' ).data.was.division === undefined );
+
+			const list = await open( '#values/crm-phases', DIVISIONS, 'gone' );
+
+			check( 'the list says it is unknown with its key', hasText( list.main, texts['division.unknown'].replace( '%s', 'gone' ) ) );
+		}
+
+		// The refusal of a phase that projects of another division are in: a sentence with their number, at the choice
+		{
+			const refused = function( count ) { return [ 409, { error : 'projects of another division are in this phase', code : 'crm_phase_division', params : [ count ], field : 'division' } ] };
+			const many = await open( '#values/crm-phases/e/mix', DIVISIONS, 'alpha', refused( 3 ) );
+
+			inMain( many, '#f-division' )[0].value = 'beta';
+			await save( many );
+
+			const one = await open( '#values/crm-phases/e/mix', DIVISIONS, 'alpha', refused( 1 ) );
+
+			inMain( one, '#f-division' )[0].value = 'beta';
+			await save( one );
+
+			check( 'a phase that projects of other divisions are in says so with their number as a sentence, in the toast and at the choice, which is marked', textOf( many.toast ) === serverWords.de_DE['error.crm_phase_division'].replace( '%s', '3' ) && serverWords.de_DE['error.crm_phase_division'].indexOf( '%s' ) !== -1
+				&& hasText( inMain( many, '#value-shared' )[0], serverWords.de_DE['error.crm_phase_division'].replace( '%s', '3' ) ) && inMain( many, '#f-division' )[0].getAttribute( 'aria-invalid' ) === 'true' );
+			check( 'and with one project it is the sentence for one', textOf( one.toast ) === serverWords.de_DE['error.crm_phase_division_one'] && serverWords.en_US['error.crm_phase_division_one'].indexOf( 'a project' ) !== -1 );
+		}
+
+		// The divisions that cannot be read are no "none": the screen says it could not load, and draws no form that would leave the field out
+		{
+			const answers = kernel( DIVISIONS, '' );
+			const w = world( { hash : '#values/crm-phases/e/mix', answers : Object.assign( {}, answers, { 'elements/list' : function() { return [ 500, { error : 'x', code : 'crm_failed' } ] } } ) } );
+
+			await settle();
+
+			check( 'where the divisions cannot be read the form of a phase is not drawn', inMain( w, '#value-form' ).length === 0 && inMain( w, '#f-title-de_DE' ).length === 0 );
+		}
+
+		// The list of the divisions with none: the sentence of the type says what they are for and what comes next
+		{
+			const w = world( { hash : '#values/crm-divisions', answers : server( {
+				'elements/types' : function() { return [ 200, { types : [ { type : 'crm-divisions', title : 'Sparten', model : { title : MODEL.title, order : MODEL.order }, rights : {}, autoincrement : false, nextUri : '', defaults : [], hidden : [] } ], missing : [], native : 'de_DE', locales : [ 'de_DE' ] } ] },
+				'elements/list' : function() { return [ 200, { columns : [ 'title', 'order' ], elements : [] } ] },
+			} ) } );
+
+			await settle();
+
+			const empty = inMain( w, 'td.muted' ).map( function( node ) { return node.textContent } );
+
+			check( 'the list of the divisions with none says what they are for and how to add the first', empty.length === 1 && empty[0] === texts['values.empty-crm-divisions'] && texts['values.empty-crm-divisions'].indexOf( 'Geschäftsbereich' ) !== -1 );
+
+		}
+	}
+
 	// the standard actions of a row are icon buttons: an icon of the surface, no character as text, and the name as title and aria-label - the tasks (up, down, duplicate, delete) and the values (up, down)
 	{
 		const pictured = function( button, icon, name ) {

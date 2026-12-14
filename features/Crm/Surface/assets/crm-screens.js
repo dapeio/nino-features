@@ -975,7 +975,7 @@
 	// The values the owner sets freely are elements of types that one screen offers: the tabs are the types (the answer of the Elements panel to elements/types, cut by the
 	// endpoint to the types it lets the screen edit), and the list and the form are drawn from the definition of the type, its model, as the Elements panel of the workbench
 	// draws them. Everything is written through the panel's own actions: elements/save (one language per post, the native one first, with the values that are the same in all
-	// of them) and elements/delete.
+	// of them) and elements/delete. A text field of the name division, in any type, is the key of a division: the screen draws it as a choice of the divisions (divided()), whichever package brings the type.
 
 	/**
 	 *	@param		{string}	locale					de_DE
@@ -1097,14 +1097,19 @@
 		return typeof state.texts['values.type-'+ type.type] === 'string' ? t( 'values.type-'+ type.type ) : ( type.title || type.type );
 	};
 	/**
-	 *	The word of a choice of a field: a choice a package has a word for says it (values.option-<field>-<value>), the others show their value
+	 *	The word of a choice of a field: a field that has words of its own (the division of an element, see divided()) says them, a stored value it has none for as unknown; else a choice a package has a word for
+	 *	says it (values.option-<field>-<value>), the others show their value
 	 *
 	 *	@param		{string}	key
 	 *	@param		{string}	value
+	 *	@param		{Object}	[field]					The definition in the model
 	 *
 	 *	@return		{string}
 	 */
-	const optionWord = function( key, value ) {
+	const optionWord = function( key, value, field ) {
+
+		if( field !== undefined && field.words !== undefined )
+			return field.words[value] !== undefined ? field.words[value] : t( 'division.unknown', value );
 
 		if( value === '' )
 			return '–';
@@ -1317,6 +1322,63 @@
 	const valuesHash = function( type, tail ) {
 		return '#values'+ ( type === '' ? '' : '/'+ type )+ ( tail === undefined ? '' : '/'+ tail );
 	};
+	// The field of an element in which a package keeps the key of a division ('' for all of them), and the type the divisions are
+	const DIVISION_FIELD = 'division';
+	const DIVISION_TYPE = 'crm-divisions';
+	/**
+	 *	Whether a type has a field for the division the way the types of the core and of the packages say it: a text of the name division, in which the key of a division is kept. The model knows no choice that
+	 *	another type decides, so the type has a text there, and the screen makes the choice of it
+	 *
+	 *	@param		{Object}	type
+	 *
+	 *	@return		{boolean}
+	 */
+	const hasDivisionField = function( type ) {
+
+		const field = type.model[DIVISION_FIELD];
+
+		return field !== undefined && field.type === 'string' && Array.isArray( field.options ) === false && ( type.hidden || [] ).includes( DIVISION_FIELD ) === false;
+	};
+	/**
+	 *	The type as the form and the list draw it where it has a field for the division: a choice of the divisions of the business (the first "all divisions", the value ''), their titles in the language of the page and, for a
+	 *	key that no division has, the word that says it is unknown. Where the business has no division the field is left out as the server leaves out a hidden one: it is not drawn, not listed and not posted. A type with no
+	 *	such field is as it is
+	 *
+	 *	@param		{Object}	type						As elements/types has it
+	 *	@param		{number}	mine						The view that draws
+	 *
+	 *	@return		{Promise}									The type to draw; null where the divisions could not be read (the answer is said)
+	 */
+	const divided = function( type, mine ) {
+
+		if( hasDivisionField( type ) === false )
+			return Promise.resolve( type );
+
+		return api( 'elements/list', { type : DIVISION_TYPE, locale : state.locale } ).then( function( answer ) {
+
+			if( answer.ok !== true ) {
+
+				if( state.view === mine )
+					loadFailed( answer, 'error.load', function() { core.route() } );
+
+				return null;
+			}
+
+			const orderOf = function( one ) { return one.values !== null && typeof one.values === 'object' && one.values.order !== null && one.values.order !== undefined ? Number( one.values.order ) : 0 };
+			const rows = answer.body.elements.slice().sort( function( a, b ) { return orderOf( a ) - orderOf( b ) || a.uri.localeCompare( b.uri ) } );
+
+			if( rows.length === 0 )
+				return Object.assign( {}, type, { hidden : ( type.hidden || [] ).concat( [ DIVISION_FIELD ] ) } );
+
+			const words = { '' : t( 'values.division-all' ) };
+
+			rows.forEach( function( one ) { words[one.uri] = typeof one.values.title === 'string' && one.values.title !== '' ? one.values.title : one.uri } );
+
+			const field = Object.assign( {}, type.model[DIVISION_FIELD], { options : Object.keys( words ), words : words } );
+
+			return Object.assign( {}, type, { model : Object.assign( {}, type.model, { [DIVISION_FIELD] : field } ) } );
+		} );
+	};
 	/**
 	 *	The screen of the values: the tabs of the types, the list of the elements of the chosen type, or the form of one
 	 *
@@ -1348,66 +1410,74 @@
 
 			const types = answer.body.types;
 			const missing = answer.body.missing || [];
-			const type = where.type === '' ? types[0] : types.find( function( one ) { return one.type === where.type } );
+			const found = where.type === '' ? types[0] : types.find( function( one ) { return one.type === where.type } );
 			const meta = { locales : nativeFirst( answer.body.locales || [], answer.body.native || '' ), native : answer.body.native || '', types : types, missing : missing };
 
-			if( type === undefined ) {
+			if( found === undefined ) {
 				reveal();
 				drawValuesHead( meta, null );
 				state.main.appendChild( note( '', types.length > 0 && missing.includes( where.type ) === false ? [ t( 'values.unknown' ), ' ' ] : ( types.length === 0 ? sentenceWith( t( 'values.no-types' ), 'values-no-types' ) : sentenceWith( t( 'values.missing', typeWord( { type : where.type } ) ), 'values-missing' ) ) ) );
 				return;
 			}
 
-			if( where.view === 'list' ) {
-				valuesList( meta, type, mine );
-				return;
-			}
+			// The divisions are read for a type that has a field for one: the screen draws it as a choice of them
+			divided( found, mine ).then( function( type ) {
 
-			// A type this account may not add to has no form for a new element
-			if( where.view === 'new' && may( type, 'insert' ) === false ) {
-				reveal();
-				drawValuesHead( meta, type );
-				state.main.appendChild( note( 'bad', el( 'span', { text: t( 'values.forbidden-new' ) } ), ' ', link( valuesHash( type.type ), t( 'values.back' ) ) ) );
-				return;
-			}
-
-			// A new element of a type with a field for the order starts behind the last: the list is read for the highest number
-			const orderKey = orderKeyOf( type );
-
-			Promise.all( [ where.view === 'edit' ? api( 'elements/get', { type : type.type, uri : where.uri } ) : null, where.view === 'new' && orderKey !== '' ? api( 'elements/list', { type : type.type, locale : meta.native } ) : null ] ).then( function( both ) {
-
-				const got = both[0];
-
-				if( state.view !== mine )
+				if( type === null || state.view !== mine )
 					return;
 
-				if( got !== null && got.ok !== true && got.status !== 404 ) {
-					loadFailed( got, 'error.load', function() { core.route() } );
+				if( where.view === 'list' ) {
+					valuesList( meta, type, mine );
 					return;
 				}
 
-				if( both[1] !== null && both[1].ok !== true ) {
-					loadFailed( both[1], 'error.load', function() { core.route() } );
-					return;
-				}
-
-				const start = Object.assign( {}, type.defaults || {} );
-
-				if( both[1] !== null )
-					start[orderKey] = both[1].body.elements.reduce( function( top, one ) { return Math.max( top, Number( one.values[orderKey] ) || 0 ) }, 0 ) + 10;
-
-				reveal();
-
-				if( got !== null && got.ok !== true ) {
+				// A type this account may not add to has no form for a new element
+				if( where.view === 'new' && may( type, 'insert' ) === false ) {
+					reveal();
 					drawValuesHead( meta, type );
-					state.main.appendChild( note( 'bad', el( 'span', { text: t( 'values.gone' ) } ), ' ', link( valuesHash( type.type ), t( 'values.back' ) ) ) );
+					state.main.appendChild( note( 'bad', el( 'span', { text: t( 'values.forbidden-new' ) } ), ' ', link( valuesHash( type.type ), t( 'values.back' ) ) ) );
 					return;
 				}
 
-				drawValue( meta, type, got === null ? null : got.body, where.uri, mine, start );
+				// A new element of a type with a field for the order starts behind the last: the list is read for the highest number
+				const orderKey = orderKeyOf( type );
+
+				Promise.all( [ where.view === 'edit' ? api( 'elements/get', { type : type.type, uri : where.uri } ) : null, where.view === 'new' && orderKey !== '' ? api( 'elements/list', { type : type.type, locale : meta.native } ) : null ] ).then( function( both ) {
+
+					const got = both[0];
+
+					if( state.view !== mine )
+						return;
+
+					if( got !== null && got.ok !== true && got.status !== 404 ) {
+						loadFailed( got, 'error.load', function() { core.route() } );
+						return;
+					}
+
+					if( both[1] !== null && both[1].ok !== true ) {
+						loadFailed( both[1], 'error.load', function() { core.route() } );
+						return;
+					}
+
+					const start = Object.assign( {}, type.defaults || {} );
+
+					if( both[1] !== null )
+						start[orderKey] = both[1].body.elements.reduce( function( top, one ) { return Math.max( top, Number( one.values[orderKey] ) || 0 ) }, 0 ) + 10;
+
+					reveal();
+
+					if( got !== null && got.ok !== true ) {
+						drawValuesHead( meta, type );
+						state.main.appendChild( note( 'bad', el( 'span', { text: t( 'values.gone' ) } ), ' ', link( valuesHash( type.type ), t( 'values.back' ) ) ) );
+						return;
+					}
+
+					drawValue( meta, type, got === null ? null : got.body, where.uri, mine, start );
+				} );
 			} );
 		} );
 	};
+
 	/**
 	 *	The head of the screen and the strip of the types
 	 *
@@ -1441,13 +1511,13 @@
 		const field = type.model[key];
 
 		if( value === null || value === undefined || value === '' )
-			return '';
+			return field.words !== undefined ? t( 'values.division-cell-all' ) : '';
 
 		if( field.type === 'boolean' )
 			return t( value === true ? 'values.yes' : 'values.no' );
 
 		if( field.type === 'string' && Array.isArray( field.options ) === true )
-			return optionWord( key, String( value ) );
+			return optionWord( key, String( value ), field );
 
 		return valueText( field, value )+ ( typeof field.suffix === 'string' && field.suffix !== '' ? ' '+ field.suffix : '' );
 	};
@@ -1582,7 +1652,7 @@
 		state.main.appendChild( cardList( el( 'div', { class: 'card wrap-x' }, el( 'table', { class: 'tbl', id: 'values' },
 			el( 'thead', {}, el( 'tr', {}, heads.map( function( word ) { return el( 'th', { scope: 'col', text: word } ) } ) ) ),
 			el( 'tbody', {}, shown.length === 0
-				? el( 'tr', { class: 'plain' }, el( 'td', { colspan: String( heads.length ), class: 'muted', text: t( body.elements.length > 0 ? 'values.none' : 'values.empty' ) } ) )
+				? el( 'tr', { class: 'plain' }, el( 'td', { colspan: String( heads.length ), class: 'muted', text: t( body.elements.length > 0 ? 'values.none' : ( typeof state.texts['values.empty-'+ type.type] === 'string' ? 'values.empty-'+ type.type : 'values.empty' ) ) } ) )
 				: shown.map( function( one ) {
 					return el( 'tr', { dataset: { id: one.uri }, on: { click: function() { wn.location.hash = valuesHash( type.type, 'e/'+ one.uri ) } } },
 						el( 'td', { class: 'wrap' }, link( valuesHash( type.type, 'e/'+ one.uri ), named( one ) ) ),
@@ -1623,8 +1693,13 @@
 		if( kind === 'switch' )
 			return el( 'input', { id : id, type : 'checkbox', role : 'switch', checked : value === true } );
 
-		if( kind === 'select' )
-			return el( 'select', { id : id, value : String( value ) }, field.options.map( function( option ) { return el( 'option', { value : String( option ), text : optionWord( key, String( option ) ) } ) } ) );
+		if( kind === 'select' ) {
+
+			// A stored value the field has no choice for stays a choice of its own, so that a save leaves it as it is
+			const options = field.words !== undefined && value !== '' && field.options.includes( value ) === false ? field.options.concat( [ value ] ) : field.options;
+
+			return el( 'select', { id : id, value : String( value ) }, options.map( function( option ) { return el( 'option', { value : String( option ), text : optionWord( key, String( option ), field ) } ) } ) );
+		}
 
 		if( kind === 'text' )
 			return el( 'textarea', { id : id, rows : field.inputsize > 1 ? field.inputsize : 4, maxlength : String( field.maxlength || 2000 ), value : String( value ) } );
@@ -1723,7 +1798,7 @@
 		const rows = keyRow.concat( sharedKeys.map( function( key ) {
 			const field = type.model[key];
 			const suffix = typeof field.suffix === 'string' && field.suffix !== '' ? field.suffix : '';
-			return { name : key, label : labelOf( type, key )+ ( suffix === '' ? '' : ' ('+ suffix+ ')' ), control : valueControl( key, field, draft.shared[key], 'f-'+ key ), hint : field.type === 'double' ? t( 'values.hint-number' ) : undefined };
+			return { name : key, label : labelOf( type, key )+ ( suffix === '' ? '' : ' ('+ suffix+ ')' ), control : valueControl( key, field, draft.shared[key], 'f-'+ key ), hint : field.type === 'double' ? t( 'values.hint-number' ) : ( field.words !== undefined ? t( 'values.hint-division' ) : undefined ) };
 		} ) );
 		const shared = rows.length === 0 ? null : el( 'div', { class: 'card pad', id: 'value-shared' }, el( 'h3', { text: t( 'values.card-shared' ) } ), formList( rows, form ),
 			type.autoincrement === true && given === undefined ? el( 'p', { class: 'state-note', text: t( 'values.hint-numbered', type.nextUri ) } ) : null );

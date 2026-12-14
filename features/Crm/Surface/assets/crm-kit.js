@@ -350,7 +350,7 @@
 		state.timer = wn.setTimeout( function() { node.classList.remove( 'show' ) }, bad === true ? 6000 : 2600 );
 	};
 	/**
-	 *	The sentence for an answer that failed: the one of its code, with its params; else the word for what was being done
+	 *	The sentence for an answer that failed: the one of its code, with its params (and its own for a count of one, error.<code>_one); else the word for what was being done
 	 *
 	 *	@param		{Object}	answer
 	 *	@param		{string}	[fallback]			A key of the words
@@ -366,7 +366,10 @@
 
 		if( typeof body.code === 'string' && /^[a-z][a-z0-9_]*$/.test( body.code ) === true && typeof state.texts['error.'+ body.code] === 'string' ) {
 
-			const said = t( 'error.'+ body.code, ...( Array.isArray( body.params ) === true ? body.params : [] ) );
+			const params = Array.isArray( body.params ) === true ? body.params : [];
+
+			// A sentence that counts has a sentence of its own for one (error.<code>_one), where its first param is 1
+			const said = t( params[0] === 1 && typeof state.texts['error.'+ body.code+ '_one'] === 'string' ? 'error.'+ body.code+ '_one' : 'error.'+ body.code, ...params );
 
 			// A veto is the sentence of the one who holds the element back, as it wrote it: it is text, here and wherever the answer is shown
 			return body.code === 'crm_elements_vetoed' && typeof body.error === 'string' && body.error !== '' ? said+ ' '+ body.error : said;
