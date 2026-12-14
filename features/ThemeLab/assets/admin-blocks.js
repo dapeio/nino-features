@@ -1028,7 +1028,8 @@
 		// New block in the bar opens the dialog that makes one, and is there only where the website has a page to show it on
 		B.lab.onLead( 'make', function() { makeDialog() }, 'blocks' );
 
-		// Import in the bar opens the pool over the lab; the pool is given the lab and reads nothing until it is opened
+		// Import in the bar opens the pool over the lab; the pool is given the lab and reads nothing until it is opened. Over the forms of a block the window offers the forms of the blocks of that key alone, from
+		// every source: the key is the one of the block that is open when the button is pressed
 		if( typeof panel().pool === 'object' ) {
 
 			panel().pool.attach( B.lab );
@@ -1040,7 +1041,7 @@
 						B.focus = 'theme-lab-bar-import';
 						panel().reload();
 					}
-				}, { scope : 'page' } );
+				}, B.variants !== '' ? { scope : 'page', block : B.variants } : { scope : 'page' } );
 			}, 'blocks' );
 		}
 

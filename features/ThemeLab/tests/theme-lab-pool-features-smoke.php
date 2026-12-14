@@ -184,7 +184,7 @@ $stamp = Theme::stamp( $appData );
 $copy = (string) ( $taken['as'] ?? '' );
 $files = array_filter( $working(), static fn( string $path ): bool => str_starts_with( $path, 'blocks/'. $copy. '/' ), ARRAY_FILTER_USE_KEY );
 $origin = pfFilesOf( $features. '/Menu/blocks/menu-header' );
-check( 'a block of a feature is taken: 200, soft - no state is kept -, under a key the register does not hold, since the register holds the feature\'s', $status === 200 && $copy === 'menu-header-2' && \Nino\Modules\Theme\States::ids( $appData ) === [] && $copy !== 'menu-header' );
+check( 'a block of a feature is taken, with no form named: 200, soft - no state is kept -, under a key the register does not hold, since the register holds the feature\'s', $status === 200 && $copy === 'menu-header-2' && \Nino\Modules\Theme\States::ids( $appData ) === [] && $copy !== 'menu-header' );
 $inside = array_combine( array_map( static fn( string $path ): string => substr( $path, strlen( 'blocks/'. $copy. '/' ) ), array_keys( $files ) ), $files );
 ksort( $inside );
 check( '...the copy has the files of the block, byte for byte but for block.json, which says where the copy comes from', array_map( static fn( string $bytes ): mixed => json_decode( $bytes, true ) ?? $bytes, array_diff_key( $inside, [ 'block.json' => 1 ] ) ) === array_map( static fn( string $bytes ): mixed => json_decode( $bytes, true ) ?? $bytes, array_diff_key( $origin, [ 'block.json' => 1 ] ) ) && array_keys( $inside ) === array_keys( $origin )
@@ -197,7 +197,17 @@ check( '...the register lists the feature\'s block as it was and the copy as a b
 check( '...the lab lists the copy among the blocks of the working theme', in_array( $copy, array_column( $listed['blocks'] ?? [], 'key' ), true ) === true );
 
 [ $status, $second ] = pfCall( $appData, 'pool-take', [ 'kind' => 'features', 'key' => 'features', 'block' => 'menu-header', 'stamp' => Theme::stamp( $appData ) ] );
-check( 'the same block taken a second time is a second copy under the next free key', $status === 200 && ( $second['as'] ?? '' ) === 'menu-header-3' && isset( $working()['blocks/menu-header-3/block.tpl'] ) === true && isset( $working()['blocks/menu-header-2/block.tpl'] ) === true );
+check( 'the same block taken a second time, with no form named, is a second copy under the next free key', $status === 200 && ( $second['as'] ?? '' ) === 'menu-header-3' && isset( $working()['blocks/menu-header-3/block.tpl'] ) === true && isset( $working()['blocks/menu-header-2/block.tpl'] ) === true );
+
+// Forms: a block of a feature has one form, block.tpl, and the register holds its key, so that the forms are never put to a block of the working theme: they make a copy, under a key that is free
+[ $status, $forms ] = pfCall( $appData, 'pool-take', [ 'kind' => 'features', 'key' => 'features', 'block' => 'menu-header', 'forms' => [ '' ], 'stamp' => Theme::stamp( $appData ) ] );
+$formsCopy = array_filter( $working(), static fn( string $path ): bool => str_starts_with( $path, 'blocks/menu-header-4/' ), ARRAY_FILTER_USE_KEY );
+check( 'the form of a block of a feature that is named by \'\' makes the same copy as a take that names none: the next key that is free, every file of the block, the form said with the key it has', $status === 200 && ( $forms['as'] ?? '' ) === 'menu-header-4' && ( $forms['joined'] ?? null ) === false && ( $forms['forms'] ?? [] ) === [ [ 'form' => '', 'as' => '' ] ]
+	&& array_map( static fn( string $path ): string => substr( $path, strlen( 'blocks/menu-header-4/' ) ), array_keys( $formsCopy ) ) === array_keys( $inside ) );
+[ $status, $none ] = pfCall( $appData, 'pool-take', [ 'kind' => 'features', 'key' => 'features', 'block' => 'menu-header', 'forms' => [ 'slim' ], 'stamp' => Theme::stamp( $appData ) ] );
+[ $emptyStatus, $empty ] = pfCall( $appData, 'pool-take', [ 'kind' => 'features', 'key' => 'features', 'block' => 'menu-header', 'forms' => [], 'stamp' => Theme::stamp( $appData ) ] );
+check( 'a form the block of the feature has not is 404 theme-lab_block_variant_unknown and an empty list of forms 400 theme-lab_block_forms, and nothing is written', $status === 404 && ( $none['code'] ?? '' ) === 'theme-lab_block_variant_unknown' && $emptyStatus === 400 && ( $empty['code'] ?? '' ) === 'theme-lab_block_forms'
+	&& isset( $working()['blocks/menu-header-5/block.tpl'] ) === false );
 
 [ $status, $kept ] = pfCall( $appData, 'pool-take', [ 'kind' => 'features', 'key' => 'features', 'block' => 'menu-header', 'stamp' => $stamp ] );
 check( 'a stamp that is not the working theme\'s is 409 theme-lab_changed', $status === 409 && ( $kept['code'] ?? '' ) === 'theme-lab_changed' );

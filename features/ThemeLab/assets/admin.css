@@ -865,11 +865,13 @@
 
 /* A tile of a list of the lab (Styles, Blocks, the forms of a block and of a place) is the tile of the pools - the rules above are shared - with the button of its picture, which lies over the picture and has no
    text: its name is the word of what it opens, and the focus is a ring round the picture. The bar is the tile's own, and its buttons are no part of the button of the picture */
-#theme-lab-list .theme-lab-pool-tile {
+#theme-lab-list .theme-lab-pool-tile,
+.theme-lab-pool-lightbox .theme-lab-pool-tile {
 	position: relative;
 }
 
-#theme-lab-list .theme-lab-pool-open {
+#theme-lab-list .theme-lab-pool-open,
+.theme-lab-pool-lightbox .theme-lab-pool-open {
 	position: absolute;
 	inset: 0 0 auto 0;
 	aspect-ratio: var(--nino-admin-tile-ratio, 16 / 9);
@@ -880,13 +882,45 @@
 	cursor: pointer;
 }
 
-#theme-lab-list .theme-lab-pool-open:hover {
+#theme-lab-list .theme-lab-pool-open:hover,
+.theme-lab-pool-lightbox .theme-lab-pool-open:hover {
 	box-shadow: 0 0 0 1px var(--editor-blue);
 }
 
-#theme-lab-list .theme-lab-pool-open:focus-visible {
+#theme-lab-list .theme-lab-pool-open:focus-visible,
+.theme-lab-pool-lightbox .theme-lab-pool-open:focus-visible {
 	outline: 2px solid var(--editor-blue);
 	outline-offset: 2px;
+}
+
+/* The second level of the block pool: the forms of one block (or of the blocks of one key) with a box each. The bar has the way back, the title, how many are ticked and the buttons that act on them; the box sits in the bar of a tile */
+.theme-lab-pool-lightbox .theme-lab-pool-second {
+	display: grid;
+	gap: var(--nino-admin-space-3);
+	min-width: 0;
+}
+
+.theme-lab-pool-lightbox .theme-lab-pool-second-bar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--nino-admin-space-2);
+}
+
+.theme-lab-pool-lightbox .theme-lab-pool-second-title {
+	flex: 1 1 auto;
+	min-width: 0;
+}
+
+.theme-lab-pool-lightbox .theme-lab-pool-second-count {
+	color: var(--editor-text-secondary);
+	font-size: var(--nino-admin-text-sm);
+}
+
+.theme-lab-pool-lightbox .theme-lab-pool-pick {
+	display: inline-flex;
+	flex: 0 0 auto;
+	align-items: center;
 }
 
 /* The sentence over the list of Styles that says its pictures are the saved theme */

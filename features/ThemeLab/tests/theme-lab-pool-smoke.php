@@ -763,8 +763,8 @@ check( 'a look of the block is taken into the working theme: its css, and its en
 check( '...it is soft: no state is saved; and the look it did not take is not there', ( $working()['parts/header/looks/header-wrap.side-rail.css'] ?? null ) === null );
 
 $before = $working()[$path] ?? '';
-[ $againStatus, $againBody ] = poolCall( $appData, 'take', [ 'kind' => 'pool', 'key' => 'pool', 'block' => 'look-header', 'group' => 'header', 'component' => 'header-wrap', 'look' => 'pill-menu', 'stamp' => $stampNow() ] );
-check( 'a look the working theme has is not replaced: 409, and the files are what they were', $againStatus === 409 && ( $working()[$path] ?? '' ) === $before );
+[ $secondStatus, $secondBody ] = poolCall( $appData, 'take', [ 'kind' => 'pool', 'key' => 'pool', 'block' => 'look-header', 'group' => 'header', 'component' => 'header-wrap', 'look' => 'pill-menu', 'stamp' => $stampNow() ] );
+check( 'a look the working theme has is not replaced: 409, and the files are what they were', $secondStatus === 409 && ( $working()[$path] ?? '' ) === $before );
 file_put_contents( $dir. '/unused', '' );
 $wrapped = $working();
 [ $changedStatus ] = poolCall( $appData, 'take', [ 'kind' => 'pool', 'key' => 'pool', 'block' => 'look-header', 'group' => 'header', 'component' => 'header-wrap', 'look' => 'side-rail', 'stamp' => 'not the stamp' ] );
@@ -818,7 +818,7 @@ check( 'a block the kernel does not read is refused by the take and nothing is w
 [ $status, $taken ] = poolCall( $appData, 'pool-take', [ 'kind' => 'pool', 'key' => 'pool', 'block' => 'mine-hero', 'stamp' => Theme::stamp( $appData ) ] );
 $copy = $folder( 'mine-hero' );
 $copyJson = (array) json_decode( (string) ( $copy['blocks/mine-hero/block.json'] ?? '' ), true );
-check( 'a block of the pool is taken: 200, the key the copy has, the stamp that is new, and the folder of the working theme has every file of the block', $status === 200 && ( $taken['as'] ?? '' ) === 'mine-hero' && $taken['stamp'] === Theme::stamp( $appData )
+check( 'a block of the pool is taken with no form named: 200, the key the copy has, the stamp that is new, and the folder of the working theme has every file of the block', $status === 200 && ( $taken['as'] ?? '' ) === 'mine-hero' && $taken['stamp'] === Theme::stamp( $appData )
 	&& array_keys( $copy ) === array_map( static fn( string $path ): string => 'blocks/mine-hero/'. $path, array_keys( $heroFull ) ) && $copy['blocks/mine-hero/block.tpl'] === $heroFull['block.tpl'] && $copy['blocks/mine-hero/variants/plain.tpl'] === $heroFull['variants/plain.tpl'] );
 check( '...the source is in block.json: this feature, the name of the pool and the version of the feature', ( $copyJson['source']['theme'] ?? '' ) === 'theme-lab' && ( $copyJson['source']['name']['en_US'] ?? '' ) === 'Block pool' && ( $copyJson['source']['name']['de_DE'] ?? '' ) === 'Blockpool'
 	&& ( $copyJson['source']['version'] ?? '' ) === $sources['pool']['version'] );
@@ -830,7 +830,7 @@ check( '...the standard form and the hidden forms are in the block.json of the c
 
 [ , $second ] = poolCall( $appData, 'pool-take', [ 'kind' => 'pool', 'key' => 'pool', 'block' => 'mine-hero', 'stamp' => Theme::stamp( $appData ) ] );
 [ , $fromTheme ] = poolCall( $appData, 'pool-take', [ 'kind' => 'own', 'key' => 'second', 'block' => 'mine-hero', 'stamp' => Theme::stamp( $appData ) ] );
-check( 'the same key a second time is taken as mine-hero-2 and from a theme as mine-hero-3: the working theme has the three, the key the first one has stays', ( $second['as'] ?? '' ) === 'mine-hero-2' && ( $fromTheme['as'] ?? '' ) === 'mine-hero-3' && $folder( 'mine-hero-2' ) !== [] && $folder( 'mine-hero-3' ) !== []
+check( 'with no form named, the same key a second time is taken as mine-hero-2 and from a theme as mine-hero-3: the working theme has the three, the key the first one has stays', ( $second['as'] ?? '' ) === 'mine-hero-2' && ( $fromTheme['as'] ?? '' ) === 'mine-hero-3' && $folder( 'mine-hero-2' ) !== [] && $folder( 'mine-hero-3' ) !== []
 	&& ( $folder( 'mine-hero' )['blocks/mine-hero/block.tpl'] ?? '' ) === $heroFull['block.tpl'] );
 $fromThemeJson = (array) json_decode( (string) ( $folder( 'mine-hero-3' )['blocks/mine-hero-3/block.json'] ?? '' ), true );
 check( '...a block taken from a theme has the standard form and the hidden forms of that theme\'s block.json too', ( $fromThemeJson['standard'] ?? null ) === 'image-compact' && ( $fromThemeJson['hidden'] ?? null ) === true && ( $fromThemeJson['variants']['plain']['hidden'] ?? null ) === true );
@@ -842,6 +842,198 @@ check( 'a key the own pool and the delivered pool both have is taken from the ow
 check( 'a delivered block is taken as the own one is', ( $delivered['as'] ?? '' ) === 'del-header' && ( $folder( 'del-header' )['blocks/del-header/block.tpl'] ?? '' ) === $headerLine['block.tpl'] );
 
 check( 'what the take wrote is a block of the theme the kernel lists, and the pool is still no block of the project', ( \Nino\Blocks::all( $appData )['mine-hero']['origin'] ?? '' ) === 'theme' && array_key_exists( 'hero-launch', \Nino\Blocks::all( $appData ) ) === false );
+
+echo "\nC3. Taking forms of a block\n";
+
+// The block of the pool with a base form and six variants that has few texts: the variants of it are put to a block of the working theme that has fewer
+$pickTpl = static fn( string $extra = '' ): string => "[section-wrap id=\"pick\"]\n\t[section-row]\n\t\t[section-col]\n\t\t\t[section-title ~title tag=\"h2\"]\n". $extra. "\t\t[/section-col]\n\t[/section-row]\n[/section-wrap]";
+$pickJson = [ 'name' => [ 'de_DE' => 'Auswahl', 'en_US' => 'Pick' ], 'description' => [ 'de_DE' => 'Ein Block zum Auswählen.', 'en_US' => 'A block to pick from.' ], 'category' => 'content', 'rank' => 10, 'images' => [],
+	'label' => [ 'de_DE' => 'Basis', 'en_US' => 'Base' ], 'variants' => [ 'more' => [ 'label' => [ 'de_DE' => 'Mehr', 'en_US' => 'More' ] ] ] ];
+$pickFiles = [ 'block.tpl' => $pickTpl(), 'variants/more.tpl' => $pickTpl( "\t\t\t[text ~note]\n" ), 'text/en_US.json' => "{\n\t\"title\": \"A title\",\n\t\"note\": \"A note\"\n}\n", 'text/de_DE.json' => "{\n\t\"title\": \"Ein Titel\",\n\t\"note\": \"Eine Notiz\"\n}\n" ];
+
+foreach( [ 'extra-1', 'extra-2', 'extra-3', 'extra-4' ] as $extra ) {
+	$pickJson['variants'][$extra] = [ 'label' => [ 'de_DE' => 'Extra '. substr( $extra, -1 ), 'en_US' => 'Extra '. substr( $extra, -1 ) ] ];
+	$pickFiles['variants/'. $extra. '.tpl'] = $pickTpl( "\t\t\t[text ~note]\n" );
+}
+
+$pickFiles['block.json'] = (string) json_encode( $pickJson, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE ). "\n";
+ksort( $pickFiles );
+poolPut( $ownLooks. '/pick', $pickFiles );
+poolPut( $ownLooks. '/pick-hero', $heroFull );
+poolPut( $ownLooks. '/look-forms', $classic );
+$ownTheme( 'pickers', $under( 'pick', $pickFiles ) + $under( 'theme-hero', $heroFull ) );
+$take = static function( string $kind, string $key, string $block, mixed $forms ) use ( &$appData, $stampNow ): array {
+
+	poolRestart( $appData );
+	[ $status, $answer ] = poolCall( $appData, 'pool-take', [ 'kind' => $kind, 'key' => $key, 'block' => $block, 'forms' => $forms, 'stamp' => $stampNow() ] );
+
+	return [ $status, $answer ];
+};
+$pairs = static fn( array $answer ): array => array_column( (array) ( $answer['forms'] ?? [] ), 'as', 'form' );
+$meta = static fn( string $block ): array => (array) json_decode( (string) ( $working()['blocks/'. $block. '/block.json'] ?? '' ), true );
+$variantsOf = static fn( string $block ): array => array_values( array_map( static fn( string $path ): string => substr( $path, strlen( 'blocks/'. $block. '/variants/' ), -4 ), array_filter( array_keys( $working() ), static fn( string $path ): bool => str_starts_with( $path, 'blocks/'. $block. '/variants/' ) ) ) );
+
+// A block the working theme has not, and a part of its forms: block.tpl, the forms named and the texts, and no other form
+[ $status, $partial ] = $take( 'pool', 'pool', 'pick-hero', [ 'plain' ] );
+$partialJson = $meta( 'pick-hero' );
+check( 'forms of a block the working theme has not: the copy has block.tpl, the form that was named and every text, and not the other forms', $status === 200 && ( $partial['as'] ?? '' ) === 'pick-hero' && ( $partial['joined'] ?? null ) === false
+	&& array_keys( $folder( 'pick-hero' ) ) === array_map( static fn( string $path ): string => 'blocks/pick-hero/'. $path, [ 'block.json', 'block.tpl', 'text/de_DE.json', 'text/en_US.json', 'variants/plain.tpl' ] ) && $folder( 'pick-hero' )['blocks/pick-hero/variants/plain.tpl'] === $heroFull['variants/plain.tpl'] );
+check( '...block.json names that form alone, the standard form that was not taken is block.tpl - the base is offered, no more hidden -, and the form that was hidden stays hidden; the kernel reads it so', array_keys( (array) ( $partialJson['variants'] ?? [] ) ) === [ 'plain' ] && ( $partialJson['standard'] ?? null ) === ''
+	&& array_key_exists( 'hidden', $partialJson ) === false && ( $partialJson['variants']['plain']['hidden'] ?? null ) === true && array_keys( \Nino\Blocks::all( $appData )['pick-hero']['variants'] ?? [] ) === [ 'plain' ] && ( \Nino\Blocks::all( $appData )['pick-hero']['hidden'] ?? null ) === false );
+check( '...the answer says each form of the request with the key it has, and the source is in block.json', $pairs( $partial ) === [ 'plain' => 'plain' ] && ( $partialJson['source']['theme'] ?? '' ) === 'theme-lab' );
+
+// The same from a theme, with the standard form among them: it stays the standard form
+[ $status, $fromTheme ] = $take( 'own', 'pickers', 'theme-hero', [ 'image-compact', '' ] );
+$themeJson = $meta( 'theme-hero' );
+check( 'forms of a block of a theme are taken the same way: the standard form that was taken stays the standard form, block.tpl stays hidden, and the source of block.json is the theme', $status === 200 && ( $fromTheme['as'] ?? '' ) === 'theme-hero' && array_keys( (array) ( $themeJson['variants'] ?? [] ) ) === [ 'image-compact' ] && ( $themeJson['standard'] ?? null ) === 'image-compact'
+	&& ( $themeJson['hidden'] ?? null ) === true && $pairs( $fromTheme ) === [ 'image-compact' => 'image-compact', '' => '' ] && ( $themeJson['source']['theme'] ?? '' ) === 'pickers' && array_key_exists( 'variants/plain.tpl', array_flip( array_map( static fn( string $path ): string => substr( $path, strlen( 'blocks/theme-hero/' ) ), array_keys( $folder( 'theme-hero' ) ) ) ) ) === false );
+
+// A block of a theme that the working theme has: the forms of the pool block and of a theme block of that key come to it, and the form whose key is taken - image-compact, which mine-hero has - is given the next key
+[ $status, $heroJoined ] = $take( 'own', 'second', 'mine-hero', [ 'image-compact', '' ] );
+check( 'forms of a block the working theme has are put to it whatever the source: image-compact, which the block has, is image-compact-2, and block.tpl is a variant that has the label of the base form of the source and a number, as that label is one the block has', $status === 200 && ( $heroJoined['as'] ?? '' ) === 'mine-hero' && $pairs( $heroJoined ) === [ 'image-compact' => 'image-compact-2', '' => 'full-height-2' ]
+	&& array_keys( (array) ( $meta( 'mine-hero' )['variants'] ?? [] ) ) === [ 'image-compact', 'plain', 'image-compact-2', 'full-height-2' ] && ( $meta( 'mine-hero' )['variants']['image-compact-2']['label']['de_DE'] ?? '' ) === 'Kompakt 2' && ( $meta( 'mine-hero' )['standard'] ?? null ) === 'image-compact' );
+
+// Every form of a block named is the block taken whole: the same files and the same block.json but for the name the copy is given
+poolPut( $ownLooks. '/all-hero', $heroFull );
+$wholeTake = $take( 'pool', 'pool', 'all-hero', [ '', 'image-compact', 'plain' ] )[1];
+[ , $noForms ] = poolCall( $appData, 'pool-take', [ 'kind' => 'pool', 'key' => 'pool', 'block' => 'all-hero', 'stamp' => $stampNow() ] );
+$unname = static fn( string $block ): array => array_combine( array_map( static fn( string $path ): string => substr( $path, strlen( 'blocks/'. $block. '/' ) ), array_keys( $folder( $block ) ) ), array_map( static fn( string $bytes ): mixed => json_decode( $bytes, true ) ?? $bytes, $folder( $block ) ) );
+$wholeFiles = $unname( 'all-hero' );
+$noFormsFiles = $unname( 'all-hero-2' );
+unset( $wholeFiles['block.json']['name'], $noFormsFiles['block.json']['name'] );
+check( 'every form of a block named is the block taken whole: the same files and the same block.json - the standard form, the hidden forms - as a take that names none', ( $wholeTake['as'] ?? '' ) === 'all-hero' && ( $noForms['as'] ?? '' ) === 'all-hero-2' && $wholeFiles === $noFormsFiles && array_keys( $wholeFiles ) === array_keys( $heroFull ) );
+
+// A block the working theme has: the forms come to it, and nothing else of it changes
+$working1 = static fn( string $path ): string => (string) ( $working()['blocks/pick/'. $path] ?? '' );
+$mineJson = [ 'name' => $pickJson['name'], 'description' => $pickJson['description'], 'category' => 'content', 'rank' => 10, 'images' => [] ];
+[ $writeStatus ] = [ Theme::write( $appData, [ 'blocks/pick/block.json' => (string) json_encode( $mineJson, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE ). "\n", 'blocks/pick/block.tpl' => $pickTpl( "\t\t\t[section-subtitle ~subtitle]\n" ), 'blocks/pick/text/en_US.json' => "{\n\t\"title\": \"Mine\",\n\t\"subtitle\": \"My line\"\n}\n", 'blocks/pick/text/de_DE.json' => "{\n\t\"title\": \"Meins\",\n\t\"subtitle\": \"Meine Zeile\"\n}\n" ], $stampNow() )['problem'] ];
+$baseTpl = $working1( 'block.tpl' );
+$other = $folder( 'pick-hero' );
+$treeJoined = poolTree( $dir );
+[ $status, $joined ] = $take( 'pool', 'pool', 'pick', [ 'more' ] );
+$joinedJson = $meta( 'pick' );
+check( 'forms of a block the working theme has: it is 200, the key is the key the block has - no copy with a number - and the block has the form as a variant', $writeStatus === null && $status === 200 && ( $joined['as'] ?? '' ) === 'pick' && ( $joined['joined'] ?? null ) === true && $folder( 'pick-2' ) === [] && $variantsOf( 'pick' ) === [ 'more' ] && $pairs( $joined ) === [ 'more' => 'more' ] );
+check( '...block.tpl, the other forms and the name of the block are as they were; the form has the label of the source and the block, which had none, has the label of the base form - its name', $working1( 'block.tpl' ) === $baseTpl && $joinedJson['name'] === $pickJson['name'] && $joinedJson['variants'] === [ 'more' => [ 'label' => [ 'de_DE' => 'Mehr', 'en_US' => 'More' ] ] ]
+	&& $joinedJson['label'] === $pickJson['name'] && array_key_exists( 'source', $joinedJson ) === false );
+check( '...the texts of the block are kept - Mine stays - and the one the form reads and the block has not is added in each language, with the words of the source', ( json_decode( $working1( 'text/en_US.json' ), true ) ?? [] ) === [ 'title' => 'Mine', 'subtitle' => 'My line', 'note' => 'A note' ]
+	&& ( json_decode( $working1( 'text/de_DE.json' ), true ) ?? [] ) === [ 'title' => 'Meins', 'subtitle' => 'Meine Zeile', 'note' => 'Eine Notiz' ] );
+check( '...the root of the form has the id of the root of the block, and it is a block the kernel lists with the variant', ( \Nino\Blocks::all( $appData )['pick']['variants']['more']['label']['en_US'] ?? '' ) === 'More' && $working1( 'variants/more.tpl' ) !== '' && ( \Nino\Modules\ThemeLab\Sheet::idOf( $appData, $working1( 'variants/more.tpl' ) ) ) === 'pick' );
+check( '...it is one change, soft: no state is saved, and the pool and the block of another key are as they were', \Nino\Modules\Theme\States::ids( $appData ) === $idsBefore && poolFilesOf( $ownLooks. '/pick' ) === array_replace( $pickFiles, [] ) && $folder( 'pick-hero' ) === $other );
+
+// A block whose root has another id: the form is put there with the id of the working block
+$otherRoot = str_replace( 'id="pick"', 'id="pick-mine"', $working1( 'block.tpl' ) );
+Theme::write( $appData, [ 'blocks/pick/block.tpl' => $otherRoot, 'blocks/pick/variants/more.tpl' => str_replace( 'id="pick"', 'id="pick-mine"', $working1( 'variants/more.tpl' ) ) ], $stampNow() );
+[ $status, $rooted ] = $take( 'pool', 'pool', 'pick', [ 'extra-1' ] );
+check( 'a block whose root has another id than the root of the source: the template of the form has the id of the root of the block', $status === 200 && \Nino\Modules\ThemeLab\Sheet::idOf( $appData, $working1( 'variants/extra-1.tpl' ) ) === 'pick-mine' && $pairs( $rooted ) === [ 'extra-1' => 'extra-1' ] );
+
+// A form whose key the block has is put under the next key that is free, and so is block.tpl, which a block has once
+[ $status, $second ] = $take( 'pool', 'pool', 'pick', [ 'more' ] );
+$secondJson = $meta( 'pick' );
+check( 'a form whose key the block has is taken as the next key that is free: more is more-2, with the label More 2 in each language, and the answer says so', $status === 200 && $pairs( $second ) === [ 'more' => 'more-2' ] && ( $secondJson['variants']['more-2']['label'] ?? [] ) === [ 'de_DE' => 'Mehr 2', 'en_US' => 'More 2' ]
+	&& ( $secondJson['variants']['more']['label']['en_US'] ?? '' ) === 'More' && $folder( 'pick-2' ) === [] );
+[ $status, $base ] = $take( 'pool', 'pool', 'pick', [ '' ] );
+$baseJson = $meta( 'pick' );
+check( 'block.tpl of a block the working theme has is a variant with the label of the base form of the source: Base is the key base, the template is the base template with the id of the block', $status === 200 && $pairs( $base ) === [ '' => 'base' ] && ( $baseJson['variants']['base']['label'] ?? [] ) === [ 'de_DE' => 'Basis', 'en_US' => 'Base' ]
+	&& $working1( 'variants/base.tpl' ) === str_replace( 'id="pick"', 'id="pick-mine"', $pickFiles['block.tpl'] ) && $working1( 'block.tpl' ) === $otherRoot );
+[ $status, $baseTwice ] = $take( 'pool', 'pool', 'pick', [ '' ] );
+$twiceJson = $meta( 'pick' );
+check( '...a second time it is base-2, labelled Base 2: the next name that is free', $status === 200 && $pairs( $baseTwice ) === [ '' => 'base-2' ] && ( $twiceJson['variants']['base-2']['label'] ?? [] ) === [ 'de_DE' => 'Basis 2', 'en_US' => 'Base 2' ] && array_keys( $twiceJson['variants'] ) === [ 'more', 'extra-1', 'more-2', 'base', 'base-2' ] );
+
+// A block that has one form and no label shows block.tpl under its name: the base form of the source, which has that name too, is told from it by a number. A hidden form stays hidden, and the picture slots of the source are added
+$bareTpl = static fn( string $extra = '' ): string => str_replace( 'id="pick"', 'id="bare"', $pickTpl( $extra ) );
+$bareText = [ 'text/en_US.json' => "{\n\t\"title\": \"A title\",\n\t\"note\": \"A note\"\n}\n", 'text/de_DE.json' => "{\n\t\"title\": \"Ein Titel\",\n\t\"note\": \"Eine Notiz\"\n}\n" ];
+$bareName = [ 'de_DE' => 'Kahl', 'en_US' => 'Bare' ];
+$bareJson = [ 'name' => $bareName, 'description' => $pickJson['description'], 'category' => 'content', 'rank' => 10, 'images' => [ 'background' => $heroJson['images']['background'] ],
+	'variants' => [ 'shy' => [ 'label' => [ 'de_DE' => 'Scheu', 'en_US' => 'Shy' ], 'hidden' => true ] ], 'label' => [ 'de_DE' => 'Kahl', 'en_US' => 'Bare' ] ];
+poolPut( $ownLooks. '/bare', [ 'block.json' => (string) json_encode( $bareJson, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ). "\n", 'block.tpl' => $bareTpl(), 'variants/shy.tpl' => str_replace( '[section-wrap id="bare"', '[section-wrap id="bare" image="~background"', $bareTpl( "\t\t\t[text ~note]\n" ) ) ] + $bareText );
+$bareMine = [ 'name' => $bareName, 'description' => $pickJson['description'], 'category' => 'content', 'rank' => 10, 'images' => [] ];
+[ $bareWritten ] = [ Theme::write( $appData, [ 'blocks/bare/block.json' => (string) json_encode( $bareMine, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE ). "\n", 'blocks/bare/block.tpl' => $bareTpl(), 'blocks/bare/text/en_US.json' => "{\n\t\"title\": \"A title\"\n}\n", 'blocks/bare/text/de_DE.json' => "{\n\t\"title\": \"Ein Titel\"\n}\n" ], $stampNow() )['problem'] ?? null ];
+[ $status, $bareBase ] = $take( 'pool', 'pool', 'bare', [ '' ] );
+$bareJsonNow = $meta( 'bare' );
+$bareKey = $pairs( $bareBase )[''] ?? '';
+check( 'block.tpl put to a block that has no label is told from the base form that the block shows under its name: the label has a number in each language, and the key has it too', $bareWritten === null && $status === 200 && $bareKey !== '' && ( $bareJsonNow['variants'][$bareKey]['label'] ?? [] ) === [ 'de_DE' => 'Kahl 2', 'en_US' => 'Bare 2' ] && str_ends_with( $bareKey, '-2' ) );
+[ $status, $bareShy ] = $take( 'pool', 'pool', 'bare', [ 'shy' ] );
+$bareShyJson = $meta( 'bare' );
+check( 'a form that the source hides is hidden in the block it is put to, and the form that is not hidden has no mark', $status === 200 && ( $bareShyJson['variants']['shy']['hidden'] ?? false ) === true && array_key_exists( 'hidden', $bareShyJson['variants'][$bareKey] ) === false );
+check( 'the picture slots of the source that the block has not are added to it, as the slot of the source says it', ( $bareShyJson['images']['background'] ?? null ) === $bareJson['images']['background'] );
+
+// A form that reads a name under an id inside the block - the text a-name, the slot a-portrait - is put to a block that has none of them: the names are the ones the kernel reads of the source, with the id before them
+$innerTpl = static fn( string $inside = '' ): string => "[section-wrap id=\"inner\"]\n\t[section-row]\n\t\t[section-col]\n\t\t\t[section-title ~title tag=\"h2\"]\n\t\t[/section-col]\n". $inside. "\t[/section-row]\n[/section-wrap]";
+$innerCard = "\t\t[section-col id=\"inner-a\"]\n\t\t\t[image ~portrait ratio=\"1-1\" decorative]\n\t\t\t[section-title ~name tag=\"h3\"]\n\t\t[/section-col]\n";
+$innerJson = [ 'name' => [ 'de_DE' => 'Innen', 'en_US' => 'Inner' ], 'description' => $pickJson['description'], 'category' => 'content', 'rank' => 10, 'images' => [ 'a-portrait' => $heroJson['images']['background'] ],
+	'label' => [ 'de_DE' => 'Innen', 'en_US' => 'Inner' ], 'variants' => [ 'card' => [ 'label' => [ 'de_DE' => 'Karte', 'en_US' => 'Card' ] ] ] ];
+poolPut( $ownLooks. '/inner', [ 'block.json' => (string) json_encode( $innerJson, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ). "\n", 'block.tpl' => $innerTpl(), 'variants/card.tpl' => $innerTpl( $innerCard ),
+	'text/en_US.json' => "{\n\t\"title\": \"A title\",\n\t\"a-name\": \"A name\"\n}\n", 'text/de_DE.json' => "{\n\t\"title\": \"Ein Titel\",\n\t\"a-name\": \"Ein Name\"\n}\n" ] );
+$innerMine = [ 'name' => $innerJson['name'], 'description' => $pickJson['description'], 'category' => 'content', 'rank' => 10, 'images' => [] ];
+[ $innerWritten ] = [ Theme::write( $appData, [ 'blocks/inner/block.json' => (string) json_encode( $innerMine, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE ). "\n", 'blocks/inner/block.tpl' => $innerTpl(), 'blocks/inner/text/en_US.json' => "{\n\t\"title\": \"Mine\"\n}\n", 'blocks/inner/text/de_DE.json' => "{\n\t\"title\": \"Meins\"\n}\n" ], $stampNow() )['problem'] ?? null ];
+[ $status, $inner ] = $take( 'pool', 'pool', 'inner', [ 'card' ] );
+$innerNow = $meta( 'inner' );
+check( 'a form that reads a text and a picture under an id inside the block is put to a block that has neither: it is 200 and joined, the text a-name is added in each language and the slot a-portrait with it', $innerWritten === null && $status === 200 && ( $inner['joined'] ?? null ) === true && $pairs( $inner ) === [ 'card' => 'card' ]
+	&& ( json_decode( (string) ( $working()['blocks/inner/text/en_US.json'] ?? '' ), true ) ?? [] ) === [ 'title' => 'Mine', 'a-name' => 'A name' ] && ( json_decode( (string) ( $working()['blocks/inner/text/de_DE.json'] ?? '' ), true ) ?? [] ) === [ 'title' => 'Meins', 'a-name' => 'Ein Name' ]
+	&& ( $innerNow['images']['a-portrait'] ?? null ) === $innerJson['images']['a-portrait'] );
+
+// The same block when the working theme has none: block.tpl alone comes with the texts and the slots that block.tpl reads, and the form with what it reads too
+$innerFiles = poolFilesOf( $ownLooks. '/inner' );
+poolPut( $ownLooks. '/inner-two', $innerFiles );
+[ $status, $innerBase ] = $take( 'pool', 'pool', 'inner-two', [ '' ] );
+$twoJson = $meta( 'inner-two' );
+check( 'block.tpl of a block of the pool that the working theme has not is taken alone: the texts and the slots that only the other form reads are left out, as the kernel refuses a name that no template reads', $status === 200 && ( $innerBase['joined'] ?? null ) === false && array_keys( $twoJson['images'] ?? [] ) === []
+	&& ( json_decode( (string) ( $working()['blocks/inner-two/text/en_US.json'] ?? '' ), true ) ?? [] ) === [ 'title' => 'A title' ] && ( $twoJson['variants'] ?? [] ) === [] );
+check( '...and the answer names the source the block came from, the pool with its version, as a block taken whole does', ( $innerBase['taken']['source']['key'] ?? '' ) === 'pool' && ( $innerBase['taken']['source']['name'] ?? '' ) === 'Blockpool' && ( $innerBase['taken']['source']['version'] ?? '' ) === $sources['pool']['version'] );
+[ $status, $innerCardTwo ] = $take( 'pool', 'pool', 'inner-two', [ 'card' ] );
+$twoNow = $meta( 'inner-two' );
+check( '...and the form that reads them is put to it afterwards: the text and the slot come with it', $status === 200 && ( $innerCardTwo['joined'] ?? null ) === true && array_keys( $twoNow['images'] ?? [] ) === [ 'a-portrait' ]
+	&& ( json_decode( (string) ( $working()['blocks/inner-two/text/en_US.json'] ?? '' ), true ) ?? [] ) === [ 'title' => 'A title', 'a-name' => 'A name' ] );
+
+// The most variants a block has: all or nothing
+$treeFull = $working();
+[ $status, $most ] = $take( 'pool', 'pool', 'pick', [ 'extra-2', 'extra-3', 'extra-4', 'more' ] );
+check( 'forms that would make a block have more variants than the kernel takes are refused with 409 theme-lab_block_variant_most and the most: none of them is written, though the first of them would fit', $status === 409 && ( $most['code'] ?? '' ) === 'theme-lab_block_variant_most' && ( $most['params'] ?? [] ) === [ \Nino\Blocks::MAX_VARIANTS ] && $working() === $treeFull );
+[ $status, $fits ] = $take( 'pool', 'pool', 'pick', [ 'extra-2', 'extra-3', 'extra-4' ] );
+check( '...as many as the block may have are taken: eight variants, and the kernel reads the block', $status === 200 && count( $meta( 'pick' )['variants'] ) === \Nino\Blocks::MAX_VARIANTS && count( \Nino\Blocks::all( $appData )['pick']['variants'] ) === \Nino\Blocks::MAX_VARIANTS );
+$treeFull = $working();
+[ $status, $over ] = $take( 'pool', 'pool', 'pick', [ 'more' ] );
+check( '...and one more is refused as well', $status === 409 && ( $over['code'] ?? '' ) === 'theme-lab_block_variant_most' && $working() === $treeFull );
+
+// What the request may name
+$treeBefore = poolTree( $dir );
+$refusals = [];
+
+foreach( [ 'a form the block has not' => [ 'nope' ], 'a path' => [ '../more' ], 'one of two that is none' => [ 'more', 'none-such' ], 'the name of another block\'s form' => [ 'floating' ] ] as $what => $forms ) {
+
+	[ $status, $body ] = $take( 'pool', 'pool', 'pick', $forms );
+	$refusals[$what] = [ $status, $body['code'] ?? '', $body['field'] ?? '' ];
+}
+
+check( 'a form the block has not is 404 theme-lab_block_variant_unknown at the field forms, though the other forms of the request are there, and nothing is written', array_filter( $refusals, static fn( array $one ): bool => $one !== [ 404, 'theme-lab_block_variant_unknown', 'forms' ] ) === [] && poolTree( $dir ) === $treeBefore && $working() === $treeFull );
+$refusals = [];
+
+foreach( [ 'an empty list' => [], 'a text' => 'more', 'a map' => [ 'a' => 'more' ], 'a number in the list' => [ 3 ], 'a list in the list' => [ [ 'more' ] ], 'null' => null, 'too many' => array_fill( 0, 12, 'more' ) ] as $what => $forms ) {
+
+	[ $status, $body ] = $take( 'pool', 'pool', 'pick', $forms );
+	$refusals[$what] = [ $status, $body['code'] ?? '', $body['field'] ?? '' ];
+}
+
+check( 'a list of forms that is empty or is no list of names is 400 theme-lab_block_forms at the field forms, and nothing is written', array_filter( $refusals, static fn( array $one ): bool => $one !== [ 400, 'theme-lab_block_forms', 'forms' ] ) === [] && $working() === $treeFull );
+[ $status, $body ] = $take( 'pool', 'pool', 'nothing-of-that', [ '' ] );
+[ $stale, $staleBody ] = poolCall( $appData, 'pool-take', [ 'kind' => 'pool', 'key' => 'pool', 'block' => 'pick', 'forms' => [ 'extra-1' ], 'stamp' => 'not the stamp' ] );
+check( 'a block the source has not is 404 theme-lab_take_block, and a stamp that is not the working theme\'s is 409 theme-lab_changed, with forms as without them', $status === 404 && ( $body['code'] ?? '' ) === 'theme-lab_take_block' && $stale === 409 && ( $staleBody['code'] ?? '' ) === 'theme-lab_changed' && $working() === $treeFull );
+[ $status, $body ] = $take( 'pool', 'pool', 'bad-one', [ '' ] );
+check( 'a block the kernel does not read is refused with forms as it is without them', $status >= 400 && $folder( 'bad-one' ) === [] );
+ninoUser( $appData, 'theme-only@example.com', [ Theme::PERM ] );
+[ $status ] = $take( 'pool', 'pool', 'pick', [ 'extra-1' ] );
+check( 'SAFETY: with the right of Theme alone forms are not taken: 403 and nothing is written', $status === 403 && $working() === $treeFull );
+ninoUser( $appData, 'maker@example.com', [ ThemeLab::PERM ] );
+
+// The looks a take offers are those of the forms that were taken
+[ $status, $whole ] = $take( 'pool', 'pool', 'look-forms', [ 'floating', 'pill-menu' ] );
+$offerOf = static fn( array $answer ): array => array_map( static fn( array $one ): string => $one['component']. '.'. $one['look'], (array) ( $answer['looks'] ?? [] ) );
+$wholeOffer = $offerOf( $whole );
+sort( $wholeOffer );
+check( 'forms of a block that brings looks: the looks offered are those the templates of the forms name - the base form is not among them, and the looks the parts bring and no form names are not offered', $status === 200 && $wholeOffer === [ 'header-wrap.floating', 'header-wrap.pill-menu' ] );
+[ $status, $joinedLooks ] = $take( 'pool', 'pool', 'look-forms', [ 'stacked' ] );
+$joinedOffer = $offerOf( $joinedLooks );
+check( '...and those of the form that is put to a block the theme has are the form\'s alone: the looks of the forms it has are not offered a second time', $status === 200 && ( $joinedLooks['joined'] ?? null ) === true && $joinedOffer === [ 'header-wrap.stacked' ] );
 
 echo "\nE. Folders that are no blocks, links and limits\n";
 

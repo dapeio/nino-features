@@ -689,7 +689,7 @@ echo "\nI. The words\n";
 $codes = array_values( array_unique( array_filter( $said ) ) );
 sort( $codes );
 $own = array_values( array_filter( $codes, static fn( string $code ): bool => str_starts_with( $code, 'theme-lab_block_' ) === true || $code === 'blocks_changed' ) );
-$more = [ 'theme-lab_block_invalid', 'theme-lab_block_shell', 'theme-lab_block_tree', 'theme-lab_block_refused', 'theme-lab_block_preview', 'theme-lab_block_description', 'theme-lab_block_picture_label', 'theme-lab_block_picture_place', 'theme-lab_block_picture_name', 'theme-lab_block_place_twice', 'theme-lab_block_place' ];
+$more = [ 'theme-lab_block_invalid', 'theme-lab_block_shell', 'theme-lab_block_tree', 'theme-lab_block_refused', 'theme-lab_block_preview', 'theme-lab_block_description', 'theme-lab_block_picture_label', 'theme-lab_block_picture_place', 'theme-lab_block_picture_name', 'theme-lab_block_place_twice', 'theme-lab_block_place', 'theme-lab_block_forms' ];
 $expected = $own;
 
 foreach( $more as $code )

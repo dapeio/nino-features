@@ -31,7 +31,8 @@ namespace Nino\Modules\ThemeLab {
 	 *										key) and its key, never by the key alone, for two sources have blocks of the same key. theme-lab/pool-tile makes the draft of one block for the preview of the kernel (kind
 	 *										Feature::TILE): the block alone on a page of the website, drawn in the stylesheet of the working theme, a header at the top of the page and a footer at its foot. The request names the
 	 *										source and the key, never a path, and the source and the folder of the block are looked for in what is there. theme-lab/pool-take copies a block into the working theme: of a theme as
-	 *										Theme::take() does, of the pool as Theme::takeFolder() does, with the source { theme: theme-lab, name: the block pool, version: the version of the feature }. Every action asks for
+	 *										Theme::take() does, of the pool as Theme::takeFolder() does, with the source { theme: theme-lab, name: the block pool, version: the version of the feature }. A request that names forms
+	 *										takes those forms alone: a block the working theme has not comes with block.tpl and the forms named, a block of that key it has gets them as variants (takeForms()). Every action asks for
 	 *										the right of the panel and for a website that is a theme website; looking and taking change nothing of a source
 	 *
 	 *										The lab draws the working theme itself with the same actions: theme-lab/pool-tile with the kind and the key WORKING makes the draft of a block - or of one form of it - of the working theme as it is
@@ -1036,7 +1037,8 @@ namespace Nino\Modules\ThemeLab {
 		/**
 		 *	Take a block of a source as a copy: of a theme as Theme::take() does it (blocks/<key>), of the pool as Theme::takeFolder() does. The request names the source by its kind and key and the block by
 		 *	its key in the source, and the path is made here. Soft, on the stamp the screen read. The answer says the key the copy has (it is -2, -3 ... where the key was taken) and what the copy
-		 *	leaves to do: the looks its templates name that the working theme has not, each with whether the same theme has it to be fetched - a block of the pool has none to fetch
+		 *	leaves to do: the looks its templates name that the working theme has not, each with whether the same theme has it to be fetched - a block of the pool has none to fetch. A request with forms
+		 *	takes those forms of the block and no others (takeForms())
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		array 		&$request			(reference) Current server request
@@ -1054,8 +1056,18 @@ namespace Nino\Modules\ThemeLab {
 				return;
 
 			[ $kind, $key, $block ] = $named;
-			$stamp = \Nino\Admin\Admin::postString( \Nino\Admin\Admin::postData(), 'stamp' );
+			$data = \Nino\Admin\Admin::postData();
+			$stamp = \Nino\Admin\Admin::postString( $data, 'stamp' );
 			$locale = \Nino\Admin\Admin::sessionLocale( $appData );
+			$asked = self::_asked( $request, $data );
+
+			if( $asked === false )
+				return;
+
+			if( $asked !== null ) {
+				self::takeForms( $appData, $request, $kind, $key, $block, $asked, $stamp, $locale );
+				return;
+			}
 
 			if( $kind === self::KIND || $kind === self::FEATURES ) {
 
@@ -1088,13 +1100,340 @@ namespace Nino\Modules\ThemeLab {
 				return;
 			}
 
-			\Nino\Http::ok( $request, [
+			self::_taken( $appData, $request, $kind, $key, $block, $done, $locale );
+		}
+
+		/**
+		 *	The answer of a take that wrote: the stamp, the key the copy has, the name it was given, where it comes from and the looks the working theme is offered
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array 		&$request			(reference) Current server request
+		 *	@param		string		$kind					The kind of the source
+		 *	@param		string		$key					The key of the source
+		 *	@param		string		$block				The key of the block in the source
+		 *	@param		array			$done					What Theme answered, with 'source'
+		 *	@param		string		$locale				The language of the session
+		 *	@param		array|null	$forms				The forms the take wrote, [ [ 'form', 'as' ], ... ], and null for a take of the whole block
+		 *	@param		bool			$joined				Whether the forms were put to a block the working theme had
+		 */
+		private static function _taken( array &$appData, array &$request, string $kind, string $key, string $block, array $done, string $locale, ?array $forms = null, bool $joined = false ): void {
+
+			$said = [
 				'stamp'		=> Theme::stamp( $appData ),
 				'as'			=> $done['as'],
 				'named'		=> $done['named'] === '' ? '' : Take::words( $done['named'], $locale ),
 				'taken'		=> [ 'block' => $block, 'as' => $done['as'], 'source' => [ 'key' => Take::shown( $key, \Nino\Components::NAME_LENGTH ), 'name' => Take::words( $done['source']['name'] ?? '', $locale ), 'version' => Take::shown( (string) ( $done['source']['version'] ?? '' ), 32 ) ] ],
-				'looks'		=> Take::looks( $appData, $kind === self::KIND ? '' : $kind, $kind === self::KIND ? '' : $key, $done['as'], $locale, $kind === self::KIND ? $block : '' ),
-			] );
+				'looks'		=> Take::looks( $appData, $kind === self::KIND ? '' : $kind, $kind === self::KIND ? '' : $key, $done['as'], $locale, $kind === self::KIND ? $block : '', $forms === null ? null : array_column( $forms, 'as' ) ),
+			];
+
+			\Nino\Http::ok( $request, $forms === null ? $said : $said + [ 'forms' => $forms, 'joined' => $joined ] );
+		}
+
+		/**
+		 *	The forms a request names: the list of 'forms', where it has one. '' is block.tpl and any other name is a variant of the block
+		 *
+		 *	@param		array 		&$request			(reference) Current server request
+		 *	@param		array			$data					What the request posted
+		 *
+		 *	@return 	array|false|null					The forms, each once, in the order given; null where the request names none - the whole block is taken -; false after the answer
+		 */
+		private static function _asked( array &$request, array $data ): array|false|null {
+
+			if( array_key_exists( 'forms', $data ) === false )
+				return null;
+
+			$list = $data['forms'];
+
+			if( is_array( $list ) === false || $list === [] || array_is_list( $list ) === false || count( $list ) > \Nino\Blocks::MAX_VARIANTS + 1 || count( array_filter( $list, 'is_string' ) ) !== count( $list ) ) {
+				\Nino\Http::fail( $request, 400, 'the request names no form of the block', 'theme-lab_block_forms', [], 'forms' );
+				return false;
+			}
+
+			return array_values( array_unique( $list ) );
+		}
+
+		/**
+		 *	Take forms of a block, and no more: the block is looked for by its key in the working theme. Where the working theme has no block of that key the block is taken as a copy that has block.tpl - it is the
+		 *	base of every block - and the forms named, with all its texts (the key it has is Theme::takeFolder()'s: -2 where another block holds it). Where it has one, the forms are put to it as variants and the block
+		 *	stays what it is: the template of a form has the id of its root, each text name the block has not is added and the ones it has are kept. A form whose key the block has is put under the next key that is free - lite
+		 *	is lite-2, its label gets the number as well - and so is block.tpl, which a block has once: it comes as a variant that has the label of the base form of the source. The block has at most Blocks::MAX_VARIANTS
+		 *	variants: where the forms would be more, nothing is written. Soft, on the stamp, one change. The answer says what was written - for each form of the request the key it has - and whether the block was there
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array 		&$request			(reference) Current server request
+		 *	@param		string		$kind					The kind of the source
+		 *	@param		string		$key					The key of the source
+		 *	@param		string		$block				The key of the block in the source
+		 *	@param		array			$asked				The forms, '' for block.tpl
+		 *	@param		string		$stamp				The stamp the screen read
+		 *	@param		string		$locale				The language of the session
+		 *
+		 *	@return 	void
+		 */
+		public static function takeForms( array &$appData, array &$request, string $kind, string $key, string $block, array $asked, string $stamp, string $locale ): void {
+
+			if( $kind === self::KIND || $kind === self::FEATURES ) {
+
+				$found = $kind === self::FEATURES ? self::_ofFeatures( $appData, $key, $block ) : ( $key === self::KEY ? ( self::block( $appData, $block )['folder'] ?? null ) : null );
+				$source = $kind === self::FEATURES ? self::featuresSource( $appData ) : self::source( $appData );
+				$says = [ 'theme' => 'theme-lab', 'name' => $source['name'], 'version' => $source['version'] ];
+			}
+			else {
+
+				$found = self::_themeBlock( $appData, $kind, $key, $block );
+				$source = self::_listed( $appData, $kind, $key );
+				$says = $source === null ? null : [ 'theme' => $source['key'], 'name' => $source['name'], 'version' => $source['version'] ];
+				$source = $source === null ? null : [ 'kind' => $source['kind'], 'key' => $source['key'], 'version' => $source['version'], 'name' => $source['name'] ];
+			}
+
+			$json = is_array( $found ) === true ? json_decode( (string) ( $found['block.json'] ?? '' ), true ) : null;
+
+			if( $found === null || $says === null || is_array( $json ) === false || isset( $found['block.tpl'] ) === false ) {
+				self::_refused( $request, [ 'code' => 'missing' ], $block );
+				return;
+			}
+
+			// A block whose looks the kernel refuses is no block to take; the looks themselves are offered after the take, and none of them goes below blocks/<key>/
+			$why = self::partsProblem( $appData, $block, $found );
+
+			if( $why !== '' ) {
+				\Nino\Http::fail( $request, 400, 'the looks of the block are not valid: '. $why, 'theme-lab_block_invalid', [ Take::shown( $block. ': '. $why, 300 ) ], 'block' );
+				return;
+			}
+
+			$found = array_filter( $found, static fn( string $path ): bool => str_starts_with( $path, self::PARTS. '/' ) === false, ARRAY_FILTER_USE_KEY );
+
+			// A block the kernel refuses has the one form block.tpl: any other form is none, as it is for the picture
+			$read = \Nino\Blocks::validate( $appData, $block, Theme::blockParts( $found ) );
+			$known = is_array( $read ) === true ? array_keys( $read['variants'] ) : [];
+
+			foreach( $asked as $form )
+				if( $form !== '' && in_array( $form, $known, true ) === false ) {
+					\Nino\Http::fail( $request, 404, 'the block has no such variant', 'theme-lab_block_variant_unknown', [ Take::shown( $form, 40 ) ], 'forms' );
+					return;
+				}
+
+			// The block of the working theme is read before the lock is asked for, and is the one the stamp the screen read is of
+			if( $stamp !== Theme::stamp( $appData ) ) {
+				self::_refused( $request, [ 'code' => 'changed' ], $block );
+				return;
+			}
+
+			$mine = Sheet::partsOf( $appData, $block );
+			$meta = $mine === null ? null : json_decode( $mine['json'], true );
+
+			if( is_array( $meta ) === true ) {
+
+				$done = self::_putForms( $appData, $request, $block, $found, $json, $asked, $mine, $meta, $stamp );
+
+				if( $done === null )
+					return;
+
+				self::_taken( $appData, $request, $kind, $key, $block, [ 'as' => $block, 'named' => '', 'source' => $source ?? [] ] + $done, $locale, $done['forms'], true );
+				return;
+			}
+
+			$kept = array_values( array_filter( $asked, static fn( string $form ): bool => $form !== '' ) );
+
+			// Read before the forms that were not taken are left out: the kernel reads the block as the source has it
+			$checked = \Nino\Blocks::validate( $appData, $block, Theme::blockParts( $found ) );
+			$reads = is_array( $checked ) === true ? self::_reads( $checked, array_merge( [ '' ], $kept ) ) : null;
+			$variants = [];
+
+			foreach( is_array( $json['variants'] ?? null ) === true ? $json['variants'] : [] as $name => $variant )
+				if( in_array( (string) $name, $kept, true ) === true )
+					$variants[(string) $name] = $variant;
+
+			foreach( array_keys( $found ) as $path )
+				if( preg_match( '#^variants/(.+)\.tpl$#D', $path, $hit ) === 1 && isset( $variants[$hit[1]] ) === false )
+					unset( $found[$path] );
+
+			if( $variants === [] )
+				unset( $json['variants'] );
+			else
+				$json['variants'] = $variants;
+
+			// The standard form that was not taken is block.tpl; a block.tpl that is the standard is offered, and is left out of the choice no more
+			if( ( $json['standard'] ?? '' ) !== '' && isset( $variants[$json['standard']] ) === false ) {
+				$json['standard'] = '';
+				unset( $json['hidden'] );
+			}
+
+			// A block that comes with some of its forms has the texts and the slots of those forms: the kernel refuses a text or a slot that no template of the block reads
+			if( $reads !== null ) {
+
+				if( is_array( $json['images'] ?? null ) === true )
+					$json['images'] = array_intersect_key( $json['images'], $reads['image'] );
+
+				foreach( $found as $path => $bytes )
+					if( preg_match( '#^text/[^/]+\.json$#D', $path ) === 1 && is_array( $decoded = json_decode( $bytes, true ) ) === true )
+						$found[$path] = ( $decoded === [] ? '{}' : (string) json_encode( array_intersect_key( $decoded, $reads['text'] ), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ) ). "\n";
+			}
+
+			$found['block.json'] = (string) json_encode( $json, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ). "\n";
+			$done = Theme::takeFolder( $appData, $found, $says, $block, $stamp );
+
+			if( $done['problem'] !== null ) {
+				self::_refused( $request, $done['problem'], $block );
+				return;
+			}
+
+			self::_taken( $appData, $request, $kind, $key, $block, [ 'source' => $source ] + $done, $locale, array_map( static fn( string $form ): array => [ 'form' => $form, 'as' => $form ], $asked ) );
+		}
+
+		/**
+		 *	The texts and the picture slots the templates of some forms of a block read, by the name they have in the files: the kernel read them of the source (Blocks::validate()), and a name read under an id inside the
+		 *	block has that id before it, so that a search in the template would not find it. A form whose template needs a component the register has not is not read to the end: the answer is null then
+		 *
+		 *	@param		array			$source				The answer of Blocks::validate() for the block of the source
+		 *	@param		array			$forms				The forms, '' for block.tpl
+		 *
+		 *	@return 	array|null								[ 'image' => [ name => true ], 'text' => [ name => true ] ]
+		 */
+		private static function _reads( array $source, array $forms ): ?array {
+
+			$reads = [ 'image' => [], 'text' => [] ];
+
+			foreach( $forms as $form ) {
+
+				$one = $form === '' ? $source : ( $source['variants'][$form] ?? null );
+
+				if( $one === null || ( $one['missing'] ?? [] ) !== [] )
+					return null;
+
+				foreach( $one['slots'] as $slot )
+					$reads[$slot['kind'] === 'image' ? 'image' : 'text'][(string) $slot['name']] = true;
+			}
+
+			return $reads;
+		}
+
+		/**
+		 *	Put forms of a block of a source to the block of that key the working theme has: see takeForms(). Nothing is written where a form is refused
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array 		&$request			(reference) Current server request
+		 *	@param		string		$block				The key of the block, in the source and in the working theme
+		 *	@param		array			$found				The files of the block of the source
+		 *	@param		array			$json					Its block.json, decoded
+		 *	@param		array			$asked				The forms, '' for block.tpl
+		 *	@param		array			$mine					The parts of the block of the working theme, as Sheet::partsOf() has them
+		 *	@param		array			$meta					Its block.json, decoded
+		 *	@param		string		$stamp				The stamp the screen read
+		 *
+		 *	@return 	array|null								Theme::write()'s answer with 'forms' => [ [ 'form', 'as' ], ... ]; null after the answer
+		 */
+		private static function _putForms( array &$appData, array &$request, string $block, array $found, array $json, array $asked, array $mine, array $meta, string $stamp ): ?array {
+
+			$locales = array_keys( $mine['texts'] );
+			$mapped = static function( mixed $map ) use ( $locales, $block ): array {
+
+				$map = array_filter( is_array( $map ) === true ? $map : [ $map ], static fn( mixed $text ): bool => is_string( $text ) === true && trim( $text ) !== '' );
+				$out = [];
+
+				foreach( $locales as $locale )
+					$out[$locale] = (string) ( $map[$locale] ?? $map[\Nino\Blocks::FALLBACK] ?? ( $map === [] ? $block : reset( $map ) ) );
+
+				return $out;
+			};
+			$variants = is_array( $meta['variants'] ?? null ) === true ? $meta['variants'] : [];
+
+			if( count( $variants ) + count( $asked ) > \Nino\Blocks::MAX_VARIANTS ) {
+				\Nino\Http::fail( $request, 409, 'the block has the most variants it may have', 'theme-lab_block_variant_most', [ \Nino\Blocks::MAX_VARIANTS ], 'forms' );
+				return null;
+			}
+
+			// The labels the forms of the block have: a base form that is taken as a variant is not given one of them
+			$labels = [];
+
+			// A block that has no label shows block.tpl under its name, and a form taken from the source must not carry the same one
+			foreach( array_merge( [ is_array( $meta['label'] ?? null ) === true ? $meta['label'] : $mapped( $meta['name'] ?? $block ) ], array_column( $variants, 'label' ) ) as $label )
+				foreach( is_array( $label ) === true ? $label : [] as $text )
+					if( is_string( $text ) === true )
+						$labels[mb_strtolower( trim( $text ), 'UTF-8' )] = true;
+
+			$id = Sheet::idOf( $appData, $mine['tpl'] );
+			$files = [];
+			$forms = [];
+
+			foreach( $asked as $form ) {
+
+				$tpl = $form === '' ? (string) ( $found['block.tpl'] ?? '' ) : (string) ( $found['variants/'. $form. '.tpl'] ?? '' );
+				$label = $form === '' ? ( is_array( $json['label'] ?? null ) === true ? $json['label'] : ( $json['name'] ?? $block ) ) : ( $json['variants'][$form]['label'] ?? $form );
+				$label = $mapped( $label );
+				$base = $form === '' ? ( Sheet::keyOf( $label[\Nino\Blocks::FALLBACK] ?? (string) reset( $label ), Sheet::VARIANT ) ?: 'form' ) : $form;
+				$as = $base;
+				$number = 1;
+				$text = $label;
+
+				// A key that is taken - and, for block.tpl, a label that is - is given the next number that is free, in the key and in each label
+				while( isset( $variants[$as] ) === true || ( $form === '' && count( array_filter( $text, static fn( string $one ): bool => isset( $labels[mb_strtolower( trim( $one ), 'UTF-8' )] ) ) ) > 0 ) ) {
+
+					$number++;
+					$tail = '-'. $number;
+					$as = rtrim( substr( $base, 0, \Nino\Components::NAME_LENGTH - strlen( $tail ) ), '-' ). $tail;
+					$text = array_map( static fn( string $one ): string => rtrim( mb_substr( trim( $one ), 0, \Nino\Blocks::MAX_NAME - strlen( ' '. $number ) ) ). ' '. $number, $label );
+				}
+
+				$entry = [ 'label' => $text ];
+
+				if( ( $form === '' ? ( $json['hidden'] ?? false ) === true : ( $json['variants'][$form]['hidden'] ?? false ) === true ) )
+					$entry['hidden'] = true;
+
+				$variants[$as] = $entry;
+				$files['blocks/'. $block. '/variants/'. $as. '.tpl'] = self::_rooted( $appData, $tpl, $id );
+				$forms[] = [ 'form' => $form, 'as' => $as ];
+			}
+
+			$meta['variants'] = $variants;
+
+			// A block that has variants has the label of the form block.tpl has
+			if( is_array( $meta['label'] ?? null ) === false )
+				$meta['label'] = $mapped( $meta['name'] ?? $block );
+
+			// A name is the block's where a template of a form that was taken reads it: the kernel refuses a slot or a text that no template reads
+			$source = \Nino\Blocks::validate( $appData, $block, Theme::blockParts( $found ) );
+			$reads = is_array( $source ) === true ? self::_reads( $source, $asked ) : null;
+			$reads ??= [ 'image' => [], 'text' => [] ];
+
+			foreach( is_array( $json['images'] ?? null ) === true ? $json['images'] : [] as $slot => $one )
+				if( ( is_array( $meta['images'] ?? null ) === false || array_key_exists( $slot, $meta['images'] ) === false ) && isset( $reads['image'][(string) $slot] ) === true )
+					$meta['images'][$slot] = $one;
+
+			$flags = JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES;
+			$files['blocks/'. $block. '/block.json'] = (string) json_encode( $meta, $flags ). "\n";
+
+			// The texts are the block's, shared by its forms: a name the forms that were taken read and the block has not is added in each language, the ones it has stay; a name that none of them reads is not added, as the kernel refuses it
+			$words = [];
+
+			foreach( $found as $path => $bytes )
+				if( preg_match( '#^text/([^/]+)\.json$#D', $path, $one ) === 1 && is_array( $decoded = json_decode( $bytes, true ) ) === true )
+					$words[$one[1]] = $decoded;
+
+			foreach( $locales as $locale ) {
+
+				$have = json_decode( (string) $mine['texts'][$locale], true );
+				$have = is_array( $have ) === true ? $have : [];
+				$added = false;
+
+				foreach( $words[\Nino\Blocks::FALLBACK] ?? [] as $name => $text )
+					if( array_key_exists( $name, $have ) === false && isset( $reads['text'][(string) $name] ) === true ) {
+						$have[$name] = $words[$locale][$name] ?? $text;
+						$added = true;
+					}
+
+				if( $added === true )
+					$files['blocks/'. $block. '/text/'. $locale. '.json'] = ( $have === [] ? '{}' : (string) json_encode( $have, $flags ) ). "\n";
+			}
+
+			$done = Theme::write( $appData, $files, $stamp );
+
+			if( $done['problem'] !== null ) {
+				self::_refused( $request, $done['problem'], $block );
+				return null;
+			}
+
+			return [ 'forms' => $forms ] + $done;
 		}
 
 		/**

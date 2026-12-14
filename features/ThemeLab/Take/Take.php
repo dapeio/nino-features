@@ -51,10 +51,11 @@ namespace Nino\Modules\ThemeLab {
 		 *	@param		string		$block				The key of the block in the working theme
 		 *	@param		string		$locale				The language of the labels
 		 *	@param		string		$from					The key of the block in the pool where it was taken from the pool, else ''
+		 *	@param		array|null	$forms				The forms of the block that were taken, '' for block.tpl: the looks of those forms alone are listed - of a pool block the ones its parts bring that those templates do not name are left out. null lists them all
 		 *
 		 *	@return 	array											[ [ 'component', 'look', 'group', 'label', 'fetch' => bool ], ... ] by component and look; for a block of the pool each entry has 'named', 'have', 'room' - how many more looks of the component the part of the working theme can take - and 'limit', the most a part has of one component as well
 		 */
-		public static function looks( array &$appData, string $kind, string $key, string $block, string $locale, string $from = '' ): array {
+		public static function looks( array &$appData, string $kind, string $key, string $block, string $locale, string $from = '', ?array $forms = null ): array {
 
 			$listed = \Nino\Blocks::all( $appData )[$block] ?? null;
 
@@ -63,15 +64,21 @@ namespace Nino\Modules\ThemeLab {
 
 			$named = [];
 
-			foreach( array_merge( [ (array) ( $listed['looks'] ?? [] ) ], array_column( (array) ( $listed['variants'] ?? [] ), 'looks' ) ) as $looks )
-				foreach( is_array( $looks ) === true ? $looks : [] as $component => $words )
+			$lists = $forms === null || in_array( '', $forms, true ) === true ? [ (array) ( $listed['looks'] ?? [] ) ] : [];
+
+			foreach( (array) ( $listed['variants'] ?? [] ) as $name => $variant )
+				if( $forms === null || in_array( (string) $name, $forms, true ) === true )
+					$lists[] = (array) ( $variant['looks'] ?? [] );
+
+			foreach( $lists as $looks )
+				foreach( $looks as $component => $words )
 					foreach( (array) $words as $look )
 						$named[(string) $component][(string) $look] = true;
 
 			ksort( $named );
 
 			if( $from !== '' )
-				return self::_poolLooks( $appData, $from, $named, $locale );
+				return self::_poolLooks( $appData, $from, $named, $locale, $forms !== null );
 
 			$source = [];
 
@@ -116,10 +123,11 @@ namespace Nino\Modules\ThemeLab {
 		 *	@param		string		$from					The key of the block in the pool
 		 *	@param		array			$named				component => look => true, the looks the templates of the copy name
 		 *	@param		string		$locale				The language of the labels
+		 *	@param		bool			$only					Whether the looks the templates do not name are left out: forms were taken, and the parts of the block are those of all its forms
 		 *
 		 *	@return 	array											As looks() answers it, each entry with 'named' - the templates of the copy name the look -, 'have' - the working theme has the look: it is not fetched and stays as it is -, 'room' and 'limit' (see looks())
 		 */
-		private static function _poolLooks( array &$appData, string $from, array $named, string $locale ): array {
+		private static function _poolLooks( array &$appData, string $from, array $named, string $locale, bool $only = false ): array {
 
 			$carried = [];
 
@@ -129,7 +137,7 @@ namespace Nino\Modules\ThemeLab {
 
 			$all = $named;
 
-			foreach( $carried as $component => $words )
+			foreach( $only === true ? [] : $carried as $component => $words )
 				foreach( array_keys( $words ) as $look )
 					$all[$component][$look] = true;
 
