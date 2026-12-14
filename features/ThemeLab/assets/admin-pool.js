@@ -5,7 +5,7 @@
  *											chose, the window - is its own, so is the prefix of the ids in its window, and the two windows never stand over each other.
  *
  *											The block pool is a window over the lab: the blocks of every source there is to import from - the pool of the project (the blocks the project has of its own and the ones the feature delivers) and each
- *											theme - as live tiles, and the way to import one into the working theme with a click. The look pool is the same window for the looks of components: one look of one component in each tile, in the
+ *											theme - as live tiles, and the way to import the forms of one into the working theme. The look pool is the same window for the looks of components: one look of one component in each tile, in the
  *											stylesheet of the working theme, from the pool of the project (its own looks and the ones the feature delivers) - there is no choice of a source, and the choice over the tiles is the component.
  *
  *											One request (theme-lab/pool-list, theme-lab/lookpool-list) reads every row; it is made when the window is opened and the list is older than half a minute. The directory (Nino.adminUi.directory with views)
