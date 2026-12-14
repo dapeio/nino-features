@@ -1,0 +1,6 @@
+/*	Copy, field: the text and the button stand in one frame like an input, the button set off by a line at its start. The lines are drawn from the text colour and not from the line colour of the brand, because the frame is what makes the field and has to stand out from every ground. The padding sits on the text and not on the frame, so that the text keeps its room when the button is hidden; the button is never given a display of its own, because a hidden button has to stay hidden	*/
+.copy--look-field { align-items: stretch; gap: 0; border: var(--page-line) solid color-mix( in srgb, currentColor 60%, transparent ); border-radius: var(--copy-radius); }
+.copy--look-field .copy-text { padding: var(--page-space-1) var(--page-space-2); }
+.copy--look-field .copy-button { border-width: 0; border-inline-start: var(--page-line) solid color-mix( in srgb, currentColor 60%, transparent ); border-radius: 0; }
+.copy--look-field .copy-button:hover { border-inline-start-color: currentColor; }
+.copy--look-field .copy-button.copy-is-done, .copy--look-field .copy-button.copy-is-failed { border-inline-start-color: var(--brand-accent); }

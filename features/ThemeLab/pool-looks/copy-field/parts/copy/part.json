@@ -1,0 +1,17 @@
+{
+	"contract": "copy@^2.0",
+	"looks": {
+		"copy": {
+			"field": {
+				"label": {
+					"de_DE": "Feld",
+					"en_US": "Field"
+				},
+				"directions": [
+					"classic",
+					"modern"
+				]
+			}
+		}
+	}
+}
