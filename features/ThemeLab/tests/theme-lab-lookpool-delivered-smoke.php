@@ -550,6 +550,7 @@ check( 'a look that has nothing left for its css has no css: the ones planned, a
 
 // The directions each look speaks, in the order the kernel keeps them in
 $directions = [
+	'accordion-accent' => [ 'classic', 'modern' ],
 	'accordion-boxed' => [ 'soft', 'classic' ],
 	'accordion-filled' => [ 'soft', 'modern' ],
 	'accordion-item-chevron' => [ 'clear', 'classic', 'modern' ],
@@ -638,8 +639,10 @@ $directions = [
 	'header-logo-large' => [ 'poster' ],
 	'header-logo-small' => [ 'clear', 'technical' ],
 	'header-nav-bold' => [ 'sharp', 'poster' ],
+	'header-nav-box' => [ 'sharp', 'classic' ],
 	'header-nav-caps' => [ 'clear', 'sharp' ],
 	'header-nav-center' => [ 'editorial', 'classic' ],
+	'header-nav-dot' => [ 'playful', 'modern' ],
 	'header-nav-fine' => [ 'fine' ],
 	'header-nav-large' => [ 'editorial', 'poster' ],
 	'header-nav-wide' => [ 'clear', 'fine' ],

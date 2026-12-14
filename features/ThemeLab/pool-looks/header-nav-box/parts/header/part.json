@@ -1,0 +1,17 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"header-nav": {
+			"box": {
+				"label": {
+					"de_DE": "Kasten am gewählten",
+					"en_US": "Box at the current one"
+				},
+				"directions": [
+					"sharp",
+					"classic"
+				]
+			}
+		}
+	}
+}

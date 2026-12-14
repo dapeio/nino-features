@@ -1,0 +1,17 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"accordion": {
+			"accent": {
+				"label": {
+					"de_DE": "Offener in Akzent",
+					"en_US": "Open one in accent"
+				},
+				"directions": [
+					"classic",
+					"modern"
+				]
+			}
+		}
+	}
+}

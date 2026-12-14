@@ -1,0 +1,17 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"header-nav": {
+			"dot": {
+				"label": {
+					"de_DE": "Punkt am gewählten",
+					"en_US": "Dot at the current one"
+				},
+				"directions": [
+					"playful",
+					"modern"
+				]
+			}
+		}
+	}
+}
