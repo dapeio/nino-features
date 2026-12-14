@@ -109,6 +109,10 @@ return [
 				'en_US' => 'Reports that documents refer to a project, so the project is neither deleted nor moved to another client.',
 				'de_DE' => 'Meldet, dass Belege auf ein Projekt verweisen, damit das Projekt weder gelöscht noch einem anderen Kunden zugeordnet wird.',
 			],
+			'/crm/division/holds' => [
+				'en_US' => 'Reports that documents carry a division, so the division is not deleted while one does.',
+				'de_DE' => 'Meldet, dass Belege eine Sparte tragen, damit die Sparte nicht gelöscht wird, solange es einen gibt.',
+			],
 			'/crm/project/withheld' => [
 				'en_US' => 'Reports that a project\'s files are withheld from its client while a released offer for the project can still be ordered; with the portal off nothing is withheld.',
 				'de_DE' => 'Meldet, dass der Kunde die Dateien eines Projekts nicht sieht, solange ein für ihn freigegebenes Angebot des Projekts noch beauftragt werden kann; ohne Portal wird nichts zurückgehalten.',

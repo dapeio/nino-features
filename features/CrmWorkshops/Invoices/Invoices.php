@@ -11,7 +11,7 @@ namespace Nino\Modules\CrmWorkshops {
 	 *
 	 *							One draft for each person: the client of the registration, one line "<title of the event>, <day>" (the word /feature/crm-workshops/invoice/line in the main language of the site) of quantity 1 whose
 	 *							net price makes the price of the event the final amount of the invoice (net(): a price that is no sum of a net and its tax in the rate of the project makes no draft), today as the date, the days of
-	 *							the event as the days of the service, no project. The registration keeps the id of the draft (workshop_registrations.document_id, one registration for each document).
+	 *							the event as the days of the service, no project of the invoice (the division of the project of the event is its division, as an input of its own). The registration keeps the id of the draft (workshop_registrations.document_id, one registration for each document).
 	 *
 	 *							THE ORDERS A DRAFT IS MADE IN. The draft is made by Documents::add() with the mark crm-workshops:<uid of the registration>, in a transaction of crm-documents, and the id is written into the registration
 	 *							afterwards by one statement that names what it expects (the person is still there, and still has no document or the one that was missing) - the two are never in one transaction: add() opens its own,
@@ -104,7 +104,7 @@ namespace Nino\Modules\CrmWorkshops {
 			if( \Nino\Modules\Crm::featureOn( $appData, 'pdf' ) === false )
 				return 'pdf';
 
-			$template = \Nino\Modules\CrmDocuments\Documents::template( $appData, 'invoice', 0 );
+			$template = \Nino\Modules\CrmDocuments\Documents::template( $appData, 'invoice', 0, self::divisionOf( $appData, $event ) );
 
 			if( $template === '' )
 				return 'template';
@@ -435,6 +435,24 @@ namespace Nino\Modules\CrmWorkshops {
 		}
 
 		/**
+		 *	The division an invoice of the event is booked in: the division of the project of the event, the key as the project holds it (also one whose element is gone, and '' for none)
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		array 		$event
+		 *
+		 *	@return 	string|null								null where the event has no project or the project is gone: the invoice then takes the default of the person's client
+		 */
+		private static function divisionOf( array &$appData, array $event ): ?string {
+
+			$id = $event['project'] ?? null;
+
+			if( is_string( $id ) === false || $id === '' || \Nino\Modules\Crm\Projects::get( $appData, $id ) === null )
+				return null;
+
+			return \Nino\Modules\Crm\Projects::state( $appData, $id )['division'];
+		}
+
+		/**
 		 *	The draft of one person: found, adopted or made, and written down as the person's (see the orders in the description of the class). Nothing here opens a transaction: add() has its own
 		 *
 		 *	@param		array 		&$appData
@@ -480,8 +498,9 @@ namespace Nino\Modules\CrmWorkshops {
 			$replayed = false;
 
 			try {
-				$made = \Nino\Modules\CrmDocuments\Documents::add( $appData, 'invoice', (int) $client['id'], [
-					'template_key' => \Nino\Modules\CrmDocuments\Documents::template( $appData, 'invoice', (int) $client['id'] ), 'period_from' => $from, 'period_to' => $to,
+				$division = self::divisionOf( $appData, $fresh );
+				$made = \Nino\Modules\CrmDocuments\Documents::add( $appData, 'invoice', (int) $client['id'], ( $division === null ? [] : [ 'division' => $division, 'division_keeps' => [ $division ] ] ) + [
+					'template_key' => \Nino\Modules\CrmDocuments\Documents::template( $appData, 'invoice', (int) $client['id'], $division ), 'period_from' => $from, 'period_to' => $to,
 					'notes' => sprintf( \Nino\Modules\Crm\Surface\Texts::word( $appData, 'workshops.invoice.note' ), Persons::plain( (string) $fresh['title'], 200 ) ),
 					'lines' => [ [ 'title' => $line, 'unit_code' => 'H87', 'qty' => 1000, 'price' => $net, 'vat_rate' => $rate ] ],
 				], self::mark( (string) $row['uid'] ), $replayed );

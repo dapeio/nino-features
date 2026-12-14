@@ -3655,6 +3655,7 @@ check( 'a save whose answer was lost, sent a second time after its client was sw
 Db::exec( $web, 'DROP INDEX documents_draft_mark' );
 Db::exec( $web, 'DROP INDEX documents_sign' );
 Db::exec( $web, 'ALTER TABLE documents DROP COLUMN draft_mark' );
+Db::exec( $web, 'ALTER TABLE documents DROP COLUMN division' );
 Db::exec( $web, 'UPDATE schema_versions SET version = 3 WHERE package = \'crm-documents\'' );
 $upgraded = docRequest( $markWhere );
 $columns = array_column( Db::rows( $upgraded, 'PRAGMA table_info( documents )' ), 'name' );
@@ -3662,7 +3663,7 @@ $index = Db::row( $upgraded, 'SELECT sql FROM sqlite_master WHERE type = \'index
 $registered = Db::row( $upgraded, 'SELECT version FROM schema_versions WHERE package = \'crm-documents\'' );
 $signIndex = Db::row( $upgraded, 'SELECT sql FROM sqlite_master WHERE type = \'index\' AND name = \'documents_sign\'' );
 
-check( 'a file that the package made at version 3 gets the column of the mark and its index and the index of the signatures when the package opens it, and the register says 5', in_array( 'draft_mark', $columns, true ) === true && str_contains( (string) ( $index['sql'] ?? '' ), 'UNIQUE' ) === true && str_contains( (string) ( $signIndex['sql'] ?? '' ), 'sign_id' ) === true && ( $registered['version'] ?? 0 ) === 5 );
+check( 'a file that the package made at version 3 gets the column of the mark and its index, the index of the signatures and the column of the division when the package opens it, and the register says 6', in_array( 'draft_mark', $columns, true ) === true && in_array( 'division', $columns, true ) === true && str_contains( (string) ( $index['sql'] ?? '' ), 'UNIQUE' ) === true && str_contains( (string) ( $signIndex['sql'] ?? '' ), 'sign_id' ) === true && ( $registered['version'] ?? 0 ) === 6 );
 
 $gone = docWorld( 'docs-gone' );
 $goneWeb = docRequest( $gone[1] );
@@ -3697,7 +3698,7 @@ $goneWeb = docRequest( $gone[1] );
 docSignIn( $goneWeb, 'admin@example.org' );
 ninoWarnings();
 
-check( 'the package removed: the folder is gone and the data is listed as that of a package that is not installed, with its two tables', $removed === true && \Nino\Features::get( $goneProject, 'crm-documents' ) === null && \Nino\Modules\Crm\Db::orphans( $goneWeb ) === [ [ 'package' => 'crm-documents', 'version' => 5, 'tables' => [ 'documents', 'document_lines' ], 'installed' => false ] ] );
+check( 'the package removed: the folder is gone and the data is listed as that of a package that is not installed, with its two tables', $removed === true && \Nino\Features::get( $goneProject, 'crm-documents' ) === null && \Nino\Modules\Crm\Db::orphans( $goneWeb ) === [ [ 'package' => 'crm-documents', 'version' => 6, 'tables' => [ 'documents', 'document_lines' ], 'installed' => false ] ] );
 
 $goneDelete = docPost( $goneWeb, 'crm-clients/delete', [ 'id' => $keepClient, 'confirm' => \Nino\Modules\Crm\Clients::get( $goneWeb, $keepClient )['number'] ] );
 $goneWipe = docPost( $goneWeb, 'crm/wipe', [ 'confirm' => \Nino\Modules\Crm\Wipe::word( $goneWeb ) ] );

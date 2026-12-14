@@ -17,7 +17,8 @@ namespace Nino\Modules\CrmDocuments {
 	 *
 	 *								Besides it the class makes the drafts that come from another document - the invoice of an offer (fromOffer()), the credit note of an invoice (creditOf()) and the copy of a document (copy()) - and the PDF of a
 	 *								draft as its template would make it now (preview()), which stores nothing and takes no number. The credit note is held to the invoice it takes back: its lines, the tax of each rate (creditVat()) and the sum of
-	 *								the credit notes together (creditCheck()). What finalise() and preview() refuse with is in the class Documents.
+	 *								the credit notes together (creditCheck()). All three hold the division of their source (the credit note: of its invoice, whatever else is said - Documents::change() refuses a draft of one that is told another), the key as the
+	 *								source holds it, none where it has none; the key of the source is always taken, also where no division has it any more. What finalise() and preview() refuse with is in the class Documents.
 	 *
 	 *	@package						Dape/Nino
 	 */
@@ -666,6 +667,8 @@ namespace Nino\Modules\CrmDocuments {
 				'date' => $date, 'due_date' => $category === 'invoice' ? Documents::dayAfter( $appData, $date, 'payment_days' ) : null, 'valid_until' => null, 'period_from' => $source['period_from'], 'period_to' => $source['period_to'],
 				'template_key' => '', 'inputs' => [], 'notes' => '', 'lines' => $lines, 'amounts' => $totals['amounts'], 'project' => Documents::projectKept( $appData, (string) $source['project'], $source['client_id'] ),
 				'buyer_reference' => $category === 'credit' ? $source['buyer_reference'] : $client['buyer_reference'],
+				// The division of the source, however it came to be: a credit note is booked where its invoice is, an invoice from an offer where the offer is - and neither is told one
+				'division' => (string) $source['division'],
 			] + $totals;
 
 			return (array) Documents::get( $appData, Documents::insert( $appData, $values, 'draft', $joined ) );
@@ -768,7 +771,7 @@ namespace Nino\Modules\CrmDocuments {
 
 			$tag = Render::tag( $source['category'] );
 			$keeps = $source['template_key'] !== '' && Crm::featureOn( $appData, 'pdf' ) === true && isset( \Nino\Modules\Pdf::templates( $appData, $tag )[$source['template_key']] ) === true;
-			$input = [ 'template_key' => $keeps === true ? $source['template_key'] : '', 'inputs' => $keeps === true ? $source['inputs'] : [], 'project' => Documents::projectKept( $appData, (string) $source['project'], $source['client_id'] ) ];
+			$input = [ 'template_key' => $keeps === true ? $source['template_key'] : '', 'inputs' => $keeps === true ? $source['inputs'] : [], 'project' => Documents::projectKept( $appData, (string) $source['project'], $source['client_id'] ), 'division' => (string) $source['division'], 'division_keeps' => [ (string) $source['division'] ] ];
 
 			if( in_array( $source['category'], Documents::PLAIN, true ) === true )
 				return Documents::add( $appData, $source['category'], $source['category'] === 'contract' ? 0 : $source['client_id'], $input + [ 'title' => $source['title'] ] + ( $source['category'] === 'contract' ? [ 'parent_id' => $source['parent_id'] ] : [] ) );

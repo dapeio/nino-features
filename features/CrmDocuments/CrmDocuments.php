@@ -165,7 +165,7 @@ namespace Nino\Modules {
 		 */
 		private static function schema( array &$appData ): bool {
 
-			return Db::addSchema( $appData, [ 'package' => self::KEY, 'version' => 5, 'tables' => [ 'documents', 'document_lines' ], 'file' => __DIR__. '/schema.php' ] );
+			return Db::addSchema( $appData, [ 'package' => self::KEY, 'version' => 6, 'tables' => [ 'documents', 'document_lines' ], 'file' => __DIR__. '/schema.php' ] );
 		}
 	}
 }

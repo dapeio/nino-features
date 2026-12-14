@@ -17,6 +17,10 @@ return [
 	'client-delete.line-drafts' => 'Entwürfe von Belegen: %s',
 	'client-delete.line-fixed' => 'Festgeschriebene Belege: %s',
 
+	// division-hold
+	'division-hold.names' => 'Belege',
+	'division-hold.why' => 'Belege tragen diese Sparte.',
+
 	// doc
 	'doc.accept-done' => 'Das Angebot wurde als angenommen markiert.',
 	'doc.block-client' => 'Kunde',

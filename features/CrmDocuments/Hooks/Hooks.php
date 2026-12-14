@@ -11,7 +11,8 @@ namespace Nino\Modules\CrmDocuments {
 
 	/**
 	 *	Hooks		What the documents answer where the core asks and what they hold of a client: the deletion of a client (a client with a document that is fixed is not deleted, and its drafts go with it), the test phase,
-	 *							the projects (documents that name a project keep it from being deleted and from changing its client; an offer that can still be ordered holds the files of its project back), the first screen of the CRM, what each client still owes and the settings.
+	 *							the projects (documents that name a project keep it from being deleted and from changing its client; an offer that can still be ordered holds the files of its project back), the divisions (documents that hold a division keep it from being deleted),
+	 *							the first screen of the CRM, what each client still owes and the settings.
 	 *
 	 *							A document that is finalised is the books and is never deleted by a step of a package: the deletion of a client refuses while the client has one - the plan names the refusal in front of those of the core -,
 	 *							the drafts are the only rows that go, and nothing is deleted without a step the owner asked for. The refusal is asked again inside the transaction of the deletion, with the write lock held, so that a document
@@ -52,6 +53,7 @@ namespace Nino\Modules\CrmDocuments {
 			$wipe = Wipe::add( $appData, [ 'package' => 'crm-documents', 'key' => 'documents', 'count' => true, 'rows' => [ self::class, 'wipeRows' ], 'rows_before' => 'clients', 'leftover' => [ self::class, 'wipeFiles' ] ] );
 
 			\Nino\Callbacks::registerCallback( $appData, \Nino\Modules\Crm\Projects::HOLDS, [ self::class, 'callbackProjectHolds' ] );
+			\Nino\Callbacks::registerCallback( $appData, \Nino\Modules\Crm\Divisions::HOLDS, [ self::class, 'callbackDivisionHolds' ] );
 			\Nino\Callbacks::registerCallback( $appData, \Nino\Modules\Crm\Projects::WITHHELD, [ self::class, 'callbackProjectWithheld' ] );
 			\Nino\Callbacks::registerCallback( $appData, \Nino\Modules\Crm\Projects::FIGURES, [ self::class, 'callbackProjectFigures' ] );
 			\Nino\Callbacks::registerCallback( $appData, \Nino\Modules\Crm\Overview::HOOK, [ self::class, 'callbackOverview' ] );
@@ -79,6 +81,26 @@ namespace Nino\Modules\CrmDocuments {
 
 			if( $count > 0 )
 				$args['holds'][] = [ 'key' => 'crm-documents', 'count' => $count, 'delete' => true, 'client' => true, 'why' => Texts::word( $appData, 'project-hold.why' ), 'names' => Texts::word( $appData, 'project-hold.names' ), 'delete_code' => 'crm_documents_project_named', 'client_code' => 'crm_documents_project_client' ];
+		}
+
+		/**
+		 *	'/crm/division/holds': the documents that hold a division, in every state, keep it from being deleted. A division that no document holds adds nothing; a package that is off does not answer, which the core does not take for a hold (the key of a division
+		 *	whose element is gone stays on the documents and is shown as it is). The sentence and the name of the hold are words of the surface in the language of the request. Reads only
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		array 		&$args				division and holds
+		 *
+		 *	@return 	void
+		 */
+		public static function callbackDivisionHolds( array &$appData, array &$args ): void {
+
+			if( is_string( $args['division'] ?? null ) === false || $args['division'] === '' || is_array( $args['holds'] ?? null ) === false )
+				return;
+
+			$count = (int) ( Db::row( $appData, 'SELECT COUNT(*) AS n FROM documents WHERE division = :division', [ 'division' => $args['division'] ] )['n'] ?? 0 );
+
+			if( $count > 0 )
+				$args['holds'][] = [ 'key' => 'crm-documents', 'count' => $count, 'why' => Texts::word( $appData, 'division-hold.why' ), 'names' => Texts::word( $appData, 'division-hold.names' ) ];
 		}
 
 		/**

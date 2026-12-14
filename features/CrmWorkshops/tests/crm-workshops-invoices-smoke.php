@@ -685,6 +685,56 @@ check( 'a fixed invoice is not made a second time: the people have it, the regis
 check( 'the drafts of the suite made no warning or notice of PHP', ninoWarnings() === [] );
 
 
+echo "The division of a draft\n";
+
+// A draft is made by Documents::add(), which gives a draft that is not told a division the default of its client: the person of the day whose client has one has an invoice of it, the one whose client has none has an invoice without
+[ $whereD, $sessionsD ] = wsSeller( 'invoices-division' );
+$crmD = $sessionsD['crm@example.org'];
+$madeD = wsAnswer( $whereD, $sessionsD['admin@example.org'], 'elements/save', [ 'type' => 'crm-divisions', 'uri' => 'qzdiv', 'locale' => 'de_DE', 'isNew' => true, 'fields' => [ 'title' => 'Qz division', 'order' => 10 ] ] );
+[ $dayD, $peopleD ] = wsDay( $whereD, $crmD, 11900, 2, 'Kurs Sparte', 'q' );
+$clientD = (int) wsRows( $whereD, 'SELECT client_id FROM workshop_registrations WHERE uid = :uid', [ 'uid' => $peopleD[0] ] )[0]['client_id'];
+wsExec( $whereD, 'UPDATE clients SET division = \'qzdiv\' WHERE id = :id', [ 'id' => $clientD ] );
+[ $statusD ] = wsPost( $whereD, $crmD, 'crm-workshops/invoices-make', [ 'uid' => $dayD, 'ids' => $peopleD ], [ 'set' => $late ] );
+$divisionsD = array_column( wsRows( $whereD, 'SELECT r.uid, d.division, d.client_id FROM workshop_registrations r JOIN documents d ON d.id = r.document_id' ), 'division', 'uid' );
+
+check( 'the invoice of a person of the day holds the default of the division of its client, as every draft does that is made with no division named: the first has the division, the second none', $madeD === '200 -' && $statusD === 200 && count( $divisionsD ) === 2
+	&& $divisionsD[$peopleD[0]] === 'qzdiv' && $divisionsD[$peopleD[1]] === '' );
+
+// The invoice of a day with a project holds the division of the project, over the default of the client of the person: the project is made for a host client, so that it is the division of the project that the event is booked in. A project whose division has no element gives its key, a project that is gone leaves the default of the client
+$projectDivision = static function ( string $title, string $division ) use ( $whereD, $sessionsD ): string {
+
+	$a = wsRequest( $whereD, $sessionsD['admin@example.org'] );
+	$host = (array) \Nino\Modules\Crm\Clients::add( $a, [ 'name' => 'Host '. $title, 'email' => 'host'. bin2hex( random_bytes( 3 ) ). '@example.org', 'street' => 'Weg 1', 'zip' => '12345', 'city' => 'Berlin' ] );
+	$made = (array) \Nino\Modules\Crm\Projects::add( $a, (int) ( $host['id'] ?? $host['client']['id'] ?? 0 ), [ 'title' => $title ], [ 'source' => \Nino\Modules\CrmWorkshops::KEY, 'text' => 'Made for the test', 'ref' => $title ] );
+	$id = (string) ( $made['project']['id'] ?? $made['id'] ?? '' );
+	\Nino\Modules\Crm\Db::exec( $a, 'INSERT INTO project_states ( project, division ) VALUES ( :project, :division ) ON CONFLICT ( project ) DO UPDATE SET division = excluded.division', [ 'project' => $id, 'division' => $division ] );
+	\Nino\Modules\Crm\Db::close( $a );
+
+	return $id;
+};
+$divisionOfDay = static function ( string $title, ?string $project ) use ( $whereD, $crmD, $late ): string {
+
+	[ $day, $people ] = wsDay( $whereD, $crmD, 11900, 1, $title, 'r'. substr( md5( $title ), 0, 6 ) );
+	$client = (int) wsRows( $whereD, 'SELECT client_id FROM workshop_registrations WHERE uid = :uid', [ 'uid' => $people[0] ] )[0]['client_id'];
+	wsExec( $whereD, 'UPDATE clients SET division = \'qzdiv\' WHERE id = :id', [ 'id' => $client ] );
+
+	if( $project !== null )
+		wsExec( $whereD, 'UPDATE workshop_events SET project = :project WHERE uid = :uid', [ 'project' => $project, 'uid' => $day ] );
+
+	wsPost( $whereD, $crmD, 'crm-workshops/invoices-make', [ 'uid' => $day, 'ids' => $people ], [ 'set' => $late ] );
+
+	return (string) ( wsRows( $whereD, 'SELECT d.division FROM workshop_registrations r JOIN documents d ON d.id = r.document_id WHERE r.uid = :uid', [ 'uid' => $people[0] ] )[0]['division'] ?? '#' );
+};
+wsAnswer( $whereD, $sessionsD['admin@example.org'], 'elements/save', [ 'type' => 'crm-divisions', 'uri' => 'qzproj', 'locale' => 'de_DE', 'isNew' => true, 'fields' => [ 'title' => 'Qz project division', 'order' => 20 ] ] );
+$ofProject = $divisionOfDay( 'Kurs Projekt', $projectDivision( 'Event project', 'qzproj' ) );
+$ofBare = $divisionOfDay( 'Kurs Projekt leer', $projectDivision( 'Bare event project', '' ) );
+$ofOrphan = $divisionOfDay( 'Kurs Projekt Waise', $projectDivision( 'Orphan event project', 'qzgone' ) );
+$ofGone = $divisionOfDay( 'Kurs Projekt weg', 'p0000000000000000' );
+$ofNone = $divisionOfDay( 'Kurs ohne Projekt', null );
+
+check( 'the invoice of a day holds the division of the project of the event, though the client of the person has another default: the key of the project, none where the project has none, a key no division has, and where the project is gone or there is none the default of the client',
+	$ofProject === 'qzproj' && $ofBare === '' && $ofOrphan === 'qzgone' && $ofGone === 'qzdiv' && $ofNone === 'qzdiv' );
+
 echo "The amounts\n";
 
 /**
@@ -944,6 +994,22 @@ $register = wsRows( $whereS, "SELECT version, tables FROM schema_versions WHERE 
 check( 'the file of version 1 is raised to 2 by the step: the project column of the events, the document columns of the people, the table of the host and the indexes, the register says 2 with the table in it, and two processes at the same moment raise it once', $stepped === [ [ 2 ], [ 2 ] ] && in_array( 'project', $columns( 'workshop_events' ), true ) === true && in_array( 'document_id', $columns( 'workshop_registrations' ), true ) === true && in_array( 'document_refused', $columns( 'workshop_registrations' ), true ) === true && $columns( 'workshop_host' ) === [ 'id', 'client_id', 'since' ] && (int) $register['version'] === 2 && in_array( 'workshop_host', (array) json_decode( (string) $register['tables'], true ), true ) === true && count( wsRows( $whereS, "SELECT name FROM sqlite_master WHERE type = 'index' AND name IN ( 'workshop_events_project', 'workshop_registrations_document' )" ) ) === 2 );
 check( '...the rows of version 1 are as they were, with the new columns empty, and the event is the one it was', wsRows( $whereS, 'SELECT uid, state, client_id, attended_at FROM workshop_registrations ORDER BY id' ) === $rowsV1 && array_unique( array_column( wsRows( $whereS, 'SELECT project, document_id FROM workshop_events, workshop_registrations' ), 'project' ) ) === [ null ] && wsBody( $whereS, $crmS, 'crm-workshops/get', [ 'uid' => $keptEvent ] )['event']['uid'] === $keptEvent );
 check( '...the second document of one registration, and the host table of a second row, are refused by the file: a unique document and a single host', ( static function() use ( $whereS, $keptPeople ): bool { $a = wsRequest( $whereS ); $pdo = \Nino\Modules\Crm\Db::pdo( $a ); $pdo->exec( 'UPDATE workshop_registrations SET document_id = 5 WHERE id = 1' ); try { $pdo->exec( 'UPDATE workshop_registrations SET document_id = 5 WHERE id = 2' ); return false; } catch( \PDOException ) { } $pdo->exec( 'UPDATE workshop_registrations SET document_id = NULL' ); try { $pdo->exec( 'INSERT INTO workshop_host ( id, client_id, since ) VALUES ( 2, 1, 1 )' ); return false; } catch( \PDOException ) { return true; } } )() );
+// The template of the draft is looked for in the division of the project of the event first: the client of the person has an older invoice of the division of the project with one template and a newer one of its own division with another
+[ $dayT, $peopleT ] = wsDay( $whereD, $crmD, 11900, 1, 'Kurs Vorlage', 'tp' );
+$clientT = (int) wsRows( $whereD, 'SELECT client_id FROM workshop_registrations WHERE uid = :uid', [ 'uid' => $peopleT[0] ] )[0]['client_id'];
+wsExec( $whereD, 'UPDATE clients SET division = \'qzdiv\' WHERE id = :id', [ 'id' => $clientT ] );
+wsExec( $whereD, 'UPDATE workshop_events SET project = :project WHERE uid = :uid', [ 'project' => $projectDivision( 'Template project', 'qzproj' ), 'uid' => $dayT ] );
+$aT = wsRequest( $whereD, $sessionsD['admin@example.org'] );
+$oldT = (array) \Nino\Modules\CrmDocuments\Documents::add( $aT, 'invoice', $clientT, [ 'template_key' => 'credit-note', 'division' => 'qzproj', 'lines' => [ [ 'title' => 'Old', 'unit_code' => 'H87', 'qty' => 1000, 'price' => 100, 'vat_rate' => 0 ] ] ] );
+$newT = (array) \Nino\Modules\CrmDocuments\Documents::add( $aT, 'invoice', $clientT, [ 'template_key' => 'invoice', 'division' => 'qzdiv', 'lines' => [ [ 'title' => 'New', 'unit_code' => 'H87', 'qty' => 1000, 'price' => 100, 'vat_rate' => 0 ] ] ] );
+$withT = [ \Nino\Modules\CrmDocuments\Documents::template( $aT, 'invoice', $clientT ), \Nino\Modules\CrmDocuments\Documents::template( $aT, 'invoice', $clientT, 'qzproj' ) ];
+\Nino\Modules\Crm\Db::close( $aT );
+wsPost( $whereD, $crmD, 'crm-workshops/invoices-make', [ 'uid' => $dayT, 'ids' => $peopleT ], [ 'set' => $late ] );
+$madeT = wsRows( $whereD, 'SELECT d.template_key, d.division FROM workshop_registrations r JOIN documents d ON d.id = r.document_id WHERE r.uid = :uid', [ 'uid' => $peopleT[0] ] )[0] ?? [];
+
+check( 'the invoice of a day takes the template of the newest invoice of the client in the division of the project of the event, though a newer invoice of another division has another: the template of the first, in the division of the project',
+	is_array( $oldT['document'] ?? $oldT ) === true && $withT === [ 'invoice', 'credit-note' ] && ( $madeT['template_key'] ?? '' ) === 'credit-note' && ( $madeT['division'] ?? '' ) === 'qzproj' );
+
 ninoWarnings();
 
 foreach( $GLOBALS['wsSandboxes'] as $dir )

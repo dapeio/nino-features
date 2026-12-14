@@ -75,7 +75,7 @@ namespace Nino\Modules\CrmDocuments {
 		];
 
 		// The fields of a draft a post may carry
-		private const array FIELDS = [ 'date', 'due_date', 'valid_until', 'period_from', 'period_to', 'template_key', 'inputs', 'reverse_charge', 'lines', 'title', 'project', 'buyer_reference' ];
+		private const array FIELDS = [ 'date', 'due_date', 'valid_until', 'period_from', 'period_to', 'template_key', 'inputs', 'reverse_charge', 'lines', 'title', 'project', 'buyer_reference', 'division' ];
 
 		/**
 		 *	Enter the actions of the package
@@ -108,7 +108,8 @@ namespace Nino\Modules\CrmDocuments {
 		}
 
 		/**
-		 *	The documents by the filters, the clients and years to filter by, the settings the screen draws with, the active items of the catalogue a line is filled from and what the export of the list can do (export: whether the ZIP
+		 *	The documents by the filters (category, state, year, client, project and division: without the word division all documents, '' those without a division, a key those that hold exactly that key - one that no division has any more too -; a division that
+		 *	is no text or no key is the 400 crm_documents_format at division), the clients and years to filter by, the settings the screen draws with, the active items of the catalogue a line is filled from and what the export of the list can do (export: whether the ZIP
 		 *	can be made, for how many documents, and how many documents of the year of the filter have a PDF file)
 		 */
 		public static function apiList( array &$appData, array &$request ): void {
@@ -144,6 +145,17 @@ namespace Nino\Modules\CrmDocuments {
 
 			if( $project !== '' )
 				$filter['project'] = $project;
+
+			// The division is none without a word of it ('' is the documents that have none, a key those that hold it, also a key that no division has any more) and a text of the form of a key; anything else is no filter and no leave to show all
+			if( array_key_exists( 'division', $data ) === true ) {
+
+				if( is_string( $data['division'] ) === false || ( $data['division'] !== '' && preg_match( Projects::PHASE_KEY, $data['division'] ) !== 1 ) ) {
+					\Nino\Http::fail( $request, 400, 'the filter is not valid', 'crm_documents_format', [], 'division' );
+					return;
+				}
+
+				$filter['division'] = $data['division'];
+			}
 
 			Endpoint::run( $request, static function() use ( &$appData, &$request, $filter ): void {
 
@@ -455,7 +467,8 @@ namespace Nino\Modules\CrmDocuments {
 		}
 
 		/**
-		 *	Add a draft (no id: category and client_id) or change one (id and version). A finalised document takes its notes and nothing else. The version is the number of writes of the draft that the request read (every answer
+		 *	Add a draft (no id: category and client_id) or change one (id and version). A division ('' for none, a key of a division of the CRM or the key the draft holds) may be named: a draft that is not told one takes the division of its project (none where it holds none), else - without a project - the default of its client; a division
+		 *	that is none of those is the 400 crm_documents_format at division. A finalised document takes its notes and nothing else. The version is the number of writes of the draft that the request read (every answer
 		 *	that holds a document has it): where the draft has been written since - in another window - the answer is the 409 crm_documents_draft_changed and nothing is written; where a request of a draft has none it is the 400.
 		 *	The notes of a finalised document are written from the version that was read in the same way: the 409 is crm_documents_notes_changed, and a request without a version is the 400. A 409 for a version that is old holds what is stored
 		 *	(document, and credit_before as in the answer of a write), so that the window that was refused can tell its own write that was stored but never answered from the write of another window.

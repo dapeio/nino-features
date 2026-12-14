@@ -6,6 +6,7 @@ namespace Nino\Modules\CrmDocuments {
 	use Nino\Modules\Crm\Clients;
 	use Nino\Modules\Crm;
 	use Nino\Modules\Crm\Db;
+	use Nino\Modules\Crm\Divisions;
 	use Nino\Modules\Crm\Logbook;
 	use Nino\Modules\Crm\Projects;
 	use Nino\Modules\Crm\Records;
@@ -25,7 +26,7 @@ namespace Nino\Modules\CrmDocuments {
 	 *								  state                   the state does not allow it
 	 *								  changed, notes_changed  the draft, or the notes of a finalised document, was written since the version the caller read
 	 *								  date:<field>, period    a date that is none; a period of one day or from after to
-	 *								  long:<field>, format:<field>   notes, inputs, template_key, buyer_reference; for the documents without lines also title, and lines
+	 *								  long:<field>, format:<field>   notes, inputs, template_key, buyer_reference; for the documents without lines also title, and lines; format:division is a division that is none of the divisions of the core and not the one the document holds
 	 *								  empty:title             a document without lines has no title
 	 *								  reverse                 a reverse charge where the document has VAT mode small_business
 	 *								  lines, total            more than MAX_LINES lines; a net total past Money::MAX_TOTAL
@@ -38,6 +39,9 @@ namespace Nino\Modules\CrmDocuments {
 	 *								  render, exists:<path>, write   the PDF could not be made, is there already (at that path), could not be written; exists:<path> and write are also what the electronic invoice (XRechnung) is refused with, its path ending in .xml
 	 *								  portal                  at remind() with a mail: the mail goes to the accounts of the client, which the portal brings
 	 *								  released                at remind() with a mail: the invoice is not released, so that the client could not find it in the portal
+	 *								The division of a document (the key of a division of the core, '' for none) is set where the document is made and is read as it stands, never from the client it is frozen with (client_json): a key whose element is gone stays on the
+	 *								document and is shown as it is. A new document that is not told one takes the division of its project (also none, where the project has none), else - for a document without a project - the default of its client, else none; a draft that moves to another project or client takes the new default where it
+	 *								held the old one; a credit note holds the division of its invoice (a draft of one that is told another is refused), and an invoice made from an offer and a copy hold the division of their source.
 	 *								A database failure is a \PDOException the caller answers. Beside the steps there are the readings of Figures (summary, figures, ledger, needs, recent), the finalising of Finalise and the hooks of Hooks.
 	 *
 	 *	@package						Dape/Nino
@@ -84,7 +88,7 @@ namespace Nino\Modules\CrmDocuments {
 		 *	The documents, the newest first
 		 *
 		 *	@param		array 		&$appData
-		 *	@param		array 		$filter				category, state (or expired), year, client_id, project (the id of a project)
+		 *	@param		array 		$filter				category, state (or expired), year, client_id, project (the id of a project), division ('' for the documents without one, a key for the documents that hold exactly it - a key no division has any more too -; no entry for all of them, and an entry that is no text is none of them)
 				 *
 		 *	@return 	array											Each with its client's title as the document shows it, open (what of an invoice that is open or sent is still asked for: its gross less the credit notes finalised for it, never below 0; 0 for any other document), credited (what the credit notes took of an invoice) and whether it is expired (an offer) or overdue (an invoice), and the key of the PDF template it was made with (template_key, '' for none), and paid_notice, the day the customer reported that it paid the invoice ('' for none)
 		 */
@@ -126,9 +130,16 @@ namespace Nino\Modules\CrmDocuments {
 				$params['project'] = $filter['project'];
 			}
 
+			if( array_key_exists( 'division', $filter ) === true ) {
+				$where[] = is_string( $filter['division'] ) === true ? 'd.division = :division' : '0 = 1';
+
+				if( is_string( $filter['division'] ) === true )
+					$params['division'] = $filter['division'];
+			}
+
 			$titles = Projects::titles( $appData );
 
-			$rows = Db::rows( $appData, 'SELECT d.id, d.category, d.number, d.title, d.state, d.date, d.due_date, d.valid_until, d.gross, d.client_id, d.parent_id, d.project, d.template_key, d.client_json, d.released, d.reminded_at, d.reminded_mail, d.sign_id, d.sign_state, c.company AS live_company, c.name AS live_name, c.email AS live_email,
+			$rows = Db::rows( $appData, 'SELECT d.id, d.category, d.number, d.title, d.state, d.date, d.due_date, d.valid_until, d.gross, d.client_id, d.parent_id, d.project, d.division, d.template_key, d.client_json, d.released, d.reminded_at, d.reminded_mail, d.sign_id, d.sign_state, c.company AS live_company, c.name AS live_name, c.email AS live_email,
 				d.gross + COALESCE( ( SELECT SUM( k.gross ) FROM documents k WHERE k.parent_id = d.id AND k.category = \'credit\' AND k.state != \'draft\' ), 0 ) AS after_credits,
 				( SELECT SUBSTR( MAX( r.at ), 1, 10 ) FROM records r WHERE r.thing = \'document\' AND r.thing_id = CAST( d.id AS TEXT ) AND r.kind = \'payment\' ) AS paid_notice
 				FROM documents d JOIN clients c ON c.id = d.client_id'. ( $where === [] ? '' : ' WHERE '. implode( ' AND ', $where ) ). ' ORDER BY d.date DESC, d.id DESC', $params );
@@ -163,6 +174,7 @@ namespace Nino\Modules\CrmDocuments {
 					'parent_id'    => $row['parent_id'] === null ? null : (int) $row['parent_id'],
 					'project'      => (string) $row['project'],
 					'project_title' => $titles[(string) $row['project']] ?? '',
+					'division'     => (string) $row['division'],
 					'template_key' => (string) $row['template_key'],
 					'paid_notice'  => (string) ( $row['paid_notice'] ?? '' ),
 				];
@@ -223,7 +235,8 @@ namespace Nino\Modules\CrmDocuments {
 		 *	@param		array 		&$appData
 		 *	@param		string		$category
 		 *	@param		int				$clientId			An active client. A contract takes the client of its offer: 0, or the same client
-		 *	@param		array 		$input				See change(); parent_id (the offer) for a contract; the date is today and the due or validity date follows from the settings where they are not given
+		 *	@param		array 		$input				See change(); parent_id (the offer) for a contract; the date is today and the due or validity date follows from the settings where they are not given. Where division is not given the draft holds the division of its project (none where it holds none), else - for a document without a project - the
+		 *														default of its client (never read from the frozen copy of the client), else none; a division that is given is '' or a key of Divisions::known() or the one the draft would have taken; division_keeps: the keys a feature that inherits a division vouches for, also where no division has them (never read from a request of the surface)
 		 *	@param		string		$mark				What a save of the surface names its draft with (the key of Api::_key()), '' for a caller that makes a draft once. Where a draft has the mark, no other is made: the draft that there is, as it is stored, is the answer.
 		 *														A save whose answer was lost is stored all the same, and the same save sent a second time meets it. The orders that can happen: two saves with the mark at one time are written one after the other (the
 		 *														transaction that inserts is the one that decides) and the second finds the first; a draft that was deleted since the first save, or whose client was, is no draft that there is, and the second save makes
@@ -276,6 +289,8 @@ namespace Nino\Modules\CrmDocuments {
 				'template_key' => '', 'inputs' => [], 'period_from' => null, 'period_to' => null, 'due_date' => null, 'valid_until' => null, 'lines' => [], 'project' => '',
 				'buyer_reference' => in_array( $category, self::REFERENCING, true ) === true ? $client['buyer_reference'] : '',
 			];
+			$base['division'] = self::divisionOf( $appData, is_string( $input['project'] ?? null ) === true ? $input['project'] : '', $client );
+			$base['division_keeps'] = array_merge( [ $base['division'] ], array_values( array_filter( (array) ( $input['division_keeps'] ?? [] ), 'is_string' ) ) );
 
 			if( is_string( $date ) === true && self::validDate( $date ) === true && in_array( $category, self::PLAIN, true ) === false ) {
 				$key = $category === 'offer' ? 'valid_until' : 'due_date';
@@ -313,15 +328,16 @@ namespace Nino\Modules\CrmDocuments {
 
 		/**
 		 *	The PDF template a new draft starts with, so that a caller that makes a draft for a client (a feature) makes it as the surface does: the only template of the kind; else the one the newest
-		 *	document of the same category and the same client was made with, as long as it is one of the templates; else the template Einrichten made for the kind; else none
+		 *	document of the same category and the same client was made with, as long as it is one of the templates - the newest of the division the new document is to hold first, where the caller names it; else the template Einrichten made for the kind; else none
 		 *
 		 *	@param		array 		&$appData
 		 *	@param		string		$category			One of CATEGORIES
 		 *	@param		int				$clientId
+		 *	@param		string|null	$division			The division of the new document ('' for none): the newest document of that division is looked at before the others; null for a caller that does not name one
 		 *
 		 *	@return 	string										The key; '' for none, and where Pdf is off
 		 */
-		public static function template( array &$appData, string $category, int $clientId ): string {
+		public static function template( array &$appData, string $category, int $clientId, ?string $division = null ): string {
 
 			if( in_array( $category, self::CATEGORIES, true ) === false || Crm::featureOn( $appData, 'pdf' ) === false )
 				return '';
@@ -331,9 +347,10 @@ namespace Nino\Modules\CrmDocuments {
 			if( count( $keys ) === 1 )
 				return $keys[0];
 
-			foreach( Db::rows( $appData, 'SELECT template_key FROM documents WHERE category = :category AND client_id = :client AND template_key <> \'\' ORDER BY id DESC', [ 'category' => $category, 'client' => $clientId ] ) as $row )
-				if( in_array( $row['template_key'], $keys, true ) === true )
-					return (string) $row['template_key'];
+			foreach( $division === null ? [ null ] : [ $division, null ] as $of )
+				foreach( Db::rows( $appData, 'SELECT template_key FROM documents WHERE category = :category AND client_id = :client AND template_key <> \'\''. ( $of === null ? '' : ' AND division = :division' ). ' ORDER BY id DESC', [ 'category' => $category, 'client' => $clientId ] + ( $of === null ? [] : [ 'division' => $of ] ) ) as $row )
+					if( in_array( $row['template_key'], $keys, true ) === true )
+						return (string) $row['template_key'];
 
 			return in_array( self::STANDARD[$category], $keys, true ) === true ? self::STANDARD[$category] : '';
 		}
@@ -344,7 +361,7 @@ namespace Nino\Modules\CrmDocuments {
 		 *
 		 *	@param		array 		&$appData
 		 *	@param		int				$id
-		 *	@param		array 		$input				client_id, date, due_date, valid_until, period_from, period_to, template_key, inputs, reverse_charge, notes, lines; title for the documents without lines; parent_id (the offer) for a contract, whose client follows it
+		 *	@param		array 		$input				client_id, date, due_date, valid_until, period_from, period_to, template_key, inputs, reverse_charge, notes, lines; title for the documents without lines; division ('' for none, or a key of Divisions::known() or the one the draft holds); parent_id (the offer) for a contract, whose client follows it
 		 *
 		 *	@param		int|null	$version			The version of the draft the caller read; null for a caller that has no other window (the model, a test) and takes the draft as it is
 		 *
@@ -359,6 +376,9 @@ namespace Nino\Modules\CrmDocuments {
 
 			if( $current['state'] !== 'draft' )
 				return 'fixed';
+
+			// The divisions the draft may keep: the one it holds - also where its element is gone -, and the default it moves to
+			$keeps = [ $current['division'] ];
 
 			// The client of a contract is its offer's: the offer is looked at again, and the client follows it
 			if( $current['category'] === 'contract' ) {
@@ -378,13 +398,20 @@ namespace Nino\Modules\CrmDocuments {
 			// The client of a credit note is its invoice's, as a contract's is its offer's: the credit note takes back what that client was charged
 			if( $current['category'] === 'credit' ) {
 
-				$bound = $current['parent_id'] === null ? null : Db::row( $appData, 'SELECT client_id FROM documents WHERE id = :id', [ 'id' => $current['parent_id'] ] );
+				$bound = $current['parent_id'] === null ? null : Db::row( $appData, 'SELECT client_id, division FROM documents WHERE id = :id', [ 'id' => $current['parent_id'] ] );
+				$division = $bound === null ? $current['division'] : (string) $bound['division'];
 				$bound = $bound === null ? $current['client_id'] : (int) $bound['client_id'];
 
 				if( isset( $input['client_id'] ) === true && $input['client_id'] !== $bound )
 					return 'client';
 
+				// ... and its division is its invoice's: a credit note is booked in the division of what it takes back
+				if( array_key_exists( 'division', $input ) === true && $input['division'] !== $division )
+					return 'format:division';
+
 				$input['client_id'] = $bound;
+				$input['division'] = $division;
+				$keeps[] = $division;
 			}
 
 			if( isset( $input['client_id'] ) === true && $input['client_id'] !== $current['client_id'] ) {
@@ -403,7 +430,23 @@ namespace Nino\Modules\CrmDocuments {
 				&& $current['buyer_reference'] === $current['client']['buyer_reference'] && ( $next = Clients::get( $appData, $input['client_id'] ) ) !== null )
 				$input['buyer_reference'] = $next['buyer_reference'];
 
-			$values = self::clean( $appData, $input, $current );
+			// The division of the draft takes the place of the old default with the new one - not a division the person chose. A credit note holds its invoice's
+			if( $current['category'] !== 'credit' ) {
+
+				$moved = is_string( $input['project'] ?? null ) === true ? $input['project'] : $current['project'];
+				$client = isset( $input['client_id'] ) === true && $input['client_id'] !== $current['client_id'] && is_int( $input['client_id'] ) === true ? Clients::get( $appData, $input['client_id'] ) : $current['client'];
+
+				if( $moved !== $current['project'] || ( is_array( $client ) === true && (int) $client['id'] !== $current['client_id'] ) ) {
+
+					$default = self::divisionOf( $appData, $moved, $client );
+					$keeps[] = $default;
+
+					if( $current['division'] === self::divisionOf( $appData, $current['project'], is_array( $current['client'] ) === true ? $current['client'] : null ) )
+						$current['division'] = $default;
+				}
+			}
+
+			$values = self::clean( $appData, $input, [ 'division_keeps' => $keeps ] + $current );
 
 			if( is_string( $values ) === true )
 				return $values;
@@ -444,7 +487,7 @@ namespace Nino\Modules\CrmDocuments {
 				}
 
 				$pdo->prepare( 'UPDATE documents SET client_id = :client_id, parent_id = :parent_id, title = :title, date = :date, due_date = :due_date, valid_until = :valid_until, period_from = :period_from, period_to = :period_to,
-					reverse_charge = :reverse_charge, net = :net, vat = :vat, gross = :gross, template_key = :template_key, inputs_json = :inputs_json, notes = :notes, project = :project, buyer_reference = :buyer_reference, version = version + CASE WHEN state = \'draft\' THEN 1 ELSE 0 END, updated = :now WHERE id = :id' )
+					reverse_charge = :reverse_charge, net = :net, vat = :vat, gross = :gross, template_key = :template_key, inputs_json = :inputs_json, notes = :notes, project = :project, buyer_reference = :buyer_reference, division = :division, version = version + CASE WHEN state = \'draft\' THEN 1 ELSE 0 END, updated = :now WHERE id = :id' )
 					->execute( [ 'id' => $id, 'now' => Clock::time() ] + self::columns( $values ) );
 
 				self::writeLines( $pdo, $id, $values['lines'], $values['amounts'] );
@@ -470,7 +513,7 @@ namespace Nino\Modules\CrmDocuments {
 		 */
 		public static function setProject( array &$appData, int $id, string $project ): array|string {
 
-			$document = Db::row( $appData, 'SELECT client_id FROM documents WHERE id = :id', [ 'id' => $id ] );
+			$document = Db::row( $appData, 'SELECT category, client_id, project, state, division FROM documents WHERE id = :id', [ 'id' => $id ] );
 
 			if( $document === null )
 				return 'unknown';
@@ -483,7 +526,19 @@ namespace Nino\Modules\CrmDocuments {
 			if( $refused !== null )
 				return $refused;
 
-			Db::exec( $appData, 'UPDATE documents SET project = :project, version = version + CASE WHEN state = \'draft\' THEN 1 ELSE 0 END, updated = :now WHERE id = :id', [ 'project' => $project, 'now' => Clock::time(), 'id' => $id ] );
+			// A draft that held the default of its old project takes the default of the new one, in the statement that moves it and only while it still holds what was read; the division of a document that is fixed is no part of what this moves
+			$division = null;
+
+			if( $document['state'] === 'draft' && $document['category'] !== 'credit' ) {
+
+				$client = Clients::get( $appData, (int) $document['client_id'] );
+
+				if( $document['division'] === self::divisionOf( $appData, (string) $document['project'], $client ) )
+					$division = self::divisionOf( $appData, $project, $client );
+			}
+
+			Db::exec( $appData, 'UPDATE documents SET project = :project'. ( $division === null ? '' : ', division = CASE WHEN state = \'draft\' AND division = :was THEN :division ELSE division END' ). ', version = version + CASE WHEN state = \'draft\' THEN 1 ELSE 0 END, updated = :now WHERE id = :id',
+				[ 'project' => $project, 'now' => Clock::time(), 'id' => $id ] + ( $division === null ? [] : [ 'division' => $division, 'was' => $document['division'] ] ) );
 
 			return (array) self::get( $appData, $id );
 		}
@@ -510,6 +565,21 @@ namespace Nino\Modules\CrmDocuments {
 			$client = Clients::get( $appData, $clientId );
 
 			return $client !== null && $client['number'] === $found['client'] ? null : 'project_client';
+		}
+
+		/**
+		 *	The division a new document takes where nobody names one: the division of its project, none included; where there is no project, the default of the client. Read from the project and the client as they stand, never from the
+		 *	copy of the client a finalised document holds. A key whose element is gone is the key it is
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		string		$project			The id of a project, or '' for none; an id that is none of a project gives ''
+		 *	@param		array|null	$client				As Clients::get() has it
+		 *
+		 *	@return 	string										A key; '' for none
+		 */
+		private static function divisionOf( array &$appData, string $project, ?array $client ): string {
+
+			return $project !== '' ? Projects::state( $appData, $project )['division'] : (string) ( $client['division'] ?? '' );
 		}
 
 		/**
@@ -981,6 +1051,14 @@ namespace Nino\Modules\CrmDocuments {
 
 			$values['project'] = $project;
 
+			// A division is none, a division of the core, or one the document holds or would have taken - a key whose element is gone stays valid for a request that does not change it (R3), and is never made none
+			$division = array_key_exists( 'division', $input ) === true ? $input['division'] : $current['division'];
+
+			if( is_string( $division ) === false || ( $division !== '' && in_array( $division, (array) ( $current['division_keeps'] ?? [ $current['division'] ] ), true ) === false && Divisions::known( $appData, $division ) === false ) )
+				return 'format:division';
+
+			$values['division'] = $division;
+
 			$key = $input['template_key'] ?? $current['template_key'];
 
 			if( is_string( $key ) === false )
@@ -1118,8 +1196,8 @@ namespace Nino\Modules\CrmDocuments {
 					}
 				}
 
-				$pdo->prepare( 'INSERT INTO documents ( category, client_id, parent_id, title, state, date, due_date, valid_until, period_from, period_to, vat_mode, reverse_charge, net, vat, gross, template_key, inputs_json, notes, project, buyer_reference, draft_mark, created, updated )
-					VALUES ( :category, :client_id, :parent_id, :title, :state, :date, :due_date, :valid_until, :period_from, :period_to, :vat_mode, :reverse_charge, :net, :vat, :gross, :template_key, :inputs_json, :notes, :project, :buyer_reference, :mark, :now, :now )' )
+				$pdo->prepare( 'INSERT INTO documents ( category, client_id, parent_id, title, state, date, due_date, valid_until, period_from, period_to, vat_mode, reverse_charge, net, vat, gross, template_key, inputs_json, notes, project, buyer_reference, division, draft_mark, created, updated )
+					VALUES ( :category, :client_id, :parent_id, :title, :state, :date, :due_date, :valid_until, :period_from, :period_to, :vat_mode, :reverse_charge, :net, :vat, :gross, :template_key, :inputs_json, :notes, :project, :buyer_reference, :division, :mark, :now, :now )' )
 					->execute( [ 'category' => $values['category'], 'vat_mode' => $values['vat_mode'], 'state' => $state, 'mark' => $key, 'now' => $now ] + self::columns( $values ) );
 
 				$id = (int) $pdo->lastInsertId();
@@ -1152,7 +1230,7 @@ namespace Nino\Modules\CrmDocuments {
 				'period_from' => $values['period_from'], 'period_to' => $values['period_to'], 'reverse_charge' => $values['reverse_charge'] === true ? 1 : 0,
 				'net' => $values['net'], 'vat' => $values['vat'], 'gross' => $values['gross'], 'template_key' => $values['template_key'],
 				'inputs_json' => json_encode( $values['inputs'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_FORCE_OBJECT | JSON_THROW_ON_ERROR ), 'notes' => $values['notes'], 'project' => $values['project'],
-				'buyer_reference' => $values['buyer_reference'],
+				'buyer_reference' => $values['buyer_reference'], 'division' => $values['division'],
 			];
 		}
 
@@ -1199,6 +1277,7 @@ namespace Nino\Modules\CrmDocuments {
 			$row['release_note'] = (string) ( $row['release_note'] ?? '' );
 			$row['release_note_at'] = (string) ( $row['release_note_at'] ?? '' );
 			$row['number'] = (string) ( $row['number'] ?? '' );
+			$row['division'] = (string) ( $row['division'] ?? '' );
 			$lacks = json_decode( (string) $row['xml_lacks'], true );
 			$row['xml_lacks'] = is_array( $lacks ) === true ? array_values( array_filter( $lacks, 'is_string' ) ) : [];
 			$row['inputs'] = is_array( $inputs ) === true ? $inputs : [];

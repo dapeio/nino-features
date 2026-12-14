@@ -17,6 +17,10 @@ return [
 	'client-delete.line-drafts' => 'Drafts of documents: %s',
 	'client-delete.line-fixed' => 'Finalized documents: %s',
 
+	// division-hold
+	'division-hold.names' => 'Documents',
+	'division-hold.why' => 'Documents carry this division.',
+
 	// doc
 	'doc.accept-done' => 'The offer was marked as accepted.',
 	'doc.block-client' => 'Client',
