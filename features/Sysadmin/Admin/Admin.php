@@ -46,8 +46,8 @@ namespace Nino\Modules\Sysadmin {
 		}
 
 		/**
-		 *	The screen: the recipients, the two clocks, the last failed send and what the report finds now,
-		 *	its sentences in the language of the workbench where the site has it, else the native one
+		 *	The screen: the recipients, the two clocks, the last failed send, whether the status has a key and when it
+		 *	was last read, and what the report finds at the time of the request, its sentences in the language of the workbench where the site has it, else the native one
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		array 		&$request			(reference) Current server request
@@ -79,6 +79,8 @@ namespace Nino\Modules\Sysadmin {
 				'nextBeat'		=> $state === [] || $beat === 'off' ? null : $stamp( \Nino\Modules\Sysadmin::after( $beat, $state['lastBeat'] ) ),
 				'failed'			=> ( $state['failed'] ?? 0 ) > 0 ? [ 'at' => $stamp( $state['failed'] ), 'count' => $state['fails'] ] : null,
 				'aborted'			=> \Nino\Modules\Sysadmin::aborted( $state, $now ),
+				// Whether the status has a key and when it was last read: never the key, and never the address of whoever read it
+				'status'			=> [ 'key' => \Nino\Modules\Sysadmin\Status::key( $appData ) !== '', 'asked' => $stamp( \Nino\Modules\Sysadmin\Status::asked( $appData ) ) ],
 				'testWait'		=> max( 0, ( $state['tested'] ?? 0 ) + \Nino\Modules\Sysadmin::TEST_EVERY - $now ),
 				'findings'		=> array_map( static fn( array $finding ): array => [ 'rank' => $finding['rank'], 'text' => $finding['text'], 'event' => $finding['event'] ], $report['findings'] ),
 			] );

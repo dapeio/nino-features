@@ -1,7 +1,7 @@
 /**
  *	Nino features
- *	admin.js		The panel of the Sysadmin feature: who is told, the clocks of the two mails and what
- *							the report finds right now as dense lists, and the test mail as an action of its own
+ *	admin.js		The panel of the Sysadmin feature: who is told, the clocks of the two mails, whether the
+ *							status has a key and when it was last read, and what the report finds as dense lists, and the test mail as an action of its own
  *							whose answer is a toast. The recipients, the distance of two problem mails and the
  *							rhythm of the sign of life are the Settings tab's - the kernel adds it beside this
  *							screen. See Modules\Sysadmin\Admin beside this file.
@@ -18,6 +18,14 @@
 	const RANKS = { 1 : 'notice', 2 : 'warning', 3 : 'error' };
 	const STATES = { notice : 'muted', warning : 'warn', error : 'error' };
 
+	// The status as one value: whether a key is set and, where the status has been read, when it was last
+	const statusValue = function( status ) {
+
+		const value = word( status.key === true ? 'status/set' : 'status/off' );
+
+		return status.asked === null ? value : value+ ' \u00b7 '+ Nino.adminUi.format( word('label/status-asked'), status.asked );
+	};
+
 	// The facts of the two clocks as a dense list, each a name and its value
 	const facts = function( data ) {
 
@@ -29,6 +37,7 @@
 			[ word('label/beat'), word( 'beat/'+ data.beat ) ],
 			[ word('label/last-beat'), data.lastBeat === null ? never : data.lastBeat ],
 			[ word('label/next-beat'), data.nextBeat === null ? '-' : data.nextBeat ],
+			[ word('label/status'), statusValue( data.status ) ],
 		];
 
 		if( data.aborted > 0 )

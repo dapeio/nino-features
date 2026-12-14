@@ -108,8 +108,23 @@ check( 'the defaults are the brief\'s: no address, a problem mail every 24 hours
 	&& $manifest['settings']['to']['default'] === '' && $manifest['settings']['problemGap']['default'] === '24' && $manifest['settings']['beat']['default'] === 'weekly'
 	&& array_keys( $manifest['settings']['beat']['options'] ) === [ 'off', 'daily', 'weekly', 'monthly' ] );
 
+// Where this kernel has the Legal module: the type the unit adds its section to
+$legalFile	= $root. '/_nino/Nino/Modules/Legal/install/elements/privacy.php';
+$hasLegal		= class_exists( '\\Nino\\Modules\\Legal' ) === true && is_file( $legalFile ) === true;
+
+if( $hasLegal === true )
+	check( 'the module\'s type of the privacy policy is seeded', \Nino\Elements::seed( $appData, 'privacy', include $legalFile, [ 'de_DE', 'en_US' ] ) === true );
+
 check( 'activation succeeds, lists the class and records the version', \Nino\Features::activate( $appData, 'sysadmin' ) === true
 	&& \Nino\Features::get( $appData, 'sysadmin' )['installed'] === '2.0.0' && in_array( '\\Nino\\Modules\\Sysadmin', $appData['/nino/modules'], true ) === true );
+if( $hasLegal === false )
+	echo "  note - this Nino has no \\Nino\\Modules\\Legal: the section is not added to a type here, tests/legal-smoke.php of the catalogue says what it can\n";
+else {
+	$privacyOf = static fn( string $locale ): array => (array) \Nino\Elements::getElement( $appData, '/privacy/sysadmin', $locale, false );
+	check( 'activation put the section of the privacy policy into the module\'s type, in both languages, and each says that the status can be read with a key and holds no personal data', ( $privacyOf( 'de_DE' )['order'] ?? null ) === 850
+		&& str_contains( (string) ( $privacyOf( 'de_DE' )['text'] ?? '' ), 'Schlüssel abrufen' ) === true && str_contains( (string) ( $privacyOf( 'de_DE' )['text'] ?? '' ), 'keine Personendaten' ) === true
+		&& str_contains( (string) ( $privacyOf( 'en_US' )['text'] ?? '' ), 'technical status with a key' ) === true && str_contains( (string) ( $privacyOf( 'en_US' )['text'] ?? '' ), 'no personal data' ) === true );
+}
 check( 'the unit brings no template, no route and no element type of its own - the mail is nothing a visitor opens', array_diff( array_keys( include $feature. '/install/manifest.php' ), [ 'elements' ] ) === [] );
 
 $words = [ 'en_US' => (array) include $feature. '/install/text/en_US.php', 'de_DE' => (array) include $feature. '/install/text/de_DE.php' ];

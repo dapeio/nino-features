@@ -675,4 +675,43 @@ check( 'the notice about the texts a language lacks is in the list as dashboard:
 
 echo "\n";
 
+
+// --- What the panel says of the status ----------------------------------------------------------
+
+echo "Sysadmin status - the panel\n";
+
+// The panel's action as the workbench calls it, for the account that is signed in. It is last, because an account is a change of the
+// project that other checks of this suite (the age of the last backup, maintenance for a visitor) are not to see
+$panel = static function() use ( &$appData, &$clock ): array {
+	$appData['./sysadmin/now'] = $clock;
+	[ $answered, $body ] = ninoCall( $appData, [ \Nino\Modules\Sysadmin\Admin::class, 'apiStatus' ] );
+	return [ $answered, is_array( $body ) === true ? $body : [] ];
+};
+/** A time as the panel writes it */
+$written = static fn( int $time ): string => \Nino\Format::datetime( $appData, \Nino\Modules\Sysadmin\Report::stamp( $time ) );
+
+ninoUser( $appData, 'plain@example.com', [], 'plain password' );
+[ $refused, $refusedBody ] = $panel();
+\Nino\Auth::logoutUser( $appData );
+[ $visitor ] = $panel();
+check( 'an account without the permission of the panel and a visitor who is not signed in are told nothing of the status', $refused === 403 && isset( $refusedBody['status'] ) === false && $visitor === 401 );
+ninoUser( $appData, 'admin@example.com' );
+
+$clock += 601;
+$ask();
+[ $answered, $read ] = $panel();
+check( 'the panel says that a key is set and when the status was last read, in the form of the clocks beside it', $answered === 200 && ( $read['status'] ?? null ) === [ 'key' => true, 'asked' => $written( $clock ) ] );
+check( '...and nothing of the key or of whoever asked is in what it answers', preg_match( '/@|'. preg_quote( $hex, '/' ). '/', (string) json_encode( $read ) ) === 0 && str_contains( (string) json_encode( $read ), base64_encode( $key ) ) === false && array_keys( $read['status'] ) === [ 'key', 'asked' ] );
+
+\Nino\Features::saveSettings( $appData, 'sysadmin', [ 'statusKey' => 'abcd' ] );
+check( 'a setting that is no key is no key to the panel either, and what was read stays said', ( $panel()[1]['status'] ?? null ) === [ 'key' => false, 'asked' => $written( $clock ) ] );
+\Nino\Features::saveSettings( $appData, 'sysadmin', [ 'statusKey' => '' ] );
+check( 'with no key set the panel says so, and says when the status was last read all the same', ( $panel()[1]['status'] ?? null ) === [ 'key' => false, 'asked' => $written( $clock ) ] );
+
+\Nino\Features::saveSettings( $appData, 'sysadmin', [ 'statusKey' => $hex ] );
+unlink( \Nino\Filesystem::path( $appData, \Nino\Modules\Sysadmin\Status::CACHE ) );
+check( 'a key set and no request ever read says no time', ( $panel()[1]['status'] ?? null ) === [ 'key' => true, 'asked' => null ] );
+
+echo "\n";
+
 ninoDone( $appData );

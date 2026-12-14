@@ -13,14 +13,14 @@ return [
 		'markup' => [],
 		'routes' => [
 			'/.sysadmin/status' => [
-				'en_US' => 'Answers a request signed with the status key with the status of the website, and every other request as a page that is not there.',
-				'de_DE' => 'Beantwortet eine mit dem Statusschlüssel signierte Anfrage mit dem Status der Webseite, jede andere wie eine Seite, die es nicht gibt.',
+				'en_US' => 'Answers a request signed with the status key with the status of the website, in the format its docblock describes, and every other request as a page that is not there.',
+				'de_DE' => 'Beantwortet eine mit dem Statusschlüssel signierte Anfrage mit dem Status der Webseite, im Format aus dem Docblock der Klasse Status, jede andere wie eine Seite, die es nicht gibt.',
 			],
 		],
 		'panel' => [
 			'Sysadmin' => [
-				'en_US' => 'Lists who is told, the two clocks and what the report finds right now, and sends a test mail to the saved recipients; the settings are on the Settings tab.',
-				'de_DE' => 'Listet, wer Bescheid bekommt, die beiden Uhren und was der Bericht jetzt findet, und schickt den Empfängern eine Testmail; die Einstellungen stehen im Reiter Einstellungen.',
+				'en_US' => 'Lists who is told, the two clocks, the key of the status and when it was last read, and the findings, and sends a test mail; the settings are on the Settings tab.',
+				'de_DE' => 'Listet, wer Bescheid bekommt, die beiden Uhren, den Schlüssel und den letzten Abruf des Status und die Befunde, und schickt eine Testmail; die Einstellungen stehen im Reiter Einstellungen.',
 			],
 		],
 		'callbacks' => [],
@@ -30,8 +30,8 @@ return [
 				'de_DE' => 'Die Worte der Mail unter /feature/sysadmin, in der Hauptsprache der Website; das Projekt darf sie ändern.',
 			],
 			'elements/privacy.php' => [
-				'en_US' => 'Its section of the privacy policy for the Legal module; the operator adds who receives the reports.',
-				'de_DE' => 'Der Abschnitt der Datenschutzerklärung für das Modul Legal; den Empfänger der Berichte ergänzt der Betreiber.',
+				'en_US' => 'Its section of the privacy policy for the Legal module; a website that has Sysadmin on keeps its section, and the operator adds the new sentence.',
+				'de_DE' => 'Der Abschnitt der Datenschutzerklärung für das Modul Legal; eine Webseite, die Sysadmin schon an hat, behält ihren Abschnitt, der Betreiber ergänzt ihn selbst.',
 			],
 		],
 	],
