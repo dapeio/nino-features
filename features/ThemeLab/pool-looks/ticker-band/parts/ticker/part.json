@@ -1,0 +1,17 @@
+{
+	"contract": "ticker@^2.0",
+	"looks": {
+		"ticker": {
+			"band": {
+				"label": {
+					"de_DE": "Band",
+					"en_US": "Band"
+				},
+				"directions": [
+					"editorial",
+					"classic"
+				]
+			}
+		}
+	}
+}

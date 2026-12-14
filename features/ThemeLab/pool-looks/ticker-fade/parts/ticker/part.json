@@ -1,0 +1,17 @@
+{
+	"contract": "ticker@^2.0",
+	"looks": {
+		"ticker": {
+			"fade": {
+				"label": {
+					"de_DE": "Auslaufende Ränder",
+					"en_US": "Fading edges"
+				},
+				"directions": [
+					"fine",
+					"modern"
+				]
+			}
+		}
+	}
+}

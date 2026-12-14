@@ -1,0 +1,2 @@
+/*	Ticker, band: a line above and below the row with room inside it, so that the row reads as a strip across the page. The lines are a shade of the ink, since the line colour of the page is too faint to carry a form on some grounds	*/
+.ticker--look-band { padding-block: var(--page-space-2); border-block: var(--page-line) solid color-mix( in srgb, var(--brand-ink) 55%, transparent ); }

@@ -1,0 +1,17 @@
+{
+	"contract": "ticker@^2.0",
+	"looks": {
+		"ticker": {
+			"divided": {
+				"label": {
+					"de_DE": "Mit Trennern",
+					"en_US": "With separators"
+				},
+				"directions": [
+					"editorial",
+					"playful"
+				]
+			}
+		}
+	}
+}

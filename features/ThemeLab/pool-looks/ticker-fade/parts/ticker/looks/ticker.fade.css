@@ -1,0 +1,3 @@
+/*	Ticker, fading edges: both ends of the row fade out over the width of a space (a length, not a share, so that the first text stands clear of the fade when the row is at rest). The track starts and ends one such space inside the row, so that the text at rest and at the start of a pass is whole. The mask is the ink and a clear end, no colour of its own	*/
+.ticker--look-fade { mask-image: linear-gradient( to right, transparent, var(--brand-ink) var(--page-space-5), var(--brand-ink) calc( 100% - var(--page-space-5) ), transparent ); }
+.ticker--look-fade .ticker-track { padding-inline: var(--page-space-5); }

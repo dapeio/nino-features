@@ -1,0 +1,2 @@
+/*	Ticker, headline: every entry is set in capitals in the type of the titles, large and heavy. The size is set on each entry, as the text of an entry has a size of its own that the track does not reach	*/
+.ticker--look-caps .ticker-track > * { font-family: var(--brand-font-title); font-size: var(--page-text-5); font-weight: var(--page-weight-title); line-height: 1.2; text-transform: uppercase; }

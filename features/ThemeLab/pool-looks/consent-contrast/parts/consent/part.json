@@ -1,0 +1,17 @@
+{
+	"contract": "consent@^2.0",
+	"looks": {
+		"consent": {
+			"contrast": {
+				"label": {
+					"de_DE": "Kontrast",
+					"en_US": "Contrast"
+				},
+				"directions": [
+					"sharp",
+					"poster"
+				]
+			}
+		}
+	}
+}

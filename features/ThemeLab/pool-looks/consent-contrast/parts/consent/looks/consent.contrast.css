@@ -1,0 +1,7 @@
+/*	Consent, contrast: the banner is a block of the ink with the text in the colour of the ground. The buttons take the colour of the text for their edge, their label and their focus ring, since the accent of the page lies too close to the ink to be read on it; all three keep the same edge and the same weight, so that no choice looks weaker than another. The hint under a category stays a shade quieter than the text, but well above the contrast a quiet text needs	*/
+.consent--look-contrast { border-color: var(--brand-ink); background-color: var(--brand-ink); color: var(--brand-ground); }
+.consent--look-contrast .consent-category-hint { color: color-mix( in srgb, var(--brand-ground) 90%, var(--brand-ink) ); }
+.consent--look-contrast .consent-category * { accent-color: var(--brand-ground); }
+.consent--look-contrast .consent-button { border-color: currentColor; color: inherit; }
+.consent--look-contrast .consent-button:hover { border-color: var(--brand-ground); background: var(--brand-ground); color: var(--brand-ink); }
+.consent--look-contrast .consent-button:focus-visible, .consent--look-contrast .consent-category *:focus-visible, .consent--look-contrast .consent-link:focus-visible, .consent--look-contrast .consent-settings:focus-visible { outline-color: currentColor; }

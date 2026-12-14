@@ -1,0 +1,2 @@
+/*	Ticker, separators: a thin line between the entries, standing in the middle of the space between two of them. It is the edge of the entry before it, so that the copies the script lays after the originals carry it in the same place and the row has no jump where a pass ends; the last entry of the row has none	*/
+.ticker--look-divided .ticker-track > :not( :last-child ) { padding-inline-end: var(--page-space-3); border-inline-end: var(--page-line) solid color-mix( in srgb, var(--brand-ink) 55%, transparent ); }

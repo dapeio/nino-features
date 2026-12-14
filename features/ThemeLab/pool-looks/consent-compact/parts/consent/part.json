@@ -1,0 +1,20 @@
+{
+	"contract": "consent@^2.0",
+	"looks": {
+		"consent": {
+			"compact": {
+				"label": {
+					"de_DE": "Kompakt",
+					"en_US": "Compact"
+				},
+				"directions": [
+					"clear",
+					"technical"
+				],
+				"tokens": {
+					"consent.space": "50%"
+				}
+			}
+		}
+	}
+}

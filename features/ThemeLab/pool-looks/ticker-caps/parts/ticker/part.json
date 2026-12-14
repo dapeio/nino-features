@@ -1,0 +1,17 @@
+{
+	"contract": "ticker@^2.0",
+	"looks": {
+		"ticker": {
+			"caps": {
+				"label": {
+					"de_DE": "Schlagzeile",
+					"en_US": "Headline"
+				},
+				"directions": [
+					"sharp",
+					"poster"
+				]
+			}
+		}
+	}
+}

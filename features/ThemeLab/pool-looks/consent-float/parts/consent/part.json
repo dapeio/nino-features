@@ -1,0 +1,20 @@
+{
+	"contract": "consent@^2.0",
+	"looks": {
+		"consent": {
+			"float": {
+				"label": {
+					"de_DE": "Schwebend",
+					"en_US": "Floating"
+				},
+				"directions": [
+					"soft",
+					"modern"
+				],
+				"tokens": {
+					"consent.radius": "300%"
+				}
+			}
+		}
+	}
+}

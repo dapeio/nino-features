@@ -100,6 +100,7 @@ $needed = [
 	'basis',
 	'builder',
 	'collections',
+	'consent',
 	'counter',
 	'design',
 	'forms',
@@ -115,6 +116,7 @@ $needed = [
 	'tabs',
 	'theme',
 	'theme-lab',
+	'ticker',
 ];
 
 // The list holds the features the lab asks for and the feature of the contract of every entry, no more and no less
@@ -343,6 +345,8 @@ $said = [
 	'collection-table-airy' => [ 'collection-table.pad' => '175%' ],
 	'collection-table-dense' => [ 'collection-table.pad' => '50%' ],
 	'collection-table-striped' => [ 'collection-table.pad' => '150%' ],
+	'consent-compact' => [ 'consent.space' => '50%' ],
+	'consent-float' => [ 'consent.radius' => '300%' ],
 	'counter-accent' => [ 'counter.colour' => 'accent' ],
 	'counter-circle' => [ 'counter.size' => '70%' ],
 	'counter-display' => [ 'counter.size' => '150%', 'counter.weight' => '800' ],
@@ -592,6 +596,9 @@ $directions = [
 	'collection-table-price' => [ 'editorial', 'classic' ],
 	'collection-table-ruled' => [ 'editorial', 'fine' ],
 	'collection-table-striped' => [ 'technical', 'classic' ],
+	'consent-compact' => [ 'clear', 'technical' ],
+	'consent-contrast' => [ 'sharp', 'poster' ],
+	'consent-float' => [ 'soft', 'modern' ],
 	'counter-accent' => [ 'playful', 'classic', 'modern' ],
 	'counter-circle' => [ 'playful', 'classic' ],
 	'counter-display' => [ 'poster' ],
@@ -786,6 +793,11 @@ $directions = [
 	'text-lead' => [ 'editorial', 'poster' ],
 	'text-note' => [ 'soft', 'classic' ],
 	'text-quote' => [ 'editorial', 'fine' ],
+	'ticker-band' => [ 'editorial', 'classic' ],
+	'ticker-caps' => [ 'sharp', 'poster' ],
+	'ticker-divided' => [ 'editorial', 'playful' ],
+	'ticker-fade' => [ 'fine', 'modern' ],
+	'ticker-mono' => [ 'fine', 'classic' ],
 ];
 
 check( 'every delivered look carries directions the kernel accepts: one to three different words of its list, in its order', array_keys( array_filter( $looks, static fn( array $look ): bool => \Nino\Components::directionsValid( $look['directions'] ) === false ) ) === [] );
