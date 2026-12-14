@@ -62,7 +62,7 @@ namespace Nino\Modules {
 			'legal'				=> '<ul class="footer-legal-pages">[[entries]]</ul>',
 			'locales'			=> '<ul class="footer-legal-locales">[[entries]]</ul>',
 			'locale'			=> '<li><a href="[[href]]" lang="[[lang]]" hreflang="[[lang]]"[[current]]>[[name]]</a></li>',
-			'figcaption'	=> '<figcaption>[[caption]]</figcaption>',
+			'figcaption'	=> '<figcaption class="image-caption">[[caption]]</figcaption>',
 		];
 
 		// Where the log has been told that a picture is a link with no name: once for each picture of the request

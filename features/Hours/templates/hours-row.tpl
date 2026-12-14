@@ -1,1 +1,1 @@
-<tr class="hours-row"><th scope="row">[[days]]</th><td>[[times]]</td></tr>
+<tr class="hours-row"><th class="hours-day" scope="row">[[days]]</th><td class="hours-slot">[[times]]</td></tr>

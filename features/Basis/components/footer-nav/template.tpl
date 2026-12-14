@@ -1,1 +1,1 @@
-<nav class="[[class]]" aria-label="[[name]]"><ul>[[entries]]</ul></nav>
+<nav class="[[class]]" aria-label="[[name]]"><ul class="footer-nav-list">[[entries]]</ul></nav>

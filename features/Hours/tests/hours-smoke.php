@@ -72,7 +72,7 @@ $site = static function( array $closures = [], array $overrides = [], string $zo
 };
 $draw = static fn( array &$appData, string $source ): string => trim( \Nino\Html::renderSource( $appData, $source, [ 'template' => 'page-home' ] + \Nino\Html::context( $appData ) ) );
 $rows = static function( string $html ): array {
-	preg_match_all( '#<tr class="([^"]*)"([^>]*)><th scope="row">(.*?)</th><td>(.*?)</td></tr>#s', $html, $found, PREG_SET_ORDER );
+	preg_match_all( '#<tr class="([^"]*)"([^>]*)><th class="hours-day" scope="row">(.*?)</th><td class="hours-slot">(.*?)</td></tr>#s', $html, $found, PREG_SET_ORDER );
 	return $found;
 };
 
@@ -114,7 +114,7 @@ check( 'inside a loop over the locations an empty location is the one of the ele
 $edge = '2026-03-03T23:30:00+00:00';
 $utc = $site( [], [], 'UTC', $edge );
 $berlin = $site( [], [], 'Europe/Berlin', $edge );
-$todayRow = static fn( string $html ): string => preg_match( '#hours-row--today[^>]*><th scope="row">(\w+)#', $html, $day ) === 1 ? $day[1] : '';
+$todayRow = static fn( string $html ): string => preg_match( '#hours-row--today[^>]*><th class="hours-day" scope="row">(\w+)#', $html, $day ) === 1 ? $day[1] : '';
 $wide = '[hours location="/locations/main"]';
 check( 'today is counted in the timezone of the setting: the same moment is Tuesday in UTC and Wednesday in Berlin, and the line for today follows',
 	$todayRow( $draw( $utc, $wide ) ) === 'Mo' && $todayRow( $draw( $berlin, $wide ) ) === 'Mo' && str_contains( $draw( $utc, '[hours-today location="/locations/main"]' ), 'data-closed="false"' ) === true
@@ -131,6 +131,8 @@ $html = $draw( $closed, '[hours location="/locations/main"]' );
 $table = $rows( $html );
 check( 'a closure that holds today is told apart in the row of today, and the one that names the location beats the one for every location',
 	count( $table ) === 5 && str_contains( $table[1][1], 'hours-row--deviation' ) === true && str_contains( $table[1][4], 'Inventur' ) === true && str_contains( $table[1][4], 'Alle Standorte' ) === false && str_contains( $table[1][4], 'hours-closed' ) === true );
+check( 'the day of every kind of row is a th of the class hours-day and its times a td of the class hours-slot: a row, the row of today and the row of a deviation',
+	substr_count( $html, '<th class="hours-day" scope="row">' ) === 5 && substr_count( $html, '<td class="hours-slot">' ) === 5 && substr_count( $html, '<td class="hours-slot"><span class="hours-times">' ) === 1 && substr_count( $html, '<th class="hours-day" scope="row">' ) === count( $table ) );
 $line = $draw( $closed, '[hours-today location="/locations/main" name]' );
 check( 'the line for today counts the closure in: closed with its reason, and with the name in front',
 	str_contains( $line, 'data-closed="true"' ) === true && str_contains( $line, 'Inventur' ) === true && str_contains( $line, '<strong class="hours-name">Hauptgeschäft</strong>' ) === true && str_contains( $draw( $closed, '[hours-today location="/locations/branch"]' ), 'Alle Standorte kurz' ) === true );
