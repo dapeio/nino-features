@@ -115,7 +115,7 @@ function ownFilesOf( string $base ): array {
 /** What the kernel reads back of the file of the pool: the files of one folder of the feature, pool or pool-looks - path below it => bytes; null where the kernel reads no file */
 function ownRead( mixed $bytes, string $folder ): ?array {
 
-	$all = is_string( $bytes ) === true ? \Nino\Archive::read( $bytes, 'ThemeLab', \Nino\Packages::entries( \Nino\Packages::THEME ), \Nino\Blocks::MAX_PICTURE, \Nino\Packages::LIMITS[\Nino\Packages::THEME]['bytes'] ) : null;
+	$all = is_string( $bytes ) === true ? \Nino\Archive::read( $bytes, 'ThemeLab', \Nino\Modules\ThemeLab\BlockPool::fileEntries(), \Nino\Blocks::MAX_PICTURE, \Nino\Packages::LIMITS[\Nino\Packages::THEME]['bytes'] ) : null;
 
 	if( is_array( $all ) === false )
 		return null;

@@ -834,7 +834,8 @@ namespace Nino\Modules\ThemeLab {
 		/**
 		 *	The files of the pool for the file that replaces the folder pool-looks/ of this feature: every entry of the delivered pool and of the own one - the own entry of a key is the one - as
 		 *	pool-looks/<entry>/<path>. Each entry goes through the checks of an entry first; one that is refused or whose folder cannot be read (a file that left it out would delete it from the repository)
-		 *	and a folder of more entries than it lists (DELIVERED_MOST, MOST) are no files
+		 *	and a folder of more entries than it lists (DELIVERED_MOST, MOST) or of more files than the files of a theme are no files. The files of the delivered folder and of the own one are each counted against
+	 *	that limit, as the folders are read: the files of both together are no folder of a theme
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *
@@ -851,6 +852,8 @@ namespace Nino\Modules\ThemeLab {
 				return [ 'files' => [], 'fault' => [ 'code' => 'large' ] ];
 
 			$files = [];
+			$most = \Nino\Packages::LIMITS[\Nino\Packages::THEME]['files'];
+			$counted = [ 'delivered' => 0, 'own' => 0 ];
 
 			foreach( $keys as $key ) {
 
@@ -859,6 +862,13 @@ namespace Nino\Modules\ThemeLab {
 
 				if( $why !== '' )
 					return [ 'files' => [], 'fault' => [ 'code' => 'invalid', 'key' => $key, 'reason' => $why ] ];
+
+				// An entry is one look of at most two files, so the 400 delivered and the 200 own entries are at most 800 and 400 files; measured with the 256 delivered entries (447 files, 1.74 for each), the full
+				// pools are about 700 and 350 files, which is above the 1000 of a theme together and within it each
+				$counted[$found['own'] === true ? 'own' : 'delivered'] += count( (array) $found['folder'] );
+
+				if( max( $counted ) > $most )
+					return [ 'files' => [], 'fault' => [ 'code' => 'large' ] ];
 
 				foreach( (array) $found['folder'] as $path => $bytes )
 					$files['pool-looks/'. $key. '/'. $path] = $bytes;

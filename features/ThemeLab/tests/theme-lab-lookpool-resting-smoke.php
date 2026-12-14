@@ -91,7 +91,7 @@ check( 'the features of the looks are on: Collections, Slider and the lab', arra
 check( 'Collections is switched off, its components are not in the register', restOff( $appData, 'collections' ) === true && array_key_exists( 'collection-col', \Nino\Components::components( $appData ) ) === false );
 
 $file = restCall( $appData, 'theme-lab/pool-download' );
-$in = is_string( $file[1] ) === true ? \Nino\Archive::read( $file[1], 'ThemeLab', \Nino\Packages::entries( \Nino\Packages::THEME ), \Nino\Blocks::MAX_PICTURE, \Nino\Packages::LIMITS[\Nino\Packages::THEME]['bytes'] ) : null;
+$in = is_string( $file[1] ) === true ? \Nino\Archive::read( $file[1], 'ThemeLab', \Nino\Modules\ThemeLab\BlockPool::fileEntries(), \Nino\Blocks::MAX_PICTURE, \Nino\Packages::LIMITS[\Nino\Packages::THEME]['bytes'] ) : null;
 check( 'the file of the pool is made: 200'. ( $file[0] === 200 ? '' : ' - '. $problem( $file ) ), $file[0] === 200 && is_array( $in ) === true );
 check( 'it holds the look collection-table-price, which styles .collection-col, byte for byte as it is delivered', is_array( $in ) === true && count( array_filter( array_keys( $in ), static fn( string $path ): bool => str_starts_with( $path, 'pool-looks/collection-table-price/' ) === true ) ) === 2
 	&& ( $in['pool-looks/collection-table-price/parts/collection/looks/collection-table.price.css'] ?? '' ) === (string) file_get_contents( NINO_FEATURES_DIR. '/ThemeLab/pool-looks/collection-table-price/parts/collection/looks/collection-table.price.css' ) );

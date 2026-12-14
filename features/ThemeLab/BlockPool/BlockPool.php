@@ -2069,6 +2069,18 @@ namespace Nino\Modules\ThemeLab {
 		}
 
 		/**
+		 *	How many entries the archive of the file of the pool has at most, for the writer and for every reader of the file. The file holds the files of three folders, each within the files of a theme - the blocks
+		 *	of pool/, the delivered entries and the own ones of pool-looks/ - and the folders they stand in, and a reader counts all of it together: the entries of one theme (Packages::entries()) are the files of
+		 *	one folder and its folders, so the file is given the entries of three themes. Measured with the most entries both folders of the look pool list (400 delivered and 200 own, each with the css of its
+		 *	look) and the blocks the feature delivers: 4174 entries, which the 4002 of two themes do not hold; with the 1.74 files for an entry of the delivered looks they are 3830
+		 *
+		 *	@return 	int
+		 */
+		public static function fileEntries(): int {
+			return 3 * \Nino\Packages::entries( \Nino\Packages::THEME );
+		}
+
+		/**
 		 *	The whole pool as a file: every block of the delivered pool and of the own one - the own block of a key is the one - as pool/<block>/... and every entry of the look pool the same way as
 		 *	pool-looks/<entry>/... (LookPool::pack()), in one .tar.gz of the limits of a theme below the folder ThemeLab/. Each block and each entry goes through the kernel's check first; one it refuses, a folder
 		 *	that cannot be read and a pool that is over a limit refuse the file with the reason, and nothing is answered but that. The file is the pool of both kinds and not an addition to it: it replaces the
@@ -2132,8 +2144,8 @@ namespace Nino\Modules\ThemeLab {
 					$files['pool/'. $key. '/'. $path] = $bytes;
 			}
 
-			// The entries of the look pool are counted for themselves: MOST of them in a folder, and the files of the blocks and the files of the entries each within the files of a theme. What both are together is
-			// the limit of the archive (the entries and the bytes of Archive::write())
+			// The entries of the look pool are counted for themselves: MOST of them in a folder, and the files of the blocks, the files of the delivered entries and the files of the own ones (LookPool::pack()) each
+			// within the files of a theme. What all are together is the limit of the archive (the entries and the bytes of Archive::write())
 			if( count( $files ) > $limits['files'] ) {
 				\Nino\Http::fail( $request, 409, 'the pool is too large for a file', 'theme-lab_pool_large', $large );
 				return;
@@ -2141,7 +2153,7 @@ namespace Nino\Modules\ThemeLab {
 
 			$looks = LookPool::pack( $appData );
 
-			if( ( $looks['fault']['code'] ?? '' ) === 'large' || count( $looks['files'] ) > $limits['files'] ) {
+			if( ( $looks['fault']['code'] ?? '' ) === 'large' ) {
 				\Nino\Http::fail( $request, 409, 'the pool is too large for a file', 'theme-lab_pool_large', $large );
 				return;
 			}
@@ -2153,9 +2165,7 @@ namespace Nino\Modules\ThemeLab {
 
 			$files += $looks['files'];
 
-			// The file holds the folders and the files of both pools, and a reader counts them together: the entries of one theme (Packages::entries()) are the files of one pool and its folders, and the file is two pools,
-			// so it is given the entries of two themes. Measured with 279 delivered looks and the blocks of the pool: 2001 entries were too few for them (409, the count), each folder within its 1000 files
-			$entries = 2 * \Nino\Packages::entries( \Nino\Packages::THEME );
+			$entries = self::fileEntries();
 
 			// The one folder of the file is the folder of this feature, which holds pool/ and pool-looks/: a reader that takes it back is given the paths below it
 			$bytes = \Nino\Archive::write( 'ThemeLab', $files, $entries, \Nino\Blocks::MAX_PICTURE, $limits['bytes'], 0 );

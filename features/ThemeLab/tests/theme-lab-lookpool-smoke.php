@@ -203,7 +203,7 @@ function lookRestore( array &$appData, string $id ): int {
 /** What the kernel reads back of the file: the files of one folder of the feature, pool or pool-looks - path below it => bytes; null where the kernel reads no file */
 function lookRead( mixed $bytes, string $folder ): ?array {
 
-	$all = is_string( $bytes ) === true ? \Nino\Archive::read( $bytes, 'ThemeLab', 2 * \Nino\Packages::entries( \Nino\Packages::THEME ), \Nino\Blocks::MAX_PICTURE, \Nino\Packages::LIMITS[\Nino\Packages::THEME]['bytes'] ) : null;
+	$all = is_string( $bytes ) === true ? \Nino\Archive::read( $bytes, 'ThemeLab', \Nino\Modules\ThemeLab\BlockPool::fileEntries(), \Nino\Blocks::MAX_PICTURE, \Nino\Packages::LIMITS[\Nino\Packages::THEME]['bytes'] ) : null;
 
 	if( is_array( $all ) === false )
 		return null;
@@ -767,8 +767,8 @@ lookRemove( $own );
 
 // A file that Archive reads back: the folder of the feature is the one folder
 $ownRead = lookCall( $appData, 'pool-download' );
-check( 'the file is one the kernel reads back as one folder, ThemeLab: nothing is outside of it', $ownRead[0] === 200 && is_array( \Nino\Archive::read( (string) $ownRead[1], 'ThemeLab', 2 * \Nino\Packages::entries( \Nino\Packages::THEME ), \Nino\Blocks::MAX_PICTURE, \Nino\Packages::LIMITS[\Nino\Packages::THEME]['bytes'] ) ) === true
-	&& is_string( \Nino\Archive::read( (string) $ownRead[1], 'Other', 2 * \Nino\Packages::entries( \Nino\Packages::THEME ), \Nino\Blocks::MAX_PICTURE, \Nino\Packages::LIMITS[\Nino\Packages::THEME]['bytes'] ) ) === true );
+check( 'the file is one the kernel reads back as one folder, ThemeLab: nothing is outside of it', $ownRead[0] === 200 && is_array( \Nino\Archive::read( (string) $ownRead[1], 'ThemeLab', \Nino\Modules\ThemeLab\BlockPool::fileEntries(), \Nino\Blocks::MAX_PICTURE, \Nino\Packages::LIMITS[\Nino\Packages::THEME]['bytes'] ) ) === true
+	&& is_string( \Nino\Archive::read( (string) $ownRead[1], 'Other', \Nino\Modules\ThemeLab\BlockPool::fileEntries(), \Nino\Blocks::MAX_PICTURE, \Nino\Packages::LIMITS[\Nino\Packages::THEME]['bytes'] ) ) === true );
 
 // The delivered folder has a limit of its own, above the own pool's: copies of one delivered entry under keys of their own, in the copy of the feature this suite runs on
 $copies = static function( int $count ) use ( $delivered, $deliveredEntries ): void {
@@ -803,14 +803,14 @@ check( 'the 401st delivered entry is counted and not listed: 400 delivered entri
 [ $status, $large ] = lookCall( $appData, 'pool-download' );
 check( 'a delivered pool of 401 entries is no file: 409 theme-lab_pool_large', $status === 409 && ( $large['code'] ?? '' ) === 'theme-lab_pool_large' );
 
-// A delivered pool beyond what the entries of one theme are is a file: the blocks and the entries are counted together against the entries of two themes
+// A delivered pool beyond what the entries of one theme are is a file: the blocks and the entries are counted together against the entries the writer of the file has (BlockPool::fileEntries())
 foreach( glob( $delivered. '/dl*' ) ?: [] as $folder )
 	if( (int) substr( basename( $folder ), 2 ) > 350 )
 		lookRemove( $folder );
 
 $started = microtime( true );
 [ $status, $bytes ] = lookCall( $appData, 'pool-download' );
-$read = is_string( $bytes ) === true ? \Nino\Archive::read( $bytes, 'ThemeLab', 2 * \Nino\Packages::entries( \Nino\Packages::THEME ), \Nino\Blocks::MAX_PICTURE, \Nino\Packages::LIMITS[\Nino\Packages::THEME]['bytes'] ) : null;
+$read = is_string( $bytes ) === true ? \Nino\Archive::read( $bytes, 'ThemeLab', \Nino\Modules\ThemeLab\BlockPool::fileEntries(), \Nino\Blocks::MAX_PICTURE, \Nino\Packages::LIMITS[\Nino\Packages::THEME]['bytes'] ) : null;
 $entries = 1;
 $folders = [];
 
@@ -824,7 +824,7 @@ foreach( is_array( $read ) === true ? array_keys( $read ) : [] as $path ) {
 
 $entries += count( $folders );
 echo "  --  the file of 350 delivered entries: ". $entries. " entries of the archive, made and read back in ". round( microtime( true ) - $started, 1 ). " s\n";
-check( 'a delivered pool of 350 entries is one file though the archive has more entries than the 2001 of one theme: 200, and the kernel reads it back with the entries of two themes, every entry in it', $status === 200 && is_array( $read ) === true
+check( 'a delivered pool of 350 entries is one file though the archive has more entries than the 2001 of one theme: 200, and the kernel reads it back with the entries the writer has, every entry in it', $status === 200 && is_array( $read ) === true
 	&& $entries > \Nino\Packages::entries( \Nino\Packages::THEME ) && count( array_filter( array_keys( $read ), static fn( string $path ): bool => str_starts_with( $path, 'pool-looks/dl350/' ) ) ) === 2 );
 check( 'and the entries of one theme are too few for it: the kernel reads it back with them as a count that is too large', is_array( \Nino\Archive::read( (string) $bytes, 'ThemeLab', \Nino\Packages::entries( \Nino\Packages::THEME ), \Nino\Blocks::MAX_PICTURE, \Nino\Packages::LIMITS[\Nino\Packages::THEME]['bytes'] ) ) === false );
 
