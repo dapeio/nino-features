@@ -595,6 +595,7 @@ $directions = [
 	'collection-table-airy' => [ 'editorial', 'fine' ],
 	'collection-table-boxed' => [ 'soft', 'modern' ],
 	'collection-table-dense' => [ 'technical' ],
+	'collection-table-head' => [ 'sharp', 'classic' ],
 	'collection-table-price' => [ 'editorial', 'classic' ],
 	'collection-table-ruled' => [ 'editorial', 'fine' ],
 	'collection-table-striped' => [ 'technical', 'classic' ],

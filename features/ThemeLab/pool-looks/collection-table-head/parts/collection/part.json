@@ -1,0 +1,17 @@
+{
+	"contract": "collections@^1.0",
+	"looks": {
+		"collection-table": {
+			"head": {
+				"label": {
+					"de_DE": "Kopf hervorgehoben",
+					"en_US": "Head highlighted"
+				},
+				"directions": [
+					"sharp",
+					"classic"
+				]
+			}
+		}
+	}
+}
