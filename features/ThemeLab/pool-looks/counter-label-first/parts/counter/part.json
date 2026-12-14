@@ -1,0 +1,17 @@
+{
+	"contract": "counter@^1.0",
+	"looks": {
+		"counter": {
+			"label-first": {
+				"label": {
+					"de_DE": "Beschriftung oben",
+					"en_US": "Label first"
+				},
+				"directions": [
+					"technical",
+					"classic"
+				]
+			}
+		}
+	}
+}

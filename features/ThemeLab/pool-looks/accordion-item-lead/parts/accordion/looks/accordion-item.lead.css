@@ -1,0 +1,3 @@
+/*	Accordion entry, marker first: the marker is the first thing in the head and the question follows it. The marker is moved by its order and the head is not reversed, so that a number before the question (the numbered accordion) stays before it; the head starts at the start and does not spread its children	*/
+.accordion-item--look-lead > .accordion-item-head { justify-content: flex-start; }
+.accordion-item--look-lead > .accordion-item-head::after { order: -1; }

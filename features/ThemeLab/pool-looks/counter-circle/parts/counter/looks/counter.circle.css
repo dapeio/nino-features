@@ -1,0 +1,2 @@
+/*	Counter, in a ring: the number stands in a ring in the accent, as wide as it is high, and the ring grows with the number. The ring has no flex or grid: a flex container drops the space before the suffix of a number ("98 %"), so the number is centred by its alignment alone. The size of the number is the token of the look	*/
+.counter--look-circle .counter-value { align-content: center; aspect-ratio: 1; padding: var(--page-space-3); border: calc( var(--page-line) * 2 ) solid var(--brand-accent); border-radius: 50%; text-align: center; }

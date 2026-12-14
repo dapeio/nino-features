@@ -1,0 +1,2 @@
+/*	Counter, label first: the label stands above the number, the order of the two is turned and the gap between them stays the token. The copy for a screen reader is out of the flow and does not take part	*/
+.counter--look-label-first { flex-direction: column-reverse; }

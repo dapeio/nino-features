@@ -1,0 +1,20 @@
+{
+	"contract": "counter@^1.0",
+	"looks": {
+		"counter": {
+			"circle": {
+				"label": {
+					"de_DE": "Im Ring",
+					"en_US": "In a ring"
+				},
+				"directions": [
+					"playful",
+					"classic"
+				],
+				"tokens": {
+					"counter.size": "70%"
+				}
+			}
+		}
+	}
+}

@@ -1,0 +1,17 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"accordion": {
+			"numbered": {
+				"label": {
+					"de_DE": "Nummeriert",
+					"en_US": "Numbered"
+				},
+				"directions": [
+					"clear",
+					"editorial"
+				]
+			}
+		}
+	}
+}

@@ -1,0 +1,5 @@
+/*	Accordion, numbered: a running number (01, 02 ...) before the question of each entry, counted by a CSS counter that is named after the class of the look and counts the entries of this accordion only (the child combinators keep the entries of an accordion inside an entry out of the count). The title takes the space between the number and the marker, or the space-between of the head would put it in the middle; the number has the line height of the marker, so that the head is not taller than in the standard part	*/
+.accordion--look-numbered { counter-reset: accordion--look-numbered; }
+.accordion--look-numbered > .accordion-item > .accordion-item-head { counter-increment: accordion--look-numbered; }
+.accordion--look-numbered > .accordion-item > .accordion-item-head::before { content: counter( accordion--look-numbered, decimal-leading-zero ); flex: none; font-family: var(--brand-font-title); font-size: var(--accordion-item-size); font-variant-numeric: tabular-nums; line-height: 1; color: var(--brand-ink-quiet); }
+.accordion--look-numbered > .accordion-item > .accordion-item-head > .accordion-item-title { flex: 1 1 auto; }

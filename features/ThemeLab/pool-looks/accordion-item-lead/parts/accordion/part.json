@@ -1,0 +1,17 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"accordion-item": {
+			"lead": {
+				"label": {
+					"de_DE": "Zeichen vorn",
+					"en_US": "Marker first"
+				},
+				"directions": [
+					"technical",
+					"classic"
+				]
+			}
+		}
+	}
+}
