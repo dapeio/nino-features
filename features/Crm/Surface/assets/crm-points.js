@@ -1819,9 +1819,11 @@
 			const counted = tab.count === null ? { ok : true, value : null } : guarded( function() { return tab.count( record ) } );
 			const count = counted.ok === true && ( typeof counted.value === 'number' || typeof counted.value === 'string' ) ? counted.value : null;
 			const badge = count === null ? null : el( 'span', { class: 'n', text: String( count ) } );
+			// A tab is left with the question of the screen, about what is stored by a saver inside the body of the tab: the form of the master data above the strip keeps its own guard. A text that is
+			// stored by leaving its field (a task) is stored by the click before the tab changes, so it asks nothing (measured with Chromium)
 			const button = el( 'button', { type: 'button', role: 'tab', 'aria-selected': tab.key === start ? 'true' : 'false', class: tab.key === start ? 'on' : '', dataset: { tab: tab.key }, on: { click: function() {
 				if( state.view === record.mine )
-					show( tab.key );
+					core.leave( function() { if( state.view === record.mine ) show( tab.key ) }, body );
 			} } }, wordOf( tab.word, t( 'extension.word' ) ), badge );
 
 			badges[tab.key] = badge;

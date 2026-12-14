@@ -2998,6 +2998,144 @@ const values = function( w, selector ) { return inMain( w, selector ).map( funct
 			check( 'yes lets go: the screen of the address is drawn and nothing is posted for the notes', guard.location.hash === '#projects' && hasText( guard.main, texts['projects.title'] ) && guard.all( 'crm-clients/save' ).length === 0 );
 		}
 
+		// the tabs of a card: a tab is left with the same question as the screen, about the input of the tab that is open and about nothing else. A scene that throws is a failed check of its own,
+		// and the next scene starts from a page of its own
+		{
+			const tabOf = function( w, key ) { return inMain( w, '[data-tab="'+ key+ '"]' )[0] };
+			const shown = function( w, key ) { return tabOf( w, key ) !== undefined && tabOf( w, key ).getAttribute( 'aria-selected' ) === 'true' };
+			const pressed = function( w, node ) { if( node !== undefined ) click( w, node ) };
+			const button = function( w, at, last ) { const box = w.dialogs[at]; const buttons = box === undefined ? [] : all( box, 'button' ); return last === true ? buttons[buttons.length - 1] : buttons[0] };
+			const noteOf = function( w ) { const area = inMain( w, '#notes' )[0]; return area === undefined ? null : area.value };
+			const railTo = function( w, hash ) { return all( w.nav, 'a' ).find( function( anchor ) { return anchor.getAttribute( 'href' ) === hash } ) };
+			const edit = function( w ) { pressed( w, inMain( w, '.menu button' ).find( function( one ) { return one.textContent === texts['card.edit'] } ) ) };
+			const scene = async function( name, run ) {
+				try {
+					await run();
+				}
+				catch( error ) {
+					check( name+ ': the scene runs through ('+ String( error && error.message )+ ')', false );
+				}
+			};
+			// The master data and a note typed, the tab changed and Discard answered: what is left is the master data
+			const both = async function() {
+
+				const w = world( { hash : '#client-1-notes', answers : server() } );
+
+				await settle();
+				edit( w );
+				type( inMain( w, '#f-city' )[0], 'Lübeck', false );
+				type( inMain( w, '#notes' )[0], 'Typed, not stored', false );
+				pressed( w, tabOf( w, 'logbook' ) );
+				pressed( w, button( w, 0, true ) );
+				await settle();
+
+				return w;
+			};
+
+			await scene( 'tabs without input', async function() {
+
+				const strip = world( { hash : '#client-1-notes', answers : server() } );
+
+				await settle();
+				pressed( strip, tabOf( strip, 'logbook' ) );
+				await settle();
+				check( 'a tab of the card with nothing typed in the tab that is open is changed without a question', strip.dialogs.length === 0 && shown( strip, 'logbook' ) === true && shown( strip, 'notes' ) === false );
+				pressed( strip, tabOf( strip, 'notes' ) );
+				await settle();
+				check( 'a note that is as stored is nothing to ask about', strip.dialogs.length === 0 && shown( strip, 'notes' ) === true );
+			} );
+
+			await scene( 'tabs with a note', async function() {
+
+				const strip = world( { hash : '#client-1-notes', answers : server() } );
+
+				await settle();
+
+				const typedNote = inMain( strip, '#notes' )[0];
+
+				type( typedNote, 'Typed, not stored', false );
+				pressed( strip, tabOf( strip, 'logbook' ) );
+				check( 'another tab of the card asks the question of the screen where a note was typed and not stored, and the tab stays until it is answered', strip.dialogs.length === 1 && hasText( strip.dialogs[0], texts['leave.title'] ) && hasText( strip.dialogs[0], texts['leave.text'] ) && hasText( strip.dialogs[0], texts['leave.yes'] ) && shown( strip, 'notes' ) === true );
+				pressed( strip, button( strip, 0 ) );
+				await settle();
+				check( 'no keeps the tab, the very field and what was typed in it', shown( strip, 'notes' ) === true && shown( strip, 'logbook' ) === false && inMain( strip, '#notes' )[0] === typedNote && typedNote.value === 'Typed, not stored' );
+				pressed( strip, tabOf( strip, 'notes' ) );
+				check( 'the tab that is open asks as well, as its field is drawn anew', strip.dialogs.length === 2 );
+				pressed( strip, button( strip, 1 ) );
+				await settle();
+				pressed( strip, tabOf( strip, 'logbook' ) );
+				pressed( strip, button( strip, 2, true ) );
+				await settle();
+				check( 'yes changes the tab and posts nothing', shown( strip, 'logbook' ) === true && inMain( strip, '#notes' ).length === 0 && strip.all( 'crm-clients/save' ).length === 0 );
+				pressed( strip, tabOf( strip, 'notes' ) );
+				await settle();
+				check( 'what was dropped is gone: the note is as stored and the tab opens with no question', noteOf( strip ) === 'Prefers mail' && strip.dialogs.length === 3 );
+				pressed( strip, tabOf( strip, 'logbook' ) );
+				await settle();
+				check( 'the tab is changed at once once the input is gone', shown( strip, 'logbook' ) === true && strip.dialogs.length === 3 );
+			} );
+
+			// the master data above the strip are a form of their own, with the guard of the screen: a tab is no way out of them
+			await scene( 'master data above the strip', async function() {
+
+				const above = world( { hash : '#client-1-notes', answers : server() } );
+
+				await settle();
+				edit( above );
+				type( inMain( above, '#f-city' )[0], 'Lübeck', false );
+				pressed( above, tabOf( above, 'logbook' ) );
+				await settle();
+				check( 'input in the master data above the strip is no reason to ask when a tab is changed, and stays in its form', above.dialogs.length === 0 && shown( above, 'logbook' ) === true && inMain( above, '#f-city' )[0] !== undefined && inMain( above, '#f-city' )[0].value === 'Lübeck' );
+				pressed( above, railTo( above, '#projects' ) );
+				check( 'and the screen still asks about it', above.dialogs.length === 1 );
+			} );
+
+			await scene( 'discard of a tab leaves the guard of the master data', async function() {
+
+				const w = await both();
+
+				check( 'Discard of a tab drops the note and changes the tab, and the master data stay in their form', shown( w, 'logbook' ) === true && w.dialogs.length === 1 && inMain( w, '#f-city' )[0] !== undefined && inMain( w, '#f-city' )[0].value === 'Lübeck' );
+				pressed( w, railTo( w, '#projects' ) );
+				check( 'after Discard of a tab the screen still asks about the master data that were typed', w.dialogs.length === 2 && w.location.hash === '#client-1-notes' );
+			} );
+
+			await scene( 'save key after the discard of a tab', async function() {
+
+				const w = await both();
+
+				press( w, 's', null, { ctrlKey : true } );
+				await settle();
+
+				const saves = w.all( 'crm-clients/save' );
+
+				check( 'after Discard of a tab Ctrl+S saves the master data: one save, with the city that was typed', saves.length === 1 && saves[0].data.city === 'Lübeck' );
+			} );
+
+			await scene( 'card of a project', async function() {
+
+				// The text of a task is stored by leaving its field: a save that failed leaves the text in its field, and the tab asks
+				const task = world( { hash : '#project-12', answers : server( { 'crm-tasks/list' : function() { return [ 200, { tasks : TASKS.map( function( one ) { return Object.assign( {}, one ) } ) } ] }, 'crm-tasks/text' : function() { return [ 500, { error : 'x', code : 'crm_failed' } ] } } ) } );
+
+				await settle();
+
+				const area = inMain( task, '.task-text' )[0];
+
+				type( area, 'Mix the second song with strings', false );
+				pressed( task, tabOf( task, 'logbook' ) );
+				check( 'a tab of the card of a project asks where the text of a task was typed and not stored', task.dialogs.length === 1 && shown( task, 'tasks' ) === true );
+				pressed( task, button( task, 0 ) );
+				await settle();
+				check( 'no keeps the tab and the text', shown( task, 'tasks' ) === true && inMain( task, '.task-text' )[0] === area && area.value === 'Mix the second song with strings' );
+				pressed( task, tabOf( task, 'logbook' ) );
+				pressed( task, button( task, 1, true ) );
+				await settle();
+				check( 'yes changes the tab and stores nothing', shown( task, 'logbook' ) === true && task.all( 'crm-tasks/text' ).length === 0 );
+				pressed( task, railTo( task, '#clients' ) );
+				await settle();
+				check( 'what the tab dropped is not asked about when the card is left: the link away opens no question (a link with nothing unstored is the browser\'s own)', task.dialogs.length === 2 );
+			} );
+		}
+
 		// what a package keeps of what was typed beyond the screen: no keeps it, yes calls the discard of the forms that hold input that was not stored - and of no other
 		{
 			const held = world( { hash : '#projects', answers : server() } );

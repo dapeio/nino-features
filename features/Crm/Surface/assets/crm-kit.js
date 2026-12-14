@@ -1276,17 +1276,22 @@
 		return Object.keys( state.saver ).some( function( slot ) { return typeof state.saver[slot].dirty === 'function' && state.saver[slot].dirty() === true } ) === true ? 'text' : null;
 	};
 	/**
-	 *	The one place the page asks before it lets go of what was not stored: a link, a key, the rail, the address typed and the back button of the browser all go through it. Nothing unstored: it goes on
-	 *	at once; else the question is asked, and a yes forgets what was typed (a form that has a discard is told to drop what it keeps) and goes on
+	 *	The one place the page asks before it lets go of what was not stored: a link, a key, the rail, the address typed, the back button of the browser and the tabs of a card all go through it. Nothing unstored:
+	 *	it goes on at once; else the question is asked, and a yes forgets what was typed (a form that has a discard is told to drop what it keeps) and goes on
 	 *
 	 *	@param		{Function}	go							What to do when the screen may be left
+	 *	@param		{Object}		[within]				A part of the screen that is left (the body of a tab): only what is stored with a saver inside it counts, is waited for and is forgotten; the rest of the screen stays as it is, with its own guard
 	 *
 	 *	@return		{void}
 	 */
-	const leave = function( go ) {
+	const leave = function( go, within ) {
+
+		const own = function() {
+			return Object.keys( state.saver ).filter( function( slot ) { return within === undefined || holds( within, state.saver[slot].node ) } );
+		};
 
 		// A save that runs is waited for, then the page asks again what is not stored: the text of a save that went through is stored, and one that failed is still in its form
-		const running = Object.keys( state.saver ).map( function( slot ) { return state.saver[slot] } ).filter( function( one ) { return typeof one.wait === 'function' && typeof one.busy === 'function' && one.busy() === true } );
+		const running = own().map( function( slot ) { return state.saver[slot] } ).filter( function( one ) { return typeof one.wait === 'function' && typeof one.busy === 'function' && one.busy() === true } );
 
 		if( running.length > 0 ) {
 
@@ -1294,13 +1299,13 @@
 
 			Promise.all( running.map( function( one ) { return one.wait() } ) ).then( function() {
 				if( state.view === mine )
-					leave( go );
+					leave( go, within );
 			} );
 
 			return;
 		}
 
-		const what = unsaved();
+		const what = within === undefined ? unsaved() : ( own().some( function( slot ) { return typeof state.saver[slot].dirty === 'function' && state.saver[slot].dirty() === true } ) === true ? 'text' : null );
 
 		if( what === null ) {
 			go();
@@ -1312,13 +1317,19 @@
 			if( yes !== true )
 				return;
 
-			if( state.draft !== null )
+			if( within === undefined && state.draft !== null )
 				state.draft.dirty = false;
 
-			// What a form holds that was not stored is dropped by the package that keeps it beyond the screen: the call of each form that says it holds input
-			Object.keys( state.saver ).map( function( slot ) { return state.saver[slot] } ).filter( function( one ) { return typeof one.discard === 'function' && typeof one.dirty === 'function' && one.dirty() === true } ).forEach( function( one ) { one.discard() } );
+			const slots = own();
 
-			state.saver = {};
+			// What a form holds that was not stored is dropped by the package that keeps it beyond the screen: the call of each form that says it holds input
+			slots.map( function( slot ) { return state.saver[slot] } ).filter( function( one ) { return typeof one.discard === 'function' && typeof one.dirty === 'function' && one.dirty() === true } ).forEach( function( one ) { one.discard() } );
+
+			if( within === undefined )
+				state.saver = {};
+			else
+				slots.forEach( unsaver );
+
 			go();
 		} );
 	};
