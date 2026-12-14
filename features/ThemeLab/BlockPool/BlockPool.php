@@ -34,6 +34,10 @@ namespace Nino\Modules\ThemeLab {
 	 *										Theme::take() does, of the pool as Theme::takeFolder() does, with the source { theme: theme-lab, name: the block pool, version: the version of the feature }. Every action asks for
 	 *										the right of the panel and for a website that is a theme website; looking and taking change nothing of a source
 	 *
+	 *										The lab draws the working theme itself with the same actions: theme-lab/pool-tile with the kind and the key WORKING makes the draft of a block - or of one form of it - of the working theme as it is
+	 *										stored, with no looks added (the theme has its own), and says the stamp it was drawn on; theme-lab/demo-tile makes the draft of the demo of a group - or of the page - in the stylesheet of the working
+	 *										theme as it is stored. Both are drafts of the kind of the tiles of the pool and share its budget (TILES)
+	 *
 	 *										The blocks of the header and the footer that the features which are on bring are offered with the pool in the same answer, as the source FEATURES (features()): a feature's block is no block
 	 *										of the pool and none of the website's frames - a frame is a block of the working theme -, and taking it makes a copy of it there, which the lab edits and makes the standard form. They are
 	 *										looked at (pool-tile), taken (pool-take) and duplicated into the own pool (pool-duplicate) as the blocks of the pool are, and are no part of the pool's list, count or download
@@ -60,6 +64,14 @@ namespace Nino\Modules\ThemeLab {
 		public const string KIND = 'pool';
 		public const string KEY = 'pool';
 
+		// The kind and the key a tile names for the working theme itself, whose blocks are drawn as they are stored. The working theme is no source of Theme::takeSources() - its original is, the theme as it was
+		// delivered -, so that a block the lab made or changed has no tile there. Measured on a project: theme-lab/pool-tile of the kind shipped and the key of the working theme answers 404 for a block that only the
+		// working theme has, and 200 with the delivered block - not the stored one - for a block both have
+		public const string WORKING = 'working';
+
+		// The group whose demo is the tile of the page: the page has none of its own (LookPool draws it the same way)
+		private const string PAGE_DEMO = 'section';
+
 		// Where the blocks of the pool are: below the folder of this feature, and in the data of the project
 		public const string DELIVERED = '/ThemeLab/pool';
 		public const string OWN = '/data/theme-lab/pool';
@@ -75,7 +87,12 @@ namespace Nino\Modules\ThemeLab {
 
 		// The most drafts of tiles a session holds: two pages of the largest page the view offers (96 tiles), so that a page and the page paged back to keep
 		// every draft of their own. Measured with 96 tiles to a page, forward and back: with 48 drafts half of the page lost its drafts and showed blank tiles.
-		// The tiles of the blocks and the tiles of the looks of the look pool are drafts of one kind (Feature::TILE) and share them
+		// The tiles of the blocks and the tiles of the looks of the look pool are drafts of one kind (Feature::TILE) and share them. So do the tiles of the lab - a form of a block of the working theme (WORKING) and the demo of a
+		// group (theme-lab/demo-tile) -, which a list of the lab shows under an open window of the pool: the lab and the window are two consumers of one budget and one order, and a screen that asks for a tile with the
+		// token it holds renews it (it is the newest) or, where it fell out, gets a new draft. Chosen over a kind of its own for the lab, by measurement: Preview::issue() keeps at most Preview::LIMIT (200) drafts of a
+		// kind, so the budget cannot grow beyond what it is, and ThemeLab::request() draws the drafts of the kinds it knows (TILE, BLOCK, KIND) - the page of a token of a kind of its own is none (measured: 404).
+		// Measured on a project: 96 drafts of a list of the lab and the first page of 96 of the window are all held (192); the second page of the window takes the 96 of the lab, the oldest, and both pages of
+		// the window are held. A list of 24 under the window goes the same way. A list of the lab that stays under a window that pages on has to ask for its drafts once more, with the tokens it holds
 		public const int TILES = 192;
 
 		// The folders of a block below its own: the pictures, the variants and the texts
@@ -102,6 +119,7 @@ namespace Nino\Modules\ThemeLab {
 			return [
 				'theme-lab/pool-list'	=> [ self::class, 'apiList' ],
 				'theme-lab/pool-tile'	=> [ self::class, 'apiTile' ],
+				'theme-lab/demo-tile'	=> [ self::class, 'apiDemoTile' ],
 				'theme-lab/pool-take'	=> [ self::class, 'apiTake' ],
 				'theme-lab/pool-copy'	=> [ self::class, 'apiCopy' ],
 				'theme-lab/pool-duplicate'	=> [ self::class, 'apiDuplicate' ],
@@ -324,6 +342,25 @@ namespace Nino\Modules\ThemeLab {
 				$folder = array_filter( $folder, static fn( string $path ): bool => str_starts_with( $path, self::PARTS. '/' ) === false, ARRAY_FILTER_USE_KEY );
 
 			return is_array( $folder ) === true && isset( $folder['block.json'] ) === true ? $folder : null;
+		}
+
+		/**
+		 *	The folder of one block of the working theme, as it is stored: the files of blocks/<key>/
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$key					The key of the source of a request: WORKING
+		 *	@param		string		$block				The key of the block
+		 *
+		 *	@return 	array|null								path below the folder of the block => bytes; null where the source is none or the working theme has no such block
+		 */
+		private static function _working( array &$appData, string $key, string $block ): ?array {
+
+			if( $key !== self::WORKING )
+				return null;
+
+			$folder = Sheet::folder( Theme::current( $appData )['files'], $block );
+
+			return isset( $folder['block.json'] ) === true ? $folder : null;
 		}
 
 		/**
@@ -878,7 +915,7 @@ namespace Nino\Modules\ThemeLab {
 				return;
 
 			[ $kind, $key, $block ] = $named;
-			$found = $kind === self::KIND ? ( $key === self::KEY ? ( self::block( $appData, $block )['folder'] ?? null ) : null ) : ( $kind === self::FEATURES ? self::_ofFeatures( $appData, $key, $block ) : self::_themeBlock( $appData, $kind, $key, $block ) );
+			$found = $kind === self::KIND ? ( $key === self::KEY ? ( self::block( $appData, $block )['folder'] ?? null ) : null ) : ( $kind === self::FEATURES ? self::_ofFeatures( $appData, $key, $block ) : ( $kind === self::WORKING ? self::_working( $appData, $key, $block ) : self::_themeBlock( $appData, $kind, $key, $block ) ) );
 
 			if( $found === null ) {
 				\Nino\Http::fail( $request, 404, 'the source has no such block', 'theme-lab_take_block', [ Take::shown( $block, \Nino\Components::NAME_LENGTH ) ], 'block' );
@@ -920,6 +957,8 @@ namespace Nino\Modules\ThemeLab {
 
 			$draft = [ 'template' => $shell['template'], 'source' => self::_sheet( $appData, $tile['source'] ), 'fills' => $tile['fills'], 'slots' => $tile['slots'], 'locale' => $locale, 'side' => (string) $read['side'], 'hint' => '' ];
 			$cut = false;
+
+			// The folder of a block of the working theme has no parts/ (the theme has its looks in its own parts): there are no looks to add
 			$looks = self::_tileLooks( $appData, $found, $form['looks'], $cut );
 
 			// The tile is drawn in the stylesheet of the working theme with the looks of the block that the theme has not: a draft of the changes - those files - on the stamp they were made on
@@ -938,7 +977,45 @@ namespace Nino\Modules\ThemeLab {
 				return;
 			}
 
-			\Nino\Http::ok( $request, [ 'state' => 'ok', 'token' => $token, 'query' => \Nino\Preview::QUERY. '='. $token, 'ttl' => \Nino\Preview::TTL, 'address' => $shell['address'], 'cut' => $cut ] );
+			// The tile of a block of the working theme says the stamp it was drawn on: it is the picture of the stored theme, and a screen draws it anew where the stamp is another
+			\Nino\Http::ok( $request, [ 'state' => 'ok', 'token' => $token, 'query' => \Nino\Preview::QUERY. '='. $token, 'ttl' => \Nino\Preview::TTL, 'address' => $shell['address'], 'cut' => $cut ] + ( $kind === self::WORKING ? [ 'stamp' => Theme::stamp( $appData ) ] : [] ) );
+		}
+
+		/**
+		 *	The draft of the tile of the demo of a group of the working theme, held for the session: the demo the register has for the group (Components::groups()), drawn in the stylesheet of the working theme as it
+		 *	is stored, without the scripts of the site - the page the preview of the lab shows for the group. The page has no demo of its own: its tile is the demo of the sections drawn as a page of the site, which the
+		 *	look of the page changes (the way the tile of a look of the page is drawn, see LookPool). A group that has no demo - or none at all - has no draft: the answer says demo. The draft is one of the kind of the
+		 *	tiles of the blocks (Feature::TILE) and counts in their budget (TILES): see apiTile(). The request names the group - 'page' or the key of a group - and the token it holds for this tile
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array 		&$request			(reference) Current server request
+		 *
+		 *	@return 	void
+		 */
+		public static function apiDemoTile( array &$appData, array &$request ): void {
+
+			if( self::gate( $appData, $request ) === false )
+				return;
+
+			$data = \Nino\Admin\Admin::postData();
+			$group = \Nino\Admin\Admin::postString( $data, 'group' );
+			$page = $group === Feature::PAGE;
+			$demo = $page === true ? self::PAGE_DEMO : $group;
+
+			if( strlen( $demo ) > \Nino\Components::NAME_LENGTH || preg_match( \Nino\Components::NAME, $demo ) !== 1 || ( \Nino\Components::groups( $appData )[$demo]['demo'] ?? '' ) === '' ) {
+				\Nino\Http::ok( $request, [ 'state' => 'demo' ] );
+				return;
+			}
+
+			// The group is the server's: the draft names it, the request that draws never does (Feature::request()). Nothing of the working theme is in the draft, so that the page is drawn in the stylesheet it has
+			$token = \Nino\Preview::issue( $appData, Feature::TILE, Feature::PERM, [ 'demo' => $demo, 'page' => $page ], \Nino\Admin\Admin::postString( $data, 'token' ), self::TILES );
+
+			if( $token === '' ) {
+				\Nino\Http::fail( $request, 500, 'the preview could not be written', 'theme-lab_block_preview' );
+				return;
+			}
+
+			\Nino\Http::ok( $request, [ 'state' => 'ok', 'token' => $token, 'query' => \Nino\Preview::QUERY. '='. $token, 'ttl' => \Nino\Preview::TTL, 'address' => '/', 'stamp' => Theme::stamp( $appData ) ] );
 		}
 
 		/**

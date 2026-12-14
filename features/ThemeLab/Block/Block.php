@@ -42,6 +42,7 @@ namespace Nino\Modules\ThemeLab {
 				'theme-lab/block-keys'			=> [ self::class, 'apiKeys' ],
 				'theme-lab/block-rename'		=> [ self::class, 'apiRename' ],
 				'theme-lab/block-remove'		=> [ self::class, 'apiRemove' ],
+				'theme-lab/block-order'			=> [ self::class, 'apiOrder' ],
 				'theme-lab/variant-make'		=> [ self::class, 'apiVariantMake' ],
 				'theme-lab/variant-rename'	=> [ self::class, 'apiVariantRename' ],
 				'theme-lab/variant-order'		=> [ self::class, 'apiVariantOrder' ],
@@ -68,6 +69,7 @@ namespace Nino\Modules\ThemeLab {
 				'theme-lab/block-save'		=> 'Save block "'. $key. '" of the working theme',
 				'theme-lab/block-rename'	=> 'Rename block "'. $key. '" of the working theme to "'. \Nino\Admin\Admin::postString( $data, 'to' ). '"',
 				'theme-lab/block-remove'	=> 'Remove block "'. $key. '" from the working theme',
+				'theme-lab/block-order'		=> 'Order the blocks of the '. \Nino\Admin\Admin::postString( $data, 'place' ). ' of the working theme',
 				'theme-lab/variant-make'	=> 'Make variant "'. Sheet::keyOf( self::_first( $data['label'] ?? '' ), Sheet::VARIANT ). '" of block "'. $key. '"',
 				'theme-lab/variant-rename'	=> 'Rename variant "'. \Nino\Admin\Admin::postString( $data, 'variant' ). '" of block "'. $key. '"',
 				'theme-lab/variant-order'	=> 'Order the variants of block "'. $key. '"',
@@ -1276,6 +1278,86 @@ namespace Nino\Modules\ThemeLab {
 			}
 
 			\Nino\Http::ok( $request, [ 'hard' => $hard, 'state' => $done['state'], 'maintenance' => $done['maintenance'], 'removed' => self::_shown( $key, 40 ), 'mode' => Theme\Admin::mode( $appData ) ] + self::_screen( $appData, true ) );
+		}
+
+		/**
+		 *	Put the blocks of one place - the header or the footer - in an order: the rank of each is written anew, 10 for the first, 20 for the second and so on. The order is the one the kernel lists the blocks of a
+		 *	category in (\Nino\Blocks::all(): by rank, then by key), so that it is the order of the list of the lab and of every list that is made of the register - the dialog of a page of the Builder among them (measured:
+		 *	Admin::apiPageFrames() of the Builder lists the blocks of a side in the order of \Nino\Blocks::all()). The request names the place and every block of the working theme that is of it, once each, in the order they are
+		 *	to stand in: a list that leaves a block out, names one twice or one that is of another place or none is refused (400, theme-lab_block_order) and nothing is written - a rank is never written for one block alone, where the
+		 *	others have the same one the key orders them. A place has at most 99 blocks (rank 990 is the last that is a multiple of 10 and a rank; theme-lab_block_order_most). Only the block.json of a block whose rank changes is written; all of them in
+		 *	one write, soft, on the stamp the screen read
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array 		&$request			(reference) Current server request
+		 *
+		 *	@return 	void
+		 */
+		public static function apiOrder( array &$appData, array &$request ): void {
+
+			if( self::_gate( $appData, $request ) === false )
+				return;
+
+			$stamp = self::_stamp( $appData, $request );
+
+			if( $stamp === null )
+				return;
+
+			$data = \Nino\Admin\Admin::postData();
+			$place = \Nino\Admin\Admin::postString( $data, 'place' );
+
+			if( in_array( $place, Theme::SIDES, true ) === false ) {
+				self::_fail( $request, 400, 'the order names a place that is not the header or the footer', 'theme-lab_block_order', [], 'place' );
+				return;
+			}
+
+			$here = [];
+
+			foreach( \Nino\Blocks::all( $appData ) as $key => $block )
+				if( $block['origin'] === 'theme' && $block['side'] === $place )
+					$here[] = (string) $key;
+
+			$order = is_array( $data['order'] ?? null ) === true ? array_values( $data['order'] ) : [];
+
+			if( count( array_filter( $order, 'is_string' ) ) !== count( $order ) || count( $order ) !== count( $here ) || array_diff( $here, $order ) !== [] ) {
+				self::_fail( $request, 400, 'the order names the blocks of the place once each', 'theme-lab_block_order', [], 'order' );
+				return;
+			}
+
+			if( count( $order ) > 99 ) {
+				self::_fail( $request, 400, 'a place has at most 99 blocks in an order', 'theme-lab_block_order_most', [], 'order' );
+				return;
+			}
+
+			$files = [];
+
+			foreach( $order as $at => $key ) {
+
+				$json = Sheet::folder( Theme::current( $appData )['files'], $key )['block.json'] ?? '';
+				$meta = json_decode( $json, true );
+
+				if( is_array( $meta ) === false ) {
+					self::_fail( $request, 404, 'the working theme has no such block', 'theme-lab_block_unknown', [], 'order' );
+					return;
+				}
+
+				if( ( $meta['rank'] ?? null ) !== ( $at + 1 ) * 10 ) {
+					$meta['rank'] = ( $at + 1 ) * 10;
+					$files[Sheet::DIR. $key. '/block.json'] = json_encode( $meta, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ). "\n";
+				}
+			}
+
+			if( $files !== [] ) {
+
+				$done = Theme::write( $appData, $files, $stamp );
+
+				if( $done['problem'] !== null ) {
+					self::_refused( $request, $done['problem'] );
+					return;
+				}
+			}
+
+			\Nino\Http::ok( $request, [ 'place' => $place, 'order' => $order ] + self::_screen( $appData, true ) );
 		}
 
 		// --- the variants -------------------------------------------------------------------------------------------------------

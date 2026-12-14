@@ -605,6 +605,8 @@ return [
 	'[[/_admin/error/theme-lab_block_variant_taken]]'	=> 'The block already has a variant with the short name %s.',
 	'[[/_admin/error/theme-lab_block_variant_most]]'	=> 'A block can have at most %s variants.',
 	'[[/_admin/error/theme-lab_block_variant_order]]'	=> 'The order must list each variant of the block exactly once.',
+	'[[/_admin/error/theme-lab_block_order_most]]'	=> 'A header or footer can have at most 99 blocks in an order.',
+	'[[/_admin/error/theme-lab_block_order]]'	=> 'The order must list each block of the header or the footer exactly once.',
 	'[[/_admin/error/theme-lab_block_variant_used]]'	=> 'The variant %s is used in %d templates. A variant like that keeps its short name and can only be deleted after confirmation.',
 	'[[/_admin/error/theme-lab_block_variant_standard]]'	=> 'The standard form is always offered and can\'t be hidden.',
 	'[[/_admin/error/theme-lab_block_frame_foreign]]'	=> 'The website shows a header or a footer of its own. It\'s only replaced once you confirm.',

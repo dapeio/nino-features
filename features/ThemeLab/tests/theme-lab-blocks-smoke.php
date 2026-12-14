@@ -17,6 +17,7 @@ declare(strict_types=1);
  *												G. removing: unused is soft, used is hard - refused without the flag, with it a state is kept first and the pages stay as they are and draw -, where nobody answers it is hard
  *												G2. the block of the website: renaming carries frames of theme.json, taking it away is hard - refused without the flag, with it a state first - and removes the entry and the template, a template of the project's own stays, pages that
  *												   choose a form by its word make it hard
+ *												G3. ordering the blocks of a place: the rank of each written in the order that is sent - the list of the lab, the register of the kernel and the dialog of a page of the Builder follow it -, only the blocks of that place, each once, nothing written for a list that is none
  *												H. the right: every action asks for it and writes nothing without it; a stale stamp is 409 for each
  *
  *	Usage: php features/ThemeLab/tests/theme-lab-blocks-smoke.php
@@ -62,7 +63,7 @@ function blkCall( array &$appData, string $action, array $data = [] ): array {
 
 	$data += [ 'locale' => 'de_DE' ];
 
-	if( in_array( $action, [ 'block-make', 'block-rename', 'block-remove' ], true ) === true )
+	if( in_array( $action, [ 'block-make', 'block-rename', 'block-remove', 'block-order' ], true ) === true )
 		$data += [ 'stamp' => Theme::stamp( $appData ) ];
 
 	[ $status, $body ] = ninoCall( $appData, [ \Nino\Admin\Admin::class, 'handlePost' ], $data, 'theme-lab/'. $action );
@@ -116,8 +117,9 @@ $folder = static function( string $key ) use ( $working ): array {
 	return array_keys( array_filter( $working(), static fn( string $path ): bool => str_starts_with( $path, 'blocks/'. $key. '/' ), ARRAY_FILTER_USE_KEY ) );
 };
 $blockActions = array_filter( array_keys( \Nino\Modules\ThemeLab\Admin::actions() ), static fn( string $action ): bool => str_starts_with( $action, 'theme-lab/block-' ) === true );
-check( 'the panel has the ten actions of the area, each a call of the class Block and none that is called keep', array_values( $blockActions ) === [ 'theme-lab/block-list', 'theme-lab/block-make', 'theme-lab/block-open', 'theme-lab/block-preview', 'theme-lab/block-save', 'theme-lab/block-offer', 'theme-lab/block-notation', 'theme-lab/block-keys', 'theme-lab/block-rename', 'theme-lab/block-remove' ]
+check( 'the panel has the eleven actions of the area, each a call of the class Block and none that is called keep', array_values( $blockActions ) === [ 'theme-lab/block-list', 'theme-lab/block-make', 'theme-lab/block-open', 'theme-lab/block-preview', 'theme-lab/block-save', 'theme-lab/block-offer', 'theme-lab/block-notation', 'theme-lab/block-keys', 'theme-lab/block-rename', 'theme-lab/block-remove', 'theme-lab/block-order' ]
 	&& array_filter( $blockActions, static fn( string $action ): bool => str_contains( $action, 'keep' ) === true ) === [] );
+check( 'the activity log has a line for ordering the blocks of a place, with the place', str_contains( \Nino\Modules\ThemeLab\Admin::log( 'theme-lab/block-order', [ 'place' => 'footer' ] ), 'footer' ) === true );
 check( 'the activity log has a line for making, saving, renaming and removing, each with the key', str_contains( \Nino\Modules\ThemeLab\Admin::log( 'theme-lab/block-make', [ 'name' => 'Big Hero' ] ), 'big-hero' ) === true
 	&& str_contains( \Nino\Modules\ThemeLab\Admin::log( 'theme-lab/block-save', [ 'key' => 'big-hero' ] ), 'big-hero' ) === true
 	&& str_contains( \Nino\Modules\ThemeLab\Admin::log( 'theme-lab/block-rename', [ 'key' => 'big-hero', 'to' => 'huge-hero' ] ), 'huge-hero' ) === true
@@ -540,6 +542,118 @@ check( 'a block of which pages choose a form by its word is hard: 409, theme-lab
 check( 'with the word a state is kept first and theme.json stops naming the block in the same change', $status === 200 && ( $body['hard'] ?? null ) === true && ( $body['state'] ?? '' ) !== '' && array_key_exists( 'header', $named() ) === false && is_file( $templates. '/frame-header.tpl' ) === false );
 $wordsOn = false;
 
+echo "\nG3. Ordering the blocks of a place\n";
+
+$app = $project();
+$dir = ninoSandboxDir( $app );
+$rankOf = static function( string $key ) use ( $working ): mixed {
+	return ( json_decode( $working()['blocks/'. $key. '/block.json'] ?? '', true ) ?? [] )['rank'] ?? null;
+};
+$keysOf = static function( array $list, string $side ): array {
+	return array_values( array_column( array_filter( $list, static fn( array $block ): bool => $block['side'] === $side ), 'key' ) );
+};
+$pageFrames = static function() use ( &$app ): array {
+
+	ninoUser( $app, 'keeper@example.com', [ '/*' ] );
+	[ , $offer ] = ninoCall( $app, [ \Nino\Admin\Admin::class, 'handlePost' ], [ 'template' => 'page-home', 'locale' => 'de_DE' ], 'builder/pageframes' );
+	ninoUser( $app, 'maker@example.com', [ ThemeLab::PERM ] );
+
+	return array_values( array_filter( $offer['sides']['header']['options'] ?? [], static fn( string $word ): bool => in_array( $word, [ 'default', 'none' ], true ) === false ) );
+};
+
+foreach( [ 'Alpha head', 'Zeta head' ] as $name )
+	blkCall( $app, 'block-make', [ 'name' => $name, 'side' => 'header' ] );
+
+blkCall( $app, 'block-make', [ 'name' => 'Second foot', 'side' => 'footer' ] );
+[ , $list ] = blkCall( $app, 'block-list' );
+check( 'the fixture has three blocks of the header - the delivered one has rank 10, the two made ones the rank of a block of the own, 900 - and two of the footer, in the order of the kernel: by rank, then by key',
+	$keysOf( $list['blocks'], 'header' ) === [ 'start-header', 'alpha-head', 'zeta-head' ] && $rankOf( 'start-header' ) === 10 && $rankOf( 'alpha-head' ) === 900 && $rankOf( 'zeta-head' ) === 900
+	&& $keysOf( $list['blocks'], 'footer' ) === [ 'start-footer', 'second-foot' ] );
+
+$words = $pageFrames();
+check( 'the dialog of a page of the Builder offers the forms of the header in that order as well', $words === [ 'start-header', 'alpha-head', 'zeta-head' ] );
+
+$before = blkTree( $dir );
+$footerBefore = [ $working()['blocks/start-footer/block.json'], $working()['blocks/second-foot/block.json'], $working()['blocks/hero-band/block.json'] ];
+$stamp = Theme::stamp( $app );
+[ $status, $body ] = blkCall( $app, 'block-order', [ 'place' => 'header', 'order' => [ 'zeta-head', 'alpha-head', 'start-header' ], 'stamp' => $stamp ] );
+check( 'the order of the header is written: 200, the place and the order in the answer, and the rank of each block is 10, 20, 30 in that order', $status === 200 && ( $body['place'] ?? '' ) === 'header' && ( $body['order'] ?? [] ) === [ 'zeta-head', 'alpha-head', 'start-header' ]
+	&& $rankOf( 'zeta-head' ) === 10 && $rankOf( 'alpha-head' ) === 20 && $rankOf( 'start-header' ) === 30 );
+check( 'the answer carries the screen as every write does: the new stamp and the list in the new order', ( $body['stamp'] ?? '' ) === Theme::stamp( $app ) && $body['stamp'] !== $stamp && $keysOf( $body['blocks'] ?? [], 'header' ) === [ 'zeta-head', 'alpha-head', 'start-header' ] );
+\Nino\Blocks::forget( $app );
+check( 'the kernel lists the blocks of the header in that order, and the dialog of a page of the Builder offers its forms in it: rank orders both', array_keys( array_filter( \Nino\Blocks::all( $app ), static fn( array $block ): bool => $block['side'] === 'header' && $block['origin'] === 'theme' ) ) === [ 'zeta-head', 'alpha-head', 'start-header' ]
+	&& $pageFrames() === [ 'zeta-head', 'alpha-head', 'start-header' ] );
+check( 'only the header was written: the blocks of the footer and of the page are as they were, byte for byte, and no state was kept - the change is soft', [ $working()['blocks/start-footer/block.json'], $working()['blocks/second-foot/block.json'], $working()['blocks/hero-band/block.json'] ] === $footerBefore && $states() === [] );
+
+$tree = blkTree( $dir );
+$stamp = Theme::stamp( $app );
+[ $status, $body ] = blkCall( $app, 'block-order', [ 'place' => 'header', 'order' => [ 'zeta-head', 'alpha-head', 'start-header' ], 'stamp' => $stamp ] );
+check( 'the order a second time is 200 and writes nothing: no file of the project changed, the stamp is the same', $status === 200 && blkTree( $dir ) === $tree && Theme::stamp( $app ) === $stamp );
+
+[ $status, $body ] = blkCall( $app, 'block-order', [ 'place' => 'footer', 'order' => [ 'second-foot', 'start-footer' ], 'stamp' => Theme::stamp( $app ) ] );
+check( 'the footer is ordered the same way, and the header keeps the order it has', $status === 200 && $rankOf( 'second-foot' ) === 10 && $rankOf( 'start-footer' ) === 20 && $keysOf( $body['blocks'] ?? [], 'footer' ) === [ 'second-foot', 'start-footer' ]
+	&& $rankOf( 'zeta-head' ) === 10 && $rankOf( 'alpha-head' ) === 20 && $rankOf( 'start-header' ) === 30 );
+
+// A rank that is not a multiple of ten and one that is the same as another one's: the order is what is written
+foreach( [ 'zeta-head' => 7, 'alpha-head' => 7, 'start-header' => 7 ] as $key => $rank )
+	Theme::write( $app, [ 'blocks/'. $key. '/block.json' => (string) json_encode( [ 'rank' => $rank ] + (array) json_decode( $working()['blocks/'. $key. '/block.json'], true ) ) ], Theme::stamp( $app ) );
+
+[ $status ] = blkCall( $app, 'block-order', [ 'place' => 'header', 'order' => [ 'start-header', 'zeta-head', 'alpha-head' ], 'stamp' => Theme::stamp( $app ) ] );
+check( 'where the blocks had the same rank the order is written for all of them, none left with the old one', $status === 200 && [ $rankOf( 'start-header' ), $rankOf( 'zeta-head' ), $rankOf( 'alpha-head' ) ] === [ 10, 20, 30 ] );
+
+// What is refused: nothing is written, 400, the code and the field
+$tree = blkTree( $dir );
+$refusals = [
+	'a block left out'												=> [ 'header', [ 'start-header', 'zeta-head' ], 'order' ],
+	'a block twice'														=> [ 'header', [ 'start-header', 'zeta-head', 'zeta-head' ], 'order' ],
+	'a block twice for another'								=> [ 'header', [ 'start-header', 'zeta-head', 'start-header' ], 'order' ],
+	'a block of the footer'										=> [ 'header', [ 'start-header', 'zeta-head', 'alpha-head', 'start-footer' ], 'order' ],
+	'a block of the footer for one of the header'	=> [ 'header', [ 'start-header', 'zeta-head', 'start-footer' ], 'order' ],
+	'a block of the page'											=> [ 'header', [ 'start-header', 'zeta-head', 'hero-band' ], 'order' ],
+	'a key that is none'											=> [ 'header', [ 'start-header', 'zeta-head', 'nothing' ], 'order' ],
+	'a path'																	=> [ 'header', [ 'start-header', 'zeta-head', '../start-footer' ], 'order' ],
+	'the blocks of the other place'						=> [ 'header', [ 'start-footer', 'second-foot' ], 'order' ],
+	'no blocks'																=> [ 'header', [], 'order' ],
+	'a text for the list'											=> [ 'header', 'start-header', 'order' ],
+	'a list that holds no keys'								=> [ 'header', [ 1, 2, 3 ], 'order' ],
+	'a place that is the page'								=> [ 'page', [ 'hero-band' ], 'place' ],
+	'a place that is none'										=> [ '', [ 'start-header', 'zeta-head', 'alpha-head' ], 'place' ],
+	'a place that is a path'									=> [ '../header', [ 'start-header', 'zeta-head', 'alpha-head' ], 'place' ],
+];
+$refused = [];
+
+foreach( $refusals as $label => [ $place, $order, $field ] ) {
+	[ $status, $body ] = blkCall( $app, 'block-order', [ 'place' => $place, 'order' => $order ] );
+	$refused[$label] = $status === 400 && ( $body['code'] ?? '' ) === 'theme-lab_block_order' && ( $body['field'] ?? '' ) === $field;
+	$said['theme-lab_block_order'] = $body['code'] ?? '';
+}
+
+check( 'a list that leaves a block of the place out, names one twice, one of another place or none, is no list, and a place that is no header or footer is none: 400, theme-lab_block_order, the field, for each', array_filter( $refused ) === $refused );
+ninoWarnings();
+[ $status, $body ] = blkCall( $app, 'block-order', [ 'place' => 'header', 'order' => [ [ 'start-header' ], 'zeta-head', 'alpha-head' ] ] );
+check( 'a list that holds something that is no key is 400 with no warning', $status === 400 && ( $body['code'] ?? '' ) === 'theme-lab_block_order' && ninoWarnings() === [] );
+check( '...and nothing was written for any of them', blkTree( $dir ) === $tree && [ $rankOf( 'start-header' ), $rankOf( 'zeta-head' ), $rankOf( 'alpha-head' ) ] === [ 10, 20, 30 ] );
+
+// A place has at most 99 blocks in an order: the rank of the hundredth would be 1000
+$many = [ 'start-header', 'zeta-head', 'alpha-head' ];
+
+for( $i = 0; count( $many ) < 100; $i++ ) {
+	[ $made ] = blkCall( $app, 'block-make', [ 'name' => 'Many head '. chr( 97 + intdiv( $i, 26 ) ). chr( 97 + $i % 26 ), 'side' => 'header' ] );
+	$made === 200 && $many[] = 'many-head-'. chr( 97 + intdiv( $i, 26 ) ). chr( 97 + $i % 26 );
+}
+
+$tree = blkTree( $dir );
+[ $status, $body ] = blkCall( $app, 'block-order', [ 'place' => 'header', 'order' => $many ] );
+$said['theme-lab_block_order_most'] = $body['code'] ?? '';
+check( 'a place of 100 blocks cannot be ordered: 400, theme-lab_block_order_most, nothing written', count( $many ) === 100 && $status === 400 && ( $body['code'] ?? '' ) === 'theme-lab_block_order_most' && blkTree( $dir ) === $tree );
+blkCall( $app, 'block-remove', [ 'key' => array_pop( $many ) ] );
+[ $status ] = blkCall( $app, 'block-order', [ 'place' => 'header', 'order' => $many ] );
+check( 'a place of 99 can: the last rank is 990', $status === 200 && $rankOf( $many[98] ) === 990 );
+$tree = blkTree( $dir );
+
+[ $status, $body ] = blkCall( $app, 'block-order', [ 'place' => 'header', 'order' => [ 'alpha-head', 'zeta-head', 'start-header' ], 'stamp' => 'f00f' ] );
+check( 'on a stamp the working theme has left it is 409, theme-lab_changed, and nothing is written', $status === 409 && ( $body['code'] ?? '' ) === 'theme-lab_changed' && blkTree( $dir ) === $tree );
+
 echo "\nH. The right\n";
 
 blkCall( $app, 'block-make', [ 'name' => 'Guarded', 'category' => 'content' ] );
@@ -552,18 +666,19 @@ foreach( [ 'the right of Theme alone' => [ Theme::PERM ], 'no right' => [] ] as 
 	$denied = [];
 
 	foreach( [ 'block-list' => [], 'block-make' => [ 'name' => 'Intruder', 'category' => 'content', 'stamp' => $stamp ], 'block-open' => [ 'key' => 'guarded' ], 'block-preview' => [ 'key' => 'guarded', 'stamp' => $stamp ], 'block-save' => [ 'key' => 'guarded', 'base' => $stamp, 'details' => [ 'rank' => 1 ] ],
-		'block-offer' => [ 'tree' => [] ], 'block-notation' => [ 'tree' => [] ], 'block-keys' => [ 'tree' => [] ], 'block-rename' => [ 'key' => 'guarded', 'to' => 'moved', 'stamp' => $stamp ], 'block-remove' => [ 'key' => 'guarded', 'stamp' => $stamp, 'hard' => true ] ] as $action => $data ) {
+		'block-offer' => [ 'tree' => [] ], 'block-notation' => [ 'tree' => [] ], 'block-keys' => [ 'tree' => [] ], 'block-rename' => [ 'key' => 'guarded', 'to' => 'moved', 'stamp' => $stamp ], 'block-remove' => [ 'key' => 'guarded', 'stamp' => $stamp, 'hard' => true ],
+		'block-order' => [ 'place' => 'header', 'order' => [ 'start-header' ], 'stamp' => $stamp ] ] as $action => $data ) {
 		[ $status, $body ] = blkCall( $app, $action, $data );
 		$denied[$action] = $status === 403 && ( $body['code'] ?? '' ) === 'not_allowed';
 	}
 
-	check( 'with '. $label. ' every action of the area is refused with 403 and writes nothing, no draft among it', array_filter( $denied ) === $denied && count( $denied ) === 10 && blkTree( $dir ) === $treeRight && is_dir( $dir. '/private/data/.preview' ) === false );
+	check( 'with '. $label. ' every action of the area is refused with 403 and writes nothing, no draft among it', array_filter( $denied ) === $denied && count( $denied ) === 11 && blkTree( $dir ) === $treeRight && is_dir( $dir. '/private/data/.preview' ) === false );
 }
 
 ninoUser( $app, 'maker@example.com', [ ThemeLab::PERM ] );
 $stale = 'f00f';
 
-foreach( [ 'block-make' => [ 'name' => 'Stale one', 'category' => 'content' ], 'block-rename' => [ 'key' => 'guarded', 'to' => 'moved' ], 'block-remove' => [ 'key' => 'guarded', 'hard' => true ] ] as $action => $data ) {
+foreach( [ 'block-make' => [ 'name' => 'Stale one', 'category' => 'content' ], 'block-rename' => [ 'key' => 'guarded', 'to' => 'moved' ], 'block-remove' => [ 'key' => 'guarded', 'hard' => true ], 'block-order' => [ 'place' => 'header', 'order' => [ 'start-header' ] ] ] as $action => $data ) {
 	[ $status, $body ] = blkCall( $app, $action, $data + [ 'stamp' => $stale ] );
 	$said['theme-lab_changed'] = $body['code'] ?? '';
 	check( 'on a stamp the working theme has left '. $action. ' is 409 with the code theme-lab_changed and writes nothing', $status === 409 && ( $body['code'] ?? '' ) === 'theme-lab_changed' && blkTree( $dir ) === $treeRight );

@@ -605,6 +605,8 @@ return [
 	'[[/_admin/error/theme-lab_block_variant_taken]]'	=> 'Der Block hat bereits eine Variante mit dem Kurznamen %s.',
 	'[[/_admin/error/theme-lab_block_variant_most]]'	=> 'Ein Block kann höchstens %s Varianten haben.',
 	'[[/_admin/error/theme-lab_block_variant_order]]'	=> 'Die Reihenfolge muss jede Variante des Blocks genau einmal enthalten.',
+	'[[/_admin/error/theme-lab_block_order_most]]'	=> 'Ein Kopf- oder Fußbereich kann höchstens 99 Blöcke in einer Reihenfolge haben.',
+	'[[/_admin/error/theme-lab_block_order]]'	=> 'Die Reihenfolge muss jeden Block des Kopf- oder Fußbereichs genau einmal enthalten.',
 	'[[/_admin/error/theme-lab_block_variant_used]]'	=> 'Die Variante %s wird in %d Vorlagen verwendet. Eine solche Variante behält ihren Kurznamen und kann nur nach Bestätigung gelöscht werden.',
 	'[[/_admin/error/theme-lab_block_variant_standard]]'	=> 'Die Standardform wird immer angeboten und lässt sich nicht ausblenden.',
 	'[[/_admin/error/theme-lab_block_frame_foreign]]'	=> 'Die Website zeigt einen eigenen Kopf- oder Fußbereich. Er wird nur nach Bestätigung ersetzt.',

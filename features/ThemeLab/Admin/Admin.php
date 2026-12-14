@@ -58,6 +58,7 @@ namespace Nino\Modules\ThemeLab {
 	 *										blocks of features it hides) and what the finder says of them (uses.blocks). theme-lab/block-make makes a block from a name, a category and a side, theme-lab/block-open, -preview,
 	 *										-save, -offer, -notation and -keys are the requests of the editor of the Builder that works on the sheet of a block, theme-lab/block-rename gives it another key where no template
 	 *										names it, and theme-lab/block-remove takes it away: soft where no template names it, a hard change (the state first, the occasion remove-block) where one does or nobody can say.
+	 *										theme-lab/block-order writes the order of the blocks of one place, the header or the footer: the rank of each, 10, 20 ..., in one soft write.
 	 *										Every one writes through Theme, on the stamp, and asks for the right of the panel
 	 *
 	 *										The block pool (BlockPool, theme-lab/pool-list, theme-lab/pool-tile and theme-lab/pool-take): the first lists the blocks of every source - the pool and the themes there are to take from - in one
@@ -66,7 +67,8 @@ namespace Nino\Modules\ThemeLab {
 	 *										the answer says it (as); the answer also lists the looks the copy names that the working theme has not, each with whether the same theme has it - to be fetched with theme-lab/take - or
 	 *										not, when the block draws the standard look; for a block of the pool it is the looks the block brings (parts/), each fetched by theme-lab/take with the kind pool and the block, soft. The own pool of the project is written by theme-lab/pool-copy (a block of the working theme into it, after the
 	 *										question of what it replaces and of the looks it leaves behind), theme-lab/pool-duplicate and theme-lab/pool-remove, and theme-lab/pool-download answers the whole pool as the file that replaces the
-	 *										folders pool/ and pool-looks/ of this feature in its repository: see the class BlockPool. The answer of the Builder's hook for keeping a block is the lab's too (Keep): see its class
+	 *										folders pool/ and pool-looks/ of this feature in its repository: see the class BlockPool; theme-lab/pool-tile also draws a block of the working theme (the kind working) and theme-lab/demo-tile the demo
+	 *										of a group of it. The answer of the Builder's hook for keeping a block is the lab's too (Keep): see its class
 	 *
 	 *										The look pool (LookPool, theme-lab/lookpool-list, -tile, -take, -copy, -duplicate and -remove): the entries of the pool of looks - one look of a component each - listed with their directions and the words of the directions, drawn as a tile (the demo of the
 	 *										group of the component, in the working theme with the look), imported into the working theme as a copy, and the own pool of the project written from a look of the working theme and from an entry: see the

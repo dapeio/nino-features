@@ -12,6 +12,8 @@ declare(strict_types=1);
  *															B. the picture of a tile: the draft of one block with its source and key, a block that needs a feature that is off, one the kernel does not read, a key that is none or a
  *															   source that is none, the token that renews the draft that is its own, the page that is drawn - the block alone, in the stylesheet of the working theme and without the
  *															   scripts of the site - for the account that has the token and for nobody else
+ *															B1. the tile of a block of the working theme - the kind and the key working - and of the demo of a group: the working theme as it is stored, a form of a block, what is off, the right, and the one budget of drafts
+ *															   the lab and the window of the pool share
  *															C. taking a block of the pool: a copy in the working theme with the source in block.json, soft, the key it has where the key is taken, the refusals and what they write
  *															D. the words: every key the lab's script asks for about the pool is in both languages with the same number of places
  *															F. a key in both pools is the own block whole; a block of the pool with the key of a block of a feature leaves the register, the list of the Builder and its picture as they are
@@ -368,6 +370,165 @@ foreach( [ [ 'pool', 'pool', 'nothing-of-that', 404 ], [ 'pool', 'pool', '../x',
 
 [ $status ] = poolCall( $appData, 'pool-tile', [ 'kind' => 'pool', 'key' => 'pool', 'block' => 'mine-hero', 'locale' => 'xx_XX' ] );
 check( 'a language the website does not have is 400', $status === 400 );
+
+echo "\nB1. The tiles of the working theme and of the demo of a group, and the drafts they share with the window of the pool\n";
+
+// A block that only the working theme has - the delivered original of the theme and the pool have none of that key - with a form of its own
+$stampOf = static fn(): string => Theme::stamp( $appData );
+[ $made ] = poolCall( $appData, 'block-make', [ 'name' => 'Lab probe', 'category' => 'content', 'stamp' => $stampOf() ] );
+[ $formed ] = poolCall( $appData, 'variant-make', [ 'key' => 'lab-probe', 'label' => 'Wide form', 'form' => 'Plain form', 'stamp' => $stampOf() ] );
+check( 'the fixture has a block that only the working theme has, with a variant', $made === 200 && $formed === 200 && isset( $working()['blocks/lab-probe/variants/wide-form.tpl'] ) === true );
+[ , $listed ] = poolCall( $appData, 'pool-list' );
+check( 'the working theme is no source of the list - the delivered original of it is, and the sources of the project are the others - and no source has the block the working theme made', in_array( 'nino', array_column( $listed['sources'] ?? [], 'key' ), true ) === true && in_array( 'working', array_column( $listed['sources'] ?? [], 'key' ), true ) === false
+	&& array_filter( $listed['blocks'] ?? [], static fn( array $row ): bool => $row['key'] === 'lab-probe' ) === [] );
+[ $status, $original ] = poolCall( $appData, 'pool-tile', [ 'kind' => 'shipped', 'key' => 'nino', 'block' => 'lab-probe' ] );
+check( 'the delivered original of the working theme has no tile for that block: 404, theme-lab_take_block', $status === 404 && ( $original['code'] ?? '' ) === 'theme-lab_take_block' );
+
+// A request of the website that holds a draft leaves the draft held in the process: the next request starts without it, as a new request of a visitor does
+$drawn = static function( string $query ) use ( &$appData ): array {
+
+	unset( $appData['./nino/template/swapped'], $appData['./nino/preview/held'] );
+
+	return poolAnswer( $appData, '/?'. $query );
+};
+$treeWorking = poolTree( $dir );
+$stampBefore = $stampOf();
+[ $status, $lab ] = poolCall( $appData, 'pool-tile', [ 'kind' => 'working', 'key' => 'working', 'block' => 'lab-probe' ] );
+check( 'a block of the working theme has a draft: the kind working and the key working name the working theme - the token, the query, the time, the address and the stamp it was drawn on', $status === 200 && ( $lab['state'] ?? '' ) === 'ok' && preg_match( Preview::TOKEN, (string) ( $lab['token'] ?? '' ) ) === 1
+	&& $lab['query'] === Preview::QUERY. '='. $lab['token'] && $lab['ttl'] === Preview::TTL && str_starts_with( (string) ( $lab['address'] ?? '' ), '/' ) === true && ( $lab['stamp'] ?? '' ) === $stampBefore && ( $lab['cut'] ?? null ) === false );
+$labPage = $drawn( $lab['query'] );
+check( 'the page is the block alone, drawn in the stylesheet of the working theme: its root is in it once, no trace of the editor, no script of the site', $labPage['statusCode'] === 200 && substr_count( (string) $labPage['body'], 'id="lab-probe"' ) === 1 && str_contains( (string) $labPage['body'], '<!--nino:' ) === false && str_contains( (string) $labPage['body'], '<script' ) === false );
+check( 'it wrote nothing: the files of the project and the stamp of the working theme are as they were', poolTree( $dir ) === $treeWorking && $stampOf() === $stampBefore );
+
+$heldOf = static function( string $token ) use ( &$appData ): ?array {
+
+	$request = [ '/nino/http/request' => [ 'query' => [ Preview::QUERY => $token ] ] ];
+
+	return Preview::held( $appData, $request, 'theme-lab-tile', ThemeLab::PERM );
+};
+$held = $heldOf( $lab['token'] );
+check( 'the draft is of the kind of the tiles of the pool, and holds the sheet and no files: the looks of the block are the working theme\'s own', $held !== null && is_string( $held['data']['source'] ?? null ) === true && array_key_exists( 'files', $held['data'] ) === false && array_key_exists( 'demo', $held['data'] ) === false );
+
+[ , $renewedLab ] = poolCall( $appData, 'pool-tile', [ 'kind' => 'working', 'key' => 'working', 'block' => 'lab-probe', 'token' => $lab['token'] ] );
+check( 'asked for a second time with its token it is the same draft, renewed', ( $renewedLab['token'] ?? '' ) === $lab['token'] );
+
+[ $status, $form ] = poolCall( $appData, 'pool-tile', [ 'kind' => 'working', 'key' => 'working', 'block' => 'lab-probe', 'variant' => 'wide-form' ] );
+[ $unknownStatus, $unknown ] = poolCall( $appData, 'pool-tile', [ 'kind' => 'working', 'key' => 'working', 'block' => 'lab-probe', 'variant' => 'none-of-them' ] );
+check( 'a form of the block has a draft of its own, and a form it has not is 404, theme-lab_block_variant_unknown', $status === 200 && ( $form['state'] ?? '' ) === 'ok' && $form['token'] !== $lab['token'] && $unknownStatus === 404 && ( $unknown['code'] ?? '' ) === 'theme-lab_block_variant_unknown' );
+
+// The block as the working theme stores it, not as it was delivered: the footer of the theme without its legal line
+$footer = (string) $working()['blocks/start-footer/block.tpl'];
+Theme::write( $appData, [ 'blocks/start-footer/block.tpl' => str_replace( "\t[footer-legal]\n", '', $footer ) ], $stampOf() );
+[ , $stored ] = poolCall( $appData, 'pool-tile', [ 'kind' => 'working', 'key' => 'working', 'block' => 'start-footer' ] );
+[ , $delivered ] = poolCall( $appData, 'pool-tile', [ 'kind' => 'shipped', 'key' => 'nino', 'block' => 'start-footer' ] );
+$storedPage = $drawn( $stored['query'] );
+$deliveredPage = $drawn( $delivered['query'] );
+check( 'a block of the working theme is drawn as the working theme stores it - the one the delivered original has is not - and the footer is at the foot of its page', str_contains( (string) $footer, '[footer-legal]' ) === true && str_contains( (string) $storedPage['body'], 'footer-legal' ) === false && str_contains( (string) $deliveredPage['body'], 'footer-legal' ) === true
+	&& strpos( (string) $storedPage['body'], 'theme-lab-place' ) < strpos( (string) $storedPage['body'], '<footer' ) );
+
+foreach( [ [ 'working', 'nino' ], [ 'working', '' ], [ 'working', 'pool' ], [ 'working', '..' ], [ 'own', 'working' ], [ 'shipped', 'working' ], [ 'pool', 'working' ], [ 'features', 'working' ] ] as [ $kind, $key ] ) {
+	[ $status, $body ] = poolCall( $appData, 'pool-tile', [ 'kind' => $kind, 'key' => $key, 'block' => 'lab-probe' ] );
+	$no[$kind. '|'. $key] = $status === 404 && ( $body['code'] ?? '' ) === 'theme-lab_take_block' && isset( $body['token'] ) === false;
+}
+
+[ $absent ] = poolCall( $appData, 'pool-tile', [ 'kind' => 'working', 'key' => 'working', 'block' => 'nothing-of-that' ] );
+[ $path ] = poolCall( $appData, 'pool-tile', [ 'kind' => 'working', 'key' => 'working', 'block' => '../blocks/lab-probe' ] );
+check( 'only the key working names the working theme, and only with the kind working; a block it has not and a key that is a path are 404 and 400', array_filter( $no ) === $no && $absent === 404 && $path === 400 );
+
+// A block of the working theme that needs a feature that is off has no draft, and says off: the kernel lists it with what it misses
+$offFiles = [];
+
+foreach( $launch as $path => $bytes )
+	$offFiles['blocks/launch-copy/'. $path] = $bytes;
+
+$offWritten = Theme::write( $appData, $offFiles, $stampOf() );
+[ $status, $offTile ] = poolCall( $appData, 'pool-tile', [ 'kind' => 'working', 'key' => 'working', 'block' => 'launch-copy' ] );
+check( 'a block of the working theme that needs a feature that is off has no draft: the answer says off, as for a block of the pool', $offWritten['problem'] === null && $status === 200 && $offTile === [ 'state' => 'off' ] );
+
+// The demo of a group: the page the lab shows for it, in the stylesheet of the working theme
+$demoDrafts = [];
+
+foreach( [ 'button', 'header', 'footer', 'section', 'page' ] as $group ) {
+
+	[ $status, $demo ] = poolCall( $appData, 'demo-tile', [ 'group' => $group ] );
+	$token = (string) ( $demo['token'] ?? '' );
+	$demoHeld = $heldOf( $token );
+	$demoDrafts[$group] = [ $status, $demo['state'] ?? '', $demo['address'] ?? '', $demo['stamp'] ?? '', $demoHeld['data'] ?? null ];
+}
+
+check( 'the demo of a group has a draft: the token, the query, the time and the address of the start page, and the stamp - for a group that has a demo, and for the page', array_filter( $demoDrafts, static fn( array $one ): bool => $one[0] !== 200 || $one[1] !== 'ok' || $one[2] !== '/' || $one[3] !== Theme::stamp( $appData ) ) === [] );
+check( 'the draft holds the demo that is drawn and whether it is the page, and no files: the group of the draft is the server\'s and the page has the demo of the sections', $demoDrafts['button'][4] === [ 'demo' => 'button', 'page' => false ] && $demoDrafts['section'][4] === [ 'demo' => 'section', 'page' => false ] && $demoDrafts['page'][4] === [ 'demo' => 'section', 'page' => true ] );
+
+[ , $buttons ] = poolCall( $appData, 'demo-tile', [ 'group' => 'button' ] );
+$demoPage = $drawn( $buttons['query'] );
+check( 'the demo is drawn as the lookpool draws it: a page of its own with the components of the group, in the stylesheet of the working theme and without the scripts of the site, kept and indexed by nobody', $demoPage['statusCode'] === 200 && str_contains( (string) $demoPage['body'], '<title>Preview</title>' ) === true
+	&& str_contains( (string) $demoPage['body'], 'class="button' ) === true && str_contains( (string) $demoPage['body'], '<script' ) === false && ( $demoPage['header']['Cache-Control'] ?? '' ) === 'no-store' && ( $demoPage['header']['X-Robots-Tag'] ?? '' ) === 'noindex' );
+[ , $renewedDemo ] = poolCall( $appData, 'demo-tile', [ 'group' => 'button', 'token' => $buttons['token'] ] );
+check( 'a demo asked for a second time with its token is the same draft, renewed', ( $renewedDemo['token'] ?? '' ) === $buttons['token'] );
+
+$none = [];
+
+foreach( [ 'nothing-of-that', '', 'UPPER', '../section', 'section/../button', str_repeat( 'a', 41 ), 'pool' ] as $group ) {
+	[ $status, $body ] = poolCall( $appData, 'demo-tile', [ 'group' => $group ] );
+	$none[$group] = $status === 200 && $body === [ 'state' => 'demo' ];
+}
+
+check( 'a group that has no demo, one that is none and a key that is a path have no draft: state demo, no token', array_filter( $none ) === $none );
+
+// The drafts are held for an account with the right of the lab, and for nobody else
+ninoUser( $appData, 'theme-only@example.com', [ Theme::PERM ] );
+$denied = [ poolCall( $appData, 'demo-tile', [ 'group' => 'button' ] )[0], poolCall( $appData, 'pool-tile', [ 'kind' => 'working', 'key' => 'working', 'block' => 'lab-probe' ] )[0] ];
+ninoUser( $appData, 'maker@example.com', [ ThemeLab::PERM ] );
+check( 'with the right of Theme alone neither the tile of the working theme nor the demo of a group is made: 403', $denied === [ 403, 403 ] );
+
+// One budget, one order: the window of the pool and the lists of the lab ask for drafts of one kind. The newest 192 of them are held, whatever they are the picture of
+$asks = [
+	'lab'		=> [ 'pool-tile', [ 'kind' => 'working', 'key' => 'working', 'block' => 'lab-probe' ] ],
+	'pool'	=> [ 'pool-tile', [ 'kind' => 'pool', 'key' => 'pool', 'block' => 'mine-hero' ] ],
+	'demo'	=> [ 'demo-tile', [ 'group' => 'button' ] ],
+];
+$issue = static function( string $of, int $count ) use ( &$appData, $asks ): array {
+
+	$out = [];
+
+	for( $i = 0; $i < $count; $i++ ) {
+		[ , $one ] = poolCall( $appData, $asks[$of][0], $asks[$of][1] );
+		$out[] = $one;
+	}
+
+	return $out;
+};
+$alive = static function( array $drafts ) use ( $heldOf ): int {
+
+	return count( array_filter( $drafts, static fn( array $one ): bool => $heldOf( $one['token'] ) !== null ) );
+};
+
+// A list of the lab of 96 tiles, the window on top of it with its first page of 96, and its second: the 96 of the lab are the oldest and are the ones that go. Measured the same way with a list of 24: the 24 go
+$labList = $issue( 'lab', 96 );
+$onePage = $issue( 'pool', 96 );
+$beforePaging = [ $alive( $labList ), $alive( $onePage ) ];
+$twoPages = $issue( 'pool', 96 );
+check( 'the lab and the window share the newest 192 drafts: a list of 96 and the first page of the window of 96 are all held, the second page of the window takes the 96 of the lab and no draft of the window', $beforePaging === [ 96, 96 ] && [ $alive( $labList ), $alive( $onePage ), $alive( $twoPages ) ] === [ 0, 96, 96 ] );
+
+// A draft that is asked for with its token is the newest, whoever asked for it: a tile of the lab that is asked for once more before the window pages on stays, the one of the window next to it is the one that goes
+$labAgain = $issue( 'lab', 1 )[0];
+[ , $labRenewed ] = poolCall( $appData, 'pool-tile', $asks['lab'][1] + [ 'token' => $labAgain['token'] ] );
+$issue( 'pool', 191 );
+check( 'a tile of the lab that is asked for with its token is the newest of the 192: it is held after 191 drafts of the window, and the one drafted before it is not', ( $labRenewed['token'] ?? '' ) === $labAgain['token'] && $alive( [ $labAgain ] ) === 1 && $alive( $twoPages ) === 0 );
+$issue( 'pool', 1 );
+check( '...and it is the oldest after one more: the 193rd draft after it takes it, as the first of the window\'s goes in the suite above', $alive( [ $labAgain ] ) === 0 );
+
+// A tile of the lab whose draft is gone is asked for with its token and gets a new draft: another token, a picture that is drawn
+[ , $gone ] = poolCall( $appData, 'pool-tile', $asks['lab'][1] + [ 'token' => $labList[0]['token'] ] );
+$remade = $drawn( (string) ( $gone['query'] ?? '' ) );
+check( 'a token that the session does not hold any more is not renewed: the answer is a new draft, drawn', ( $gone['state'] ?? '' ) === 'ok' && $gone['token'] !== $labList[0]['token'] && substr_count( (string) $remade['body'], 'id="lab-probe"' ) === 1 );
+
+// The demo is a draft of the same kind: it is the newest, and one more is the 193rd of those after it
+$demoFirst = $issue( 'demo', 1 )[0];
+$issue( 'lab', 191 );
+$heldAfter = $alive( [ $demoFirst ] );
+$issue( 'lab', 1 );
+check( 'the demo of a group counts in the same 192: held with 191 drafts of the lab after it, gone with the 192nd', $heldAfter === 1 && $alive( [ $demoFirst ] ) === 0 );
 
 echo "\nH. The forms of a block: in the list, and one picture for each\n";
 
