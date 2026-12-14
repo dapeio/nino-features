@@ -1254,6 +1254,32 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 
 		return opened === true && asked === true;
 	} )() );
+	check( 'F. a row has the buttons to duplicate, copy and paste after the pencil and before the delete button - icon buttons, each named for its component in the words of the panel - and paste is grey with the reason until something is copied', ( function() {
+		const missing = { getAttribute : function() { return null }, className : '', textContent : 'none', querySelector : function() { return null }, disabled : null };
+		const button = function( key ) { return buttonsOf( row('1.1') ).find( function( one ) { return one.dataset.key === key } ) ?? missing };
+		const keys = buttonsOf( row('1.1') ).map( function( one ) { return one.dataset.key } ).join();
+		const title = model.itemsNow()[0].children[0].children[0].kind;
+		const names = [ 'duplicate', 'copy', 'paste' ].map( function( key ) { return button( key ).getAttribute('aria-label') } ).join(' | ');
+		const icons = [ 'duplicate', 'copy', 'paste' ].every( function( key ) { return button( key ).textContent === '' && button( key ).className.indexOf('nino-admin-btn-icon') !== -1 && button( key ).querySelector('svg') !== null } );
+
+		return keys.indexOf('edit,duplicate,copy,paste,remove') !== -1 && names === W( 'label/duplicate-comp', title )+ ' | '+ W( 'label/copy-comp', title )+ ' | '+ W( 'label/paste-comp', title )+ ': '+ W('copy/empty')
+			&& icons === true && button('paste').disabled === true && button('copy').disabled === false;
+	} )() );
+	check( 'F. a press on the button to copy keeps the component and changes nothing of the draft - no step of the undo, no request - and the button to paste of every row is on from then on, with the name that says where it puts the component', ( function() {
+		const missing = { getAttribute : function() { return null }, disabled : null };
+		const button = function( id, key ) { return buttonsOf( row( id ) ).find( function( one ) { return one.dataset.key === key } ) ?? missing };
+		const before = JSON.stringify( S.top );
+		const asked = w.requests.length;
+
+		S.clip = null;
+		const pressed = buttonsOf( row('1.1') ).find( function( one ) { return one.dataset.key === 'copy' } );
+
+		if( pressed !== undefined )
+			fire( pressed, 'click' );
+
+		return S.clip !== null && S.clip.node.n === S.top[model.rootAt()].c[1].c[1].n && JSON.stringify( S.top ) === before && S.undo.length === 0 && w.requests.length === asked
+			&& button( '1.1', 'paste' ).disabled === false && button( '1.1', 'paste' ).getAttribute('aria-label') === W( 'label/paste-comp', model.itemsNow()[0].children[0].children[0].kind );
+	} )() );
 	check( 'F. a component that is put into a container with nothing in it is the chosen entry and the container is opened over it - a container with no child is no folded one with the new component hidden in it', ( function() {
 		const block = S.top[model.rootAt()];
 

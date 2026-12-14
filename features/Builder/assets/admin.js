@@ -149,6 +149,12 @@
 		tree				: null,
 		focusNext		: '',
 		advFocus		: '',
+		// The component that was copied, with what it reads: kept for the whole load of the page, so that it can be put into the sheet of another block. Not saved anywhere
+		clip				: null,
+		// What the server said of whether a kind may stand in a container, by place and name: kept until the tree changes
+		fits				: {},
+		// How many sheets of a block were opened: a file that was put aside is held to the sheet it was put aside in
+		opened			: 0,
 		strips			: {},
 		built				: false,
 		mode				: 'basic',
@@ -516,6 +522,9 @@
 	};
 
 	const changed = function( reload ) {
+
+		// What the server said of the places of the tree is true of the tree it was asked about
+		S.fits = {};
 
 		if( reload === true && S.view !== null ) {
 			S.stale = true;
@@ -5559,7 +5568,12 @@
 	// The pictures that were put aside for the places of a block and are not wanted - the draft is given up, the sheet is left, another one came for the place - are let go of
 	const dropStaged = function( tokens ) {
 
-		const files = tokens.filter( function( token ) { return typeof token === 'string' && token !== '' } );
+		// A file that two places hold - the copy of a component with an own picture takes the file of the original - is let go when the last of them lets go: the places that are still
+		// there are counted against the places that ask
+		const held = S.extra !== undefined && S.extra !== null && S.extra.ownChosen !== undefined ? Object.keys( S.extra.ownChosen ).map( function( spot ) { return S.extra.ownChosen[spot] } ) : [];
+		const files = Array.from( new Set( tokens.filter( function( token ) {
+			return typeof token === 'string' && token !== '' && held.filter( function( other ) { return other === token } ).length <= tokens.filter( function( one ) { return one === token } ).length;
+		} ) ) );
 
 		if( files.length === 0 || S.sheet !== 'block' || S.adapter.readOnly === true )
 			return;
@@ -5712,6 +5726,8 @@
 
 		S.sheet = 'block';
 		S.adapter = adapter;
+		S.fits = {};
+		S.opened++;
 		S.ready = false;
 		S.built = false;
 		S.template = adapter.template;
@@ -6186,6 +6202,25 @@
 		if( editable === true )
 			list.push( { key : 'edit', icon : 'pencil', name : word( 'label/edit-component', title ) } );
 
+		// Duplicate, copy and paste stand after the pencil. They are for what the register knows and has a place in a container: the block itself is no component of a
+		// container, the call of html is no one's to write - the dialog of the places does not offer it either - and a locked piece is taken whole or not at all. What a place takes is the server's to say (the same answer as the dialog of the places): where it said no,
+		// the button is grey with the reason, and where it has not been asked yet the button is on and the press asks
+		// The icons are Lucide's copy, clipboard-copy and clipboard-paste. The tree draws an action by an icon of the workbench's own set (ICONS of Nino.admin.js); a name the set has
+		// not is drawn as a button with a word and no text, so the two clipboard icons have to be in that set for the row to show them
+		if( rel !== 'root' && editable === true && S.schemas[ relNode( rel ).n ].markup !== true ) {
+
+			const inside = relNode( rel );
+			const whole = lockedInside( inside ) === false;
+			const fitting = function( name ) { return S.fits[ absOf( parentOf( rel ) )+ '|'+ name ] ?? '' };
+			const reason = function( why ) { return why === '' ? '' : ': '+ word( 'offer/why-'+ why ) };
+			const duplicateOff = whole === false || fitting( inside.n ) !== '';
+			const pasteOff = S.clip === null || fitting( S.clip.node.n ) !== '';
+
+			list.push( { key : 'duplicate', icon : 'copy', name : word( 'label/duplicate-comp', title )+ ( whole === false ? ': '+ word('copy/locked') : reason( fitting( inside.n ) ) ), disabled : duplicateOff } );
+			list.push( { key : 'copy', icon : 'clipboard-copy', name : word( 'label/copy-comp', title )+ ( whole === true ? '' : ': '+ word('copy/locked') ), disabled : whole === false } );
+			list.push( { key : 'paste', icon : 'clipboard-paste', name : word( 'label/paste-comp', title )+ ( S.clip === null ? ': '+ word('copy/empty') : reason( fitting( S.clip.node.n ) ) ), disabled : pasteOff } );
+		}
+
 		if( rel !== 'root' )
 			list.push( { key : 'remove', icon : 'trash-2', name : word( 'label/remove-comp', title ), danger : true } );
 
@@ -6549,6 +6584,576 @@
 		return true;
 	};
 
+
+	// --- duplicate, copy and paste of a component ----------------------------------------------------------------------------------------------
+
+	// What a component reads that is a source of its scope: `~name` as its first word or as the value of an attribute - a text, a picture, a link the block keeps under that name
+	const SOURCE_NAME = /^~[A-Za-z0-9_-]+$/;
+
+	const refsOf = function( node ) {
+
+		const found = [];
+		const take = function( value ) {
+			if( typeof value === 'string' && SOURCE_NAME.test( value ) === true )
+				found.push( value.slice(1) );
+		};
+
+		take( node.s );
+
+		if( node.a !== undefined && node.a !== null && Array.isArray( node.a ) === false )
+			Object.keys( node.a ).forEach( function( key ) { take( node.a[key] ) } );
+
+		return found;
+	};
+
+	// The names the tree reads, as scope/name: a scope is the nearest id at or above the component that reads
+	const readNow = function() {
+
+		const set = new Set();
+		const walk = function( nodes, scope ) {
+
+			nodes.forEach( function( node ) {
+
+				if( node.n === undefined )
+					return;
+
+				const here = idOf( node ) !== '' ? idOf( node ) : scope;
+
+				refsOf( node ).forEach( function( name ) { set.add( here+ '/'+ name ) } );
+				walk( node.c ?? [], here );
+			} );
+		};
+
+		walk( S.top, '' );
+
+		return set;
+	};
+
+	// The places of the pictures a sheet keeps details of (the lab's sheet of a block): spot => { label, placeholder, width, height }, undefined where the sheet has none
+	const placeDetails = function() {
+		return S.extra !== undefined && S.extra !== null && S.extra.details !== undefined && S.extra.details !== null && S.extra.details.images !== undefined && S.extra.details.images !== null ? S.extra.details.images : undefined;
+	};
+
+	// The key of the block the sheet is of: what a file that was put aside is held to
+	const blockKey = function() {
+		return typeof S.adapter.base === 'function' ? String( S.adapter.base().key ?? '' ) : '';
+	};
+
+	// The address the preview draws the saved own picture of a place from, '' where it shows a placeholder (an address of data) or nothing
+	const savedPicture = function( key ) {
+
+		const entry = ( S.sources ?? [] ).find( function( one ) { return one.kind === 'image' && one.key === key } );
+		const found = entry === undefined || S.found === null || S.found === undefined ? undefined : S.found.all.find( function( one ) { return one.path === entry.path } );
+		const element = found === undefined ? undefined : found.elements.find( function( one ) { return one.matches !== undefined && one.matches('img') === true || ( one.querySelector !== undefined && one.querySelector('img') !== null ) } );
+		const picture = element === undefined ? null : ( element.matches('img') === true ? element : element.querySelector('img') );
+		const source = picture === null ? '' : String( picture.getAttribute('src') ?? '' );
+
+		return source.indexOf('data:') === 0 ? '' : source;
+	};
+
+	/**
+	 *	A component with its children and with what its sources hold - their texts in every language, the pictures of its places, the slots of the pictures that are saved - as
+	 *	a package that can be put in at another place, in this sheet or in the sheet of another block. A package is a deep copy: the sheet it was made from can change after
+	 *
+	 *	@param		{string}		rel						The place of the component in the block
+	 */
+	const capture = function( rel ) {
+
+		const node = relNode( rel );
+		const pack = { node : clone( node ), template : S.template, block : blockKey(), opened : S.opened, scope : scopeOf( parentOf( rel ) ), texts : {}, pictures : {}, slots : {}, details : {}, own : {}, schemas : {}, known : {} };
+		const images = placeDetails();
+		const walk = function( at, scope ) {
+
+			if( at.n === undefined )
+				return;
+
+			const here = idOf( at ) !== '' ? idOf( at ) : scope;
+
+			// The sheet of another block knows what its own tree has: the package brings what the kinds in it are
+			if( S.schemas[at.n] !== undefined )
+				pack.schemas[at.n] = clone( S.schemas[at.n] );
+
+			if( S.known[at.n] !== undefined )
+				pack.known[at.n] = clone( S.known[at.n] );
+
+			refsOf( at ).forEach( function( name ) {
+
+				const tail = here+ '/'+ name;
+				const key = '/template/'+ S.template+ '/'+ tail;
+
+				if( S.texts[key] !== undefined )
+					pack.texts[tail] = clone( S.texts[key] );
+
+				if( S.pictures[key] !== undefined )
+					pack.pictures[tail] = clone( S.pictures[key] );
+
+				if( S.slots.indexOf( key ) !== -1 )
+					pack.slots[tail] = key;
+
+				// A place of a picture of a block of the library: its label in each language, its placeholder and its size are the sheet's details, and its own picture is a file that
+				// is put aside for it (chosen, not saved yet) or one that the block has (saved: the preview draws it from an address of the site)
+				const spot = images === undefined ? '' : detailKey( here, name );
+
+				if( spot !== '' && images[spot] !== undefined ) {
+
+					pack.details[tail] = clone( images[spot] );
+					delete pack.details[tail].used;
+
+					const chosen = S.extra.ownChosen === undefined ? undefined : S.extra.ownChosen[spot];
+
+					if( typeof chosen === 'string' && chosen !== '' )
+						pack.own[tail] = { token : chosen };
+					else if( chosen === undefined && S.extra.own !== undefined && S.extra.own[spot] !== undefined && savedPicture( key ) !== '' )
+						pack.own[tail] = { url : savedPicture( key ) };
+				}
+			} );
+
+			( at.c ?? [] ).forEach( function( inner ) { walk( inner, here ) } );
+		};
+
+		walk( node, pack.scope );
+
+		return pack;
+	};
+
+	/**
+	 *	Put a package behind a component, in the same container, as a component of its own: the ids by the rule of a copy - the first free one of the name, and what is inside
+	 *	begins with it - and each source it reads under a name that is free in its scope, with the words of the original under it. The stand of the answer is one step of the undo
+	 *
+	 *	@param		{Object}		pack					What capture() made
+	 *	@param		{string}		rel						The component it is put behind
+	 *
+	 *	@return		{string}									The place of what was put in, '' where it could not be made
+	 */
+	const insertPack = function( pack, rel, done ) {
+
+		const parentRel = parentOf( rel );
+		const taken = idsOf( S.top, new Set() );
+		const map = {};
+		let failed = false;
+
+		// What the kinds are: a sheet that has no tree of them does not know them
+		Object.keys( pack.known ).forEach( function( name ) { S.known[name] = S.known[name] ?? clone( pack.known[name] ) } );
+		Object.keys( pack.schemas ).forEach( function( name ) { S.schemas[name] = S.schemas[name] ?? clone( pack.schemas[name] ) } );
+
+		// Each part of the package that has an id is made new by the rule of a copy: a part without one is the same part, and what it holds is looked at for ids
+		const remake = function( node ) {
+
+			if( node.n === undefined )
+				return node;
+
+			const id = idOf( node );
+
+			if( id === '' ) {
+				node.c = Array.isArray( node.c ) === true ? node.c.map( remake ) : node.c;
+				return node;
+			}
+
+			const now = freeId( id, taken, true );
+
+			if( now === '' ) {
+				failed = true;
+				return node;
+			}
+
+			const copy = copied( node, id, now, map );
+
+			idsOf( [ copy ], taken );
+
+			return copy;
+		};
+
+		const fresh = remake( clone( pack.node ) );
+
+		if( failed === true || idsOf( [ fresh ], new Set() ).size !== idsOf( [ pack.node ], new Set() ).size ) {
+			done( '', [] );
+			return;
+		}
+
+		// The sources: a name that is free in the scope it is read in stays; one that is not gets the first number that is free. freeName() looks at the whole block, not at the scope
+		// alone, so a part that is duplicated inside a column of its own gets title-2 as well: the names stay unique in the block, which is the rule of a new component too. The same name is the same new name everywhere it is read
+		const read = readNow();
+		const reserved = {};
+		const names = {};
+		const moves = [];
+		const nameFor = function( from, name, to ) {
+
+			const key = from+ '/'+ name+ '>'+ to;
+
+			if( names[key] !== undefined )
+				return names[key];
+
+			reserved[to] = reserved[to] ?? new Set();
+
+			// A name the scope reads or has a picture for is taken; so is a name that was given out for it a moment ago
+			const more = Array.from( read ).filter( function( entry ) { return entry.indexOf( to+ '/' ) === 0 } ).map( function( entry ) { return entry.slice( to.length + 1 ) } )
+				.concat( Array.from( reserved[to] ), Object.keys( S.pictures ).filter( function( entry ) { return entry.indexOf( '/template/'+ S.template+ '/'+ to+ '/' ) === 0 } ).map( function( entry ) { return entry.split('/')[4] } ) );
+			let chosen = freeName( name, to, more );
+
+			// A name with a number is called by its base, so that title-2 copied is title-3 and not title-2-2
+			if( chosen !== name && /-\d+$/.test( name ) === true )
+				chosen = freeName( name.replace( /-\d+$/, '' ), to, more );
+
+			reserved[to].add( chosen );
+			names[key] = chosen;
+			moves.push( { from : from+ '/'+ name, to : to+ '/'+ chosen } );
+
+			return chosen;
+		};
+		const rename = function( old, now, from, to ) {
+
+			if( now.n === undefined )
+				return;
+
+			const outer = idOf( old ) !== '' ? idOf( old ) : from;
+			const inner = idOf( now ) !== '' ? idOf( now ) : to;
+			const swap = function( value ) {
+				return typeof value === 'string' && SOURCE_NAME.test( value ) === true && inner !== '' ? '~'+ nameFor( outer, value.slice(1), inner ) : value;
+			};
+
+			now.s = swap( now.s );
+
+			if( now.a !== undefined && now.a !== null && Array.isArray( now.a ) === false )
+				Object.keys( now.a ).forEach( function( key ) { now.a[key] = swap( now.a[key] ) } );
+
+			( now.c ?? [] ).forEach( function( inside, at ) { rename( ( old.c ?? [] )[at], inside, outer, inner ) } );
+		};
+
+		rename( pack.node, fresh, pack.scope, scopeOf( parentRel ) );
+
+		// The own picture of a place goes with it: a file that was put aside for this block and is still held is the copy's as well (one file, two places - dropStaged() lets it go
+		// when the last of them lets go); a file of another block or of a sheet that is closed cannot be used, and a picture the block has saved is fetched from the preview and put
+		// aside anew for the place. What cannot be carried is told, by the label of the place
+		const spots = {};
+		const lost = [];
+		const queue = moves.filter( function( move ) { return pack.own[move.from] !== undefined && placeDetails() !== undefined } );
+		const commit = function() {
+
+			let made = '';
+
+			change( function() {
+
+				const list = relNode( parentRel ).c;
+				const run = runAt( list, indexOfRel( rel ) );
+				const before = list[ run[0] - 1 ];
+				const lead = before !== undefined && before.n === undefined && before.t !== undefined && isPiece( before ) === false ? before.t : '\n';
+
+				list.splice( run[1] + 1, 0, { t : lead }, fresh );
+				made = childOf( parentRel, list.indexOf( fresh ) );
+
+				moves.forEach( function( move ) {
+
+					const into = '/template/'+ S.template+ '/'+ move.to;
+
+					if( pack.texts[move.from] !== undefined )
+						S.texts[into] = clone( pack.texts[move.from] );
+
+					if( pack.pictures[move.from] !== undefined )
+						S.pictures[into] = clone( pack.pictures[move.from] );
+
+					// The saved pictures of the slots of a page: the file is made anew for the slot when the page is saved - the same file, a slot of its own, as for a copy of a block.
+					// Only where the slot is of this template; the sheet of a block keeps its pictures as details and own pictures, below
+					if( pack.slots[move.from] !== undefined && pack.template === S.template )
+						S.copies[into] = pack.slots[move.from];
+
+					// The details of a place of a picture - label in each language, placeholder, size - are the copy's own, to change apart from the original's
+					const images = placeDetails();
+
+					if( images !== undefined && pack.details[move.from] !== undefined )
+						images[ spotOf( move.to ) ] = clone( pack.details[move.from] );
+
+					if( spots[ spotOf( move.to ) ] !== undefined ) {
+						S.extra.ownChosen = S.extra.ownChosen ?? {};
+						S.extra.ownChosen[ spotOf( move.to ) ] = spots[ spotOf( move.to ) ];
+					}
+				} );
+			} );
+
+			done( made, lost );
+		};
+		const next = function() {
+
+			const move = queue.shift();
+
+			if( move === undefined ) {
+				commit();
+				return;
+			}
+
+			const held = pack.own[move.from];
+			const spot = spotOf( move.to );
+			const label = ( ( pack.details[move.from] ?? {} ).label ?? {} )[S.locale] ?? move.to;
+
+			if( held.token !== undefined && pack.block === blockKey() && pack.opened === S.opened ) {
+				spots[spot] = held.token;
+				next();
+				return;
+			}
+
+			// A file that was put aside belongs to the block and the sheet it was put aside in: it is not there for another
+			if( held.url === undefined || typeof wn.fetch !== 'function' || typeof wn.File !== 'function' ) {
+				lost.push( label );
+				next();
+				return;
+			}
+
+			wn.fetch( held.url ).then( function( answer ) { return answer.ok === true ? answer.blob() : null } ).then( function( blob ) {
+
+				if( blob === null )
+					throw new Error('gone');
+
+				const type = String( blob.type ?? '' ).replace( /^image\//, '' ).replace( 'svg+xml', 'svg' ).replace( 'jpeg', 'jpg' );
+
+				apiPictures( 'picture', { name : spot }, function( status, response ) {
+
+					if( status === 200 && typeof response.file === 'string' )
+						spots[spot] = response.file;
+					else
+						lost.push( label );
+
+					next();
+				}, { file : new wn.File( [ blob ], 'picture.'+ ( type === '' ? 'png' : type ), { type : blob.type } ) } );
+			} ).catch( function() {
+				lost.push( label );
+				next();
+			} );
+		};
+
+		next();
+	};
+
+	// The key a place of a picture has among the details of the sheet, for the scope and name it is read under: 'scope/name'
+	const spotOf = function( tail ) {
+		return detailKey( tail.slice( 0, tail.lastIndexOf('/') ), tail.slice( tail.lastIndexOf('/') + 1 ) );
+	};
+
+	// Ask the server whether a kind may stand in a container - the answer of the dialog of the places - and say it: where it says no, the reason is kept and the tree is drawn
+	// with the button grey
+	const askFit = function( parentRel, name, done ) {
+
+		const slot = absOf( parentRel )+ '|'+ name;
+
+		if( S.fits[slot] !== undefined ) {
+			done( S.fits[slot] );
+			return;
+		}
+
+		api( 'offer', { tree : S.top, at : absOf( parentRel ) }, function( status, response ) {
+
+			if( status !== 200 ) {
+
+				if( S.view !== null )
+					S.view.bar.line.error( status, response );
+
+				return;
+			}
+
+			const entry = ( response.offers ?? [] ).find( function( offer ) { return offer.name === name } );
+			const why = entry === undefined ? 'place' : ( entry.ok === true ? '' : String( entry.why ) );
+
+			S.fits[slot] = why;
+
+			if( why !== '' && S.tree !== null )
+				S.tree.update( itemsNow() );
+
+			done( why );
+		} );
+	};
+
+	// Whether a component may be duplicated and copied: the sheet is not only looked at, it is a component of the register that is not the call of html, and nothing inside it is locked
+	const copyable = function( rel ) {
+
+		const node = rel === 'root' || S.adapter.readOnly === true ? null : relNode( rel );
+
+		return node !== null && node !== undefined && S.schemas[node.n] !== undefined && S.schemas[node.n].markup !== true && lockedInside( node ) === false;
+	};
+
+	/**
+	 *	Whether everything in a package may stand where it is put, as the server says: each part of it at its container, in the tree as it would be - the way the dialog of the
+	 *	places is asked, at the container with the part itself not in it, so that "only once" is about the others. The root of the package is asked by askFit(); what is below it can
+	 *	be against the place all the same: a container for the flow does not stand in itself, and a block has at most six levels
+	 *
+	 *	@param		{Object}		pack					What capture() made
+	 *	@param		{string}		rel						The component it is put behind
+	 *	@param		{Function}	done					Called with '' where all of it may stand, else the reason the server gives for the first part that may not
+	 */
+	const fitPack = function( pack, rel, done ) {
+
+		const parentRel = parentOf( rel );
+		const top = clone( S.top );
+		const where = absOf( parentRel ).split('.').map( Number );
+		let holder = top[where[0]];
+
+		where.slice( 1 ).forEach( function( index ) { holder = holder.c[index] } );
+
+		const list = holder.c;
+		const run = runAt( relNode( parentRel ).c, indexOfRel( rel ) );
+		const packed = clone( pack.node );
+
+		// The package stands where the paste puts it; ids are of no matter to the rules of the register
+		list.splice( run[1] + 1, 0, { t : '\n' }, packed );
+
+		// The paths are those of the tree as the server reads it: texts that touch are one text there
+		const flat = normalize( top );
+		const find = function( nodes, path ) {
+
+			for( let index = 0; index < nodes.length; index++ ) {
+
+				const here = path === '' ? String( index ) : path+ '.'+ index;
+
+				if( nodes[index] === packed )
+					return here;
+
+				const inner = Array.isArray( nodes[index].c ) === true ? find( nodes[index].c, here ) : '';
+
+				if( inner !== '' )
+					return inner;
+			}
+
+			return '';
+		};
+		const at = find( flat, '' );
+		const jobs = [];
+		const seen = new Set();
+		const gather = function( node, path, names ) {
+
+			( node.c ?? [] ).forEach( function( inner, index ) {
+
+				if( inner.n === undefined )
+					return;
+
+				const before = ( node.c ?? [] ).filter( function( other, place ) { return place < index && other.n === inner.n } ).length;
+				const key = names.join('>')+ '|'+ inner.n+ '|'+ Math.min( before, 1 );
+
+				if( seen.has( key ) === false ) {
+					seen.add( key );
+					jobs.push( { path : path, index : index, name : inner.n } );
+				}
+
+				gather( inner, path+ '.'+ index, names.concat( inner.n ) );
+			} );
+		};
+
+		gather( packed, at, [ packed.n ] );
+
+		const ask = function() {
+
+			const job = jobs.shift();
+
+			if( job === undefined ) {
+				done( '' );
+				return;
+			}
+
+			// The tree as it would be, without the part that is asked about: the container is asked as the dialog asks it
+			const without = clone( flat );
+			let container = without[ Number( job.path.split('.')[0] ) ];
+
+			job.path.split('.').slice( 1 ).forEach( function( index ) { container = container.c[ Number( index ) ] } );
+			container.c.splice( job.index, 1 );
+
+			api( 'offer', { tree : normalize( without ), at : job.path }, function( status, response ) {
+
+				if( status !== 200 ) {
+
+					if( S.view !== null )
+						S.view.bar.line.error( status, response );
+
+					return;
+				}
+
+				const entry = ( response.offers ?? [] ).find( function( offer ) { return offer.name === job.name } );
+
+				if( entry === undefined || entry.ok !== true ) {
+					done( entry === undefined ? 'place' : String( entry.why ) );
+					return;
+				}
+
+				ask();
+			} );
+		};
+
+		ask();
+	};
+
+	// What was put in, said and chosen: the component is the chosen entry, and a picture that could not be carried says which place has none
+	const putIn = function( made, lost, said ) {
+
+		S.marked = made;
+		S.advFocus = made;
+
+		if( S.tree !== null )
+			S.tree.select( made );
+
+		told( lost.length === 0 ? said : said+ ' '+ word( 'msg/own-lost', lost.join(', ') ) );
+	};
+
+	// A package behind a component: the place is asked of the server for the root of it and for every part of it, and where nothing is against it it is put in
+	const putPack = function( pack, rel, title, refused, said ) {
+
+		askFit( parentOf( rel ), pack.node.n, function( why ) {
+
+			if( why !== '' ) {
+				told( word( refused, title, word( 'offer/why-'+ why ) ) );
+				return;
+			}
+
+			fitPack( pack, rel, function( deeper ) {
+
+				if( deeper !== '' ) {
+					told( word( refused, title, word( 'offer/why-'+ deeper ) ) );
+					return;
+				}
+
+				insertPack( pack, rel, function( made, lost ) {
+					if( made !== '' )
+						putIn( made, lost, word( said, title ) );
+				} );
+			} );
+		} );
+	};
+
+	// The component behind a component, a copy of it: where the container takes another of its kind. Answers at once whether it was asked for - the answer of the server comes later
+	const duplicateComponent = function( rel ) {
+
+		if( copyable( rel ) === false )
+			return false;
+
+		putPack( capture( rel ), rel, titleOfRel( rel ), 'msg/duplicate-refused', 'msg/component-duplicated' );
+
+		return true;
+	};
+
+	// The component is kept for the paste - one at a time, with what it reads. Nothing is written and nothing is sent: a package that is kept is a copy in the memory of the panel
+	const copyComponent = function( rel ) {
+
+		if( copyable( rel ) === false )
+			return false;
+
+		S.clip = capture( rel );
+
+		// The buttons to paste are on from here
+		if( S.tree !== null )
+			S.tree.update( itemsNow() );
+
+		told( word( 'msg/component-copied', titleOfRel( rel ) ) );
+
+		return true;
+	};
+
+	// What was copied, behind a component in its container: as a component of its own, with its sources
+	const pasteComponent = function( rel ) {
+
+		if( S.adapter.readOnly === true || rel === 'root' || relNode( rel ) === null || S.clip === null )
+			return false;
+
+		const pack = S.clip;
+
+		putPack( pack, rel, localized( ( S.schemas[pack.node.n] ?? pack.schemas[pack.node.n] ?? { label : pack.node.n } ).label ), 'msg/paste-refused', 'msg/component-pasted' );
+
+		return true;
+	};
+
 	// --- the place of a content in a block of the library -------------------------------------------------------------------------------
 	// A block of the library is a template that every page takes a copy of: what it holds of content is a place with a name - the id of the place in the block - and the
 	// sample of what the place holds, which says how long it is. Where the content comes from, and what it is, is the page's to choose
@@ -6705,9 +7310,9 @@
 	};
 
 	// The name of a new source in the scope: the last word of the component's name, then the first number behind it that nothing in the scope reads or has words for
-	const freeName = function( base, scope ) {
+	const freeName = function( base, scope, more ) {
 
-		const used = new Set();
+		const used = new Set( more ?? [] );
 		const prefix = '/template/'+ S.template+ '/'+ scope+ '/';
 		const walk = function( nodes ) {
 
@@ -10795,6 +11400,12 @@
 					askRemoveUnit( id, held );
 				else if( key === 'remove' )
 					removeComponent( id );
+				else if( key === 'duplicate' )
+					duplicateComponent( id );
+				else if( key === 'copy' )
+					copyComponent( id );
+				else if( key === 'paste' )
+					pasteComponent( id );
 				else
 					moveComponent( id, key === 'up' ? -1 : 1 );
 			},
@@ -11233,7 +11844,7 @@
 			state : S, builds : builds, lengthsOf : lengthsOf, restoreFrame : restoreFrame, missingFrames : missingFrames, openPageFrames : openPageFrames, dropStaged : dropStaged, openOffer : openOffer, discard : discard, snap : snap, loremOf : loremOf, lengthOf : lengthOf, kindOfPlace : kindOfPlace, placeName : placeName, normalize : normalize, kindOf : kindOf, neighbour : neighbour, move : move, duplicate : duplicate, remove : remove,
 			undo : undo, redo : redo, isDirty : isDirty, nodeAt : nodeAt, templateOf : templateOf, addressOf : addressOf,
 			items : items, titleOf : titleOf, settle : settle, free : free, possible : possible, points : points, insert : insert, insertedNow : insertedNow, tileFrame : tileFrame,
-			targetOf : targetOf, rootAt : rootAt, absOf : absOf, itemsNow : itemsNow, siblingAt : siblingAt, moveComponent : moveComponent, removeComponent : removeComponent,
+			targetOf : targetOf, rootAt : rootAt, absOf : absOf, itemsNow : itemsNow, siblingAt : siblingAt, moveComponent : moveComponent, removeComponent : removeComponent, duplicateComponent : duplicateComponent, copyComponent : copyComponent, pasteComponent : pasteComponent, capture : capture, insertPack : insertPack,
 			addComponent : addComponent, relNode : relNode, sourceOf : sourceOf, setAttr : setAttr, widthsOf : widthsOf, widthsWritten : widthsWritten, fixAttrs : fixAttrs, hintOf : hintOf, partsOf : partsOf,
 			slugOf : slugOf, loopOf : loopOf, keyOf : keyOf, applySource : applySource, fallbackText : fallbackText, picturesNow : picturesNow, pictureTargets : pictureTargets, layoutsOf : layoutsOf, freshText : freshText, backOf : backOf, paintBar : paintBar, api : api, save : save,
 			build : build, keyAt : keyAt, atOf : atOf, rowOf : rowOf, outlineItems : outlineItems, leaveExtended : leaveExtended, penOf : penOf, iconOf : iconOf, activeOf : activeOf, lookOf : lookOf,

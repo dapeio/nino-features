@@ -636,7 +636,7 @@ check( 'C. the tree of a block is its components with their kind and first words
 
 	return root.id === 'root' && root.kind === 'Section' && column.id === '1' && column.children.map( function( item ) { return item.id } ).join() === '1.1,1.3,1.4'
 		&& column.children[0].name === 'Hallo Welt' && column.children[2].locked === true && column.children[0].locked === false
-		&& root.actions.map( function( action ) { return action.key } ).join() === 'add,edit' && column.actions.map( function( action ) { return action.key } ).join() === 'add,up,down,edit,remove'
+		&& root.actions.map( function( action ) { return action.key } ).join() === 'add,edit' && column.actions.map( function( action ) { return action.key } ).join() === 'add,up,down,edit,duplicate,copy,paste,remove'
 		&& column.children[2].actions.map( function( action ) { return action.key } ).join() === 'up,down,remove';
 } )() );
 
@@ -748,6 +748,398 @@ check( 'C. the locked pieces that follow one another are one entry of the tree, 
 	const left = S.top[3].c[1].c.map( function( node ) { return node.n ?? 'text' } ).join();
 
 	return one === true && moved === true && kinds === 'text,csrf,text,section-title' && gone === true && left === 'section-title';
+} )() );
+
+// What the server says of a place: the answer of the action offer, with the kinds each answered - a kind that is not in the list is not for this place
+const asking = function( answers ) {
+
+	const was = { call : S.adapter.call, base : S.adapter.base, view : S.view };
+	const sent = [];
+
+	S.adapter.base = function() { return {} };
+	S.adapter.call = function( action, body, answer ) {
+		sent.push( action+ ' '+ body.at );
+		answer( 200, { offers : Object.keys( answers ).map( function( name ) { return { name : name, ok : answers[name] === '', why : answers[name] } } ) } );
+	};
+	S.view = null;
+
+	return { sent : sent, end : function() { S.adapter.call = was.call; S.adapter.base = was.base; S.view = was.view } };
+};
+
+const OPEN = { image : '', 'section-title' : '', text : '', spacer : '', 'section-col' : '', 'section-wrap' : '' };
+
+// The fixture of the extended view with a column that holds no free markup: a title, and a column of its own inside with a title
+const clean = function() {
+
+	extended();
+	S.texts['/template/page-home/hero-1/title'] = { de_DE : 'Hallo', en_US : 'Hello' };
+	S.texts['/template/page-home/hero-1-a/title'] = { de_DE : 'Innen', en_US : 'Inside' };
+	S.top[3].c[1].c = [ { t : '\n\t\t' }, { n : 'section-title', s : '~title', a : {}, c : null }, { t : '\n\t\t' }, { n : 'section-col', s : '', a : { id : 'hero-1-a' }, c : [ { t : '\n' }, { n : 'section-title', s : '~title', a : {}, c : null }, { t : '\n' } ] }, { t : '\n\t' } ];
+	S.saved = JSON.stringify( [ S.top, S.texts, S.pictures ] );
+	S.clip = null;
+	S.fits = {};
+};
+
+const rowOf = function( item, key ) { return item.actions.find( function( action ) { return action.key === key } ) ?? {} };
+
+check( 'C. the buttons to duplicate, copy and paste stand after the pencil and before the delete button, each with its icon; paste is grey until something is copied', ( function() {
+	clean();
+
+	const title = builder.itemsNow()[0].children[0].children[0];
+
+	return title.actions.map( function( action ) { return action.key } ).join() === 'up,down,edit,duplicate,copy,paste,remove'
+		&& rowOf( title, 'duplicate' ).icon === 'copy' && rowOf( title, 'copy' ).icon === 'clipboard-copy' && rowOf( title, 'paste' ).icon === 'clipboard-paste'
+		&& rowOf( title, 'paste' ).disabled === true
+		&& rowOf( title, 'duplicate' ).disabled === false && rowOf( title, 'copy' ).disabled === false
+		&& builder.itemsNow()[0].actions.map( function( action ) { return action.key } ).join() === 'add,edit';
+} )() );
+
+check( 'C. a component that holds free markup is neither duplicated nor copied - both buttons are grey - and a locked piece has none of the three', ( function() {
+	extended();
+	S.clip = null;
+
+	const column = builder.itemsNow()[0].children[0];
+	const piece = column.children[2];
+	const server = asking( OPEN );
+	const done = builder.duplicateComponent( '1' ) || builder.copyComponent( '1' );
+	server.end();
+
+	return rowOf( column, 'duplicate' ).disabled === true && rowOf( column, 'copy' ).disabled === true
+		&& done === false && S.clip === null && server.sent.length === 0 && piece.locked === true && piece.actions.map( function( action ) { return action.key } ).join() === 'up,down,remove';
+} )() );
+
+check( 'C. a component is duplicated behind itself with a source of its own - its words under the new name, in every language - as one step of the undo, and the tree after the undo is the one before, to the byte', ( function() {
+	clean();
+
+	const begin = JSON.stringify( [ S.top, S.texts ] );
+	const server = asking( OPEN );
+	const asked = builder.duplicateComponent( '1.1' );
+	server.end();
+
+	const list = S.top[3].c[1].c;
+	const reads = list.filter( function( node ) { return node.n === 'section-title' } ).map( function( node ) { return node.s } ).join();
+	const behind = list.findIndex( function( node ) { return node.s === '~title-2' } ) === list.findIndex( function( node ) { return node.s === '~title' } ) + 2;
+	const same = JSON.stringify( S.texts['/template/page-home/hero-1/title-2'] ) === JSON.stringify( S.texts['/template/page-home/hero-1/title'] );
+	const own = S.texts['/template/page-home/hero-1/title-2'] !== S.texts['/template/page-home/hero-1/title'];
+	const steps = S.undo.length;
+	builder.undo();
+
+	return asked === true && reads === '~title,~title-2' && behind === true && same === true && own === true && server.sent.join() === 'offer 3.1' && steps === 1 && JSON.stringify( [ S.top, S.texts ] ) === begin;
+} )() );
+
+check( 'C. a component with an id of its own is duplicated with the first free id and its parts under it by the rule of a copy - hero-1-a is hero-2-a - and the words of each part are under the new ids - under a name that no part of the block reads', ( function() {
+	clean();
+
+	const server = asking( OPEN );
+	builder.duplicateComponent( '1' );
+	server.end();
+
+	const made = S.top[3].c.filter( function( node ) { return node.n === 'section-col' } );
+	const ids = made.map( function( node ) { return node.a.id } ).join();
+	const inner = ( made[1] ?? { c : [] } ).c.find( function( node ) { return node.n === 'section-col' } ) ?? { a : {} };
+
+	return ids === 'hero-1,hero-2' && inner.a.id === 'hero-2-a' && ( S.texts['/template/page-home/hero-2/title-2'] ?? {} ).de_DE === 'Hallo' && ( S.texts['/template/page-home/hero-2-a/title-2'] ?? {} ).de_DE === 'Innen'
+		&& S.texts['/template/page-home/hero-1/title'].de_DE === 'Hallo' && S.texts['/template/page-home/hero-1-a/title'].de_DE === 'Innen';
+} )() );
+
+check( 'C. a component is not duplicated where the server says its kind may stand only once there: the tree and the words are not touched, nothing is put on the undo, and the button is grey from then on', ( function() {
+	clean();
+
+	const begin = JSON.stringify( [ S.top, S.texts ] );
+	const server = asking( Object.assign( {}, OPEN, { 'section-title' : 'once' } ) );
+	builder.duplicateComponent( '1.1' );
+	const asked = server.sent.length;
+	const grey = rowOf( builder.itemsNow()[0].children[0].children[0], 'duplicate' );
+	builder.duplicateComponent( '1.1' );
+	server.end();
+
+	return JSON.stringify( [ S.top, S.texts ] ) === begin && S.undo.length === 0 && asked === 1 && server.sent.length === 1 && grey.disabled === true;
+} )() );
+
+check( 'C. a component is copied into the memory of the panel - nothing is written, nothing is sent - and pasted behind another component any number of times, each time with names of its own; the copy keeps what it was when it was copied', ( function() {
+	clean();
+
+	const begin = JSON.stringify( [ S.top, S.texts ] );
+	const server = asking( OPEN );
+	const copied = builder.copyComponent( '1.1' );
+	const untouched = JSON.stringify( [ S.top, S.texts ] ) === begin && server.sent.length === 0 && S.undo.length === 0;
+	const enabled = rowOf( builder.itemsNow()[0].children[0].children[1], 'paste' ).disabled === false;
+
+	// What was copied is what it was then: the words change after it
+	S.texts['/template/page-home/hero-1/title'].de_DE = 'Später';
+
+	builder.pasteComponent( '1.3' );
+	builder.pasteComponent( '1.3' );
+	server.end();
+
+	const reads = S.top[3].c[1].c.filter( function( node ) { return node.n === 'section-title' } ).map( function( node ) { return node.s } ).join();
+
+	return copied === true && untouched === true && enabled === true && reads === '~title,~title-3,~title-2' && S.undo.length === 2
+		&& ( S.texts['/template/page-home/hero-1/title-2'] ?? {} ).de_DE === 'Hallo' && ( S.texts['/template/page-home/hero-1/title-3'] ?? {} ).de_DE === 'Hallo' && S.clip !== null;
+} )() );
+
+check( 'C. what was copied is put into the sheet of another block: the words come with it under the scope of the place, the kind is known there, and a name that is free in the other scope stays as it is', ( function() {
+	clean();
+
+	const server = asking( OPEN );
+	builder.copyComponent( '1.1' );
+
+	// The sheet of another block: another tree and other words, and no kind of the first one but the container
+	extended();
+	S.top[3].a.id = 'cta';
+	S.adv.block = 'cta';
+	S.fits = {};
+	S.top[3].c[1].a.id = 'cta-1';
+	S.top[3].c[1].c = [ { t : '\n\t\t' }, { n : 'spacer', s : '', a : {}, c : null }, { t : '\n\t' } ];
+	S.texts = {};
+	S.known = { 'section-wrap' : S.known['section-wrap'], 'section-col' : S.known['section-col'], spacer : S.known.spacer };
+	S.schemas = { 'section-wrap' : schemas['section-wrap'], 'section-col' : schemas['section-col'], spacer : schemas.spacer };
+	builder.pasteComponent( '1.1' );
+	server.end();
+
+	const put = S.top[3].c[1].c.filter( function( node ) { return node.n === 'section-title' } ).map( function( node ) { return node.s } ).join();
+
+	return put === '~title' && ( S.texts['/template/page-home/cta-1/title'] ?? {} ).de_DE === 'Hallo' && ( S.texts['/template/page-home/cta-1/title'] ?? {} ).en_US === 'Hello' && S.known['section-title'] !== undefined && S.schemas['section-title'] !== undefined;
+} )() );
+
+check( 'C. what was copied is not put where the server says its kind may not stand, and the button is grey from then on; with nothing copied there is nothing to put', ( function() {
+	clean();
+
+	const empty = builder.pasteComponent( '1.1' );
+	const server = asking( Object.assign( {}, OPEN, { 'section-title' : 'place' } ) );
+	builder.copyComponent( '1.1' );
+
+	const begin = JSON.stringify( [ S.top, S.texts ] );
+	builder.pasteComponent( '1.3' );
+	server.end();
+
+	return empty === false && JSON.stringify( [ S.top, S.texts ] ) === begin && S.undo.length === 0 && rowOf( builder.itemsNow()[0].children[0].children[1], 'paste' ).disabled === true;
+} )() );
+
+
+// --- the places of pictures of a block of the library: details, own pictures --------------------------------------------------------------------
+
+// The server's rules by the route of a place: a column does not stand in two columns - as a container for the flow does not stand in itself - whatever else is open
+const routed = function( answers, rule ) {
+
+	const was = { call : S.adapter.call, base : S.adapter.base, view : S.view };
+	const sent = [];
+
+	S.adapter.base = function() { return { key : 'feature-rows' } };
+	S.adapter.call = function( action, body, answer ) {
+
+		sent.push( action+ ' '+ body.at );
+
+		let list = body.tree;
+		const route = [];
+
+		String( body.at ).split('.').forEach( function( index ) {
+			const node = list[ Number( index ) ];
+			route.push( node.n );
+			list = node.c ?? [];
+		} );
+		answer( 200, { offers : Object.keys( answers ).map( function( name ) { const why = rule( route, name ); return { name : name, ok : why === '', why : why } } ) } );
+	};
+	S.view = null;
+
+	return { sent : sent, end : function() { S.adapter.call = was.call; S.adapter.base = was.base; S.view = was.view } };
+};
+
+// What a sheet of the lab has beside the tree: a place of a picture with its details, an own picture that is saved, and the preview that draws it from an address of the site
+const picturing = function() {
+
+	clean();
+	S.schemas.image = { icon : 'image', label : 'Image', group : 'general', container : false, source : 'image', format : '', id : '', looks : [], standard : 'regular', attributes : {} };
+	S.known.image = { label : 'Image', id : '', source : 'image' };
+	S.top[3].c[1].c = [ { t : '\n\t\t' }, { n : 'image', s : '~a-picture', a : {}, c : null }, { t : '\n\t' } ];
+	S.extra = { details : { images : { '1-a-picture' : { label : { de_DE : 'Bild', en_US : 'Picture' }, placeholder : '/nino/placeholder/landscape', width : 800, height : 600, used : true } } }, own : { '1-a-picture' : 'webp' }, ownChosen : {} };
+	S.sources = [ { kind : 'image', key : '/template/page-home/hero-1/a-picture', path : '3.1.1' } ];
+	S.found = { blocks : [], all : [ { path : '3.1.1', elements : [ { matches : function() { return true }, getAttribute : function() { return '/public/images/template/page-home/feature-rows/a-picture.webp' } } ] } ] };
+	S.sheet = 'block';
+	S.saved = JSON.stringify( [ S.top, S.texts, S.pictures ] );
+};
+
+// The workbench's fetch and the file of the browser, and the call that puts a file aside for a place - all of them answer at once
+const staging = function() {
+
+	const sync = function( value ) { return value !== null && typeof value === 'object' && typeof value.then === 'function' ? value : { then : function( next ) { return sync( next( value ) ) }, catch : function() { return sync( value ) } } };
+	const sent = [];
+	const was = { fetch : context.window.fetch, File : context.window.File, call : context.window.Nino.admin.builder.call };
+
+	context.window.fetch = function( url ) { sent.push( 'fetch '+ url ); return sync( { ok : true, blob : function() { return sync( { type : 'image/webp' } ) } } ) };
+	context.window.File = function( parts, name ) { this.name = name };
+	context.window.Nino.admin.builder.call = function( action, body, answer ) {
+
+		sent.push( action+ ' '+ ( body.name ?? '' ) );
+
+		if( action === 'picture' )
+			answer( 200, { file : 'staged-'+ sent.length } );
+	};
+
+	return { sent : sent, end : function() { context.window.fetch = was.fetch; context.window.File = was.File; context.window.Nino.admin.builder.call = was.call; S.sheet = 'page'; S.extra = {}; S.sources = []; S.found = null } };
+};
+
+check( 'C. a component with a place of a picture is duplicated with the details of the place - its label in each language, its placeholder, its size - under the new place, and with the saved own picture put aside anew for it; the original keeps both, and the undo takes them away', ( function() {
+	picturing();
+
+	const before = JSON.stringify( S.extra );
+	const files = staging();
+	const server = asking( OPEN );
+
+	builder.duplicateComponent( '1.1' );
+	server.end();
+	files.end();
+	const after = JSON.stringify( S.top );
+	const names = S.top[3].c[1].c.filter( function( node ) { return node.n === 'image' } ).map( function( node ) { return node.s } ).join();
+
+	picturing();
+	const restaged = staging();
+	const second = asking( OPEN );
+	builder.duplicateComponent( '1.1' );
+	second.end();
+
+	const details = S.extra.details.images;
+	const copy = details['1-a-picture-2'] ?? {};
+	const kept = JSON.stringify( details['1-a-picture'] );
+	const staged = ( S.extra.ownChosen ?? {} )['1-a-picture-2'];
+
+	builder.undo();
+	const restored = JSON.stringify( S.extra ) === before && ( S.extra.ownChosen ?? {} )['1-a-picture'] === undefined;
+	restaged.end();
+
+	return names === '~a-picture,~a-picture-2' && copy.width === 800 && copy.height === 600 && copy.label.de_DE === 'Bild' && copy.label.en_US === 'Picture' && copy.placeholder === '/nino/placeholder/landscape' && copy.used === undefined
+		&& JSON.stringify( copy.label ) === JSON.stringify( details['1-a-picture'].label ) && copy.label !== details['1-a-picture'].label && kept.indexOf('"used":true') !== -1
+		&& typeof staged === 'string' && staged.indexOf('staged-') === 0 && restored
+		&& restaged.sent.join() === 'fetch /public/images/template/page-home/feature-rows/a-picture.webp,picture 1-a-picture-2' && after.length > 0;
+} )() );
+
+check( 'C. a picture that was chosen for a place and is not saved yet is the copy\'s as well - the one file for both places - and the file is let go when the last place lets go of it, not before', ( function() {
+	picturing();
+	S.extra.ownChosen = { '1-a-picture' : 'chosen-file' };
+
+	const files = staging();
+	const server = asking( OPEN );
+
+	builder.duplicateComponent( '1.1' );
+	server.end();
+
+	const both = JSON.stringify( S.extra.ownChosen );
+	const asked = files.sent.length;
+
+	// One place lets go: the other holds the file
+	builder.dropStaged( [ 'chosen-file' ] );
+	const held = files.sent.length === asked;
+
+	// Both let go
+	builder.dropStaged( [ 'chosen-file', 'chosen-file' ] );
+	const gone = files.sent.slice( asked ).join();
+	files.end();
+
+	return both === JSON.stringify( { '1-a-picture' : 'chosen-file', '1-a-picture-2' : 'chosen-file' } ) && asked === 0 && held === true && gone === 'picture-drop ';
+} )() );
+
+check( 'C. what was copied from a place of a picture is put into the sheet of another block with its details, and its own picture is put aside anew for that block; a file that was put aside in the other sheet is not there and is told by the label of the place', ( function() {
+	picturing();
+	S.extra.ownChosen = { '1-a-picture' : 'chosen-file' };
+	S.extra.own = {};
+
+	const files = staging();
+	const server = asking( OPEN );
+
+	builder.copyComponent( '1.1' );
+
+	// The sheet of another block, opened later: the file that was put aside for the first is not held in this one
+	const clip = S.clip;
+
+	picturing();
+	S.clip = clip;
+	S.opened++;
+	S.extra = { details : { images : {} }, own : {}, ownChosen : {} };
+	S.sources = [];
+	S.top[3].c[1].c = [ { t : '\n\t\t' }, { n : 'spacer', s : '', a : {}, c : null }, { t : '\n\t' } ];
+	builder.pasteComponent( '1.1' );
+
+	const details = S.extra.details.images['1-a-picture'] ?? {};
+	const lost = files.sent.length === 0 && S.extra.ownChosen['1-a-picture'] === undefined;
+
+	// The same, with a saved picture: it is fetched from the address the preview had and put aside for this block
+	picturing();
+	const saved = asking( OPEN );
+	builder.copyComponent( '1.1' );
+
+	const other = S.clip;
+
+	picturing();
+	S.clip = other;
+	S.opened++;
+	S.extra = { details : { images : {} }, own : {}, ownChosen : {} };
+	S.sources = [];
+	S.top[3].c[1].c = [ { t : '\n\t\t' }, { n : 'spacer', s : '', a : {}, c : null }, { t : '\n\t' } ];
+	builder.pasteComponent( '1.1' );
+	saved.end();
+	server.end();
+
+	const carried = S.extra.ownChosen['1-a-picture'];
+	const calls = files.sent.join();
+	files.end();
+
+	return details.width === 800 && details.label.de_DE === 'Bild' && lost === true && typeof carried === 'string' && calls === 'fetch /public/images/template/page-home/feature-rows/a-picture.webp,picture 1-a-picture';
+} )() );
+
+check( 'C. what is below the root of a package is asked of the server as well: a column in a column that the server does not take - the register says "self" - stops the paste, with the reason, before the tree or the words change', ( function() {
+	clean();
+
+	// A column does not stand in a column that stands in a column
+	const rule = function( route, name ) { return name === 'section-col' && route.filter( function( one ) { return one === 'section-col' } ).length >= 2 ? 'self' : '' };
+	const server = routed( OPEN, rule );
+
+	// The column holds a column: it fits behind a title in the first column - the route there has one column - but the column in it would stand in two
+	builder.copyComponent( '1' );
+	const begin = JSON.stringify( [ S.top, S.texts, S.extra ] );
+	server.sent.length = 0;
+	const asked = builder.pasteComponent( '1.1' );
+	const untouched = JSON.stringify( [ S.top, S.texts, S.extra ] ) === begin && S.undo.length === 0;
+	const questions = server.sent.length;
+
+	// Behind the whole column, in the section, it fits: the route there has none
+	S.top[3].c.splice( 1, 0, { t : '\n\t' } );
+	builder.pasteComponent( '1' );
+	server.end();
+
+	return asked === true && untouched === true && questions >= 2 && S.top[3].c.filter( function( node ) { return node.n === 'section-col' } ).length === 2;
+} )() );
+
+check( 'C. what the server said of a place is forgotten when the tree changes: a refusal that was kept for a button goes with the next change', ( function() {
+	clean();
+
+	const server = asking( Object.assign( {}, OPEN, { 'section-title' : 'once' } ) );
+	builder.duplicateComponent( '1.1' );
+	server.end();
+
+	const grey = rowOf( builder.itemsNow()[0].children[0].children[0], 'duplicate' ).disabled === true;
+
+	builder.moveComponent( '1.1', 1 );
+
+	return grey === true && Object.keys( S.fits ).length === 0 && rowOf( builder.itemsNow()[0].children[0].children[1], 'duplicate' ).disabled === false;
+} )() );
+
+check( 'C. a copy is a copy of the component as it was when it was copied: a change of the original afterwards - in the tree and in its words - is not in what is pasted', ( function() {
+	clean();
+
+	const server = asking( OPEN );
+	builder.copyComponent( '1.1' );
+
+	S.top[3].c[1].c[1].a.look = 'changed';
+	S.top[3].c[1].c[1].s = '~other';
+	S.texts['/template/page-home/hero-1/title'].de_DE = 'Später';
+
+	builder.pasteComponent( '1.3' );
+	server.end();
+
+	const put = S.top[3].c[1].c.filter( function( node ) { return node.n === 'section-title' } )[1];
+
+	return put !== undefined && put.a.look === undefined && /^~title/.test( put.s ) === true && put.s !== '~other' && S.clip.node.a.look === undefined
+		&& ( S.texts['/template/page-home/hero-1/title-2'] ?? S.texts['/template/page-home/hero-1/title-3'] ?? {} ).de_DE === 'Hallo';
 } )() );
 
 check( 'C. an attribute is set where it is not the default and taken away where it is, a responsive width is the parts of "100 m:33", and a bool is a bare word', ( function() {
@@ -1103,10 +1495,10 @@ check( 'F285. the first change of a page that calls the scaffold itself writes b
 		fresh();
 		S.sheet = 'page';
 		const none = builder.setFrames( { header : 'default', footer : 'default' } );
-		const unchanged = JSON.stringify( S.top );
+		const untouched = JSON.stringify( S.top );
 		const some = builder.setFrames( { header : 'landing' } );
 
-		return none === false && some === true && frameCalls().join() === 'frame /templates/frame-header-landing,frame /templates/frame-footer' && unchanged.indexOf( 'html-header' ) !== -1;
+		return none === false && some === true && frameCalls().join() === 'frame /templates/frame-header-landing,frame /templates/frame-footer' && untouched.indexOf( 'html-header' ) !== -1;
 	} )() );
 
 check( 'F285. a choice that is the choice is no change and makes no step; a word that is not a word - a path, a capital, a space, a second hyphen - is no choice; the one who may not design changes nothing',
