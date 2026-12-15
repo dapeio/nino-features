@@ -124,6 +124,10 @@ const words = {
 	[ 'all', 'tablet', 'desktop' ].forEach( function( key ) { asked.add( 'rows/'+ key ) } );
 	[ 'shows-on', 'shows-off', 'reset-tablet', 'reset-desktop' ].forEach( function( key ) { asked.add( 'rows/'+ key ) } );
 	asked.add('look/regular');
+	// The additions: the heading, the word for none, the twelve axes and the 26 words of the register
+	[ 'heading', 'none' ].forEach( function( key ) { asked.add( 'mod/'+ key ) } );
+	[ 'density', 'size', 'corner', 'type', 'colour', 'depth', 'layout', 'fill', 'line', 'edge', 'reveal', 'scroll' ].forEach( function( key ) { asked.add( 'mod/axis-'+ key ) } );
+	[ 'dense', 'airy', 'slim', 'tall', 'small', 'large', 'square', 'round', 'pill', 'caps', 'bold', 'light', 'italic', 'accent', 'quiet', 'ink', 'shadow', 'center', 'stacked', 'spread', 'columns', 'dots', 'spotlight', 'divider', 'stripe', 'plain' ].forEach( function( key ) { asked.add( 'mod/word-'+ key ) } );
 	// The id of a section in its bar: what is wrong with a new one
 	[ 'form', 'long', 'taken', 'why-block', 'why-content', 'why-locked' ].forEach( function( key ) { asked.add( 'ident/'+ key ) } );
 	asked.add('field/read-id');
@@ -1181,6 +1185,46 @@ check( 'C. an attribute is set where it is not the default and taken away where 
 	return size === '100 m:33' && link === true && S.top[3].c[1].a.link === undefined && parts[''] === '50' && parts.l === '25' && parts.m === '' && builder.widthsWritten( builder.widthsOf( '' ), '100' ) === '100'
 		&& builder.widthsWritten( { '' : '', m : '', l : '50' }, '100' ) === '100 l:50';
 } )() );
+
+// The additions of a component: the axes the theme has words for, the word of each the call has, and what a choice writes - the words in the order of the register, none at all as no attribute
+const MOD_AXES = { density : [ 'dense', 'airy', 'slim', 'tall' ], size : [ 'small', 'large' ], corner : [ 'square', 'round', 'pill' ], type : [ 'caps', 'bold', 'light', 'italic' ], colour : [ 'accent', 'quiet', 'ink' ] };
+const MOD_WORD = {};
+
+Object.keys( MOD_AXES ).forEach( function( axis ) { MOD_AXES[axis].forEach( function( one ) { MOD_WORD[one] = axis } ) } );
+
+const modCall = function( mod ) {
+
+	extended();
+	S.schemas = Object.assign( {}, schemas, { 'section-col' : Object.assign( {}, schemas['section-col'], { mods : { density : [ 'dense', 'airy' ], corner : [ 'round', 'pill' ], type : [ 'caps' ] }, modAxes : MOD_WORD } ) } );
+
+	if( mod === undefined )
+		delete S.top[3].c[1].a.mod;
+	else
+		S.top[3].c[1].a.mod = mod;
+
+	return S.top[3].c[1];
+};
+const modState = function( mod ) {
+	const node = modCall( mod );
+	return builder.modAxesOf( S.schemas['section-col'], node ).map( function( entry ) { return entry.axis+ '='+ entry.current+ ( entry.missing === true ? '!' : '' ) } ).join();
+};
+const modWrote = function( mod, axis, word ) {
+	const node = modCall( mod );
+	builder.setMod( '1', axis, word );
+	return node.a.mod;
+};
+
+check( 'C. the additions of a component are the axes its theme has a word of, each with the word the call has in it - none where the call has none - and a component the theme has no additions for has no axis, with a schema that carries no map as well',
+	modState( undefined ) === 'density=,corner=,type=' && modState( 'pill caps' ) === 'density=,corner=pill,type=caps' && modState( 'caps dense' ) === 'density=dense,corner=,type=caps'
+	&& builder.modAxesOf( schemas['text'], { n : 'text', a : { mod : 'pill' } } ).length === 0 && builder.modAxesOf( Object.assign( {}, schemas['text'], { mods : {}, modAxes : {} } ), { n : 'text', a : { mod : 'pill' } } ).length === 0 );
+check( 'C. a word of the call that the theme does not have is the state of its axis and is marked missing, and a word that has no axis here - none of the register, or of an axis the theme has no word of - is no state of any',
+	modState( 'bold' ) === 'density=,corner=,type=bold!' && modState( 'square' ) === 'density=,corner=square!,type=' && modState( 'large' ) === 'density=,corner=,type=' && modState( 'nonsense' ) === 'density=,corner=,type=' && modState( 'airy pill' ) === 'density=airy,corner=pill,type=' && modState( 'round pill' ) === 'density=,corner=round,type=' && modState( 'pill round' ) === 'density=,corner=pill,type=' );
+check( 'C. a word chosen is written with the others in the order of the register, a choice of none takes the axis out of the call, and a call with nothing left has no attribute',
+	modWrote( undefined, 'type', 'caps' ) === 'caps' && modWrote( 'caps', 'corner', 'pill' ) === 'pill caps' && modWrote( 'pill caps', 'density', 'dense' ) === 'dense pill caps' && modWrote( 'dense pill caps', 'corner', '' ) === 'dense caps'
+	&& modWrote( 'dense caps', 'density', '' ) === 'caps' && modWrote( 'caps', 'type', '' ) === undefined && Object.hasOwn( S.top[3].c[1].a, 'mod' ) === false );
+check( 'C. a word the theme does not have stays in the call until the axis is given another choice - a choice in another axis keeps it where the register puts it - and a word that is none of the register stays behind the others',
+	modWrote( 'bold', 'corner', 'pill' ) === 'pill bold' && modWrote( 'bold', 'type', 'caps' ) === 'caps' && modWrote( 'bold', 'type', '' ) === undefined && modWrote( 'square', 'corner', 'pill' ) === 'pill' && modWrote( 'nonsense', 'corner', 'pill' ) === 'pill nonsense'
+	&& modWrote( 'nonsense', 'corner', '' ) === 'nonsense' && modWrote( 'nonsense pill', 'corner', 'round' ) === 'round nonsense' && modWrote( 'pill round', 'corner', 'round' ) === 'round' && modWrote( 'pill round', 'corner', '' ) === undefined );
 
 check( 'C. a text is read from the place the component says: the key under the nearest id, a fixed text for all languages, and a key of the project that is not written here', ( function() {
 	extended();

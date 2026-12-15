@@ -322,6 +322,13 @@
 	font-weight: var(--nino-admin-weight-strong);
 }
 
+.builder-lightbox .builder-mods-heading {
+	margin: var(--nino-admin-space-3) 0 0;
+	color: var(--editor-text);
+	font-size: var(--nino-admin-text-sm);
+	font-weight: var(--nino-admin-weight-strong);
+}
+
 .builder-lightbox .builder-field-value {
 	overflow-wrap: anywhere;
 }

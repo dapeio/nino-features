@@ -308,7 +308,7 @@ check( 'the manifest is the one of a feature that is written for the kernel of N
 check( 'the right is /_admin/builder/manage, and the manual of the feature names the panel', \Nino\Modules\Builder::PERM === '/_admin/builder/manage' && str_contains( $manifest['manual']['panel']['Builder']['en_US'], '/_admin/builder/manage' ) === true );
 
 $words = [ 'de_DE' => require $feature. '/text/de_DE.php', 'en_US' => require $feature. '/text/en_US.php' ];
-$codes = [ 'unknown', 'gone', 'unreadable', 'tree', 'block', 'level', 'place', 'refused_free', 'refused_block', 'refused_built', 'refused_ids', 'refused_copy', 'refused_id', 'refused_html', 'refused_check', 'refused_link', 'refused_value', 'refused_image', 'refused_look', 'fixed', 'texts', 'key', 'locale', 'text', 'preview', 'changed', 'write', 'nothing', 'refused_source', 'variant', 'picture', 'picture_gone',
+$codes = [ 'unknown', 'gone', 'unreadable', 'tree', 'block', 'level', 'place', 'refused_free', 'refused_block', 'refused_built', 'refused_ids', 'refused_copy', 'refused_id', 'refused_html', 'refused_check', 'refused_link', 'refused_value', 'refused_image', 'refused_look', 'refused_mod', 'fixed', 'texts', 'key', 'locale', 'text', 'preview', 'changed', 'write', 'nothing', 'refused_source', 'variant', 'picture', 'picture_gone',
 	'own_block', 'own_key', 'own_name', 'own_category', 'own_id', 'own_locked', 'own_html', 'own_foreign', 'own_address', 'own_picture', 'own_empty', 'own_long', 'own_taken', 'own_invalid', 'own_write',
 	'page_missing_name', 'page_invalid_uri', 'page_invalid_http_uri', 'page_missing_http_uri', 'page_reserved_http_uri', 'page_duplicate_uri', 'page_duplicate_http_uri', 'page_reserved_uri', 'page_http_uri_taken', 'page_invalid_template', 'page_reserved_template', 'page_template_exists' ];
 
@@ -2034,6 +2034,70 @@ foreach( [ 'designer-mod@example.com' => [ '/_admin/builder/manage', '/_admin/bu
 check( 'an addition that the theme lacks is a hint and never a refusal, for the one who designs and the one who develops: it is saved as it is written, the screen is told with a finding of the code mod, and the page draws no class for it',
 	$modStatus === [ 200, 200 ] && str_contains( $modSaved[0], 'mod="caps"' ) === true && str_contains( $modSaved[1], 'mod="caps"' ) === true && $modFound[0] === [ [ 'mod', 'caps' ] ] && $modFound[1] === [ [ 'mod', 'caps' ] ]
 	&& str_contains( \Nino\Html::renderSource( $site, $modSaved[1] ), '--mod-' ) === false );
+
+// the additions the theme has come with the schema of a component, by axis and in the order of the register, and the axis of every word of the register with them; a component the theme has none for has an empty map
+$offerMods = true;
+\Nino\Callbacks::registerCallback( $site, '/nino/components/looks', static function( array &$appData, array $answer ) use ( &$offerMods ): array {
+
+	if( $offerMods === true && $answer['name'] === 'section-col' )
+		$answer['mods'] = [ 'caps', 'pill', 'dense', 'round' ];
+
+	return $answer;
+} );
+\Nino\Filesystem::putFileContent( $site, '/templates/page-home.tpl', $after );
+[ , $open ] = builderCall( $site, 'builder/open', [ 'template' => 'page-home' ] );
+$offerMods = false;
+$axes = array_merge( ...array_values( \Nino\Components::MODS ) );
+
+check( 'the schema of a component carries the additions of its theme by axis, in the order of the register and without an axis the theme has no word of, and the axis of each word of the register in that order; a component with none carries empty maps',
+	array_map( static fn( mixed $words ): mixed => $words, (array) $open['schemas']['section-col']['mods'] ) === [ 'density' => [ 'dense' ], 'corner' => [ 'round', 'pill' ], 'type' => [ 'caps' ] ]
+	&& array_keys( (array) $open['schemas']['section-col']['mods'] ) === [ 'density', 'corner', 'type' ] && array_keys( (array) $open['schemas']['section-col']['modAxes'] ) === $axes
+	&& $open['schemas']['section-col']['modAxes']['pill'] === 'corner' && $open['schemas']['section-col']['modAxes']['dense'] === 'density' && $open['schemas']['section-col']['modAxes']['caps'] === 'type'
+	&& (array) $open['schemas']['button']['mods'] === [] && (array) $open['schemas']['button']['modAxes'] === [] );
+
+// a mod is words written as a look - lower case letters, digits and hyphens, one blank between two, none longer than a name: another is refused with a sentence of its own, unless it stood in the template
+$shapedMods = [];
+
+foreach( [ 'Pill', 'pill  caps', 'pill,caps', '', ' pill', 'pill ', str_repeat( 'a', 41 ), 'pill [[/x]]', 'pill caps', 'a-1 2b' ] as $word ) {
+
+	\Nino\Filesystem::putFileContent( $site, '/templates/page-home.tpl', $after );
+	[ , $fresh ] = builderCall( $site, 'builder/open', [ 'template' => 'page-home' ] );
+	[ $modShapeStatus, $modShapeBody ] = builderCall( $site, 'builder/save', [ 'template' => 'page-home', 'tree' => builderEdit( $fresh['tree'], $column, static function( array $node ) use ( $word ): array {
+		$node['a']['mod'] = $word;
+		return $node;
+	} ), 'texts' => [], 'base' => $fresh['stamp'] ] );
+	$shapedMods[$word] = [ $modShapeStatus, $modShapeBody['code'] ?? '', str_contains( (string) file_get_contents( builderFile( $site, 'page-home' ) ), 'mod="'. $word. '"' ) ];
+}
+
+\Nino\Filesystem::putFileContent( $site, '/templates/page-home.tpl', str_replace( 'id="start-1" size="100 m:50" look="card"', 'id="start-1" size="100 m:50" look="card" mod="Odd Word"', $after ) );
+[ , $stoodMod ] = builderCall( $site, 'builder/open', [ 'template' => 'page-home' ] );
+[ $keptMod ] = builderCall( $site, 'builder/save', [ 'template' => 'page-home', 'tree' => builderEdit( $stoodMod['tree'], $column, static function( array $node ): array {
+	$node['a']['size'] = '100 m:33';
+	return $node;
+} ), 'texts' => [], 'base' => $stoodMod['stamp'] ] );
+$keptModFile = (string) file_get_contents( builderFile( $site, 'page-home' ) );
+
+check( 'a mod that is no words of the shape of a look - capitals, two blanks, a comma, nothing, a blank at either end, a word longer than a name, a fill - is refused with a sentence of its own and nothing is written; words of the shape are saved as written, and a mod that stood in the template stays',
+	array_filter( [ 'Pill', 'pill  caps', 'pill,caps', '', ' pill', 'pill ', str_repeat( 'a', 41 ), 'pill [[/x]]' ], static fn( string $word ): bool => $shapedMods[$word][0] !== 403 || $shapedMods[$word][1] !== ( $word === 'pill [[/x]]' ? 'builder_refused_value' : 'builder_refused_mod' ) || $shapedMods[$word][2] === true ) === []
+	&& $shapedMods['pill caps'] === [ 200, '', true ] && $shapedMods['a-1 2b'] === [ 200, '', true ] && $keptMod === 200 && str_contains( $keptModFile, 'mod="Odd Word"' ) === true && str_contains( $keptModFile, 'size="100 m:33"' ) === true );
+
+// the additions are written in the order of the register, and a call that has none has no attribute: what the screen sends is what the template holds
+\Nino\Filesystem::putFileContent( $site, '/templates/page-home.tpl', $after );
+[ , $fresh ] = builderCall( $site, 'builder/open', [ 'template' => 'page-home' ] );
+[ $withMod ] = builderCall( $site, 'builder/save', [ 'template' => 'page-home', 'tree' => builderEdit( $fresh['tree'], $column, static function( array $node ): array {
+	$node['a']['mod'] = 'dense round caps';
+	return $node;
+} ), 'texts' => [], 'base' => $fresh['stamp'] ] );
+$withModFile = (string) file_get_contents( builderFile( $site, 'page-home' ) );
+[ , $fresh ] = builderCall( $site, 'builder/open', [ 'template' => 'page-home' ] );
+[ $noMod ] = builderCall( $site, 'builder/save', [ 'template' => 'page-home', 'tree' => builderEdit( $fresh['tree'], $column, static function( array $node ): array {
+	unset( $node['a']['mod'] );
+	return $node;
+} ), 'texts' => [], 'base' => $fresh['stamp'] ] );
+
+check( 'the words of a mod are saved in the order they are sent in and the call of a tree without the attribute is saved without it',
+	$withMod === 200 && str_contains( $withModFile, ' mod="dense round caps"' ) === true && $noMod === 200 && str_contains( (string) file_get_contents( builderFile( $site, 'page-home' ) ), 'mod=' ) === false );
+\Nino\Filesystem::putFileContent( $site, '/templates/page-home.tpl', $after );
 
 builderAccount( $site, 'designer-after-look@example.com', [ '/_admin/builder/manage', '/_admin/builder/design/*' ] );
 \Nino\Filesystem::putFileContent( $site, '/templates/page-home.tpl', $after );

@@ -2702,6 +2702,31 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 
 		return out === true && x.S.sheet === 'page';
 	} )() );
+	check( 'K. the additions of a component in the column of a sheet keep to the width of that column and not of the window: the same axis is a strip in a wide column and a choice in a narrow one, at one width of the window', ( function() {
+		const MODS = { density : [ 'dense', 'airy' ], type : [ 'caps', 'bold', 'light', 'italic' ] };
+		const axes = { dense : 'density', airy : 'density', caps : 'type', bold : 'type', light : 'type', italic : 'type' };
+		const button = schema( 'Button', 'mouse-pointer', 'text', { mods : MODS, modAxes : axes, attributes : { href : { type : 'link', label : 'Link', hint : '', default : '' } } } );
+		const kinds = function( column ) {
+
+			const x = sheet();
+			const draft = pageAnswer( { tree : [ { n : 'section-wrap', s : '', a : { id : 'karten' }, c : [ { t : '\n\t' }, { n : 'button', s : '~text', a : { href : 'page:/home' }, c : null }, { t : '\n' } ] } ], level : 4, schemas : Object.assign( {}, pageAnswer().schemas, { button : button } ) } );
+
+			x.adapter.props = 'panel';
+			x.w.win.innerWidth = 1024;
+			x.editor.open( x.adapter, draft );
+			x.S.view.split.settings.clientWidth = column;
+			x.S.box = null;
+			x.editor.properties( 0, '1', element('button'), function() {} );
+
+			const fields = findAll( x.S.view.split.settings, function( el ) { return el.dataset !== undefined && /:mod:/.test( el.dataset.key ?? el.dataset.stepKey ?? '' ) } ).map( function( el ) { return ( el.dataset.key ?? el.dataset.stepKey ).replace( /^.*:mod:/, '' )+ ( el.tagName === 'SELECT' ? '=select' : '=steps' ) } ).join();
+
+			x.editor.close();
+
+			return fields;
+		};
+
+		return kinds( 480 ) === 'density=steps,type=steps' && kinds( 399 ) === 'density=steps,type=select' && kinds( 300 ) === 'density=select,type=select';
+	} )() );
 	check( 'K. the pictures that a person puts aside for the places of a block go to the actions of this panel - picture, picture-show, picture-drop - with the key of the block the sheet names, whichever panel holds the sheet: none of the three goes through the adapter of the sheet, and none to an action of another panel', ( function() {
 		const x = sheet();
 		const draft = pageAnswer( { tree : [ { n : 'section-wrap', s : '', a : { id : 'karten' }, c : [ { t : '\n\t' }, { n : 'image', s : '~bild', a : {}, c : null }, { t : '\n' } ] } ], level : 4, schemas : Object.assign( {}, pageAnswer().schemas, { image : schema( 'Image', 'image', 'image' ) } ) } );
@@ -2822,6 +2847,133 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 
 	check( 'the choices of the three widths stand one under the other, the device in front of each, where their box is narrower than 40rem - and the box is the container that is asked', narrow === true && /\.builder-lightbox \.builder-widths-set \{\s*container-type: inline-size;/.test( sheet ) );
 }
+
+// --- L. the additions in the lightbox ---------------------------------------------------------------------------------------------------------
+
+{
+	/** The words of the register by axis, and the schemas of a button and of a section whose theme has additions, and of a column whose theme has none */
+	const MOD_AXES = { density : [ 'dense', 'airy', 'slim', 'tall' ], size : [ 'small', 'large' ], corner : [ 'square', 'round', 'pill' ], type : [ 'caps', 'bold', 'light', 'italic' ] };
+	const wordAxis = {};
+
+	Object.keys( MOD_AXES ).forEach( function( axis ) { MOD_AXES[axis].forEach( function( one ) { wordAxis[one] = axis } ) } );
+
+	const themed = { density : [ 'dense', 'airy' ], corner : [ 'round', 'pill' ], type : [ 'caps', 'bold', 'light', 'italic' ] };
+	const attrs = {
+		button : schema( 'Button', 'mouse-pointer', 'text', { looks : [ 'card' ], lookLabels : { card : 'Card' }, standard : 'regular', mods : themed, modAxes : wordAxis, attributes : { href : { type : 'link', label : 'Link', hint : '', default : '' }, tone : { type : 'choice', label : 'Tone', hint : '', default : 'a', options : [ 'a', 'b' ], optionLabels : { a : 'A', b : 'B' }, responsive : false } } } ),
+		'section-wrap' : schema( 'Section', 'panel-top', 'none', { side : 'page', looks : [ 'dark' ], lookLabels : { dark : 'Dark' }, standard : 'regular', mods : { density : [ 'dense', 'airy' ] }, modAxes : wordAxis, attributes : { id : { type : 'id', label : 'Id', hint : '', default : '' } } } ),
+		'section-col' : schema( 'Column', 'columns-3', 'none', { looks : [ 'card' ], lookLabels : { card : 'Card' }, standard : 'regular', mods : {}, modAxes : {}, attributes : { id : { type : 'id', label : 'Id', hint : '', default : '' } } } ),
+	};
+	const page = [
+		{ n : 'template', s : '/templates/html-header', a : {}, c : null }, { t : '\n' },
+		{ n : 'section-wrap', s : '', a : { id : 'team' }, c : [ { t : '\n' }, { n : 'button', s : '~button', a : { href : 'page:/home', mod : 'square caps' }, c : null }, { t : '\n' }, { n : 'section-col', s : '', a : { id : 'one' }, c : [] }, { t : '\n' } ] }, { t : '\n' },
+		{ n : 'template', s : '/templates/html-footer', a : {}, c : null }, { t : '\n' },
+	];
+	const make = function( width ) {
+
+		const w = opened( { page : pageAnswer( { tree : JSON.parse( JSON.stringify( page ) ), level : 4, schemas : Object.assign( {}, pageAnswer().schemas, attrs ) } ) } );
+
+		w.panel.model.state.hot = '';
+		w.win.innerWidth = width;
+
+		return { w : w, S : w.panel.model.state, model : w.panel.model };
+	};
+	/** The dialog of a component with its section of the look open: the controls and the heading in the order of the dialog - the key of a field, MODHEAD for the heading */
+	const lookOf = function( x, rel ) {
+
+		x.model.state.box = null;
+		x.model.openProperties( 2, rel, element('button'), function() {} );
+
+		const box = x.model.state.box;
+		const dialog = x.w.dialogs[x.w.dialogs.length - 1];
+
+		box.open = 'look';
+		box.draw();
+
+		const order = findAll( dialog, function( el ) { return String( el.className ).split(' ').indexOf('builder-mods-heading') !== -1 || ( el.dataset !== undefined && ( /:look$/.test( el.dataset.key ?? '' ) || /:mod:/.test( el.dataset.key ?? '' ) || /:mod:/.test( el.dataset.stepKey ?? '' ) ) ) } ).map( function( el ) {
+			return String( el.className ).split(' ').indexOf('builder-mods-heading') !== -1 ? 'MODHEAD' : ( el.dataset.key ?? el.dataset.stepKey ).replace( /^[^:]*:/, '' )+ ( el.tagName === 'SELECT' ? '=select' : '=steps' );
+		} );
+
+		return { dialog : dialog, order : order, close : function() { fire( dialog, 'close' ) } };
+	};
+	const select = function( dialog, key ) { return findAll( dialog, function( el ) { return el.tagName === 'SELECT' && el.dataset.key === key } )[0] };
+
+	check( 'L. the dialog of a component whose theme has additions has "Adjust" directly under its look and a field for each axis it has words for - a strip of steps where the words fit the field, a choice where they do not - and nothing for an axis it has none for',
+		( function() {
+			const x = make( 1280 );
+			const row = lookOf( x, '1' );
+			const order = row.order.join();
+
+			row.close();
+
+			return order === 'look=select,MODHEAD,mod:density=steps,mod:corner=steps,mod:type=steps';
+		} )() && ( function() {
+			const x = make( 375 );
+			const row = lookOf( x, '1' );
+			const order = row.order.join();
+
+			row.close();
+
+			return order === 'look=select,MODHEAD,mod:density=steps,mod:corner=select,mod:type=select';
+		} )() );
+
+	check( 'L. the flat dialog of a section has "Adjust" directly under its look too, with the axes of its own theme, and a component the theme has no additions for has neither the heading nor a field',
+		( function() {
+			const x = make( 1280 );
+			const flat = lookOf( x, 'root' );
+			const order = flat.order.join();
+
+			flat.close();
+
+			const plain = lookOf( x, '3' );
+			const none = plain.order.join();
+
+			plain.close();
+
+			return order === 'look=select,MODHEAD,mod:density=steps' && none === 'look=select';
+		} )() );
+
+	check( 'L. a word of the call the theme does not have is the chosen word of its axis, with the sentence of the missing look behind it, and it stays in the call until another word is chosen in that axis',
+		( function() {
+			const x = make( 1280 );
+			const row = lookOf( x, '1' );
+			const corner = select( row.dialog, '1:mod:corner' ) ?? findAll( row.dialog, function( el ) { return el.dataset !== undefined && el.dataset.stepKey === '1:mod:corner' } )[0];
+			const names = findAll( corner, function( el ) { return el.tagName === 'BUTTON' } ).map( function( el ) { return textOf( el ).trim() } );
+			const missing = W( 'look/missing', W('mod/word-square') );
+			const before = x.S.top[2].c[1].a.mod;
+
+			row.close();
+
+			return before === 'square caps' && names.join() === [ W('mod/none'), W('mod/word-round'), W('mod/word-pill'), missing ].join() && names.indexOf( missing ) !== -1
+				&& ( function() {
+					const reopened = lookOf( x, '1' );
+					const active = findAll( reopened.dialog, function( el ) { return el.dataset !== undefined && el.dataset.stepKey === '1:mod:corner' } )[0];
+					const on = findAll( active, function( el ) { return el.tagName === 'BUTTON' && String( el.className ).indexOf('is-active') !== -1 } ).map( function( el ) { return textOf( el ).trim() } );
+
+					reopened.close();
+
+					return on.join() === missing && x.S.top[2].c[1].a.mod === 'square caps';
+				} )();
+		} )() );
+
+	check( 'L. a strip of steps keeps to the room of the field and the axis is a choice where its words would be wider: the room is what the window leaves the field - 281 px at 375, 226 px at 320, 360 from 640 - and the same words are a strip in the wider room and a choice in the narrower',
+		( function() {
+			const model = make( 1280 ).model;
+			const some = function( ...keys ) { return [ W('mod/none') ].concat( keys.map( function( key ) { return W( 'mod/word-'+ key ) } ) ) };
+
+			return model.modRoom( 375 ) === 281 && model.modRoom( 1024, 399 ) === 232 && model.modRoom( 1280, 479 ) === 312 && model.modRoom( 400, 399 ) === 376 && model.modRoom( 320 ) === 226 && model.modRoom( 1280 ) === 360 && model.modRoom( 700 ) === 360 && model.modRoom( 0 ) === 360
+				&& model.modFits( some( 'round', 'pill' ), 226 ) === true && model.modFits( some( 'dense', 'airy', 'slim', 'tall' ), 281 ) === true && model.modFits( some( 'dense', 'airy', 'slim', 'tall' ), 226 ) === false
+				&& model.modFits( some( 'caps', 'bold', 'light', 'italic' ), 281 ) === false && model.modFits( some( 'caps', 'bold', 'light', 'italic' ), 360 ) === true;
+		} )() && ( function() {
+			const x = make( 320 );
+			const row = lookOf( x, '1' );
+			const order = row.order.join();
+
+			row.close();
+
+			return order === 'look=select,MODHEAD,mod:density=steps,mod:corner=select,mod:type=select';
+		} )() );
+}
+
 
 // --- M. saving -----------------------------------------------------------------------------------------------------------------------
 

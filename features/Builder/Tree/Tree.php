@@ -27,6 +27,9 @@ namespace Nino\Modules\Builder {
 		// The word of a look: lower case letters, digits and hyphens, and it may begin with a digit (2col) - the rule of the register for the look of a component, which is no name of a component
 		private const string LOOK = '/^[a-z0-9]+(?:-[a-z0-9]+)*$/D';
 
+		// The words of a mod: each of them written as a look, one blank between two
+		private const string MOD = '/^[a-z0-9]+(?:-[a-z0-9]+)*(?: [a-z0-9]+(?:-[a-z0-9]+)*)*$/D';
+
 		// What a block that is not a block says it is: free markup, or a call that has no schema
 		public const string FREE = 'free';
 		public const string CALL = 'call';
@@ -388,13 +391,13 @@ namespace Nino\Modules\Builder {
 
 		/**
 		 *	What the screen knows of one component to show its settings: its label, group, where it holds calls, what its source is, its attributes as the schema
-		 *	declares them - with the options a method answered - and its looks, the schema's and what the callbacks of the theme add, with the standard
+		 *	declares them - with the options a method answered - and its looks, the schema's and what the callbacks of the theme add, with the standard, and the additions the theme has
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		array			$registry
 		 *	@param		string		$name
 		 *
-		 *	@return 	array											'label', 'group', 'icon', 'container', 'markup', 'side', 'loop', 'source', 'format', 'id', 'attributes', 'looks', 'standard'
+		 *	@return 	array											'label', 'group', 'icon', 'container', 'markup', 'side', 'loop', 'source', 'format', 'id', 'attributes', 'looks', 'lookLabels', 'standard', 'mods', 'modAxes'
 		 */
 		public static function schema( array &$appData, array $registry, string $name ): array {
 
@@ -416,7 +419,7 @@ namespace Nino\Modules\Builder {
 					'class'				=> ( $declared['class'] ?? false ) === true,
 				];
 
-			[ $looks, $standard, $lookLabels ] = self::looks( $appData, $name );
+			[ $looks, $standard, $lookLabels, $mods ] = self::looks( $appData, $name );
 
 			return [
 				'label'				=> $schema['label'],
@@ -435,7 +438,27 @@ namespace Nino\Modules\Builder {
 				'looks'		=> $looks,
 				'lookLabels'	=> $lookLabels,
 				'standard'		=> $standard,
+				// The additions the theme has for the component: axis => its words, in the order of Components::MODS, only the axes the theme has a word of - an empty map for none, so the screen reads an object either way
+				'mods'				=> $mods === [] ? new \stdClass() : $mods,
+				// Word => axis of every word of Components::MODS, in its order: the axis of a word of a call that the theme does not have is told by this, the screen has no list of its own
+				'modAxes'			=> $mods === [] ? new \stdClass() : self::_modAxes(),
 			];
+		}
+
+		/**
+		 *	The axis of each word of Components::MODS, in the order of MODS
+		 *
+		 *	@return 	array											word => axis
+		 */
+		private static function _modAxes(): array {
+
+			$axes = [];
+
+			foreach( \Nino\Components::MODS as $axis => $of )
+				foreach( $of as $word )
+					$axes[$word] = $axis;
+
+			return $axes;
 		}
 
 		/**
@@ -479,12 +502,12 @@ namespace Nino\Modules\Builder {
 
 		/**
 		 *	The looks of a component, the standard one and the label of each that has one - as the register reads them: the schema's, what the callbacks of the
-		 *	looks add, and the labels of both
+		 *	looks add, and the labels of both - and the additions the theme has for it, by axis
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		string		$name
 		 *
-		 *	@return 	array											[ the looks, the standard, look => label (a text or a locale => text map) ]
+		 *	@return 	array											[ the looks, the standard, look => label (a text or a locale => text map), axis => the words of that axis the component has, in the order of Components::MODS ]
 		 */
 		public static function looks( array &$appData, string $name ): array {
 
@@ -495,7 +518,17 @@ namespace Nino\Modules\Builder {
 				if( $label !== null )
 					$labels[(string) $word] = $label;
 
-			return [ array_map( 'strval', array_keys( $answer['looks'] ) ), $answer['standard'], $labels ];
+			$mods = [];
+
+			foreach( \Nino\Components::MODS as $axis => $of ) {
+
+				$has = array_values( array_intersect( $of, $answer['mods'] ) );
+
+				if( $has !== [] )
+					$mods[$axis] = $has;
+			}
+
+			return [ array_map( 'strval', array_keys( $answer['looks'] ) ), $answer['standard'], $labels, $mods ];
 		}
 
 		/**
@@ -990,7 +1023,7 @@ namespace Nino\Modules\Builder {
 		 *	@param		array			$claims				The blocks of the library the page claims to put in, by id, each with its template as 'tree'
 		 *	@param		bool			$back					Whether the new tree is a last state brought back: every target it holds is held to the form of a target only
 		 *
-		 *	@return 	string|null								What is refused: 'ids', 'html', 'free', 'unit', 'check', 'link', 'value', 'look', 'image' or 'id'; null where the tree is taken
+		 *	@return 	string|null								What is refused: 'ids', 'html', 'free', 'unit', 'check', 'link', 'value', 'look', 'mod', 'image' or 'id'; null where the tree is taken
 		 */
 		public static function designed( array &$appData, array $old, array $new, array $registry, array $taken, array $claims = [], bool $back = false ): ?string {
 
@@ -1084,7 +1117,7 @@ namespace Nino\Modules\Builder {
 						$brought[$entry[0]] = ( $brought[$entry[0]] ?? 0 ) + 1;
 			}
 
-			foreach( self::_fresh( $old, $new, $registry ) as [ $held, $value, $link, $picture, $look ] ) {
+			foreach( self::_fresh( $old, $new, $registry ) as [ $held, $value, $link, $picture, $look, $mod ] ) {
 
 				if( str_contains( $value, '[[' ) === true )
 					return 'value';
@@ -1104,6 +1137,10 @@ namespace Nino\Modules\Builder {
 				// A look is a word of the register: as long as a name may be and written as the register writes a look
 				if( $look === true && ( strlen( $value ) > \Nino\Components::NAME_LENGTH || preg_match( self::LOOK, $value ) !== 1 ) )
 					return 'look';
+
+				// A mod is words written as a look, each as long as a name may be
+				if( $mod === true && ( preg_match( self::MOD, $value ) !== 1 || max( array_map( 'strlen', explode( ' ', $value ) ) ) > \Nino\Components::NAME_LENGTH ) )
+					return 'mod';
 
 				// A picture is a place for a picture: the page draws none from an address, so a new one is no picture the page would show
 				if( $picture === true && preg_match( '#^\s*(?:[a-z][a-z0-9+.\-]*:|//)#i', $value ) === 1 )
@@ -1838,7 +1875,7 @@ namespace Nino\Modules\Builder {
 		 *
 		 *	@param		array			$nodes
 		 *	@param		array			$registry
-		 *	@param		array			&$out					(reference) [ [ call, attribute and value as one string, value, link, picture, look ], ... ]
+		 *	@param		array			&$out					(reference) [ [ call, attribute and value as one string, value, link, picture, look, mod ], ... ]
 		 *
 		 *	@return 	void
 		 */
@@ -1851,11 +1888,11 @@ namespace Nino\Modules\Builder {
 
 				// The first word of a call that reads an address is held to the same rule as the value of an attribute that does
 				if( is_string( $node['s'] ?? null ) === true && $node['s'] !== '' && ( $registry[$node['n']]['source'] ?? 'none' ) === 'link' )
-					$out[] = [ $node['n']. "\0\0". $node['s'], $node['s'], true, false, false ];
+					$out[] = [ $node['n']. "\0\0". $node['s'], $node['s'], true, false, false, false ];
 
 				foreach( (array) ( $node['a'] ?? [] ) as $name => $value )
 					if( is_string( $value ) === true )
-						$out[] = [ $node['n']. "\0". $name. "\0". $value, $value, ( $registry[$node['n']]['attributes'][$name]['type'] ?? '' ) === 'link', ( $registry[$node['n']]['attributes'][$name]['type'] ?? '' ) === 'image', $name === 'look' ];
+						$out[] = [ $node['n']. "\0". $name. "\0". $value, $value, ( $registry[$node['n']]['attributes'][$name]['type'] ?? '' ) === 'link', ( $registry[$node['n']]['attributes'][$name]['type'] ?? '' ) === 'image', $name === 'look', $name === 'mod' ];
 
 				if( is_array( $node['c'] ?? null ) === true )
 					self::_values( $node['c'], $registry, $out );

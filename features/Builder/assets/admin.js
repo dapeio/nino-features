@@ -9540,6 +9540,115 @@
 		return Nino.adminUi.selectField( { key : rel+ ':look', label : schema.attributes.look !== undefined ? localized( schema.attributes.look.label ) : word( beside === true ? 'field/look-component' : 'field/look' ), options : options, value : given, onChange : function( value ) { setAttr( rel, 'look', value === '' ? null : value ) } } );
 	};
 
+	// --- the additions of a component: "Adjust", under its look ---------------------------------------------------------------------------
+
+	// The words of mod in the call, in the order the call has them
+	const modWordsOf = function( node ) {
+		return String( ( node.a ?? {} ).mod ?? '' ).split( /\s+/ ).filter( function( one ) { return one !== '' } );
+	};
+
+	// The axes the theme has additions for, each with the words of the theme, the word the call has in it - the first, where it names more than one - and whether the theme has that word. A word of the
+	// call that is the word of another axis, or of none, is no state of this axis
+	const modAxesOf = function( schema, node ) {
+
+		const given = modWordsOf( node );
+
+		return Object.keys( schema.mods ?? {} ).map( function( axis ) {
+
+			const words = schema.mods[axis];
+			const current = given.find( function( one ) { return ( schema.modAxes ?? {} )[one] === axis } ) ?? '';
+
+			return { axis : axis, words : words, current : current, missing : current !== '' && words.indexOf( current ) === -1 };
+		} );
+	};
+
+	// The value of mod after a word is chosen in an axis ('' for none): what the call names in the axis - the words of it the theme has and the ones it has not - is replaced by the word, the rest of the
+	// call stays, and the words stand in the order of Components::MODS, which the schema has as the order of modAxes. A word that is none of MODS stays too, behind the others: the finding says what is wrong with it
+	const modWritten = function( schema, node, axis, chosen ) {
+
+		const order = Object.keys( schema.modAxes ?? {} );
+		const kept = modWordsOf( node ).filter( function( one ) { return ( schema.modAxes ?? {} )[one] !== axis } );
+		const place = function( one ) { return order.indexOf( one ) === -1 ? order.length : order.indexOf( one ) };
+
+		if( chosen !== '' )
+			kept.push( chosen );
+
+		return kept.map( function( one, at ) { return { one : one, at : at } } ).sort( function( first, second ) { return place( first.one ) - place( second.one ) || first.at - second.at } ).map( function( entry ) { return entry.one } ).join(' ');
+	};
+
+	// A word chosen in an axis is written into the call: the call that has no word left has no mod at all
+	const setMod = function( rel, axis, chosen ) {
+
+		const node = relNode( rel );
+		const next = modWritten( S.schemas[node.n], node, axis, chosen );
+
+		setAttr( rel, 'mod', next === '' ? null : next );
+	};
+
+	// How wide a strip of steps may be in the field of the lightbox, from the window it stands in - or, where the properties open in the column of a sheet, from that column, which is as wide as it is and no
+	// more than the window says. Measured in Chromium. In a dialog: 30 px narrower than the window up to 600 px, and its field 64 px narrower than the dialog, so 281 px at 375 px of window and 226 px at 320 px;
+	// from 640 px of window the label has a column of its own and the strip has 360 px (1280 px: field 536, label 176). In the column: the field is 23 px narrower than the column, and from 640 px of
+	// window the label takes 144 px of it (1024 px: column 399, field 376, strip 232). A window or a column of no width - a test - has the room of the widest dialog
+	const MOD_ROOM = 360;
+	const modRoom = function( width, column ) {
+
+		if( column > 0 )
+			return column - 23 - ( width >= 640 ? 144 : 0 );
+
+		return width > 0 ? Math.min( MOD_ROOM, width - 94 ) : MOD_ROOM;
+	};
+
+	// The width of the column of the sheet where the properties stand in it, and 0 in a dialog
+	const modColumn = function() {
+		return S.box !== null && S.box.panel === true && S.view !== null && S.view.split !== undefined && S.view.split.settings ? Number( S.view.split.settings.clientWidth ) || 0 : 0;
+	};
+
+	// Whether a strip of steps with these labels keeps to one line of that room, or the axis is a choice. A strip is about 5.2 px for each character of its labels and 27 px for each step - "None" and 4 words,
+	// 34 characters, are 311 px, "None" and 3 words of 32 characters are 291 px, 20 characters in 4 steps are 195 px, 23 in 5 are 248 px - and it is clipped at the edge of its field, and widens the lightbox
+	// where the field is a grid cell, so a long one is never a strip: the rule takes 5.5 px a character, which keeps what is measured above the edge
+	const modFits = function( labels, room ) {
+		return labels.reduce( function( sum, one ) { return sum + one.length * 5.5 + 27 }, 0 ) <= room;
+	};
+
+	// One axis: a strip of steps - none and the words - or, where that does not fit a line, a choice. A word the call names that the theme does not have is the chosen one and says so
+	const modField = function( rel, node, schema, entry ) {
+
+		const label = word( 'mod/axis-'+ entry.axis );
+		const shown = function( one ) { return ( schema.modAxes ?? {} )[one] === undefined ? one : word( 'mod/word-'+ one ) };
+		const options = [ { value : '', label : word('mod/none') } ].concat( entry.words.map( function( one ) { return { value : one, label : shown( one ) } } ) );
+		const key = rel+ ':mod:'+ entry.axis;
+		const set = function( value ) { setMod( rel, entry.axis, value ) };
+
+		if( entry.missing === true )
+			options.push( { value : entry.current, label : word( 'look/missing', shown( entry.current ) ) } );
+
+		if( modFits( options.map( function( option ) { return option.label } ), modRoom( wn.innerWidth, modColumn() ) ) === false )
+			return Nino.adminUi.selectField( { key : key, label : label, options : options, value : entry.current, onChange : set } );
+
+		const field = el( 'div', 'nino-admin-field builder-steps-field' );
+		const caption = el( 'span', 'builder-field-label', label );
+		const steps = Nino.adminUi.steps( { labelledby : 'builder-steps-'+ rel.replace( /\./g, '-' )+ '-mod-'+ entry.axis, steps : options.map( function( option ) { return { value : option.value, label : option.label, title : option.label } } ), value : entry.current, onChange : set } );
+
+		field.dataset.stepKey = key;
+		S.strips[key] = steps;
+		caption.id = 'builder-steps-'+ rel.replace( /\./g, '-' )+ '-mod-'+ entry.axis;
+		field.appendChild( caption );
+		field.appendChild( steps.el );
+
+		return field;
+	};
+
+	// The rows of "Adjust": a heading and one field for each axis the theme has additions for in this component; none for a component whose theme has none
+	const modRows = function( rel, node, schema ) {
+
+		const axes = modAxesOf( schema, node );
+
+		if( axes.length === 0 )
+			return [];
+
+		return [ el( 'h4', 'builder-mods-heading', word('mod/heading') ) ].concat( axes.map( function( entry ) { return modField( rel, node, schema, entry ) } ) );
+	};
+
 	// --- the properties of a component: the lightbox ----------------------------------------------------------------------------------
 
 	// The title the project gives a type of elements, else what the loop names
@@ -10437,6 +10546,8 @@
 		if( schema.looks.length > 0 )
 			rows.push( lookField( rel, node, schema, rows.length > 0 ) );
 
+		modRows( rel, node, schema ).forEach( function( row ) { rows.push( row ) } );
+
 		const shown = Object.keys( schema.attributes ).filter( function( name ) {
 			return [ 'text', 'link', 'image', 'id' ].indexOf( schema.attributes[name].type ) === -1 && ( schema.loop !== true || LOOP_ATTRIBUTES.indexOf( name ) === -1 ) && isLinkTarget( schema, name ) === false;
 		} );
@@ -10954,6 +11065,8 @@
 			// The title of the dialog says it is the section, so "Look" is enough - unless the block has a variant of its own beside it
 			rows.push( lookField( rel, node, schema, ofBlock === true ) );
 		}
+
+		modRows( rel, node, schema ).forEach( function( row ) { rows.push( row ) } );
 
 		push( attribute('ground') );
 
@@ -11875,7 +11988,7 @@
 			addComponent : addComponent, relNode : relNode, sourceOf : sourceOf, setAttr : setAttr, widthsOf : widthsOf, widthsWritten : widthsWritten, fixAttrs : fixAttrs, hintOf : hintOf, partsOf : partsOf,
 			slugOf : slugOf, loopOf : loopOf, keyOf : keyOf, applySource : applySource, fallbackText : fallbackText, picturesNow : picturesNow, pictureTargets : pictureTargets, layoutsOf : layoutsOf, freshText : freshText, backOf : backOf, paintBar : paintBar, api : api, save : save,
 			build : build, keyAt : keyAt, atOf : atOf, rowOf : rowOf, outlineItems : outlineItems, leaveExtended : leaveExtended, penOf : penOf, iconOf : iconOf, activeOf : activeOf, lookOf : lookOf,
-			glyphOf : glyphOf, glyph : glyph, DEVICES : DEVICES, selectBlock : selectBlock, variantOfBlock : variantOfBlock, stepOver : stepOver, chooseVariant : chooseVariant, blockVariantField : blockVariantField, heldForm : heldForm, tileOf : tileOf, typeTitle : typeTitle, loopElements : loopElements, pageDrawn : pageDrawn, instrument : instrument, seatAfter : seatAfter, roveTo : roveTo, tileTo : tileTo, markedFrame : markedFrame, shownOf : shownOf, rowAction : rowAction, redrawBox : redrawBox, focusWork : focusWork, sortSteps : sortSteps, sortWritten : sortWritten, sortSentence : sortSentence, directionWord : directionWord, sortKind : sortKind, penSpot : penSpot, PEN_INSET : PEN_INSET, PEN_SIZE : PEN_SIZE, markBox : markBox, boxOf : boxOf, aimFor : aimFor, seamAt : seamAt, renameBlock : renameBlock, setFrames : setFrames, lookOfCall : lookOfCall, lookGroups : lookGroups, sideOfCall : sideOfCall, choiceOfCall : choiceOfCall, frameWord : frameWord, frameGroups : frameGroups, frameValues : frameValues, frameTileChoice : frameTileChoice, legacyTiles : legacyTiles, identProblem : identProblem, identWhy : identWhy, sectionPen : sectionPen, carrierOf : carrierOf, seatOf : seatOf, stopsOf : stopsOf, loopStopsOf : loopStopsOf, openProperties : openProperties, readsOf : readsOf, frameCss : frameCss, paintOutline : paintOutline, elementsOfKey : elementsOfKey, keyInPage : keyInPage,
+			glyphOf : glyphOf, glyph : glyph, DEVICES : DEVICES, selectBlock : selectBlock, variantOfBlock : variantOfBlock, stepOver : stepOver, chooseVariant : chooseVariant, modAxesOf : modAxesOf, modWritten : modWritten, setMod : setMod, modFits : modFits, modRoom : modRoom, modRows : modRows, blockVariantField : blockVariantField, heldForm : heldForm, tileOf : tileOf, typeTitle : typeTitle, loopElements : loopElements, pageDrawn : pageDrawn, instrument : instrument, seatAfter : seatAfter, roveTo : roveTo, tileTo : tileTo, markedFrame : markedFrame, shownOf : shownOf, rowAction : rowAction, redrawBox : redrawBox, focusWork : focusWork, sortSteps : sortSteps, sortWritten : sortWritten, sortSentence : sortSentence, directionWord : directionWord, sortKind : sortKind, penSpot : penSpot, PEN_INSET : PEN_INSET, PEN_SIZE : PEN_SIZE, markBox : markBox, boxOf : boxOf, aimFor : aimFor, seamAt : seamAt, renameBlock : renameBlock, setFrames : setFrames, lookOfCall : lookOfCall, lookGroups : lookGroups, sideOfCall : sideOfCall, choiceOfCall : choiceOfCall, frameWord : frameWord, frameGroups : frameGroups, frameValues : frameValues, frameTileChoice : frameTileChoice, legacyTiles : legacyTiles, identProblem : identProblem, identWhy : identWhy, sectionPen : sectionPen, carrierOf : carrierOf, seatOf : seatOf, stopsOf : stopsOf, loopStopsOf : loopStopsOf, openProperties : openProperties, readsOf : readsOf, frameCss : frameCss, paintOutline : paintOutline, elementsOfKey : elementsOfKey, keyInPage : keyInPage,
 		},
 
 		/**
