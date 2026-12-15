@@ -1,0 +1,53 @@
+{
+	"name": {
+		"de_DE": "Hero mit Folien",
+		"en_US": "Hero with slides"
+	},
+	"description": {
+		"de_DE": "Ein Einstieg mit drei Folien über die ganze Breite, je mit Bild, Titel, Satz und Knopf, oder ein Text mit Überschrift und Knopf neben drei rollenden Bildern.",
+		"en_US": "An opening section with three slides across the width, each with a picture, title, sentence and button, or a text with headline and button beside three rolling pictures."
+	},
+	"category": "intro",
+	"rank": 80,
+	"images": {
+		"a-picture": {
+			"placeholder": "/nino/placeholder/landscape",
+			"width": 1600,
+			"height": 900,
+			"label": {
+				"de_DE": "Bild 1",
+				"en_US": "Picture 1"
+			}
+		},
+		"b-picture": {
+			"placeholder": "/nino/placeholder/landscape",
+			"width": 1600,
+			"height": 900,
+			"label": {
+				"de_DE": "Bild 2",
+				"en_US": "Picture 2"
+			}
+		},
+		"c-picture": {
+			"placeholder": "/nino/placeholder/landscape",
+			"width": 1600,
+			"height": 900,
+			"label": {
+				"de_DE": "Bild 3",
+				"en_US": "Picture 3"
+			}
+		}
+	},
+	"label": {
+		"de_DE": "Folien über die Breite",
+		"en_US": "Slides across the width"
+	},
+	"variants": {
+		"beside": {
+			"label": {
+				"de_DE": "Text daneben",
+				"en_US": "Text beside"
+			}
+		}
+	}
+}

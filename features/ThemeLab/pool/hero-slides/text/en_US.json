@@ -1,0 +1,22 @@
+{
+	"eyebrow": "Welcome",
+	"title": "Personal and careful",
+	"text": "We are a small team and look after every job ourselves. You always talk to the people who do the work.",
+	"button": "Get in touch",
+	"link": "page:/contact",
+	"a-title": "Advice that takes its time",
+	"a-text": "We listen and work out a solution with you that fits.",
+	"a-button": "Make an appointment",
+	"a-link": "page:/contact",
+	"a-alt": "Two people talking at a table",
+	"b-title": "Careful work down to the detail",
+	"b-text": "We do every job the way we would want it done for ourselves.",
+	"b-button": "Send a request",
+	"b-link": "page:/contact",
+	"b-alt": "Hands at work on a table",
+	"c-title": "A team you can count on",
+	"c-text": "We take time for your questions and keep our promises.",
+	"c-button": "Get to know us",
+	"c-link": "page:/contact",
+	"c-alt": "A small team in front of its shop"
+}

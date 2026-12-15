@@ -298,6 +298,7 @@ $pages = [
 	'slider-split' => [ 'content', [ 'top' ] ],
 	'compare-split' => [ 'trust', [ 'wide', 'two' ] ],
 	'events-teaser' => [ 'content', [ 'list', 'beside' ] ],
+	'hero-slides' => [ 'intro', [ 'beside' ] ],
 ];
 $containers = \Nino\Components::containers( $appData );
 $parse = static fn( string $source ): array => \Nino\Markup::parse( $source, $containers );
@@ -652,7 +653,7 @@ foreach( $answer['blocks'] ?? [] as $row )
 
 check( 'with only the features of the lab on, no block of the pool is refused'. ( $refused !== [] ? ': '. json_encode( $refused ) : '' ), $status === 200 && $refused === [] && $seen === count( $names ) );
 
-foreach( [ 'tabs-content' => [ 'Tabs', 'beside' ], 'slider-split' => [ 'Slider', 'top' ], 'compare-split' => [ 'Compare', 'wide' ], 'events-teaser' => [ 'Events', 'list' ] ] as $block => [ $feature, $variant ] ) {
+foreach( [ 'tabs-content' => [ 'Tabs', 'beside' ], 'slider-split' => [ 'Slider', 'top' ], 'compare-split' => [ 'Compare', 'wide' ], 'events-teaser' => [ 'Events', 'list' ], 'hero-slides' => [ 'Slider', 'beside' ] ] as $block => [ $feature, $variant ] ) {
 
 	[ $tileStatus, $tile ] = ninoCall( $quiet, [ \Nino\Admin\Admin::class, 'handlePost' ], [ 'locale' => 'en_US', 'kind' => 'pool', 'key' => 'pool', 'block' => $block, 'variant' => $variant, 'token' => '' ], 'theme-lab/pool-tile' );
 	$tile = json_decode( (string) json_encode( $tile ), true );

@@ -1,0 +1,22 @@
+{
+	"eyebrow": "Willkommen",
+	"title": "Persönlich und sorgfältig",
+	"text": "Wir sind ein kleines Team und kümmern uns selbst um jeden Auftrag. Sie sprechen immer mit den Menschen, die die Arbeit machen.",
+	"button": "Kontakt aufnehmen",
+	"link": "page:/contact",
+	"a-title": "Beratung, die sich Zeit nimmt",
+	"a-text": "Wir hören zu und finden mit Ihnen eine Lösung, die passt.",
+	"a-button": "Termin vereinbaren",
+	"a-link": "page:/contact",
+	"a-alt": "Zwei Personen im Gespräch an einem Tisch",
+	"b-title": "Sorgfältige Arbeit bis ins Detail",
+	"b-text": "Wir erledigen jeden Auftrag so, wie wir es uns selbst wünschen würden.",
+	"b-button": "Anfrage senden",
+	"b-link": "page:/contact",
+	"b-alt": "Hände bei der Arbeit an einem Tisch",
+	"c-title": "Ein Team, auf das Sie zählen können",
+	"c-text": "Wir nehmen uns Zeit für Ihre Fragen und halten unsere Zusagen.",
+	"c-button": "Uns kennenlernen",
+	"c-link": "page:/contact",
+	"c-alt": "Ein kleines Team vor seinem Geschäft"
+}
