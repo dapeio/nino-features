@@ -109,6 +109,10 @@ return [
 				'en_US' => 'Prevents a client with accounts from being deleted while the Members feature is turned off, because the accounts can\'t be deleted then.',
 				'de_DE' => 'Verhindert das Löschen eines Kunden mit Konten, solange das Feature Mitglieder ausgeschaltet ist, weil sich seine Konten dann nicht löschen lassen.',
 			],
+			'/crm/division/holds' => [
+				'en_US' => 'Reports that sentences of the greeting are for a division, so the division is not deleted while one is.',
+				'de_DE' => 'Meldet, dass Sätze der Begrüßung für eine Sparte sind, damit die Sparte nicht gelöscht wird, solange es welche gibt.',
+			],
 			'/crm/client/view' => [
 				'en_US' => 'Adds the accounts, the standing with the privacy text, the message and the number of consents and reports to the card of a client.',
 				'de_DE' => 'Fügt der Karte eines Kunden die Konten, den Stand beim Datenschutztext, die Nachricht und die Zahl der Einwilligungen und Meldungen hinzu.',
@@ -137,6 +141,14 @@ return [
 				'en_US' => 'Answers second, since the portal menu is shown in the brand\'s second color, so that Design offers that color.',
 				'de_DE' => 'Antwortet second, denn das Menü des Portals wird in der zweiten Farbe der Marke angezeigt; so bietet Design diese Farbe an.',
 			],
+			'/nino/elements/crm-greetings/insert' => [
+				'en_US' => 'Refuses a division of a sentence of the greeting that no division has; the same rule holds for writes in the Elements panel.',
+				'de_DE' => 'Lehnt eine Sparte eines Begrüßungssatzes ab, die es nicht gibt; dieselbe Regel gilt für Schreibzugriffe im Panel Elemente.',
+			],
+			'/nino/elements/crm-greetings/update' => [
+				'en_US' => 'Refuses a change of the division of a sentence of the greeting to one that no division has; a division the sentence has stored already stays valid while the write doesn\'t change it.',
+				'de_DE' => 'Lehnt ab, die Sparte eines Begrüßungssatzes auf eine zu ändern, die es nicht gibt; eine Sparte, die der Satz schon hat, bleibt gültig, solange das Speichern sie nicht ändert.',
+			],
 			'/members/login' => [
 				'en_US' => 'Keeps a sign-in of an account as a visit, so that the portal knows the first one.',
 				'de_DE' => 'Speichert die Anmeldung eines Kontos als Besuch, damit das Portal den ersten Besuch erkennt.',
@@ -156,8 +168,8 @@ return [
 		],
 		'install' => [
 			'crm-portal' => [
-				'en_US' => 'The privacy section, the pages with their parts, the welcome, the type of the greetings and the place of the app icon; add-only, so a project copies changed templates by hand.',
-				'de_DE' => 'Der Datenschutzabschnitt, die Seiten mit ihren Teilen, das Willkommen, der Typ der Begrüßungen und der Platz des App-Icons; nur ergänzend, geänderte Vorlagen kopiert ein Projekt von Hand.',
+				'en_US' => 'The privacy section, the pages with their parts, the welcome, the type of the greetings with its division and the place of the app icon; add-only, so a project copies changed templates by hand.',
+				'de_DE' => 'Der Datenschutzabschnitt, die Seiten mit ihren Teilen, das Willkommen, der Typ der Begrüßungen mit Sparte und der Platz des App-Icons; nur ergänzend, geänderte Vorlagen kopiert ein Projekt von Hand.',
 			],
 		],
 	],

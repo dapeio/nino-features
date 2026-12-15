@@ -21,6 +21,13 @@ namespace Nino\Modules\CrmPortal {
 	 *								of the day or of any hour, together with those of the weekday (monday, friday, weekend) or of any weekday; on the 24th to the 26th of December and on the 31st of December and the 1st of January only the
 	 *								sentences of that occasion (christmas, new-year). The name of the last one drawn is kept in the session (LAST) so that it does not come twice in a row, where another one fits.
 	 *
+	 *								A sentence may name a division (the field division, the key of an element of the type /crm-divisions of the core; '' or no field is every division). A client is greeted with the sentences for every division and the
+	 *								ones whose division is exactly the division of the client ($client['division']; a client with none, or a value that is no text, gets the sentences for every division only). A key that no division has any more stays on
+	 *								the sentence as it is and fits a client of exactly that key; a value that is no text is never drawn, as with the choices. A project whose type has no such field - the install unit is add-only - reads every sentence as
+	 *								one for every division. The division is never shown to the client. What the owner writes is checked at the door of the type, which asks divisionRefused(): the kernel (the hooks of the type for an insert and an update,
+	 *								which also see the Elements panel) refuses a division that is neither '', nor the one the sentence has stored already, nor the key of a division that is there. The door reads the type file and never an element: the kernel
+	 *								asks while it holds the lock of the type. The sentences that name a division hold it against its deletion (callbackHolds(), the hook /crm/division/holds).
+	 *
 	 *								The particulars are the last visit ("You were last here today", "yesterday", "n days ago"; the first one "Glad you are here") and one number since the last visit - the first entry of the point fresh that says
 	 *								a fact and has more than nothing (Fresh). The card carries the part of the day as data-part. Nothing is stored by a page view, and a visitor and a member of no client get nothing.
 	 *
@@ -35,6 +42,9 @@ namespace Nino\Modules\CrmPortal {
 
 		/**	The hook that asks for the timezone of the site: the listener answers zone, the name of a timezone	*/
 		public const string ZONE = '/crm/portal/zone';
+
+		/**	The hooks of the kernel for a write of the type: the check of an insert and of an update	*/
+		private const string WRITE = '/nino/elements/crm-greetings';
 
 		/**	The time the clock reads in a test: a unix time in $appData, else time()	*/
 		public const string CLOCK = './crm/portal/greeting/clock';
@@ -63,6 +73,105 @@ namespace Nino\Modules\CrmPortal {
 
 		/**	The shape of the name of an element	*/
 		private const string ELEMENT = '/^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$/D';
+
+		/**
+		 *	Enter the check of the division of a sentence (the two hooks of the kernel for a write of the type) and the answer to the question what holds a division. Nothing is read or written
+		 *
+		 *	@param		array 		&$appData
+		 *
+		 *	@return 	void
+		 */
+		public static function register( array &$appData ): void {
+
+			\Nino\Callbacks::registerCallback( $appData, self::WRITE. '/insert', [ self::class, 'callbackWrite' ] );
+			\Nino\Callbacks::registerCallback( $appData, self::WRITE. '/update', [ self::class, 'callbackWrite' ] );
+			\Nino\Callbacks::registerCallback( $appData, \Nino\Modules\Crm\Divisions::HOLDS, [ self::class, 'callbackHolds' ] );
+		}
+
+		/**
+		 *	Whether the division a write gives a sentence is refused: it is no text, or it is neither '', nor the one the sentence has stored already, nor the key of a division that is there. Reads the type file, never an element
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		string		$id						The name of the element
+		 *	@param		mixed			$division			What the write holds as the division
+		 *
+		 *	@return 	bool
+		 */
+		public static function divisionRefused( array &$appData, string $id, mixed $division ): bool {
+
+			if( is_string( $division ) === false )
+				return true;
+
+			$stored = self::stored( $appData )[$id]['division'] ?? '';
+
+			return $division !== '' && $division !== $stored && \Nino\Modules\Crm\Divisions::known( $appData, $division ) === false;
+		}
+
+		/**
+		 *	How many sentences name a division
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		string		$key
+		 *
+		 *	@return 	int
+		 *
+		 *	@throws		\UnexpectedValueException		Where the type file is there and is no list of sentences: a caller that decides by the answer treats it as in use
+		 */
+		public static function naming( array &$appData, string $key ): int {
+
+			if( $key === '' || \Nino\Filesystem::fileExists( $appData, self::FILE ) === false )
+				return 0;
+
+			return count( array_filter( self::stored( $appData ), static fn( array $fields ): bool => ( $fields['division'] ?? '' ) === $key ) );
+		}
+
+		/**
+		 *	The veto of the kernel for an insert and an update in the type ('/nino/elements/crm-greetings/insert' and '.../update'): the Elements panel of the workbench is where the sentences are written. Only a sentence whose write holds
+		 *	a division is looked at
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		mixed			&$typeData		The type file after the write
+		 *
+		 *	@return 	mixed											false vetoes; the type file otherwise
+		 */
+		public static function callbackWrite( array &$appData, mixed &$typeData ): mixed {
+
+			if( is_array( $typeData ) === false || is_array( $typeData['*'] ?? null ) === false )
+				return $typeData;
+
+			foreach( $typeData['*'] as $id => $fields ) {
+
+				if( $id === '*' || is_array( $fields ) === false || array_key_exists( 'division', $fields ) === false )
+					continue;
+
+				if( self::divisionRefused( $appData, (string) $id, $fields['division'] ) === true ) {
+					trigger_error( sprintf( \Nino\Modules\Crm\Surface\Texts::word( $appData, 'veto.greeting-division' ), (string) $id ) );
+					return false;
+				}
+			}
+
+			return $typeData;
+		}
+
+		/**
+		 *	'/crm/division/holds': the sentences that name a division keep it from being deleted. A division that no sentence names adds nothing; a type that is not there names none. A type file that is no list is not caught here: the core takes
+		 *	a listener that throws for one that did not answer and holds the division. The sentence and the name of the hold are words of the surface in the language of the request. Reads only
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		array 		&$args				division and holds
+		 *
+		 *	@return 	void
+		 */
+		public static function callbackHolds( array &$appData, array &$args ): void {
+
+			if( is_string( $args['division'] ?? null ) === false || $args['division'] === '' || is_array( $args['holds'] ?? null ) === false )
+				return;
+
+			$count = self::naming( $appData, $args['division'] );
+
+			if( $count > 0 )
+				$args['holds'][] = [ 'key' => \Nino\Modules\CrmPortal::KEY, 'count' => $count, 'why' => \Nino\Modules\Crm\Surface\Texts::word( $appData, 'greeting.division-hold-why' ), 'names' => \Nino\Modules\Crm\Surface\Texts::word( $appData, 'greeting.division-hold-names' ) ];
+		}
 
 		/**
 		 *	The moment the card is drawn for
@@ -181,7 +290,7 @@ namespace Nino\Modules\CrmPortal {
 			if( $on['hello'] === true )
 				$lines .= View::draw( $appData, 'greeting-hello', [ '[[text]]' => View::text( $appData, '/feature/crm-portal/greeting/hello-'. $phase ). ( $name === '' ? '' : ', '. View::esc( $name ) ) ] );
 
-			$sentence = $on['sentence'] === true ? self::sentence( $appData, $moment, $name ) : null;
+			$sentence = $on['sentence'] === true ? self::sentence( $appData, $moment, $name, is_string( $client['division'] ?? null ) === true ? $client['division'] : '' ) : null;
 
 			if( $sentence !== null )
 				$lines .= View::draw( $appData, 'greeting-sentence', [ '[[lang]]' => $sentence['lang'] === '' ? '' : ' lang="'. View::esc( $sentence['lang'] ). '"', '[[text]]' => $sentence['text'] ] );
@@ -200,10 +309,11 @@ namespace Nino\Modules\CrmPortal {
 		 *	@param		array 		&$appData
 		 *	@param		\DateTimeImmutable	$moment		In the zone of the site
 		 *	@param		string		$name					The name of the account; '' for none
+		 *	@param		string		$division			The division of the client; '' for none
 		 *
 		 *	@return 	array|null								text (escaped, the name in it) and lang ('' where the sentence is in the language of the page); null where none fits or the type is not there
 		 */
-		private static function sentence( array &$appData, \DateTimeImmutable $moment, string $name ): ?array {
+		private static function sentence( array &$appData, \DateTimeImmutable $moment, string $name, string $division ): ?array {
 
 			// A project that took the type away has no sentence, and the kernel is not asked for what is not there (it says so with a warning at every page)
 			if( \Nino\Filesystem::fileExists( $appData, self::FILE ) === false )
@@ -226,6 +336,13 @@ namespace Nino\Modules\CrmPortal {
 				$element = preg_match( self::ELEMENT, $id ) === 1 ? \Nino\Elements::getElementWithFallback( $appData, $uri, '' ) : false;
 
 				if( is_array( $element ) === false || in_array( $element['hidden'] ?? false, [ true, 1, '1' ], true ) === true )
+					continue;
+
+				// The division of the sentence is for every division where it is not there or is '', else the key of exactly the division of the client: a key that no division has any more fits only a client that has it, and a value that is no text - the file is plain php
+				// anybody can edit - is no key and is never drawn (never read as '')
+				$held = $element['division'] ?? null;
+
+				if( $held !== null && $held !== '' && ( is_string( $held ) === false || $held !== $division ) )
 					continue;
 
 				// What the file holds for a choice is one of its options or nothing, which is the option that always fits: a sentence with another value - the file is plain php anybody can edit - is not drawn
@@ -268,6 +385,28 @@ namespace Nino\Modules\CrmPortal {
 			\Nino\Runtime::setSessionValue( $appData, self::LAST, $id );
 
 			return $fits[$id];
+		}
+
+		/**
+		 *	The fields of every sentence as the type file holds them, for all languages
+		 *
+		 *	@param		array 		&$appData
+		 *
+		 *	@return 	array											id => fields; none where the file is not there
+		 *
+		 *	@throws		\UnexpectedValueException		Where the file is there and holds no array
+		 */
+		private static function stored( array &$appData ): array {
+
+			$file = \Nino\Filesystem::getFileContent( $appData, self::FILE, [] );
+
+			if( is_array( $file ) === false )
+				throw new \UnexpectedValueException( 'CrmPortal: the type of the greetings is no list' );
+
+			$bucket = is_array( $file['*'] ?? null ) === true ? $file['*'] : [];
+			unset( $bucket['*'] );
+
+			return array_filter( $bucket, 'is_array' );
 		}
 
 		/**

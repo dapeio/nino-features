@@ -19,6 +19,7 @@ namespace Nino\Modules {
 	use Nino\Modules\CrmPortal\Consent;
 	use Nino\Modules\CrmPortal\Erasure;
 	use Nino\Modules\CrmPortal\Gate;
+	use Nino\Modules\CrmPortal\Greeting;
 	use Nino\Modules\CrmPortal\Host;
 	use Nino\Modules\CrmPortal\Language;
 	use Nino\Modules\CrmPortal\Message;
@@ -49,6 +50,9 @@ namespace Nino\Modules {
 	 *											The mails of Members to the accounts - the invitation, the link, the code - are Members' own and stay as they are. What waits in the outbox when a client is deleted or the test phase runs goes with it: the three mails to the owner (their keys
 	 *											are kept in rows of portal_state, see Mail) and the notices of Members to the old addresses of the accounts (Members::withdrawNotices()) are taken out of the outbox by the step of the deletion, which is not done while one of them waits
 	 *											(Erasure); the codes that Members mails to an address stay, they name nobody and lapse with the code.
+	 *
+	 *											A sentence of the greeting may name a division: the portal checks the key at the door of the type of the sentences (the hooks of the kernel for a write, which the Elements panel passes as well) and holds the division against its deletion
+	 *											while a sentence names it (Greeting).
 	 *
 	 *											Another package may ask of the portal the day and the zone of the site, Greeting::zone( array &$appData ): \DateTimeZone and Greeting::clock( array &$appData ): int (the moment of the request, which a test sets), and the accounts of a client,
 	 *											Accounts::accountsDetailed( array &$appData, int $id ): array (each as that method lists it).
@@ -165,6 +169,9 @@ namespace Nino\Modules {
 			\Nino\Callbacks::registerCallback( $appData, '/crm/settings/view', [ Setup::class, 'callbackView' ] );
 			\Nino\Callbacks::registerCallback( $appData, '/crm/settings/save', [ Setup::class, 'callbackSave' ] );
 			\Nino\Callbacks::registerCallback( $appData, '/crm/settings/changed', [ Setup::class, 'callbackChanged' ] );
+
+			// The division of a sentence of the greeting: checked at the door of its type, and held against the deletion of the division
+			Greeting::register( $appData );
 
 			// The pages of the portal and the sign-in of its clients answer while the site is in maintenance
 			Pages::open( $appData );
