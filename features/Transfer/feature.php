@@ -32,6 +32,18 @@ return [
 				'en_US' => 'A new row without a name in a type with numbers gets the next number, so the same file imported a second time creates that element once more.',
 				'de_DE' => 'Eine neue Zeile ohne Namen in einem Typ mit Nummern bekommt die nächste Nummer, sodass dieselbe Datei bei einem zweiten Import dieses Element noch einmal anlegt.',
 			],
+			'Numbers and dates' => [
+				'en_US' => 'A number may have a decimal point or a decimal comma but no thousands separator, and a date may be written 2026-12-24 or 24.12.2026.',
+				'de_DE' => 'Eine Zahl darf einen Dezimalpunkt oder ein Dezimalkomma haben, aber keinen Tausenderpunkt, und ein Datum darf als 2026-12-24 oder 24.12.2026 stehen.',
+			],
+			'Rows with a gap' => [
+				'en_US' => 'A row with more or fewer cells than the head is refused with its line number and never fitted to the columns, because shifted cells would land in the wrong fields.',
+				'de_DE' => 'Eine Zeile mit mehr oder weniger Zellen als der Kopf wird mit ihrer Zeilennummer abgelehnt und nie an die Spalten angepasst, weil verschobene Zellen in falschen Feldern landen würden.',
+			],
+			'Rules of other features' => [
+				'en_US' => 'A type with rules of its own, such as opening hours, refuses a row only at the import and may store a value in its own form, which the same file then shows as changed each time.',
+				'de_DE' => 'Ein Typ mit eigenen Regeln, etwa Öffnungszeiten, lehnt eine Zeile erst beim Import ab und speichert einen Wert manchmal in eigener Form, den dieselbe Datei dann jedes Mal als geändert zeigt.',
+			],
 			'Rejected rows' => [
 				'en_US' => 'The report lists the rows that were not saved with the reason and offers the rejected ones as a CSV file with the head of the file, to correct and import once more.',
 				'de_DE' => 'Der Bericht listet die Zeilen, die nicht gespeichert wurden, mit dem Grund und bietet die abgelehnten als CSV-Datei mit dem Kopf der Datei an, zum Berichtigen und erneuten Importieren.',
