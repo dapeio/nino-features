@@ -1,0 +1,5 @@
+/*	Hours, dotted leader: a line of dots runs from the day to the time, as on a menu card, and the rules between the rows are gone. The dots stand in a box of no width after the day, so the day wraps as it does in the regular hours and never loses a letter; the cell of the day cuts the dots at its end. Not display flex on the cell and not no-wrap on the whole day: both break the table or cut the word of today	*/
+.hours--look-dots .hours-table :is( .hours-day, .hours-slot ) { border-block-end: 0; }
+.hours--look-dots .hours-day { overflow: hidden; }
+.hours--look-dots .hours-day::after { content: " . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . ."; display: inline-block; width: 0; margin-inline: var(--page-space-1) calc( -1 * var(--page-space-1) ); text-wrap-mode: nowrap; color: var(--brand-ink-quiet); }
+.hours--look-dots .hours-slot { padding-inline-start: var(--page-space-1); }

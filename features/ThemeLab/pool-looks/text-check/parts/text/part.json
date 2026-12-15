@@ -1,0 +1,17 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"text": {
+			"check": {
+				"label": {
+					"de_DE": "Häkchenliste",
+					"en_US": "Check list"
+				},
+				"directions": [
+					"classic",
+					"modern"
+				]
+			}
+		}
+	}
+}

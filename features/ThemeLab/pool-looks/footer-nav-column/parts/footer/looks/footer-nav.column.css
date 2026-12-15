@@ -1,0 +1,2 @@
+/*	Footer menu, stacked: the entries of the menu stand one below the other	*/
+.footer-nav--look-column .footer-nav-list { flex-direction: column; }

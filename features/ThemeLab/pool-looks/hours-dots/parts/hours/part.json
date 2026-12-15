@@ -1,0 +1,17 @@
+{
+	"contract": "hours@^2.0",
+	"looks": {
+		"hours": {
+			"dots": {
+				"label": {
+					"de_DE": "Punktlinie",
+					"en_US": "Dotted leader"
+				},
+				"directions": [
+					"editorial",
+					"classic"
+				]
+			}
+		}
+	}
+}

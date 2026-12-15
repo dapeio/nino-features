@@ -1,0 +1,17 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"image": {
+			"caption-over": {
+				"label": {
+					"de_DE": "Unterschrift im Bild",
+					"en_US": "Caption on the image"
+				},
+				"directions": [
+					"editorial",
+					"modern"
+				]
+			}
+		}
+	}
+}

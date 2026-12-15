@@ -215,7 +215,7 @@ foreach( $looks as $name => $look ) {
 	if( preg_match( '/#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(/i', $bare ) === 1 )
 		$loose[$name][] = 'a colour of its own';
 
-	if( preg_match( '/(?<![\w.-])-?\d*\.?\d+(?:px|rem|em|ex|ch|vw|vh|vmin|vmax|svh|svw|dvh|dvw|pt|pc|cm|mm|in|q)\b/i', preg_replace( '/@media[^{]*/i', '', $bare ) ?? $bare ) === 1 )
+	if( preg_match( '/(?<![\w.-])-?\d*\.?\d+(?:px|rem|em|ex|ch|vw|vh|vmin|vmax|svh|svw|dvh|dvw|pt|pc|cm|mm|in|q)\b/i', preg_replace( '/@(?:media|container)[^{]*/i', '', $bare ) ?? $bare ) === 1 )
 		$loose[$name][] = 'a measure of its own';
 
 	if( preg_match( '/\b(?:white|black|red|green|blue|gr[ae]y|silver|orange|yellow|purple|pink|brown|navy|teal)\b/i', $bare ) === 1 )
@@ -619,6 +619,7 @@ $directions = [
 	'footer-legal-centred' => [ 'fine', 'classic' ],
 	'footer-logo-large' => [ 'poster' ],
 	'footer-logo-mono' => [ 'clear', 'fine' ],
+	'footer-nav-column' => [ 'classic' ],
 	'footer-wrap-brand' => [ 'poster', 'playful' ],
 	'footer-wrap-inset' => [ 'soft', 'modern' ],
 	'footer-wrap-large' => [ 'editorial', 'poster' ],
@@ -659,6 +660,7 @@ $directions = [
 	'header-wrap-tall' => [ 'fine', 'poster' ],
 	'hours-airy' => [ 'editorial', 'fine' ],
 	'hours-dense' => [ 'technical' ],
+	'hours-dots' => [ 'editorial', 'classic' ],
 	'hours-table' => [ 'technical', 'classic' ],
 	'hours-today' => [ 'classic', 'modern' ],
 	'hours-today-badge' => [ 'soft', 'modern' ],
@@ -675,6 +677,7 @@ $directions = [
 	'icon-thin' => [ 'clear', 'fine' ],
 	'icon-tint' => [ 'soft', 'modern' ],
 	'image-arch' => [ 'soft', 'fine' ],
+	'image-caption-over' => [ 'editorial', 'modern' ],
 	'image-frame' => [ 'fine', 'classic' ],
 	'image-mono' => [ 'clear', 'editorial', 'fine' ],
 	'image-offset' => [ 'sharp', 'playful' ],
@@ -796,6 +799,7 @@ $directions = [
 	'tabs-segmented' => [ 'soft', 'modern' ],
 	'tabs-underline' => [ 'clear', 'classic' ],
 	'tabs-vertical' => [ 'technical', 'classic' ],
+	'text-check' => [ 'classic', 'modern' ],
 	'text-code' => [ 'technical' ],
 	'text-columns' => [ 'editorial' ],
 	'text-dropcap' => [ 'editorial', 'fine' ],
