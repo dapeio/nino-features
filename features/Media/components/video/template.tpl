@@ -1,0 +1,1 @@
+<figure class="[[class]]"><video class="video-player" controls playsinline preload="none" src="[[src]]"[[still]] aria-label="[[name]]">[[track]]</video></figure>

@@ -31,6 +31,26 @@ return [
 				'en_US' => 'Adds a link below the player with which a visitor saves the file.',
 				'de_DE' => 'Fügt unter dem Spieler einen Link hinzu, mit dem Besucher die Datei speichern.',
 			],
+			'[video file="0cf45840a2eb"]' => [
+				'en_US' => 'Plays a film file of the panel with the controls of the browser and never starts it by itself; with no file chosen, or a file that is gone, it draws nothing.',
+				'de_DE' => 'Spielt eine Filmdatei aus dem Panel mit den Bedienelementen des Browsers ab und startet nie von selbst; ohne gewählte oder bei fehlender Datei wird nichts angezeigt.',
+			],
+			'[video poster="/nino/placeholder/landscape"]' => [
+				'en_US' => 'Shows a picture slot of the project as the still on the player until the film starts; left empty, there is none.',
+				'de_DE' => 'Zeigt einen Bildplatz des Projekts als Standbild auf dem Spieler, bis der Film startet; ohne Angabe gibt es keines.',
+			],
+			'[video captions="9d3a7c1e5b20"]' => [
+				'en_US' => 'Adds the subtitles of a vtt file of the panel, in the main language of the website and switched on; a file that is gone leaves the film without them.',
+				'de_DE' => 'Fügt die Untertitel einer vtt-Datei aus dem Panel hinzu, in der Hauptsprache der Website und eingeschaltet; fehlt die Datei, steht der Film ohne sie.',
+			],
+			'[video title="Opening"]' => [
+				'en_US' => 'Names the film for screen readers; left empty it is the title of the file in the language of the page, else its file name.',
+				'de_DE' => 'Gibt dem Film einen Namen für Screenreader; ohne Eintrag ist es der Titel der Datei in der Sprache der Seite, sonst ihr Dateiname.',
+			],
+			'[video ratio="16-9"]' => [
+				'en_US' => 'Fixes the shape of the player, 16-9 (the default), 4-3, 1-1 or 9-16, as the class video--ratio-4-3 and so on.',
+				'de_DE' => 'Legt die Form des Spielers fest, 16-9 (Standard), 4-3, 1-1 oder 9-16, als Klasse video--ratio-4-3 und so weiter.',
+			],
 		],
 		'markup' => [
 			'class="downloads"' => [
@@ -40,6 +60,10 @@ return [
 			'class="audio"' => [
 				'en_US' => 'This is what the component writes: a figure with the player of the browser, its title and, on request, a link to save the file; it has no script.',
 				'de_DE' => 'Das schreibt die Komponente: eine Figur mit dem Spieler des Browsers, seinem Titel und auf Wunsch einem Link zum Speichern der Datei; sie hat kein Skript.',
+			],
+			'class="video"' => [
+				'en_US' => 'This is what the component writes: a figure with the player of the browser, its still and, on request, a track of subtitles; it has no script.',
+				'de_DE' => 'Das schreibt die Komponente: eine Figur mit dem Spieler des Browsers, seinem Standbild und auf Wunsch einer Spur mit Untertiteln; sie hat kein Skript.',
 			],
 		],
 		'routes' => [
@@ -58,8 +82,8 @@ return [
 				'de_DE' => 'Ordner und ihre Dateien: Ordner anlegen, umbenennen, sortieren, löschen; Dateien einzeln hochladen, ersetzen, umbenennen, je Sprache betiteln, verschieben, sortieren, löschen, Adresse kopieren.',
 			],
 			'Tokens: media' => [
-				'en_US' => 'The tokens of media: downloads.gap, downloads.size, audio.gap.',
-				'de_DE' => 'Die Tokens von media: downloads.gap, downloads.size, audio.gap.',
+				'en_US' => 'The tokens of media: downloads.gap, downloads.size, audio.gap, video.radius.',
+				'de_DE' => 'Die Tokens von media: downloads.gap, downloads.size, audio.gap, video.radius.',
 			],
 			'Media: uploads' => [
 				'en_US' => 'Takes documents, sound and film of the allowed types, checked by their content; the types and the largest file stand over the field before a file is chosen; at most 50 folders, 200 files in a folder.',

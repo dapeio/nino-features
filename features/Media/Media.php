@@ -14,8 +14,8 @@ namespace Nino\Modules {
 	/**
 	 *	Nino							A compact filesystembased php framework
 	 *	Media							Files that every visitor may load, kept in folders: a
-	 *										price list, a menu, the statutes, a piece of sound - and,
-	 *										later, film. An editor uploads them in the workbench (see
+	 *										price list, a menu, the statutes, a piece of sound, a
+	 *										film. An editor uploads them in the workbench (see
 	 *										Media\Admin), and each has an address of its own,
 	 *										/.media/<id>/<name>, which a button or a link takes.
 	 *
@@ -74,7 +74,7 @@ namespace Nino\Modules {
 
 		public const array KINDS = [ 'audio', 'video', 'document' ];
 
-		// The pieces of markup the components are made of: a row of downloads, the sentence of a component that has nothing to draw (in the preview), the link of audio
+		// The pieces of markup the components are made of: a row of downloads, the sentence of a component that has nothing to draw (in the preview), the link of audio, the subtitles and the still of video
 		public const string TEMPLATES = '/features/Media/templates';
 
 		// The id of the section the demo of the group stands in, and the rows that a call in it draws in a preview: title, extension, bytes
@@ -793,11 +793,56 @@ namespace Nino\Modules {
 		 */
 		public static function audioOptions( array &$appData, string $attribute ): array {
 
-			$options = [ '' => [ 'de_DE' => 'Keine Datei', 'en_US' => 'No file' ] ];
+			return self::_fileOptions( $appData, [ 'de_DE' => 'Keine Datei', 'en_US' => 'No file' ], static fn( array $file ): bool => $file['kind'] === 'audio' );
+		}
+
+		/**
+		 *	The film files a project has, as the choices of the attribute file of the component video: the empty choice first and as the
+		 *	default, then every file whose extension is film (kind(), not what finfo says: a webm that holds only sound is film here) by its
+		 *	id, labelled like the choices of audio. An id that is no choice is read by the register as the default: nothing is drawn
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$attribute		The attribute that asks, file
+		 *
+		 *	@return 	array											id => label, '' first
+		 */
+		public static function videoOptions( array &$appData, string $attribute ): array {
+
+			return self::_fileOptions( $appData, [ 'de_DE' => 'Keine Datei', 'en_US' => 'No file' ], static fn( array $file ): bool => $file['kind'] === 'video' );
+		}
+
+		/**
+		 *	The subtitle files a project has, as the choices of the attribute captions of the component video: the empty choice, no
+		 *	subtitles, first and as the default, then every file whose extension is vtt by its id, labelled like the choices of audio. A
+		 *	vtt is a document to kind(), so the extension is asked, not the kind
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$attribute		The attribute that asks, captions
+		 *
+		 *	@return 	array											id => label, '' first
+		 */
+		public static function captionOptions( array &$appData, string $attribute ): array {
+
+			return self::_fileOptions( $appData, [ 'de_DE' => 'Keine Untertitel', 'en_US' => 'No subtitles' ], static fn( array $file ): bool => $file['ext'] === 'vtt' );
+		}
+
+		/**
+		 *	The files of the folders that a filter lets through, as the choices of an attribute: the empty choice first, then id => the
+		 *	name of the folder (its key where it has no name), a slash and the file name, in the order of the folders and of the files
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array			$none					The label of the empty choice, per locale
+		 *	@param		callable	$accepts			Takes a file of the index, answers whether it is a choice
+		 *
+		 *	@return 	array											id => label, '' first
+		 */
+		private static function _fileOptions( array &$appData, array $none, callable $accepts ): array {
+
+			$options = [ '' => $none ];
 
 			foreach( self::folders( $appData ) as $folder )
 				foreach( $folder['files'] as $file )
-					if( $file['kind'] === 'audio' )
+					if( $accepts( $file ) === true )
 						$options[$file['id']] = ( $folder['name'] !== '' ? $folder['name'] : $folder['key'] ). ' / '. $file['name'];
 
 			return $options;
@@ -938,14 +983,7 @@ namespace Nino\Modules {
 			if( $file === null || $path === null || is_file( $path ) === false )
 				return self::_note( $appData, 'audio', 'no-sound' );
 
-			// A title of the call arrives escaped; the one of the file is text of the index and is escaped here
-			$title = trim( (string) ( $args['title'] ?? '' ) );
-
-			if( $title === '' ) {
-
-				$title = trim( self::localized( $file['title'], \Nino\Locales::getCurrentLocale( $appData ), \Nino\Locales::getNativeLocale( $appData ) ) );
-				$title = \Nino\Components::escape( $title !== '' ? $title : $file['name'] );
-			}
+			$title = self::_title( $appData, (string) ( $args['title'] ?? '' ), $file );
 
 			$url = self::url( $appData, $file );
 			$link = '';
@@ -962,13 +1000,94 @@ namespace Nino\Modules {
 		}
 
 		/**
+		 *	The renderer of the component video, [video file="0cf45840a2eb" poster="/images/still" captions="9d3a7c1e5b20" title="Opening" ratio="4-3"]:
+		 *	a film file of the panel as a player with the controls of the browser. The player has controls, playsinline, preload none, the
+		 *	address of the file and the name for a screen reader (the title of the call, else the title of the file as audio has it), and
+		 *	nothing else: autoplay, loop and muted are not attributes of the component and the template has none, so no call can switch
+		 *	them on. A picture slot in poster is the still before the start (as the embed has it: an empty slot, or one that has no
+		 *	picture, draws none); a vtt in captions is a track of subtitles, switched on, in the language tag of the site's own language - one
+		 *	file is the one of every language of the site - and labelled with the title of the file. A vtt that is gone, or a file that is no
+		 *	vtt, leaves the film without a track; the film does not stand or fall with it. The ratio is the class the register writes.
+		 *	No file chosen - which is also what an id of a file that is gone, or of one that is no film, becomes in the register - and a file
+		 *	whose bytes are gone draw nothing on the website; in the preview of the Builder they draw a sentence that says so, so that the
+		 *	component can be found and mended. The register has made the attributes ready, so they arrive escaped; an id is read back to
+		 *	look it up, and only an id of the pattern is looked up.
+		 *
+		 *	A title is text and stays text: it is escaped and put in as a token of the renderer, which the register fills in one pass and
+		 *	reads nothing of it a second time. The component carries no script
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array			$args					The attributes of the call
+		 *	@param		string		$content			Nothing: the component holds nothing
+		 *	@param		array			$context			Where the call stands
+		 *
+		 *	@return 	string											The player, a sentence for the preview, or '' where there is nothing to play
+		 */
+		public static function componentVideo( array &$appData, array $args, string $content, array $context ): string {
+
+			$id = html_entity_decode( (string) ( $args['file'] ?? '' ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+
+			if( $id === '' )
+				return self::_note( $appData, 'video', 'no-file' );
+
+			$file = preg_match( self::ID_PATTERN, $id ) === 1 ? self::file( $appData, $id ) : null;
+			$path = $file !== null && $file['kind'] === 'video' ? self::path( $appData, $file ) : null;
+
+			if( $file === null || $path === null || is_file( $path ) === false )
+				return self::_note( $appData, 'video', 'no-film' );
+
+			$still = '';
+			$picture = \Nino\Images::picture( $appData, html_entity_decode( (string) ( $args['poster'] ?? '' ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ), null );
+
+			if( $picture !== null )
+				$still = str_replace( '[[src]]', \Nino\Components::escape( $picture['url'] ), \Nino\Feature::template( $appData, self::TEMPLATES, 'video-poster' ) );
+
+			$track = '';
+			$subtitlesId = html_entity_decode( (string) ( $args['captions'] ?? '' ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+			$subtitles = preg_match( self::ID_PATTERN, $subtitlesId ) === 1 ? self::file( $appData, $subtitlesId ) : null;
+			$subtitlesPath = $subtitles !== null && $subtitles['ext'] === 'vtt' ? self::path( $appData, $subtitles ) : null;
+
+			if( $subtitles !== null && $subtitlesPath !== null && is_file( $subtitlesPath ) === true )
+				$track = str_replace(
+					[ '[[src]]', '[[lang]]', '[[label]]' ],
+					[ \Nino\Components::escape( self::url( $appData, $subtitles ) ), \Nino\Components::escape( \Nino\Locales::languageTag( \Nino\Locales::getNativeLocale( $appData ) ) ), self::_title( $appData, '', $subtitles ) ],
+					\Nino\Feature::template( $appData, self::TEMPLATES, 'video-track' )
+				);
+
+			// The name, the still and the track go in as tokens of the renderer: the register fills the template in one pass and reads nothing it put in
+			return \Nino\Components::fill( $appData, 'video', $args, $content, [ '[[src]]' => \Nino\Components::escape( self::url( $appData, $file ) ), '[[name]]' => self::_title( $appData, (string) ( $args['title'] ?? '' ), $file ), '[[still]]' => $still, '[[track]]' => $track ] );
+		}
+
+		/**
+		 *	The title of a file for a page: the one of a call, which the register has escaped, else the title of the file in the language
+		 *	of the page - else the site's native language, else any, else the name of the file - escaped here, since it is text of the index
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$written			The title of the call, escaped
+		 *	@param		array			$file					The file of the index
+		 *
+		 *	@return 	string											Escaped, never empty
+		 */
+		private static function _title( array &$appData, string $written, array $file ): string {
+
+			$title = trim( $written );
+
+			if( $title !== '' )
+				return $title;
+
+			$title = trim( self::localized( $file['title'], \Nino\Locales::getCurrentLocale( $appData ), \Nino\Locales::getNativeLocale( $appData ) ) );
+
+			return \Nino\Components::escape( $title !== '' ? $title : $file['name'] );
+		}
+
+		/**
 		 *	The sentence a component of this feature draws where it has nothing to draw, and only in the preview of the Builder: on
 		 *	the website that is nothing. It is a word of the project's (a text key the unit delivers), put in through the fill engine
 		 *	here - what a renderer returns is not read for fills a second time - and escaped
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
-		 *	@param		string		$component		downloads or audio
-		 *	@param		string		$word					no-folder or no-files of downloads, no-file or no-sound of audio
+		 *	@param		string		$component		downloads, audio or video
+		 *	@param		string		$word					no-folder or no-files of downloads, no-file or no-sound of audio, no-file or no-film of video
 		 *
 		 *	@return 	string											The sentence in its markup; '' on the website
 		 */

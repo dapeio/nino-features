@@ -1,8 +1,10 @@
-/*	media - the standard part: the files of a folder as a list of links, each with its kind and size in a quieter type behind the title, and a sound file as a player of the browser with its title	*/
+/*	media - the standard part: the files of a folder as a list of links, each with its kind and size in a quieter type behind the title, and a sound file as a player of the browser with its title, a film as a player of the browser in a fixed ratio	*/
 :root {
 	--downloads-gap: var(--page-space-2);
 	--downloads-size: var(--page-text-2);
 	--audio-gap: var(--page-space-2);
+	--video-radius: var(--page-radius);
+	--video-ratio: 16 / 9;
 }
 .downloads { display: flex; flex-direction: column; gap: var(--downloads-gap); width: 100%; margin: 0; padding: 0; list-style: none; }
 .downloads-item { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--page-space-2); margin: 0; padding: 0 0 var(--downloads-gap); border-bottom: var(--page-line) solid var(--brand-line); font-size: var(--downloads-size); line-height: var(--page-leading); }
@@ -18,6 +20,13 @@
 .audio-link { margin: 0; font-size: var(--page-text-1); line-height: var(--page-leading); }
 .audio-download { overflow-wrap: anywhere; text-decoration-thickness: var(--page-line); text-underline-offset: .2em; transition: color var(--page-motion) ease; }
 .audio-download:focus-visible { outline: 2px solid var(--brand-accent); outline-offset: 3px; border-radius: var(--page-radius); }
+/* The shape is the ratio's, not the film's: a player that has not loaded takes the shape of its still, or 300 by 150 without one (measured) */
+.video { width: 100%; margin: 0; padding: 0; }
+.video--ratio-4-3 { --video-ratio: 4 / 3; }
+.video--ratio-1-1 { --video-ratio: 1 / 1; }
+.video--ratio-9-16 { --video-ratio: 9 / 16; }
+.video-player { display: block; box-sizing: border-box; width: 100%; aspect-ratio: var(--video-ratio); border-radius: var(--video-radius); background: var(--brand-ink); }
+.video-player:focus-visible { outline: 2px solid var(--brand-accent); outline-offset: 3px; }
 @media (min-width: 640px) {
 	.downloads-item { flex-wrap: nowrap; justify-content: space-between; column-gap: var(--page-space-3); }
 }

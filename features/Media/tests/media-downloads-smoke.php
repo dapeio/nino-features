@@ -198,9 +198,9 @@ check( 'it has two attributes, folder and meta, each labelled and explained in b
 check( 'there is no look but the regular one: the component takes no style', ( $schema['looks'] ?? [] ) === [ 'regular' ] );
 
 $group = \Nino\Components::groups( $appData )['media'] ?? [];
-check( 'the group has a standard part, which keeps the rule of mixing, and three tokens: the space between the files, the size of the titles and the space in the audio',
-	( $group['part'] ?? false ) === true && \Nino\Components::partProblems( (string) file_get_contents( $dir. '/groups/media/part/part.css' ), [ 'downloads', 'audio' ] ) === []
-	&& array_map( static fn( array $token ): string => $token['kind'], $group['tokens'] ?? [] ) === [ 'downloads.gap' => 'space', 'downloads.size' => 'text', 'audio.gap' => 'space' ] && ( $group['components'] ?? [] ) === [ 'audio', 'downloads' ] );
+check( 'the group has a standard part, which keeps the rule of mixing, and four tokens: the space between the files, the size of the titles, the space in the audio and the corners of the video',
+	( $group['part'] ?? false ) === true && \Nino\Components::partProblems( (string) file_get_contents( $dir. '/groups/media/part/part.css' ), [ 'downloads', 'audio', 'video' ] ) === []
+	&& array_map( static fn( array $token ): string => $token['kind'], $group['tokens'] ?? [] ) === [ 'downloads.gap' => 'space', 'downloads.size' => 'text', 'audio.gap' => 'space', 'video.radius' => 'length' ] && ( $group['components'] ?? [] ) === [ 'audio', 'downloads', 'video' ] );
 check( 'the part is in the style bundle of the website', str_contains( \Nino\Modules\Assets::stylesheet( $appData, '/.cache/style.css' ), '.downloads-item' ) === true );
 check( 'the script bundle of the website holds no file of the feature: the component has no script, and the script of the panel is the workbench\'s',
 	array_filter( \Nino\Html::getAssets( $appData, '/.cache/script.js' ), static fn( string $file ): bool => str_starts_with( $file, '/features/Media/' ) === true ) === [] );
@@ -298,8 +298,8 @@ $sentence = downloadsGet( $sandbox, '/empty', $preview );
 check( 'in the preview a folder with no file says that, and the website does not; a folder with files is drawn as the website draws it',
 	$sentence['body'] === '<p class="downloads-note">'. htmlspecialchars( $words['de_DE']['[[/feature/media/downloads/no-files]]'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8' ). '</p>' && downloadsGet( $sandbox, '/empty' )['body'] === '' && downloadsGet( $sandbox, '/list', $preview )['body'] === $list['body'] );
 
-check( 'the unit delivers exactly these words, in both languages with the same keys and none empty: the two sentences of downloads, the two of audio and the word of its link; a key that is added there is a decision of its own',
-	array_keys( $words['de_DE'] ) === [ '[[/feature/media/downloads/no-folder]]', '[[/feature/media/downloads/no-files]]', '[[/feature/media/audio/no-file]]', '[[/feature/media/audio/no-sound]]', '[[/feature/media/audio/download]]' ]
+check( 'the unit delivers exactly these words, in both languages with the same keys and none empty: the two sentences of downloads, the two of audio, the two of video and the word of the link of audio; a key that is added there is a decision of its own',
+	array_keys( $words['de_DE'] ) === [ '[[/feature/media/downloads/no-folder]]', '[[/feature/media/downloads/no-files]]', '[[/feature/media/audio/no-file]]', '[[/feature/media/audio/no-sound]]', '[[/feature/media/video/no-file]]', '[[/feature/media/video/no-film]]', '[[/feature/media/audio/download]]' ]
 	&& array_keys( $words['de_DE'] ) === array_keys( $words['en_US'] ) && array_filter( array_merge( $words['de_DE'], $words['en_US'] ), static fn( string $text ): bool => trim( $text ) === '' ) === [] );
 
 echo "\nE. The demo of the group and the block\n";

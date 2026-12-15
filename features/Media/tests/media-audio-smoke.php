@@ -200,7 +200,7 @@ check( 'the group has the token of the space between the player, the title and t
 	( $group['tokens']['audio.gap']['kind'] ?? '' ) === 'space' && ( $group['tokens']['audio.gap']['token'] ?? '' ) === '--audio-gap' && isset( $group['tokens']['audio.gap']['label']['de_DE'], $group['tokens']['audio.gap']['label']['en_US'] ) === true
 	&& preg_match( '/:root\s*\{[^}]*--audio-gap:\s*var\(--page-space-\d\);/', $css ) === 1 );
 check( 'the part keeps the rule of mixing and holds the player to the width of its column: the figure and the player are as wide as the column, which a player without a width is not',
-	\Nino\Components::partProblems( $css, [ 'downloads', 'audio' ] ) === [] && preg_match( '/^\.audio\s*\{[^}]*\swidth:\s*100%/m', $css ) === 1 && preg_match( '/^\.audio-player\s*\{[^}]*\swidth:\s*100%/m', $css ) === 1 );
+	\Nino\Components::partProblems( $css, [ 'downloads', 'audio', 'video' ] ) === [] && preg_match( '/^\.audio\s*\{[^}]*\swidth:\s*100%/m', $css ) === 1 && preg_match( '/^\.audio-player\s*\{[^}]*\swidth:\s*100%/m', $css ) === 1 );
 
 // The line is stricter than partProblems(): no element selector and no attribute selector, only the classes of the components - measured: figure.audio, .audio audio and .audio-player[controls] pass partProblems()
 $plain = (string) preg_replace( '~/\*.*?\*/~s', '', $css );
@@ -211,7 +211,7 @@ $loose = [];
 
 foreach( $found[1] as $list )
 	foreach( explode( ',', $list ) as $selector )
-		if( preg_match( '/^(?::root|\.[a-z0-9]+(?:-[a-z0-9]+)*(?::[a-z-]+)?)$/', trim( $selector ) ) !== 1 )
+		if( preg_match( '/^(?::root|\.[a-z0-9]+(?:-{1,2}[a-z0-9]+)*(?::[a-z-]+)?)$/', trim( $selector ) ) !== 1 )
 			$loose[] = trim( $selector );
 
 $wrong = array_values( array_filter( array_map( 'trim', $queries[1] ), static fn( string $query ): bool => preg_match( '/^\(min-width:\s*(?:640|768|1024|1280)px\)$|^\(prefers-reduced-motion:\s*reduce\)$/', $query ) !== 1 ) );
