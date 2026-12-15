@@ -614,7 +614,7 @@
 	// The buttons of the row of a form: Up, Down, Edit, Rename, Delete. Up, Down, Rename and Delete stand in the row of a block that has variants - block.tpl is the first form and stays it, the variants are
 	// ordered among themselves; it has no Delete -, a block with no variants has no label to change and no order: Edit alone, in view as the only button. Edit opens what a press on the row opens, so a form
 	// that needs a feature that is off has none. Set as standard is in the cell of the mark (markCell()). A row with more buttons than actionsInline allows (3 at most) has the first two in view and the rest
-	// behind More actions, the one that takes something away last (the kernel's _rowActionsMenu): David chose Up and Down for the two in view, so Edit comes after them and stands in the menu with Rename and
+	// behind More actions, the one that takes something away last (the kernel's rowActionsMenu): David chose Up and Down for the two in view, so Edit comes after them and stands in the menu with Rename and
 	// Delete; a press on the row edits all the same. None of the buttons carries an aria-label with the name of the form - the name of a button is the word of the action, which is what the person reads, as
 	// the tooltip and as the entry of the menu: the menu names its entries by the aria-label first
 	const formButtons = function( entry, row, count ) {
@@ -669,7 +669,7 @@
 		};
 	};
 
-	// The buttons at the end of the bar of a tile: what the row has at its end - the first two in view, the rest behind More actions, the one that takes something away last (the kernel's _rowActionsMenu, which
+	// The buttons at the end of the bar of a tile: what the row has at its end - the first two in view, the rest behind More actions, the one that takes something away last (the kernel's rowActionsMenu, which
 	// the table uses for the row) - and the two things a row has in its cells: Set as standard, which the cell of the mark has, and Hide or Show, which the switch has
 	const tileButtons = function( entry, row, buttons ) {
 
@@ -683,7 +683,7 @@
 			extra.push( button( word( row.concealed === true ? 'blocks/forms/show' : 'blocks/forms/hide' ), function() { concealForm( entry, row, row.concealed !== true ) }, 'theme-lab-variant-conceal-'+ row.fid, '' ) );
 
 		// The menu puts what takes something away last, whatever the order is
-		return [ Nino.adminUi._rowActionsMenu( buttons.concat( extra ), 3 ) ];
+		return [ Nino.adminUi.rowActionsMenu( buttons.concat( extra ), 3 ) ];
 	};
 
 	// The tile of a form of a block in a list of the lab: the picture of the form, the name and what is said under it, the marks as badges and the buttons of the row. A press on the picture edits the form, as a press on the row does.
@@ -1027,7 +1027,7 @@
 			title		: row.name,
 			lines		: [ row.kind !== '' ? row.key+ ' · '+ row.kind : row.key, row.hides.length > 0 ? word( 'blocks/hides', hidesText( row ) ) : '' ],
 			badges	: ( count > 0 ? [ { text : word( count === 1 ? 'pool/forms/one' : 'pool/forms', count ) } ] : [] ).concat( row.unlisted === true ? [ { text : word('pool/form/hidden'), className : 'theme-lab-pool-hidden' } ] : [] ),
-			buttons	: [ Nino.adminUi._rowActionsMenu( actionsOf( row, true ), 3 ) ],
+			buttons	: [ Nino.adminUi.rowActionsMenu( actionsOf( row, true ), 3 ) ],
 			note		: shown.note,
 			image		: shown.image,
 			onOpen	: readable( row ) === true ? function() { openVariants( row.key, { focus : true } ) } : null,
@@ -1826,7 +1826,7 @@
 	// The buttons of the row of a form in the list of a place. Up and Down stand in view and move the row: a form changes places with the next form of its block - block.tpl stays the first -, and a form at the
 	// edge of its block moves the block as a whole over or under the next block (the header or the footer is a list of blocks, and the forms of a block stand together). A form that cannot move says so: the
 	// button is off - block.tpl of a block with variants has nothing under it that it could change places with, and the first variant has nothing over it but block.tpl, the first and the last row of the list are
-	// at the end of the list. Edit, Rename, what is of the block - Details, New variant, Copy to the block pool, Rename block - and Delete stand behind More actions (the kernel's _rowActionsMenu: three buttons
+	// at the end of the list. Edit, Rename, what is of the block - Details, New variant, Copy to the block pool, Rename block - and Delete stand behind More actions (the kernel's rowActionsMenu: three buttons
 	// at most in view, with actionsInline 3 the first two); Delete of block.tpl takes the block with all its forms. The names of the buttons are the words of the actions
 	const placeButtons = function( entry, row, place ) {
 
