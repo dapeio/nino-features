@@ -498,7 +498,10 @@ function mediaServer( array &$site, array $ini = [] ): array {
 	$port = (int) substr( $name, (int) strrpos( $name, ':' ) + 1 );
 	fclose( $probe );
 
-	$command = [ PHP_BINARY, '-d', 'upload_max_filesize=2M', '-d', 'post_max_size=8M', '-d', 'display_errors=0', '-d', 'memory_limit=256M' ];
+	// OPcache off: the suite writes the index from its own process, and the server answers an include from what it compiled before for as long
+	// as opcache.revalidate_freq - opcache_invalidate() of the writer reaches the cache of the writer only. Measured 15.12.: a read of the
+	// server three seconds after the last write, then a write of the suite, and the next upload saw the old index (900017 bytes used of 300017)
+	$command = [ PHP_BINARY, '-d', 'opcache.enable=0', '-d', 'upload_max_filesize=2M', '-d', 'post_max_size=8M', '-d', 'display_errors=0', '-d', 'memory_limit=256M' ];
 
 	foreach( $ini as $setting )
 		array_push( $command, '-d', $setting );
