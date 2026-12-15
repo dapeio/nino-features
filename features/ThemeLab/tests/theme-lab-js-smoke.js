@@ -9580,6 +9580,434 @@ const picture = ( async function() {
 	}
 } )();
 
+// --- the additions of a component ------------------------------------------------------------------------------------------------
+
+const MOD_WORDS = { density : [ 'dense', 'airy', 'slim', 'tall' ], size : [ 'small', 'large' ], corner : [ 'square', 'round', 'pill' ], type : [ 'caps', 'bold', 'light', 'italic' ], colour : [ 'accent', 'quiet', 'ink' ], depth : [ 'shadow' ], layout : [ 'center', 'stacked', 'spread', 'columns' ], fill : [ 'dots', 'spotlight' ], line : [ 'divider', 'stripe', 'plain' ] };
+// The axes as the list answers them: each with its words and the words an attribute of the component says already, word => attribute
+const MOD_AXES = function( covered ) {
+	return Object.keys( MOD_WORDS ).map( function( axis ) {
+		return { axis : axis, words : MOD_WORDS[axis].slice(), covered : Object.fromEntries( MOD_WORDS[axis].filter( function( word ) { return ( covered ?? {} )[word] !== undefined } ).map( function( word ) { return [ word, covered[word] ] } ) ) };
+	} );
+};
+const MOD_TEXT = function( word ) { return own.en['/_admin/theme-lab/mod-word/'+ word] };
+
+// The group Section with the component Title: a look of its own, bold - a word the component has as a look is no addition - and two additions: caps, and large, which the attribute size of the component says
+const MODDED = function() {
+
+	const looks = LOOKS_TITLE();
+	const held = JSON.parse( looks[0].part );
+
+	held.looks = { 'section-title' : { bold : { label : { en_US : 'Bold' } } } };
+	held.mods = { 'section-title' : { caps : { tokens : { 'section-title.transform' : 'uppercase' } }, large : { tokens : { 'section-title.size' : '3rem' } } } };
+	looks[0].part = JSON.stringify( held );
+	looks[0].components[0].own.push( { look : 'bold', label : { en_US : 'Bold' }, text : 'Bold', ground : '', tokens : [], css : '', source : false, colours : false } );
+	looks[0].components[0].mods = [ { mod : 'large', axis : 'size', tokens : { 'section-title.size' : '3rem' } }, { mod : 'caps', axis : 'type', tokens : { 'section-title.transform' : 'uppercase' } } ];
+	looks[0].components[0].axes = MOD_AXES( { small : 'size', large : 'size', quiet : 'tone' } );
+
+	return looks;
+};
+
+// The answer of a lab whose group Section has the part of the looks: the tokens and the looks of the answer say the same part.json, as the server's do
+const MODDED_ANSWER = function( looks ) {
+
+	const tokens = TOKENS();
+
+	tokens.find( function( one ) { return one.group === 'section' } ).part = looks[0].part;
+
+	return STYLES( { looks : looks, tokens : tokens } );
+};
+
+{
+	const modsBoxOf = function( w ) { return findAll( w.mount, function( n ) { return n.dataset !== undefined && n.dataset.component === 'section-title' && String( n.className ).split(' ').indexOf('theme-lab-mods') !== -1 } )[0] };
+	const modRowsOf = function( w ) { return findAll( modsBoxOf( w ), function( n ) { return n.tagName === 'TR' && n.dataset !== undefined && n.dataset.row !== undefined } ) };
+	const modRow = function( w, word ) { return modRowsOf( w ).find( function( row ) { return row.dataset.row === word } ) };
+	const modMarks = function( row ) { return findAll( row, function( n ) { return String( n.className ).indexOf('nino-admin-badge') !== -1 } ).map( function( n ) { return n.textContent } ) };
+	const modButton = function( w, what, word ) { return findAll( w.mount, function( n ) { return n.id === 'theme-lab-mod-'+ what+ '-section-section-title-'+ word } )[0] };
+	const createButton = function( w ) { return findAll( w.mount, function( n ) { return n.id === 'theme-lab-mod-create-section-section-title' } )[0] };
+	const model = function( w ) { return w.h.admin['theme-lab'].model };
+	const partOf = function( w ) { return JSON.parse( model( w ).state.files['parts/section/part.json'] ?? 'null' ) };
+	const field = function( w, word, token ) { return findAll( w.mount, function( n ) { return n.dataset !== undefined && n.dataset.key === 'section/section-title.mod.'+ word+ '/section-title.'+ token } )[0] };
+	const select = function( w, id ) { return findAll( w.dialog(), function( n ) { return n.tagName === 'SELECT' && n.id === id } )[0] };
+	const optionsOf = function( node ) { return findAll( node, function( n ) { return n.tagName === 'OPTION' } ).map( function( n ) { return n.value } ) };
+	// An option the dialog does not offer, put in by hand: a word the component has in the meantime is what the send is held against
+	const dc_option = function( node, value ) {
+
+		const option = node.ownerDocument !== undefined && node.ownerDocument !== null && typeof node.ownerDocument.createElement === 'function' ? node.ownerDocument.createElement('option') : element('option');
+
+		option.value = value;
+		option.textContent = value;
+		node.appendChild( option );
+
+		return true;
+	};
+	const tabsOf = function( w, word ) { return findAll( w.mount, function( n ) { return n.getAttribute && n.getAttribute('role') === 'tab' && String( n.id ).indexOf( 'theme-lab-editor-section-section-title-'+ word+ '-' ) === 0 } ) };
+
+	// The section under the table of the styles
+	const w = world();
+
+	w.open( MODDED_ANSWER( MODDED() ), [ 'looks', 'section' ] );
+	check( 'a component has a section Additions under the table of its styles: its heading, the sentence that says what an addition is, a button that adds one and a table', modsBoxOf( w ) !== undefined && text( modsBoxOf( w ) ).indexOf( T('mods/title') ) !== -1 && text( w.mount ).indexOf( T('mods/hint') ) !== -1 && createButton( w ).textContent.trim() === T('mods/add') );
+	check( 'the section stands after the box of the styles, not in it: the box of the styles is its neighbour, with its own rows and heads', ( function() { const kids = modsBoxOf( w ).parentNode.children; return String( kids[kids.indexOf( modsBoxOf( w ) ) - 1].className ).indexOf('theme-lab-looks-component') !== -1 && findAll( kids[kids.indexOf( modsBoxOf( w ) ) - 1], function( n ) { return String( n.className ).split(' ').indexOf('theme-lab-mods') !== -1 } ).length === 0 } )() );
+	check( 'the rows are the additions of the theme in the order of the axes of the kernel, which is the order the drawing writes their classes in: large of the axis size, then caps of the axis type', modRowsOf( w ).map( function( row ) { return row.dataset.row } ).join() === 'large,caps' );
+	check( 'a row says the name of the word, the word itself in a code element, the axis and how many values it sets', ( function() {
+		const cells = findAll( modRow( w, 'caps' ), function( n ) { return n.tagName === 'TD' } );
+		const code = findAll( cells[1], function( n ) { return n.tagName === 'CODE' } );
+		return text( cells[0] ).indexOf( MOD_TEXT('caps') ) !== -1 && code.length === 1 && code[0].textContent === 'caps' && cells[2].textContent.trim() === own.en['/_admin/theme-lab/mod-axis/type'] && modMarks( modRow( w, 'caps' ) ).join() === w.h.ui.format( T('mods/mark/values/one') );
+	} )() );
+	check( 'an addition of an axis that an attribute of the component says is marked with that attribute, and is there to be deleted', modMarks( modRow( w, 'large' ) ).join() === [ w.h.ui.format( T('mods/mark/values/one') ), w.h.ui.format( T('mods/mark/attribute'), 'size' ) ].join() && modButton( w, 'remove', 'large' ) !== undefined );
+	check( 'the buttons of a row are Edit, the menu with the copy to the look pool and Delete', findAll( modRow( w, 'caps' ), function( n ) { return n.tagName === 'BUTTON' && n.getAttribute('role') !== 'menuitem' } ).map( function( n ) { return n.id !== '' ? n.id.replace( /^theme-lab-mod-/, '' ).replace( /-section-.*$/, '' ) : n.getAttribute('aria-label') } ).join() === 'edit,more,remove' );
+
+	// The dialog: the axes the lab offers - none of the axis an attribute says - and in each axis the words that are neither an addition nor a style of the component
+	fire( createButton( w ), 'click' );
+	check( 'the dialog that adds an addition has an axis and a word', w.dialog() !== null && select( w, 'theme-lab-mod-axis' ) !== undefined && select( w, 'theme-lab-mod-word' ) !== undefined );
+	check( 'it offers the axes of the kernel that hold a word but the axis size, which the attribute size of the component says', optionsOf( select( w, 'theme-lab-mod-axis' ) ).join() === 'density,corner,type,colour,depth,layout,fill,line' );
+
+	const axis = select( w, 'theme-lab-mod-axis' );
+
+	axis.value = 'type';
+	fire( axis, 'change' );
+	check( 'the words of an axis are those the component has neither as an addition (caps) nor as a style (bold)', optionsOf( select( w, 'theme-lab-mod-word' ) ).join() === 'light,italic' );
+	axis.value = 'corner';
+	fire( axis, 'change' );
+	check( 'and the words follow the axis', optionsOf( select( w, 'theme-lab-mod-word' ) ).join() === 'square,round,pill' );
+	select( w, 'theme-lab-mod-word' ).value = 'pill';
+	w.press( T('mods/create/submit') );
+	check( 'the addition is in the draft with no value - not in the part.json - and its editor opens: the address names its word', w.dialog() === null && w.h.router.current().parts.join() === 'looks,section,section-title,pill' && partOf( w ) !== null && partOf( w ).mods['section-title'].pill === undefined );
+	check( 'the editor of an addition is the tokens of its component and has no tabs - no css, no details - and the head names the component and the word', tabsOf( w, 'pill' ).length === 0 && field( w, 'pill', 'size' ) !== undefined && field( w, 'pill', 'tracking' ) !== undefined
+		&& findAll( w.mount, function( n ) { return String( n.className ).indexOf('nino-admin-contextbar-title') !== -1 } )[0].textContent === 'Title · '+ MOD_TEXT('pill') );
+	check( 'an addition with no value stops Save, in words', text( model( w ).state.view.bar.el ).indexOf( w.h.ui.format( T('mods/blocked'), MOD_TEXT('pill') ) ) !== -1 );
+	check( 'its fields are those of a style: the empty field names the value of the base style', field( w, 'pill', 'size' ).placeholder === w.h.ui.format( T('token/default/ground'), '120%' ) );
+
+	// A value goes into the part.json under mods, nothing else of the part
+	typeInto( field( w, 'pill', 'size' ), '4rem' );
+	check( 'a value of the editor is in the draft as the tokens of the addition, beside the additions the theme has, and nothing of the styles or the base tokens changed', partOf( w ).mods['section-title'].pill.tokens['section-title.size'] === '4rem' && partOf( w ).mods['section-title'].caps.tokens['section-title.transform'] === 'uppercase'
+		&& partOf( w ).tokens['section-title.size'] === '120%' && partOf( w ).looks['section-title'].bold.label.en_US === 'Bold' );
+	check( 'the sentence that stopped Save is gone', text( model( w ).state.view.bar.el ).indexOf( w.h.ui.format( T('mods/blocked'), MOD_TEXT('pill') ) ) === -1 );
+	typeInto( field( w, 'pill', 'size' ), '' );
+	check( 'a value taken back leaves the addition with no value: Save waits for a value once more, and the file of the draft has no entry for it', text( model( w ).state.view.bar.el ).indexOf( w.h.ui.format( T('mods/blocked'), MOD_TEXT('pill') ) ) !== -1 && ( partOf( w ) === null || partOf( w ).mods['section-title'].pill === undefined ) );
+	typeInto( field( w, 'pill', 'size' ), '4rem' );
+
+	// Save sends the file with the addition
+	model( w ).state.view.bar.save.click();
+
+	const saved = w.requests.filter( function( r ) { return r.action === 'theme-lab/save' } )[0];
+
+	check( 'Save sends the part.json with the three additions', saved !== undefined && Object.keys( JSON.parse( saved.payload.files['parts/section/part.json'] ).mods['section-title'] ).sort().join() === 'caps,large,pill' );
+
+	// The answer of the save has the additions of the theme as it was written: the draft is the working theme's
+	const written = MODDED();
+	const writtenPart = JSON.parse( written[0].part );
+
+	writtenPart.mods['section-title'].pill = { tokens : { 'section-title.size' : '4rem' } };
+	written[0].part = JSON.stringify( writtenPart );
+	written[0].components[0].mods.splice( 1, 0, { mod : 'pill', axis : 'corner', tokens : { 'section-title.size' : '4rem' } } );
+	w.reply( 'theme-lab/save', 200, { stamp : 'stamp-2', written : [ 'parts/section/part.json' ], parts : [], looks : written } );
+	w.h.router.go( 'theme-lab', [ 'looks', 'section' ] );
+	w.h.admin['theme-lab'].showCurrent();
+	check( 'once the save is answered the list has the three additions of the theme, in the order of the axes, and no draft', model( w ).isDirty() === false && modRowsOf( w ).map( function( row ) { return row.dataset.row } ).join() === 'large,pill,caps' && modMarks( modRow( w, 'pill' ) ).join() === w.h.ui.format( T('mods/mark/values/one') ) );
+
+	// Delete takes it from the draft: no question - it is the draft that holds it
+	// An addition that only the draft has is taken out of it at once; one the theme has is a hard change like a style that nobody can be asked about: asked first, the state of the theme saved by the server first
+	const d = world();
+
+	d.open( MODDED_ANSWER( MODDED() ), [ 'looks', 'section' ] );
+	fire( createButton( d ), 'click' );
+	select( d, 'theme-lab-mod-axis' ).value = 'depth';
+	fire( select( d, 'theme-lab-mod-axis' ), 'change' );
+	d.press( T('mods/create/submit') );
+	d.h.router.go( 'theme-lab', [ 'looks', 'section' ] );
+	d.h.admin['theme-lab'].showCurrent();
+	fire( modButton( d, 'remove', 'shadow' ), 'click' );
+	check( 'Delete on an addition that only the draft has takes it out of the draft at once: no question, no request of its own, the row is gone and nothing is in the draft', d.dialog() === null && d.requests.every( function( r ) { return r.action === 'theme-lab/preview' } ) && modRow( d, 'shadow' ) === undefined && modRowsOf( d ).map( function( row ) { return row.dataset.row } ).join() === 'large,caps' && model( d ).isDirty() === false );
+
+	typeInto( ( d.h.router.go( 'theme-lab', [ 'looks', 'section', 'section-title', 'caps' ] ), d.h.admin['theme-lab'].showCurrent(), field( d, 'caps', 'size' ) ), '4rem' );
+	d.h.router.go( 'theme-lab', [ 'looks', 'section' ] );
+	d.h.admin['theme-lab'].showCurrent();
+	fire( modButton( d, 'remove', 'caps' ), 'click' );
+	check( 'Delete on an addition the theme has waits while a draft stands: the sentence says so, no dialog and no request of the removal', d.dialog() === null && d.requests.every( function( r ) { return r.action !== 'theme-lab/remove' } ) );
+	model( d ).discard();
+	check( 'a draft that is given up has the additions of the working theme back, with their values', modRowsOf( d ).map( function( row ) { return row.dataset.row } ).join() === 'large,caps' && model( d ).isDirty() === false );
+	fire( modButton( d, 'remove', 'caps' ), 'click' );
+
+	const asked = d.dialog();
+
+	check( 'Delete on an addition the theme has asks first: the word and the component, that pages show the component without it, the state that is saved before - and no tick of the maintenance mode: an addition holds values alone', asked !== null && text( asked ).indexOf( d.h.ui.format( T('mods/remove/message'), MOD_TEXT('caps'), 'Title' ) ) !== -1 && text( asked ).indexOf( 'section-title' ) === -1 && fieldsOf( asked ).ticks.length === 0 );
+	d.press( T('mods/remove/yes') );
+
+	const sentRemove = d.requests.find( function( r ) { return r.action === 'theme-lab/remove' } );
+
+	check( 'the answer sends the component and the word in mod with the hard flag and no tick, on the stamp the screen read - no look', sentRemove !== undefined && JSON.stringify( sentRemove.payload ) === JSON.stringify( { stamp : 'stamp-1', group : 'section', component : 'section-title', mod : 'caps', hard : true } ) );
+
+	const without = MODDED();
+	const withoutPart = JSON.parse( without[0].part );
+
+	delete withoutPart.mods['section-title'].caps;
+	without[0].part = JSON.stringify( withoutPart );
+	without[0].components[0].mods = without[0].components[0].mods.filter( function( one ) { return one.mod !== 'caps' } );
+	d.reply( 'theme-lab/remove', 200, { stamp : 'stamp-2', hard : true, state : '20260101000000-1', maintenance : true, removed : { component : 'section-title', mod : 'caps' }, parts : { section : '{}' }, looks : without, uses : USES(), mode : { on : true, may : true } } );
+	check( 'the answer takes the addition off the screen: the stamp is the new one, nothing is in the draft, and the sentence names the backup', modRow( d, 'caps' ) === undefined && modRowsOf( d ).map( function( row ) { return row.dataset.row } ).join() === 'large' && model( d ).state.stamp === 'stamp-2' && model( d ).isDirty() === false );
+
+	// A refusal of the server is said, in the words of the removal of an addition
+	const r = world();
+
+	r.open( MODDED_ANSWER( MODDED() ), [ 'looks', 'section' ] );
+	fire( modButton( r, 'remove', 'caps' ), 'click' );
+	r.press( T('mods/remove/yes') );
+	r.reply( 'theme-lab/remove', 409, { error : 'x', code : 'theme-lab_mod_hard', params : [ 'section-title.caps' ] } );
+	check( 'a refusal is said with the words of its code and the addition stays', modRow( r, 'caps' ) !== undefined );
+
+	// A word that the component has meanwhile - the dialog was open - is refused at the send: the word is in the field, and the addition is not made
+	const race = world();
+
+	race.open( MODDED_ANSWER( MODDED() ), [ 'looks', 'section' ] );
+	fire( createButton( race ), 'click' );
+
+	const taken = dc_option( select( race, 'theme-lab-mod-word' ), 'caps' );
+
+	select( race, 'theme-lab-mod-word' ).value = 'caps';
+	race.press( T('mods/create/submit') );
+	check( 'a word that is an addition of the component already is refused in the dialog in its own words, and the dialog stays', taken === true && race.dialog() !== null && text( race.dialog() ).indexOf( race.h.ui.format( T('looks/error/mod'), 'caps' ) ) !== -1 && model( race ).isDirty() === false );
+
+	// What Save waits for is read anew where the draft is given up: an addition with no value goes with it, and so does the sentence
+	const gone = world();
+
+	gone.open( MODDED_ANSWER( MODDED() ), [ 'looks', 'section' ] );
+	fire( createButton( gone ), 'click' );
+	select( gone, 'theme-lab-mod-axis' ).value = 'depth';
+	fire( select( gone, 'theme-lab-mod-axis' ), 'change' );
+	gone.press( T('mods/create/submit') );
+	check( 'an addition with no value stops Save', text( model( gone ).state.view.bar.el ).indexOf( gone.h.ui.format( T('mods/blocked'), MOD_TEXT('shadow') ) ) !== -1 );
+	model( gone ).discard();
+	check( 'a draft that is given up takes the sentence with it', text( model( gone ).state.view.bar.el ).indexOf( gone.h.ui.format( T('mods/blocked'), MOD_TEXT('shadow') ) ) === -1 && modRow( gone, 'shadow' ) === undefined );
+
+	// A draft over a working theme that moved: what the draft did with the additions is laid over the additions of the theme as it moved
+	const m = world();
+
+	m.open( MODDED_ANSWER( MODDED() ), [ 'looks', 'section' ] );
+	fire( modButton( m, 'edit', 'large' ), 'click' );
+	typeInto( field( m, 'large', 'tracking' ), '0.2em' );
+	m.rest();
+	m.answer( 200, { token : 'tok1', query : 'nino-preview=tok1', ttl : 900 } );
+
+	const moved = MODDED();
+	const movedPart = JSON.parse( moved[0].part );
+
+	movedPart.mods['section-title'].caps = { tokens : { 'section-title.transform' : 'none' } };
+	movedPart.mods['section-title'].round = { tokens : { 'section-title.tracking' : '0.5em' } };
+	moved[0].part = JSON.stringify( movedPart );
+	moved[0].components[0].mods = [ { mod : 'large', axis : 'size', tokens : { 'section-title.size' : '3rem' } }, { mod : 'round', axis : 'corner', tokens : { 'section-title.tracking' : '0.5em' } }, { mod : 'caps', axis : 'type', tokens : { 'section-title.transform' : 'none' } } ];
+	m.rest();
+	m.answer( 409, { code : 'theme-lab_changed' } );
+	m.press( 'Overwrite' );
+	m.answer( 200, MODDED_ANSWER( moved ) );
+
+	const laidMods = partOf( m ).mods['section-title'];
+
+	check( 'a draft over a theme that moved: the addition the draft changed has its value over the theme\'s, the one the draft left is the theme\'s as it moved, and the addition another hand made is there', laidMods.caps.tokens['section-title.transform'] === 'none' && laidMods.large.tokens['section-title.tracking'] === '0.2em' && laidMods.round.tokens['section-title.tracking'] === '0.5em' );
+
+	// A word is a style or an addition of a component: the dialog of a style refuses the word of an addition
+	const l = world();
+
+	l.open( MODDED_ANSWER( MODDED() ), [ 'looks', 'section' ] );
+	fire( findAll( l.mount, function( n ) { return n.id === 'theme-lab-look-create-section-section-title' } )[0], 'click' );
+	typeInto( findAll( l.dialog(), function( n ) { return n.tagName === 'INPUT' && n.type === 'text' } )[0], 'caps' );
+	l.press( T('looks/create/submit') );
+	check( 'the dialog that adds a style says in its own words that the word is an addition of the component, and the style is not made', text( l.dialog() ).indexOf( l.h.ui.format( T('looks/error/mod'), 'caps' ) ) !== -1 && l.dialog() !== null );
+}
+
+{
+	// The editor of an addition shows it on the elements of its component in the frame, and the fields measure there
+	const elements = function() {
+		return [ { className : 'section-title', values : { '--section-title-tracking' : '0em' } }, { className : 'section-title other', values : { '--section-title-tracking' : '0em' } } ];
+	};
+	const frameDoc = function( items ) {
+
+		const doc = { body : { name : 'body' }, documentElement : { name : 'root', appendChild : function( node ) { node.parent = this } } };
+
+		doc.createElement = function() { return { style : { setProperty : function( name, value ) { this[name] = value } }, remove : function() {} } };
+		doc.querySelectorAll = function( selector ) {
+
+			const name = selector.slice( 1 );
+
+			return items.filter( function( node ) { return String( node.className ).split(' ').indexOf( name ) !== -1 } ).map( function( node ) {
+
+				node.classList = node.classList ?? {
+					add : function( one ) { if( String( node.className ).split(' ').indexOf( one ) === -1 ) node.className += ' '+ one },
+					remove : function( one ) { node.className = String( node.className ).split(' ').filter( function( part ) { return part !== one } ).join(' ') },
+				};
+				node.appendChild = function( probe ) { probe.parent = node };
+
+				return node;
+			} );
+		};
+		// The rule of the addition: the elements that carry its class have the value of the addition
+		doc.defaultView = { getComputedStyle : function( node ) {
+			return {
+				getPropertyValue : function( name ) { return node.values !== undefined ? ( String( node.className ).indexOf('section-title--mod-round') !== -1 && name === '--section-title-tracking' ? '0.5em' : ( node.values[name] ?? '' ) ) : ( { '--section-title-tracking' : '0em' }[name] ?? '' ) },
+				fontSize : '16px',
+				get letterSpacing() { const at = node.parent !== undefined && node.parent.values !== undefined ? ( String( node.parent.className ).indexOf('section-title--mod-round') !== -1 ? '0.5em' : node.parent.values['--section-title-tracking'] ) : '0em'; return String( parseFloat( at ) * 16 )+ 'px' },
+			};
+		} };
+
+		return doc;
+	};
+
+	const looks = MODDED();
+	const held = JSON.parse( looks[0].part );
+
+	held.mods['section-title'].round = { tokens : { 'section-title.tracking' : '0.5em' } };
+	looks[0].part = JSON.stringify( held );
+	looks[0].components[0].mods.push( { mod : 'round', axis : 'corner', tokens : { 'section-title.tracking' : '0.5em' } } );
+	looks[0].components[0].mods.sort( function( a, b ) { return Object.keys( MOD_WORDS ).indexOf( a.axis ) - Object.keys( MOD_WORDS ).indexOf( b.axis ) } );
+
+	const w = world();
+
+	w.open( MODDED_ANSWER( looks ), [ 'looks', 'section', 'section-title', 'round' ] );
+
+	const frame = w.h.admin['theme-lab'].model.state.view.split.frame;
+	const items = elements();
+	const note = function() { return findAll( w.mount, function( n ) { return String( n.className ).indexOf('theme-lab-mod-preview') !== -1 } )[0].textContent };
+	const measure = function() {
+
+		const holder = findAll( w.mount, function( n ) { return n.dataset !== undefined && n.dataset.key === 'section/section-title.mod.round/section-title.tracking' } )[0];
+
+		for( let at = holder.parentNode; at !== null && at !== undefined; at = at.parentNode ) {
+
+			const found = findAll( at, function( n ) { return String( n.className ).indexOf('theme-lab-measure') !== -1 } );
+
+			if( found.length > 0 )
+				return found[0].textContent;
+		}
+
+		return null;
+	};
+
+	frame.contentDocument = frameDoc( items );
+	fire( frame, 'load' );
+	check( 'where the frame has loaded, the class of the addition is on each element of its component, and on no other class', items.every( function( node ) { return String( node.className ).split(' ').indexOf('section-title--mod-round') !== -1 } ) );
+	check( 'the editor says how many elements of the frame carry the addition', note() === w.h.ui.format( T('mods/preview'), 2 ) );
+	check( 'a field measures at the elements that carry the class of the addition: 0.5em at 16px is 8px, where the component itself has 0px', measure() === '8px' );
+
+	// The frame is drawn anew with every change of the draft: the class is put on at every load, before the fields measure
+	const reloaded = elements();
+
+	frame.contentDocument = frameDoc( reloaded );
+	fire( frame, 'load' );
+	check( 'a frame that is loaded anew gets the class and the fields measure it', reloaded.every( function( node ) { return String( node.className ).indexOf('section-title--mod-round') !== -1 } ) && measure() === '8px' );
+
+	// A demo that has no element of the component has nothing to show, and says so
+	frame.contentDocument = frameDoc( [] );
+	fire( frame, 'load' );
+	check( 'a frame with no element of the component says so', note() === T('mods/preview/none') );
+
+	// Leaving the editor takes the class away
+	frame.contentDocument = frameDoc( reloaded );
+	fire( frame, 'load' );
+	w.h.router.go( 'theme-lab', [ 'looks', 'section' ] );
+	w.h.admin['theme-lab'].showCurrent();
+	check( 'the list of the styles is back and the elements of the frame do not carry the addition any more', reloaded.every( function( node ) { return String( node.className ).indexOf('--mod-') === -1 } ) );
+
+	// The editor of a style of the component is the style, not the addition: no class
+	w.h.router.go( 'theme-lab', [ 'looks', 'section', 'section-title', 'bold' ] );
+	w.h.admin['theme-lab'].showCurrent();
+	frame.contentDocument = frameDoc( reloaded );
+	fire( frame, 'load' );
+	check( 'the editor of a style puts no class of an addition on the frame', reloaded.every( function( node ) { return String( node.className ).indexOf('--mod-') === -1 } ) );
+
+	// From the editor of an addition straight to the editor of a style: the class is taken from the frame, and the style is the one the preview shows
+	const direct = elements();
+	const go = function( word ) { w.h.router.go( 'theme-lab', [ 'looks', 'section', 'section-title', word ] ); w.h.admin['theme-lab'].showCurrent() };
+	// The preview requests that go out once the hand has rested, each answered: the part.json of the last one, null where it has none
+	const previewPart = function() {
+
+		let last = null;
+
+		for( let turn = 0; turn < 4; turn++ ) {
+
+			w.rest();
+
+			if( w.requests.some( function( r ) { return r.action === 'theme-lab/preview' } ) === false )
+				break;
+
+			last = w.reply( 'theme-lab/preview', 200, { token : 'tok'+ turn, query : 'nino-preview=tok'+ turn, ttl : 900 } );
+		}
+
+		return { sent : last !== null, part : last === null || last.payload.files['parts/section/part.json'] === undefined ? null : JSON.parse( last.payload.files['parts/section/part.json'] ) };
+	};
+
+	go( 'round' );
+	frame.contentDocument = frameDoc( direct );
+	fire( frame, 'load' );
+	check( 'the editor of an addition that is opened by its address puts its class on the frame', direct.every( function( node ) { return String( node.className ).indexOf('section-title--mod-round') !== -1 } ) );
+	go( 'bold' );
+	check( 'the editor of a style that is opened from the editor of an addition takes the class from the frame at once', direct.every( function( node ) { return String( node.className ).indexOf('--mod-') === -1 } ) );
+
+	// The style the preview shows is the one of the editor that is open: an addition has none
+	const shownBold = previewPart();
+
+	check( 'the preview shows the style of the editor that is open: bold as the standard style of the title', shownBold.part !== null && shownBold.part.standard['section-title'] === 'bold' );
+	go( 'round' );
+
+	const shownNone = previewPart();
+
+	check( 'the editor of an addition shows no style: the preview is asked for anew, and the style that was shown is not in it', shownNone.sent === true && ( shownNone.part === null || shownNone.part.standard === undefined || shownNone.part.standard['section-title'] === undefined ) );
+
+	// The focus is back on the row of the addition that was left
+	const back = findAll( findAll( w.mount, function( n ) { return String( n.className ).split(' ').indexOf('nino-admin-contextbar') !== -1 } )[0], function( n ) { return n.tagName === 'A' } )[0];
+
+	back.click();
+	check( 'Back leaves the editor of an addition: the address is that of the group and the focus is on the row of the addition that was left, in the table of the additions', w.h.router.current().parts.join() === 'looks,section' && w.h.doc.activeElement === findAll( w.mount, function( n ) { return n.tagName === 'TR' && n.dataset !== undefined && n.dataset.row === 'round' } )[0] );
+}
+
+{
+	// Into the look pool: the saved addition goes by lookpool-copy with the word in mod, and a key the pool holds is asked first
+	const modButton = function( w, what, word ) { return findAll( w.mount, function( n ) { return n.id === 'theme-lab-mod-'+ what+ '-section-section-title-'+ word } )[0] };
+	const menuItem = function( w, word, label ) { return findAll( findAll( w.mount, function( n ) { return n.dataset !== undefined && n.dataset.row === word && n.tagName === 'TR' } )[0], function( n ) { return n.getAttribute && n.getAttribute('role') === 'menuitem' && n.textContent.trim() === label } )[0] };
+	const w = world();
+	const told = [];
+
+	w.open( MODDED_ANSWER( MODDED() ), [ 'looks', 'section' ] );
+	w.requests.length = 0;
+	w.h.ui.say = function( words ) { told.push( words ) };
+	modButton( w, 'more', 'caps' ).focus();
+	fire( modButton( w, 'more', 'caps' ), 'click' );
+	check( 'the menu of an addition has the copy to the look pool', menuItem( w, 'caps', T('mods/pool') ) !== undefined );
+	fire( menuItem( w, 'caps', T('mods/pool') ), 'click' );
+
+	const sent = w.requests.filter( function( r ) { return r.action === 'theme-lab/lookpool-copy' } )[0];
+
+	check( 'the request names the group, the component and the word in mod, on the stamp - and no look and no key: the server writes the key', sent !== undefined && JSON.stringify( sent.payload ) === JSON.stringify( { stamp : 'stamp-1', group : 'section', component : 'section-title', mod : 'caps', over : false } ) );
+	w.reply( 'theme-lab/lookpool-copy', 409, { code : 'theme-lab_pool_look_ask', key : 'mod-section-title-caps', held : { own : true, labels : {} } } );
+	check( 'a key the pool holds is asked first, as a question with the addition and the component, and says of an entry of the own pool that it is replaced for good', typeof T('mods/pool/over/own') === 'string' && w.dialog() !== null && text( w.dialog() ).indexOf( w.h.ui.format( T('mods/pool/message'), MOD_TEXT('caps'), 'Title' ) ) !== -1 && text( w.dialog() ).indexOf( w.h.ui.format( T('mods/pool/over/own'), 'mod-section-title-caps' ) ) !== -1 );
+	w.press( T('mods/pool/yes/over') );
+
+	const over = w.requests.filter( function( r ) { return r.action === 'theme-lab/lookpool-copy' } )[0];
+
+	check( 'the answer yes sends the same request with over', over !== undefined && over.payload.over === true && over.payload.mod === 'caps' );
+	w.reply( 'theme-lab/lookpool-copy', 200, { key : 'mod-section-title-caps', replaced : true } );
+	check( 'the answer is said in the words of an addition - with the word and the component - and the focus is on the button that was pressed', w.dialog() === null && told.length === 1 && told[0] === w.h.ui.format( T('mods/pool/done/over'), MOD_TEXT('caps'), 'section-title' ) && w.h.doc.activeElement === modButton( w, 'more', 'caps' ) );
+
+	// An entry the pool delivers is not replaced for good: the question says so
+	fire( modButton( w, 'more', 'caps' ), 'click' );
+	fire( menuItem( w, 'caps', T('mods/pool') ), 'click' );
+	w.reply( 'theme-lab/lookpool-copy', 409, { code : 'theme-lab_pool_look_ask', key : 'mod-section-title-caps', held : { own : false, labels : {} } } );
+	check( 'the question for an entry the pool delivers says that the delivered one stays as it is', typeof T('mods/pool/over/delivered') === 'string' && text( w.dialog() ).indexOf( w.h.ui.format( T('mods/pool/over/delivered'), 'mod-section-title-caps' ) ) !== -1 && text( w.dialog() ).indexOf( w.h.ui.format( T('mods/pool/over/own'), 'mod-section-title-caps' ) ) === -1 );
+	w.press( Nino_cancel( w ) );
+
+	// An addition that only the draft has, or has changed, is not copied: the server reads the saved theme
+	const d = world();
+	const toldD = [];
+
+	d.open( MODDED_ANSWER( MODDED() ), [ 'looks', 'section', 'section-title', 'caps' ] );
+	d.h.ui.say = function( words ) { toldD.push( words ) };
+	typeInto( findAll( d.mount, function( n ) { return n.dataset !== undefined && n.dataset.key === 'section/section-title.mod.caps/section-title.size' } )[0], '4rem' );
+	d.h.router.go( 'theme-lab', [ 'looks', 'section' ] );
+	d.h.admin['theme-lab'].showCurrent();
+	fire( modButton( d, 'more', 'caps' ), 'click' );
+	fire( menuItem( d, 'caps', T('mods/pool') ), 'click' );
+	check( 'an addition that has changes of the draft is not sent: no request, and the screen says that it is not saved', d.requests.filter( function( r ) { return r.action === 'theme-lab/lookpool-copy' } ).length === 0 && toldD.length === 1 && toldD[0] === d.h.ui.format( T('mods/pool/draft'), MOD_TEXT('caps') ) );
+}
+
 picture.then( function() {
 
 	// --- F. the words --------------------------------------------------------------------------------------------------------------

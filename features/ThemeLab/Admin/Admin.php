@@ -34,9 +34,9 @@ namespace Nino\Modules\ThemeLab {
 	 *										the working theme as the file Theme packs (Theme::pack()). Every writing action carries the stamp the screen read, and every action asks for the right of the panel.
 	 *
 	 *										The area Styles: theme-lab/list also answers the looks of the components (Feature::looks(): the looks of the schema, the looks of the working theme with their css, their directions and the standard
-	 *										of each component) and the words of the directions the kernel has, what the pages and the frames name of them (Feature::uses(), the answer of the Builder through Theme::uses()) and the maintenance mode, as the panel Theme
-	 *										says it. The save takes the part.json of a group with its looks and its standard and the css of a look, soft and on the stamp, and answers the looks anew; theme-lab/css asks
-	 *										the rule of the kernel for the css of a look where it is told the group. theme-lab/remove takes a look away: soft where no page names it, and a hard change - the state
+	 *										of each component, and its additions with the axes of the kernel and the attribute of the component that says an axis already) and the words of the directions the kernel has, what the pages and the frames name of them (Feature::uses(), the answer of the Builder through Theme::uses()) and the maintenance mode, as the panel Theme
+	 *										says it. The save takes the part.json of a group with its looks, its additions and its standard and the css of a look, soft and on the stamp, and answers the looks anew; an addition the working theme has stays in it (a save that leaves one out is theme-lab_part); theme-lab/css asks
+	 *										the rule of the kernel for the css of a look where it is told the group. theme-lab/remove takes an addition away with the word in mod - a hard change always, the state first (the occasion remove-mod), never with the maintenance mode, and theme-lab_mod_hard where the request does not say it knows - and a look away: soft where no page names it, and a hard change - the state
 	 *										first (Theme::change(), the occasion remove-look) - where a template does or nobody can say, which the request has to say it knows (hard), with the maintenance mode as
 	 *										the panel Theme offers it; a look that is named and was not said to be is refused with theme-lab_used and what names it
 	 *
@@ -140,6 +140,9 @@ namespace Nino\Modules\ThemeLab {
 
 			if( $action === 'theme-lab/remove-part' )
 				return 'Remove part "'. \Nino\Admin\Admin::postString( $data, 'group' ). '" from the working theme';
+
+			if( $action === 'theme-lab/remove' && \Nino\Admin\Admin::postString( $data, 'mod' ) !== '' )
+				return 'Remove addition "'. \Nino\Admin\Admin::postString( $data, 'mod' ). '" of "'. \Nino\Admin\Admin::postString( $data, 'component' ). '" from the working theme';
 
 			return $action === 'theme-lab/remove'
 				? 'Remove look "'. \Nino\Admin\Admin::postString( $data, 'look' ). '" of "'. \Nino\Admin\Admin::postString( $data, 'component' ). '" from the working theme'
@@ -528,6 +531,14 @@ namespace Nino\Modules\ThemeLab {
 			$group = \Nino\Admin\Admin::postString( $data, 'group' );
 			$component = \Nino\Admin\Admin::postString( $data, 'component' );
 			$look = \Nino\Admin\Admin::postString( $data, 'look' );
+			$mod = \Nino\Admin\Admin::postString( $data, 'mod' );
+
+			// An addition is taken away as a hard change always: no page can be asked, Theme::uses() does not know mod, so the state is saved first and the request has to say it knows (hard)
+			if( $mod !== '' ) {
+				self::_removeMod( $appData, $request, $data, $stamp, $group, $component, $mod );
+				return;
+			}
+
 			$files = Feature::removal( $appData, $group, $component, $look );
 
 			if( $files === null ) {
@@ -583,6 +594,62 @@ namespace Nino\Modules\ThemeLab {
 				'state'				=> $done['state'],
 				'maintenance'	=> $done['maintenance'],
 				'removed'			=> [ 'component' => self::_shown( $component, 40 ), 'look' => self::_shown( $look, 40 ) ],
+				'parts'				=> Feature::parts( $appData ),
+				'looks'				=> Feature::looks( $appData, \Nino\Admin\Admin::sessionLocale( $appData ) ),
+				'uses'				=> Feature::uses( $appData ),
+				'partList'		=> Feature::partList( $appData, \Nino\Admin\Admin::sessionLocale( $appData ) ),
+				'mode'				=> Theme\Admin::mode( $appData ),
+			] );
+		}
+
+		/**
+		 *	Take an addition away: theme-lab/remove with the word in mod. It is a hard change - the state of the theme is saved first (Theme::change(), the occasion remove-mod with component.word) - because
+		 *	the pages that name the word cannot be counted and are drawn without it afterwards; the request says it knows (hard), else theme-lab_mod_hard. The maintenance mode is never switched on for it: an addition holds values alone. The answer is that of a look that was taken away
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array 		&$request			(reference) Current server request
+		 *	@param		array			$data					What the request posted
+		 *	@param		string		$stamp				The stamp the screen read, checked
+		 *	@param		string		$group
+		 *	@param		string		$component
+		 *	@param		string		$mod					The word of the addition
+		 *
+		 *	@return 	void
+		 */
+		private static function _removeMod( array &$appData, array &$request, array $data, string $stamp, string $group, string $component, string $mod ): void {
+
+			$files = Feature::modRemoval( $appData, $group, $component, $mod );
+
+			if( $files === null ) {
+				\Nino\Http::fail( $request, 409, 'the working theme has no such addition', 'theme-lab_no_look', [ self::_shown( $component. '.'. $mod, 90 ) ] );
+				return;
+			}
+
+			if( ( $data['hard'] ?? false ) !== true ) {
+				\Nino\Http::fail( $request, 409, 'taking an addition away needs to be confirmed', 'theme-lab_mod_hard', [ self::_shown( $component. '.'. $mod, 90 ) ] );
+				return;
+			}
+
+			// An addition holds values and nothing else: taking one away needs no maintenance mode, and a request that asks for it is not given it
+			$done = Theme::change( $appData, $files, $stamp, 'remove-mod', $component. '.'. $mod, false );
+
+			if( $done['problem'] !== null ) {
+
+				$actor = \Nino\Auth::getCurrentUser( $appData );
+
+				if( $done['state'] !== '' && $actor !== false )
+					\Nino\Admin\Admin::record( $appData, $actor['mail'], 'Remove addition "'. $mod. '" of "'. $component. '" failed: '. Theme::why( $done['problem'] ) );
+
+				self::_failed( $request, $done['problem'], [ 'state' => $done['state'], 'mode' => Theme\Admin::mode( $appData ) ] );
+				return;
+			}
+
+			\Nino\Http::ok( $request, [
+				'stamp'				=> Theme::stamp( $appData ),
+				'hard'				=> true,
+				'state'				=> $done['state'],
+				'maintenance'	=> $done['maintenance'],
+				'removed'			=> [ 'component' => self::_shown( $component, 40 ), 'mod' => self::_shown( $mod, 40 ) ],
 				'parts'				=> Feature::parts( $appData ),
 				'looks'				=> Feature::looks( $appData, \Nino\Admin\Admin::sessionLocale( $appData ) ),
 				'uses'				=> Feature::uses( $appData ),

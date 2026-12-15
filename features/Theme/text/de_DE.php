@@ -56,6 +56,7 @@ return [
 	'[[/_admin/theme/occasion/activate]]'	=> 'Vor dem Aktivieren von %s',
 	'[[/_admin/theme/occasion/restore]]'	=> 'Vor dem Wiederherstellen der Sicherung vom %s',
 	'[[/_admin/theme/occasion/remove-look]]'	=> 'Vor dem Löschen des Stils %s',
+	'[[/_admin/theme/occasion/remove-mod]]'	=> 'Vor dem Löschen des Zusatzes %s',
 	'[[/_admin/theme/occasion/remove-block]]'	=> 'Vor dem Löschen des Blocks %s',
 	'[[/_admin/theme/occasion/remove-variant]]'	=> 'Vor dem Löschen der Variante %s',
 	'[[/_admin/theme/occasion/remove-part]]'	=> 'Vor dem Löschen des Teils %s',

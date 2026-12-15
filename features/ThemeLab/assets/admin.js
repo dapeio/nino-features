@@ -36,6 +36,11 @@
  *										made the standard style and taken away as those of a component are. A style of the page has the tabs Tokens (the tokens of the page), CSS (every selector starts with the class of the style, checked with the word of the style)
  *										and Details, with the label, the ground and the switch Hidden - the Builder leaves a hidden style out where a page chooses its style. The preview shows the page in the style that is open - the query nino-preview-look, which names
  *										the base style as regular - and each page in its own choice where no editor of the page is open. A style of the page has no place in the style pool.
+ *										Under the table of the styles of a component stands the section Additions (the words of the kernel's mod: eng, rund, fett ...): a table of the additions the draft has, in the order of the axes of the kernel, and the dialog that adds one - an
+ *										axis of those the list offers (all with a word an attribute of the component does not say: ATTRIBUTE_MODS of ThemeLab.php) and a word of it that is no look and no addition of the component yet. An addition has tokens and nothing else, so its editor, at
+ *										#theme-lab/looks/<group>/<component>/<word> - a word is a look or an addition, never both - is the token view of a style over the entry mods.<component>.<word> of the draft, with no tabs and no tile. The preview shows it by the class
+ *										<component>--mod-<word>, which the script puts on the elements of the component in the frame (markMod()) while its editor is open: the bundle of the draft has the rule of the addition. An addition with no value is not
+ *										in the file, and Save waits for one. Delete takes it from the draft - a save takes it from the theme - and the menu copies a saved addition to the look pool (lookpool-copy with the word in mod).
  *										The area Blocks (admin-blocks.js) is a list of the blocks of the pages over the whole width, the area Header & footer a tile for the header and one for the footer with the list of the forms of each place under it, and both draw their rows as a table or as tiles (admin-pool.js: tile(), views()). The forms of a block are a level under Blocks as well: under() with no strip of tabs has the context bar alone. An area may have show() and hide(), which enter() calls for the area that is shown and for the others; Blocks uses them to bring its view back after the lab is read anew.
  *
  *										"Take from a theme" stands over the list and in the tab Part: a dialog asks for the theme to take from - the delivered one, the installed ones, the own ones, not the working theme -
@@ -968,10 +973,11 @@
 	 *	@param		{string}		component				The component the token is of, '' for the page
 	 *	@param		{string|null}	look					The style whose editor the token is in: its value is measured at the elements that carry the class of the style (a value the style sets - a share of the base style - is no value of :root).
 	 *																			None for the base style and the page: no element that carries the class of a style stands for them, the style of such an element sets its own values
+	 *	@param		{string}		[kind]					'look' where the word is a style, 'mod' where it is an addition: the class is <component>--look-<word> or <component>--mod-<word>
 	 *
 	 *	@return		{Object}									{ text, css } - the measured value, '' for none; css whether the CSS sets it
 	 */
-	const measureOf = function( doc, spec, component, look = null ) {
+	const measureOf = function( doc, spec, component, look = null, kind = 'look' ) {
 
 		try {
 			const view = doc.defaultView;
@@ -983,7 +989,7 @@
 			// Where is the token used: the elements of its component that carry no style of their own - or, in the editor of a style, those that carry its class -, the body for the page. A colour is set under every
 			// ground by design: it is no override
 			const styled = new RegExp( '(?:^|\\s)'+ component+ '--look-' );
-			const places = component === '' ? [ doc.body ] : Array.prototype.slice.call( doc.querySelectorAll( look === null ? '.'+ component : '.'+ component+ '--look-'+ look ), 0, 30 ).filter( function( place ) { return look !== null || styled.test( String( place.className ) ) === false } );
+			const places = component === '' ? [ doc.body ] : Array.prototype.slice.call( doc.querySelectorAll( look === null ? '.'+ component : '.'+ component+ '--'+ kind+ '-'+ look ), 0, 30 ).filter( function( place ) { return look !== null || styled.test( String( place.className ) ) === false } );
 			const values = places.filter( function( place ) { return place !== null } ).map( function( place ) { return view.getComputedStyle( place ).getPropertyValue( spec.token ).trim() } );
 
 			// A style sets its own values under its class: what is measured is the value there, and what its CSS sets is said by the scan of that CSS
@@ -1019,7 +1025,7 @@
 	// What stands beside a field, from the document of the frame the draft has loaded in: the measured value, or that the CSS sets the token
 	const measureRow = function( row, doc ) {
 
-		const measured = row.owner.cssSet( row.spec ) === true ? { text : '', css : true } : ( doc === null ? { text : '', css : false } : measureOf( doc, row.spec, row.component, row.owner.look ) );
+		const measured = row.owner.cssSet( row.spec ) === true ? { text : '', css : true } : ( doc === null ? { text : '', css : false } : measureOf( doc, row.spec, row.component, row.owner.look, row.owner.mod === true ? 'mod' : 'look' ) );
 
 		row.measure.textContent = measured.css === true ? word('token/css') : measured.text;
 		row.measure.dataset.state = measured.css === true ? 'css' : '';
@@ -1370,6 +1376,8 @@
 			T.values[entry.group] = Object.assign( Object.create( null ), T.working[entry.group] );
 		} );
 
+		// The addition that is shown gets its class in the frame before the fields measure what the frame has
+		lab.onFrame( markMod );
 		lab.onFrame( measureAll );
 
 		// The draft is thrown away: every field says what the working theme says
@@ -1676,7 +1684,7 @@
 
 	// What the screen holds of the looks: the groups of the answer, what the working theme says of each (its own looks with their label and css, its standard looks), what the screen
 	// holds of it (the draft), what the pages name (the finder), the mode of the website and the limits the server says, and the looks the preview shows by group and component
-	const L = { groups : [], draft : Object.create( null ), working : Object.create( null ), uses : { known : false, looks : {}, bare : {} }, mode : null, limits : { looks : 8, label : 200 }, directions : [], shown : Object.create( null ), lab : null };
+	const L = { groups : [], draft : Object.create( null ), working : Object.create( null ), uses : { known : false, looks : {}, bare : {} }, mode : null, limits : { looks : 8, label : 200 }, directions : [], shown : Object.create( null ), mod : null, lab : null };
 
 	// The pattern of a word of a look, as the kernel has it (\Nino\Components::NAME) and its length
 	const LOOK_WORD = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
@@ -1699,15 +1707,21 @@
 		return tokens !== null && typeof tokens === 'object' && Array.isArray( tokens ) === false ? Object.assign( {}, tokens ) : {};
 	};
 
-	// What the working theme says of the looks of a group: component => look => { label, ground, directions, tokens, css, source } - directions is the list of words of a look, in the order of the list - and component => the word of its standard look
+	// What the working theme says of the looks of a group: component => look => { label, ground, directions, tokens, css, source } - directions is the list of words of a look, in the order of the list - component => the word of its standard look,
+	// and component => addition => { tokens }: an addition has the tokens of its component and nothing else
 	const stateOf = function( entry ) {
 
-		const state = { looks : {}, standard : {} };
+		const state = { looks : {}, standard : {}, mods : {} };
 
 		entry.components.forEach( function( component ) {
 
 			if( component.own.length > 0 )
 				state.looks[component.component] = {};
+
+			( component.mods ?? [] ).forEach( function( held ) {
+				state.mods[component.component] = state.mods[component.component] ?? {};
+				state.mods[component.component][held.mod] = { tokens : lookTokens( held.tokens ) };
+			} );
 
 			component.own.forEach( function( own ) {
 				state.looks[component.component][own.look] = { label : own.label, ground : own.ground, tokens : lookTokens( own.tokens ), css : own.css, source : own.source === true };
@@ -1809,6 +1823,25 @@
 			else
 				delete json.standard;
 		}
+
+		// The additions are the draft's: one that is gone from it is gone from the file, and one that has no value is not in the file - the kernel refuses an addition that sets nothing, so Save waits for it (modsBlocked())
+		const mods = {};
+
+		Object.keys( draft.mods ).forEach( function( component ) {
+			Object.keys( draft.mods[component] ).forEach( function( mod ) {
+
+				if( Object.keys( draft.mods[component][mod].tokens ).length === 0 )
+					return;
+
+				mods[component] = mods[component] ?? {};
+				mods[component][mod] = { tokens : Object.assign( {}, draft.mods[component][mod].tokens ) };
+			} );
+		} );
+
+		if( Object.keys( mods ).length > 0 )
+			json.mods = mods;
+		else
+			delete json.mods;
 	};
 
 	// Whether the looks and the standard of a group are the working theme's: the labels, the grounds, the tokens and the words, which the part.json holds - the css is a file of its own
@@ -1829,7 +1862,7 @@
 				Object.keys( state.looks[component] ).forEach( function( look ) { made[component][look] = [ state.looks[component][look].label, state.looks[component][look].ground, state.looks[component][look].directions ?? [], state.looks[component][look].tokens, state.looks[component][look].hidden === true ] } );
 			} );
 
-			return { looks : made, standard : state.standard };
+			return { looks : made, standard : state.standard, mods : state.mods };
 		};
 
 		return stable( plain( draft ) ) === stable( plain( working ) );
@@ -1846,7 +1879,7 @@
 	const looksModel = function( list ) {
 
 		const groups = Array.isArray( list ) === true ? list : [];
-		const page = groups.find( function( one ) { return one.group === 'page' } ) ?? { group : 'page', label : '', contract : '', part : '', components : [ { component : 'page', label : '', standard : 'regular', grounds : [], schema : [], own : [] } ] };
+		const page = groups.find( function( one ) { return one.group === 'page' } ) ?? { group : 'page', label : '', contract : '', part : '', components : [ { component : 'page', label : '', standard : 'regular', mods : [], axes : [], grounds : [], schema : [], own : [] } ] };
 
 		page.components.forEach( function( component ) {
 
@@ -1907,6 +1940,9 @@
 
 		if( look === 'regular' )
 			return word('looks/base');
+
+		if( isMod( group, component, look ) === true )
+			return modText( look );
 
 		const held = L.draft[group]?.looks[component]?.[look];
 		const said = held !== undefined ? textOf( held.label ) : '';
@@ -2047,6 +2083,147 @@
 		};
 	};
 
+	// The addition a component has in the draft: { tokens }, or none
+	const modAt = function( group, component, mod ) {
+		return L.draft[group]?.mods[component]?.[mod];
+	};
+
+	// Whether a word is an addition of the component in the draft: a word is a look or an addition of a component and never both, so the address, the editor and the preview tell them by the word alone. The page has none
+	const isMod = function( group, component, mod ) {
+		return group !== 'page' && modAt( group, component, mod ) !== undefined;
+	};
+
+	// The name of an addition: the word the lab gives the word of the kernel
+	const modText = function( mod ) {
+		return word( 'mod-word/'+ mod );
+	};
+
+	// The tokens of an addition: the entry of the addition in the draft - the same fields as a style's, over the tokens of the entry alone. A field of it reads and writes the entry's tokens and nothing of the base style's
+	const modOwner = function( group, component, mod ) {
+
+		return {
+			prefix			: group+ '/'+ component+ '.mod.'+ mod,
+			group				: group,
+			look				: mod,
+			mod					: true,
+			values			: function() { return modAt( group, component, mod )?.tokens ?? {} },
+			working			: function() { return L.working[group]?.mods[component]?.[mod]?.tokens ?? {} },
+			count				: function() { return Object.keys( this.values() ).length },
+			change			: function( key, text ) {
+
+				const entry = modAt( group, component, mod );
+
+				if( entry === undefined )
+					return;
+
+				if( text === null )
+					delete entry.tokens[key];
+				else
+					entry.tokens[key] = text;
+
+				modChanged( group );
+			},
+			// The empty field names the value of the component: what its base style says where it holds one, else what its empty field says
+			placeholder	: function( spec ) {
+
+				const base = T.values[group];
+
+				return word( 'token/default/ground', base !== undefined && Object.prototype.hasOwnProperty.call( base, spec.key ) === true ? base[spec.key] : placeholderOf( group, spec ) );
+			},
+			// An addition has no css: what the css of the theme sets is the preview's to tell, at the elements that carry the class
+			cssSet			: function() { return false },
+		};
+	};
+
+	// What an addition has in the draft changed - a value set or taken away: the part.json follows, and so do what the tabs count and what Save waits for
+	const modChanged = function( group ) {
+
+		draftPart( group );
+		badges( group );
+		tokenCounts();
+		modsBlocked();
+	};
+
+	// An addition with no value is not in the file - the kernel refuses one that sets nothing - and Save says so while one is in the draft
+	const modsBlocked = function() {
+
+		let bare = '';
+
+		L.groups.forEach( function( entry ) {
+
+			const mods = L.draft[entry.group]?.mods ?? {};
+
+			Object.keys( mods ).forEach( function( component ) {
+				Object.keys( mods[component] ).forEach( function( mod ) {
+
+					if( bare === '' && Object.keys( mods[component][mod].tokens ).length === 0 )
+						bare = modText( mod );
+				} );
+			} );
+		} );
+
+		block( 'mods', bare === '' ? '' : word( 'mods/blocked', bare ) );
+		sync();
+	};
+
+	// The editor of an addition says how many elements of the frame carry it: the preview shows it there, and a demo that has no element of the component has nothing to show
+	const saidPlaces = function() {
+
+		const editor = openEditor();
+
+		if( editor === null || editor.preview === undefined || editor.preview === null )
+			return;
+
+		editor.preview.textContent = L.mod === null ? '' : ( L.mod.places === 0 ? word('mods/preview/none') : many( 'mods/preview', L.mod.places ) );
+	};
+
+	// The class the kernel writes for an addition - <component>--mod-<word> - is put at every element of the component in the frame: the demo of a group calls no addition, and the rule of the
+	// addition (the bundle of the draft has it, as the part.json of the draft has the addition) sets its values at the elements that carry the class. The frame is drawn anew with every change of the
+	// draft, so this runs with every load of it, and before the fields measure
+	const markMod = function( doc ) {
+
+		if( L.mod === null || doc === null || doc === undefined )
+			return;
+
+		try {
+			const places = Array.prototype.slice.call( doc.querySelectorAll( '.'+ L.mod.component ) );
+
+			places.forEach( function( place ) { place.classList.add( L.mod.component+ '--mod-'+ L.mod.mod ) } );
+			L.mod.places = places.length;
+		} catch( e ) {
+			L.mod.places = 0;
+		}
+
+		saidPlaces();
+	};
+
+	// The editor of an addition is open: the frame shows it where it is loaded, and each load of it does
+	const showMod = function( group, component, mod ) {
+
+		hideMod();
+		L.mod = { group : group, component : component, mod : mod, places : 0 };
+		markMod( frameDocument() );
+		T.rows.forEach( function( row ) { if( row.owner.mod === true ) measureRow( row, frameDocument() ) } );
+	};
+
+	// The editor of an addition is left: the class is taken from the frame, which is not drawn anew for it
+	const hideMod = function() {
+
+		if( L.mod === null )
+			return;
+
+		const doc = frameDocument();
+
+		try {
+			if( doc !== null )
+				Array.prototype.slice.call( doc.querySelectorAll( '.'+ L.mod.component+ '--mod-'+ L.mod.mod ) ).forEach( function( place ) { place.classList.remove( L.mod.component+ '--mod-'+ L.mod.mod ) } );
+		} catch( e ) {
+			// A frame that cannot be read has nothing to take it from
+		}
+
+		L.mod = null;
+	};
+
 	// The preview is asked for the draft once more: what it shows of the looks has changed
 	const reshow = function() {
 
@@ -2073,6 +2250,9 @@
 
 	// The looks of a group are not shown any more: the component was left
 	const hideLooks = function( group ) {
+
+		if( L.mod !== null && L.mod.group === group )
+			hideMod();
 
 		if( L.shown[group] === undefined || Object.keys( L.shown[group] ).length === 0 )
 			return;
@@ -2296,6 +2476,10 @@
 
 				if( ( L.draft[group].looks[component.component] ?? {} )[typed] !== undefined )
 					return group === 'page' ? word( 'page/error/exists', typed ) : word( 'looks/error/exists', typed );
+
+				// A word is a look or an addition of a component, never both: the kernel refuses the part
+				if( modAt( group, component.component, typed ) !== undefined )
+					return word( 'looks/error/mod', typed );
 
 				return '';
 			},
@@ -2756,6 +2940,387 @@
 		return buttons;
 	};
 
+	// The rows of the table of the additions of a component, in the order of the axes the component says - the order the drawing writes their classes in - each with its word, its axis and what it says of itself
+	const modRows = function( group, component ) {
+
+		const held = L.draft[group].mods[component.component] ?? {};
+		const rows = [];
+
+		( component.axes ?? [] ).forEach( function( axis ) {
+			axis.words.forEach( function( mod ) {
+
+				if( held[mod] !== undefined )
+					rows.push( { mod : mod, slug : mod, text : modText( mod ), axis : word( 'mod-axis/'+ axis.axis ), attribute : ( axis.covered ?? {} )[mod] ?? '', values : Object.keys( held[mod].tokens ).length } );
+			} );
+		} );
+
+		return rows;
+	};
+
+	// The axes the lab offers for a component that have a word left to make: in each axis the words that an attribute of the component does not say and that are neither an addition nor a look of it - a word is one or the other
+	const modChoices = function( group, component ) {
+
+		const held = L.draft[group].mods[component.component] ?? {};
+		const looks = Object.keys( L.draft[group].looks[component.component] ?? {} ).concat( component.schema.map( function( one ) { return one.look } ) );
+
+		return ( component.axes ?? [] ).map( function( axis ) {
+			return { axis : axis.axis, words : axis.words.filter( function( mod ) { return ( axis.covered ?? {} )[mod] === undefined && held[mod] === undefined && looks.indexOf( mod ) === -1 } ) };
+		} ).filter( function( axis ) { return axis.words.length > 0 } );
+	};
+
+	// The cell of the name of an addition: the word the lab says for it
+	const modCell = function( value, row ) {
+
+		const cell = el( 'span', 'theme-lab-look-name' );
+
+		cell.appendChild( el( 'strong', 'theme-lab-look-label', row.text ) );
+
+		return cell;
+	};
+
+	// The cell of the word of an addition: the one a template names it by, in mod
+	const modWordCell = function( value, row ) {
+		return el( 'code', 'theme-lab-look-word', row.slug );
+	};
+
+	// The cell of what is said of an addition: how many values it sets - none is a reason Save waits - and the attribute that says its axis already, where there is one
+	const modMarksCell = function( value, row ) {
+
+		const cell = el( 'span', 'theme-lab-look-marks' );
+
+		const badge = function( text, state, title ) {
+
+			const mark = el( 'span', 'nino-admin-badge', text );
+
+			if( state !== '' )
+				mark.setAttribute( 'data-state', state );
+
+			if( title !== '' )
+				mark.title = title;
+
+			if( cell.children.length > 0 )
+				cell.appendChild( dc.createTextNode(' ') );
+
+			cell.appendChild( mark );
+		};
+
+		if( row.values === 0 )
+			badge( word('mods/mark/empty'), 'warn', '' );
+		else
+			badge( many( 'mods/mark/values', row.values ), 'muted', '' );
+
+		if( row.attribute !== '' )
+			badge( word( 'mods/mark/attribute', row.attribute ), 'warn', word( 'mods/mark/attribute/hint', row.attribute ) );
+
+		return cell;
+	};
+
+	// The draft of a group has more or fewer additions: its part.json follows, the editors of an addition that is gone are dropped, the lists and Save say what the draft is
+	const modsDrafted = function( group ) {
+
+		draftPart( group );
+		pruneLooks();
+		pruneEditors();
+		badges( group );
+		tokenCounts();
+		modsBlocked();
+		drawLooks( group );
+	};
+
+	/**
+	 *	The dialog that adds an addition to a component: an axis of those the lab offers for it, and a word of that axis that the component has neither as an addition nor as a look. The addition goes into the
+	 *	draft with no value - Save waits for one - and its editor opens once the dialog is gone
+	 *
+	 *	@param		{string}		group
+	 *	@param		{Object}		component					The component of the model
+	 *	@param		{Element}		[opener]					The button that was pressed
+	 *
+	 *	@return		{void}
+	 */
+	const addModDialog = function( group, component, opener ) {
+
+		const choices = modChoices( group, component );
+
+		if( choices.length === 0 ) {
+			Nino.adminUi.say( word('mods/limit'), { kind : 'info' } );
+			return;
+		}
+
+		const body = el( 'div', 'theme-lab-mod-form' );
+		const wordField = Nino.adminUi.selectField( { key : 'theme-lab-mod-word', id : 'theme-lab-mod-word', label : word('mods/word'), help : word('mods/word/help'), options : [], value : '', required : true } );
+		const wordSelect = wordField.querySelector('select');
+
+		// The words of the axis that is chosen
+		const fill = function( axis ) {
+
+			wordSelect.innerHTML = '';
+
+			choices.find( function( one ) { return one.axis === axis } ).words.forEach( function( mod ) {
+
+				const option = dc.createElement('option');
+
+				option.value = mod;
+				option.textContent = modText( mod );
+				wordSelect.appendChild( option );
+			} );
+		};
+
+		const axisField = Nino.adminUi.selectField( { key : 'theme-lab-mod-axis', id : 'theme-lab-mod-axis', label : word('mods/axis'), help : word('mods/axis/help'), required : true,
+			options : choices.map( function( one ) { return { value : one.axis, label : word( 'mod-axis/'+ one.axis ) } } ), value : choices[0].axis, onChange : fill } );
+
+		fill( choices[0].axis );
+		body.appendChild( axisField );
+		body.appendChild( wordField );
+
+		let added = null;
+
+		Nino.adminUi.formDialog( {
+			title		: word( 'mods/create/title', component.label !== '' ? component.label : component.component ),
+			message	: word( 'mods/create/message', component.label !== '' ? component.label : component.component ),
+			submit	: word('mods/create/submit'),
+			cancel	: Nino.content.getText('/_admin/common/label/cancel'),
+			size		: 'form',
+			body		: body,
+			opener	: opener,
+			onSubmit	: function( values, ctl ) {
+
+				const typed = wordSelect.value;
+				const mods = L.draft[group].mods;
+
+				// The look the component has meanwhile - the dialog was open - is the one of the two the word is
+				if( modChoices( group, component ).some( function( one ) { return one.words.indexOf( typed ) !== -1 } ) === false ) {
+					ctl.fail( null, word( 'looks/error/mod', typed ) );
+					return;
+				}
+
+				mods[component.component] = mods[component.component] ?? {};
+				mods[component.component][typed] = { tokens : {} };
+				added = typed;
+				ctl.close();
+				modsDrafted( group );
+			},
+			onClose	: function() {
+
+				if( added !== null )
+					editLook( group, component, added );
+			},
+		} );
+	};
+
+	// An addition that only the draft has is taken out of it at once: nothing is saved of it. One the working theme has is taken away from the saved theme, as a style is: asked first, with the state of the theme saved before (the
+	// server does it, for a page that names the word cannot be counted - Theme::uses() does not know mod), so a draft that stands makes it wait
+	const removeMod = function( group, component, mod ) {
+
+		const taken = function() {
+
+			const mods = L.draft[group].mods;
+
+			delete mods[component.component][mod];
+
+			if( Object.keys( mods[component.component] ).length === 0 )
+				delete mods[component.component];
+
+			modsDrafted( group );
+		};
+
+		if( L.working[group].mods[component.component]?.[mod] === undefined ) {
+			taken();
+			return;
+		}
+
+		if( isDirty() === true ) {
+			Nino.adminUi.say( word('mods/remove/wait'), { kind : 'info' } );
+			return;
+		}
+
+		const hardTools = typeof Nino.admin.theme === 'object' && Nino.admin.theme !== null && typeof Nino.admin.theme.hard === 'object' ? Nino.admin.theme.hard : null;
+		const name = modText( mod );
+
+		const send = function() {
+
+			writing( S.panel, 'remove', { stamp : S.stamp, group : group, component : component.component, mod : mod, hard : true }, function( status, response ) {
+
+				if( status === 200 ) {
+
+					stored( response );
+
+					if( hardTools !== null )
+						hardTools.tell( response.mode );
+
+					Nino.adminUi.say( word( 'mods/removed', name ) );
+					return;
+				}
+
+				if( response !== null && typeof response === 'object' ) {
+
+					if( hardTools !== null )
+						hardTools.tell( response.mode );
+
+					if( response.code === 'theme-lab_changed' ) {
+						moved();
+						return;
+					}
+				}
+
+				Nino.adminUi.say( Nino.adminUi.api.errorText( status, response, '/_admin/theme-lab/mods/error/remove' ), { kind : 'error' } );
+
+				if( response !== null && typeof response === 'object' && response.state !== undefined )
+					S.panel.reload();
+			} );
+		};
+
+		// The question of a hard change without the tick of the maintenance mode: an addition holds values alone
+		Nino.adminUi.confirm( 'destructive', { title : word('mods/remove/title'), message : word( 'mods/remove/message', name, component.label !== '' ? component.label : component.component ), yes : word('mods/remove/yes'), no : Nino.content.getText('/_admin/common/label/cancel'), onChoose : function( yes_ ) { if( yes_ === true ) send() } } );
+	};
+
+	/**
+	 *	An addition of the working theme is copied into the own look pool as the entry mod-<component>-<word> (the request names the word in mod: the server writes the key). The server reads the saved theme: an addition that is
+	 *	only in the draft, or has been changed in it, is not copied, and the screen says so. A key the pool holds is asked first (409 theme-lab_pool_look_ask)
+	 *
+	 *	@param		{string}		group
+	 *	@param		{Object}		component					The component of the model
+	 *	@param		{string}		mod								The word of the addition
+	 *	@param		{Element}		opener						The button that was pressed: it has the focus back once the copy is done
+	 *
+	 *	@return		{void}
+	 */
+	const modToPool = function( group, component, mod, opener ) {
+
+		if( typeof lookPool() !== 'object' )
+			return;
+
+		if( stable( modAt( group, component.component, mod ) ) !== stable( L.working[group].mods[component.component]?.[mod] ) ) {
+			Nino.adminUi.say( word( 'mods/pool/draft', modText( mod ) ), { kind : 'info' } );
+			return;
+		}
+
+		const back = function() {
+
+			const target = typeof opener === 'function' ? opener() : opener;
+
+			if( target !== null && target !== undefined && target.isConnected === true )
+				target.focus();
+		};
+
+		const send = function( over ) {
+
+			L.lab.call( 'lookpool-copy', { stamp : L.lab.stamp(), group : group, component : component.component, mod : mod, over : over }, function( status, response ) {
+
+				const answered = response !== null && typeof response === 'object';
+
+				if( status === 200 && answered === true && typeof response.key === 'string' ) {
+
+					Nino.adminUi.say( word( response.replaced === true ? 'mods/pool/done/over' : 'mods/pool/done', modText( mod ), component.component ) );
+					lookPool().stale();
+					back();
+					return;
+				}
+
+				if( answered === true && response.code === 'theme-lab_changed' ) {
+					L.lab.moved();
+					return;
+				}
+
+				if( answered === true && response.code === 'theme-lab_pool_look_ask' && over === false ) {
+
+					const held = response.held !== null && typeof response.held === 'object' ? response.held : null;
+					const content = el( 'div', 'theme-lab-pool-question' );
+
+					content.appendChild( el( 'p', '', word( 'mods/pool/message', modText( mod ), component.label !== '' ? component.label : component.component ) ) );
+					content.appendChild( el( 'p', '', word( held !== null && held.own === false ? 'mods/pool/over/delivered' : 'mods/pool/over/own', response.key ) ) );
+
+					Nino.adminUi.choiceDialog( {
+						title			: word('mods/pool/title'),
+						message		: word( 'mods/pool/message', modText( mod ), component.label !== '' ? component.label : component.component ),
+						content		: content,
+						opener		: opener ?? undefined,
+						choices		: [
+							{ value : 'cancel', label : Nino.content.getText('/_admin/common/label/cancel'), kind : 'secondary' },
+							{ value : 'yes', label : word('mods/pool/yes/over'), kind : held !== null && held.own === false ? 'primary' : 'danger' },
+						],
+						onChoose	: function( value ) {
+
+							if( value === 'yes' )
+								send( true );
+						},
+					} );
+
+					return;
+				}
+
+				Nino.adminUi.say( Nino.adminUi.api.errorText( status, response, '/_admin/theme-lab/error/lookpool/copy' ), { kind : 'error' } );
+				back();
+			} );
+		};
+
+		send( false );
+	};
+
+	// The buttons at the end of the row of an addition: edit, the menu with the copy into the look pool, delete. An addition is of the draft: it is deleted from it, and Save writes the theme
+	const modButtons = function( group, component, row, view ) {
+
+		const id = function( what ) { return 'theme-lab-mod-'+ what+ '-'+ group+ '-'+ component.component+ '-'+ row.mod };
+		const edit = Nino.adminUi.iconButton( 'pencil', word('mods/edit'), function() { editLook( group, component, row.mod ) }, { small : true, id : id('edit') } );
+		const remove = Nino.adminUi.iconButton( 'trash-2', word('mods/remove'), function() { removeMod( group, component, row.mod ) }, { small : true, danger : true, id : id('remove') } );
+		const buttons = [];
+
+		edit.setAttribute( 'aria-label', word( 'mods/edit/title', row.mod ) );
+		remove.setAttribute( 'aria-label', word( 'mods/remove/of', row.mod ) );
+		buttons.push( edit );
+
+		if( typeof lookPool() === 'object' ) {
+
+			const menu = Nino.adminUi.menuButton( { label : Nino.adminUi.text('/_admin/common/table/more'), small : true, id : id('more'), items : [ { label : word('mods/pool'), onClick : function() { modToPool( group, component, row.mod, menu.button ) } } ] } );
+
+			buttons.push( menu.el );
+		}
+
+		buttons.push( remove );
+
+		return buttons;
+	};
+
+	// The section Additions of a component, under the table of its looks: the button that adds one and the table of its additions - no tile, an addition has no picture - which are the draft's
+	const modsBox = function( group, entry, component, view ) {
+
+		const box = el( 'div', 'theme-lab-mods' );
+		const head = el( 'div', 'theme-lab-looks-head' );
+		const create = Nino.adminUi.button( word('mods/add'), function() { addModDialog( group, component, create ) }, { kind : 'secondary', id : 'theme-lab-mod-create-'+ group+ '-'+ component.component } );
+		const mount = el( 'div', 'theme-lab-mods-rows' );
+
+		box.dataset.component = component.component;
+		box.appendChild( el( 'h5', 'theme-lab-component-title', entry.components.length > 1 ? word( 'mods/of', component.label !== '' ? component.label : component.component ) : word('mods/title') ) );
+
+		// Every axis the lab offers has its words made, or the component has them as looks: there is nothing left to add
+		if( modChoices( group, component ).length === 0 ) {
+			create.disabled = true;
+			create.title = word('mods/limit');
+		}
+
+		head.appendChild( create );
+		box.appendChild( head );
+		box.appendChild( mount );
+
+		view.mods[component.component] = Nino.adminUi.table( {
+			mount			: mount,
+			rows			: modRows( group, component ),
+			rowKey		: 'mod',
+			cards			: true,
+			columns		: [
+				{ key : 'text', label : word('mods/col/mod'), primary : true, sortable : false, render : modCell },
+				{ key : 'slug', label : word('mods/col/word'), sortable : false, render : modWordCell },
+				{ key : 'axis', label : word('mods/col/axis'), sortable : false },
+				{ key : 'values', label : word('mods/col/marks'), sortable : false, render : modMarksCell },
+			],
+			labels		: { search : word('components/search'), empty : word('mods/none'), noMatch : word('components/nomatch') },
+			actions		: function( row ) { return modButtons( group, component, row, view ) },
+			actionsInline	: 3,
+			onRowClick	: function( row ) { editLook( group, component, row.mod ) },
+		} );
+
+		return box;
+	};
+
 	// A component with its looks: the button that adds one and how many of the limit it has, the table of its looks and what its standard look reaches
 	const looksBox = function( group, entry, component, view ) {
 
@@ -2833,6 +3398,7 @@
 
 		pane.innerHTML = '';
 		view.tables = Object.create( null );
+		view.mods = Object.create( null );
 		view.waited = isDirty();
 
 		if( entry === undefined || entry.components.length === 0 ) {
@@ -2843,7 +3409,18 @@
 		const list = el( 'div', 'theme-lab-tokens theme-lab-looks' );
 
 		pane.appendChild( Nino.adminUi.hint( word( group === 'page' ? 'page/looks/intro' : 'looks/intro' ) ) );
-		entry.components.forEach( function( component ) { list.appendChild( looksBox( group, entry, component, view ) ) } );
+
+		if( group !== 'page' )
+			pane.appendChild( Nino.adminUi.hint( word('mods/hint') ) );
+
+		entry.components.forEach( function( component ) {
+
+			list.appendChild( looksBox( group, entry, component, view ) );
+
+			// The additions of a component stand under the table of its styles; the page has none
+			if( group !== 'page' )
+				list.appendChild( modsBox( group, entry, component, view ) );
+		} );
 		pane.appendChild( list );
 
 		focusBack( view );
@@ -2856,11 +3433,12 @@
 			return;
 
 		const back = view.refocus;
+		const tables = isMod( view.group, back.component, back.look ) === true ? view.mods : view.tables;
 
 		delete view.refocus;
 
-		if( view.tables[back.component] !== undefined )
-			view.tables[back.component].focusRow( back.look );
+		if( tables[back.component] !== undefined )
+			tables[back.component].focusRow( back.look );
 	};
 
 	// The list of the group that is open says once more what waits for the draft: a button that works on the saved theme is off while a draft stands. Called where the draft changes
@@ -2888,6 +3466,7 @@
 		L.draft = Object.create( null );
 		L.working = Object.create( null );
 		L.shown = Object.create( null );
+		L.mod = null;
 		L.uses = lab.data.uses ?? { known : false, looks : {}, bare : {} };
 		L.mode = lab.data.mode ?? null;
 		L.limits = Object.assign( { looks : 8, label : 200 }, lab.data.limits ?? {} );
@@ -2985,6 +3564,18 @@
 						// The tokens of a look are the working theme's as it moved, unless the draft changed them: the screen edits the label, the ground and the css
 						L.draft[entry.group].looks[component] = L.draft[entry.group].looks[component] ?? {};
 						L.draft[entry.group].looks[component][look] = moved !== undefined && before !== undefined && stable( kept.tokens ) === stable( before.tokens ) ? Object.assign( {}, kept, { tokens : moved.tokens } ) : kept;
+					} );
+				} );
+
+				// The additions the draft made or changed are laid over the additions of the working theme as it moved: a word the draft has is the draft's
+				Object.keys( mine[entry.group].mods ).forEach( function( component ) {
+					Object.keys( mine[entry.group].mods[component] ).forEach( function( mod ) {
+
+						if( stable( mine[entry.group].mods[component][mod] ) === stable( was[entry.group].mods[component]?.[mod] ) )
+							return;
+
+						L.draft[entry.group].mods[component] = L.draft[entry.group].mods[component] ?? {};
+						L.draft[entry.group].mods[component][mod] = mine[entry.group].mods[component][mod];
 					} );
 				} );
 
@@ -3981,7 +4572,9 @@
 			const editor = view.editors[key];
 			const held = editor.owner.count();
 
-			editor.strip.badge( 'tokens', held > 0 ? held : '' );
+			// The editor of an addition has no tabs, and so no badge
+			if( editor.strip !== null )
+				editor.strip.badge( 'tokens', held > 0 ? held : '' );
 		} );
 	};
 
@@ -4004,6 +4597,14 @@
 
 		pane.innerHTML = '';
 		delete T.filters[owner.prefix];
+
+		// The editor of an addition says what its values are for and how many elements of the preview carry it
+		if( editor.mod === true ) {
+			pane.appendChild( Nino.adminUi.hint( word('mods/editor/hint') ) );
+			editor.preview = el( 'p', 'nino-admin-hint theme-lab-mod-preview' );
+			editor.preview.setAttribute( 'role', 'status' );
+			pane.appendChild( editor.preview );
+		}
 
 		if( component === undefined || component.tokens.length === 0 ) {
 			pane.appendChild( Nino.adminUi.emptyState( word('component/tokens/none') ) );
@@ -4038,7 +4639,7 @@
 			return CO.views[group];
 
 		const name = componentList().find( function( one ) { return one.group === group } ).name;
-		const view = { group : group, name : name, el : el( 'div', 'theme-lab-component-view' ), list : el( 'div', 'theme-lab-looks-view' ), edit : el( 'div', 'theme-lab-look-editor' ), editors : Object.create( null ), tables : Object.create( null ), waited : null, cssHost : undefined };
+		const view = { group : group, name : name, el : el( 'div', 'theme-lab-component-view' ), list : el( 'div', 'theme-lab-looks-view' ), edit : el( 'div', 'theme-lab-look-editor' ), editors : Object.create( null ), tables : Object.create( null ), mods : Object.create( null ), waited : null, cssHost : undefined };
 
 		view.el.dataset.group = group;
 		view.el.hidden = true;
@@ -4065,6 +4666,10 @@
 
 		if( held === undefined )
 			return null;
+
+		// An addition is a word of the component that is none of its looks
+		if( isMod( group, component, look ) === true )
+			return held;
 
 		return look === 'regular' || held.schema.some( function( one ) { return one.look === look } ) === true || L.draft[group]?.looks[component]?.[look] !== undefined ? held : null;
 	};
@@ -4113,8 +4718,10 @@
 			return view.editors[key];
 
 		const base = look === 'regular';
-		const keys = base ? SUBS.filter( function( one ) { return one !== 'details' } ) : SUBS;
-		const editor = { group : group, component : component, look : look, base : base, keys : keys, owner : base ? baseOwner( group, component ) : lookOwner( group, component, look ), el : el( 'div', 'theme-lab-look-editor-one' ), panes : Object.create( null ), strip : null, row : null, had : null };
+		const mod = isMod( group, component, look );
+		// The editor of an addition is the tab Tokens alone: an addition has no css and no details, and so no strip of tabs
+		const keys = mod ? [ SUBS[0] ] : ( base ? SUBS.filter( function( one ) { return one !== 'details' } ) : SUBS );
+		const editor = { group : group, component : component, look : look, base : base, mod : mod, keys : keys, owner : mod ? modOwner( group, component, look ) : ( base ? baseOwner( group, component ) : lookOwner( group, component, look ) ), preview : null, el : el( 'div', 'theme-lab-look-editor-one' ), panes : Object.create( null ), strip : null, row : null, had : null };
 
 		editor.el.dataset.component = component;
 		editor.el.dataset.look = look;
@@ -4133,12 +4740,13 @@
 
 		drawTokens( editor );
 
-		if( base === false ) {
+		if( base === false && mod === false ) {
 			drawLookCss( editor );
 			drawDetails( editor );
 		}
 
-		stripOf( editor, tab );
+		if( mod === false )
+			stripOf( editor, tab );
 
 		return editor;
 	};
@@ -4403,7 +5011,7 @@
 
 		const editor = CO.views[group]?.editors[component+ '.'+ look];
 
-		if( editor === undefined || editor.base === true )
+		if( editor === undefined || editor.base === true || editor.mod === true )
 			return;
 
 		if( editor.had !== ( L.draft[group]?.looks[component]?.[look] !== undefined ) )
@@ -4425,7 +5033,7 @@
 
 				const editor = view.editors[key];
 
-				if( editor.base === true )
+				if( editor.base === true || editor.mod === true )
 					return;
 
 				if( editor.row !== null && editor.row.timer === null && S.pending[editor.row.key] !== true )
@@ -4638,11 +5246,21 @@
 				if( editor.base === true && group !== 'page' )
 					mountCss( editor );
 
-				editor.strip.select( shown );
+				if( editor.strip !== null )
+					editor.strip.select( shown );
 
-				if( group !== 'page' )
+				if( editor.mod === true ) {
+
+					// The preview shows no style for an addition: the elements of its component carry its class
+					if( Object.keys( L.shown[group] ?? {} ).length > 0 )
+						showLook( group, '', '' );
+
+					showMod( group, target.component, target.look );
+				} else if( group !== 'page' ) {
+					hideMod();
 					showLook( group, target.component, target.look );
-			} else
+				}
+			} else if( editor.strip !== null )
 				editor.strip.select( shown );
 		}
 
@@ -4743,6 +5361,7 @@
 
 		const open = CO.edit;
 
+		modsBlocked();
 		pruneEditors();
 		repaintEditors();
 

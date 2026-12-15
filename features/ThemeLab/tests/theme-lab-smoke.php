@@ -1247,6 +1247,156 @@ $treeEight = labTree( $dir );
 [ $status, $body ] = $put( [ ThemeLab::partPath( 'section' ) => $sectionPart( [ 'section-wrap' => [ 'ninth' => [ 'label' => $label( 'Ninth' ) ] ] ] ) ] );
 check( 'the ninth is refused with 409 by the kernel\'s check, which says looks, and nothing is written', $status === 409 && in_array( 'looks', $body['params'] ?? [], true ) === true && labTree( $dir ) === $treeEight );
 
+echo "\n- additions\n";
+
+$sheetMods = static fn(): string => (string) file_get_contents( \Nino\Filesystem::path( $app, Theme::SHEET ) );
+$modsOf = static fn( string $component = 'section-title' ): array => json_decode( $working()[ThemeLab::partPath( 'section' )], true )['mods'][$component] ?? [];
+$listed = static function( string $component ) use ( &$app ): array {
+	[ , $list ] = labCall( $app, 'list' );
+	return array_column( array_column( $list['looks'], null, 'group' )['section']['components'], null, 'component' )[$component];
+};
+
+/** The part.json of the group section with the additions the screen holds: all of them, as the screen writes them - a component or a word that is not in the map is not in the file */
+$modsPart = static function( array $mods, array $looks = [] ) use ( &$app, $working ): string {
+
+	$json = json_decode( $working()[ThemeLab::partPath( 'section' )], true ) ?? [ 'contract' => ThemeLab::contract( $app, 'section' ) ];
+
+	foreach( $looks as $component => $words )
+		foreach( $words as $word => $entry )
+			$json['looks'][$component][$word] = $entry;
+
+	if( $mods === [] )
+		unset( $json['mods'] );
+	else
+		$json['mods'] = $mods;
+
+	return (string) json_encode( $json, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE );
+};
+
+$caps = [ 'tokens' => [ 'section-title.transform' => 'uppercase' ] ];
+$bold = [ 'tokens' => [ 'section-title.weight' => '800' ] ];
+
+$title = $listed( 'section-title' );
+check( 'the list gives each component its additions - none to begin with - and the axes of the kernel that hold a word, in the order of the kernel, each with its words', ( $title['mods'] ?? null ) === [] && array_column( $title['axes'] ?? [], 'axis' ) === [ 'density', 'size', 'corner', 'type', 'colour', 'depth', 'layout', 'fill', 'line' ]
+	&& array_column( $title['axes'], 'words', 'axis' ) === array_filter( \Nino\Components::MODS, static fn( array $words ): bool => $words !== [] ) );
+$coveredOf = static fn( array $component ): array => array_filter( array_column( $component['axes'], 'covered', 'axis' ) );
+check( '...with the words an attribute of the component says already, word by word: section-title has size for small and large, section-row has gap for dense and airy and halign for center and spread, a wrap has none',
+	$coveredOf( $title ) === [ 'size' => [ 'small' => 'size', 'large' => 'size' ] ] && $coveredOf( $listed( 'section-row' ) ) === [ 'density' => [ 'dense' => 'gap', 'airy' => 'gap' ], 'layout' => [ 'center' => 'halign', 'spread' => 'halign' ] ] && $coveredOf( $listed( 'section-wrap' ) ) === [] );
+check( '...an axis is covered for a word and offered for the others: button-group has align for center and not for stacked, spread and columns; button has tone for quiet and not for accent and ink',
+	$coveredOf( $listed( 'section-col' ) )['layout'] === [ 'center' => 'align' ] && array_column( $listed( 'section-col' )['axes'], 'words', 'axis' )['layout'] === [ 'center', 'stacked', 'spread', 'columns' ] );
+[ , $list ] = labCall( $app, 'list' );
+$pageComponent = array_column( array_column( $list['looks'], null, 'group' )['page']['components'], null, 'component' )['page'];
+check( 'the page has no additions and no axis', ( $pageComponent['mods'] ?? null ) === [] && ( $pageComponent['axes'] ?? null ) === [] );
+
+// The list of the words an attribute says is measured at the schemas: each component has the attribute, each word is a word of the kernel, and the attribute is one that its options or its meaning makes the same word
+$schemas = [];
+
+foreach( glob( NINO_FEATURES_DIR. '/*/components/*/component.php' ) ?: [] as $file )
+	$schemas[basename( dirname( $file ) )] = (array) include $file;
+
+$allWords = array_merge( ...array_values( \Nino\Components::MODS ) );
+$missing = [];
+
+foreach( ThemeLab::ATTRIBUTE_MODS as $component => $words )
+	foreach( $words as $word => $attribute )
+		if( in_array( $word, $allWords, true ) === false || isset( $schemas[$component]['attributes'][$attribute] ) === false )
+			$missing[] = $component. '.'. $word. ' ('. $attribute. ')';
+
+check( 'every entry of the list of words an attribute says is a word of the kernel and an attribute its component has: '. implode( ', ', $missing ), $missing === [] && ThemeLab::ATTRIBUTE_MODS !== [] );
+check( '...size says small and large for the five components of the first list, and quiet is the word tone of the button has among its options', array_keys( array_filter( ThemeLab::ATTRIBUTE_MODS, static fn( array $words ): bool => ( $words['small'] ?? '' ) === 'size' && ( $words['large'] ?? '' ) === 'size' ) ) === [ 'button', 'icon', 'section-title', 'text', 'social' ]
+	&& ThemeLab::ATTRIBUTE_MODS['button']['quiet'] === 'tone' && in_array( 'quiet', $schemas['button']['attributes']['tone']['options'], true ) === true && isset( ThemeLab::ATTRIBUTE_MODS['button']['ink'] ) === false && isset( ThemeLab::ATTRIBUTE_MODS['button']['accent'] ) === false );
+check( '...and the words an attribute does not say are not in it: stacked, spread and columns of button-group, slim and tall of a column, and the components whose size is no size - the width of section-col and footer-col, the height of spacer',
+	array_keys( ThemeLab::ATTRIBUTE_MODS['button-group'] ) === [ 'center' ] && isset( ThemeLab::ATTRIBUTE_MODS['section-col']['slim'] ) === false && isset( ThemeLab::ATTRIBUTE_MODS['section-col']['small'] ) === false && isset( ThemeLab::ATTRIBUTE_MODS['footer-col'] ) === false && isset( ThemeLab::ATTRIBUTE_MODS['spacer'] ) === false );
+
+$stampMods = Theme::stamp( $app );
+[ $status, $made ] = $put( [ ThemeLab::partPath( 'section' ) => $modsPart( [ 'section-title' => [ 'caps' => $caps ] ] ) ] );
+check( 'an addition is saved: its entry is in the part.json with its tokens and nothing else, the stamp moved, it is a soft change and the answer carries the list', $status === 200 && $modsOf() === [ 'caps' => $caps ] && Theme::stamp( $app ) !== $stampMods && $states() === [] && is_array( $made['looks'] ?? null ) );
+check( '...and the build has it: its rule is under the class of the addition, after the looks, with the value', str_contains( $sheetMods(), ".section-title--mod-caps {\n\t--section-title-transform: uppercase;\n}" ) === true );
+$title = $listed( 'section-title' );
+check( 'the list gives it: the word, its axis and its tokens', ( $title['mods'] ?? [] ) === [ [ 'mod' => 'caps', 'axis' => 'type', 'tokens' => $caps['tokens'] ] ] );
+[ $status ] = $put( [ ThemeLab::partPath( 'section' ) => $modsPart( [ 'section-title' => [ 'caps' => [ 'tokens' => [ 'section-title.transform' => 'none' ] ], 'bold' => $bold ] ] ) ] );
+check( 'a value is changed and a second addition is made in one save: the part has both, and holds them sorted by their words as Theme writes a part', $status === 200 && $modsOf() === [ 'bold' => $bold, 'caps' => [ 'tokens' => [ 'section-title.transform' => 'none' ] ] ] );
+check( '...and the list gives them in the order of the axes of the kernel, which is the order the drawing writes the classes in: type has caps before bold', array_column( $listed( 'section-title' )['mods'], 'mod' ) === [ 'caps', 'bold' ] );
+$treeMods = labTreeStable( $dir );
+[ $status ] = $put( [ ThemeLab::partPath( 'section' ) => $modsPart( [ 'section-title' => [ 'caps' => [ 'tokens' => [ 'section-title.transform' => 'none' ] ], 'bold' => $bold ] ] ) ] );
+check( 'the same draft saved twice is the same bytes', $status === 200 && labTreeStable( $dir ) === $treeMods );
+
+echo "\n- what stops an addition\n";
+
+$refuseMod = static function( string $why, array $mods, string $code, ?array $params, array $looks = [] ) use ( $put, $modsPart, &$said, $dir ): void {
+
+	$tree = labTreeStable( $dir );
+	[ $status, $body ] = $put( [ ThemeLab::partPath( 'section' ) => $modsPart( $mods, $looks ) ] );
+	$said[$code] = $body['code'] ?? '';
+	check( $why. ' is refused with 400 and the code '. $code. ( $params === null ? '' : ' with '. implode( ', ', $params ) ). ', and nothing is written', $status === 400 && ( $body['code'] ?? '' ) === $code && ( $params === null || ( $body['params'] ?? [] ) === $params ) && labTreeStable( $dir ) === $tree );
+};
+
+$kept = [ 'caps' => [ 'tokens' => [ 'section-title.transform' => 'none' ] ], 'bold' => $bold ];
+$refuseMod( 'a word that is none of the kernel\'s', [ 'section-title' => $kept + [ 'glow' => $caps ] ], 'theme-lab_mod_word', [ 'glow' ] );
+$refuseMod( 'a word of a component whose attribute says the axis (section-row has gap for dense)', [ 'section-row' => [ 'dense' => [ 'tokens' => [ 'section-row.gap' => '1rem' ] ] ], 'section-title' => $kept ], 'theme-lab_mod_axis', [ 'section-row', 'dense', 'gap' ] );
+$refuseMod( 'the word large for section-title, whose attribute size says the axis size', [ 'section-title' => $kept + [ 'large' => [ 'tokens' => [ 'section-title.size' => '2rem' ] ] ] ], 'theme-lab_mod_axis', [ 'section-title', 'large', 'size' ] );
+$refuseMod( 'an addition with no value', [ 'section-title' => $kept + [ 'light' => [ 'tokens' => [] ] ] ], 'theme-lab_mod_tokens', [ 'light', 'section-title' ] );
+$refuseMod( 'a token that the project does not have', [ 'section-title' => $kept + [ 'light' => [ 'tokens' => [ 'section-title.nothing' => '1' ] ] ] ], 'theme-lab_token', [ 'section-title.nothing' ] );
+$refuseMod( 'a value the token does not take', [ 'section-title' => $kept + [ 'light' => [ 'tokens' => [ 'section-title.transform' => 'sideways' ] ] ] ], 'theme-lab_value', [ 'section-title.transform', 'sideways' ] );
+$refuseMod( 'a label in the entry of an addition', [ 'section-title' => $kept + [ 'light' => $caps + [ 'label' => $label( 'Light' ) ] ] ], 'theme-lab_part', null );
+$refuseMod( 'a component that is no component of the group', [ 'section-title' => $kept, 'button' => [ 'pill' => [ 'tokens' => [ 'button.radius' => '1rem' ] ] ] ], 'theme-lab_part', null );
+$refuseMod( 'a map that holds no entry', [ 'section-title' => $kept + [ 'light' => 'text' ] ], 'theme-lab_part', null );
+$refuseMod( 'a look of the component with the word of an addition', [ 'section-title' => $kept ], 'theme-lab_look_mod', [ 'section-title', 'bold' ], [ 'section-title' => [ 'bold' => [ 'label' => $label( 'Bold' ) ] ] ] );
+
+// A word that is a look of the working theme is no addition: the other way round, the look is there first
+[ $status ] = $put( [ ThemeLab::partPath( 'section' ) => $modsPart( [ 'section-title' => $kept ], [ 'section-title' => [ 'airy' => [ 'label' => $label( 'Airy' ) ] ] ] ) ] );
+check( 'a look of the component with a word that no addition has is saved beside the additions', $status === 200 && ( json_decode( $working()[ThemeLab::partPath( 'section' )], true )['looks']['section-title']['airy']['label'] ?? [] ) === $label( 'Airy' ) );
+$refuseMod( 'an addition with the word of a look of the working theme', [ 'section-title' => $kept + [ 'airy' => [ 'tokens' => [ 'section-title.space' => '3rem' ] ] ] ], 'theme-lab_mod_look', [ 'section-title', 'airy' ] );
+$refuseMod( 'an addition of the page', [ 'page' => [ 'dense' => [ 'tokens' => [ 'radius' => '1rem' ] ] ], 'section-title' => $kept ], 'theme-lab_part', null );
+
+[ $status, $body ] = $put( [ ThemeLab::partPath( 'page' ) => (string) json_encode( [ 'contract' => ThemeLab::contract( $app, 'page' ), 'mods' => [ 'page' => [ 'dense' => [ 'tokens' => [ 'radius' => '1rem' ] ] ] ] ] ) ] );
+check( 'the part of the page takes no addition: refused with 400 and the code theme-lab_part', $status === 400 && ( $body['code'] ?? '' ) === 'theme-lab_part' );
+
+echo "\n- an addition of a word an attribute says is shown and taken away\n";
+
+// The theme has it: a theme from outside the lab may - the kernel takes it - and the lab shows it, lets its value change and takes it away; it makes none
+$rowPart = json_decode( $working()[ThemeLab::partPath( 'section' )], true );
+$rowPart['mods']['section-row'] = [ 'dense' => [ 'tokens' => [ 'section-row.gap' => '1rem' ] ] ];
+$written = Theme::write( $app, [ ThemeLab::partPath( 'section' ) => (string) json_encode( $rowPart, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES ) ], Theme::stamp( $app ) );
+$row = $listed( 'section-row' );
+check( 'the theme has an addition of a covered axis and the list shows it with its axis and the attribute that says the word', $written['problem'] === null && ( $row['mods'] ?? [] ) === [ [ 'mod' => 'dense', 'axis' => 'density', 'tokens' => [ 'section-row.gap' => '1rem' ] ] ] && array_column( $row['axes'], 'covered', 'axis' )['density']['dense'] === 'gap' );
+$withRow = static fn( array $row ): array => [ 'section-row' => $row, 'section-title' => [ 'caps' => [ 'tokens' => [ 'section-title.transform' => 'none' ] ], 'bold' => $bold ] ];
+[ $status ] = $put( [ ThemeLab::partPath( 'section' ) => $modsPart( $withRow( [ 'dense' => [ 'tokens' => [ 'section-row.gap' => '2rem' ] ] ] ) ) ] );
+check( '...a value of it changes', $status === 200 && ( json_decode( $working()[ThemeLab::partPath( 'section' )], true )['mods']['section-row']['dense']['tokens'] ?? [] ) === [ 'section-row.gap' => '2rem' ] );
+$refuseMod( 'a save that leaves out an addition the working theme has', [ 'section-title' => [ 'caps' => [ 'tokens' => [ 'section-title.transform' => 'none' ] ], 'bold' => $bold ] ], 'theme-lab_part', null );
+
+echo "\n- an addition is taken away: a hard change, the state first\n";
+
+$statesBefore = $states();
+$treeRemove = labTreeStable( $dir );
+[ $status, $body ] = labCall( $app, 'remove', [ 'stamp' => Theme::stamp( $app ), 'group' => 'section', 'component' => 'section-row', 'mod' => 'dense' ] );
+$said['theme-lab_mod_hard'] = $body['code'] ?? '';
+check( 'taking an addition away without the flag hard is refused with 409 and the code theme-lab_mod_hard, the component and the word in its words; nothing is changed and no state is saved', $status === 409 && ( $body['code'] ?? '' ) === 'theme-lab_mod_hard' && ( $body['params'] ?? [] ) === [ 'section-row.dense' ] && labTreeStable( $dir ) === $treeRemove && $states() === $statesBefore );
+[ $status, $body ] = labCall( $app, 'remove', [ 'stamp' => Theme::stamp( $app ), 'group' => 'section', 'component' => 'section-row', 'mod' => 'airy', 'hard' => true ] );
+check( 'an addition the working theme has not is refused with 409 and the code theme-lab_no_look', $status === 409 && ( $body['code'] ?? '' ) === 'theme-lab_no_look' && labTreeStable( $dir ) === $treeRemove );
+[ $status, $body ] = labCall( $app, 'remove', [ 'stamp' => 'not the stamp', 'group' => 'section', 'component' => 'section-row', 'mod' => 'dense', 'hard' => true ] );
+check( 'a stamp that is not the working theme\'s is refused with 409 and the code theme-lab_changed', $status === 409 && ( $body['code'] ?? '' ) === 'theme-lab_changed' && labTreeStable( $dir ) === $treeRemove );
+[ $status, $body ] = labCall( $app, 'remove', [ 'stamp' => Theme::stamp( $app ), 'group' => 'section', 'component' => 'section-row', 'mod' => 'dense', 'hard' => true, 'maintenance' => true ] );
+check( 'with the flag it is taken away: the state of the theme is saved first, the component has no key in the part, the answer has the list anew without it', $status === 200 && ( $body['hard'] ?? null ) === true && ( $body['state'] ?? '' ) !== '' && count( $states() ) === count( $statesBefore ) + 1 && in_array( $body['state'], $states(), true ) === true
+	&& isset( json_decode( $working()[ThemeLab::partPath( 'section' )], true )['mods']['section-row'] ) === false && array_keys( $modsOf() ) === [ 'bold', 'caps' ] && array_column( array_column( array_column( $body['looks'], null, 'group' )['section']['components'], null, 'component' )['section-row']['mods'], 'mod' ) === [] );
+$modState = \Nino\Modules\Theme\States::get( $app, (string) ( $body['state'] ?? '' ) );
+$themeWordsMod = [ 'en_US' => (array) include dirname( __DIR__, 2 ). '/Theme/text/en_US.php', 'de_DE' => (array) include dirname( __DIR__, 2 ). '/Theme/text/de_DE.php' ];
+check( '...the state says the occasion remove-mod and the component and the word, and the panel Theme has words for that occasion in both languages with the word in them', ( $modState['occasion'] ?? '' ) === 'remove-mod' && ( $modState['detail'] ?? '' ) === 'section-row.dense'
+	&& substr_count( $themeWordsMod['en_US']['[[/_admin/theme/occasion/remove-mod]]'] ?? '', '%s' ) === 1 && substr_count( $themeWordsMod['de_DE']['[[/_admin/theme/occasion/remove-mod]]'] ?? '', '%s' ) === 1 );
+check( '...and the website is not in the maintenance mode afterwards, whatever the request asked: an addition holds values alone', array_key_exists( 'maintenance', $body ) === true && $body['maintenance'] === null && ( $app['/nino/maintenance/status'] ?? false ) !== true && ( \Nino\Modules\Theme\Admin::mode( $app )['on'] ?? false ) === false );
+// The theme keeps ten states: the rest of this part makes one more, so the caps of the title go by a write of the theme and not by an action
+$seed = json_decode( $working()[ThemeLab::partPath( 'section' )], true );
+unset( $seed['mods']['section-title']['caps'] );
+$seeded = Theme::write( $app, [ ThemeLab::partPath( 'section' ) => (string) json_encode( $seed, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES ) ], Theme::stamp( $app ) );
+[ $status ] = labCall( $app, 'remove', [ 'stamp' => Theme::stamp( $app ), 'group' => 'section', 'component' => 'section-title', 'mod' => 'bold', 'hard' => true ] );
+check( 'the last addition of the part taken away leaves no key mods in the part, no card of a component and no rule in the build, and it saves a state first', $seeded['problem'] === null && $status === 200 && array_key_exists( 'mods', json_decode( $working()[ThemeLab::partPath( 'section' )], true ) ) === false && str_contains( $sheetMods(), '--mod-' ) === false && count( $states() ) === count( $statesBefore ) + 2 );
+ninoUser( $app, 'theme-only@example.com', [ Theme::PERM ] );
+[ $status, $body ] = labCall( $app, 'remove', [ 'stamp' => Theme::stamp( $app ), 'group' => 'section', 'component' => 'section-title', 'mod' => 'bold', 'hard' => true ] );
+check( 'with the right of Theme alone taking an addition away is refused with 403', $status === 403 && ( $body['code'] ?? '' ) === 'not_allowed' );
+ninoUser( $app, 'maker@example.com', [ ThemeLab::PERM ] );
+$log = \Nino\Modules\ThemeLab\Admin::log( 'theme-lab/remove', [ 'group' => 'section', 'component' => 'section-title', 'mod' => 'bold' ] );
+check( 'the activity log says an addition and not a look', str_contains( $log, 'addition "bold"' ) === true && str_contains( $log, 'look' ) === false );
+
 echo "\n- the right and the stamp\n";
 
 $treeRight = labTree( $dir );
@@ -1929,7 +2079,7 @@ echo "\nJ. The words\n";
 // Every code the actions said in this run has its sentence in both languages, and no sentence of an error is left that no action said
 $codes = array_values( array_unique( array_filter( $said ) ) );
 sort( $codes );
-check( 'the refusals the sections above got are the thirty-nine of the panel: '. implode( ', ', $codes ), $codes === [ 'theme-lab_brand', 'theme-lab_changed', 'theme-lab_css', 'theme-lab_css_large', 'theme-lab_detail', 'theme-lab_drawn', 'theme-lab_exists', 'theme-lab_files', 'theme-lab_hard', 'theme-lab_large', 'theme-lab_look_css', 'theme-lab_look_directions', 'theme-lab_look_ground', 'theme-lab_look_label', 'theme-lab_look_regular', 'theme-lab_look_word', 'theme-lab_name', 'theme-lab_no_look', 'theme-lab_no_part', 'theme-lab_no_theme', 'theme-lab_part', 'theme-lab_part_css', 'theme-lab_part_page', 'theme-lab_path',
+check( 'the refusals the sections above got are the forty-five of the panel: '. implode( ', ', $codes ), $codes === [ 'theme-lab_brand', 'theme-lab_changed', 'theme-lab_css', 'theme-lab_css_large', 'theme-lab_detail', 'theme-lab_drawn', 'theme-lab_exists', 'theme-lab_files', 'theme-lab_hard', 'theme-lab_large', 'theme-lab_look_css', 'theme-lab_look_directions', 'theme-lab_look_ground', 'theme-lab_look_label', 'theme-lab_look_mod', 'theme-lab_look_regular', 'theme-lab_look_word', 'theme-lab_mod_axis', 'theme-lab_mod_hard', 'theme-lab_mod_look', 'theme-lab_mod_tokens', 'theme-lab_mod_word', 'theme-lab_name', 'theme-lab_no_look', 'theme-lab_no_part', 'theme-lab_no_theme', 'theme-lab_part', 'theme-lab_part_css', 'theme-lab_part_page', 'theme-lab_path',
 	'theme-lab_picture_decode', 'theme-lab_picture_empty', 'theme-lab_picture_fit', 'theme-lab_picture_moving', 'theme-lab_picture_type', 'theme-lab_picture_webp', 'theme-lab_refused', 'theme-lab_standard', 'theme-lab_take_hard', 'theme-lab_take_missing', 'theme-lab_take_path', 'theme-lab_taken', 'theme-lab_token', 'theme-lab_used', 'theme-lab_value' ] );
 
 // The refusals of the area Blocks are said and held to their words by theme-lab-blocks-smoke.php, those of taking a block and of keeping one by theme-lab-take-smoke.php

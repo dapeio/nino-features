@@ -27,6 +27,10 @@ namespace Nino\Modules {
 										The page is a group of this list as well, with one component, page: its looks are looks.page.<look> and standard.page in parts/page/part.json - with hidden, which only a look of the page has - and a css file each,
 										parts/page/looks/page.<look>.css, held to the rule of a look of the page (pageLookCss()); they are saved, taken away and taken from a theme as the looks of a component are.
 	 *
+	 *										A component has additions beside its looks: the words of \Nino\Components::MODS that the working theme gives token values in the key mods of its part.json (mods.<component>.<word>.tokens, no label, no css).
+	 *										looks() gives them with the axes for each component - the lab offers all but the words an attribute of the component says already (ATTRIBUTE_MODS) - and problem() holds what the screen writes of them
+	 *										to what the lab takes: a word of the kernel, an axis the lab offers, no word that is a look of the component as well, tokens that are held as the tokens of a look are.
+	 *
 	 *										The area Parts is the part of each group of the register: where it came from (the source of its part.json, none for a part of the theme's own), its contract,
 	 *										whether it applies or rests - the report of the compiler, with the register of the project for a group whose feature is off - and its css (part.css), which the rule of the kernel for a
 	 *										part holds with the components of the group. partList() gives them to the screen, partCssProblem() holds the css of a part to what the lab takes, and partRemoval() makes the
@@ -123,7 +127,28 @@ namespace Nino\Modules {
 		public const int DROPPED = 20;
 
 		// What the screen changes of a part: the keys of its part.json that are not the contract and the source
-		private const array PART_EDITS = [ 'tokens', 'looks', 'standard' ];
+		private const array PART_EDITS = [ 'tokens', 'looks', 'standard', 'mods' ];
+
+		// The words of the additions (\Nino\Components::MODS) that an attribute of a component says already: component => [ word => the attribute ]. Where an attribute says the word there is no addition of it (a call that
+		// names both would set one thing twice), so the lab offers no such word for the component and refuses to make one; an addition the theme has of such a word is shown and may be changed and taken away. The axis stays
+		// offered for the words the attribute does not say. Measured at the options of the attributes in the schemas, word by word: the name of an attribute is no rule - size is the width of section-col and footer-col and the
+		// height of spacer, none of which is the axis size, and the height of a wrap (a share of the screen) and the ground of a section (the surface behind it) are none of the words of density and colour - so only what is the same thing is here
+		public const array ATTRIBUTE_MODS = [
+			// size: the options s, m, l (xl) of size are small and large of the axis; social has small and large among its options
+			'button'				=> [ 'small' => 'size', 'large' => 'size', 'quiet' => 'tone' ],
+			'icon'					=> [ 'small' => 'size', 'large' => 'size' ],
+			'section-title'	=> [ 'small' => 'size', 'large' => 'size' ],
+			'text'					=> [ 'small' => 'size', 'large' => 'size' ],
+			'social'				=> [ 'small' => 'size', 'large' => 'size' ],
+			// density: the padding of a column and the gap of a row and of a slider are the room that dense and airy say; slim and tall are heights and are not said
+			'section-col'		=> [ 'dense' => 'pad', 'airy' => 'pad', 'center' => 'align' ],
+			'section-row'		=> [ 'dense' => 'gap', 'airy' => 'gap', 'center' => 'halign', 'spread' => 'halign' ],
+			'slider'				=> [ 'dense' => 'gap', 'airy' => 'gap' ],
+			// layout: the options center of align, and center and between (spread) of halign, are those words; stacked is no option of any of them, and the columns of a gallery are the word columns
+			'button-group'	=> [ 'center' => 'align' ],
+			'collection-col'	=> [ 'center' => 'align' ],
+			'gallery'				=> [ 'columns' => 'columns' ],
+		];
 
 		// The group whose demo the request names, '' for none, whether the demo is drawn without the scripts of the site (the tile of a look), and whether it is drawn as a page of the site (the tile of a look of the page)
 		private static string $_demo = '';
@@ -489,8 +514,8 @@ namespace Nino\Modules {
 					$cut = true;
 				}
 
-				// A component that has no look of its own in the part, and a component that has no standard, are no keys; nor are looks and standard where none is left
-				foreach( [ 'looks', 'standard' ] as $key )
+				// A component that has no look of its own in the part, a component that has no standard and a component that has no addition are no keys; nor are looks, standard and mods where none is left
+				foreach( [ 'looks', 'standard', 'mods' ] as $key )
 					if( is_array( $json ) === true && is_array( $json[$key] ?? null ) === true ) {
 
 						$kept = array_filter( $json[$key], static fn( mixed $one ): bool => $one !== [] && $one !== '' );
@@ -699,7 +724,7 @@ namespace Nino\Modules {
 
 		/**
 		 *	What is wrong with the files of a draft that is to be saved, the first fault: each file is the part.json of the page or of a group of the register, holds
-		 *	what the working theme's part holds and only its tokens, its looks and its standard differ - which _looksProblem() holds to what the lab takes, for the page as for a group -, and each token that
+		 *	what the working theme's part holds and only its tokens, its looks, its standard and its mods differ - which _looksProblem() and _modsProblem() hold to what the lab takes, for the page as for a group -, and each token that
 		 *	differs from the working theme's is one of the project with a value its kind takes -
 		 *	\Nino\Components::validValue(), which is the check; the browser checks coarsely - or it is the css of a look of a component of a group or of a look of the page (lookCssProblem()), or the theme.css, which the rule of the kernel for the css of a theme takes whole or
 		 *	refuses with its findings, or the theme.json, whose key and source are the working theme's and whose brand is the working theme's, none, or what the project holds in Design
@@ -768,6 +793,9 @@ namespace Nino\Modules {
 					return [ 'code' => 'theme-lab_part', 'params' => [ $path ] ];
 
 				if( ( $problem = self::_looksProblem( $appData, $group, $path, $json, $held ) ) !== null )
+					return $problem;
+
+				if( ( $problem = self::_modsProblem( $appData, $group, $path, $json, $held ) ) !== null )
 					return $problem;
 
 				$had = (array) ( $held['tokens'] ?? [] );
@@ -865,6 +893,10 @@ namespace Nino\Modules {
 					if( strlen( $word ) > \Nino\Components::NAME_LENGTH || preg_match( \Nino\Components::NAME, $word ) !== 1 )
 						return [ 'code' => 'theme-lab_look_word', 'params' => [ self::_clean( $word, \Nino\Components::NAME_LENGTH ) ] ];
 
+					// A word is a look or an addition of a component, never both: the kernel refuses the part (mod-look) with a sentence that does not say which word it is
+					if( is_array( $json['mods'] ?? null ) === true && is_array( $json['mods'][$component] ?? null ) === true && array_key_exists( $word, $json['mods'][$component] ) === true )
+						return [ 'code' => 'theme-lab_look_mod', 'params' => [ self::_clean( $component, \Nino\Components::NAME_LENGTH ), $word ] ];
+
 					// Where a look came from is what the theme says of it: the screen keeps what is there and writes none
 					if( self::_sorted( [ 'source' => $entry['source'] ?? null ] ) !== self::_sorted( [ 'source' => $was[$component][$word]['source'] ?? null ] ) )
 						return $part;
@@ -895,6 +927,85 @@ namespace Nino\Modules {
 
 				if( is_string( $component ) === false || in_array( $component, $components, true ) === false || is_string( $word ) === false || in_array( $word, $have, true ) === false )
 					return [ 'code' => 'theme-lab_standard', 'params' => [ self::_clean( (string) $component, \Nino\Components::NAME_LENGTH ), self::_clean( is_string( $word ) === true ? $word : '', \Nino\Components::NAME_LENGTH ) ] ];
+			}
+
+			return null;
+		}
+
+		/**
+		 *	What is wrong with the additions of the part of a group that is to be saved: an addition the working theme has stays - taking one away is modRemoval() - and one that is new or changed is the entry { tokens } and nothing else (the word is its name: no label, no css, no ground), of a component of the group, with a word of
+		 *	\Nino\Components::MODS, in an axis the lab offers for the component (ATTRIBUTE_MODS: a word an attribute says already is not made, one the theme has may be changed), that is no look of the component - of its schema or of
+		 *	the part - and with tokens that are held as the tokens of a look are, at least one. The page has no additions
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$group				PAGE or a group of the register
+		 *	@param		string		$path					The path of its part.json
+		 *	@param		array			$json					The part of the draft
+		 *	@param		array			$held					The part of the working theme, or the part a group begins with
+		 *
+		 *	@return 	array|null								null where all is as it should be; else [ 'code', 'params' ]
+		 */
+		private static function _modsProblem( array &$appData, string $group, string $path, array $json, array $held ): ?array {
+
+			$mods = $json['mods'] ?? [];
+			$was = $held['mods'] ?? [];
+			$part = [ 'code' => 'theme-lab_part', 'params' => [ $path ] ];
+
+			if( is_array( $mods ) === false || is_array( $was ) === false )
+				return $part;
+
+			// The page has no additions: its part.json says none, whatever the working theme's says
+			if( $group === self::PAGE )
+				return self::_sorted( $mods ) === self::_sorted( $was ) ? null : $part;
+
+			// An addition the working theme has stays: taking one away is modRemoval(), which saves a state first - a page that names the word is drawn without it afterwards, and no one can say which
+			foreach( $was as $component => $words )
+				foreach( is_array( $words ) === true ? array_keys( $words ) : [] as $word )
+					if( is_array( $mods[$component] ?? null ) === false || array_key_exists( $word, $mods[$component] ) === false )
+						return $part;
+
+			$components = array_map( 'strval', (array) \Nino\Components::groups( $appData )[$group]['components'] );
+			$schemas = \Nino\Components::components( $appData );
+			$axes = [];
+
+			foreach( \Nino\Components::MODS as $axis => $words )
+				foreach( $words as $word )
+					$axes[$word] = $axis;
+
+			foreach( $mods as $component => $words ) {
+
+				if( is_string( $component ) === false || is_array( $words ) === false )
+					return $part;
+
+				foreach( $words as $word => $entry ) {
+
+					$word = (string) $word;
+					$had = is_array( $was[$component] ?? null ) === true && array_key_exists( $word, $was[$component] ) === true;
+
+					if( $had === true && self::_sorted( (array) $was[$component][$word] ) === self::_sorted( is_array( $entry ) === true ? $entry : [ $entry ] ) )
+						continue;
+
+					if( in_array( $component, $components, true ) === false || is_array( $entry ) === false || array_diff_key( $entry, [ 'tokens' => 1 ] ) !== [] || is_array( $entry['tokens'] ?? null ) === false )
+						return $part;
+
+					$name = self::_clean( $component, \Nino\Components::NAME_LENGTH );
+
+					if( isset( $axes[$word] ) === false )
+						return [ 'code' => 'theme-lab_mod_word', 'params' => [ self::_clean( $word, \Nino\Components::NAME_LENGTH ) ] ];
+
+					if( $had === false && isset( self::ATTRIBUTE_MODS[$component][$word] ) === true )
+						return [ 'code' => 'theme-lab_mod_axis', 'params' => [ $name, $word, self::ATTRIBUTE_MODS[$component][$word] ] ];
+
+					if( in_array( $word, array_map( 'strval', array_merge( (array) ( $schemas[$component]['looks'] ?? [] ), array_keys( is_array( $json['looks'][$component] ?? null ) === true ? $json['looks'][$component] : [] ) ) ), true ) === true )
+						return [ 'code' => 'theme-lab_mod_look', 'params' => [ $name, $word ] ];
+
+					// The kernel refuses an addition that sets nothing: the words of an addition are its values
+					if( $entry['tokens'] === [] )
+						return [ 'code' => 'theme-lab_mod_tokens', 'params' => [ $word, $name ] ];
+
+					if( ( $problem = self::_tokensProblem( $appData, $group, $entry['tokens'], (array) ( $was[$component][$word]['tokens'] ?? [] ) ) ) !== null )
+						return $problem;
+				}
 			}
 
 			return null;
@@ -1138,12 +1249,13 @@ namespace Nino\Modules {
 		/**
 		 *	The looks the screen of the area Styles draws, by group: for each group of the register that has components, each component with the looks of its schema (read only: a word and its
 		 *	label), the looks the working theme gives it (the word, the label as the part.json says it and in the language of the screen, the css of the file, where the look came from, and whether
-		 *	the word is one the schema has - the look then colours the built-in look, and the word of the ground the look stands on, '' for none) and the look it draws where a call names none and the words of the grounds a look of it may stand on. A group of a feature that is off is not in the register
+		 *	the word is one the schema has - the look then colours the built-in look, and the word of the ground the look stands on, '' for none) and the look it draws where a call names none and the words of the grounds a look of it may stand on, and its additions (the working theme's, with the axis of each) and the axes that hold words (each with the attribute of the component that says it, '' where the lab offers it). A group of a feature that is off is not in the register
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		string		$locale				The language of the labels
 		 *
 		 *	@return 	array											[ [ 'group', 'label', 'contract', 'part' => the bytes of its part.json, '' where it has none, 'components' => [ [ 'component', 'label', 'standard',
+		 *																	'mods' => [ [ 'mod', 'axis', 'tokens' ], ... ] in the order of the axes, 'axes' => [ [ 'axis', 'words', 'covered' => [ word => the attribute that says it ] ], ... ] the axes that hold a word,
 		 *																	'grounds' => [ [ 'word', 'label' ], ... ] the grounds of its attribute ground but none, [] for a component without it, 'schema' => [ [ 'look', 'label' ], ... ],
 		 *																	'own' => [ [ 'look', 'label', 'text', 'css', 'ground', 'tokens', 'source', 'colours' ], ... ] ], ... ] ], ... ]
 		 */
@@ -1197,8 +1309,9 @@ namespace Nino\Modules {
 					}
 
 					$standard = $part['standard'][$name] ?? 'regular';
+					[ $mods, $axes ] = self::_mods( $name, is_array( $part['mods'][$name] ?? null ) === true ? $part['mods'][$name] : [] );
 
-					$components[] = [ 'component' => $name, 'label' => self::_clean( \Nino\Features::localized( $schema['label'] ?? '', $locale ), 120 ), 'standard' => is_string( $standard ) === true ? $standard : 'regular', 'grounds' => array_map( static fn( string $word ): array => [ 'word' => $word, 'label' => self::_clean( \Nino\Features::localized( $schema['attributes']['ground']['labels'][$word] ?? '', $locale ), 120 ) ], self::_grounds( $schema ) ), 'schema' => $built, 'own' => $own ];
+					$components[] = [ 'component' => $name, 'label' => self::_clean( \Nino\Features::localized( $schema['label'] ?? '', $locale ), 120 ), 'standard' => is_string( $standard ) === true ? $standard : 'regular', 'mods' => $mods, 'axes' => $axes, 'grounds' => array_map( static fn( string $word ): array => [ 'word' => $word, 'label' => self::_clean( \Nino\Features::localized( $schema['attributes']['ground']['labels'][$word] ?? '', $locale ), 120 ) ], self::_grounds( $schema ) ), 'schema' => $built, 'own' => $own ];
 				}
 
 				$answer[] = [ 'group' => $group, 'label' => self::_clean( \Nino\Features::localized( $declared['label'] ?? '', $locale ), 120 ), 'contract' => self::contract( $appData, $group ), 'part' => $bytes, 'components' => $components ];
@@ -1207,6 +1320,33 @@ namespace Nino\Modules {
 			$answer[] = self::_pageLooks( $appData, $files, $locale );
 
 			return $answer;
+		}
+
+		/**
+		 *	The additions of a component for the screen: those the working theme has, each with its axis and its tokens, and the axes of the kernel that hold a word, each with its words and the words an attribute of the component says already
+		 *	(ATTRIBUTE_MODS) with that attribute - the order of both is the order of the axes of the kernel, which is the order the drawing writes the classes of a call in
+		 *
+		 *	@param		string		$component
+		 *	@param		array			$held					The mods of the part.json for the component: word => { tokens }
+		 *
+		 *	@return 	array											[ [ [ 'mod', 'axis', 'tokens' ], ... ], [ [ 'axis', 'words' => [ word, ... ], 'covered' => [ word => attribute ] ], ... ] ]
+		 */
+		private static function _mods( string $component, array $held ): array {
+
+			$mods = [];
+			$axes = [];
+
+			foreach( \Nino\Components::MODS as $axis => $words ) {
+
+				foreach( $words as $word )
+					if( is_array( $held[$word] ?? null ) === true )
+						$mods[] = [ 'mod' => $word, 'axis' => $axis, 'tokens' => is_array( $held[$word]['tokens'] ?? null ) === true ? $held[$word]['tokens'] : [] ];
+
+				if( $words !== [] )
+					$axes[] = [ 'axis' => $axis, 'words' => $words, 'covered' => array_intersect_key( self::ATTRIBUTE_MODS[$component] ?? [], array_flip( $words ) ) ];
+			}
+
+			return [ $mods, $axes ];
 		}
 
 		/**
@@ -1257,6 +1397,8 @@ namespace Nino\Modules {
 					'component'	=> self::PAGE,
 					'label'			=> '',
 					'standard'	=> is_string( $standard ) === true ? $standard : 'regular',
+					'mods'			=> [],
+					'axes'			=> [],
 					'grounds'		=> array_map( static fn( string $word ): array => [ 'word' => $word, 'label' => '' ], array_values( array_diff( \Nino\Components::GROUNDS, [ 'none' ] ) ) ),
 					'schema'		=> [],
 					'own'				=> $own,
@@ -1786,6 +1928,35 @@ namespace Nino\Modules {
 		public static function tally( array $entry ): int {
 
 			return $entry['pages'] + $entry['frames'] + $entry['last'] + $entry['other'] + ( $entry['words'] ?? 0 );
+		}
+
+		/**
+		 *	The files that take an addition away: the part.json of the group without the word, and without its component or its key mods where none is left
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$group				A group of the register
+		 *	@param		string		$component
+		 *	@param		string		$word					The word of the addition
+		 *
+		 *	@return 	array|null								path => the new bytes; null where the working theme has no such addition
+		 */
+		public static function modRemoval( array &$appData, string $group, string $component, string $word ): ?array {
+
+			$path = self::partPath( $group );
+			$part = json_decode( (string) ( \Nino\Modules\Theme::current( $appData )['files'][$path] ?? '' ), true );
+
+			if( $group === self::PAGE || is_array( $part ) === false || is_array( $part['mods'][$component][$word] ?? null ) === false )
+				return null;
+
+			unset( $part['mods'][$component][$word] );
+
+			if( $part['mods'][$component] === [] )
+				unset( $part['mods'][$component] );
+
+			if( $part['mods'] === [] )
+				unset( $part['mods'] );
+
+			return [ $path => (string) json_encode( $part, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ). "\n" ];
 		}
 
 		/**

@@ -56,6 +56,7 @@ return [
 	'[[/_admin/theme/occasion/activate]]'	=> 'Before activating %s',
 	'[[/_admin/theme/occasion/restore]]'	=> 'Before restoring the theme backup from %s',
 	'[[/_admin/theme/occasion/remove-look]]'	=> 'Before deleting the look %s',
+	'[[/_admin/theme/occasion/remove-mod]]'	=> 'Before deleting the addition %s',
 	'[[/_admin/theme/occasion/remove-block]]'	=> 'Before deleting the block %s',
 	'[[/_admin/theme/occasion/remove-variant]]'	=> 'Before deleting the variant %s',
 	'[[/_admin/theme/occasion/remove-part]]'	=> 'Before deleting the part %s',

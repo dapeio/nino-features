@@ -45,7 +45,7 @@ $features = sys_get_temp_dir(). '/nino-theme-lab-looktokens-'. bin2hex( random_b
 mkdir( $features, 0755, true );
 register_shutdown_function( static fn() => lookRemove( $features ) );
 
-foreach( [ 'Basis', 'Design', 'Theme', 'Builder', 'ThemeLab', 'Countdown' ] as $name ) {
+foreach( [ 'Basis', 'Design', 'Theme', 'Builder', 'ThemeLab', 'Countdown', 'Collections', 'Social', 'Gallery', 'Slider' ] as $name ) {
 	lookCopy( dirname( __DIR__, 2 ). '/'. $name, $features. '/'. $name );
 	lookRemove( $features. '/'. $name. '/tests' );
 }
@@ -545,6 +545,133 @@ check( 'a label change of that look is saved: 200, and the token it holds stays 
 [ $status, $body ] = $save( [ 'parts/button/part.json' => $edit( static function( array &$json ): void { $json['looks']['button']['odd']['tokens']['button.other'] = '1rem'; } ) ] );
 check( 'a token that is new to the look is held to the register all the same: 400 theme-lab_token', $status === 400 && ( $body['code'] ?? '' ) === 'theme-lab_token' );
 $fresh();
+
+echo "\nH. The lab: the tokens of an addition\n";
+
+// An addition has the token fields of a look: the same register holds them, the same kinds of value, the same refusals - and the file keeps them beside the looks
+$fresh();
+$take( 'button-round' );
+$modOf = static function( string $word, string $component = 'button' ) use ( $part ): array { return (array) ( $part( 'button' )['mods'][$component][$word] ?? [] ); };
+$editMods = static function( callable $change ) use ( $part ): string {
+
+	$json = $part( 'button' );
+	$change( $json );
+
+	return (string) json_encode( $json, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ). "\n";
+};
+$modTokens = [ 'button.space' => '1.25rem', 'button.radius' => '2rem' ];
+[ $status ] = $save( [ 'parts/button/part.json' => $editMods( static function( array &$json ) use ( $modTokens ): void { $json['mods']['button']['pill'] = [ 'tokens' => $modTokens ]; } ) ] );
+check( 'an addition with a length and a share is saved: 200, the entry has the tokens and nothing else, and the form sorts them by name', $status === 200 && $modOf( 'pill' ) === [ 'tokens' => [ 'button.radius' => '2rem', 'button.space' => '1.25rem' ] ] && array_keys( $modOf( 'pill' )['tokens'] ) === [ 'button.radius', 'button.space' ] );
+check( '...the look of the same part is as it was, and the rule of the addition has both values in the build, the space as the build works it out', ( $lookOf( 'round' )['tokens'] ?? [] ) === $tokens && str_contains( lookSite( $appData ), '.button--mod-pill' ) === true && preg_match( '/\.button--mod-pill \{[^}]*--button-radius: 2rem;[^}]*--button-space: calc\( 1\.25rem \*/s', lookSite( $appData ) ) === 1 );
+[ , $listed ] = lookCall( $appData, 'list' );
+$buttonOf = array_column( array_column( $listed['looks'], null, 'group' )['button']['components'], null, 'component' )['button'];
+check( 'the list has the tokens of an addition as a map, with its axis, and the axes of the component: small and large are said by its attribute size, quiet by its attribute tone', ( $buttonOf['mods'] ?? [] ) === [ [ 'mod' => 'pill', 'axis' => 'corner', 'tokens' => [ 'button.radius' => '2rem', 'button.space' => '1.25rem' ] ] ]
+	&& array_filter( array_column( $buttonOf['axes'], 'covered', 'axis' ) ) === [ 'size' => [ 'small' => 'size', 'large' => 'size' ], 'colour' => [ 'quiet' => 'tone' ] ] );
+$beforeMods = $working();
+$badMods = [
+	'a token the project has none of'		=> [ static function( array &$json ): void { $json['mods']['button']['pill']['tokens']['button.nope'] = '1rem'; }, 'theme-lab_token' ],
+	'a value its kind does not take'		=> [ static function( array &$json ): void { $json['mods']['button']['pill']['tokens']['button.radius'] = 'red'; }, 'theme-lab_value' ],
+	'tokens that are no map'						=> [ static function( array &$json ): void { $json['mods']['button']['pill']['tokens'] = 'big'; }, 'theme-lab_part' ],
+	'a key beside the tokens'						=> [ static function( array &$json ): void { $json['mods']['button']['pill']['ground'] = 'alt'; }, 'theme-lab_part' ],
+	'no tokens'													=> [ static function( array &$json ): void { $json['mods']['button']['pill']['tokens'] = []; }, 'theme-lab_mod_tokens' ],
+];
+
+foreach( $badMods as $what => [ $change, $code ] ) {
+	[ $status, $body ] = $save( [ 'parts/button/part.json' => $editMods( $change ) ] );
+	check( 'an addition with '. $what. ' is refused as a look is: 400 '. $code. ', and the working theme is as it was', $status === 400 && ( $body['code'] ?? '' ) === $code && $working() === $beforeMods );
+}
+
+[ $status ] = $save( [ 'parts/button/part.json' => $editMods( static function( array &$json ): void { $json['mods']['button']['pill']['tokens']['button-group.gap'] = '1rem'; } ) ] );
+check( 'a token of another component of the group is refused by the kernel with its own sentence, and nothing is written', $status !== 200 && $working() === $beforeMods );
+[ $status ] = $save( [ 'parts/button/part.json' => $editMods( static function( array &$json ): void { $json['mods']['button']['pill']['tokens']['button.line'] = '3px'; } ) ] );
+check( 'a value that is added to an addition is saved beside the others', $status === 200 && ( $modOf( 'pill' )['tokens']['button.line'] ?? '' ) === '3px' && count( $modOf( 'pill' )['tokens'] ) === 3 );
+[ $status ] = $save( [ 'parts/button/part.json' => $editMods( static function( array &$json ): void { $json['looks']['button']['round']['label'] = [ 'de_DE' => 'Rund', 'en_US' => 'Round one' ]; } ) ] );
+check( 'a look of the part that is edited leaves the additions as they are, and an addition that is edited leaves the looks', $status === 200 && ( $modOf( 'pill' )['tokens']['button.line'] ?? '' ) === '3px' && ( $lookOf( 'round' )['label']['en_US'] ?? '' ) === 'Round one' );
+
+// A theme from outside holds a token of an addition that the project has none of: the lab leaves it where it is, as it does for a look, and holds a new one to the register
+$outside = $part( 'button' );
+$outside['mods']['button']['bold'] = [ 'tokens' => [ 'button.nope' => '1rem', 'button.radius' => '1rem' ] ];
+$written = Theme::write( $appData, [ 'parts/button/part.json' => (string) json_encode( $outside, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES ) ], $stamp() );
+[ $status ] = $save( [ 'parts/button/part.json' => $editMods( static function( array &$json ): void { $json['mods']['button']['bold']['tokens']['button.radius'] = '2rem'; } ) ] );
+check( 'an addition that holds a token the project has none of is saved with another value changed: 200, and the token it holds stays', $written['problem'] === null && $status === 200 && ( $modOf( 'bold' )['tokens']['button.nope'] ?? '' ) === '1rem' && ( $modOf( 'bold' )['tokens']['button.radius'] ?? '' ) === '2rem' );
+[ $status, $body ] = $save( [ 'parts/button/part.json' => $editMods( static function( array &$json ): void { $json['mods']['button']['bold']['tokens']['button.other'] = '1rem'; } ) ] );
+check( 'a token that is new to the addition is held to the register all the same: 400 theme-lab_token', $status === 400 && ( $body['code'] ?? '' ) === 'theme-lab_token' );
+
+// The addition is taken away by a save that leaves it out, and the form of the file is as the theme writes it
+[ $status, $body ] = $save( [ 'parts/button/part.json' => $editMods( static function( array &$json ): void { unset( $json['mods']['button']['bold'] ); } ) ] );
+check( 'a save that leaves out an addition the theme has is refused: 400 theme-lab_part - taking one away is the action remove', $status === 400 && ( $body['code'] ?? '' ) === 'theme-lab_part' && isset( $part( 'button' )['mods']['button']['bold'] ) === true );
+[ $status ] = lookCall( $appData, 'remove', [ 'stamp' => $stamp(), 'group' => 'button', 'component' => 'button', 'mod' => 'bold', 'hard' => true ] );
+check( 'an addition taken away by remove: the word is gone from the part, the other stays', $status === 200 && array_keys( (array) ( $part( 'button' )['mods']['button'] ?? [] ) ) === [ 'pill' ] );
+$formed = \Nino\Modules\Theme\Store::form( 'parts/button/part.json', '{"mods":{"button":{"pill":{"tokens":{"button.space":"1rem","button.radius":"2rem"}},"bold":{"tokens":{"button.line":"2px"}}}},"contract":"basis@^1.0"}' );
+check( 'the form of an addition: the words of a component by name, the tokens by name', preg_match( '/"bold".*"button\.line".*"pill".*"button\.radius".*"button\.space"/s', $formed ) === 1 );
+
+echo "\nI. The lab: the words an attribute says, one by one\n";
+
+// Every entry of ThemeLab::ATTRIBUTE_MODS is held by the server on its own: the word of that component is refused as an addition (the refusal comes before the tokens are looked at, so any token will do), and the words that are not in the
+// list are not refused - the axis stays offered for them. The components are those of the features that have them
+$fresh();
+
+foreach( [ 'collections', 'social', 'gallery', 'slider' ] as $key )
+	if( \Nino\Features::activate( $appData, $key ) !== true )
+		throw new \RuntimeException( 'cannot switch on '. $key );
+
+lookRestart( $appData );
+ninoUser( $appData, 'maker@example.com' );
+
+$groupOf = static function( string $component ) use ( &$appData ): string {
+
+	foreach( \Nino\Components::groups( $appData ) as $group => $declared )
+		if( in_array( $component, array_map( 'strval', (array) $declared['components'] ), true ) === true )
+			return (string) $group;
+
+	return '';
+};
+$modPart = static function( string $component, string $word, array $tokens ) use ( &$appData, $groupOf, $part ): array {
+
+	$group = $groupOf( $component );
+	$json = $part( $group ) ?: [ 'contract' => ThemeLab::contract( $appData, $group ) ];
+	$json['mods'][$component][$word] = [ 'tokens' => $tokens ];
+
+	return [ 'parts/'. $group. '/part.json' => (string) json_encode( $json ) ];
+};
+
+$expected = [
+	'button'					=> [ 'small' => 'size', 'large' => 'size', 'quiet' => 'tone' ],
+	'icon'						=> [ 'small' => 'size', 'large' => 'size' ],
+	'section-title'		=> [ 'small' => 'size', 'large' => 'size' ],
+	'text'						=> [ 'small' => 'size', 'large' => 'size' ],
+	'social'					=> [ 'small' => 'size', 'large' => 'size' ],
+	'section-col'			=> [ 'dense' => 'pad', 'airy' => 'pad', 'center' => 'align' ],
+	'section-row'			=> [ 'dense' => 'gap', 'airy' => 'gap', 'center' => 'halign', 'spread' => 'halign' ],
+	'slider'					=> [ 'dense' => 'gap', 'airy' => 'gap' ],
+	'button-group'		=> [ 'center' => 'align' ],
+	'collection-col'	=> [ 'center' => 'align' ],
+	'gallery'					=> [ 'columns' => 'columns' ],
+];
+check( 'the list of the words an attribute says is these entries and no other: one component, one word, one attribute each', ThemeLab::ATTRIBUTE_MODS === $expected );
+
+foreach( $expected as $component => $words )
+	foreach( $words as $word => $attribute ) {
+
+		$tree = lookTree( $dir );
+		[ $status, $body ] = $save( $modPart( $component, $word, [ $component. '.x' => '1' ] ) );
+		check( 'the word '. $word. ' of '. $component. ' is refused as an addition: its attribute '. $attribute. ' says it - 400 theme-lab_mod_axis with the component, the word and the attribute', $groupOf( $component ) !== '' && $status === 400 && ( $body['code'] ?? '' ) === 'theme-lab_mod_axis' && ( $body['params'] ?? [] ) === [ $component, $word, $attribute ] && lookTree( $dir ) === $tree );
+	}
+
+[ $status ] = $save( $modPart( 'button-group', 'stacked', [ 'button-group.gap' => '1rem' ] ) );
+check( 'a word of an axis that the attribute says only in part is made: stacked of button-group, whose attribute align says center', $status === 200 && ( $part( 'button' )['mods']['button-group']['stacked']['tokens'] ?? [] ) === [ 'button-group.gap' => '1rem' ] );
+[ $status ] = $save( $modPart( 'button', 'ink', [ 'button.radius' => '1rem' ] ) );
+check( '...and ink of button, whose attribute tone says quiet and not ink', $status === 200 && isset( $part( 'button' )['mods']['button']['ink'] ) === true );
+[ , $listed ] = lookCall( $appData, 'list' );
+$groupButton = array_column( array_column( $listed['looks'], null, 'group' )['button']['components'], null, 'component' );
+check( 'the list says it word by word: button-group has center covered by align in the axis layout, button has quiet covered by tone in the axis colour, and ink and stacked are not', ( array_column( $groupButton['button-group']['axes'], 'covered', 'axis' )['layout'] ?? null ) === [ 'center' => 'align' ] && ( array_column( $groupButton['button']['axes'], 'covered', 'axis' )['colour'] ?? null ) === [ 'quiet' => 'tone' ] );
+
+// A word of the schema of the component is a look of it and no addition: collection-list has plain among its looks
+$tree = lookTree( $dir );
+[ $status, $body ] = $save( $modPart( 'collection-list', 'plain', [ 'collection-list.gap' => '1rem' ] ) );
+check( 'a word that the schema of the component has as a look is refused as an addition: plain of collection-list - 400 theme-lab_mod_look with the component and the word', in_array( 'plain', (array) ( \Nino\Components::components( $appData )['collection-list']['looks'] ?? [] ), true ) === true && $status === 400 && ( $body['code'] ?? '' ) === 'theme-lab_mod_look' && ( $body['params'] ?? [] ) === [ 'collection-list', 'plain' ] && lookTree( $dir ) === $tree );
+[ $status ] = $save( $modPart( 'collection-list', 'dots', [ 'collection-list.gap' => '1rem' ] ) );
+check( '...and a word that it has not is made', $status === 200 && isset( $part( 'collection' )['mods']['collection-list']['dots'] ) === true );
 
 check( 'it ended without a warning', ninoWarnings() === [] );
 

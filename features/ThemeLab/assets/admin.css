@@ -404,13 +404,28 @@
 	gap: var(--nino-admin-space-2) var(--nino-admin-space-3);
 }
 
+/* The additions of a component under the table of its styles: the same head and table, one heading over them; the line of the editor of an addition that says how many elements of the preview carry it */
+#theme-lab-list .theme-lab-mods {
+	display: grid;
+	gap: var(--nino-admin-space-3);
+	min-width: 0;
+}
+
+#theme-lab-list .theme-lab-mod-preview {
+	margin: 0;
+	font-size: var(--nino-admin-text-sm);
+	color: var(--editor-text-secondary);
+}
+
 #theme-lab-list .theme-lab-looks-count {
 	font-size: var(--nino-admin-text-sm);
 	color: var(--editor-text-secondary);
 }
 
 #theme-lab-list .theme-lab-looks-rows .nino-admin-table-toolbar,
-#theme-lab-list .theme-lab-looks-rows .nino-admin-table-pager {
+#theme-lab-list .theme-lab-looks-rows .nino-admin-table-pager,
+#theme-lab-list .theme-lab-mods-rows .nino-admin-table-toolbar,
+#theme-lab-list .theme-lab-mods-rows .nino-admin-table-pager {
 	display: none;
 }
 
