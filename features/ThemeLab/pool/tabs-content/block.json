@@ -1,0 +1,68 @@
+{
+	"name": {
+		"de_DE": "Angebot in Reitern",
+		"en_US": "Offer in tabs"
+	},
+	"description": {
+		"de_DE": "Überschrift mit Einleitung und darunter vier Reiter mit je einem Text und einem Knopf. Weitere Formen: Text neben den Reitern, mit Bild je Reiter.",
+		"en_US": "A headline with an introduction and four tabs below it, each with a text and a button. Other forms: text beside the tabs, a picture in each tab."
+	},
+	"category": "offer",
+	"rank": 40,
+	"images": {
+		"a-picture": {
+			"placeholder": "/nino/placeholder/landscape",
+			"width": 1200,
+			"height": 514,
+			"label": {
+				"de_DE": "Bild im Reiter A",
+				"en_US": "Picture in tab A"
+			}
+		},
+		"b-picture": {
+			"placeholder": "/nino/placeholder/landscape",
+			"width": 1200,
+			"height": 514,
+			"label": {
+				"de_DE": "Bild im Reiter B",
+				"en_US": "Picture in tab B"
+			}
+		},
+		"c-picture": {
+			"placeholder": "/nino/placeholder/landscape",
+			"width": 1200,
+			"height": 514,
+			"label": {
+				"de_DE": "Bild im Reiter C",
+				"en_US": "Picture in tab C"
+			}
+		},
+		"d-picture": {
+			"placeholder": "/nino/placeholder/landscape",
+			"width": 1200,
+			"height": 514,
+			"label": {
+				"de_DE": "Bild im Reiter D",
+				"en_US": "Picture in tab D"
+			}
+		}
+	},
+	"label": {
+		"de_DE": "Reiter unter der Überschrift",
+		"en_US": "Tabs below the headline"
+	},
+	"variants": {
+		"beside": {
+			"label": {
+				"de_DE": "Text neben den Reitern",
+				"en_US": "Text beside the tabs"
+			}
+		},
+		"pictures": {
+			"label": {
+				"de_DE": "Mit Bild je Reiter",
+				"en_US": "A picture in each tab"
+			}
+		}
+	}
+}

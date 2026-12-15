@@ -1,0 +1,21 @@
+{
+	"eyebrow": "Offer",
+	"title": "What we do for you",
+	"text": "Pick an area to find out more about it.",
+	"a-title": "Advice",
+	"a-text": "In a first talk we listen and find out what you need. Afterwards you know what comes next.",
+	"a-button": "Ask for a meeting",
+	"a-link": "page:/contact",
+	"b-title": "Planning",
+	"b-text": "Together we agree on the scope, the steps and the dates. In the end there is a plan you can follow.",
+	"b-button": "Talk about planning",
+	"b-link": "page:/contact",
+	"c-title": "Delivery",
+	"c-text": "Our team does the work with care and keeps you informed along the way.",
+	"c-button": "Send a request",
+	"c-link": "page:/contact",
+	"d-title": "Support",
+	"d-text": "After the work is done we stay within reach when questions come up or something needs adjusting.",
+	"d-button": "Get in touch",
+	"d-link": "page:/contact"
+}

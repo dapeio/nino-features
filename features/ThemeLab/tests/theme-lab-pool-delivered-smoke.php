@@ -64,7 +64,7 @@ function dlvNodes( array $nodes ): array {
 	return $out;
 }
 
-/** The attributes of the calls of a tree of \Nino\Markup::parse() that a component outside of $base carries: [ block path, component, attribute, value ] of each value that starts with ~, / or . - the inside of a loop over a collection keeps its .field values */
+/** The attributes of the calls of a tree of \Nino\Markup::parse() that a component outside of $base carries: [ block path, component, attribute, value ] of each value that starts with / or . - the inside of a loop over a collection keeps its .field values. A value that starts with ~ is a text name and is allowed: the kernel reads it for a call that has no schema (a feature that is off) as a text of the block, so the block rests and is not refused */
 function dlvForeignSources( array $nodes, array $base, bool $loop = false ): array {
 
 	$out = [];
@@ -74,7 +74,7 @@ function dlvForeignSources( array $nodes, array $base, bool $loop = false ): arr
 
 			if( in_array( $node['n'], $base, true ) === false )
 				foreach( (array) ( $node['a'] ?? [] ) as $attribute => $value )
-					if( is_string( $value ) === true && $value !== '' && strpos( '~/.', $value[0] ) !== false && ( $loop === false || $value[0] !== '.' ) )
+					if( is_string( $value ) === true && $value !== '' && strpos( '/.', $value[0] ) !== false && ( $loop === false || $value[0] !== '.' ) )
 						$out[] = $node['n']. ' '. $attribute. '="'. $value. '"';
 
 			$out = array_merge( $out, dlvForeignSources( (array) ( $node['c'] ?? [] ), $base, $loop || in_array( $node['n'], [ 'collection', 'collection-list' ], true ) ) );
@@ -294,6 +294,7 @@ $pages = [
 	'testimonial-slider' => [ 'trust', [ 'cards' ] ],
 	'logo-slider' => [ 'trust', [ 'title-left' ] ],
 	'stats-counter' => [ 'trust', [ 'beside-text' ] ],
+	'tabs-content' => [ 'offer', [ 'beside', 'pictures' ] ],
 ];
 $containers = \Nino\Components::containers( $appData );
 $parse = static fn( string $source ): array => \Nino\Markup::parse( $source, $containers );
@@ -370,8 +371,9 @@ foreach( array_filter( $expect, static fn( array $row ): bool => $row[0] === 'he
 
 check( 'the base form of each head has one header-actions with the look strip and one button, its lite form has no header-actions'. ( $strips !== [] ? ': '. json_encode( $strips ) : '' ), $strips === [] && count( array_filter( $expect, static fn( array $row ): bool => $row[0] === 'header' ) ) === 6 );
 
-// A text attribute of a component of a feature other than the base is a source the kernel reads only where that feature is on: with the feature off it makes the whole block refused, not off, and the tile
-// shows a sentence of the kernel and no note that the block needs a feature. Inside a loop over a collection a call reads .field and the loop reads /_placeholder, which leaves the block off
+// A source attribute of a component of a feature other than the base that starts with / or . is read only where that feature is on: with the feature off it makes the whole block refused, not off, and the tile
+// shows a sentence of the kernel and no note that the block needs a feature. A ~name is read as a text of the block with or without the feature, so it is allowed (the sandbox at the end of this file holds that).
+// Inside a loop over a collection a call reads .field and the loop reads /_placeholder, which leaves the block off
 $base = \Nino\Features::componentNames( NINO_FEATURES_DIR. '/Basis' );
 $sources = [];
 $calls = 0;
@@ -385,7 +387,7 @@ foreach( $folders as $name => $folder )
 			$sources[] = $name. '/'. $path. ': '. $found;
 	}
 
-check( 'no component of a feature other than the base carries a value that starts with ~, / or . in a template of the pool, but a .field inside a loop over a collection'. ( $sources !== [] ? ': '. json_encode( array_slice( $sources, 0, 5 ) ) : '' ), $sources === [] && $base !== [] && in_array( 'section-wrap', $base, true ) === true && $calls >= 10 );
+check( 'no component of a feature other than the base carries a value that starts with / or . in a template of the pool, but a .field inside a loop over a collection'. ( $sources !== [] ? ': '. json_encode( array_slice( $sources, 0, 5 ) ) : '' ), $sources === [] && $base !== [] && in_array( 'section-wrap', $base, true ) === true && $calls >= 10 );
 
 // The lite form of a head or a foot leaves the contact details of the project out: it reads nothing under /project/company/contact/
 $contact = [];
@@ -618,6 +620,38 @@ foreach( $folders as $name => $folder )
 		}
 
 check( 'every rule of the css of a look starts with the class of its look'. ( $loose !== [] ? ': '. json_encode( array_slice( $loose, 0, 5 ) ) : '' ), $loose === [] && $read > 100 );
+
+// A project whose Tabs was never switched on has only the features of the lab on: a block of the pool that calls a component of Tabs rests, it is not refused. A fresh sandbox, because the register of a
+// request keeps the schemas of a feature that was switched off in it, so switching Tabs off in the sandbox above would leave the block valid
+$quiet = ninoSandbox( 'theme-lab-pool-delivered-quiet' );
+
+foreach( [ '/private/templates', '/private/text', '/private/assets' ] as $sub )
+	is_dir( ninoSandboxDir( $quiet ). $sub ) === true || mkdir( ninoSandboxDir( $quiet ). $sub, 0777, true );
+
+foreach( [ 'basis', 'design', 'theme', 'builder', 'theme-lab' ] as $key )
+	\Nino\Features::activate( $quiet, $key );
+
+dlvRestart( $quiet );
+ninoUser( $quiet, 'maker@example.com', [ ThemeLab::PERM ] );
+[ $status, $answer ] = ninoCall( $quiet, [ \Nino\Admin\Admin::class, 'handlePost' ], [ 'locale' => 'en_US' ], 'theme-lab/pool-list' );
+$answer = json_decode( (string) json_encode( $answer ), true );
+$refused = [];
+$seen = 0;
+
+foreach( $answer['blocks'] ?? [] as $row )
+	if( $row['source']['key'] === 'pool' && in_array( $row['key'], $names, true ) === true ) {
+
+		$seen++;
+
+		if( $row['reason'] !== '' )
+			$refused[$row['key']] = $row['reason'];
+	}
+
+[ $tileStatus, $tile ] = ninoCall( $quiet, [ \Nino\Admin\Admin::class, 'handlePost' ], [ 'locale' => 'en_US', 'kind' => 'pool', 'key' => 'pool', 'block' => 'tabs-content', 'variant' => 'beside', 'token' => '' ], 'theme-lab/pool-tile' );
+$tile = json_decode( (string) json_encode( $tile ), true );
+check( 'with only the features of the lab on, no block of the pool is refused'. ( $refused !== [] ? ': '. json_encode( $refused ) : '' ), $status === 200 && $refused === [] && $seen === count( $names ) );
+check( 'with Tabs never switched on, the block with tabs rests: the tile of its form says off and has no sentence of the kernel', $tileStatus === 200 && ( $tile['state'] ?? '' ) === 'off' && isset( $tile['reason'] ) === false );
+\Nino\Filesystem::removeDir( ninoSandboxDir( $quiet ) );
 
 check( 'it ended without a warning', ninoWarnings() === [] );
 

@@ -1,0 +1,21 @@
+{
+	"eyebrow": "Angebot",
+	"title": "Was wir für Sie tun",
+	"text": "Wählen Sie einen Bereich, um mehr darüber zu erfahren.",
+	"a-title": "Beratung",
+	"a-text": "Im ersten Gespräch hören wir zu und klären, was Sie brauchen. Danach wissen Sie, wie es weitergehen kann.",
+	"a-button": "Termin anfragen",
+	"a-link": "page:/contact",
+	"b-title": "Planung",
+	"b-text": "Wir legen gemeinsam Umfang, Ablauf und Termine fest. Am Ende steht ein Plan, den Sie nachvollziehen können.",
+	"b-button": "Planung besprechen",
+	"b-link": "page:/contact",
+	"c-title": "Umsetzung",
+	"c-text": "Unser Team erledigt die Arbeit sorgfältig und hält Sie unterwegs auf dem Laufenden.",
+	"c-button": "Anfrage stellen",
+	"c-link": "page:/contact",
+	"d-title": "Service",
+	"d-text": "Auch nach dem Abschluss bleiben wir erreichbar, wenn Fragen auftauchen oder etwas angepasst werden soll.",
+	"d-button": "Kontakt aufnehmen",
+	"d-link": "page:/contact"
+}
