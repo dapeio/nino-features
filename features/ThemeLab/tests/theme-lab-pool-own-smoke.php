@@ -168,6 +168,7 @@ $heroJson = (array) json_decode( $heroFull['block.json'], true );
 $heroJson['standard'] = 'image-compact';
 $heroJson['hidden'] = true;
 $heroJson['variants']['plain']['hidden'] = true;
+$heroJson['unlisted'] = true;
 $heroFull['block.json'] = (string) json_encode( $heroJson, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ). "\n";
 $headerLine = ownFilesOf( $features. '/Basis/blocks/header-line' );
 $launch = ownFilesOf( $features. '/Countdown/blocks/countdown-launch' );
@@ -199,6 +200,7 @@ foreach( [ 'seed-hero', 'seed-looks' ] as $key )
 [ , $taken ] = ownCall( $appData, 'pool-take', [ 'kind' => 'pool', 'key' => 'pool', 'block' => 'del-header', 'stamp' => Theme::stamp( $appData ) ] );
 ownRemove( $own );
 
+check( 'a block of the pool that is unlisted is taken as a new block and stays unlisted: the key is in its block.json, and the kernel lists it so', ( (array) json_decode( $folder( 'seed-hero' )['block.json'] ?? '', true ) )['unlisted'] === true && ( \Nino\Blocks::all( $appData )['seed-hero']['unlisted'] ?? null ) === true );
 check( 'the working theme has the three blocks the pool takes are copied from, and the own pool is empty', $folder( 'seed-hero' ) !== [] && $folder( 'seed-looks' ) !== [] && ( $taken['as'] ?? '' ) === 'del-header' && $folder( 'del-header' ) !== [] && is_dir( $own ) === false );
 check( 'the manifest keeps the folder of the own pool in the data of the project and no callback of a restore', ( include $features. '/ThemeLab/feature.php' )['data'] === [ '/data/theme-lab' ] && array_key_exists( 'answers', include $features. '/ThemeLab/feature.php' ) === false );
 
@@ -215,6 +217,7 @@ check( 'a block the pool has not is copied with no question: 200, the key, and n
 check( '...the own pool has every file of the block, byte for byte as the working theme has it, and nothing with a dot before it', ownFilesOf( $own. '/seed-hero' ) === $folder( 'seed-hero' ) && ownNames( $own ) === [ 'seed-hero' ] );
 $copied = (array) json_decode( (string) ( ownFilesOf( $own. '/seed-hero' )['block.json'] ?? '' ), true );
 check( '...the standard form and the hidden forms of block.json are in the copy: image-compact is the standard, block.tpl and plain are hidden', ( $copied['standard'] ?? null ) === 'image-compact' && ( $copied['hidden'] ?? null ) === true && ( $copied['variants']['plain']['hidden'] ?? null ) === true && array_key_exists( 'hidden', $copied['variants']['image-compact'] ?? [] ) === false );
+check( '...the block is unlisted in the copy, as it is in the working theme', ( $copied['unlisted'] ?? null ) === true );
 check( '...the working theme is as it was, and the block of the pool is no block of the project', $folder( 'seed-hero' ) !== [] && array_key_exists( 'seed-hero', \Nino\Blocks::all( $appData ) ) === true && ( \Nino\Blocks::all( $appData )['seed-hero']['origin'] ?? '' ) === 'theme' );
 [ , $list ] = ownCall( $appData, 'pool-list' );
 $row = array_values( array_filter( $list['blocks'], static fn( array $one ): bool => $one['source']['kind'] === 'pool' && $one['key'] === 'seed-hero' ) )[0] ?? [];
@@ -278,6 +281,7 @@ $made = ownFilesOf( $own. '/del-hero-2' );
 $json = (array) json_decode( (string) ( $made['block.json'] ?? '' ), true );
 check( 'a block of the pool is duplicated under the first free key - del-hero-2 - with the names of the request, 200', $status === 200 && ( $body['key'] ?? '' ) === 'del-hero-2' && ( $body['from'] ?? '' ) === 'del-hero' && ( $json['name'] ?? [] ) == [ 'en_US' => 'My hero', 'de_DE' => 'Mein Hero' ] );
 check( '...the source is the pool: this feature, its name and its version', ( $json['source'] ?? [] ) === [ 'theme' => 'theme-lab', 'name' => [ 'en_US' => 'Block pool', 'de_DE' => 'Blockpool' ], 'version' => $version ] && \Nino\Packages::sourceValid( $json['source'] ) === true );
+check( '...it is unlisted as the original is', ( $json['unlisted'] ?? null ) === true );
 check( '...it keeps the standard form and the hidden forms of the original', ( $json['standard'] ?? null ) === 'image-compact' && ( $json['hidden'] ?? null ) === true && ( $json['variants']['plain']['hidden'] ?? null ) === true && array_key_exists( 'hidden', $json['variants']['image-compact'] ?? [] ) === false );
 $originalId = (string) ( \Nino\Blocks::validate( $appData, 'del-hero', Theme::blockParts( $heroFull ) )['id'] ?? '' );
 check( '...it has the files of the original and a root id of its own - the same in block.tpl and in each variant, and not the one of the original - and the original is as it was', array_keys( $made ) === array_keys( $heroFull )
@@ -345,8 +349,13 @@ ownPut( $dir. '/private/data/theme/own/second', $themeFiles );
 ownPut( $dir. '/private/data/theme/own/second/blocks/theme-hero', $heroFull );
 [ $status, $body ] = ownCall( $appData, 'pool-duplicate', [ 'kind' => 'own', 'key' => 'second', 'block' => 'theme-hero', 'names' => [ 'en_US' => 'From a theme' ] ] );
 $fromTheme = (array) json_decode( (string) ( ownFilesOf( $own. '/theme-hero-2' )['block.json'] ?? '' ), true );
+[ , $list ] = ownCall( $appData, 'pool-list' );
+$themeRow = array_values( array_filter( $list['blocks'], static fn( array $one ): bool => $one['source']['kind'] === 'own' && $one['source']['key'] === 'second' && $one['key'] === 'theme-hero' ) )[0] ?? [];
+$poolRow = array_values( array_filter( $list['blocks'], static fn( array $one ): bool => $one['source']['kind'] === 'pool' && $one['key'] === 'del-hero' ) )[0] ?? [];
+check( 'the list says of a block that its block.json leaves out of the choice of the pages that it is unlisted - of the pool and of a theme - and of one that is offered that it is not', ( $themeRow['unlisted'] ?? null ) === true && ( $poolRow['unlisted'] ?? null ) === true
+	&& ( $themeRow['forms'][0]['hidden'] ?? null ) === true && array_filter( $list['blocks'], static fn( array $one ): bool => in_array( $one['key'], [ 'del-header', 'hero-launch' ], true ) === true && $one['unlisted'] !== false ) === [] );
 check( 'a block of a theme is duplicated as well - every tile has the button - and its source is that theme: its key, its name and its version', $status === 200 && ( $body['key'] ?? '' ) === 'theme-hero-2'
-	&& ( $fromTheme['source'] ?? [] ) === [ 'theme' => 'second', 'name' => [ 'de_DE' => 'Quelle second', 'en_US' => 'Source second' ], 'version' => '9.0.0' ] );
+	&& ( $fromTheme['source'] ?? [] ) === [ 'theme' => 'second', 'name' => [ 'de_DE' => 'Quelle second', 'en_US' => 'Source second' ], 'version' => '9.0.0' ] && ( $fromTheme['unlisted'] ?? null ) === true );
 
 $before = ownTree( $dir );
 foreach( [

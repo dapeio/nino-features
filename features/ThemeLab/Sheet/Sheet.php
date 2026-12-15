@@ -204,7 +204,7 @@ namespace Nino\Modules\ThemeLab {
 		 *	@param		array 		&$appData
 		 *	@param		string		$locale
 		 *
-		 *	@return 	array											[ [ key, name, names (locale => name), description, descriptions, category, side, variants (how many), forms (see forms()), state => ok, hidden or refused, why, hides => [ [ origin, label ], ... ], looks => [ component => [ look, ... ] ] ], ... ] at most MOST, by the rank and the key
+		 *	@return 	array											[ [ key, name, names (locale => name), description, descriptions, category, side, variants (how many), forms (see forms()), unlisted (whether the block is left out of the choice of the pages), state => ok, hidden or refused, why, hides => [ [ origin, label ], ... ], looks => [ component => [ look, ... ] ] ], ... ] at most MOST, by the rank and the key
 		 */
 		public static function listed( array &$appData, string $locale ): array {
 
@@ -219,7 +219,7 @@ namespace Nino\Modules\ThemeLab {
 					continue;
 
 				$block = $all[$key] ?? null;
-				$entry = [ 'key' => $key, 'name' => $key, 'names' => new \stdClass(), 'description' => '', 'descriptions' => new \stdClass(), 'category' => '', 'side' => Library::PAGE, 'variants' => 0, 'forms' => [], 'rank' => 0, 'state' => 'refused', 'why' => '', 'hides' => [], 'looks' => [] ];
+				$entry = [ 'key' => $key, 'name' => $key, 'names' => new \stdClass(), 'description' => '', 'descriptions' => new \stdClass(), 'category' => '', 'side' => Library::PAGE, 'variants' => 0, 'forms' => [], 'rank' => 0, 'unlisted' => false, 'state' => 'refused', 'why' => '', 'hides' => [], 'looks' => [] ];
 
 				if( is_array( $block ) === true && (string) $block['origin'] === 'theme' ) {
 
@@ -232,6 +232,7 @@ namespace Nino\Modules\ThemeLab {
 					$entry['variants'] = count( (array) ( $block['variants'] ?? [] ) );
 					$entry['forms'] = self::forms( $block, $locale );
 					$entry['rank'] = (int) $block['rank'];
+					$entry['unlisted'] = ( $block['unlisted'] ?? false ) === true;
 					$entry['state'] = ( $block['missing'] ?? [] ) === [] ? 'ok' : 'resting';
 					$entry['looks'] = (array) ( $block['looks'] ?? [] );
 

@@ -63,7 +63,7 @@ function blkCall( array &$appData, string $action, array $data = [] ): array {
 
 	$data += [ 'locale' => 'de_DE' ];
 
-	if( in_array( $action, [ 'block-make', 'block-rename', 'block-remove', 'block-order' ], true ) === true )
+	if( in_array( $action, [ 'block-make', 'block-rename', 'block-remove', 'block-order', 'block-unlisted' ], true ) === true )
 		$data += [ 'stamp' => Theme::stamp( $appData ) ];
 
 	[ $status, $body ] = ninoCall( $appData, [ \Nino\Admin\Admin::class, 'handlePost' ], $data, 'theme-lab/'. $action );
@@ -117,7 +117,7 @@ $folder = static function( string $key ) use ( $working ): array {
 	return array_keys( array_filter( $working(), static fn( string $path ): bool => str_starts_with( $path, 'blocks/'. $key. '/' ), ARRAY_FILTER_USE_KEY ) );
 };
 $blockActions = array_filter( array_keys( \Nino\Modules\ThemeLab\Admin::actions() ), static fn( string $action ): bool => str_starts_with( $action, 'theme-lab/block-' ) === true );
-check( 'the panel has the eleven actions of the area, each a call of the class Block and none that is called keep', array_values( $blockActions ) === [ 'theme-lab/block-list', 'theme-lab/block-make', 'theme-lab/block-open', 'theme-lab/block-preview', 'theme-lab/block-save', 'theme-lab/block-offer', 'theme-lab/block-notation', 'theme-lab/block-keys', 'theme-lab/block-rename', 'theme-lab/block-remove', 'theme-lab/block-order' ]
+check( 'the panel has the twelve actions of the area, each a call of the class Block and none that is called keep', array_values( $blockActions ) === [ 'theme-lab/block-list', 'theme-lab/block-make', 'theme-lab/block-open', 'theme-lab/block-preview', 'theme-lab/block-save', 'theme-lab/block-offer', 'theme-lab/block-notation', 'theme-lab/block-keys', 'theme-lab/block-rename', 'theme-lab/block-remove', 'theme-lab/block-order', 'theme-lab/block-unlisted' ]
 	&& array_filter( $blockActions, static fn( string $action ): bool => str_contains( $action, 'keep' ) === true ) === [] );
 check( 'the activity log has a line for ordering the blocks of a place, with the place', str_contains( \Nino\Modules\ThemeLab\Admin::log( 'theme-lab/block-order', [ 'place' => 'footer' ] ), 'footer' ) === true );
 check( 'the activity log has a line for making, saving, renaming and removing, each with the key', str_contains( \Nino\Modules\ThemeLab\Admin::log( 'theme-lab/block-make', [ 'name' => 'Big Hero' ] ), 'big-hero' ) === true
@@ -515,6 +515,9 @@ $tree = blkTree( $dir );
 $said['theme-lab_block_frame'] = $body['code'] ?? '';
 check( 'a block that is the header of the website and no page chooses is refused without the word hard: 409, theme-lab_block_frame with the key, no count of templates as the reason, nothing written, no state', $status === 409 && ( $body['code'] ?? '' ) === 'theme-lab_block_frame' && ( $body['params'] ?? [] ) === [ 'top-bar' ]
 	&& blkTree( $dir ) === $tree && $states() === $ids && $named()['header'] === 'top-bar' );
+[ $status, $body ] = blkCall( $app, 'block-unlisted', [ 'key' => 'top-bar', 'unlisted' => true ] );
+$said['theme-lab_block_unlisted_side'] = $body['code'] ?? '';
+check( 'a block of the header is not hidden: 409, theme-lab_block_unlisted_side at the key, nothing written, no state', $status === 409 && ( $body['code'] ?? '' ) === 'theme-lab_block_unlisted_side' && ( $body['field'] ?? '' ) === 'key' && blkTree( $dir ) === $tree && $states() === $ids );
 [ $status, $body ] = blkCall( $app, 'block-remove', [ 'key' => 'top-bar', 'hard' => true ] );
 check( 'with the word hard a state is kept first and theme.json names no header in the same change: the footer stays, the template of the header is gone, the lab says the website has none', $status === 200 && ( $body['hard'] ?? null ) === true && ( $body['state'] ?? '' ) !== '' && count( $states() ) === count( $ids ) + 1
 	&& array_key_exists( 'header', $named() ) === false && $named()['footer'] === 'start-foot' && is_file( $templates. '/frame-header.tpl' ) === false
@@ -667,18 +670,18 @@ foreach( [ 'the right of Theme alone' => [ Theme::PERM ], 'no right' => [] ] as 
 
 	foreach( [ 'block-list' => [], 'block-make' => [ 'name' => 'Intruder', 'category' => 'content', 'stamp' => $stamp ], 'block-open' => [ 'key' => 'guarded' ], 'block-preview' => [ 'key' => 'guarded', 'stamp' => $stamp ], 'block-save' => [ 'key' => 'guarded', 'base' => $stamp, 'details' => [ 'rank' => 1 ] ],
 		'block-offer' => [ 'tree' => [] ], 'block-notation' => [ 'tree' => [] ], 'block-keys' => [ 'tree' => [] ], 'block-rename' => [ 'key' => 'guarded', 'to' => 'moved', 'stamp' => $stamp ], 'block-remove' => [ 'key' => 'guarded', 'stamp' => $stamp, 'hard' => true ],
-		'block-order' => [ 'place' => 'header', 'order' => [ 'start-header' ], 'stamp' => $stamp ] ] as $action => $data ) {
+		'block-order' => [ 'place' => 'header', 'order' => [ 'start-header' ], 'stamp' => $stamp ], 'block-unlisted' => [ 'key' => 'guarded', 'unlisted' => true, 'stamp' => $stamp ] ] as $action => $data ) {
 		[ $status, $body ] = blkCall( $app, $action, $data );
 		$denied[$action] = $status === 403 && ( $body['code'] ?? '' ) === 'not_allowed';
 	}
 
-	check( 'with '. $label. ' every action of the area is refused with 403 and writes nothing, no draft among it', array_filter( $denied ) === $denied && count( $denied ) === 11 && blkTree( $dir ) === $treeRight && is_dir( $dir. '/private/data/.preview' ) === false );
+	check( 'with '. $label. ' every action of the area is refused with 403 and writes nothing, no draft among it', array_filter( $denied ) === $denied && count( $denied ) === 12 && blkTree( $dir ) === $treeRight && is_dir( $dir. '/private/data/.preview' ) === false );
 }
 
 ninoUser( $app, 'maker@example.com', [ ThemeLab::PERM ] );
 $stale = 'f00f';
 
-foreach( [ 'block-make' => [ 'name' => 'Stale one', 'category' => 'content' ], 'block-rename' => [ 'key' => 'guarded', 'to' => 'moved' ], 'block-remove' => [ 'key' => 'guarded', 'hard' => true ], 'block-order' => [ 'place' => 'header', 'order' => [ 'start-header' ] ] ] as $action => $data ) {
+foreach( [ 'block-make' => [ 'name' => 'Stale one', 'category' => 'content' ], 'block-unlisted' => [ 'key' => 'guarded', 'unlisted' => true ], 'block-rename' => [ 'key' => 'guarded', 'to' => 'moved' ], 'block-remove' => [ 'key' => 'guarded', 'hard' => true ], 'block-order' => [ 'place' => 'header', 'order' => [ 'start-header' ] ] ] as $action => $data ) {
 	[ $status, $body ] = blkCall( $app, $action, $data + [ 'stamp' => $stale ] );
 	$said['theme-lab_changed'] = $body['code'] ?? '';
 	check( 'on a stamp the working theme has left '. $action. ' is 409 with the code theme-lab_changed and writes nothing', $status === 409 && ( $body['code'] ?? '' ) === 'theme-lab_changed' && blkTree( $dir ) === $treeRight );

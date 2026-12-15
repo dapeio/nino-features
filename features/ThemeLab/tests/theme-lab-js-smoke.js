@@ -4394,7 +4394,7 @@ const takeOf = function( w, group ) { return partItem( w, group === 'parts' || g
 // --- M. the area Blocks ------------------------------------------------------------------------------------------------------
 
 const ENTRY = function( key, side, extra ) {
-	return Object.assign( { key : key, name : 'Name of '+ key, names : { en_US : 'Name of '+ key }, description : '', descriptions : { en_US : '' }, category : side === 'page' ? 'content' : side, side : side, variants : 0, rank : 900, state : 'ok', why : '', hides : [], looks : [] }, extra ?? {} );
+	return Object.assign( { key : key, name : 'Name of '+ key, names : { en_US : 'Name of '+ key }, description : '', descriptions : { en_US : '' }, category : side === 'page' ? 'content' : side, side : side, variants : 0, rank : 900, unlisted : false, state : 'ok', why : '', hides : [], looks : [] }, extra ?? {} );
 };
 const NAMEDBY = function( pages, templates ) { return { pages : pages, frames : 0, last : 0, other : 0, calls : 0, templates : templates, more : 0 } };
 const BLOCKS = function( extra ) {
@@ -4478,7 +4478,7 @@ const openVariants = function( w, key ) { fire( idOf( w, 'theme-lab-block-varian
 	const said = text( w.mount );
 	const heads = findAll( findAll( w.mount, function( n ) { return String( n.className ).indexOf('theme-lab-blocks-table') !== -1 } )[0], function( n ) { return n.tagName === 'TH' } ).map( flat ).filter( function( one ) { return one !== '' } );
 
-	check( 'the area Blocks is a table with the columns Name, Slug, Kind, Variants and Used in, one row for each block of the pages, none for a header or a footer', heads.join() === [ T('blocks/col/name'), T('blocks/col/slug'), T('blocks/col/kind'), T('blocks/col/variants'), T('blocks/col/used') ].join() && rowKeys( w ).join() === 'big-hero,used-one' && rowOf( w, 'top-bar' ) === undefined && rowOf( w, 'bottom-bar' ) === undefined );
+	check( 'the area Blocks is a table with the columns Name, Slug, Kind, Variants, Hidden and Used in, one row for each block of the pages, none for a header or a footer', heads.join() === [ T('blocks/col/name'), T('blocks/col/slug'), T('blocks/col/kind'), T('blocks/col/variants'), T('blocks/col/unlisted'), T('blocks/col/used') ].join() && rowKeys( w ).join() === 'big-hero,used-one' && rowOf( w, 'top-bar' ) === undefined && rowOf( w, 'bottom-bar' ) === undefined );
 	check( '...the name of a block alone in its first cell, its slug in the second one as code, and its kind: the category of a block of a page', cellsOf( rowOf( w, 'big-hero') )[0].indexOf( 'Name of big-hero' ) !== -1 && cellsOf( rowOf( w, 'big-hero') )[1] === 'big-hero' && findAll( rowOf( w, 'big-hero' ), function( n ) { return n.tagName === 'CODE' && flat( n ) === 'big-hero' } ).length === 1 && findAll( findAll( rowOf( w, 'big-hero' ), function( n ) { return n.tagName === 'TD' } )[0], function( n ) { return n.tagName === 'CODE' } ).length === 0 && findAll( findAll( rowOf( w, 'big-hero' ), function( n ) { return n.tagName === 'TD' } )[1], function( n ) { return n.tagName === 'CODE' && n.className === 'theme-lab-block-key' } ).length === 1 && cellsOf( rowOf( w, 'big-hero' ) )[2] === T('blocks/category/intro') );
 	check( '...the name has the form it has in the table of Styles: a strong .theme-lab-component-title in a .theme-lab-component-name, and in it the button that opens the forms - the hint that the block hides another stays in that cell', ( function() {
 
@@ -4494,7 +4494,7 @@ const openVariants = function( w, key ) { fire( idOf( w, 'theme-lab-block-varian
 
 		return rule !== null && /(?:^|;|\s)color:\s*inherit/.test( rule[1] ) && /(?:^|;|\s)font:\s*inherit/.test( rule[1] ) && /line-height:\s*inherit/.test( rule[1] );
 	} )() );
-	check( '...what names it: not used for a block nothing names, the names of the templates for one that is named', cellsOf( rowOf( w, 'big-hero' ) )[4] === T('blocks/col/used/none') && cellsOf( rowOf( w, 'used-one' ) )[4] === 'page-home, page-contact' );
+	check( '...what names it: not used for a block nothing names, the names of the templates for one that is named', cellsOf( rowOf( w, 'big-hero' ) )[5] === T('blocks/col/used/none') && cellsOf( rowOf( w, 'used-one' ) )[5] === 'page-home, page-contact' );
 	check( '...its forms: the number of them with block.tpl counted, and only the number - a block with no variant has one', cellsOf( rowOf( w, 'big-hero' ) )[3] === '1' && ( function() {
 
 		const x = world();
@@ -4666,7 +4666,7 @@ const openVariants = function( w, key ) { fire( idOf( w, 'theme-lab-block-varian
 	const w = world();
 
 	w.open( BLOCKS( { uses : { known : false, looks : {}, bare : {}, blocks : {} } } ), [ 'blocks' ] );
-	check( 'where nobody answers what the pages name the block says it is not known - and not that no page names it', cellsOf( rowOf( w, 'used-one' ) )[4] === T('blocks/col/used/unknown') && text( w.mount ).indexOf( T('blocks/col/used/none') ) === -1 );
+	check( 'where nobody answers what the pages name the block says it is not known - and not that no page names it', cellsOf( rowOf( w, 'used-one' ) )[5] === T('blocks/col/used/unknown') && text( w.mount ).indexOf( T('blocks/col/used/none') ) === -1 );
 
 	pressRemove( w, 'big-hero' );
 	check( '...and Remove is the hard change that says it does not know the pages', w.dialog() !== null && text( w.dialog() ).indexOf( w.h.ui.format( T('blocks/remove/unknown'), 'big-hero' ) ) !== -1 );
@@ -6067,11 +6067,96 @@ const tileAsked = function( w ) { return w.requests.filter( function( r ) { retu
 	check( 'the buttons of the row are in the bar: Edit, the menu and Delete, each with the name of the block - and the picture has a button of its own beside them, named for what it opens', findAll( bar, function( n ) { return n.id === 'theme-lab-block-edit-preise' } ).length === 1 && menuOf( tile ) !== undefined && findAll( bar, function( n ) { return n.id === 'theme-lab-block-remove-preise' } ).length === 1
 		&& ( idOf( w, 'theme-lab-block-variants-preise' ) ?? element('button') ).getAttribute('aria-label') === w.h.ui.format( T('blocks/open/of'), 'Name of preise' ) && ( idOf( w, 'theme-lab-block-variants-preise' ) ?? element('button') ).parentNode === tile );
 	fire( menuOf( tile ), 'click' );
-	check( '...the menu has what the row has: Details, Copy to the block pool and Rename', itemsOf( tile ).map( flat ).join() === [ T('blocks/details'), T('pool/copy/title'), T('blocks/rename') ].join() );
+	check( '...the menu has what the row has: Details, Copy to the block pool and Rename, and Hide, which the switch of the table has', itemsOf( tile ).map( flat ).join() === [ T('blocks/details'), T('pool/copy/title'), T('blocks/forms/hide'), T('blocks/rename') ].join() );
 	fire( menuOf( tile ), 'click' );
 
 	fire( idOf( w, 'theme-lab-block-variants-preise' ), 'click' );
 	check( 'a press on the picture opens the forms of the block, as a press on the row does', idOf( w, 'theme-lab-variant-make-preise' ) !== undefined );
+}
+
+{
+	// The switch Hidden of a block: a soft change on the stamp the screen read, and the switch stands as the server answered. A block the kernel does not read has none
+	const entries = function( hidden ) { return [ ENTRY( 'big-hero', 'page', { unlisted : hidden } ), ENTRY( 'used-one', 'page', { unlisted : true } ), ENTRY( 'dead-one', 'page', { state : 'refused', why : 'the root has no id' } ) ] };
+	const w = world();
+
+	w.h.Nino.admin.workLocale.current = 'en_US';
+	w.open( BLOCKS( { blocks : entries( false ) } ), [ 'blocks' ] );
+
+	const mine = idOf( w, 'theme-lab-block-unlisted-big-hero' );
+	const other = idOf( w, 'theme-lab-block-unlisted-used-one' );
+
+	check( 'each block the kernel reads has a switch Hidden in its row, named for the block, on where block.json hides the block; a block it does not read has none', mine !== undefined && mine.checked === false && other !== undefined && other.checked === true
+		&& mine.getAttribute('aria-label') === w.h.ui.format( T('blocks/unlisted/of'), 'Name of big-hero' ) && idOf( w, 'theme-lab-block-unlisted-dead-one' ) === undefined );
+	check( 'the menu of a row of the table has no Hide: the switch is where it is done', pressItem( w, 'big-hero', T('blocks/forms/hide') ) === false && pressItem( w, 'used-one', T('blocks/forms/show') ) === false );
+	mine.checked = true;
+	fire( mine, 'change' );
+
+	const sent = w.requests.find( function( r ) { return r.action === 'theme-lab/block-unlisted' } );
+
+	check( 'the switch sends the block and the state it was switched to, on the stamp the screen read, and nothing else - the block is hidden without a question, used or not', sent !== undefined && JSON.stringify( sent.payload ) === JSON.stringify( { stamp : 'stamp-1', locale : 'en_US', key : 'big-hero', unlisted : true } ) && w.dialog() === null );
+	w.reply( 'theme-lab/block-unlisted', 200, { stamp : 'stamp-2', key : 'big-hero', unlisted : true } );
+	w.reply( 'theme-lab/list', 200, BLOCKS( { blocks : entries( true ) } ) );
+	check( 'a good answer reads the lab anew: the switch is on, and the focus is on it', idOf( w, 'theme-lab-block-unlisted-big-hero' ).checked === true && w.h.doc.activeElement === idOf( w, 'theme-lab-block-unlisted-big-hero' ) );
+
+	const off = idOf( w, 'theme-lab-block-unlisted-big-hero' );
+
+	off.checked = false;
+	fire( off, 'change' );
+	check( '...and a switch that is turned off sends unlisted false', w.requests.filter( function( r ) { return r.action === 'theme-lab/block-unlisted' } ).pop().payload.unlisted === false );
+
+	const y = world();
+	const told = [];
+
+	y.h.Nino.admin.workLocale.current = 'en_US';
+	y.h.ui.say = function( words ) { told.push( words ) };
+	y.open( BLOCKS( { blocks : entries( false ) } ), [ 'blocks' ] );
+
+	const input = idOf( y, 'theme-lab-block-unlisted-big-hero' );
+
+	input.checked = true;
+	fire( input, 'change' );
+	y.reply( 'theme-lab/block-unlisted', 409, { error : 'x', code : 'theme-lab_block_unlisted_side', params : [], field : 'key' } );
+	check( 'a refusal says why and puts the switch back by reading the lab anew, which draws it as the lab has it', y.requests.filter( function( r ) { return r.action === 'theme-lab/list' } ).length === 1 && told.length === 1 );
+
+	const d = world();
+	const said = [];
+
+	d.h.Nino.admin.workLocale.current = 'en_US';
+	d.h.ui.say = function( words ) { said.push( words ) };
+	d.open( BLOCKS( { blocks : entries( false ) } ), [ 'blocks' ] );
+	d.h.admin['theme-lab'].model.state.files['theme.css'] = 'x { }';
+
+	const held = idOf( d, 'theme-lab-block-unlisted-big-hero' );
+	const asked = d.requests.length;
+
+	held.checked = true;
+	fire( held, 'change' );
+	check( 'where a draft stands the switch says so, goes back to where it was and sends nothing', d.requests.length === asked && held.checked === false && said[said.length - 1] === T('blocks/wait') );
+	delete d.h.admin['theme-lab'].model.state.files['theme.css'];
+}
+
+{
+	// The tile of a hidden block says Hidden as a badge, and its menu has Show where the table has the switch on; a block that is offered has Hide
+	const w = world();
+
+	w.h.Nino.admin.workLocale.current = 'en_US';
+	w.open( BLOCKS( { blocks : [ ENTRY( 'big-hero', 'page' ), ENTRY( 'used-one', 'page', { unlisted : true } ) ] } ), [ 'blocks' ] );
+	pickShape( blocksList(w), '3' );
+	check( 'a tile that is hidden has the mark Hidden in its bar, and a tile that is offered has none', flat( labTile( w, 'used-one' ) ).indexOf( T('pool/form/hidden') ) !== -1 && flat( labTile( w, 'big-hero' ) ).indexOf( T('pool/form/hidden') ) === -1 );
+	fire( menuOf( labTile( w, 'big-hero' ) ), 'click' );
+	check( '...the menu of a block that is offered has Hide', itemsOf( labTile( w, 'big-hero' ) ).map( flat ).indexOf( T('blocks/forms/hide') ) !== -1 );
+	fire( menuOf( labTile( w, 'big-hero' ) ), 'click' );
+	fire( menuOf( labTile( w, 'used-one' ) ), 'click' );
+	check( '...and the menu of a block that is hidden has Show', itemsOf( labTile( w, 'used-one' ) ).map( flat ).indexOf( T('blocks/forms/show') ) !== -1 );
+	fire( menuOf( labTile( w, 'used-one' ) ), 'click' );
+	pressTileItem( labTile( w, 'used-one' ), T('blocks/forms/show') );
+
+	const sent = w.requests.find( function( r ) { return r.action === 'theme-lab/block-unlisted' } );
+
+	check( 'Show in the menu of a tile sends what the switch of the row sends', sent !== undefined && JSON.stringify( sent.payload ) === JSON.stringify( { stamp : 'stamp-1', locale : 'en_US', key : 'used-one', unlisted : false } ) );
+	w.reply( 'theme-lab/block-unlisted', 200, { stamp : 'stamp-2' } );
+	w.reply( 'theme-lab/list', 200, BLOCKS( { blocks : [ ENTRY( 'big-hero', 'page' ), ENTRY( 'used-one', 'page' ) ] } ) );
+	check( '...the shape stays, the badge is gone, and the focus is on the menu button of the tile', labTiles( blocksList(w) ).length === 2 && flat( labTile( w, 'used-one' ) ).indexOf( T('pool/form/hidden') ) === -1 && w.h.doc.activeElement === menuOf( labTile( w, 'used-one' ) ) );
 }
 
 {
@@ -7151,6 +7236,24 @@ const listed = function( w ) { return w.requests.filter( function( r ) { return 
 	check( 'closing the window reads the lab anew - once', listed( w ) === 1 );
 	w.reply( 'theme-lab/list', 200, BLOCKS() );
 	check( '...and the focus is on the button Import of the bar that was drawn anew', w.h.doc.activeElement === idOf( w, 'theme-lab-bar-import' ) );
+}
+
+{
+	// A block that block.json leaves out of the choice of the pages is listed all the same, and each of its tiles says so: the tile of the block and the tile of each of its forms - a block that is offered has no such mark
+	const data = POOL();
+
+	data.blocks[2].forms = [ { key : '', label : 'Hero A', standard : true, hidden : false }, { key : 'wide', label : 'Wide', standard : false, hidden : true }, { key : 'dark', label : 'Dark', standard : false, hidden : false } ];
+	data.blocks[2].variants = 2;
+	data.blocks[2].unlisted = true;
+	data.blocks[5].unlisted = false;
+
+	const w = poolWorld( data );
+	const markOf = function( tile ) { return findAll( tile, function( n ) { return String( n.className ).split(' ').indexOf('theme-lab-pool-hidden') !== -1 } ) };
+
+	w.h.ui.say = function() {};
+	check( 'the tile of a block that is unlisted has the mark Hidden in its bar, once - and the tile of a block that is offered has none', markOf( tileOf( w, 'own|stock', 'hero-a' ) ).length === 1 && markOf( tileOf( w, 'own|stock', 'hero-a' ) )[0].textContent === T('pool/form/hidden') && markOf( tileOf( w, 'shipped|nino', 'hero-a' ) ).length === 0 );
+	fire( openIn( tileOf( w, 'own|stock', 'hero-a' ) ), 'click' );
+	check( '...each tile of its forms has it, once, whether the form is hidden as well or not', [ '', 'wide', 'dark' ].every( function( form ) { return markOf( tileOf( w, 'own|stock', 'hero-a', form ) ).length === 1 } ) );
 }
 
 {

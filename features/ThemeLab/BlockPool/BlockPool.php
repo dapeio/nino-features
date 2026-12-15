@@ -535,7 +535,7 @@ namespace Nino\Modules\ThemeLab {
 		 *	@param		array			$folder				path below the folder of the block => bytes
 		 *	@param		string		$locale				The language of the labels of the forms
 		 *
-		 *	@return 	array											[ 'key', 'names' => locale => text, 'category', 'side', 'variants' => how many, 'forms', 'reason' ]
+		 *	@return 	array											[ 'key', 'names' => locale => text, 'category', 'side', 'variants' => how many, 'unlisted' => whether block.json leaves the block out of the choice of the pages, 'forms', 'reason' ]
 		 */
 		private static function _row( array &$appData, string $key, array $folder, string $locale ): array {
 
@@ -552,6 +552,7 @@ namespace Nino\Modules\ThemeLab {
 				'category'	=> Take::shown( $category, 20 ),
 				'side'			=> is_array( $read ) === true && in_array( $read['side'] ?? '', [ 'page', 'header', 'footer' ], true ) === true ? (string) $read['side'] : ( in_array( $category, [ 'header', 'footer' ], true ) === true ? $category : 'page' ),
 				'variants'	=> is_array( $json['variants'] ?? null ) === true ? count( $json['variants'] ) : 0,
+				'unlisted'	=> ( $json['unlisted'] ?? false ) === true,
 				'forms'			=> self::_forms( $key, $names, is_array( $read ) === true && $why === '' ? $read['form'] : null, is_array( $read ) === true ? array_map( static fn( array $one ): mixed => $one['label'] ?? '', (array) $read['variants'] ) : [], $locale, is_array( $read ) === true && $why === '' ? (string) $read['standard'] : '', is_array( $read ) === true && $why === '' ? self::_hidden( $read ) : [] ),
 				'reason'		=> Take::shown( $why, 300 ),
 			];
@@ -852,7 +853,7 @@ namespace Nino\Modules\ThemeLab {
 
 				$read = Theme::sourceBlocks( $appData, (string) $theme['kind'], (string) $theme['key'] );
 
-				$put( $theme, array_map( static function( array $block ) use ( $locale ): array {
+				$put( $theme, array_map( static function( array $block ) use ( $locale, $theme ): array {
 
 					$names = self::_names( $block['name'], $block['key'] );
 
@@ -863,6 +864,7 @@ namespace Nino\Modules\ThemeLab {
 						'category'	=> Take::shown( $block['category'], 20 ),
 						'side'			=> $block['side'],
 						'variants'	=> count( $block['variants'] ),
+						'unlisted'	=> self::_unlistedIn( (string) $theme['dir'], $block['key'] ),
 						'forms'			=> self::_forms( $block['key'], $names, $block['reason'] === '' ? $block['form'] : null, $block['variants'], $locale, (string) $block['standard'], (array) $block['hidden'] ),
 						'reason'		=> Take::shown( $block['reason'], 300 ),
 					];
@@ -870,6 +872,29 @@ namespace Nino\Modules\ThemeLab {
 			}
 
 			\Nino\Http::ok( $request, $answer );
+		}
+
+		/**
+		 *	Whether the block.json of a block of a theme leaves the block out of the choice of the pages. Theme::sourceBlocks() does not say it, so the file is read here: a file that is no link, no larger than a
+		 *	picture of a block, and a key that is true
+		 *
+		 *	@param		string		$dir					The folder of the theme
+		 *	@param		string		$block				The key of the block
+		 *
+		 *	@return 	bool
+		 */
+		private static function _unlistedIn( string $dir, string $block ): bool {
+
+			$file = $dir. '/blocks/'. $block. '/block.json';
+
+			if( is_link( $dir. '/blocks' ) === true || is_link( $dir. '/blocks/'. $block ) === true || is_link( $file ) === true || is_file( $file ) === false )
+				return false;
+
+			$size = @filesize( $file );
+			$json = $size === false || $size > \Nino\Blocks::MAX_PICTURE ? false : @file_get_contents( $file );
+			$json = is_string( $json ) === true ? json_decode( $json, true ) : null;
+
+			return is_array( $json ) === true && ( $json['unlisted'] ?? false ) === true;
 		}
 
 		/**

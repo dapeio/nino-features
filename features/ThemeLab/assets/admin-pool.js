@@ -895,8 +895,8 @@
 			if( badge !== '' )
 				badges.push( { text : badge } );
 
-			// A form that is left out of the choice of a page is listed all the same, and says so
-			if( row.formHidden === true && opens === false )
+			// A form that is left out of the choice of a page is listed all the same, and says so; so is a block that is left out whole, on each of its tiles
+			if( ( row.formHidden === true && opens === false ) || row.unlisted === true )
 				badges.push( { text : word( 'pool/form/hidden' ), className : 'theme-lab-pool-hidden' } );
 
 			item.dataset.poolRow = row.id;
@@ -1018,7 +1018,7 @@
 			if( badge !== '' )
 				badges.push( { text : badge } );
 
-			if( row.formHidden === true )
+			if( row.formHidden === true || row.unlisted === true )
 				badges.push( { text : word( 'pool/form/hidden' ), className : 'theme-lab-pool-hidden' } );
 
 			item.dataset.poolRow = row.id;
@@ -1659,6 +1659,7 @@
 					forms				: forms.length,
 					formsText		: forms.length === 1 ? word('pool/forms/one') : word( 'pool/forms', forms.length ),
 					reason			: block.reason,
+					unlisted		: block.unlisted === true,
 					formIds			: forms.map( function( form ) { return id+ '|'+ String( form.key ) } ),
 				};
 				const search = block.key+ ' '+ common.names+ ' '+ common.sourceName+ ' '+ forms.map( function( form ) { return String( form.label ) } ).join(' ');

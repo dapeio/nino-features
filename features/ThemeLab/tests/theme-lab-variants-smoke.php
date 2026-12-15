@@ -73,7 +73,7 @@ function varCall( array &$appData, string $action, array $data = [] ): array {
 
 	$data += [ 'locale' => 'de_DE' ];
 
-	if( in_array( $action, [ 'block-make', 'variant-make', 'variant-rename', 'variant-order', 'variant-standard', 'variant-hidden', 'variant-remove' ], true ) === true )
+	if( in_array( $action, [ 'block-make', 'variant-make', 'variant-rename', 'variant-order', 'variant-standard', 'variant-hidden', 'variant-remove', 'block-unlisted' ], true ) === true )
 		$data += [ 'stamp' => Theme::stamp( $appData ) ];
 
 	[ $status, $body ] = ninoCall( $appData, [ \Nino\Admin\Admin::class, 'handlePost' ], $data, 'theme-lab/'. $action );
@@ -254,10 +254,12 @@ check( 'the activity log has a line for each, with the key of the block and the 
 	&& str_contains( \Nino\Modules\ThemeLab\Admin::log( 'theme-lab/variant-standard', [ 'key' => 'preise', 'variant' => 'vier' ] ), 'vier' ) === true
 	&& str_contains( \Nino\Modules\ThemeLab\Admin::log( 'theme-lab/variant-hidden', [ 'key' => 'preise', 'variant' => 'vier', 'hidden' => true ] ), 'Hide' ) === true
 	&& str_contains( \Nino\Modules\ThemeLab\Admin::log( 'theme-lab/variant-remove', [ 'key' => 'preise', 'variant' => 'vier' ] ), 'vier' ) === true );
+check( 'the activity log has a line for hiding and for showing a block, with its key', str_contains( \Nino\Modules\ThemeLab\Admin::log( 'theme-lab/block-unlisted', [ 'key' => 'preise', 'unlisted' => true ] ), 'Hide block "preise"' ) === true
+	&& str_contains( \Nino\Modules\ThemeLab\Admin::log( 'theme-lab/block-unlisted', [ 'key' => 'preise', 'unlisted' => false ] ), 'Show block "preise"' ) === true );
 
 // The panel sends the language with each of them: a request without it is refused, and nothing is written
 $tree = varTree( $dir );
-foreach( [ 'variant-make' => [ 'key' => 'preise', 'label' => 'Quiet' ], 'variant-rename' => [ 'key' => 'preise', 'variant' => '', 'label' => 'Quiet' ], 'variant-order' => [ 'key' => 'preise', 'order' => [] ], 'variant-standard' => [ 'key' => 'preise', 'variant' => 'vier' ], 'variant-hidden' => [ 'key' => 'preise', 'variant' => 'vier', 'hidden' => true ], 'variant-remove' => [ 'key' => 'preise', 'variant' => 'vier', 'hard' => true ] ] as $action => $data ) {
+foreach( [ 'variant-make' => [ 'key' => 'preise', 'label' => 'Quiet' ], 'variant-rename' => [ 'key' => 'preise', 'variant' => '', 'label' => 'Quiet' ], 'variant-order' => [ 'key' => 'preise', 'order' => [] ], 'variant-standard' => [ 'key' => 'preise', 'variant' => 'vier' ], 'variant-hidden' => [ 'key' => 'preise', 'variant' => 'vier', 'hidden' => true ], 'variant-remove' => [ 'key' => 'preise', 'variant' => 'vier', 'hard' => true ], 'block-unlisted' => [ 'key' => 'preise', 'unlisted' => true ] ] as $action => $data ) {
 	[ $status, $body ] = ninoCall( $app, [ \Nino\Admin\Admin::class, 'handlePost' ], $data + [ 'stamp' => Theme::stamp( $app ) ], 'theme-lab/'. $action );
 	check( $action. ' without the language of the request is refused: 400, theme-lab_block_language, nothing written', $status === 400 && ( $body['code'] ?? '' ) === 'theme-lab_block_language' && varTree( $dir ) === $tree );
 }
@@ -716,6 +718,53 @@ varCall( $app, 'variant-hidden', [ 'key' => 'preise', 'variant' => '', 'hidden' 
 [ $status, $body ] = varCall( $app, 'variant-standard', [ 'key' => 'preise', 'variant' => '' ] );
 check( 'block.tpl made the standard form drops the key standard, and is shown', $status === 200 && array_key_exists( 'standard', $meta( 'preise' ) ) === false && array_key_exists( 'hidden', $meta( 'preise' ) ) === false );
 
+echo "\nE5. Hiding a block\n";
+
+$fixture( $app );
+varFresh( $app );
+$before = $states();
+$forms = $meta( 'preise' )['variants'];
+[ $status, $body ] = varCall( $app, 'block-unlisted', [ 'key' => 'preise', 'unlisted' => true ] );
+check( 'a block is hidden: 200, block.json has "unlisted": true, the answer says so, no state is kept, and the forms, the label and the standard form stay', $status === 200 && ( $body['unlisted'] ?? null ) === true && ( $meta( 'preise' )['unlisted'] ?? null ) === true && $states() === $before
+	&& $meta( 'preise' )['variants'] === $forms && ( $meta( 'preise' )['label']['en_US'] ?? '' ) === 'Three' && array_key_exists( 'hidden', $meta( 'preise' ) ) === false );
+check( 'the kernel lists the hidden block with its forms, none of them hidden, and the list of the lab says it', ( \Nino\Blocks::all( $app )['preise']['unlisted'] ?? null ) === true && array_keys( \Nino\Blocks::all( $app )['preise']['variants'] ) === [ 'vier', 'drei-eins' ]
+	&& ( array_values( array_filter( $body['blocks'] ?? [], static fn( array $entry ): bool => $entry['key'] === 'preise' ) )[0]['unlisted'] ?? null ) === true
+	&& array_filter( $body['blocks'] ?? [], static fn( array $entry ): bool => $entry['key'] !== 'preise' && $entry['unlisted'] !== false ) === [] );
+
+// What the block keeps when the lab writes it
+varCall( $app, 'variant-hidden', [ 'key' => 'preise', 'variant' => 'vier', 'hidden' => true ] );
+[ $status, $open ] = varCall( $app, 'block-open', [ 'key' => 'preise' ] );
+[ $status, $saved ] = varCall( $app, 'block-save', [ 'key' => 'preise', 'tree' => $open['tree'], 'texts' => $open['texts'], 'base' => $open['stamp'] ] );
+check( 'saving the sheet keeps the block hidden: block.json has the key after it', $status === 200 && ( $meta( 'preise' )['unlisted'] ?? null ) === true && ( $meta( 'preise' )['variants']['vier']['hidden'] ?? null ) === true );
+[ $status, $body ] = varCall( $app, 'block-save', [ 'key' => 'preise', 'details' => [ 'rank' => 25 ], 'base' => Theme::stamp( $app ) ] );
+check( 'saving the details alone keeps it too', ( $meta( 'preise' )['unlisted'] ?? null ) === true );
+varCall( $app, 'variant-rename', [ 'key' => 'preise', 'variant' => 'vier', 'to' => 'four' ] );
+varCall( $app, 'variant-standard', [ 'key' => 'preise', 'variant' => 'drei-eins' ] );
+varCall( $app, 'variant-order', [ 'key' => 'preise', 'order' => [ 'drei-eins', 'four' ] ] );
+varCall( $app, 'variant-remove', [ 'key' => 'preise', 'variant' => 'four' ] );
+check( 'making a form the standard, ordering, renaming and removing forms keep the block hidden', ( $meta( 'preise' )['unlisted'] ?? null ) === true );
+[ $status, $body ] = varCall( $app, 'block-rename', [ 'key' => 'preise', 'to' => 'tarife', 'stamp' => Theme::stamp( $app ) ] );
+check( 'renaming the block keeps it hidden', $status === 200 && ( $meta( 'tarife' )['unlisted'] ?? null ) === true );
+varCall( $app, 'block-rename', [ 'key' => 'tarife', 'to' => 'preise', 'stamp' => Theme::stamp( $app ) ] );
+
+// Kept as an own theme, the block is as it is in the working theme: hidden
+[ $status, $kept ] = varCall( $app, 'keep', [ 'stamp' => Theme::stamp( $app ), 'name' => 'Hidden probe' ] );
+$keptJson = (array) json_decode( (string) @file_get_contents( $dir. '/private/data/theme/own/'. ( $kept['key'] ?? 'none' ). '/blocks/preise/block.json' ), true );
+check( 'the working theme kept as an own theme carries the key of the hidden block in its block.json', $status === 200 && ( $keptJson['unlisted'] ?? null ) === true );
+
+// Shown: the key is gone, not set to false
+[ $status, $body ] = varCall( $app, 'block-unlisted', [ 'key' => 'preise', 'unlisted' => false ] );
+check( 'a block that is shown has no key unlisted: 200, the answer says so, and the kernel lists it as offered', $status === 200 && ( $body['unlisted'] ?? null ) === false && array_key_exists( 'unlisted', $meta( 'preise' ) ) === false && ( \Nino\Blocks::all( $app )['preise']['unlisted'] ?? null ) === false );
+[ $status, $body ] = varCall( $app, 'block-unlisted', [ 'key' => 'preise' ] );
+check( 'a request that does not say true shows the block', $status === 200 && array_key_exists( 'unlisted', $meta( 'preise' ) ) === false );
+
+// Refusals: nothing is written
+$tree = varTree( $dir );
+[ $status, $body ] = varCall( $app, 'block-unlisted', [ 'key' => 'nirgends', 'unlisted' => true ] );
+check( 'a block the working theme has not is 404, theme-lab_block_unknown', $status === 404 && ( $body['code'] ?? '' ) === 'theme-lab_block_unknown' && varTree( $dir ) === $tree );
+[ $status, $body ] = varCall( $app, 'block-unlisted', [ 'key' => 'preise', 'unlisted' => true, 'stamp' => 'f00f' ] );
+check( 'on a stamp the working theme has left it is 409, theme-lab_changed, nothing written', $status === 409 && ( $body['code'] ?? '' ) === 'theme-lab_changed' && varTree( $dir ) === $tree );
+
 echo "\nF3. The standard form of a block of the header or the footer is the header or the footer of the website\n";
 
 $app = $project();
@@ -856,12 +905,12 @@ foreach( [ 'the right of Theme alone' => [ Theme::PERM ], 'no right' => [] ] as 
 	$denied = [];
 
 	foreach( [ 'variant-make' => [ 'key' => 'preise', 'label' => 'Intruder' ], 'variant-rename' => [ 'key' => 'preise', 'variant' => 'vier', 'label' => 'Moved' ], 'variant-order' => [ 'key' => 'preise', 'order' => [ 'drei-eins', 'vier' ] ],
-		'variant-standard' => [ 'key' => 'preise', 'variant' => 'vier' ], 'variant-hidden' => [ 'key' => 'preise', 'variant' => 'vier', 'hidden' => true ], 'variant-remove' => [ 'key' => 'preise', 'variant' => 'vier', 'hard' => true ], 'block-open' => [ 'key' => 'preise', 'variant' => 'vier' ], 'block-save' => [ 'key' => 'preise', 'variant' => 'vier', 'base' => $stamp ] ] as $action => $data ) {
+		'variant-standard' => [ 'key' => 'preise', 'variant' => 'vier' ], 'variant-hidden' => [ 'key' => 'preise', 'variant' => 'vier', 'hidden' => true ], 'variant-remove' => [ 'key' => 'preise', 'variant' => 'vier', 'hard' => true ], 'block-unlisted' => [ 'key' => 'preise', 'unlisted' => true ], 'block-open' => [ 'key' => 'preise', 'variant' => 'vier' ], 'block-save' => [ 'key' => 'preise', 'variant' => 'vier', 'base' => $stamp ] ] as $action => $data ) {
 		[ $status, $body ] = varCall( $app, $action, $data + [ 'stamp' => $stamp ] );
 		$denied[$action] = $status === 403 && ( $body['code'] ?? '' ) === 'not_allowed';
 	}
 
-	check( 'with '. $label. ' every action of the variants is refused with 403 and writes nothing', array_filter( $denied ) === $denied && count( $denied ) === 8 && varTree( $dir ) === $tree );
+	check( 'with '. $label. ' every action of the variants is refused with 403 and writes nothing', array_filter( $denied ) === $denied && count( $denied ) === 9 && varTree( $dir ) === $tree );
 }
 
 ninoUser( $app, 'maker@example.com', [ ThemeLab::PERM ] );

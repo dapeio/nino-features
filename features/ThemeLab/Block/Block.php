@@ -43,6 +43,7 @@ namespace Nino\Modules\ThemeLab {
 				'theme-lab/block-rename'		=> [ self::class, 'apiRename' ],
 				'theme-lab/block-remove'		=> [ self::class, 'apiRemove' ],
 				'theme-lab/block-order'			=> [ self::class, 'apiOrder' ],
+				'theme-lab/block-unlisted'	=> [ self::class, 'apiBlockUnlisted' ],
 				'theme-lab/variant-make'		=> [ self::class, 'apiVariantMake' ],
 				'theme-lab/variant-rename'	=> [ self::class, 'apiVariantRename' ],
 				'theme-lab/variant-order'		=> [ self::class, 'apiVariantOrder' ],
@@ -76,6 +77,7 @@ namespace Nino\Modules\ThemeLab {
 				'theme-lab/variant-standard'	=> 'Make form "'. \Nino\Admin\Admin::postString( $data, 'variant' ). '" the standard form of block "'. $key. '"',
 				'theme-lab/variant-hidden'	=> ( ( $data['hidden'] ?? false ) === true ? 'Hide' : 'Show' ). ' form "'. \Nino\Admin\Admin::postString( $data, 'variant' ). '" of block "'. $key. '"',
 				'theme-lab/variant-remove'	=> 'Remove variant "'. \Nino\Admin\Admin::postString( $data, 'variant' ). '" of block "'. $key. '"',
+				'theme-lab/block-unlisted'	=> ( ( $data['unlisted'] ?? false ) === true ? 'Hide' : 'Show' ). ' block "'. $key. '" in the choice of the pages',
 				default										=> '',
 			};
 		}
@@ -985,7 +987,8 @@ namespace Nino\Modules\ThemeLab {
 						$meta['images'][$name] = $details['images'][$name];
 
 				// What the block names and the sheet does not touch stays as the file has it: the label of block.tpl, the variants, the standard form and the hidden block.tpl
-				foreach( [ 'label', 'variants', 'standard', 'hidden', 'source' ] as $kept )
+				// The key unlisted is the block's, as hidden is: no sheet of the tree says it, and a save that dropped it would show a block the person had hidden
+				foreach( [ 'label', 'variants', 'standard', 'hidden', 'unlisted', 'source' ] as $kept )
 					if( array_key_exists( $kept, $was ) === true )
 						$meta[$kept] = $was[$kept];
 
@@ -1773,6 +1776,39 @@ namespace Nino\Modules\ThemeLab {
 			}
 
 			self::_written( $appData, $request, $call, [ 'json' => json_encode( $meta, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ). "\n" ] + $call['old'], [ 'variant' => $form, 'hidden' => $hide ] );
+		}
+
+		/**
+		 *	Hide a block of the pages from the choice where a page is built, or show it: block.json has "unlisted": true, or has no such key. The block keeps its forms and their state, stays in the lab, the pool
+		 *	and the files of the theme, and the pages that have it keep it; a block that pages use is hidden without a question. Only a block of the pages has the key: the blocks of a header or a footer are
+		 *	refused (theme-lab_block_unlisted_side). Soft, on the stamp the screen read
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array 		&$request			(reference) Current server request
+		 *
+		 *	@return 	void
+		 */
+		public static function apiBlockUnlisted( array &$appData, array &$request ): void {
+
+			$call = self::_variants( $appData, $request );
+
+			if( $call === null )
+				return;
+
+			if( self::_side( $appData, $call['key'] ) !== Library::PAGE ) {
+				self::_fail( $request, 409, 'only a block of the pages can be hidden', 'theme-lab_block_unlisted_side', [], 'key' );
+				return;
+			}
+
+			$meta = $call['meta'];
+			$hide = ( $call['data']['unlisted'] ?? false ) === true;
+
+			if( $hide === true )
+				$meta['unlisted'] = true;
+			else
+				unset( $meta['unlisted'] );
+
+			self::_written( $appData, $request, $call, [ 'json' => json_encode( $meta, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ). "\n" ] + $call['old'], [ 'unlisted' => $hide ] );
 		}
 
 		/**

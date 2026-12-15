@@ -580,6 +580,26 @@
 		return field;
 	};
 
+	// The cell of the switch Hidden of a block: a hidden block is not offered in "Pages" - the pages that have it keep it. A block the kernel does not read has no switch. The switch is soft, as the one of a form
+	const unlistedCell = function( value, row ) {
+
+		if( readable( row ) === false )
+			return el( 'span', 'theme-lab-block-unlisted-none' );
+
+		const field = Nino.adminUi.switchField( { key : 'theme-lab-block-unlisted-'+ row.key, checked : row.unlisted === true, label : '' } );
+		const input = field.querySelector('input');
+
+		input.id = 'theme-lab-block-unlisted-'+ row.key;
+		input.setAttribute( 'aria-label', word( 'blocks/unlisted/of', row.name ) );
+
+		input.addEventListener( 'change', function() {
+
+			unlistBlock( row, input.checked === true, input );
+		} );
+
+		return field;
+	};
+
 	// Where a form is named, as the column says it: the templates, or why it names none
 	const formUsedText = function( key, name ) {
 
@@ -779,7 +799,7 @@
 	};
 
 	// The focus goes to the element of the screen that has this id, once the screen is drawn: a screen that is read anew has lost it. 'menu:<key>' is the menu button of the row of that block - a button of the
-	// menu has no id - and 'search' the search of the table, where the row the focus was on is gone, 'place' the search of the list of a place, 'hidden:<form>' the switch Hidden of a form - or, in a list of tiles, which has
+	// menu has no id - and 'search' the search of the table, where the row the focus was on is gone, 'place' the search of the list of a place, 'hidden:<form>' the switch Hidden of a form, 'unlisted:<block>' the switch Hidden of a block - or, in a list of tiles, which has
 	// no switch, the button of the picture of its tile
 	const focusAt = function( id ) {
 
@@ -791,6 +811,8 @@
 			B.ptable?.focusSearch();
 		else if( id.indexOf('menu:') === 0 )
 			target = menuButtonOf( B.main, id.slice( 5 ) ) ?? menuButtonOf( B.list, id.slice( 5 ) );
+		else if( id.indexOf('unlisted:') === 0 )
+			target = dc.getElementById( 'theme-lab-block-unlisted-'+ id.slice( 9 ) ) ?? menuButtonOf( B.main, id.slice( 9 ) ) ?? menuButtonOf( B.list, id.slice( 9 ) );
 		else if( id.indexOf('hidden:') === 0 )
 			target = dc.getElementById( 'theme-lab-variant-hidden-'+ id.slice( 7 ) ) ?? dc.getElementById( 'theme-lab-variant-edit-'+ id.slice( 7 ) );
 		else if( id !== '' )
@@ -947,20 +969,26 @@
 		panel().pool.copy( entry.key, entry.name, function() { return B.open === entry.key ? dc.getElementById( 'theme-lab-block-pool-view-'+ entry.key ) : ( menuButtonOf( B.main, rowId ) ?? menuButtonOf( B.list, rowId ) ) } );
 	};
 
-	// The end of the row of a block: Edit, which opens what a press on the row opens, a menu of Details, Copy to the block pool and Rename, and Delete as the icon of a row, last. A block the kernel does not
+	// The end of the row of a block: Edit, which opens what a press on the row opens, a menu of Details, Copy to the block pool, Hide or Show (in a tile only) and Rename, and Delete as the icon of a row, last. A block the kernel does not
 	// read has no Edit and no menu - Rename stands in its row, named for the block. The dialogs the menu opens take its button as their opener, which gives the focus back to it
-	const actionsOf = function( row ) {
+	const actionsOf = function( row, tile = false ) {
 
 		const buttons = [];
 		let opener = null;
 
 		if( readable( row ) === true ) {
 
-			const menu = Nino.adminUi.menuButton( { label : Nino.adminUi.text('/_admin/common/table/more'), small : true, items : [
+			const items = [
 				{ label : word('blocks/details'), onClick : function() { detailsDialog( row, menu.button ) } },
 				{ label : word('pool/copy/title'), onClick : function() { toPool( row ) } },
 				{ label : word('blocks/rename'), onClick : function() { renameDialog( row, menu.button ) } },
-			] } );
+			];
+
+			// A tile has no switch: its menu says what a press does. The table has the switch in its row
+			if( tile === true )
+				items.splice( 2, 0, { label : word( row.unlisted === true ? 'blocks/forms/show' : 'blocks/forms/hide' ), onClick : function() { unlistBlock( row, row.unlisted !== true ) } } );
+
+			const menu = Nino.adminUi.menuButton( { label : Nino.adminUi.text('/_admin/common/table/more'), small : true, items : items } );
 
 			const edit = Nino.adminUi.iconButton( 'pencil', word('blocks/edit'), function() { openVariants( row.key, { focus : true } ) }, { small : true, id : 'theme-lab-block-edit-'+ row.key } );
 
@@ -998,8 +1026,8 @@
 			side		: 'page',
 			title		: row.name,
 			lines		: [ row.kind !== '' ? row.key+ ' · '+ row.kind : row.key, row.hides.length > 0 ? word( 'blocks/hides', hidesText( row ) ) : '' ],
-			badges	: count > 0 ? [ { text : word( count === 1 ? 'pool/forms/one' : 'pool/forms', count ) } ] : [],
-			buttons	: [ Nino.adminUi._rowActionsMenu( actionsOf( row ), 3 ) ],
+			badges	: ( count > 0 ? [ { text : word( count === 1 ? 'pool/forms/one' : 'pool/forms', count ) } ] : [] ).concat( row.unlisted === true ? [ { text : word('pool/form/hidden'), className : 'theme-lab-pool-hidden' } ] : [] ),
+			buttons	: [ Nino.adminUi._rowActionsMenu( actionsOf( row, true ), 3 ) ],
 			note		: shown.note,
 			image		: shown.image,
 			onOpen	: readable( row ) === true ? function() { openVariants( row.key, { focus : true } ) } : null,
@@ -1058,6 +1086,7 @@
 				{ key : 'key', label : word('blocks/col/slug'), render : slugCell },
 				{ key : 'kind', label : word('blocks/col/kind') },
 				{ key : 'variantsText', label : word('blocks/col/variants'), sortable : false },
+				{ key : 'unlisted', label : word('blocks/col/unlisted'), sortable : false, render : unlistedCell },
 				{ key : 'usedText', label : word('blocks/col/used'), cell : 'clamp', sortable : false },
 			],
 			labels	: { search : word('blocks/search'), empty : word('blocks/none'), noMatch : word('blocks/nomatch') },
@@ -1489,6 +1518,36 @@
 			if( status === 200 ) {
 				Nino.adminUi.say( word( hide === true ? 'blocks/forms/hidden/done' : 'blocks/forms/hidden/undone', nameOf( form ) ) );
 				B.focus = 'hidden:'+ formId( entry, form );
+				panel().reload();
+				return;
+			}
+
+			revert();
+
+			if( response !== null && typeof response === 'object' && response.code === 'theme-lab_changed' ) {
+				B.lab.moved();
+				return;
+			}
+
+			Nino.adminUi.say( Nino.adminUi.api.errorText( status, response, '/_admin/theme-lab/error/block' ), { kind : 'error' } );
+		} );
+	};
+
+	// The switch Hidden of a block was pressed - or Hide in the menu of its tile, which has no switch (input is null): the block is left out of the choice in "Pages", or offered. A block that pages use is hidden
+	// without a question: the pages keep it. The switch stands as the server answered: a refusal puts it back. Soft, on the stamp the screen read
+	const unlistBlock = function( entry, hide, input = null ) {
+
+		if( B.lab.isDirty() === true ) {
+			revert( input, hide, true );
+			Nino.adminUi.say( word('blocks/wait'), { kind : 'info' } );
+			return;
+		}
+
+		B.lab.call( 'block-unlisted', { stamp : B.lab.stamp(), locale : Nino.admin.workLocale.current, key : entry.key, unlisted : hide }, function( status, response ) {
+
+			if( status === 200 ) {
+				Nino.adminUi.say( word( hide === true ? 'blocks/unlisted/done' : 'blocks/unlisted/undone', entry.name ) );
+				B.focus = input !== null ? 'unlisted:'+ entry.key : 'menu:'+ entry.key;
 				panel().reload();
 				return;
 			}

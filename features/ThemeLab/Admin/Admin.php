@@ -59,6 +59,7 @@ namespace Nino\Modules\ThemeLab {
 	 *										-save, -offer, -notation and -keys are the requests of the editor of the Builder that works on the sheet of a block, theme-lab/block-rename gives it another key where no template
 	 *										names it, and theme-lab/block-remove takes it away: soft where no template names it, a hard change (the state first, the occasion remove-block) where one does or nobody can say.
 	 *										theme-lab/block-order writes the order of the blocks of one place, the header or the footer: the rank of each, 10, 20 ..., in one soft write.
+	 *										theme-lab/block-unlisted hides a block of the pages from the choice where a page is built, or shows it: "unlisted": true in block.json, or no such key; a block that pages use is hidden without a question, and the block of a header or a footer is refused. Soft.
 	 *										Every one writes through Theme, on the stamp, and asks for the right of the panel
 	 *
 	 *										The block pool (BlockPool, theme-lab/pool-list, theme-lab/pool-tile and theme-lab/pool-take): the first lists the blocks of every source - the pool and the themes there are to take from - in one
