@@ -60,8 +60,12 @@ return [
 				'de_DE' => 'Der Dialog der Gliederung für alle, die gestalten dürfen: Stil, Kopf- und Fußbereich der Seite, je „Standard“, eine sichtbare Form des Themes oder „Keiner“; die Formen bearbeitet das Theme-Lab.',
 			],
 			'Variant' => [
-				'en_US' => 'A block with variants is one tile of the Insert block dialog, standard form first, hidden forms left out; a section carries block and variant as marks, and its bar changes them.',
-				'de_DE' => 'Ein Block mit Varianten ist eine Kachel im Dialog „Block einfügen“, Standardform zuerst, ohne ausgeblendete; eine Sektion enthält Block und Variante als Markierungen, ihre Leiste wechselt sie.',
+				'en_US' => 'A block with variants is one tile of the Insert block dialog, standard form first, hidden blocks and forms left out; a section carries block and variant as marks, and its bar changes them.',
+				'de_DE' => 'Ein Block mit Varianten ist eine Kachel im Dialog „Block einfügen“, Standardform zuerst, ohne Ausgeblendetes; eine Sektion enthält Block und Variante als Markierungen, die ihre Leiste wechselt.',
+			],
+			'Show hidden' => [
+				'en_US' => 'The right /_admin/builder/hidden offers hidden blocks, forms, header and footer forms and page styles, each marked Hidden; it gives no step, and /_admin/builder/* and /* hold it.',
+				'de_DE' => 'Das Recht /_admin/builder/hidden bietet ausgeblendete Blocks, Formen, Formen von Kopf und Fuß und Seiten-Stile mit Kennzeichen an; es gibt keine Stufe, /_admin/builder/* und /* haben es.',
 			],
 			'Source' => [
 				'en_US' => 'Where the text, the address or the image of a component comes from: an existing or new text, a fixed text, a page, an address, an image slot or a field of the element of a loop.',
@@ -72,8 +76,8 @@ return [
 				'de_DE' => 'In der Lightbox des Blocks, wenn ein Feature /builder/keep für das Konto beantwortet: Der Block wird im Arbeits-Theme gespeichert, die Seite bleibt unverändert.',
 			],
 			'New page …' => [
-				'en_US' => 'In the view #builder/builder/@new, for people who may build and edit routes: names, addresses, menus and a first block create the template, routes, menu entry and texts in one step.',
-				'de_DE' => 'In der Ansicht #builder/builder/@new, für alle, die bauen und Routen bearbeiten dürfen: Namen, Adressen, Menüs und ein erster Block ergeben Vorlage, Routen, Menüeintrag und Texte in einem Schritt.',
+				'en_US' => 'In the view #builder/builder/@new, for people who may build and edit routes: names, addresses, menus and a first block, in its standard form, create template, routes, menu entry and texts in one step.',
+				'de_DE' => 'In der Ansicht #builder/builder/@new, für alle, die bauen und Routen bearbeiten dürfen: Namen, Adressen, Menüs und ein erster Block (Standardform) ergeben Vorlage, Routen, Menü und Texte auf einmal.',
 			],
 			'Duplicate (row)' => [
 				'en_US' => 'In a row of the table, for the same accounts: the view #builder/builder/@new/<page> creates a copy of the page with its texts and images, under free names and addresses.',
