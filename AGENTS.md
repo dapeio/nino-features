@@ -70,7 +70,7 @@ Further rules:
   request.
 - A feature's install unit is applied add-only and never re-applied to fix
   a file: a change to a template the unit copies reaches only new
-  activations. Say so in the commit message and in the manual's `install`
+  activations. Say so in the completion report and in the manual's `install`
   line when a project should copy it by hand.
 - A change to files under `data/` that the feature owns needs `upgrade()`
   in the class and an entry under `data` in the manifest.
@@ -106,7 +106,7 @@ After editing:
 | Path | Ownership |
 | --- | --- |
 | `features/<Name>/` | One feature, exactly what lands in a project's `features/`. The directory name is the class name `\Nino\Modules\<Name>` and MUST match `/^[A-Z][A-Za-z0-9]*$/`. Its overview is the `manual` of its `feature.php`, and the code and the tests are its documentation; it carries no other document |
-| `bin/catalogue.php` | The preview: reads every package of this repository through a Nino checkout - the features below `features/` and the themes below `theme/` - and prints what the catalogue would list as JSON (format 2 entries, without archive, digest and picture), the applications of `applications/` above them. A package the kernel would refuse fails the run with the file and the sentence; `bin/check.sh` and CI use it as the manifest check |
+| `bin/catalogue.php` | The preview: reads every package of this repository through a Nino checkout - the features below `features/` and the themes below `theme/<key>/`, a folder this repository does not have yet - and prints what the catalogue would list as JSON (format 2 entries, without archive, digest and picture), the applications of `applications/` above them. A package the kernel would refuse fails the run with the file and the sentence; `bin/check.sh` and CI use it as the manifest check |
 | `bin/build.php` | The build tool: `php bin/build.php <nino-checkout> <out-dir> [--base-url …] [--key private.pem]`. Reads every package through the kernel and holds it to what the kernel installs it by - `\Nino\Packages::check()` over the files, in the register of the components of every feature here -, to the build's own rules (a svg whose rebuild by `\Nino\Images::cleanSvg()` loses an element or an attribute, a part of a group no feature here brings, no `preview.webp`, a folder that is not the key) and to the applications' rules; nothing is written until every package is through. Builds `<out-dir>/<kind>-<key>-<version>.tar.gz` for every package on every run, as a plain ustar tar written by the script itself, every entry stamped with one fixed time - exactly one directory (`<Name>/` for a feature, without `tests/`, the key for the others), without `.git*`, `.DS_Store` and editor leftovers, sorted so a build is reproducible -, reads it back with `\Nino\Archive` (it has to hold the files it was built from), puts the `preview.webp` of a theme beside it as `<kind>-<key>-<version>.webp`, and writes `<out-dir>/catalogue.json` in format 2 (see `\Nino\Catalogue` in Nino): the `applications` of `applications/` by key, the one with the most features last, above the `packages` by kind and key - what a package requires, its parts and its blocks computed from its files -, signed with `--key`. The finished document runs through `\Nino\Catalogue::parse()`, and an entry it leaves out is an error. A package that did not change gives the same bytes and its file is left alone; an archive or a picture no entry names is removed. The `catalogue.json` already in the directory is read for two things: `released` stays while an entry's `sha256` does, and `generated` stays while nothing else in the document changes - then neither `catalogue.json` nor its signature is rewritten; one of another format is not built over |
 | `bin/packages.php` | What `bin/build.php` and `bin/catalogue.php` share: reading the features, the register of the components every package is read in, the files of a package, the entry of a feature and a theme and what is computed into it, the svg that loses something in a rebuild. It exits and prints nothing: a function answers its problems as sentences that name the file |
 | `applications/<key>.php` | One application: an array of `key` (the file name), `name` and `description` per locale (`de_DE` and `en_US` required), `features` (keys of features of this catalogue, at least one, none twice), `next` (a path in the project with an optional anchor, no scheme, no `//`, or `null`), `start` (`starter`, `own` or `null`) and `menu` (`null` or `"folded"`; every field is written). An application is a set of features that works together and has an entry point - a kind of project, or the full installation with every feature that is no example; an addition stays a feature. The index publishes them as `applications` and the kernel's setup offers them - the kernel filters, the catalogue lists all |
@@ -471,11 +471,16 @@ script, not product code.
 
 ## 6. Delivery policy
 
-Repository-owner delivery policy: do not create a commit and do not push.
-Deliver the changes as a named `.patch` file - a plain `git diff --binary`
-against the requested base, verified with `git apply --check` in a clean
-checkout of that base - unless the user explicitly asks only for an inline
-answer. A request to "implement", "finish", "release" or "apply" is not
+Repository-owner delivery policy: do not create a commit and do not push -
+here, in [dapeio/nino](https://github.com/dapeio/nino) or in
+dapeio/nino-webfonts. Deliver the changes as a named `.patch` file - a plain
+`git diff --binary` against the requested base, verified with
+`git apply --check` in a clean checkout of that base - unless the user
+explicitly asks only for an inline answer. A commit in a throwaway clone, made
+only to cut the patch as `git diff --binary <base>..<tip>`, is a tool and not a
+commit on the repository; the owner applies the patch, commits it and pushes.
+The plans and the queue of delivered patches are kept in dapeio/nino-agents;
+the roles that make a patch are section 2 of Nino's `AGENTS.md`. A request to "implement", "finish", "release" or "apply" is not
 permission to commit or to tag. `.gitignore` ignores `*.patch`, so a patch
 written into the repository is never picked up by mistake.
 
