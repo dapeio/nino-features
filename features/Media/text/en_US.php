@@ -68,6 +68,7 @@ return [
 	'[[/_admin/media/hint/folder]]'	=> 'A file is in exactly one folder. Its address does not change when it is moved.',
 	'[[/_admin/media/hint/upload]]'	=> 'Each file is sent on its own, several files one after the other. If one file is refused, the others are not uploaded.',
 	'[[/_admin/media/note/upload]]'	=> 'Allowed: %s. A file can be at most %s.',
+	'[[/_admin/media/note/film]]'	=> 'Videos play in every browser as MP4 with H.264 and AAC, or as WebM.',
 	'[[/_admin/media/note/room]]'	=> '%s of %s are used. This folder holds %s of at most %s files.',
 	'[[/_admin/media/note/replace]]'	=> 'Allowed is a file with the extension %s, at most %s.',
 	'[[/_admin/media/empty/folders]]'	=> 'No folders yet. Use “New folder” to make the first one.',

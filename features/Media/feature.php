@@ -6,8 +6,8 @@ return [
 	'key'					=> 'media',
 	'name'				=> [ 'en_US' => 'Media', 'de_DE' => 'Medien' ],
 	'description'	=> [
-		'en_US' => 'Media keeps files that every visitor may load: price lists, menus, statutes, and later sound and film. The files lie in folders, are uploaded in the workbench, and each has an address of its own that a button or a link can take. A component shows the files of a folder as a list on a page. Documents open or are saved by what they are, and nothing a browser could run is ever accepted.',
-		'de_DE' => 'Medien verwaltet Dateien, die jeder Besucher laden darf, etwa Preislisten, Speisekarten oder Satzungen, später auch Ton und Film. Die Dateien liegen in Ordnern, werden in der Workbench hochgeladen und haben je eine eigene Adresse, die ein Button oder Link verwenden kann. Eine Komponente zeigt die Dateien eines Ordners als Liste auf einer Seite. Dokumente werden je nach Art geöffnet oder gespeichert, und nichts, was ein Browser ausführen könnte, wird angenommen.',
+		'en_US' => 'Media keeps files that every visitor may load: price lists, menus, statutes, sound and film. The files lie in folders, are uploaded in the workbench, and each has an address of its own that a button or a link can take. Components show the files of a folder as a list and play sound and film with the controls of the browser. Documents open or are saved by what they are, and nothing a browser could run is ever accepted.',
+		'de_DE' => 'Medien verwaltet Dateien, die jeder Besucher laden darf, etwa Preislisten, Speisekarten, Satzungen, Ton und Film. Die Dateien liegen in Ordnern, werden in der Workbench hochgeladen und haben je eine eigene Adresse, die ein Button oder Link verwenden kann. Komponenten zeigen die Dateien eines Ordners als Liste und spielen Ton und Film mit den Bedienelementen des Browsers ab. Dokumente werden je nach Art geöffnet oder gespeichert, und nichts, was ein Browser ausführen könnte, wird angenommen.',
 	],
 	'manual'			=> [
 		'shortcodes' => [
@@ -85,6 +85,26 @@ return [
 				'en_US' => 'The tokens of media: downloads.gap, downloads.size, audio.gap, video.radius.',
 				'de_DE' => 'Die Tokens von media: downloads.gap, downloads.size, audio.gap, video.radius.',
 			],
+			'Media: film formats' => [
+				'en_US' => 'MP4 (H.264 with AAC) and WebM play in every browser.',
+				'de_DE' => 'MP4 (H.264 mit AAC) und WebM laufen in jedem Browser.',
+			],
+			'Media: films from a phone' => [
+				'en_US' => 'A film from an iPhone is often HEVC, which stays black in some browsers; convert it to H.264 before the upload.',
+				'de_DE' => 'Ein Film vom iPhone ist oft HEVC und bleibt in manchem Browser schwarz; wandle ihn vor dem Hochladen in H.264 um.',
+			],
+			'Media: text and subtitles' => [
+				'en_US' => 'A text below a film or a sound file is no substitute for subtitles; add a vtt file to the film for those who cannot hear it.',
+				'de_DE' => 'Ein Text unter einem Film oder Ton ersetzt keine Untertitel; ergänze den Film um eine vtt-Datei für Besucher, die ihn nicht hören.',
+			],
+			'Media: large films' => [
+				'en_US' => 'Large films and films many people watch belong to the embed component, since the server sends every file itself.',
+				'de_DE' => 'Große oder viel gesehene Filme gehören zur Komponente embed, denn der Server liefert jede Datei selbst aus.',
+			],
+			'Media: two players' => [
+				'en_US' => 'Two players on one page can play at the same time when a visitor starts both.',
+				'de_DE' => 'Zwei Spieler auf einer Seite können zugleich laufen, wenn ein Besucher beide startet.',
+			],
 			'Media: uploads' => [
 				'en_US' => 'Takes documents, sound and film of the allowed types, checked by their content; the types and the largest file stand over the field before a file is chosen; at most 50 folders, 200 files in a folder.',
 				'de_DE' => 'Nimmt Dokumente, Ton und Film der erlaubten Typen an, geprüft am Inhalt; Typen und größte Datei stehen vor der Auswahl am Feld; höchstens 50 Ordner und 200 Dateien je Ordner.',
@@ -99,6 +119,14 @@ return [
 			'blocks/media-downloads/' => [
 				'en_US' => 'A block: a headline, a sentence and the list of the files of a folder.',
 				'de_DE' => 'Ein Block: eine Überschrift, ein Satz und die Liste der Dateien eines Ordners.',
+			],
+			'blocks/media-audio/' => [
+				'en_US' => 'A block: a headline, a sentence and the player of a sound file.',
+				'de_DE' => 'Ein Block: eine Überschrift, ein Satz und der Spieler einer Tondatei.',
+			],
+			'blocks/media-video/' => [
+				'en_US' => 'A block: a headline, the player of a film file and a sentence below it.',
+				'de_DE' => 'Ein Block: eine Überschrift, der Spieler einer Filmdatei und ein Satz darunter.',
 			],
 		],
 	],

@@ -1,0 +1,7 @@
+{
+	"name": { "de_DE": "Video", "en_US": "Video" },
+	"description": { "de_DE": "Eine Überschrift, ein Spieler für eine Filmdatei und ein Satz darunter.", "en_US": "A headline, a player for a film file and a sentence below it." },
+	"category": "content",
+	"rank": 65,
+	"images": {}
+}

@@ -1,1 +1,1 @@
-<figure class="[[class]]"><figcaption class="audio-title">[[caption]]</figcaption><audio class="audio-player" controls preload="none" src="[[src]]"></audio>[[download]]</figure>
+<figure class="[[class]]"><figcaption class="audio-title">[[caption]]</figcaption><audio class="audio-player" controls preload="none"[[src]]></audio>[[download]]</figure>

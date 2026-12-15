@@ -223,6 +223,7 @@ function world( options, hash ) {
 	const note = byClass( w.view, 'nino-admin-field-note' )[0].textContent;
 
 	check( 'B. the largest file the panel names is the one media/limits says - 2 MB, the smaller of the setting and php - and not the 8 MB of the image limit of the workbench', note.indexOf( fmt( W('note/upload'), 'pdf, txt, csv', '2 '+ W('unit/megabyte') ) ) !== -1 && note.indexOf('8') === -1 );
+	check( 'B. the note names, before a file is chosen, the film format that plays in every browser, in the words of the language', note.indexOf( W('note/film') ) !== -1 && [ english, german ].every( function( words ) { const film = words['/_admin/media/note/film']; return typeof film === 'string' && film.indexOf('MP4') !== -1 && film.indexOf('H.264') !== -1 && film.indexOf('AAC') !== -1 && film.indexOf('WebM') !== -1 } ) && note.indexOf( W('note/upload') .split('%s')[0] ) < note.indexOf( W('note/film') ) );
 	check( 'B. the note names the types, what is used of the quota and the room the folder has - before a file is chosen, as a note that stays', note.indexOf('pdf, txt, csv') !== -1 && note.indexOf( fmt( W('note/room'), '7 '+ W('unit/kilobyte'), '250 '+ W('unit/megabyte'), 3, 200 ) ) !== -1 );
 }
 

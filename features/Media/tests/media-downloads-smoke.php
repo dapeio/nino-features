@@ -305,7 +305,7 @@ check( 'the unit delivers exactly these words, in both languages with the same k
 echo "\nE. The demo of the group and the block\n";
 
 $demo = (string) ( $group['demo'] ?? '' );
-check( 'the group has a demo, read without a note, which asks nothing of the project: no fill, no key, no folder', $demo !== '' && str_contains( $demo, '[[' ) === false && str_contains( $demo, 'folder=' ) === false && str_contains( $demo, '~' ) === false );
+check( 'the group has a demo, read without a note, which asks nothing of the project: no fill, no key, no folder, no file', $demo !== '' && str_contains( $demo, '[[' ) === false && str_contains( $demo, 'folder=' ) === false && str_contains( $demo, 'file=' ) === false && str_contains( $demo, '~' ) === false );
 
 $draw = static function( array &$appData, string $source ): string {
 	return trim( \Nino\Html::renderSource( $appData, $source, [ 'template' => 'page-home' ] + \Nino\Html::context( $appData ) ) );
@@ -317,7 +317,12 @@ check( 'the demo draws a fixed example in the lab, whatever the project has: the
 	substr_count( $shown, '<ul class="downloads">' ) === 2 && str_contains( $shown, '>Price list</a> <span class="downloads-meta">PDF, 240 KB</span>' ) === true && str_contains( $shown, '>Statutes</a> <span class="downloads-meta">DOCX, 86 KB</span>' ) === true
 	&& str_contains( $shown, 'Preisliste' ) === false && str_contains( $shown, '/.media/' ) === false && str_contains( $shown, '<script' ) === false && str_contains( $shown, 'downloads-note' ) === false );
 $project = $appData;
-check( 'the same demo draws no example on the website: the id of its section means nothing where no draft is held', str_contains( $draw( $project, $demo ), 'Price list' ) === false );
+check( 'the demo draws the two players of the group with no address, as the browser draws them with none: a sound with its fixed title, a film with the still of the kernel as a data: address and the shape of the standard ratio',
+	substr_count( $shown, '<audio class="audio-player" controls preload="none"></audio>' ) === 1 && str_contains( $shown, '<figcaption class="audio-title">'. Media::EXAMPLE_SOUND. '</figcaption>' ) === true
+	&& substr_count( $shown, '<figure class="video"><video class="video-player" controls playsinline preload="none" poster="data:' ) === 1 && str_contains( $shown, 'aria-label="'. Media::EXAMPLE_FILM. '"></video>' ) === true
+	&& str_contains( $shown, '<video class="video-player" controls playsinline preload="none" src=' ) === false && str_contains( $shown, '<audio class="audio-player" controls preload="none" src=' ) === false && str_contains( $shown, '~' ) === false );
+$websiteDemo = $draw( $project, $demo );
+check( 'the same demo draws no example on the website: the id of its section means nothing where no draft is held - no list, and no player either, since neither has a file to play', str_contains( $websiteDemo, 'Price list' ) === false && str_contains( $websiteDemo, '<audio' ) === false && str_contains( $websiteDemo, '<video' ) === false );
 downloadsIndex( $site, [] );
 check( 'the example is there where the project has no folder at all, which is where the lab is first looked at', substr_count( $draw( $lab, $demo ), '<li class="downloads-item">' ) === 6 );
 downloadsIndex( $site, [ $forms, $other, $wild ] );

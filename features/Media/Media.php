@@ -74,12 +74,18 @@ namespace Nino\Modules {
 
 		public const array KINDS = [ 'audio', 'video', 'document' ];
 
-		// The pieces of markup the components are made of: a row of downloads, the sentence of a component that has nothing to draw (in the preview), the link of audio, the subtitles and the still of video
+		// The pieces of markup the components are made of: a row of downloads, the sentence of a component that has nothing to draw (in the preview), the link of audio, the subtitles and the still of video, the address of a player
 		public const string TEMPLATES = '/features/Media/templates';
 
 		// The id of the section the demo of the group stands in, and the rows that a call in it draws in a preview: title, extension, bytes
 		public const string EXAMPLE_SCOPE = 'downloads-example';
 		public const array EXAMPLE = [ [ 'Price list', 'pdf', 245760 ], [ 'Menu', 'pdf', 1258291 ], [ 'Statutes', 'docx', 88064 ] ];
+
+		// What a call of audio and of video draws in that section, in a preview: a player with no address, the title of the sound, the name and
+		// the still of the film (a picture of the kernel, as a data: address, so that no file of the project is there)
+		public const string EXAMPLE_SOUND = 'Radio interview';
+		public const string EXAMPLE_FILM = 'Opening film';
+		public const string EXAMPLE_STILL = '/nino/placeholder/landscape';
 
 		// What a file is by its extension, not by what finfo says: finfo names video/mp4 for an m4a and video/webm for a webm that holds
 		// sound only (measured), so the type cannot tell sound from film. webm counts as film. What is in neither list is a document
@@ -972,6 +978,9 @@ namespace Nino\Modules {
 		 */
 		public static function componentAudio( array &$appData, array $args, string $content, array $context ): string {
 
+			if( self::_example( $appData, $context ) === true )
+				return \Nino\Components::fill( $appData, 'audio', $args, $content, [ '[[src]]' => '', '[[caption]]' => \Nino\Components::escape( self::EXAMPLE_SOUND ), '[[download]]' => '' ] );
+
 			$id = html_entity_decode( (string) ( $args['file'] ?? '' ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
 
 			if( $id === '' )
@@ -996,7 +1005,7 @@ namespace Nino\Modules {
 				);
 
 			// The title and the link go in as tokens of the renderer: the register fills the template in one pass and reads nothing it put in
-			return \Nino\Components::fill( $appData, 'audio', $args, $content, [ '[[src]]' => \Nino\Components::escape( $url ), '[[caption]]' => $title, '[[download]]' => $link ] );
+			return \Nino\Components::fill( $appData, 'audio', $args, $content, [ '[[src]]' => self::_source( $appData, $url ), '[[caption]]' => $title, '[[download]]' => $link ] );
 		}
 
 		/**
@@ -1024,6 +1033,14 @@ namespace Nino\Modules {
 		 *	@return 	string											The player, a sentence for the preview, or '' where there is nothing to play
 		 */
 		public static function componentVideo( array &$appData, array $args, string $content, array $context ): string {
+
+			if( self::_example( $appData, $context ) === true ) {
+
+				$picture = \Nino\Images::picture( $appData, self::EXAMPLE_STILL, null );
+
+				return \Nino\Components::fill( $appData, 'video', $args, $content, [ '[[src]]' => '', '[[name]]' => \Nino\Components::escape( self::EXAMPLE_FILM ), '[[track]]' => '',
+					'[[still]]' => $picture === null ? '' : str_replace( '[[src]]', \Nino\Components::escape( $picture['url'] ), \Nino\Feature::template( $appData, self::TEMPLATES, 'video-poster' ) ) ] );
+			}
 
 			$id = html_entity_decode( (string) ( $args['file'] ?? '' ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
 
@@ -1055,7 +1072,35 @@ namespace Nino\Modules {
 				);
 
 			// The name, the still and the track go in as tokens of the renderer: the register fills the template in one pass and reads nothing it put in
-			return \Nino\Components::fill( $appData, 'video', $args, $content, [ '[[src]]' => \Nino\Components::escape( self::url( $appData, $file ) ), '[[name]]' => self::_title( $appData, (string) ( $args['title'] ?? '' ), $file ), '[[still]]' => $still, '[[track]]' => $track ] );
+			return \Nino\Components::fill( $appData, 'video', $args, $content, [ '[[src]]' => self::_source( $appData, self::url( $appData, $file ) ), '[[name]]' => self::_title( $appData, (string) ( $args['title'] ?? '' ), $file ), '[[still]]' => $still, '[[track]]' => $track ] );
+		}
+
+		/**
+		 *	Whether a call stands in the section of the demo of the group and in a preview: there audio and video draw a player with no address
+		 *	(measured: the browser draws its controls for one, greyed out) in place of a file, as downloads draws its fixed rows. On the website
+		 *	the id of the section means nothing
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array			$context			Where the call stands
+		 *
+		 *	@return 	bool												True for the example
+		 */
+		private static function _example( array &$appData, array $context ): bool {
+
+			return ( $context['scope'] ?? '' ) === self::EXAMPLE_SCOPE && \Nino\Preview::active( $appData ) === true;
+		}
+
+		/**
+		 *	The address of a file as the attribute of a player, ready for the template
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$url					The address of the file
+		 *
+		 *	@return 	string											The attribute, escaped, with the space before it
+		 */
+		private static function _source( array &$appData, string $url ): string {
+
+			return str_replace( '[[src]]', \Nino\Components::escape( $url ), \Nino\Feature::template( $appData, self::TEMPLATES, 'media-src' ) );
 		}
 
 		/**

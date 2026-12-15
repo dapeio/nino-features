@@ -1,0 +1,7 @@
+{
+	"name": { "de_DE": "Audio", "en_US": "Audio" },
+	"description": { "de_DE": "Eine Überschrift, ein Satz und ein Spieler für eine Tondatei.", "en_US": "A headline, a sentence and a player for a sound file." },
+	"category": "content",
+	"rank": 64,
+	"images": {}
+}

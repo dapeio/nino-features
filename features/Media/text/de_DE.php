@@ -68,6 +68,7 @@ return [
 	'[[/_admin/media/hint/folder]]'	=> 'Eine Datei liegt in genau einem Ordner. Beim Verschieben ändert sich ihre Adresse nicht.',
 	'[[/_admin/media/hint/upload]]'	=> 'Jede Datei wird einzeln gesendet, mehrere Dateien nacheinander. Wird eine Datei abgelehnt, werden die übrigen nicht hochgeladen.',
 	'[[/_admin/media/note/upload]]'	=> 'Erlaubt sind: %s. Eine Datei darf höchstens %s groß sein.',
+	'[[/_admin/media/note/film]]'	=> 'Videos laufen in jedem Browser als MP4 mit H.264 und AAC oder als WebM.',
 	'[[/_admin/media/note/room]]'	=> 'Belegt sind %s von %s. Im Ordner liegen %s von höchstens %s Dateien.',
 	'[[/_admin/media/note/replace]]'	=> 'Erlaubt ist eine Datei mit der Endung %s, höchstens %s groß.',
 	'[[/_admin/media/empty/folders]]'	=> 'Noch keine Ordner. Leg mit „Neuer Ordner“ den ersten an.',

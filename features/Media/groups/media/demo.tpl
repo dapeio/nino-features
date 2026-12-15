@@ -4,6 +4,8 @@
 			[section-title tag="h2" size="m" text="Downloads"]
 			[downloads]
 			[downloads meta="0"]
+			[audio]
+			[video]
 		[/section-col]
 	[/section-row]
 [/section-wrap]

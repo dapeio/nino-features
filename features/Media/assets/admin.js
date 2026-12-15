@@ -726,6 +726,7 @@
 		const limits = S.limits;
 
 		return Nino.adminUi.format( w('note/upload'), limits.types.join(', '), data.size( limits.maxBytes ) )+ ' '
+			+ w('note/film')+ ' '
 			+ Nino.adminUi.format( w('note/room'), data.size( limits.used ), data.size( limits.quota ), folder.files.length, limits.maxFiles );
 	};
 
