@@ -42,13 +42,34 @@ check( 'tabs stands in the flow, offers tabs and takes its children as nodes; ta
 	&& ( $tab['in'] ?? [] ) === [ 'tabs' ] && ( $tab['offers'] ?? [] ) === [ 'flow' ] && array_keys( $tab['attributes'] ?? [] ) === [ 'id', 'title' ] && ( $tab['attributes']['title']['type'] ?? '' ) === 'text' );
 
 $group = \Nino\Components::groups( $appData )['tabs'] ?? [];
-check( 'the group carries these six tokens and no other, and the weight is a number with its bounds',
-	array_keys( $group['tokens'] ?? [] ) === [ 'tabs.gap', 'tabs.line', 'tab.pad', 'tab.size', 'tab.weight', 'tab.radius' ]
-	&& array_column( $group['tokens'] ?? [], 'kind' ) === [ 'space', 'length', 'space', 'text', 'number', 'length' ]
+check( 'the group carries these eight tokens and no other, the width and the alignment are choices, and the weight is a number with its bounds',
+	array_keys( $group['tokens'] ?? [] ) === [ 'tabs.gap', 'tabs.line', 'tabs.width', 'tabs.align', 'tab.pad', 'tab.size', 'tab.weight', 'tab.radius' ]
+	&& array_column( $group['tokens'] ?? [], 'kind' ) === [ 'space', 'length', 'choice', 'choice', 'space', 'text', 'number', 'length' ]
+	&& array_keys( $group['tokens']['tabs.width']['options'] ?? [] ) === [ 'auto', 'equal' ] && array_keys( $group['tokens']['tabs.align']['options'] ?? [] ) === [ 'start', 'center' ]
+	&& array_filter( $group['tokens'] ?? [], static fn( array $t ): bool => isset( $t['label']['de_DE'], $t['label']['en_US'] ) === false ) === []
 	&& ( $group['tokens']['tab.weight']['min'] ?? null ) === 100 && ( $group['tokens']['tab.weight']['max'] ?? null ) === 900 && ( $group['tokens']['tab.weight']['step'] ?? null ) === 100 );
 $part = (string) file_get_contents( $dir. '/groups/tabs/part/part.css' );
 check( 'the standard part keeps the rule of mixing and is in the style bundle', ( $group['part'] ?? false ) === true && \Nino\Components::partProblems( $part, [ 'tabs', 'tab' ] ) === []
 	&& str_contains( \Nino\Modules\Assets::stylesheet( $appData, '/.cache/style.css' ), '.tabs-tab' ) === true );
+// The part as a browser reads it, comments cut: the body of the block behind a prelude and the part without that block; the first :root rule; whitespace folded
+$cssOf = static fn( string $file ): string => (string) preg_replace( '~/\*.*?\*/~s', '', (string) file_get_contents( $file ) );
+$blockOf = static function( string $css, string $prelude ): array {
+	$at = strpos( $css, $prelude. ' {' );
+	if( $at === false )
+		return [ '', $css ];
+	$from = $at + strlen( $prelude ) + 2;
+	$depth = 1;
+	for( $to = $from; $to < strlen( $css ) && $depth > 0; $to++ )
+		$depth += $css[$to] === '{' ? 1 : ( $css[$to] === '}' ? -1 : 0 );
+	return [ trim( (string) preg_replace( '/\s+/', ' ', substr( $css, $from, $to - $from - 1 ) ) ), substr( $css, 0, $at ). substr( $css, $to ) ];
+};
+$rootOf = static fn( string $css ): string => preg_match( '/:root \{([^}]*)\}/', $css, $found ) === 1 ? (string) preg_replace( '/\s+/', ' ', $found[1] ) : '';
+$plain = $cssOf( $dir. '/groups/tabs/part/part.css' );
+[ $equal, $rest ] = $blockOf( $plain, '@container style( --tabs-width: equal )' );
+check( 'the standard of the new tokens is the bar as it is: labels as wide as their text, at the start', str_contains( $rootOf( $plain ), '--tabs-width: auto;' ) === true && str_contains( $rootOf( $plain ), '--tabs-align: start;' ) === true );
+check( 'equal labels are read inside the gate of their token and nowhere else', $equal === '.tabs-tab { flex: 1 1 0; text-align: center; }' && str_contains( $rest, 'flex: 1 1 0' ) === false && str_contains( $rest, 'text-align: center' ) === false );
+check( 'the gate of equal labels stands after the rule of the label, which it overrides', preg_match( '/\n\.tabs-tab \{[^}]*flex: none;/', $plain, $found, PREG_OFFSET_CAPTURE ) === 1 && strpos( $plain, '@container style( --tabs-width: equal )' ) !== false && $found[0][1] < strpos( $plain, '@container style( --tabs-width: equal )' ) );
+check( 'the bar is aligned with safe, so that the first label of a bar that rolls stays within reach', str_contains( $rest, '.tabs-bar { display: flex; justify-content: safe var(--tabs-align);' ) === true );
 check( 'no colour is written in the part: only the brand and the page give one', preg_match( '/#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(/', $part ) === 0 );
 check( 'a state is a class of the component: tabs-is-ready and tabs-tab-is-selected, and the part has no other', preg_match_all( '/\.(tabs?[a-z-]*-is-[a-z-]+)/', $part, $states ) > 0 && array_values( array_unique( $states[1] ) ) === [ 'tabs-tab-is-selected', 'tabs-is-ready' ] );
 check( 'nothing moves unless the visitor has not asked for less: a transition and a smooth roll stand inside prefers-reduced-motion: no-preference',

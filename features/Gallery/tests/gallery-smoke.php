@@ -125,8 +125,38 @@ foreach( $schema['attributes'] ?? [] as $name => $attribute )
 		$unlabelled[] = $name;
 check( 'every attribute is labelled in both languages, and the album is a choice of the albums there are', $unlabelled === [] && ( (array) include $dir. '/components/gallery/component.php' )['attributes']['album']['options'] === '\Nino\Modules\Gallery::albumOptions' );
 $group = \Nino\Components::groups( $appData )['gallery'] ?? [];
-check( 'the group has a standard part, which keeps the rule of mixing, and two tokens', ( $group['part'] ?? false ) === true && \Nino\Components::partProblems( (string) file_get_contents( $dir. '/groups/gallery/part/part.css' ), [ 'gallery' ] ) === []
-	&& array_map( static fn( array $token ): string => $token['kind'], $group['tokens'] ?? [] ) === [ 'gallery.gap' => 'space', 'gallery.radius' => 'length' ] );
+check( 'the group has a standard part, which keeps the rule of mixing, and four tokens', ( $group['part'] ?? false ) === true && \Nino\Components::partProblems( (string) file_get_contents( $dir. '/groups/gallery/part/part.css' ), [ 'gallery' ] ) === []
+	&& array_map( static fn( array $token ): string => $token['kind'], $group['tokens'] ?? [] ) === [ 'gallery.gap' => 'space', 'gallery.radius' => 'length', 'gallery.ratio' => 'choice', 'gallery.grayscale' => 'number' ] );
+check( 'the ratio is a choice of the album\'s own and the square, and the greyscale a number from none to all in steps of a twentieth',
+	array_keys( $group['tokens']['gallery.ratio']['options'] ?? [] ) === [ 'auto', 'square' ] && ( $group['tokens']['gallery.grayscale']['min'] ?? null ) === 0 && ( $group['tokens']['gallery.grayscale']['max'] ?? null ) === 1 && ( $group['tokens']['gallery.grayscale']['step'] ?? null ) === 0.05
+	&& array_filter( $group['tokens'], static fn( array $t ): bool => isset( $t['label']['de_DE'], $t['label']['en_US'] ) === false ) === [] );
+// The part as a browser reads it, comments cut: the body of the block behind a prelude and the part without that block; the first :root rule; whitespace folded
+$cssOf = static fn( string $file ): string => (string) preg_replace( '~/\*.*?\*/~s', '', (string) file_get_contents( $file ) );
+$blockOf = static function( string $css, string $prelude ): array {
+	$at = strpos( $css, $prelude. ' {' );
+	if( $at === false )
+		return [ '', $css ];
+	$from = $at + strlen( $prelude ) + 2;
+	$depth = 1;
+	for( $to = $from; $to < strlen( $css ) && $depth > 0; $to++ )
+		$depth += $css[$to] === '{' ? 1 : ( $css[$to] === '}' ? -1 : 0 );
+	return [ trim( (string) preg_replace( '/\s+/', ' ', substr( $css, $from, $to - $from - 1 ) ) ), substr( $css, 0, $at ). substr( $css, $to ) ];
+};
+$rootOf = static fn( string $css ): string => preg_match( '/:root \{([^}]*)\}/', $css, $found ) === 1 ? (string) preg_replace( '/\s+/', ' ', $found[1] ) : '';
+$plain = $cssOf( $dir. '/groups/gallery/part/part.css' );
+[ $square, $rest ] = $blockOf( $plain, '@container style( --gallery-ratio: square )' );
+[ $grey, $rest ] = $blockOf( $rest, '@container not style( --gallery-grayscale: 0 )' );
+[ $reduced ] = $blockOf( $plain, '@media (prefers-reduced-motion: reduce)' );
+check( 'the standard of the new tokens is the picture as it is: the ratio of the album and no greyscale', str_contains( $rootOf( $plain ), '--gallery-ratio: auto;' ) === true && str_contains( $rootOf( $plain ), '--gallery-grayscale: 0;' ) === true );
+// A rule found by its selector and the declaration it holds, wherever the declaration stands in it: the place of the rule must be before the gate that overrides it
+$after = static fn( string $css, string $pattern, string $gate ): bool => preg_match( $pattern, $css, $found, PREG_OFFSET_CAPTURE ) === 1 && strpos( $css, $gate ) !== false && $found[0][1] < strpos( $css, $gate );
+check( 'the square ratio is read inside the gate of its token and nowhere else, on the link, and the gate stands after the rule of the link, which it overrides', $square === '.gallery-link { aspect-ratio: 1; }' && str_contains( $rest, 'aspect-ratio: 1;' ) === false
+	&& $after( $plain, '/\n\.gallery-link \{[^}]*aspect-ratio: var\(/', '@container style( --gallery-ratio: square )' ) === true );
+check( 'the grey picture, and the colour on hover and on focus, are read inside the gate of the standard greyscale and nowhere else, and the filter is part of the transition, which a visitor who asked for less motion does not get',
+	str_contains( $grey, '.gallery-thumb { filter: grayscale( var(--gallery-grayscale) ); }' ) === true && str_contains( $grey, '.gallery-link:hover .gallery-thumb, .gallery-link:focus-visible .gallery-thumb { filter: none; }' ) === true
+	&& str_contains( $rest, 'grayscale(' ) === false && str_contains( $rest, 'filter: none' ) === false
+	&& preg_match( '/\n\.gallery-thumb \{[^}]*transition: transform var\(--page-motion\) ease, filter var\(--page-motion\) ease;/', $rest ) === 1
+	&& str_contains( $reduced, '.gallery-thumb { transition: none; }' ) === true );
 check( 'a tool offers it in a column, with the two looks', in_array( 'gallery', \Nino\Components::allowed( $appData, 'section-col' ), true ) === true && $schema['looks'] === [ 'regular', 'mat', 'seamless' ] );
 check( 'the part is in the style bundle, and so is the overlay', str_contains( \Nino\Modules\Assets::stylesheet( $appData, '/.cache/style.css' ), '.gallery-view' ) === true );
 check( 'the demo is read without a note', ( $group['demo'] ?? '' ) !== '' );

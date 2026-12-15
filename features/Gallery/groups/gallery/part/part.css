@@ -2,13 +2,24 @@
 :root {
 	--gallery-gap: .75rem;
 	--gallery-radius: var(--page-radius);
+	--gallery-ratio: auto;
+	--gallery-grayscale: 0;
 }
 .gallery { --gallery-columns: 4; display: grid; grid-template-columns: repeat( auto-fit, minmax( min( 100%, max( 8rem, calc( ( 100% - ( var(--gallery-columns) - 1 ) * var(--gallery-gap) ) / var(--gallery-columns) ) ) ), 1fr ) ); gap: var(--gallery-gap); width: 100%; margin: 0; padding: 0; list-style: none; }
 .gallery-cell { margin: 0; padding: 0; }
 .gallery-link { position: relative; display: block; aspect-ratio: var(--gallery-thumb-width, 1) / var(--gallery-thumb-height, 1); overflow: hidden; border-radius: var(--gallery-radius); background-color: var(--brand-ground-alt); line-height: 0; }
+/*	A style query on a custom property reaches the descendants of the element that carries the value, never the element itself. Supported by every target browser (Firefox 151 and later); measured in Chromium	*/
+@container style( --gallery-ratio: square ) {
+	.gallery-link { aspect-ratio: 1; }
+}
 .gallery-frame { position: absolute; inset: 0; display: block; }
-.gallery-thumb { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform var(--page-motion) ease; }
+.gallery-thumb { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform var(--page-motion) ease, filter var(--page-motion) ease; }
 .gallery-link:hover .gallery-thumb { transform: scale( 1.04 ); }
+/*	The gate keeps the standard byte-equal to no filter: an ungated grayscale( 0 ) draws up to 2/255 off in Chromium. Hover and focus bring the colour back	*/
+@container not style( --gallery-grayscale: 0 ) {
+	.gallery-thumb { filter: grayscale( var(--gallery-grayscale) ); }
+	.gallery-link:hover .gallery-thumb, .gallery-link:focus-visible .gallery-thumb { filter: none; }
+}
 .gallery-link:focus-visible { outline: 2px solid var(--brand-accent); outline-offset: 3px; }
 .gallery--look-mat > .gallery-cell { padding: var(--page-space-2); border: var(--page-line) solid var(--brand-line); border-radius: var(--gallery-radius); background-color: var(--brand-ground-alt); }
 .gallery--look-mat .gallery-link { border-radius: calc( var(--gallery-radius) / 2 ); }

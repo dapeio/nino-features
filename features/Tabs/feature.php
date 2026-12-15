@@ -37,8 +37,8 @@ return [
 		'routes' => [],
 		'panel' => [
 			'Tokens: tabs, tab' => [
-				'en_US' => 'The tokens of tabs: gap, line; and of tab: pad, size, weight, radius.',
-				'de_DE' => 'Die Tokens von tabs: gap, line; und von tab: pad, size, weight, radius.',
+				'en_US' => 'The tokens of tabs: gap, line, width, align; and of tab: pad, size, weight, radius.',
+				'de_DE' => 'Die Tokens von tabs: gap, line, width, align; und von tab: pad, size, weight, radius.',
 			],
 		],
 		'callbacks' => [],

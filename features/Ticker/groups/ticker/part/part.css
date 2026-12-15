@@ -1,10 +1,16 @@
 /*	ticker - the standard part: the row, the track that runs across it, the stops the script writes and the button that pauses it	*/
 :root {
 	--ticker-picture-height: 3rem;
+	--ticker-grayscale: 0;
+	--ticker-opacity: 1;
 }
 .ticker { overflow-x: auto; width: 100%; }
 .ticker.ticker-is-running { overflow: hidden; }
-.ticker-track { display: flex; align-items: center; gap: var(--page-space-3); width: max-content; }
+.ticker-track { display: flex; align-items: center; gap: var(--page-space-3); width: max-content; opacity: var(--ticker-opacity); }
+/*	A style query on a custom property reaches the descendants of the element that carries the value. Supported by every target browser (Firefox 151 and later); measured in Chromium. The gate keeps the standard byte-equal to no filter: an ungated grayscale( 0 ) draws up to 2/255 off in Chromium	*/
+@container not style( --ticker-grayscale: 0 ) {
+	.ticker-track { filter: grayscale( var(--ticker-grayscale) ); }
+}
 .ticker-track > * { flex: 0 0 auto; margin: 0; }
 .ticker-track img { height: var(--ticker-picture-height); width: auto; max-width: none; }
 .ticker.ticker-is-running .ticker-track { animation-name: ticker-run; animation-duration: var(--ticker-duration, 20s); animation-timing-function: linear; animation-iteration-count: 1; }

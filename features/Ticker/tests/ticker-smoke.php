@@ -31,6 +31,30 @@ check( 'the component is in its group, labelled in both languages, with an icon 
 	&& ( \Nino\Components::groups( $appData )['ticker']['part'] ?? false ) === true );
 $part = (string) file_get_contents( $dir. '/groups/ticker/part/part.css' );
 check( 'the standard part keeps the rule of mixing and is in the style bundle', \Nino\Components::partProblems( $part, [ 'ticker' ] ) === [] && str_contains( \Nino\Modules\Assets::stylesheet( $appData, '/.cache/style.css' ), '.ticker-track' ) === true );
+$group = \Nino\Components::groups( $appData )['ticker'] ?? [];
+check( 'the group carries these three tokens and no other, the greyscale and the opacity are numbers with their bounds, and each has a label in both languages',
+	array_keys( $group['tokens'] ?? [] ) === [ 'ticker.picture-height', 'ticker.grayscale', 'ticker.opacity' ]
+	&& array_column( $group['tokens'] ?? [], 'kind' ) === [ 'length', 'number', 'number' ]
+	&& ( $group['tokens']['ticker.grayscale']['min'] ?? null ) === 0 && ( $group['tokens']['ticker.grayscale']['max'] ?? null ) === 1 && ( $group['tokens']['ticker.grayscale']['step'] ?? null ) === 0.05
+	&& ( $group['tokens']['ticker.opacity']['min'] ?? null ) === 0.5 && ( $group['tokens']['ticker.opacity']['max'] ?? null ) === 1 && ( $group['tokens']['ticker.opacity']['step'] ?? null ) === 0.05
+	&& array_filter( $group['tokens'] ?? [], static fn( array $t ): bool => isset( $t['label']['de_DE'], $t['label']['en_US'] ) === false ) === [] );
+// The part as a browser reads it, comments cut: the body of the block behind a prelude and the part without that block; the first :root rule; whitespace folded
+$cssOf = static fn( string $file ): string => (string) preg_replace( '~/\*.*?\*/~s', '', (string) file_get_contents( $file ) );
+$blockOf = static function( string $css, string $prelude ): array {
+	$at = strpos( $css, $prelude. ' {' );
+	if( $at === false )
+		return [ '', $css ];
+	$from = $at + strlen( $prelude ) + 2;
+	$depth = 1;
+	for( $to = $from; $to < strlen( $css ) && $depth > 0; $to++ )
+		$depth += $css[$to] === '{' ? 1 : ( $css[$to] === '}' ? -1 : 0 );
+	return [ trim( (string) preg_replace( '/\s+/', ' ', substr( $css, $from, $to - $from - 1 ) ) ), substr( $css, 0, $at ). substr( $css, $to ) ];
+};
+$rootOf = static fn( string $css ): string => preg_match( '/:root \{([^}]*)\}/', $css, $found ) === 1 ? (string) preg_replace( '/\s+/', ' ', $found[1] ) : '';
+$plain = $cssOf( $dir. '/groups/ticker/part/part.css' );
+[ $grey, $rest ] = $blockOf( $plain, '@container not style( --ticker-grayscale: 0 )' );
+check( 'the standard of the new tokens is the track as it is: no greyscale and the full opacity', str_contains( $rootOf( $plain ), '--ticker-grayscale: 0;' ) === true && str_contains( $rootOf( $plain ), '--ticker-opacity: 1;' ) === true && preg_match( '/\n\.ticker-track \{[^}]*opacity: var\(--ticker-opacity\);/', $rest ) === 1 );
+check( 'the grey track is read inside the gate of the standard greyscale and nowhere else', $grey === '.ticker-track { filter: grayscale( var(--ticker-grayscale) ); }' && str_contains( $rest, 'grayscale(' ) === false );
 check( 'it is a container: placed in the page and the flow, offering the flow to what it holds, so that a tool offers it in a column and a text in it',
 	( $schema['in'] ?? [] ) === [ 'page', 'flow' ] && ( $schema['offers'] ?? [] ) === [ 'flow' ] && in_array( 'ticker', \Nino\Components::allowed( $appData, 'section-col' ), true ) === true
 	&& in_array( 'text', \Nino\Components::allowed( $appData, 'ticker' ), true ) === true );

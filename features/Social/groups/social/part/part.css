@@ -2,11 +2,16 @@
 :root {
 	--social-size: 1.5em;
 	--social-gap: var(--page-space-2);
+	--social-direction: row;
 }
-.social { --social-fit: var(--social-size); display: flex; flex-wrap: wrap; align-items: center; gap: calc( var(--social-gap) / 2 ) var(--social-gap); margin: 0; padding: 0; list-style: none; }
+.social { --social-fit: var(--social-size); display: flex; flex-direction: var(--social-direction); flex-wrap: wrap; align-items: center; gap: calc( var(--social-gap) / 2 ) var(--social-gap); margin: 0; padding: 0; list-style: none; }
 .social--size-small { --social-fit: calc( var(--social-size) * .75 ); }
 .social--size-large { --social-fit: calc( var(--social-size) * 4 / 3 ); }
 .social-item { margin: 0; }
+/*	A style query on a custom property reaches the descendants of the element that carries the value, never the element itself. Supported by every target browser (Firefox 151 and later); measured in Chromium	*/
+@container style( --social-direction: column ) {
+	.social-item { align-self: flex-start; }
+}
 .social-link { display: inline-flex; align-items: center; min-width: 24px; min-height: 24px; color: var(--brand-accent); text-decoration: none; }
 .social-link:hover .social-label { text-decoration: underline; }
 .social-link:focus-visible { outline: 2px solid var(--brand-accent); outline-offset: 2px; }

@@ -49,8 +49,8 @@ return [
 				'de_DE' => 'Der Name eines Links; bei show="icon" bleibt er für Vorleseprogramme in der Seite und ist dem Auge verborgen.',
 			],
 			'Tokens: social' => [
-				'en_US' => 'The tokens of social: size, gap.',
-				'de_DE' => 'Die Tokens von social: size, gap.',
+				'en_US' => 'The tokens of social: size, direction, gap.',
+				'de_DE' => 'Die Tokens von social: size, direction, gap.',
 			],
 		],
 		'routes' => [],

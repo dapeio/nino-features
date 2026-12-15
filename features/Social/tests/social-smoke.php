@@ -48,8 +48,29 @@ check( 'every attribute has a label in both languages', array_filter( $names, st
 check( 'the standard part keeps the rule of mixing', \Nino\Components::partProblems( (string) file_get_contents( $dir. '/groups/social/part/part.css' ), $names ) === [] );
 check( 'a tool offers the list in a column, in the foot and in the actions of the header',
 	array_filter( [ 'section-col', 'footer-col', 'header-actions' ], static fn( string $place ): bool => array_diff( $names, \Nino\Components::allowed( $appData, $place ) ) !== [] ) === [] );
-check( 'the group has a size and a gap as tokens, and two looks besides the plain one', array_map( static fn( array $token ): string => $token['kind'], \Nino\Components::groups( $appData )['social']['tokens'] ?? [] ) === [ 'social.size' => 'length', 'social.gap' => 'space' ]
+check( 'the group has a size, a direction and a gap as tokens, and two looks besides the plain one', array_map( static fn( array $token ): string => $token['kind'], \Nino\Components::groups( $appData )['social']['tokens'] ?? [] ) === [ 'social.size' => 'length', 'social.direction' => 'choice', 'social.gap' => 'space' ]
 	&& ( \Nino\Components::looks( $appData, 'social' )['looks'] ?? [] ) !== [] && array_keys( \Nino\Components::looks( $appData, 'social' )['looks'] ) === [ 'regular', 'badges', 'outline' ] );
+check( 'the direction is a choice of the row and the column, with a label in both languages', array_keys( \Nino\Components::groups( $appData )['social']['tokens']['social.direction']['options'] ?? [] ) === [ 'row', 'column' ]
+	&& array_filter( \Nino\Components::groups( $appData )['social']['tokens'] ?? [], static fn( array $t ): bool => isset( $t['label']['de_DE'], $t['label']['en_US'] ) === false ) === [] );
+// The part as a browser reads it, comments cut: the body of the block behind a prelude and the part without that block; the first :root rule; whitespace folded
+$cssOf = static fn( string $file ): string => (string) preg_replace( '~/\*.*?\*/~s', '', (string) file_get_contents( $file ) );
+$blockOf = static function( string $css, string $prelude ): array {
+	$at = strpos( $css, $prelude. ' {' );
+	if( $at === false )
+		return [ '', $css ];
+	$from = $at + strlen( $prelude ) + 2;
+	$depth = 1;
+	for( $to = $from; $to < strlen( $css ) && $depth > 0; $to++ )
+		$depth += $css[$to] === '{' ? 1 : ( $css[$to] === '}' ? -1 : 0 );
+	return [ trim( (string) preg_replace( '/\s+/', ' ', substr( $css, $from, $to - $from - 1 ) ) ), substr( $css, 0, $at ). substr( $css, $to ) ];
+};
+$rootOf = static fn( string $css ): string => preg_match( '/:root \{([^}]*)\}/', $css, $found ) === 1 ? (string) preg_replace( '/\s+/', ' ', $found[1] ) : '';
+$plain = $cssOf( $dir. '/groups/social/part/part.css' );
+[ $column, $rest ] = $blockOf( $plain, '@container style( --social-direction: column )' );
+check( 'the standard direction is the row, which the list reads as the direction of its own', str_contains( $rootOf( $plain ), '--social-direction: row;' ) === true && preg_match( '/\n\.social \{[^}]*flex-direction: var\(--social-direction\);/', $rest ) === 1
+	// The rule sets the direction once: a flex-flow, or a second flex-direction, after it would reset it to the row
+	&& preg_match( '/\n\.social \{([^}]*)\}/', $rest, $social ) === 1 && substr_count( $social[1], 'flex-direction' ) === 1 && str_contains( $social[1], 'flex-flow' ) === false );
+check( 'the links stand at the start of the column inside the gate of the column and nowhere else', $column === '.social-item { align-self: flex-start; }' && str_contains( $rest, 'align-self' ) === false );
 
 // The list
 $html = $draw( $appData, '[social show="both"]' );

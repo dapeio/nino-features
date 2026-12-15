@@ -37,8 +37,8 @@ return [
 		'routes' => [],
 		'panel' => [
 			'Tokens: ticker' => [
-				'en_US' => 'The tokens of ticker: picture-height.',
-				'de_DE' => 'Die Tokens von ticker: picture-height.',
+				'en_US' => 'The tokens of ticker: picture-height, grayscale, opacity.',
+				'de_DE' => 'Die Tokens von ticker: picture-height, grayscale, opacity.',
 			],
 		],
 		'callbacks' => [],
