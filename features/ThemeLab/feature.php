@@ -34,6 +34,22 @@ return [
 				'en_US' => 'The work surface for the working theme, with the block pool and a look pool of delivered and own looks, kept in data/theme-lab/; needs /_admin/theme-lab/manage, which no role has by default.',
 				'de_DE' => 'Die Arbeitsfläche für das Arbeits-Theme, mit Blockpool und einem Stilpool aus gelieferten und eigenen Stilen, in data/theme-lab/; braucht /_admin/theme-lab/manage, das keine Rolle von sich aus hat.',
 			],
+			'Additions' => [
+				'en_US' => 'Under the looks of a component, the section Additions lists its additions, each a word on an axis with its values; Add addition makes one, Edit sets the values and Delete removes it.',
+				'de_DE' => 'Der Abschnitt „Zusätze“ unter den Stilen einer Komponente listet ihre Zusätze; „Zusatz hinzufügen“ legt einen an (Achse und Wort), „Bearbeiten“ setzt die Werte, „Löschen“ löscht ihn.',
+			],
+			'Additions and looks' => [
+				'en_US' => 'A look is a form with CSS and a tile, and a call names one; an addition holds only values, a call may name several, and a word is either a look or an addition of a component.',
+				'de_DE' => 'Ein Stil ist eine Form mit CSS und Kachel, ein Aufruf verwendet einen; ein Zusatz hat nur Werte, ein Aufruf kann mehrere verwenden, und ein Wort ist bei einer Komponente entweder Stil oder Zusatz.',
+			],
+			'Additions: axes' => [
+				'en_US' => 'Add addition leaves out a word when an attribute of the component says the same, such as its size; an addition of that word that exists stays in the list, marked with the attribute.',
+				'de_DE' => 'Bei „Zusatz hinzufügen“ fehlt ein Wort, wenn ein Attribut der Komponente dasselbe sagt, etwa ihre Größe; ein vorhandener Zusatz mit diesem Wort bleibt in der Liste, mit dem Attribut gekennzeichnet.',
+			],
+			'Additions in the look pool' => [
+				'en_US' => 'Copy to look pool puts a saved addition into the look pool; the window Import looks lists additions for each component, without preview, and Import addition writes one into the working theme.',
+				'de_DE' => 'Im Stilpool stehen Zusätze als Liste je Komponente, ohne Kachel; „In den Stilpool kopieren“ legt einen dort ab, „Zusatz importieren“ schreibt einen ins Arbeits-Theme.',
+			],
 			'Hidden block' => [
 				'en_US' => 'The switch Hidden in the list of blocks leaves a block out of Insert block in Pages; sections that have it keep it, and accounts with the right Show hidden still get it, marked.',
 				'de_DE' => 'Der Schalter Ausgeblendet in der Blockliste nimmt einen Block aus „Block einfügen“ in „Seiten“; Sektionen mit ihm behalten ihn, Konten mit dem Recht „Ausgeblendetes anzeigen“ bekommen ihn markiert.',

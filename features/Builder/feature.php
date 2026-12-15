@@ -23,6 +23,10 @@ return [
 				'en_US' => 'On a line of its own behind the header call it chooses the look of the page; the dialog Appearance of this page writes and removes it.',
 				'de_DE' => 'In einer eigenen Zeile hinter dem Kopfbereich wählt der Aufruf den Seiten-Stil; der Dialog „Darstellung dieser Seite“ schreibt und entfernt ihn.',
 			],
+			'mod="<word> <word>"' => [
+				'en_US' => 'The dialog writes the words chosen under Adjust into this attribute, one for each axis at most, and removes the attribute when none is left; the theme gives the words their values.',
+				'de_DE' => 'Der Dialog schreibt die unter „Anpassen“ gewählten Wörter in dieses Attribut, höchstens eines je Achse, und entfernt es, wenn keines übrig ist; die Werte der Wörter kommen aus dem Theme.',
+			],
 		],
 		'routes' => [
 			'?nino-preview=<token>' => [
@@ -50,6 +54,14 @@ return [
 			'Properties' => [
 				'en_US' => 'The pencil at a component and a row of the tree open its properties in one lightbox: the source, the content, the style and Advanced (the ID), the last two for people who may design.',
 				'de_DE' => 'Der Stift an einer Komponente und eine Zeile des Baums öffnen ihre Eigenschaften in einer Lightbox: Quelle, Inhalt, Aussehen und Erweitert (die ID), die letzten beiden für alle, die gestalten dürfen.',
+			],
+			'Adjust' => [
+				'en_US' => 'Under the style in the dialog of a component, Adjust switches the additions its theme has for it, one choice for each axis; a button, for example, takes Corners: Pill and Type: Capitals.',
+				'de_DE' => 'Im Dialog einer Komponente schaltet „Anpassen“ unter dem Stil die Zusätze ihres Themes ein und aus, je Achse eine Wahl; ein Knopf bekommt so Ecken: Pille und Schrift: Großbuchstaben.',
+			],
+			'Adjust (not in this theme)' => [
+				'en_US' => 'A word in the call that the theme doesn\'t have stays chosen and is marked (not in this theme); a component whose theme has no additions shows no Adjust section at all.',
+				'de_DE' => 'Ein Wort im Aufruf, das das Theme nicht hat, bleibt gewählt und ist mit „(nicht in diesem Theme)“ markiert; hat das Theme keine Zusätze für die Komponente, fehlt „Anpassen“ ganz.',
 			],
 			'/_admin/builder/*' => [
 				'en_US' => 'The door /_admin/builder/manage allows texts, pictures and link targets; build/* also pages and blocks, design/* also designing and the appearance of a page.',
