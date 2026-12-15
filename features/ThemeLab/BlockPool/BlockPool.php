@@ -650,10 +650,11 @@ namespace Nino\Modules\ThemeLab {
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		string		$key					The key of the block
 		 *	@param		array			$folder				path below the folder of the block => bytes
+		 *	@param		array			$keys					The keys a part.json may have: the contract and the looks for a block, which has no additions - the look pool passes its own
 		 *
 		 *	@return 	string											'' where the parts are good, or there are none; else the reason
 		 */
-		public static function partsProblem( array &$appData, string $key, array $folder ): string {
+		public static function partsProblem( array &$appData, string $key, array $folder, array $keys = self::PART_KEYS ): string {
 
 			$files = [];
 
@@ -664,7 +665,7 @@ namespace Nino\Modules\ThemeLab {
 				return '';
 
 			foreach( $files as $path => $bytes )
-				if( \Nino\Packages::shape( \Nino\Packages::THEME, $path ) === 'part-json' && ( is_array( $json = json_decode( $bytes, true ) ) === false || array_diff( array_keys( $json ), self::PART_KEYS ) !== [] ) )
+				if( \Nino\Packages::shape( \Nino\Packages::THEME, $path ) === 'part-json' && ( is_array( $json = json_decode( $bytes, true ) ) === false || array_diff( array_keys( $json ), $keys ) !== [] ) )
 					return $path. ': the part of a block has a contract and looks and no more';
 
 			$name = [ 'de_DE' => 'Blockpool', 'en_US' => 'Block pool' ];

@@ -3606,7 +3606,7 @@ $moDropPut = $moBuild( $moDrop );
 $moDropCss = (string) file_get_contents( $moSheet );
 check( 'a value its token does not take and a token the group has not are left out and named with the addition under the key mod, as they are with a look; the values that can be written stay; an addition with none has no rule',
 	\Nino\Packages::check( $mo, 'theme', $moDrop ) === null && $moDropPut['problem'] === null && Theme::report( $mo )['dropped'] === [
-		[ 'part' => 'button', 'token' => 'button.weight', 'value' => '650', 'why' => 'value', 'mod' => 'button.bold' ], [ 'part' => 'button', 'token' => 'button.nothing', 'value' => '1', 'why' => 'token', 'mod' => 'button.bold' ],
+		[ 'part' => 'button', 'token' => 'button.nothing', 'value' => '1', 'why' => 'token', 'mod' => 'button.bold' ], [ 'part' => 'button', 'token' => 'button.weight', 'value' => '650', 'why' => 'value', 'mod' => 'button.bold' ],
 		[ 'part' => 'button', 'token' => 'button.transform', 'value' => 'sideways', 'why' => 'value', 'mod' => 'button.quiet' ],
 	] && str_contains( $moRule( $moDropCss, 'button', 'bold' ), '--button-space: calc( 2rem * var(--brand-scale-space) );' ) === true && str_contains( $moDropCss, '.button--mod-quiet' ) === false
 	&& ( include $moLooksFile )['button']['mods'] === [ 'bold', 'quiet' ] );
@@ -3646,6 +3646,14 @@ $moForm = (array) json_decode( Store::form( 'parts/button/part.json', '{"note":"
 check( 'the form of a part.json puts the additions after the source and before a key it does not know, and an empty mods, or one with a component that has none, is an object and not a list',
 	array_keys( $moForm ) === [ 'contract', 'tokens', 'looks', 'standard', 'source', 'mods', 'note' ] && str_contains( Store::form( 'parts/button/part.json', '{"contract":"basis@^1.0","mods":{}}' ), '"mods": {}' ) === true
 	&& str_contains( Store::form( 'parts/button/part.json', '{"contract":"basis@^1.0","mods":{"button":{}}}' ), '"button": {}' ) === true );
+
+// The additions of a part stand by component and word, the tokens of an addition by name, as the looks do: the same additions written in another order are the same bytes
+$moOrdered = Store::form( 'parts/button/part.json', '{"contract":"basis@^1.0","mods":{"button-group":{"round":{"tokens":{"button-group.gap":"1rem"}}},"button":{"pill":{"tokens":{"button.radius":"999px","button.height":"125%"}},"caps":{"tokens":{"button.transform":"uppercase","button.tracking":"1px"}}}}}' );
+$moMixed = (array) json_decode( $moOrdered, true );
+check( 'the form of a part.json sorts the additions by component and word and the tokens of each by name, and the form of that form is the same bytes',
+	array_keys( $moMixed['mods'] ) === [ 'button', 'button-group' ] && array_keys( $moMixed['mods']['button'] ) === [ 'caps', 'pill' ] && array_keys( $moMixed['mods']['button']['pill']['tokens'] ) === [ 'button.height', 'button.radius' ]
+	&& array_keys( $moMixed['mods']['button']['caps']['tokens'] ) === [ 'button.tracking', 'button.transform' ] && Store::form( 'parts/button/part.json', $moOrdered ) === $moOrdered
+	&& Store::form( 'parts/button/part.json', '{"contract":"basis@^1.0","mods":{"button":{"caps":{"tokens":{"button.tracking":"1px","button.transform":"uppercase"}},"pill":{"tokens":{"button.height":"125%","button.radius":"999px"}}},"button-group":{"round":{"tokens":{"button-group.gap":"1rem"}}}}}' ) === $moOrdered );
 
 check( 'no section of the additions raised a warning', ninoWarnings() === [] );
 

@@ -8426,6 +8426,150 @@ const lookSelect = function( w, id ) { return findAll( looksIn( w ), function( n
 }
 
 {
+	// The additions of the pool: no tile, no row of the table, a list of their own under the tiles - by component, in the order of the axes the answer gives - with the word, the axis and where the theme stands, and the buttons Import and Delete
+	const data = LOOKPOOL();
+	const mod = function( key, word, axis, extra ) {
+		return Object.assign( { key : key, kind : 'mod', group : 'button', component : 'button', componentLabel : 'Button', look : '', axis : axis, word : word, labels : {}, directions : [], own : true, covers : false, off : false, reason : '', has : false, same : false }, extra ?? {} );
+	};
+
+	data.axes = { corner : [ 'pill' ], type : [ 'caps', 'bold' ] };
+	data.entries.push( mod( 'mod-button-bold', 'bold', 'type' ), mod( 'mod-button-caps', 'caps', 'type', { has : true } ), mod( 'mod-button-pill', 'pill', 'corner', { has : true, same : true } ), mod( 'mod-button-x', 'dots', 'fill', { reason : 'a fault of the entry' } ) );
+
+	const w = looksWorld( [ 'looks' ], null, true, data );
+	const f = w.h.ui.format;
+	const rowsOfMods = function() { return findAll( looksIn( w ), function( n ) { return n.tagName === 'LI' && n.dataset !== undefined && String( n.dataset.row ).indexOf('mod-') === 0 } ) };
+	const modRow = function( key ) { return rowsOfMods().find( function( n ) { return n.dataset.row === key } ) };
+
+	check( 'an addition has no tile, and the looks keep theirs: the tiles are the looks of the answer', looksTile( w, 'mod-button-bold' ) === undefined && looksTile( w, 'button-soft' ) !== undefined && lookSelect( w, 'theme-lab-looks-category' ) !== undefined
+		&& findAll( lookSelect( w, 'theme-lab-looks-category' ), function( n ) { return n.tagName === 'OPTION' } )[0].textContent === f( T('lookpool/category/all'), 5 ) );
+	check( 'the additions stand in a list of their own under the heading Additions, with the hint, by component, in the order of the axes and words the answer has - corner first - and a word it does not name last: pill, caps, bold, dots',
+		text( looksIn( w ) ).indexOf( T('lookpool/mods/title') ) !== -1 && text( looksIn( w ) ).indexOf( T('lookpool/mods/hint') ) !== -1 && rowsOfMods().map( function( n ) { return n.dataset.row } ).join() === 'mod-button-pill,mod-button-caps,mod-button-bold,mod-button-x' );
+	check( 'a row says the word of the addition in the language of the workbench and its axis', text( modRow( 'mod-button-bold' ) ).indexOf( T('mod-word/bold') ) !== -1 && text( modRow( 'mod-button-bold' ) ).indexOf( T('mod-axis/type') ) !== -1 && text( modRow( 'mod-button-pill' ) ).indexOf( T('mod-axis/corner') ) !== -1 );
+	check( 'the state of an addition is said: the same values are in the theme - Imported in place of the button -, other values are, or the entry is refused and has no button', text( modRow( 'mod-button-pill' ) ).indexOf( T('lookpool/mod/state/same') ) !== -1 && takeIn( modRow( 'mod-button-pill' ) ) === undefined
+		&& findAll( modRow( 'mod-button-pill' ), function( n ) { return String( n.className ).split(' ').indexOf('theme-lab-pool-imported') !== -1 } ).length === 1 && text( modRow( 'mod-button-caps' ) ).indexOf( T('lookpool/mod/state/differs') ) !== -1 && takeIn( modRow( 'mod-button-caps' ) ) !== undefined
+		&& text( modRow( 'mod-button-x' ) ).indexOf( f( T('lookpool/state/refused'), 'a fault of the entry' ) ) !== -1 && takeIn( modRow( 'mod-button-x' ) ) === undefined && takeIn( modRow( 'mod-button-bold' ) ) !== undefined );
+
+	const told = [];
+
+	w.h.ui.say = function( words ) { told.push( words ) };
+	fire( takeIn( modRow( 'mod-button-bold' ) ), 'click' );
+	check( 'Import of an addition the theme has not asks nothing: the one request is the entry on the stamp', w.requests.length === 1 && w.requests[0].action === 'theme-lab/lookpool-take' && JSON.stringify( w.requests[0].payload ) === JSON.stringify( { stamp : 'stamp-1', entry : 'mod-button-bold', how : '' } ) );
+	w.reply( 'theme-lab/lookpool-take', 200, { stamp : 'stamp-2', taken : { entry : 'mod-button-bold', group : 'button', component : 'button', look : '', mod : 'bold', source : { name : 'Look pool', version : '1.0.0' } } } );
+	check( 'the key that pressed Import has the focus after the import: the row of the addition, which the table of the looks does not have', w.h.doc.activeElement === modRow( 'mod-button-bold' ) );
+	check( 'the row says Imported in place of the button, and the window says that the addition was imported into the component', takeIn( modRow( 'mod-button-bold' ) ) === undefined && text( modRow( 'mod-button-bold' ) ).indexOf( T('pool/imported') ) !== -1
+		&& text( looksIn( w ) ).indexOf( f( T('lookpool/taken/mod'), T('mod-word/bold'), 'Button' ) ) !== -1 );
+
+	fire( takeIn( modRow( 'mod-button-caps' ) ), 'click' );
+	check( 'an addition the theme has with other values is asked about first, with the title of an addition: nothing is sent, and the question names the word and the component', text( w.dialog() ).indexOf( T('lookpool/take/replace/title/mod') ) !== -1 && w.requests.length === 0 && w.dialog() !== looksLightbox( w ) && text( w.dialog() ).indexOf( f( T('lookpool/take/replace/mod'), T('mod-word/caps'), 'Button' ) ) !== -1 );
+	w.press( T('pool/take') );
+	check( '...and Import sends the entry on the stamp the last answer gave, with how = replace', w.requests.length === 1 && JSON.stringify( w.requests[0].payload ) === JSON.stringify( { stamp : 'stamp-2', entry : 'mod-button-caps', how : 'replace' } ) );
+	w.reply( 'theme-lab/lookpool-take', 200, { stamp : 'stamp-3', taken : { entry : 'mod-button-caps', group : 'button', component : 'button', look : '', mod : 'caps', source : { name : 'Look pool', version : '1.0.0' } } } );
+
+	fire( findAll( modRow( 'mod-button-pill' ), function( n ) { return n.tagName === 'BUTTON' && String( n.id ).indexOf('theme-lab-looks-remove-') === 0 } )[0], 'click' );
+	check( 'the question to delete an addition says addition: its title', text( w.dialog() ).indexOf( T('lookpool/remove/title/mod') ) !== -1 );
+	w.press( T('lookpool/remove/yes/mod') );
+	check( 'an addition of the own pool is deleted: the request is the entry, as for a look', w.requests.length === 1 && w.requests[0].action === 'theme-lab/lookpool-remove' && JSON.stringify( w.requests[0].payload ) === JSON.stringify( { entry : 'mod-button-pill' } ) );
+	w.reply( 'theme-lab/lookpool-remove', 500, {} );
+	check( 'a deletion that fails says it of the addition', text( looksIn( w ) ).indexOf( T('error/lookpool/remove/mod') ) !== -1 );
+}
+
+{
+	// A word the working theme has as the other thing - a look or an addition - is listed as it is and cannot be imported: the sentence says why, in the tile of the look and in the row of the addition, and neither has a button
+	const data = LOOKPOOL();
+
+	data.axes = { type : [ 'bold' ] };
+	data.entries[2].clash = true;
+	data.entries.push( { key : 'mod-button-bold', kind : 'mod', group : 'button', component : 'button', componentLabel : 'Button', look : '', axis : 'type', word : 'bold', labels : {}, directions : [], own : true, covers : false, off : false, reason : '', has : false, same : false, clash : true } );
+
+	const w = looksWorld( [ 'looks' ], null, true, data );
+	const row = findAll( looksIn( w ), function( n ) { return n.tagName === 'LI' && n.dataset !== undefined && n.dataset.row === 'mod-button-bold' } )[0];
+
+	check( 'the look the theme has as an addition says that it cannot be imported and has no button, and no picture is asked for', text( looksTile( w, 'button-soft' ) ).indexOf( T('lookpool/state/clash') ) !== -1 && takeIn( looksTile( w, 'button-soft' ) ) === undefined && none( w, 'theme-lab/lookpool-tile' ) );
+	check( 'the addition the theme has as a look says it the same way and has no button', text( row ).indexOf( T('lookpool/state/clash') ) !== -1 && takeIn( row ) === undefined );
+}
+
+{
+	// A tile that says clash - the working theme has the word of the look as an addition since an import in this window - loses Import and says why, as a tile of the list that said it; the list is not read anew
+	const w = looksWorld( [ 'looks' ] );
+	const target = findAll( looksTile( w, 'button-soft' ), function( n ) { return String( n.className ).split(' ').indexOf('theme-lab-pool-picture') !== -1 } )[0];
+
+	w.see( [ target ] );
+	w.reply( 'theme-lab/lookpool-tile', 200, { state : 'clash' } );
+	check( 'a tile that answers clash has no Import and says in its picture that the word is the other thing in the working theme - not that it has no preview', takeIn( looksTile( w, 'button-soft' ) ) === undefined && text( target ).indexOf( T('lookpool/state/clash') ) !== -1 && text( target ).indexOf( T('lookpool/state/demo') ) === -1 );
+}
+
+{
+	// The refusal of an import has the words of what was imported: a look says it of a look, an addition of an addition
+	const data = LOOKPOOL();
+
+	data.axes = { type : [ 'bold' ] };
+	data.entries.push( { key : 'mod-button-bold', kind : 'mod', group : 'button', component : 'button', componentLabel : 'Button', look : '', axis : 'type', word : 'bold', labels : {}, directions : [], own : true, covers : false, off : false, reason : '', has : false, same : false, clash : false } );
+
+	const w = looksWorld( [ 'looks' ], null, true, data );
+	const row = findAll( looksIn( w ), function( n ) { return n.tagName === 'LI' && n.dataset !== undefined && n.dataset.row === 'mod-button-bold' } )[0];
+
+	fire( takeIn( row ), 'click' );
+	w.reply( 'theme-lab/lookpool-take', 500, {} );
+	check( 'an import of an addition that fails says that the addition could not be imported', text( looksIn( w ) ).indexOf( T('error/lookpool/take/mod') ) !== -1 );
+	fire( takeIn( looksTile( w, 'button-soft' ) ), 'click' );
+	w.reply( 'theme-lab/lookpool-take', 500, {} );
+	check( 'an import of a look that fails says it of the look', text( looksIn( w ) ).indexOf( T('error/lookpool/take') ) !== -1 && text( looksIn( w ) ).indexOf( T('error/lookpool/take/mod') ) === -1 );
+}
+
+{
+	// What the directory shows says which additions stay in the list: the component, the search and a direction (an addition has none)
+	const data = LOOKPOOL();
+	const mod = function( key, component, group, label, word, axis ) {
+		return { key : key, kind : 'mod', group : group, component : component, componentLabel : label, look : '', axis : axis, word : word, labels : {}, directions : [], own : true, covers : false, off : false, reason : '', has : false, same : false, clash : false };
+	};
+
+	data.axes = { type : [ 'caps', 'bold' ], corner : [ 'round' ] };
+	data.directions = [ 'clear', 'soft' ];
+	data.entries[0].directions = [ 'soft' ];
+	data.entries.push( mod( 'mod-button-bold', 'button', 'button', 'Button', 'bold', 'type' ), mod( 'mod-button-caps', 'button', 'button', 'Button', 'caps', 'type' ), mod( 'mod-section-col-round', 'section-col', 'section', 'Column', 'round', 'corner' ) );
+
+	const w = looksWorld( [ 'looks' ], null, true, data );
+	const shown = function() { return findAll( looksIn( w ), function( n ) { return n.tagName === 'LI' && n.dataset !== undefined && String( n.dataset.row ).indexOf('mod-') === 0 } ).map( function( n ) { return n.dataset.row } ).join() };
+
+	check( 'with no choice every addition is listed', shown() === 'mod-button-caps,mod-button-bold,mod-section-col-round' );
+	choose( lookSelect( w, 'theme-lab-looks-category' ), 'section' );
+	w.rest();
+	check( 'the choice of a component narrows the additions as it narrows the looks: those of the Column only', shown() === 'mod-section-col-round' );
+	choose( lookSelect( w, 'theme-lab-looks-category' ), '' );
+	w.rest();
+
+	const search = findAll( looksIn( w ), function( n ) { return n.tagName === 'INPUT' && n.getAttribute('aria-label') === T('lookpool/search') } )[0];
+
+	typeInto( search, T('mod-word/caps') );
+	w.rest();
+	check( 'the search finds an addition by the word it says', shown() === 'mod-button-caps' );
+	typeInto( search, T('mod-axis/corner') );
+	w.rest();
+	check( 'and by its axis', shown() === 'mod-section-col-round' );
+	typeInto( search, 'nothing of that' );
+	w.rest();
+	check( 'a search that finds none leaves no list of additions and no heading', shown() === '' && text( looksIn( w ) ).indexOf( T('lookpool/mods/title') ) === -1 );
+	typeInto( search, '' );
+	w.rest();
+	choose( lookSelect( w, 'theme-lab-looks-direction' ), 'soft' );
+	w.rest();
+	check( 'a direction is the choice of a look: an addition has none and stays out', shown() === '' );
+}
+
+{
+	// A pool that holds additions and no look says that the choice has no look - and not that the pool is empty; a pool with no addition draws no list
+	const data = LOOKPOOL();
+
+	data.entries = [ { key : 'mod-button-bold', kind : 'mod', group : 'button', component : 'button', componentLabel : 'Button', look : '', axis : 'type', word : 'bold', labels : {}, directions : [], own : true, covers : false, off : false, reason : '', has : false, same : false } ];
+	data.axes = { type : [ 'caps', 'bold' ] };
+
+	const w = looksWorld( [ 'looks' ], null, true, data );
+
+	check( 'a pool with an addition and no look has the sentence of a choice with no look, and the addition below it', text( looksIn( w ) ).indexOf( T('lookpool/none') ) !== -1 && text( looksIn( w ) ).indexOf( T('lookpool/empty') ) === -1 && text( looksIn( w ) ).indexOf( T('mod-word/bold') ) !== -1 );
+	check( 'a pool with no addition has no list of them', text( looksIn( looksWorld( [ 'looks' ] ) ) ).indexOf( T('lookpool/mods/title') ) === -1 );
+}
+
+{
 	// A draft that stands makes the import wait; a theme that moved closes the window and reads the lab anew
 	const w = looksWorld( [ 'looks' ] );
 

@@ -346,14 +346,14 @@ $workingBefore = $working();
 $treeBefore = lookTree( $dir );
 [ $status, $list ] = $call( 'lookpool-list' );
 $entries = $list['entries'] ?? [];
-check( 'the list is the answer: 200, the entries of the delivered folder by key, and how many more the folders have than the list holds', $status === 200 && array_keys( $list ) === [ 'entries', 'more', 'directions' ] && $list['more'] === 0
+check( 'the list is the answer: 200, the entries of the delivered folder by key, and how many more the folders have than the list holds', $status === 200 && array_keys( $list ) === [ 'entries', 'more', 'directions', 'axes' ] && $list['axes'] === \Nino\Components::MODS && $list['more'] === 0
 	&& $keysOf( $entries ) === [ 'bad-empty', 'bad-extra', 'bad-kernel', 'bad-nolabel', 'bad-nopart', 'bad-order', 'bad-regular', 'bad-schema', 'bad-standard', 'bad-two', 'bad-twocomp', 'bad-twoparts', 'button-pill', 'button-soft', 'countdown-soft', 'section-col-tile' ] );
 check( 'looking changes nothing: the working theme and the files of the project are as they were', $working() === $workingBefore && lookTree( $dir ) === $treeBefore );
 check( 'a name with a dot, a name that is no key and a link are no entries: ghost, Bad_Key and linked-entry are not in the list', array_diff( [ '.hidden-entry', 'Bad_Key', 'linked-entry', 'ghost' ], $keysOf( $entries ) ) === [ '.hidden-entry', 'Bad_Key', 'linked-entry', 'ghost' ] );
 
 $pill = $row( $entries, 'button-pill' );
-check( 'a good entry has its group, component and look, the labels in each language, the name of its component, and is neither own nor covering, refused, off or in the working theme', $pill === [ 'key' => 'button-pill', 'group' => 'button', 'component' => 'button', 'componentLabel' => $pill['componentLabel'] ?? '', 'look' => 'pill', 'labels' => [ 'de_DE' => 'Pill', 'en_US' => 'Pill' ],
-	'directions' => [], 'own' => false, 'covers' => false, 'off' => false, 'reason' => '', 'has' => false ] && ( $pill['componentLabel'] ?? '' ) !== '' );
+check( 'a good entry has its group, component and look, the labels in each language, the name of its component, and is neither own nor covering, refused, off or in the working theme', $pill === [ 'key' => 'button-pill', 'kind' => 'look', 'group' => 'button', 'component' => 'button', 'componentLabel' => $pill['componentLabel'] ?? '', 'look' => 'pill', 'axis' => '', 'word' => '', 'labels' => [ 'de_DE' => 'Pill', 'en_US' => 'Pill' ],
+	'directions' => [], 'own' => false, 'covers' => false, 'off' => false, 'reason' => '', 'has' => false, 'same' => false, 'clash' => false ] && ( $pill['componentLabel'] ?? '' ) !== '' );
 $tile = $row( $entries, 'section-col-tile' );
 check( 'an entry of another group has that group: section-col of the group section, with the labels it says', ( $tile['group'] ?? '' ) === 'section' && ( $tile['component'] ?? '' ) === 'section-col' && ( $row( $entries, 'button-soft' )['labels'] ?? [] ) === [ 'de_DE' => 'Weich', 'en_US' => 'Soft' ] && ( $tile['reason'] ?? 'x' ) === '' );
 
@@ -1082,6 +1082,205 @@ lookRemove( $own. '/button-pill' );
 lookPut( $own. '/button-pill', [ 'parts/button/part.json' => (string) json_encode( [ 'contract' => 'basis@^1.0', 'looks' => [ 'button' => [ 'pill' => [ 'label' => 'Pill', 'tokens' => [ 'button.height' => '125%' ] ] ] ] ] ) ] );
 $barePill = $tilePage( 'button-pill' );
 check( 'an entry of a component with tokens and no css file is the same: the file of the working theme under the name of the look is not drawn', $hasPill[0] === 200 && $barePill['state'] === 'ok' && str_contains( $barePill['body'], 'letter-spacing: .04em' ) === false );
+check( 'it ended without a warning', ninoWarnings() === [] );
+
+echo "\nO. Additions\n";
+
+// An entry holds a look or an addition. The addition is one word of the kernel's axes of one component - { tokens } and no label, no css file - under the key mod-<component>-<word>
+$modEntry = static function( string $component, string $word, array $tokens, string $group = 'button', array $more = [] ): array {
+	return [ 'parts/'. $group. '/part.json' => (string) json_encode( [ 'contract' => 'basis@^1.0', 'mods' => [ $component => [ $word => [ 'tokens' => $tokens ] + $more ] ] ] ) ];
+};
+$boldTokens = [ 'button.weight' => '700' ];
+$capsTokens = [ 'button.transform' => 'uppercase' ];
+
+$fresh();
+$ownMods = [
+	'mod-button-bold'		=> $modEntry( 'button', 'bold', $boldTokens ),
+	'mod-button-caps'		=> $modEntry( 'button', 'caps', $capsTokens ),
+];
+
+foreach( $ownMods as $key => $files )
+	lookPut( $own. '/'. $key, $files );
+
+// A look of the button with the word bold is delivered: the addition bold of the button stands beside it, neither covers the other
+lookPut( $delivered. '/button-bold', lookEntry( 'button', 'button', 'bold', '', [ 'tokens' => [ 'button.weight' => '800' ] ] ) );
+unlink( $delivered. '/button-bold/parts/button/looks/button.bold.css' );
+rmdir( $delivered. '/button-bold/parts/button/looks' );
+
+[ $status, $list ] = $call( 'lookpool-list' );
+$entries = $list['entries'] ?? [];
+$bold = $row( $entries, 'mod-button-bold' );
+$boldLook = $row( $entries, 'button-bold' );
+check( 'the list has the addition bold of the button and the look bold of the button side by side, each once: the entry of the addition is of its kind, axis and word, has no look, no labels, is the project\'s own and covers nothing',
+	$status === 200 && count( array_filter( $entries, static fn( array $one ): bool => $one['component'] === 'button' && ( $one['look'] === 'bold' || $one['word'] === 'bold' ) ) ) === 2
+	&& ( $bold['kind'] ?? '' ) === 'mod' && ( $bold['axis'] ?? '' ) === 'type' && ( $bold['word'] ?? '' ) === 'bold' && ( $bold['look'] ?? 'x' ) === '' && ( $bold['labels'] ?? 'x' ) === [] && ( $bold['own'] ?? null ) === true && ( $bold['covers'] ?? null ) === false
+	&& ( $bold['reason'] ?? 'x' ) === '' && ( $bold['has'] ?? null ) === false && ( $bold['same'] ?? null ) === false && ( $bold['group'] ?? '' ) === 'button' && ( $bold['component'] ?? '' ) === 'button' && ( $bold['componentLabel'] ?? '' ) !== '' );
+check( '...and the look bold keeps its key, its kind and its delivery: it is not covered, it covers nothing', ( $boldLook['kind'] ?? '' ) === 'look' && ( $boldLook['look'] ?? '' ) === 'bold' && ( $boldLook['word'] ?? 'x' ) === '' && ( $boldLook['own'] ?? null ) === false && ( $boldLook['covers'] ?? null ) === false && ( $boldLook['reason'] ?? 'x' ) === '' );
+check( 'a look has no key that begins with mod-: every delivered key the checkout brings is free of it, so that no addition ever covers a delivered look', array_filter( array_map( 'basename', glob( dirname( __DIR__ ). '/pool-looks/*', GLOB_ONLYDIR ) ?: [] ), static fn( string $name ): bool => str_starts_with( $name, LookPool::MOD_KEY ) === true ) === [] );
+
+// What is refused as an entry of an addition, each with the reason in the list
+$refusedMods = [
+	'mod-button-neon'		=> $modEntry( 'button', 'neon', $boldTokens ),
+	'mod-button-pill'		=> $modEntry( 'button', 'pill', [ 'button.radius' => '999px' ] ) + [ 'parts/button/looks/button.pill.css' => ".button--look-pill { border-radius: 1px; }\n" ],
+	'mod-button-large'	=> $modEntry( 'button', 'large', [ 'button.height' => '125%' ], 'button', [ 'label' => 'Large' ] ),
+	'mod-button-small'	=> $modEntry( 'button', 'small', [] ),
+	'mod-button-tall'		=> [ 'parts/button/part.json' => (string) json_encode( [ 'contract' => 'basis@^1.0', 'mods' => [ 'button' => [ 'tall' => [ 'tokens' => [ 'button.height' => '150%' ] ], 'slim' => [ 'tokens' => [ 'button.height' => '75%' ] ] ] ] ] ) ],
+	'mod-button-airy'		=> [ 'parts/button/part.json' => (string) json_encode( [ 'contract' => 'basis@^1.0', 'mods' => [ 'button' => [ 'airy' => [ 'tokens' => [ 'button.space' => '2rem' ] ] ] ], 'looks' => [ 'button' => [ 'x' => [ 'label' => 'X', 'tokens' => [ 'button.radius' => '1px' ] ] ] ] ] ) ],
+	'mod-section-col-card'	=> $modEntry( 'section-col', 'card', [ 'section-col.pad' => '1rem' ], 'section' ),
+	'mod-wrong-key'			=> $modEntry( 'button', 'italic', [ 'button.transform' => 'none' ] ),
+	'mod-page-dense'		=> [ 'parts/page/part.json' => (string) json_encode( [ 'contract' => 'basis@^1.0', 'mods' => [ 'page' => [ 'dense' => [ 'tokens' => [ 'width' => '40rem' ] ] ] ] ] ) ],
+	'mod-looks-key'			=> lookEntry( 'button', 'button', 'ink', ".button--look-ink { border-radius: 1px; }\n" ),
+];
+
+foreach( $refusedMods as $key => $files )
+	lookPut( $own. '/'. $key, $files );
+
+[ , $listRefused ] = $call( 'lookpool-list' );
+$reasons = [];
+
+foreach( array_keys( $refusedMods ) as $key )
+	$reasons[$key] = (string) ( $row( $listRefused['entries'], $key )['reason'] ?? '' );
+
+check( 'each entry of an addition that is no good is listed with a reason and none is listed as good: a word the kernel has not, a css file, a label, no tokens, two words, a look beside the addition, a word that is no word of the kernel, a page, a key that is not the key of the addition',
+	count( array_filter( $reasons, static fn( string $reason ): bool => $reason === '' ) ) === 0 );
+check( 'a word the kernel has not says so', str_contains( $reasons['mod-button-neon'], '"neon" is no addition' ) === true && str_contains( $reasons['mod-button-pill'], 'part.json and no more' ) === true );
+check( 'a word of the schema of a component that is no word of the kernel is no addition', str_contains( $reasons['mod-section-col-card'], 'is no addition' ) === true );
+check( 'an entry of an addition under another key than its own, and an entry of a look under a key of the additions, are refused with the key as the reason', str_contains( $reasons['mod-wrong-key'], 'is '. LookPool::MOD_KEY ) === true && str_contains( $reasons['mod-looks-key'], 'does not begin with '. LookPool::MOD_KEY ) === true );
+foreach( array_keys( $refusedMods ) as $key )
+	lookRemove( $own. '/'. $key );
+
+// The addition has no tile: its state is its own, and nothing is drawn or written
+$workingBefore = $working();
+$treeBefore = lookTree( $dir );
+[ $status, $noTile ] = $call( 'lookpool-tile', [ 'entry' => 'mod-button-bold' ] );
+check( 'the tile of an addition is the state mod and has no draft: 200, no token, no query, and nothing is written', $status === 200 && $noTile === [ 'state' => 'mod' ] && $working() === $workingBefore && lookTree( $dir ) === $treeBefore );
+[ $status, $noTileRefused ] = $call( 'lookpool-tile', [ 'entry' => 'mod-button-neon' ] );
+check( 'an entry of an addition that is not there is the entry the pool has not', $status === 404 && ( $noTileRefused['code'] ?? '' ) === 'theme-lab_pool_look_missing' );
+
+// Importing: the part of the working theme is read, the word is put under mods and the part is written as the lab writes one
+[ $status, $taken ] = $take( 'mod-button-bold' );
+$made = $part( 'button' );
+check( 'an addition is imported into the part of its group: 200, the new stamp, what was taken - the word is the mod - and the screens the answer refreshes; no word of the part',
+	$status === 200 && $taken['stamp'] === $stamp() && ( $taken['taken']['entry'] ?? '' ) === 'mod-button-bold' && ( $taken['taken']['mod'] ?? '' ) === 'bold' && ( $taken['taken']['look'] ?? 'x' ) === '' && ( $taken['taken']['component'] ?? '' ) === 'button'
+	&& is_array( $taken['parts'] ?? null ) === true && is_array( $taken['looks'] ?? null ) === true && array_key_exists( 'part', $taken ) === true && $taken['part'] === null );
+check( 'the part is made where the theme has none, with the contract of the entry, the tokens of the addition and nothing else: no source, no label, no css file',
+	$made === [ 'contract' => 'basis@^1.0', 'mods' => [ 'button' => [ 'bold' => [ 'tokens' => $boldTokens ] ] ] ] && array_filter( array_keys( $working() ), static fn( string $path ): bool => str_starts_with( $path, 'parts/button/looks/' ) === true ) === [] );
+lookAnswer( $appData, '/' );
+check( 'the stylesheet of the website has the rule of the addition after the import, and the pool is as it was', str_contains( lookSite( $appData ), 'button--mod-bold' ) === true && lookFilesOf( $own. '/mod-button-bold' ) === lookSorted( [ 'parts/button/part.json' => $ownMods['mod-button-bold']['parts/button/part.json'] ] ) );
+[ , $afterList ] = $call( 'lookpool-list' );
+$boldNow = $row( $afterList['entries'], 'mod-button-bold' );
+check( 'the list says the working theme has it, with the same tokens: imported', ( $boldNow['has'] ?? null ) === true && ( $boldNow['same'] ?? null ) === true && ( $row( $afterList['entries'], 'mod-button-caps' )['has'] ?? null ) === false );
+$beforeAgain = $working();
+[ $status, $repeat ] = $take( 'mod-button-bold' );
+check( 'an addition the working theme has is theme-lab_taken, whatever its tokens are, and the theme is as it was', $status === 409 && ( $repeat['code'] ?? '' ) === 'theme-lab_taken' && ( $repeat['params'][0] ?? '' ) === 'button.bold' && $working() === $beforeAgain );
+
+// The word with other tokens is a state of its own: the theme's tokens stay until the request says replace
+$changed = $part( 'button' );
+$changed['mods']['button']['bold']['tokens'] = [ 'button.weight' => '900', 'button.tracking' => '2px' ];
+$written = Theme::write( $appData, [ 'parts/button/part.json' => (string) json_encode( $changed ) ], $stamp() );
+[ , $differs ] = $call( 'lookpool-list' );
+$boldDiffers = $row( $differs['entries'], 'mod-button-bold' );
+check( 'the working theme has the word with other tokens: the entry is a word the theme has and is not the same', $written['problem'] === null && ( $boldDiffers['has'] ?? null ) === true && ( $boldDiffers['same'] ?? null ) === false && ( $boldDiffers['reason'] ?? 'x' ) === '' );
+[ $status ] = $take( 'mod-button-bold' );
+check( 'it is not replaced unless the request says so: 409 and the tokens of the theme are kept', $status === 409 && ( $part( 'button' )['mods']['button']['bold']['tokens'] ?? [] ) === [ 'button.tracking' => '2px', 'button.weight' => '900' ] );
+[ $status ] = $take( 'mod-button-bold', [ 'how' => 'replace' ] );
+check( 'replace puts the tokens of the entry in their place, those of the theme are gone', $status === 200 && ( $part( 'button' )['mods']['button']['bold']['tokens'] ?? [] ) === $boldTokens );
+
+// A second addition and a look come beside the first; what the part has is kept; a stale stamp writes nothing
+[ $status ] = $take( 'mod-button-caps' );
+check( 'a second addition is put beside the first, and the additions of the part stand in the order of their words', $status === 200 && array_keys( $part( 'button' )['mods']['button'] ) === [ 'bold', 'caps' ] );
+// The tokens of an entry are the theme's where they are the same whatever the order they stand in: the theme writes them sorted
+lookPut( $own. '/mod-button-light', $modEntry( 'button', 'light', [ 'button.weight' => '300', 'button.tracking' => '1px' ] ) );
+[ $status ] = $take( 'mod-button-light' );
+[ , $sorted ] = $call( 'lookpool-list' );
+check( 'an addition with its tokens in another order than the theme writes them is the same one after the import: same', $status === 200 && array_keys( $part( 'button' )['mods']['button']['light']['tokens'] ) === [ 'button.tracking', 'button.weight' ] && ( $row( $sorted['entries'], 'mod-button-light' )['same'] ?? null ) === true );
+[ $status ] = $take( 'button-soft' ) ;
+check( 'a look is imported into the part that has additions, and the additions stay', $status === 200 && array_keys( $part( 'button' )['mods']['button'] ) === [ 'bold', 'caps', 'light' ] && isset( $part( 'button' )['looks']['button']['soft'] ) === true );
+$beforeStale = $working();
+[ $status, $staleMod ] = $call( 'lookpool-take', [ 'entry' => 'mod-button-bold', 'stamp' => 'stale', 'how' => 'replace' ] );
+check( 'a stamp the screen read before another change is 409 theme-lab_changed and nothing is written', $status === 409 && ( $staleMod['code'] ?? '' ) === 'theme-lab_changed' && $working() === $beforeStale );
+
+// A word the theme has as the other thing - an addition where the entry is a look, a look where the entry is an addition - is no fault of the entry: it is listed as it is, marked clash, has no tile and is not imported. The kernel refuses a part that has a word as both
+[ , $withMod ] = $call( 'lookpool-list' );
+$boldForm = $row( $withMod['entries'], 'button-bold' );
+$beforeClash = $working();
+[ $status, $clashTile ] = $call( 'lookpool-tile', [ 'entry' => 'button-bold' ] );
+[ $statusTake, $clashLook ] = $take( 'button-bold' );
+check( 'the working theme has the addition bold of the button: the look bold is listed with no reason and marked clash, its tile is the state clash, and it is not imported: 409 theme-lab_pool_look_clash with the word and the component, the theme as it was',
+	( $boldForm['reason'] ?? 'x' ) === '' && ( $boldForm['clash'] ?? null ) === true && $status === 200 && $clashTile === [ 'state' => 'clash' ] && $statusTake === 409 && ( $clashLook['code'] ?? '' ) === 'theme-lab_pool_look_clash' && ( $clashLook['params'] ?? [] ) === [ 'Bold', 'Button' ] && $working() === $beforeClash );
+check( 'an entry the working theme has no clash with is not marked: the look soft and the addition bold', ( $row( $withMod['entries'], 'button-soft' )['clash'] ?? null ) === false && ( $row( $withMod['entries'], 'mod-button-bold' )['clash'] ?? null ) === false );
+[ $status ] = $take( 'button-pill' );
+lookPut( $own. '/mod-button-pill', $modEntry( 'button', 'pill', [ 'button.radius' => '999px' ] ) );
+[ , $withForm ] = $call( 'lookpool-list' );
+$clash = $row( $withForm['entries'], 'mod-button-pill' );
+check( 'the working theme has the look pill of the button: the addition pill is listed with no reason and marked clash, in no sentence of the kernel', $status === 200 && ( $clash['reason'] ?? 'x' ) === '' && ( $clash['clash'] ?? null ) === true && ( $clash['has'] ?? null ) === false );
+$beforeClash = $working();
+[ $status, $clashTake ] = $take( 'mod-button-pill' );
+check( 'it is not imported: 409 theme-lab_pool_look_clash, naming the word and the component as the workbench does in its language - Pille and Button, not pill and button - and the theme is as it was', $status === 409 && ( $clashTake['code'] ?? '' ) === 'theme-lab_pool_look_clash' && ( $clashTake['params'] ?? [] ) === [ 'Pille', 'Button' ] && $working() === $beforeClash );
+lookRemove( $own. '/mod-button-pill' );
+
+// The most looks of a component is the room of looks: an addition is no look and is imported all the same
+$eightMods = $part( 'button' );
+unset( $eightMods['mods']['button']['caps'] );
+
+for( $i = count( $eightMods['looks']['button'] ); $i < 8; $i++ )
+	$eightMods['looks']['button']['l'. $i] = [ 'label' => 'L'. $i, 'tokens' => [ 'button.radius' => $i. 'px' ] ];
+
+$writeEight = Theme::write( $appData, [ 'parts/button/part.json' => (string) json_encode( $eightMods ) ], $stamp() );
+[ $status ] = $take( 'mod-button-caps' );
+check( 'a component that has the most looks takes an addition: the room is the room of looks', $writeEight['problem'] === null && count( $part( 'button' )['looks']['button'] ) === 8 && $status === 200 && isset( $part( 'button' )['mods']['button']['caps'] ) === true );
+
+// Copying: an addition of the working theme becomes an entry of the own pool, under the key of its word
+$fresh();
+foreach( [ 'mod-button-bold', 'mod-button-caps' ] as $key )
+	lookRemove( $own. '/'. $key );
+lookPut( $own. '/mod-button-bold', $modEntry( 'button', 'bold', $boldTokens ) );
+$take( 'mod-button-bold' );
+lookRemove( $own. '/mod-button-bold' );
+$mine = $part( 'button' );
+$mine['mods']['button']['bold']['tokens'] = [ 'button.weight' => '600', 'button.tracking' => '1px' ];
+$mine['mods']['button']['caps'] = [ 'tokens' => $capsTokens ];
+Theme::write( $appData, [ 'parts/button/part.json' => (string) json_encode( $mine ) ], $stamp() );
+[ $status, $copied ] = $call( 'lookpool-copy', [ 'stamp' => $stamp(), 'group' => 'button', 'component' => 'button', 'mod' => 'bold', 'entry' => 'whatever' ] );
+$copiedFiles = lookFilesOf( $own. '/mod-button-bold' );
+check( 'an addition of the working theme is copied into the own pool: 200 under the key of its word - not the key the request gives - with the contract and the tokens of the theme, no source, no label, no css file',
+	$status === 200 && ( $copied['key'] ?? '' ) === 'mod-button-bold' && ( $copied['replaced'] ?? null ) === false && array_keys( $copiedFiles ) === [ 'parts/button/part.json' ]
+	&& json_decode( $copiedFiles['parts/button/part.json'], true ) === [ 'contract' => 'basis@^1.0', 'mods' => [ 'button' => [ 'bold' => [ 'tokens' => [ 'button.tracking' => '1px', 'button.weight' => '600' ] ] ] ] ] && is_dir( $own. '/whatever' ) === false );
+[ , $afterCopy ] = $call( 'lookpool-list' );
+check( 'the copy is listed as an addition the working theme has with the same tokens', ( $row( $afterCopy['entries'], 'mod-button-bold' )['kind'] ?? '' ) === 'mod' && ( $row( $afterCopy['entries'], 'mod-button-bold' )['same'] ?? null ) === true && ( $row( $afterCopy['entries'], 'mod-button-bold' )['reason'] ?? 'x' ) === '' );
+[ $status, $ask ] = $call( 'lookpool-copy', [ 'stamp' => $stamp(), 'group' => 'button', 'component' => 'button', 'mod' => 'bold' ] );
+check( 'a key the pool holds is asked first: 409 theme-lab_pool_look_ask with the key, and the entry is as it was', $status === 409 && ( $ask['code'] ?? '' ) === 'theme-lab_pool_look_ask' && ( $ask['key'] ?? '' ) === 'mod-button-bold' && ( $ask['held']['own'] ?? null ) === true && lookFilesOf( $own. '/mod-button-bold' ) === $copiedFiles );
+$mine['mods']['button']['bold']['tokens'] = [ 'button.weight' => '500' ];
+Theme::write( $appData, [ 'parts/button/part.json' => (string) json_encode( $mine ) ], $stamp() );
+[ $status, $over ] = $call( 'lookpool-copy', [ 'stamp' => $stamp(), 'group' => 'button', 'component' => 'button', 'mod' => 'bold', 'over' => true ] );
+check( 'over replaces it', $status === 200 && ( $over['replaced'] ?? null ) === true && ( json_decode( lookFilesOf( $own. '/mod-button-bold' )['parts/button/part.json'], true )['mods']['button']['bold']['tokens'] ?? [] ) === [ 'button.weight' => '500' ] );
+[ $status, $noMod ] = $call( 'lookpool-copy', [ 'stamp' => $stamp(), 'group' => 'button', 'component' => 'button', 'mod' => 'italic' ] );
+check( 'a word the working theme has not as an addition is 404 theme-lab_no_look', $status === 404 && ( $noMod['code'] ?? '' ) === 'theme-lab_no_look' && is_dir( $own. '/mod-button-italic' ) === false );
+[ $status, $noMod ] = $call( 'lookpool-copy', [ 'stamp' => 'stale', 'group' => 'button', 'component' => 'button', 'mod' => 'caps' ] );
+check( 'a stale stamp is theme-lab_changed and nothing is written', $status === 409 && ( $noMod['code'] ?? '' ) === 'theme-lab_changed' && is_dir( $own. '/mod-button-caps' ) === false );
+$take( 'button-soft' );
+[ $status, $lookAsKey ] = $call( 'lookpool-copy', [ 'stamp' => $stamp(), 'group' => 'button', 'component' => 'button', 'look' => 'soft', 'entry' => 'mod-button-soft' ] );
+check( 'a look of the working theme copied under a key of the additions is refused: 400 theme-lab_pool_look_invalid, the key of a look does not begin with mod-, and nothing is written', $status === 400 && ( $lookAsKey['code'] ?? '' ) === 'theme-lab_pool_look_invalid' && str_contains( (string) ( $lookAsKey['params'][1] ?? '' ), 'does not begin with mod-' ) === true && is_dir( $own. '/mod-button-soft' ) === false );
+
+// Duplicating is for looks: an addition has no new word to give and no label
+$treeDup = lookTree( $dir );
+[ $status, $dup ] = $call( 'lookpool-duplicate', [ 'entry' => 'mod-button-bold', 'word' => 'heavy', 'names' => [ 'de_DE' => 'Schwer', 'en_US' => 'Heavy' ] ] );
+check( 'an entry that holds an addition is not duplicated: 400 theme-lab_pool_look_mod, and nothing is written', $status === 400 && ( $dup['code'] ?? '' ) === 'theme-lab_pool_look_mod' && lookTree( $dir ) === $treeDup );
+
+// The file: the entry of an addition is one file of the pool
+[ $status, $bytes ] = lookCall( $appData, 'pool-download' );
+$packed = lookRead( $bytes, 'pool-looks' );
+check( 'the file of the pool packs the entry of an addition: its part.json, byte for byte, and no css file', $status === 200 && is_array( $packed ) === true && ( $packed['mod-button-bold/parts/button/part.json'] ?? 'x' ) === lookFilesOf( $own. '/mod-button-bold' )['parts/button/part.json']
+	&& array_values( array_filter( array_keys( $packed ), static fn( string $path ): bool => str_starts_with( $path, 'mod-button-bold/' ) === true ) ) === [ 'mod-button-bold/parts/button/part.json' ] && isset( $packed['button-bold/parts/button/part.json'] ) === true );
+
+// Removing an addition of the own pool is removing an entry
+[ $status, $removed ] = $call( 'lookpool-remove', [ 'entry' => 'mod-button-bold' ] );
+check( 'an entry that holds an addition is removed like any entry of the own pool', $status === 200 && ( $removed['key'] ?? '' ) === 'mod-button-bold' && is_dir( $own. '/mod-button-bold' ) === false );
+
+// The block pool has no additions: the part of a block holds a contract and looks and no more
+$blockFolder = [ 'parts/button/part.json' => $modEntry( 'button', 'bold', $boldTokens )['parts/button/part.json'] ];
+check( 'the block pool refuses a part with additions, as it refuses any key but the contract and the looks', str_contains( BlockPool::partsProblem( $appData, 'a-block', $blockFolder ), 'the part of a block has a contract and looks and no more' ) === true
+	&& BlockPool::partsProblem( $appData, 'a-block', $blockFolder, [ 'contract', 'mods' ] ) === '' );
 check( 'it ended without a warning', ninoWarnings() === [] );
 
 echo "\nL. The words\n";

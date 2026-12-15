@@ -423,7 +423,7 @@
 		// directory that is drawn, the sight of the tiles, the id of the button that has the focus once the window is drawn, the rows that were imported while the window is open, the stamp the last import
 		// answered ('' before the first), and the window itself with the elements of its content (the line, the body, the step that takes the place of the body) and what called it
 		const P = {
-			lab : null, data : null, cards : [], rows : [], at : 0, wait : false, failed : '', held : {}, source : '', view : '', tiles : DRAFTS.tiles, marks : {}, table : null, sight : null,
+			lab : null, data : null, cards : [], rows : [], extra : [], after : null, at : 0, wait : false, failed : '', held : {}, source : '', view : '', tiles : DRAFTS.tiles, marks : {}, table : null, sight : null,
 			focus : '', focusRow : '', entry : false, taking : false, copying : false, scope : '', memory : {},
 			dialog : null, done : null, mount : null, line : null, body : null, step : null, scroll : 0, pressed : '', imported : {}, touched : false, stamp : '',
 			// The second view of a pool that has one (K.second): the forms of the block that was opened, or of the blocks of one key - second -, the forms that are ticked, the forms of every block by its unit, and what the hand chose in it
@@ -638,7 +638,7 @@
 						return;
 					}
 
-					told( Nino.adminUi.api.errorText( status, response, K.take.error ), 'error' );
+					told( Nino.adminUi.api.errorText( status, response, typeof K.take.error === 'function' ? K.take.error( row ) : K.take.error ), 'error' );
 					return;
 				}
 
@@ -707,8 +707,30 @@
 
 			draw();
 
-			if( P.table !== null && P.pressed !== '' && P.second === null )
-				P.table.focusRow( P.pressed );
+			// A row the table has not - an addition, which is in the list below it - has the focus in its place there
+			if( P.table !== null && P.pressed !== '' && P.second === null && P.table.focusRow( P.pressed ) === false && P.after !== null ) {
+
+				const row = Array.from( P.after.querySelectorAll('[data-row]') ).find( function( one ) { return one.dataset.row === P.pressed } );
+
+				if( row !== undefined ) {
+					row.tabIndex = -1;
+					row.focus();
+				}
+			}
+		};
+
+		// The list below the directory is drawn anew where what the directory shows changed: the search, the choice of the category and the other choices say which of its rows stay
+		const refreshAfter = function() {
+
+			if( P.after === null || typeof K.after !== 'function' )
+				return;
+
+			P.after.innerHTML = '';
+
+			const next = K.after();
+
+			if( next !== null )
+				P.after.appendChild( next );
 		};
 
 		// The theme is not the one the window was drawn on: the window is closed and the lab is read anew
@@ -1252,6 +1274,7 @@
 
 			P.cards = rows.cards;
 			P.rows = rows.table;
+			P.extra = rows.extra ?? [];
 			P.formsOf = rows.forms ?? {};
 		};
 
@@ -1271,6 +1294,7 @@
 
 			stop();
 			P.body.innerHTML = '';
+			P.after = null;
 
 			if( P.failed !== '' ) {
 
@@ -1343,6 +1367,7 @@
 					P.held = state;
 					P.source = K.source( state );
 					P.view = view;
+					refreshAfter();
 
 					// The counts of the categories are those of the source, and the rows of the table are the blocks where the tiles are the forms: the directory is drawn anew, with the control the hand used in focus
 					if( P.source !== before || flipped === true )
@@ -1357,6 +1382,14 @@
 						}, 0 );
 				},
 			} );
+
+			// What the pool holds that is no tile, and has a list of its own below them: the looks pool has its additions
+			if( typeof K.after === 'function' ) {
+
+				P.after = el( 'div', 'theme-lab-pool-after' );
+				P.body.appendChild( P.after );
+				refreshAfter();
+			}
 
 			// The row that was duplicated: its own button is in the list that is drawn, the new row has the same button
 			if( P.focus === '' && P.focusRow !== '' ) {
@@ -1572,7 +1605,7 @@
 		wn.addEventListener( 'hashchange', close );
 
 		// What the description reaches of the pool: its state, the line, the lists and the requests of the window
-		Object.assign( h, { P : P, PREFIX : PREFIX, w : w, told : told, say : say, calm : calm, stale : stale, redraw : redraw, close : close } );
+		Object.assign( h, { P : P, PREFIX : PREFIX, w : w, told : told, say : say, calm : calm, stale : stale, redraw : redraw, close : close, takeButton : takeButton, removeButton : removeButton, importedBadge : importedBadge } );
 
 		K = build( h );
 		P.view = K.view;
@@ -2179,11 +2212,11 @@
 		 *
 		 *	@param		{Object}		data					The answer of lookpool-list
 		 *
-		 *	@return		{Object}										{ cards, table }
+		 *	@return		{Object}										{ cards, table, extra } - the tiles and the rows of the table are the looks, extra is the additions: they have no tile
 		 */
 		const rowsOf = function( data ) {
 
-			const cards = data.entries.map( function( entry, at ) {
+			const cards = data.entries.filter( function( entry ) { return entry.kind !== 'mod' } ).map( function( entry, at ) {
 
 				const labels = entry.labels !== null && typeof entry.labels === 'object' ? entry.labels : {};
 				const label = named( labels, entry.look );
@@ -2200,6 +2233,7 @@
 					covers			: entry.covers === true,
 					off					: entry.off === true,
 					has					: entry.has === true,
+					clash				: entry.clash === true,
 					reason			: entry.reason,
 					group				: entry.group,
 					category		: entry.group,
@@ -2217,17 +2251,81 @@
 				};
 			} );
 
-			return { cards : cards, table : cards };
+			return { cards : cards, table : cards, extra : modRowsOf( data ) };
 		};
 
-		// What a row says of the look and its component: a look of the page is told as a look of the page, not of a component that is called page
+		// What a row says of the look and its component: a look of the page is told as a look of the page, not of a component that is called page; an addition is told by its word
 		const rowText = function( key, row ) {
+
+			if( row.kind === 'mod' )
+				return word( key+ '/mod', row.wordText, row.componentText );
+
 			return row.component === 'page' ? word( key+ '/page', row.label ) : word( key, row.label, row.componentText );
 		};
 
 		// The name of a direction in the language of the workbench
 		const directionName = function( direction ) {
 			return word( 'direction/'+ direction );
+		};
+
+		// The words of an addition and the names of its axes: one text for each, in the language of the workbench - the lab and the builder say the same words
+		const modName = function( mod ) {
+			return word( 'mod-word/'+ mod );
+		};
+
+		const axisName = function( axis ) {
+			return word( 'mod-axis/'+ axis );
+		};
+
+		/**
+		 *	The rows of the additions the answer has: one for each entry that holds an addition, by the name of its component, then in the order of the axes and the words the kernel has. An addition is no tile
+		 *	and no row of the table: it has no picture, and it is listed by its component
+		 *
+		 *	@param		{Object}		data					The answer of lookpool-list
+		 *
+		 *	@return		{Array}
+		 */
+		const modRowsOf = function( data ) {
+
+			const axes = data.axes !== null && typeof data.axes === 'object' ? data.axes : {};
+			const order = Object.keys( axes ).reduce( function( list, axis ) { return list.concat( Array.isArray( axes[axis] ) === true ? axes[axis] : [] ) }, [] );
+
+			return data.entries.filter( function( entry ) { return entry.kind === 'mod' } ).map( function( entry, at ) {
+
+				const component = entry.componentLabel !== '' ? entry.componentLabel : entry.component;
+				const wordText = modName( entry.word );
+
+				return {
+					n						: 'mod-'+ at,
+					id					: entry.key,
+					unit				: entry.key,
+					key					: entry.key,
+					kind				: 'mod',
+					own					: entry.own === true,
+					covers			: false,
+					off					: entry.off === true,
+					has					: entry.has === true,
+					same				: entry.same === true,
+					clash				: entry.clash === true,
+					reason			: entry.reason,
+					group				: entry.group,
+					category		: entry.group,
+					directions	: [],
+					axisText		: axisName( entry.axis ),
+					component		: entry.component,
+					componentText	: component,
+					axis				: entry.axis,
+					word				: entry.word,
+					wordText		: wordText,
+					look				: '',
+					labels			: {},
+					title				: word( 'lookpool/mod/title', wordText, component ),
+					searchText	: [ entry.key, component, wordText, entry.word, axisName( entry.axis ), entry.group === '' ? '' : groupText( entry.group ) ].join(' '),
+					order				: order.indexOf( entry.word ) === -1 ? order.length : order.indexOf( entry.word ),
+				};
+			} ).sort( function( one, other ) {
+				return one.componentText.localeCompare( other.componentText ) || one.order - other.order;
+			} );
 		};
 
 		// What stands of a look that has no picture: the pool refuses it, the feature of its component is off, or the tile said that it has no demo or no room in the theme
@@ -2239,6 +2337,9 @@
 			if( row.off === true )
 				return word('lookpool/state/off');
 
+			if( row.clash === true )
+				return word('lookpool/state/clash');
+
 			const mark = P.marks[row.id];
 
 			if( mark === undefined )
@@ -2246,6 +2347,10 @@
 
 			if( mark.state === 'off' )
 				return word('lookpool/state/off');
+
+			// The tile says what the list did not know: an import in this window made the word the other thing in the working theme
+			if( mark.state === 'clash' )
+				return word('lookpool/state/clash');
 
 			if( mark.state === 'refused' )
 				return word( 'lookpool/state/refused', mark.reason );
@@ -2258,13 +2363,85 @@
 
 			const mark = P.marks[row.id];
 
-			return row.reason === '' && row.off !== true && ( mark === undefined || ( mark.state !== 'off' && mark.state !== 'refused' ) );
+			return row.reason === '' && row.off !== true && row.clash !== true && ( mark === undefined || ( mark.state !== 'off' && mark.state !== 'refused' && mark.state !== 'clash' ) );
 		};
 
 		// The working theme has the look: the line under the name says so until it is imported, and then the badge does
 		const hasText = function( row ) {
 			return row.has === true && P.imported[row.unit] !== true ? word('pool/take/looks/state/have') : '';
 		};
+
+		// What a row of the additions says of its state: it is refused or off, or the working theme has the word - with the same values, or with others - or nothing
+		const modState = function( row ) {
+
+			if( row.reason !== '' )
+				return word( 'lookpool/state/refused', row.reason );
+
+			if( row.off === true )
+				return word('lookpool/state/off');
+
+			if( row.clash === true )
+				return word('lookpool/state/clash');
+
+			if( row.has === false && P.imported[row.unit] !== true )
+				return '';
+
+			return word( row.same === true || P.imported[row.unit] === true ? 'lookpool/mod/state/same' : 'lookpool/mod/state/differs' );
+		};
+
+		/**
+		 *	The list of the additions: below the tiles, one group for each component with a row for each word - its axis and where the theme stands with it -, the button to import it where it can be imported
+		 *	and the one to delete it where it is the project's own. An addition the working theme has with the same values is imported: the badge says so in place of the button
+		 *
+		 *	@return		{Element|null}						null where the pool has no addition
+		 */
+		const modsOf = function() {
+
+			// What the directory above shows - the component, the direction, the search - says which of the additions stay
+			const query = String( P.held.query ?? '' ).trim().toLowerCase();
+			const category = P.held.category ?? '';
+			const direction = P.held.filters?.[PREFIX+ 'direction'] ?? '';
+			const rows = P.extra.filter( function( row ) {
+				return ( category === '' || row.category === category ) && ( direction === '' || direction === NO_DIRECTION ) && ( query === '' || row.searchText.toLowerCase().indexOf( query ) !== -1 );
+			} );
+
+			if( rows.length === 0 )
+				return null;
+
+			const box = el( 'div', 'theme-lab-pool-mods' );
+			const components = [];
+
+			box.appendChild( Nino.adminUi.sectionTitle( word('lookpool/mods/title') ) );
+			box.appendChild( Nino.adminUi.hint( word('lookpool/mods/hint') ) );
+
+			rows.forEach( function( row ) {
+
+				if( components.length === 0 || components[components.length - 1].component !== row.component )
+					components.push( { component : row.component, text : row.componentText, rows : [] } );
+
+				components[components.length - 1].rows.push( row );
+			} );
+
+			components.forEach( function( one ) {
+
+				box.appendChild( Nino.adminUi.list( one.rows.map( function( row ) {
+
+					const state = modState( row );
+					const actions = [];
+
+					if( takeable( row ) === true )
+						actions.push( row.has === true && ( row.same === true || P.imported[row.unit] === true ) ? h.importedBadge() : h.takeButton( row ) );
+
+					if( row.own === true )
+						actions.push( h.removeButton( row ) );
+
+					return { key : row.id, title : row.wordText, badge : row.own === true ? word('pool/own') : '', detail : [ axisName( row.axis ), state ].filter( function( text ) { return text !== '' } ).join(' \u00b7 '), actions : actions };
+				} ), { title : one.text, level : 3, label : word( 'lookpool/mods/of', one.text ) } ) );
+			} );
+
+			return box;
+		};
+
 
 		// The groups the project has, each with how many looks the pool has of it - the one that is chosen even where it has none -, in the order of the lab
 		const categoryOptions = function() {
@@ -2321,7 +2498,7 @@
 		const replace = function( row, go ) {
 
 			Nino.adminUi.confirm( 'destructive', {
-				title		: word('lookpool/take/replace/title'),
+				title		: word( row.kind === 'mod' ? 'lookpool/take/replace/title/mod' : 'lookpool/take/replace/title' ),
 				message	: rowText( 'lookpool/take/replace', row ),
 				yes			: word('pool/take'),
 				no			: cancelText(),
@@ -2484,9 +2661,9 @@
 			calm();
 
 			Nino.adminUi.confirm( 'destructive', {
-				title		: word('lookpool/remove/title'),
+				title		: word( row.kind === 'mod' ? 'lookpool/remove/title/mod' : 'lookpool/remove/title' ),
 				message	: word( 'lookpool/remove/message', row.title )+ ( row.covers === true ? ' '+ word('lookpool/remove/covers') : '' ),
-				yes			: word('lookpool/remove/yes'),
+				yes			: word( row.kind === 'mod' ? 'lookpool/remove/yes/mod' : 'lookpool/remove/yes' ),
 				no			: cancelText(),
 				nested	: true,
 				onChoose	: function( yes ) {
@@ -2504,7 +2681,7 @@
 							return;
 						}
 
-						told( Nino.adminUi.api.errorText( status, response, '/_admin/theme-lab/error/lookpool/remove' ), 'error' );
+						told( Nino.adminUi.api.errorText( status, response, row.kind === 'mod' ? '/_admin/theme-lab/error/lookpool/remove/mod' : '/_admin/theme-lab/error/lookpool/remove' ), 'error' );
 					} );
 				},
 			} );
@@ -2523,7 +2700,7 @@
 			},
 			take		: {
 				action	: 'lookpool-take',
-				error		: '/_admin/theme-lab/error/lookpool/take',
+				error		: function( row ) { return row.kind === 'mod' ? '/_admin/theme-lab/error/lookpool/take/mod' : '/_admin/theme-lab/error/lookpool/take' },
 				payload	: function( row, stamp, how ) { return { stamp : stamp, entry : row.key, how : how } },
 				done		: function( response ) { return response.taken !== null && typeof response.taken === 'object' },
 				late		: function( row ) { return rowText( 'lookpool/taken', row ) },
@@ -2544,6 +2721,7 @@
 			note		: hasText,
 			badge		: function( row ) { return row.own === true ? word('pool/own') : '' },
 			removable	: function( row ) { return row.own === true },
+			after		: modsOf,
 			categories	: categoryOptions,
 			filters	: function() {
 
@@ -2576,7 +2754,7 @@
 				];
 			},
 			// The pool has looks but the chosen component or direction has none: the sentence says that, and the one of an empty pool stays for a pool that is empty
-			empty		: function() { return word( P.cards.length > 0 ? 'lookpool/none' : 'lookpool/empty' ) },
+			empty		: function() { return word( P.cards.length > 0 || P.extra.length > 0 ? 'lookpool/none' : 'lookpool/empty' ) },
 			notes		: notesOf,
 			replace	: replace,
 			copy		: copy,

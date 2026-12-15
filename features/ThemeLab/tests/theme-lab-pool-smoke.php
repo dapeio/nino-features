@@ -288,6 +288,8 @@ poolPut( $ownLooks. '/look-stray', array_merge( $classic, [ 'parts/header/part.c
 // A file of a look that part.json does not name is no look of the block
 poolPut( $ownLooks. '/look-ghost', array_merge( $classic, [ 'parts/header/looks/header-wrap.ghost.css' => ".header-wrap--look-ghost { margin: 0; }\n" ] ) );
 poolPut( $ownLooks. '/look-values', array_merge( $classic, [ 'parts/header/part.json' => (string) json_encode( $partJson + [ 'tokens' => [] ] ) ] ) );
+// The additions of a part are the look pool's: the part of a block has no mods, though the kernel reads them in a part
+poolPut( $ownLooks. '/look-mods', array_merge( $classic, [ 'parts/header/part.json' => (string) json_encode( $partJson + [ 'mods' => [ 'header-wrap' => [ 'dense' => [ 'tokens' => [ 'header-wrap.pad' => '1rem' ] ] ] ] ] ) ] ) );
 
 [ , $list ] = poolCall( $appData, 'pool-list' );
 $lookRows = [];
@@ -301,6 +303,7 @@ check( 'a block with looks is listed with no reason, and the files of its parts 
 check( 'a look whose css the kernel refuses is the reason of the block, and so is a part.json that holds more than the contract and the looks', str_contains( (string) ( $lookRows['look-broken']['reason'] ?? '' ), 'pill-menu' ) === true
 	&& str_contains( (string) ( $lookRows['look-extra']['reason'] ?? '' ), 'parts/header/part.json' ) === true );
 check( 'a part.json that holds a key the kernel reads as well - tokens - is refused by the pool all the same: the reason says the part holds a contract and looks and no more', str_contains( (string) ( $lookRows['look-values']['reason'] ?? '' ), 'parts/header/part.json: the part of a block has a contract and looks and no more' ) === true );
+check( 'a part.json that holds additions is refused by the block pool as well: the reason says the part holds a contract and looks and no more', str_contains( (string) ( $lookRows['look-mods']['reason'] ?? '' ), 'parts/header/part.json: the part of a block has a contract and looks and no more' ) === true );
 check( 'a look file that the part.json of its part does not name is the reason of the block, with the file', str_contains( (string) ( $lookRows['look-ghost']['reason'] ?? '' ), 'header-wrap.ghost.css' ) === true );
 check( 'a file of a part that is none of the contract and the looks - a part.css - is not read: the block has no reason, and the files the pool reads of it have none', ( $lookRows['look-stray']['reason'] ?? 'not listed' ) === '' && isset( \Nino\Modules\ThemeLab\BlockPool::block( $appData, 'look-stray' )['folder']['parts/header/part.css'] ) === false );
 

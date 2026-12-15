@@ -504,6 +504,28 @@ namespace Nino\Modules\Theme {
 							$data['looks'][$component] = $looks;
 						}
 					}
+
+					// The additions of a part stand by component and word, the tokens of an addition by name: a part written twice from the same additions is the same bytes
+					if( is_array( $data['mods'] ?? null ) === true ) {
+
+						ksort( $data['mods'] );
+
+						foreach( $data['mods'] as $component => $words ) {
+
+							if( is_array( $words ) === false )
+								continue;
+
+							ksort( $words );
+
+							foreach( $words as $word => $mod )
+								if( is_array( $mod ) === true && is_array( $mod['tokens'] ?? null ) === true ) {
+									ksort( $mod['tokens'] );
+									$words[$word] = $mod;
+								}
+
+							$data['mods'][$component] = $words;
+						}
+					}
 				}
 			}
 

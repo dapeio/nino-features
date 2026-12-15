@@ -16,11 +16,17 @@ namespace Nino\Modules\ThemeLab {
 	 *										kernel reads as the parts and the looks of the feature, and it is no folder of the block pool (BlockPool, pool/): the two pools share the way a folder is read, written and packed - BlockPool's
 	 *										methods that carry the word internal - and no list, no key and no entry. A look of a block of the block pool is not in this pool, and no block names a look of this one.
 	 *
-	 *										An entry is a part in the form a theme has it, with one look in it: parts/<group>/part.json - the contract and the looks, no more, and in looks one component with one look - and the css of
+	 *										An entry is a part in the form a theme has it, with one look in it - or one addition, see below: parts/<group>/part.json - the contract and the looks, no more, and in looks one component with one look - and the css of
 	 *										that look, parts/<group>/looks/<component>.<look>.css - a look that sets tokens may have none -, and no other file. The kernel checks it as it checks the parts of a theme (BlockPool::partsProblem(): \Nino\Packages::check() over the files
 	 *										with a theme.json that is made for it - the ground of a look is the kernel's to hold); the pool holds it to what the kernel leaves open: one part.json with one look, no standard, a word that is not
 	 *										regular and not one the schema of the component has (the looks of the schema are the component's, and a look of the pool is one more). What is refused is listed with its reason and has no tile and
 	 *										cannot be imported. A component the register does not know - its feature is off - is no fault: the entry is listed as off.
+	 *
+	 *										An entry holds a look or an addition - never both. An addition is one word of \Nino\Components::MODS of one component, parts/<group>/part.json with the contract and mods.<component>.<word> = { tokens }
+	 *										and no other file: it has no label, no css and no tile, because what it does is no picture. Its key is mod-<component>-<word> and a look has no key that begins with mod-, so an addition and a look
+	 *										never share a key - a delivered look button-bold and an addition bold of the button stand side by side. The word of an addition is no look of its component, and the word of a look is no addition of it: a working theme that
+	 *										has the word as the other thing cannot import the entry (clash, theme-lab_pool_look_clash), as the kernel holds a part to one of the two. An addition has no source: the working theme has it where it has the same word of the component with the same
+	 *										tokens, and a word it has with other tokens is replaced only where the request says so, as a look is. It is written into the part of the working theme with Theme::write(), as the lab saves a part.
 	 *
 	 *										theme-lab/lookpool-list lists the entries of both folders, each with its group, component, look, labels, whether it is the project's own (and covers a delivered one), the reason it is refused or whether it is off,
 	 *										and whether the working theme has the look. theme-lab/lookpool-tile makes the draft of one entry for the preview of the kernel (kind Feature::TILE): the working theme with the file of the look and the
@@ -51,6 +57,13 @@ namespace Nino\Modules\ThemeLab {
 
 		// The most entries of the delivered folder that a list holds: the folder is the repository's and not the project's, so it has a limit of its own, above the own folder's; the others are counted
 		public const int DELIVERED_MOST = 400;
+
+		// The key of an entry that holds an addition begins with this and is made of the component and the word; the key of a look never begins with it
+		public const string MOD_KEY = 'mod-';
+
+		// The keys a part.json of an entry may have: the contract and the one look or the one addition
+		private const array PART_KEYS_LOOK = [ 'contract', 'looks' ];
+		private const array PART_KEYS_MOD = [ 'contract', 'mods' ];
 
 		// The group whose demo is the tile of a look of the page
 		private const string PAGE_DEMO = 'section';
@@ -181,8 +194,21 @@ namespace Nino\Modules\ThemeLab {
 		 *	@return 	string
 		 */
 		private static function _pageWord( array &$appData, string $locale ): string {
+			return self::_text( $appData, $locale, '/_admin/theme-lab/components/page' );
+		}
 
-			$key = '[[/_admin/theme-lab/components/page]]';
+		/**
+		 *	A word of the workbench of this feature in the language: the text of the project - which an account may have changed - and, where the project has none, the one the feature ships
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$locale
+		 *	@param		string		$name					The key of the text, without the brackets
+		 *
+		 *	@return 	string
+		 */
+		private static function _text( array &$appData, string $locale, string $name ): string {
+
+			$key = '[['. $name. ']]';
 			$file = dirname( __DIR__ ). '/text/'. $locale. '.php';
 			$shipped = preg_match( '/^[a-z]{2,3}_[A-Z]{2,4}$/D', $locale ) === 1 && is_file( $file ) === true ? (array) include $file : [];
 			$word = \Nino\Html::getFills( $appData, $locale )[$key] ?? $shipped[$key] ?? '';
@@ -204,12 +230,66 @@ namespace Nino\Modules\ThemeLab {
 		}
 
 		/**
-		 *	The one look of an entry, where the folder is an entry by its shape: one part.json - the contract and the looks, no more - with one look of one component, and the css of that look, and no other
-		 *	file. Nothing of the kernel or of the register is asked here
+		 *	The axis of the kernel's additions a word is of
+		 *
+		 *	@param		string		$word
+		 *
+		 *	@return 	string										'' for a word that is none
+		 */
+		private static function _axis( string $word ): string {
+
+			foreach( \Nino\Components::MODS as $axis => $words )
+				if( in_array( $word, $words, true ) === true )
+					return (string) $axis;
+
+			return '';
+		}
+
+		/**
+		 *	The one addition of an entry whose part.json says mods: one part.json - the contract and the mods, no more - with one word of one component, and no other file: an addition has no css. Nothing of the
+		 *	kernel or of the register is asked here, nor whether the word is one the kernel has
+		 *
+		 *	@param		array			$folder				path below the folder of the entry => bytes
+		 *	@param		string		$path					The path of the part.json
+		 *	@param		string		$group
+		 *	@param		array			$json					The part.json, decoded
+		 *
+		 *	@return 	array|string							As _one() answers it for an addition; else the reason
+		 */
+		private static function _oneMod( array $folder, string $path, string $group, array $json ): array|string {
+
+			if( array_diff( array_keys( $json ), self::PART_KEYS_MOD ) !== [] )
+				return $path. ': the part of an entry has a contract and one addition and no more';
+
+			$mods = $json['mods'] ?? null;
+
+			if( is_array( $mods ) === false || count( $mods ) !== 1 || is_array( $words = reset( $mods ) ) === false || count( $words ) !== 1 )
+				return $path. ': the part of an entry has the one addition of one component';
+
+			$component = (string) key( $mods );
+			$word = (string) key( $words );
+			$entry = reset( $words );
+
+			if( is_array( $entry ) === false )
+				return $path. ': the addition has no tokens';
+
+			// The page has no additions: its part holds the looks of the page
+			if( $group === Feature::PAGE || $component === Feature::PAGE )
+				return $path. ': the page has no additions';
+
+			if( array_map( 'strval', array_keys( $folder ) ) !== [ $path ] )
+				return 'an entry of the look pool that holds an addition holds the part.json and no more';
+
+			return [ 'kind' => 'mod', 'group' => $group, 'component' => $component, 'look' => '', 'word' => $word, 'axis' => self::_axis( $word ), 'json' => $json, 'entry' => $entry, 'contract' => (string) ( $json['contract'] ?? '' ), 'css' => null, 'path' => '' ];
+		}
+
+		/**
+		 *	The one look or the one addition of an entry, where the folder is an entry by its shape. A look: one part.json - the contract and the looks, no more - with one look of one component, and the css of
+		 *	that look, and no other file. An addition: see _oneMod(). Nothing of the kernel or of the register is asked here
 		 *
 		 *	@param		array			$folder				path below the folder of the entry => bytes
 		 *
-		 *	@return 	array|string							[ 'group', 'component', 'look', 'json' => the part.json, decoded, 'entry' => the entry of the look, 'contract', 'css' => the text of the file, null for a look of tokens that has none, 'path' => the path of the css ]; else the reason
+		 *	@return 	array|string							[ 'kind' => look, 'group', 'component', 'look', 'word' => '', 'axis' => '', 'json' => the part.json, decoded, 'entry' => the entry of the look, 'contract', 'css' => the text of the file, null for a look of tokens that has none, 'path' => the path of the css ]; for an addition 'kind' => mod, 'look' => '', 'word' and 'axis', 'css' null and 'path' ''; else the reason
 		 */
 		private static function _one( array $folder ): array|string {
 
@@ -221,7 +301,10 @@ namespace Nino\Modules\ThemeLab {
 			$group = explode( '/', $parts[0] )[1];
 			$json = json_decode( (string) $folder[$parts[0]], true );
 
-			if( is_array( $json ) === false || array_diff( array_keys( $json ), [ 'contract', 'looks' ] ) !== [] )
+			if( is_array( $json ) === true && array_key_exists( 'mods', $json ) === true )
+				return self::_oneMod( $folder, $parts[0], $group, $json );
+
+			if( is_array( $json ) === false || array_diff( array_keys( $json ), self::PART_KEYS_LOOK ) !== [] )
 				return $parts[0]. ': the part of an entry has a contract and one look and no more';
 
 			$looks = $json['looks'] ?? null;
@@ -254,7 +337,7 @@ namespace Nino\Modules\ThemeLab {
 			if( $held !== $wanted )
 				return 'an entry of the look pool holds the part.json and the css of its look - or its tokens in place of the css - and no more';
 
-			return [ 'group' => $group, 'component' => $component, 'look' => $look, 'json' => $json, 'entry' => $entry, 'contract' => (string) ( $json['contract'] ?? '' ), 'css' => isset( $folder[$path] ) === true ? (string) $folder[$path] : null, 'path' => $path ];
+			return [ 'kind' => 'look', 'group' => $group, 'component' => $component, 'look' => $look, 'word' => '', 'axis' => '', 'json' => $json, 'entry' => $entry, 'contract' => (string) ( $json['contract'] ?? '' ), 'css' => isset( $folder[$path] ) === true ? (string) $folder[$path] : null, 'path' => $path ];
 		}
 
 		/**
@@ -271,8 +354,9 @@ namespace Nino\Modules\ThemeLab {
 		}
 
 		/**
-		 *	What an entry is, and what is wrong with it: its shape (_one()), a word that is no look of a component but one more (regular and the looks of the schema are the component's: the schema is the register's, so a
-		 *	component it does not know has none to hold the word to) and what the kernel finds in the part (BlockPool::partsProblem())
+		 *	What an entry is, and what is wrong with it: its shape (_one()), its key (an addition has the key mod-<component>-<word> and a look has none that begins with mod-: the two never share a key), a word that is no look of
+		 *	a component but one more (regular and the looks of the schema are the component's: the schema is the register's, so a component it does not know has none to hold the word to; an addition is none of these either)
+		 *	and what the kernel finds in the part (BlockPool::partsProblem()). An addition is a word of \Nino\Components::MODS. What the working theme has is no fault of the entry: see clash()
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		string		$key					The key of the entry
@@ -283,14 +367,28 @@ namespace Nino\Modules\ThemeLab {
 		public static function analyse( array &$appData, string $key, array $folder ): array {
 
 			$one = self::_one( $folder );
-			$out = is_array( $one ) === true ? $one + [ 'reason' => '' ] : [ 'group' => '', 'component' => '', 'look' => '', 'json' => null, 'entry' => null, 'contract' => '', 'css' => '', 'path' => '', 'reason' => $one ];
+			$out = is_array( $one ) === true ? $one + [ 'reason' => '' ] : [ 'kind' => 'look', 'group' => '', 'component' => '', 'look' => '', 'word' => '', 'axis' => '', 'json' => null, 'entry' => null, 'contract' => '', 'css' => '', 'path' => '', 'reason' => $one ];
 			// The page is no component of the register, and its looks are never off: the part of the page is the kernel's
 			$out['off'] = is_array( $one ) === true && $out['component'] !== Feature::PAGE && isset( $appData[\Nino\Components::REGISTRY][$out['component']] ) === false;
 
 			if( is_array( $one ) === false )
 				return $out;
 
-			if( $out['look'] === 'regular' )
+			if( $out['kind'] === 'mod' ) {
+
+				if( $key !== self::modKey( $out['component'], $out['word'] ) )
+					$out['reason'] = 'the key of an entry that holds an addition is '. self::MOD_KEY. '<component>-<word>';
+				else if( $out['axis'] === '' )
+					$out['reason'] = '"'. $out['word']. '" is no addition: the words are those of the kernel';
+				else
+					$out['reason'] = BlockPool::partsProblem( $appData, $key, $folder, self::PART_KEYS_MOD );
+
+				return $out;
+			}
+
+			if( str_starts_with( $key, self::MOD_KEY ) === true )
+				$out['reason'] = 'the key of an entry that holds a look does not begin with '. self::MOD_KEY;
+			else if( $out['look'] === 'regular' )
 				$out['reason'] = 'regular is the built-in look of every component';
 			else if( self::_built( $appData, $out['component'], $out['look'] ) === true )
 				$out['reason'] = 'the component "'. $out['component']. '" has the look "'. $out['look']. '" built in';
@@ -298,6 +396,61 @@ namespace Nino\Modules\ThemeLab {
 				$out['reason'] = BlockPool::partsProblem( $appData, $key, $folder );
 
 			return $out;
+		}
+
+		/**
+		 *	The key of the entry that holds an addition: no key of a look begins with its word, so the two share no key
+		 *
+		 *	@param		string		$component
+		 *	@param		string		$word
+		 *
+		 *	@return 	string
+		 */
+		public static function modKey( string $component, string $word ): string {
+			return self::MOD_KEY. $component. '-'. $word;
+		}
+
+		/**
+		 *	Whether the working theme has the word of the entry as the other thing: a look where the entry holds an addition, an addition where it holds a look. The kernel holds a part to one of the two for a word
+		 *	of a component and refuses the part that has both, so such an entry cannot be imported
+		 *
+		 *	@param		array			$working			path => bytes, the files of the working theme
+		 *	@param		array			$one					As analyse() answers it
+		 *
+		 *	@return 	bool
+		 */
+		public static function clash( array $working, array $one ): bool {
+
+			if( $one['kind'] === 'mod' )
+				return self::has( $working, $one['group'], $one['component'], $one['word'] );
+
+			$mine = json_decode( (string) ( $working['parts/'. $one['group']. '/part.json'] ?? '' ), true );
+
+			return is_array( $mine ) === true && is_array( $mine['mods'][$one['component']][$one['look']] ?? null ) === true;
+		}
+
+		/**
+		 *	Whether the working theme has an addition, and how: the part of the group has the word of the component under mods - with the tokens of the entry (same) or with others (differs); none
+		 *
+		 *	@param		array			$working			path => bytes, the files of the working theme
+		 *	@param		array			$one					As analyse() answers it for an entry that holds an addition
+		 *
+		 *	@return 	string										none, same or differs
+		 */
+		public static function modState( array $working, array $one ): string {
+
+			$mine = json_decode( (string) ( $working['parts/'. $one['group']. '/part.json'] ?? '' ), true );
+			$held = is_array( $mine ) === true ? ( $mine['mods'][$one['component']][$one['word']] ?? null ) : null;
+
+			if( is_array( $held ) === false )
+				return 'none';
+
+			$have = is_array( $held['tokens'] ?? null ) === true ? $held['tokens'] : [];
+			$tokens = is_array( $one['entry']['tokens'] ?? null ) === true ? $one['entry']['tokens'] : [];
+			ksort( $have );
+			ksort( $tokens );
+
+			return $have === $tokens ? 'same' : 'differs';
 		}
 
 		/**
@@ -343,7 +496,8 @@ namespace Nino\Modules\ThemeLab {
 		}
 
 		/**
-		 *	The entries of the pool, in one answer: the delivered ones and the own ones that cover them. Looking changes nothing
+		 *	The entries of the pool, in one answer: the delivered ones and the own ones that cover them. Each says its kind - look or mod -, and an addition its axis and its word and whether the working theme has it
+		 *	with the same tokens (same); axes are the additions of the kernel by axis, in the order the kernel draws them. Looking changes nothing
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		array 		&$request			(reference) Current server request
@@ -364,24 +518,33 @@ namespace Nino\Modules\ThemeLab {
 			foreach( $read['entries'] as $one ) {
 
 				$found = self::analyse( $appData, $one['key'], $one['folder'] );
+				$mod = $found['kind'] === 'mod';
+				$state = $mod === true && $found['reason'] === '' ? self::modState( $working, $found ) : 'none';
 
 				$entries[] = [
 					'key'							=> $one['key'],
+					'kind'						=> $found['kind'],
 					'group'						=> Take::shown( $found['group'], \Nino\Components::NAME_LENGTH ),
 					'component'				=> Take::shown( $found['component'], \Nino\Components::NAME_LENGTH ),
 					'componentLabel'	=> $found['component'] === Feature::PAGE ? $pageWord : Take::words( $appData[\Nino\Components::REGISTRY][$found['component']]['label'] ?? '', $locale ),
 					'look'						=> Take::shown( $found['look'], \Nino\Components::NAME_LENGTH ),
+					'axis'						=> $found['axis'],
+					'word'						=> Take::shown( $found['word'], \Nino\Components::NAME_LENGTH ),
 					'labels'					=> self::_labels( $found['entry']['label'] ?? null ),
 					'directions'			=> self::_directions( $found['entry']['directions'] ?? null ),
 					'own'							=> $one['own'],
 					'covers'					=> $one['covers'],
 					'off'							=> $found['off'],
 					'reason'					=> Take::shown( $found['reason'], 300 ),
-					'has'							=> $found['reason'] === '' && self::has( $working, $found['group'], $found['component'], $found['look'] ),
+					// An addition the working theme has with other tokens is a word it has, and one with the same tokens is imported already
+					'has'							=> $found['reason'] === '' && ( $mod === true ? $state !== 'none' : self::has( $working, $found['group'], $found['component'], $found['look'] ) ),
+					'same'						=> $state === 'same',
+					// The working theme has the word as the other thing, a look or an addition: the entry is no fault, and it is not imported
+					'clash'						=> $found['reason'] === '' && self::clash( $working, $found ),
 				];
 			}
 
-			\Nino\Http::ok( $request, [ 'entries' => $entries, 'more' => $read['more'], 'directions' => \Nino\Components::DIRECTIONS ] );
+			\Nino\Http::ok( $request, [ 'entries' => $entries, 'more' => $read['more'], 'directions' => \Nino\Components::DIRECTIONS, 'axes' => \Nino\Components::MODS ] );
 		}
 
 		/**
@@ -421,7 +584,7 @@ namespace Nino\Modules\ThemeLab {
 		 *	the group whose demo it is drawn on (Feature::request(): the demo of the group, in the stylesheet of the draft, without the scripts of the site). The tile of a look of the page is the demo of the group
 		 *	section, drawn as a page of the site: the draft says so, and the page carries the look and its ground. Where the working theme has the word the look of the entry is drawn in its place, and an entry
 		 *	that has no css file is drawn without the file of the working theme at its path. Nothing is written. An entry that is refused has no draft, and neither has one whose component has no feature that is on, whose group has no demo or whose
-		 *	component has the most looks a part may have: the answer says which (state refused with the reason, off, demo, limit). The request names the entry and the token it holds for this tile, which a new draft takes the place of
+		 *	component has the most looks a part may have: the answer says which (state refused with the reason, off, demo, limit). An addition has no tile: the answer is the state mod, and an entry whose word the working theme has as the other thing - a look or an addition - has none: clash. The request names the entry and the token it holds for this tile, which a new draft takes the place of
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		array 		&$request			(reference) Current server request
@@ -446,6 +609,17 @@ namespace Nino\Modules\ThemeLab {
 
 			if( $read['off'] === true ) {
 				\Nino\Http::ok( $request, [ 'state' => 'off' ] );
+				return;
+			}
+
+			if( self::clash( Theme::current( $appData )['files'], $read ) === true ) {
+				\Nino\Http::ok( $request, [ 'state' => 'clash' ] );
+				return;
+			}
+
+			// What an addition does is no picture of a demo: the list says its word and has no tile
+			if( $read['kind'] === 'mod' ) {
+				\Nino\Http::ok( $request, [ 'state' => 'mod' ] );
 				return;
 			}
 
@@ -517,7 +691,7 @@ namespace Nino\Modules\ThemeLab {
 		 *	theme has none - with the source { theme: theme-lab, name: the look pool, version: the version of the feature }. A look the working theme has is not replaced unless the request says how = replace.
 		 *	The request names the entry by its key and the stamp the screen read; the path is made of the entry. Soft. An entry that is refused is no entry to take, one whose component the register does not
 		 *	know is no entry to take (theme-lab_pool_look_off), and a component that has the most looks a part may have takes no look more (theme-lab_pool_look_limit) - the kernel's own refusal of a ninth look is
-		 *	an English sentence and is not what the screen says. The answer is as the answer of theme-lab/take for a look
+		 *	an English sentence and is not what the screen says. The answer is as the answer of theme-lab/take for a look. An entry that holds an addition is put into the part of the working theme by _takeMod()
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		array 		&$request			(reference) Current server request
@@ -549,6 +723,16 @@ namespace Nino\Modules\ThemeLab {
 
 			$working = Theme::current( $appData )['files'];
 
+			if( self::clash( $working, $read ) === true ) {
+				\Nino\Http::fail( $request, 409, 'the working theme has the word as the other thing', 'theme-lab_pool_look_clash', [ self::_clashWord( $appData, $read ), self::_clashComponent( $appData, $read ) ], 'entry' );
+				return;
+			}
+
+			if( $read['kind'] === 'mod' ) {
+				self::_takeMod( $appData, $request, $read, $key, $stamp, $working, \Nino\Admin\Admin::postString( $data, 'how' ) );
+				return;
+			}
+
 			if( self::has( $working, $read['group'], $read['component'], $read['look'] ) === false && BlockPool::room( $working, $read['group'], $read['component'] ) === 0 ) {
 				\Nino\Http::fail( $request, 409, 'the component has the most looks', 'theme-lab_pool_look_limit', [ $read['look'], $read['component'], BlockPool::MAX_LOOKS ], 'entry' );
 				return;
@@ -568,6 +752,85 @@ namespace Nino\Modules\ThemeLab {
 				'stamp'		=> Theme::stamp( $appData ),
 				'taken'		=> [ 'entry' => $key, 'group' => $read['group'], 'component' => $read['component'], 'look' => $read['look'], 'source' => [ 'name' => Take::words( $source['name'], $locale ), 'version' => Take::shown( $source['version'], 32 ) ] ],
 				'part'		=> Feature::partWord( $done['part'] ),
+				'parts'		=> Feature::parts( $appData ),
+				'looks'		=> Feature::looks( $appData, $locale ),
+				'uses'		=> Feature::uses( $appData ),
+				'partList'	=> Feature::partList( $appData, $locale ),
+				'mode'		=> Theme\Admin::mode( $appData ),
+			] );
+		}
+
+		/**
+		 *	The word of an entry as the sentence of a clash says it: the word of an addition in the language of the workbench, the label of a look; the word itself where there is none
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array			$read					The entry, as _named() answers it
+		 *
+		 *	@return 	string
+		 */
+		private static function _clashWord( array &$appData, array $read ): string {
+
+			$locale = \Nino\Admin\Admin::sessionLocale( $appData );
+			$word = $read['kind'] === 'mod' ? self::_text( $appData, $locale, '/_admin/theme-lab/mod-word/'. $read['word'] ) : Take::words( $read['entry']['label'] ?? '', $locale );
+
+			return Take::shown( $word !== '' ? $word : ( $read['kind'] === 'mod' ? $read['word'] : $read['look'] ), 90 );
+		}
+
+		/**
+		 *	The component of an entry as the sentence of a clash says it: its label in the language, the key where it has none
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array			$read					The entry, as _named() answers it
+		 *
+		 *	@return 	string
+		 */
+		private static function _clashComponent( array &$appData, array $read ): string {
+
+			$label = Take::words( $appData[\Nino\Components::REGISTRY][$read['component']]['label'] ?? '', \Nino\Admin\Admin::sessionLocale( $appData ) );
+
+			return Take::shown( $label !== '' ? $label : $read['component'], 90 );
+		}
+
+		/**
+		 *	Take an entry that holds an addition: the word is put under mods of the component in the part of its group of the working theme - made, with the contract of the entry, where the theme has none - and the
+		 *	part is written as the lab saves one (Theme::write()): an addition has no source, no css and no label, which is what Theme::takeLook() asks of a look. A word the working theme has is theme-lab_taken, whatever
+		 *	its tokens are, unless the request says how = replace; the room of a part (BlockPool::room()) is the room for looks and is not asked. The answer is as the answer of a look, with no word of the part
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array 		&$request			(reference) Current server request
+		 *	@param		array			$read					The entry, as _named() answers it
+		 *	@param		string		$key					The key of the entry
+		 *	@param		string		$stamp				The stamp the screen read, which is the stamp of the working theme
+		 *	@param		array			$working			path => bytes, the files of the working theme
+		 *	@param		string		$how					'' or 'replace'
+		 *
+		 *	@return 	void
+		 */
+		private static function _takeMod( array &$appData, array &$request, array $read, string $key, string $stamp, array $working, string $how ): void {
+
+			if( self::modState( $working, $read ) !== 'none' && $how !== 'replace' ) {
+				\Nino\Http::fail( $request, 409, 'the working theme has the addition', 'theme-lab_taken', [ Take::shown( $read['component']. '.'. $read['word'], 90 ) ], 'entry' );
+				return;
+			}
+
+			$held = 'parts/'. $read['group']. '/part.json';
+			$mine = json_decode( (string) ( $working[$held] ?? '' ), true );
+			$json = is_array( $mine ) === true ? $mine : [ 'contract' => $read['contract'] ];
+			$json['mods'][$read['component']][$read['word']] = $read['entry'];
+			$done = Theme::write( $appData, [ $held => (string) json_encode( $json ) ], $stamp );
+
+			if( $done['problem'] !== null ) {
+				self::_refused( $request, $done['problem'], $key );
+				return;
+			}
+
+			$locale = \Nino\Admin\Admin::sessionLocale( $appData );
+			$source = self::source( $appData );
+
+			\Nino\Http::ok( $request, [
+				'stamp'		=> Theme::stamp( $appData ),
+				'taken'		=> [ 'entry' => $key, 'group' => $read['group'], 'component' => $read['component'], 'look' => '', 'mod' => $read['word'], 'source' => [ 'name' => Take::words( $source['name'], $locale ), 'version' => Take::shown( $source['version'], 32 ) ] ],
+				'part'		=> null,
 				'parts'		=> Feature::parts( $appData ),
 				'looks'		=> Feature::looks( $appData, $locale ),
 				'uses'		=> Feature::uses( $appData ),
@@ -608,7 +871,8 @@ namespace Nino\Modules\ThemeLab {
 		 *	Copy a look of the working theme into the own pool: the look of the part of its group as the working theme has it saved - the stamp the screen read, never the draft - as the entry the key says, which is
 		 *	<component>-<look> where the request gives none. The look is the theme's own: one that is not in the part.json of the working theme is theme-lab_no_look, and a word of the schema of
 		 *	the component is no look of the working theme at all. Where the pool holds the key - an own entry or a delivered one - the answer is theme-lab_pool_look_ask with the entry that would be replaced and nothing is
-		 *	written until the request says over. What the theme says of where the look came from stays with the theme: the entry has the label and the ground and no source
+		 *	written until the request says over. What the theme says of where the look came from stays with the theme: the entry has the label and the ground and no source. A request that posts the word of an
+		 *	addition as mod - and no look - copies that addition of the part (_copyMod()), under the key of its word
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		array 		&$request			(reference) Current server request
@@ -624,6 +888,14 @@ namespace Nino\Modules\ThemeLab {
 			$group = \Nino\Admin\Admin::postString( $data, 'group' );
 			$component = \Nino\Admin\Admin::postString( $data, 'component' );
 			$look = \Nino\Admin\Admin::postString( $data, 'look' );
+			$word = \Nino\Admin\Admin::postString( $data, 'mod' );
+
+			// A request that names the word of an addition copies that addition: its key is made of the component and the word, whatever key the request gives
+			if( $word !== '' ) {
+				self::_copyMod( $appData, $request, $data, $group, $component, $word );
+				return;
+			}
+
 			$key = \Nino\Admin\Admin::postString( $data, 'entry' );
 			$key = $key === '' ? rtrim( substr( $component. '-'. $look, 0, \Nino\Components::NAME_LENGTH ), '-' ) : $key;
 
@@ -656,6 +928,62 @@ namespace Nino\Modules\ThemeLab {
 			// A look that sets tokens and has no file is copied with none, a look of the page with a ground the same; a look that says nothing else than its label is the one with the file, empty as it is
 			if( isset( $working[$path] ) === true || self::_says( $group, $component, $entry ) === false )
 				$folder[$path] = (string) ( $working[$path] ?? '' );
+			self::_put( $appData, $request, $data, $key, $folder );
+		}
+
+		/**
+		 *	Copy an addition of the working theme into the own pool: the word of the component as the part of its group has it saved - the stamp the screen read - as the entry mod-<component>-<word>. An addition the
+		 *	working theme has not is theme-lab_no_look. What the theme says of where the addition came from is nothing: an addition has no source. Where the pool holds the key the answer is theme-lab_pool_look_ask
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array 		&$request			(reference) Current server request
+		 *	@param		array			$data					What the request posted
+		 *	@param		string		$group
+		 *	@param		string		$component
+		 *	@param		string		$word
+		 *
+		 *	@return 	void
+		 */
+		private static function _copyMod( array &$appData, array &$request, array $data, string $group, string $component, string $word ): void {
+
+			$key = self::modKey( $component, $word );
+
+			if( BlockPool::keyed( $request, $key, 'entry', 'theme-lab_pool_look_missing', 'the request names no entry' ) === false )
+				return;
+
+			if( \Nino\Admin\Admin::postString( $data, 'stamp' ) !== Theme::stamp( $appData ) ) {
+				\Nino\Http::fail( $request, 409, 'the working theme was changed meanwhile', 'theme-lab_changed' );
+				return;
+			}
+
+			$working = Theme::current( $appData )['files'];
+			$part = json_decode( (string) ( $working['parts/'. $group. '/part.json'] ?? '' ), true );
+			$entry = Feature::takePath( $group, $component, $word ) === null || is_array( $part ) === false ? null : ( $part['mods'][$component][$word] ?? null );
+
+			if( is_array( $entry ) === false ) {
+				\Nino\Http::fail( $request, 404, 'the working theme has no such addition', 'theme-lab_no_look', [ Take::shown( $component. '.'. $word, 90 ) ], 'look' );
+				return;
+			}
+
+			$folder = [ 'parts/'. $group. '/part.json' => (string) json_encode( [ 'contract' => (string) ( $part['contract'] ?? '' ), 'mods' => [ $component => [ $word => $entry ] ] ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ). "\n" ];
+
+			self::_put( $appData, $request, $data, $key, $folder );
+		}
+
+		/**
+		 *	Put an entry into the own pool under its key: where the pool holds the key the answer is theme-lab_pool_look_ask - the entry that would be replaced - and nothing is written until the request says over. The
+		 *	entry goes through the checks of an entry first
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array 		&$request			(reference) Current server request
+		 *	@param		array			$data					What the request posted
+		 *	@param		string		$key					The key of the entry
+		 *	@param		array			$folder				path below the folder of the entry => bytes
+		 *
+		 *	@return 	void
+		 */
+		private static function _put( array &$appData, array &$request, array $data, string $key, array $folder ): void {
+
 			$why = self::analyse( $appData, $key, $folder )['reason'];
 
 			if( $why !== '' ) {
@@ -672,7 +1000,7 @@ namespace Nino\Modules\ThemeLab {
 				\Nino\Http::fail( $request, 409, 'the entry has to be confirmed', 'theme-lab_pool_look_ask', [ $key ], 'entry' );
 				$request['/nino/http/response']['body'] += [
 					'key'		=> $key,
-					'held'	=> [ 'own' => $held['own'], 'labels' => self::_labels( is_array( $one ) === true ? $one['entry']['label'] : null ) ],
+					'held'	=> [ 'own' => $held['own'], 'labels' => self::_labels( is_array( $one ) === true ? ( $one['entry']['label'] ?? null ) : null ) ],
 				];
 
 				return;
@@ -691,7 +1019,8 @@ namespace Nino\Modules\ThemeLab {
 		/**
 		 *	Duplicate an entry into the own pool: under the first free key of <key>-2, <key>-3 ..., with the new word and the labels the request gives, and its css written with the new word - every class
 		 *	--look-<word> of it. The word is held to the rules of the lab for a word (theme-lab_look_regular, theme-lab_look_word) and is none the schema of the component has (theme-lab_pool_look_schema); the
-		 *	labels to the rule of the lab for a label (theme-lab_look_label). The entry that is made goes through the checks of an entry like any other. An entry that is refused by the checks of an entry is no entry to duplicate
+		 *	labels to the rule of the lab for a label (theme-lab_look_label). The entry that is made goes through the checks of an entry like any other. An entry that is refused by the checks of an entry is no entry to duplicate,
+		 *	and an entry that holds an addition is none either (theme-lab_pool_look_mod): the word of an addition is the kernel's and the key of its entry is made of it
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		array 		&$request			(reference) Current server request
@@ -739,9 +1068,16 @@ namespace Nino\Modules\ThemeLab {
 				return;
 			}
 
+			$one = self::_one( $found['folder'] );
+
+			// An addition is a word of the kernel and has no label and no css: there is no new word and no new label to give it, and its key is made of its word
+			if( is_array( $one ) === true && $one['kind'] === 'mod' ) {
+				\Nino\Http::fail( $request, 400, 'an addition is not duplicated', 'theme-lab_pool_look_mod', [ Take::shown( $key, \Nino\Components::NAME_LENGTH ) ], 'entry' );
+				return;
+			}
+
 			// An entry the checks refuse is no entry to build on, though a new word would make its look one the checks take
 			$why = self::analyse( $appData, $key, $found['folder'] )['reason'];
-			$one = self::_one( $found['folder'] );
 
 			if( $why !== '' || is_array( $one ) === false ) {
 				$why = $why === '' ? (string) $one : $why;
@@ -863,7 +1199,7 @@ namespace Nino\Modules\ThemeLab {
 				if( $why !== '' )
 					return [ 'files' => [], 'fault' => [ 'code' => 'invalid', 'key' => $key, 'reason' => $why ] ];
 
-				// An entry is one look of at most two files, so the 400 delivered and the 200 own entries are at most 800 and 400 files; measured with the 256 delivered entries (447 files, 1.74 for each), the full
+				// An entry is one look of at most two files - an addition has one -, so the 400 delivered and the 200 own entries are at most 800 and 400 files; measured with the 256 delivered entries (447 files, 1.74 for each), the full
 				// pools are about 700 and 350 files, which is above the 1000 of a theme together and within it each
 				$counted[$found['own'] === true ? 'own' : 'delivered'] += count( (array) $found['folder'] );
 
