@@ -38,6 +38,10 @@ declare(strict_types=1);
  *										   hold them (live and in a draft), a page of the website has its class by a request, a css that breaks the rule of the kernel is refused, the pages the cache keeps go with a
  *										   change of the looks, a look a page names that the new theme has not is unmet, a look and the part of the page are taken from another theme
 
+ *										V. the additions of a part (mod): the compiler writes a rule .<component>--mod-<word> for each, in the order of the axes of the kernel, after the rules of all looks of every group
+ *										   and before the theme.css; a component with additions and no look has an entry in looks.php and the kernel's answer; a call with mod draws the classes; a value the token does not
+ *										   take is left out and named under mod; the form of a part.json puts mods last and keeps an empty one a map; a theme without additions is built to the same bytes
+
  *										P. a restore of a backup of the kernel: the working theme, the themes of the project and the states are those of the archive, whole, and what is built is what the folder builds; an archive
  *										   from before the working theme leaves no working theme and the conversion is offered; the entries of git are not touched; the marker of an unfinished change goes with the archive
 
@@ -3489,6 +3493,161 @@ check( 'the part of the page is taken as the part of a group is, hard: a state i
 
 ninoVisit( $pl, '/' );
 check( 'no section of the looks of the page raised a warning', ninoWarnings() === [] );
+
+echo "\nV. The additions of a part\n";
+
+$mo = ninoSandbox( 'theme-mods' );
+$moPrivate = ninoSandboxDir( $mo ). '/private';
+$moSheet = $moPrivate. '/assets/theme.css';
+$moLooksFile = $moPrivate. '/data/theme/live/looks.php';
+
+foreach( [ 'basis', 'design', 'probe', 'theme' ] as $key )
+	\Nino\Features::activate( $mo, $key );
+
+$mo['/nino/modules'] = (array) ( \Nino\Filesystem::getFileContent( $mo, '/config.php', [] )['/nino/modules'] ?? [] );
+themeRestart( $mo );
+\Nino\Csrf::init( $mo );
+\Nino\Modules\Template::init( $mo );
+ninoWarnings();
+
+// The additions of the button, written in the order of the file that is not the order of the axes: type (caps) before corner (pill). The theme has a look of the button with a file and a look of the
+// section, whose group sorts behind the button's, so that the place of the rules of the additions is behind the looks of every group, not of their own
+$moFiles = themeFiles( 'probe-mods' );
+$moFiles['parts/button/part.json'] = $json( [ 'contract' => 'basis@^1.0', 'tokens' => [], 'looks' => [ 'button' => [ 'card' => [ 'label' => 'Card', 'tokens' => [ 'button.radius' => '200%' ] ] ] ], 'mods' => [ 'button' => [
+	'caps'	=> [ 'tokens' => [ 'button.transform' => 'uppercase' ] ],
+	'pill'	=> [ 'tokens' => [ 'button.radius' => '999px' ] ],
+] ] ] );
+$moFiles['parts/button/looks/button.card.css'] = ".button--look-card { box-shadow: none; }\n";
+// A build of exactly these files: the folder of the working theme is emptied first, as a write only adds to what is there
+$moBuild = static function( array $files ) use ( &$mo, $moPrivate ): array {
+
+	themeRemove( $moPrivate. '/data/theme/current' );
+	$put = Theme::write( $mo, $files, Theme::stamp( $mo ) );
+
+	// The looks of the theme are read once for a request: the next one reads the file that was just made
+	unset( $mo['./nino/theme/looks'] );
+
+	return $put;
+};
+$moPut = $moBuild( $moFiles );
+themeRestart( $mo );
+$moCss = (string) file_get_contents( $moSheet );
+$moReport = Theme::report( $mo );
+$moRule = static function( string $css, string $component, string $word ): string {
+
+	preg_match( '/\/\* mod '. preg_quote( $component. '.'. $word, '/' ). ' \*\/\n(\.'. preg_quote( $component. '--mod-'. $word, '/' ). ' \{\n(?:\t[^\n]*\n)*\})/', $css, $found );
+
+	return $found[1] ?? '';
+};
+
+check( 'a theme with additions is a theme to the kernel, builds, and reports nothing left out', \Nino\Packages::check( $mo, 'theme', $moFiles ) === null && $moPut['problem'] === null && Compiler::isOwn( $moCss ) === true && $moReport['dropped'] === [] );
+check( 'each addition has a rule of its own under the class <component>--mod-<word> that sets the tokens it names, written as the tokens of a look are',
+	$moRule( $moCss, 'button', 'pill' ) === ".button--mod-pill {\n\t--button-radius: 999px;\n}" && $moRule( $moCss, 'button', 'caps' ) === ".button--mod-caps {\n\t--button-transform: uppercase;\n}" );
+
+$moOrder = [ strpos( $moCss, '/* look button.card */' ), strpos( $moCss, '/* look section-wrap.band */' ), strpos( $moCss, '/* mod button.pill */' ), strpos( $moCss, '/* mod button.caps */' ), strpos( $moCss, '/* theme.css */' ) ];
+check( 'the rules of the additions stand behind the sections of all looks of every group - the looks of a group that sorts after the button as well - and before the theme.css, in the order of the axes of the kernel (corner, then type) and not of the file',
+	min( $moOrder ) > 0 && $moOrder === array_values( $moOrder ) && $moOrder[0] < $moOrder[1] && $moOrder[1] < $moOrder[2] && $moOrder[2] < $moOrder[3] && $moOrder[3] < $moOrder[4] );
+
+$moLooks = include $moLooksFile;
+check( 'looks.php has the words of the additions of a component in the order of the axes, after the looks of the entry; a component with no addition has no such key',
+	$moLooks['button'] === [ 'looks' => [ 'card' => 'Card' ], 'mods' => [ 'pill', 'caps' ] ] && array_key_exists( 'mods', $moLooks['section-wrap'] ) === false );
+
+// The kernel is answered from it, the word of a look that sets none stays; the hook of the looks adds to what an earlier callback gave and leaves out a word that is none of the additions of the kernel
+$moAsked = [ 'name' => 'button', 'looks' => [ 'regular' ], 'standard' => 'regular', 'labels' => [] ];
+check( 'the hook of the looks answers the additions of the theme behind those an earlier callback gave, a word that is none of the additions is not passed on, and a component with none has no key',
+	Theme::looks( $mo, $moAsked )['mods'] === [ 'pill', 'caps' ] && Theme::looks( $mo, [ 'mods' => [ 'dense', 'pill' ] ] + $moAsked )['mods'] === [ 'dense', 'pill', 'caps' ]
+	&& array_key_exists( 'mods', Theme::looks( $mo, [ 'name' => 'section-wrap' ] + $moAsked ) ) === false && \Nino\Components::looks( $mo, 'button' )['mods'] === [ 'pill', 'caps' ] && ninoWarnings() === [] );
+
+// A component that has additions and no look: the entry stands and the early return of the hook does not swallow it
+$moOnly = $moFiles;
+$moOnly['parts/button/part.json'] = $json( [ 'contract' => 'basis@^1.0', 'tokens' => [], 'mods' => [ 'button' => [ 'pill' => [ 'tokens' => [ 'button.radius' => '999px' ] ] ] ] ] );
+unset( $moOnly['parts/button/looks/button.card.css'] );
+$moOnlyPut = $moBuild( $moOnly );
+themeRestart( $mo );
+$moOnlyLooks = include $moLooksFile;
+check( 'a component that has additions and no look has an entry in looks.php with no looks, and the kernel is answered the additions all the same',
+	$moOnlyPut['problem'] === null && $moOnlyLooks['button'] === [ 'looks' => [], 'mods' => [ 'pill' ] ] && Theme::looks( $mo, $moAsked ) == [ 'looks' => [ 'regular' ], 'standard' => 'regular', 'labels' => [], 'grounds' => [], 'mods' => [ 'pill' ], 'name' => 'button' ]
+	&& \Nino\Components::looks( $mo, 'button' ) === [ 'standard' => 'regular', 'looks' => [ 'regular' => null ], 'grounds' => [], 'mods' => [ 'pill' ] ] );
+
+// The call: the class of each addition the theme has, in the order of the axes, and none for a word the theme lacks
+// By reference: the project changes with each build below, and a function that took a copy of it would draw by the looks of the day it was made
+$moDraw = static function( string $call ) use ( &$mo ): string {
+	return \Nino\Html::renderSource( $mo, $call, \Nino\Html::context( $mo ) );
+};
+check( 'a call that names the additions draws a class for each one the live theme has, in the order of the axes and not of the call, and no class for a word it lacks; the rule of the class is in the stylesheet that is served',
+	$moDraw( '[button text="Go" mod="pill"]' ) === '<span class="button button--mod-pill">Go</span>' && $moDraw( '[button text="Go" mod="bold pill"]' ) === '<span class="button button--mod-pill">Go</span>'
+	&& $moDraw( '[button text="Go" mod="caps pill"]' ) === '<span class="button button--mod-pill">Go</span>' && str_contains( (string) file_get_contents( $moSheet ), '.button--mod-pill {' ) === true );
+
+$moBuild( $moFiles );
+themeRestart( $mo );
+check( 'with both additions the class of the corner comes before the class of the type, whatever the call has first; the same word twice is drawn once',
+	$moDraw( '[button text="Go" mod="caps pill"]' ) === '<span class="button button--mod-pill button--mod-caps">Go</span>' && $moDraw( '[button text="Go" mod="pill caps"]' ) === '<span class="button button--mod-pill button--mod-caps">Go</span>'
+	&& $moDraw( '[button text="Go" look="card" mod="caps caps"]' ) === '<span class="button button--look-card button--mod-caps">Go</span>' && $moDraw( '[button text="Go"]' ) === '<span class="button">Go</span>' );
+
+// A looks.php that names a word that is none of the additions of the kernel beside good ones: the hook passes on the good ones only - the kernel takes an answer that holds a foreign word for no list
+// at all and the component would lose every addition - and the call draws them
+$moLooksText = (string) file_get_contents( $moLooksFile );
+file_put_contents( $moLooksFile, "<?php return [ 'button' => [ 'looks' => [], 'mods' => [ 'pill', 'glow', 'caps' ] ] ];" );
+unset( $mo['./nino/theme/looks'] );
+ninoWarnings();
+check( 'a word of mods in looks.php that is none of the additions of the kernel is not passed on, and the others are: the answer of the hook, and the class of each in a call, without a warning',
+	Theme::looks( $mo, $moAsked )['mods'] === [ 'pill', 'caps' ] && $moDraw( '[button text="Go" mod="caps pill glow"]' ) === '<span class="button button--mod-pill button--mod-caps">Go</span>' && ninoWarnings() === [] );
+file_put_contents( $moLooksFile, $moLooksText );
+unset( $mo['./nino/theme/looks'] );
+
+// What a token does not take is left out and named under mod, the other values of the addition stay, and an addition with nothing that can be written has no rule; additions are no looks, so the eight of the looks is not theirs
+$moDrop = $moFiles;
+unset( $moDrop['parts/button/looks/button.card.css'] );
+$moDrop['parts/button/part.json'] = $json( [ 'contract' => 'basis@^1.0', 'tokens' => [], 'mods' => [ 'button' => [
+	'bold'	=> [ 'tokens' => [ 'button.weight' => '650', 'button.space' => '2rem', 'button.nothing' => '1' ] ],
+	'quiet'	=> [ 'tokens' => [ 'button.transform' => 'sideways' ] ],
+] ] ] );
+$moDropPut = $moBuild( $moDrop );
+$moDropCss = (string) file_get_contents( $moSheet );
+check( 'a value its token does not take and a token the group has not are left out and named with the addition under the key mod, as they are with a look; the values that can be written stay; an addition with none has no rule',
+	\Nino\Packages::check( $mo, 'theme', $moDrop ) === null && $moDropPut['problem'] === null && Theme::report( $mo )['dropped'] === [
+		[ 'part' => 'button', 'token' => 'button.weight', 'value' => '650', 'why' => 'value', 'mod' => 'button.bold' ], [ 'part' => 'button', 'token' => 'button.nothing', 'value' => '1', 'why' => 'token', 'mod' => 'button.bold' ],
+		[ 'part' => 'button', 'token' => 'button.transform', 'value' => 'sideways', 'why' => 'value', 'mod' => 'button.quiet' ],
+	] && str_contains( $moRule( $moDropCss, 'button', 'bold' ), '--button-space: calc( 2rem * var(--brand-scale-space) );' ) === true && str_contains( $moDropCss, '.button--mod-quiet' ) === false
+	&& ( include $moLooksFile )['button']['mods'] === [ 'bold', 'quiet' ] );
+
+// A standard that names the word of an addition is a standard that is no look: it is left out and named as any standard that is none, and the addition is never made a look - no class of a look, no standard in looks.php
+$moStandard = $moFiles;
+unset( $moStandard['parts/button/looks/button.card.css'] );
+$moStandard['parts/button/part.json'] = $json( [ 'contract' => 'basis@^1.0', 'tokens' => [], 'standard' => [ 'button' => 'caps' ], 'mods' => [ 'button' => [ 'caps' => [ 'tokens' => [ 'button.transform' => 'uppercase' ] ] ] ] ] );
+$moStandardPut = $moBuild( $moStandard );
+themeRestart( $mo );
+check( 'a standard look that is the word of an addition is dropped as a standard that is none; the addition stays an addition: the class of a look is not written, looks.php has no standard, and a call draws no look',
+	$moStandardPut['problem'] === null && Theme::report( $mo )['dropped'] === [ [ 'part' => 'button', 'token' => 'button', 'value' => 'caps', 'why' => 'standard' ] ] && str_contains( (string) file_get_contents( $moSheet ), '--look-caps' ) === false
+	&& ( include $moLooksFile )['button'] === [ 'looks' => [], 'mods' => [ 'caps' ] ] && $moDraw( '[button text="Go" mod="caps"]' ) === '<span class="button button--mod-caps">Go</span>' );
+
+// The additions that depend on a value that an addition sets are worked out under the class as the tokens of a look are: the tokens that read the one the addition sets are repeated there
+$moRead = $moFiles;
+unset( $moRead['parts/button/looks/button.card.css'] );
+$moRead['parts/button/part.json'] = $json( [ 'contract' => 'basis@^1.0', 'tokens' => [], 'mods' => [ 'button' => [ 'large' => [ 'tokens' => [ 'button.size' => '120%' ] ] ] ] ] );
+$moBuild( $moRead );
+check( 'the tokens that are worked out from a token an addition sets are written under its class as well, as for a look', str_contains( $moRule( (string) file_get_contents( $moSheet ), 'button', 'large' ), "\n\t--button-size-l: calc( var(--button-size) * 1.125 );\n" ) === true
+	&& str_contains( $moRule( (string) file_get_contents( $moSheet ), 'button', 'large' ), "\n\t--button-size-s: calc( var(--button-size) * .875 );\n" ) === true );
+
+// A theme without additions is built to the same bytes: an empty mods adds nothing - no rule, no key in looks.php, no comment
+$plainFiles = $moFiles;
+$plainFiles['parts/button/part.json'] = $json( [ 'contract' => 'basis@^1.0', 'tokens' => [], 'looks' => [ 'button' => [ 'card' => [ 'label' => 'Card', 'tokens' => [ 'button.radius' => '200%' ] ] ] ] ] );
+$moBuild( $plainFiles );
+$plainCss = (string) file_get_contents( $moSheet );
+$plainLooks = (string) file_get_contents( $moLooksFile );
+$emptyFiles = $plainFiles;
+$emptyFiles['parts/button/part.json'] = $json( [ 'contract' => 'basis@^1.0', 'tokens' => [], 'looks' => [ 'button' => [ 'card' => [ 'label' => 'Card', 'tokens' => [ 'button.radius' => '200%' ] ] ] ], 'mods' => [] ] );
+$moBuild( $emptyFiles );
+check( 'a theme without additions - and one whose mods is empty - is built to the same bytes: the stylesheet and looks.php hold no mark of them',
+	$plainCss === (string) file_get_contents( $moSheet ) && $plainLooks === (string) file_get_contents( $moLooksFile ) && str_contains( $plainCss, '--mod-' ) === false && str_contains( $plainLooks, 'mods' ) === false && Compiler::isOwn( $plainCss ) === true );
+
+// The form of a part.json: mods after source, an empty one - and the component of it - stays a map
+$moForm = (array) json_decode( Store::form( 'parts/button/part.json', '{"note":"x","mods":{"button":{"pill":{"tokens":{"button.radius":"999px"}}}},"source":{"theme":"a"},"standard":{},"looks":{},"tokens":{},"contract":"basis@^1.0"}' ), true );
+check( 'the form of a part.json puts the additions after the source and before a key it does not know, and an empty mods, or one with a component that has none, is an object and not a list',
+	array_keys( $moForm ) === [ 'contract', 'tokens', 'looks', 'standard', 'source', 'mods', 'note' ] && str_contains( Store::form( 'parts/button/part.json', '{"contract":"basis@^1.0","mods":{}}' ), '"mods": {}' ) === true
+	&& str_contains( Store::form( 'parts/button/part.json', '{"contract":"basis@^1.0","mods":{"button":{}}}' ), '"button": {}' ) === true );
+
+check( 'no section of the additions raised a warning', ninoWarnings() === [] );
 
 // Nothing the theme says of itself is a fault of the kernel's reading: not a single warning of the whole suite
 check( 'the kernel read the blocks of the long name without a word, and no section of this suite raised a warning', ninoWarnings() === [] );

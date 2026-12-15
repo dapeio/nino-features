@@ -1553,8 +1553,9 @@ namespace Nino\Modules\Builder {
 
 					// What is not in the register - html, a call without a schema, free markup - is the pieces' rule. A look the active mix has not got is a hint, never a
 					// refusal, for any step of permission: the call keeps its word, the page draws the standard look, and a word that is drawn as nothing but a choice among the
-					// register's own cannot carry anything onto the page. So a block of a theme that is not active is put in, saved, copied and restored like any other
-					if( in_array( $finding['code'], [ \Nino\Components::CODE_HTML, \Nino\Components::CODE_BARE, \Nino\Components::CODE_FREE, \Nino\Components::CODE_UNKNOWN, \Nino\Components::CODE_LOOK ], true ) === true )
+					// register's own cannot carry anything onto the page. So a block of a theme that is not active is put in, saved, copied and restored like any other. An addition
+					// the active theme lacks is the same: the call keeps its word of mod and the page draws no class for it
+					if( in_array( $finding['code'], [ \Nino\Components::CODE_HTML, \Nino\Components::CODE_BARE, \Nino\Components::CODE_FREE, \Nino\Components::CODE_UNKNOWN, \Nino\Components::CODE_LOOK, \Nino\Components::CODE_MOD ], true ) === true )
 						continue;
 
 					$value = in_array( $finding['code'], [ \Nino\Components::CODE_OUTSIDE, \Nino\Components::CODE_FOREIGN ], true ) === true ? (string) json_encode( $node['a'][$finding['detail']] ?? null ) : '';

@@ -657,6 +657,33 @@ check( 'C. an entry of the tree carries the icon of its component, the kind and 
 		&& title.finding !== undefined && title.finding.state === 'warn' && column.finding === undefined && root.children[0].actions.every( function( action ) { return typeof action.icon === 'string' && action.label === undefined } );
 } )() );
 
+check( 'C. the finding of an addition says the word of the addition as the call has it, and the two words of one axis in a sentence of their own, also where a component of that name has a label of its own', ( function() {
+	extended();
+	S.schemas.divider = { label : 'Trenner', attributes : {}, looks : [ 'regular' ], lookLabels : {} };
+
+	const getText = context.window.Nino.content.getText;
+	const format = context.window.Nino.adminUi.format;
+
+	// The text of a word is its key and what it was given
+	context.window.Nino.content.getText = function( key ) { return key.indexOf( '/_admin/builder/finding/' ) === 0 ? key.split('/').slice( -2 ).join('/') : '' };
+	context.window.Nino.adminUi.format = function( text, ...params ) { return text+ '|'+ params.join() };
+
+	try {
+		const said = [ 'divider', 'dense+airy' ].map( function( word ) {
+
+			S.findings = { '3.1.1': [ [ 'mod', word ] ] };
+
+			return builder.itemsNow()[0].children[0].children[0].finding;
+		} );
+
+		return said[0].text === 'finding/mod|divider' && said[1].text === 'finding/mod-axis|dense,airy' && said[0].state === 'warn';
+	}
+	finally {
+		context.window.Nino.content.getText = getText;
+		context.window.Nino.adminUi.format = format;
+	}
+} )() );
+
 check( 'C. the note of a column that is as wide as its content or takes the rest of the row says it in the words of the schema, and not as a share: a number has the percent sign, auto and fill have none', ( function() {
 	extended();
 

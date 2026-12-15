@@ -42,9 +42,10 @@ namespace Nino\Modules\Theme {
 	 *
 	 *										live/looks.php returns, for each component the theme adds a look to or sets the standard look of, and only for those:
 	 *
-	 *											[ '<component>' => [ 'looks' => [ '<look>' => '<label>' | [ 'de_DE' => ..., 'en_US' => ... ], ... ], 'grounds' => [ '<look>' => '<word>', ... ] (only where a look names one), 'hidden' => [ '<look>', ... ] (the page only, and only where a look is hidden), 'standard' => '<look>' (only where the theme sets one) ], ... ]
+	 *											[ '<component>' => [ 'looks' => [ '<look>' => '<label>' | [ 'de_DE' => ..., 'en_US' => ... ], ... ], 'grounds' => [ '<look>' => '<word>', ... ] (only where a look names one), 'hidden' => [ '<look>', ... ] (the page only, and only where a look is hidden), 'standard' => '<look>' (only where the theme sets one), 'mods' => [ '<word>', ... ] (only where the part names additions of the component) ], ... ]
 	 *
 	 *										'looks' are the looks the theme adds, with the label of each; 'grounds' holds the word of the ground of those that name one in their part.json;
+	 *										'mods' are the additions the part gives the component, the words of \Nino\Components::MODS in the order of that list - a component with additions and no look has an entry with an empty 'looks';
 	 *										'standard' is the look that is drawn where a page names none,
 	 *										and is not there where the theme sets none: the standard chosen before it stays. It is what the answer to \Nino\Components::LOOKS is made of: the looks of the schema stay, these are
 	 *										added, and the standard is chosen where the theme sets one.
@@ -58,7 +59,7 @@ namespace Nino\Modules\Theme {
 	 *											'skipped'	the paths of the folder that have no form in a theme (\Nino\Packages::read()): they stay and are never touched
 	 *											'absent'	the groups of the parts that were passed over because the project has no feature that brings them
 	 *											'resting'	[ [ 'part' => group or page, 'contract' => as the part says, 'why' => feature or version, 'have' => the version there is, '' for none ], ... ]
-	 *											'dropped'	[ [ 'part', 'token', 'value', 'why' => token (the group has none, or the token of a look is not of the component of the look), value (its kind refuses it) or standard (no such look), and 'look' => <component>.<look> for a token of a look ], ... ]
+	 *											'dropped'	[ [ 'part', 'token', 'value', 'why' => token (the group has none, or the token of a look is not of the component of the look), value (its kind refuses it) or standard (no such look), and 'look' => <component>.<look> for a token of a look or 'mod' => <component>.<word> for a token of an addition ], ... ]
 	 *											'foreign'	true where private/assets/theme.css was not what the compiler wrote when this build replaced it
 	 *											'brand'		null, or [ 'key' => the key of the brand of theme.json that \Nino\Modules\Design\Brand::suggestion() refuses ]
 	 *											'suggestion'	the brand the theme.json of that output suggests to Design, [] for none; Theme::brand() answers it, so that the brand is always the one of the output
@@ -122,6 +123,8 @@ namespace Nino\Modules\Theme {
 			$tokens = [];
 			$sheets = [];
 			$lookParts = [];
+			$modParts = [];
+			$mods = [];
 			$added = [];
 			$grounds = [];
 			$hidden = [];
@@ -198,6 +201,27 @@ namespace Nino\Modules\Theme {
 						$lookParts[] = [ (string) $group, (string) $component, (string) $look, $css, $values ];
 				}
 
+				// The additions of the components of the part: the words of Components::MODS in the order of that list, whatever order the file has them in. A word that is none of
+				// them is no addition (the check of the files refuses it) and is left out here, as is every addition of the part of the page, which has none
+				if( $group !== 'page' && is_array( $part['json']['mods'] ?? null ) === true ) {
+
+					$have = (array) $part['json']['mods'];
+					ksort( $have );
+
+					foreach( $have as $component => $words ) {
+
+						if( is_array( $words ) === false )
+							continue;
+
+						foreach( array_merge( ...array_values( \Nino\Components::MODS ) ) as $word )
+							if( isset( $words[$word] ) === true ) {
+
+								$modParts[] = [ (string) $group, (string) $component, $word, is_array( $words[$word] ) === true && is_array( $words[$word]['tokens'] ?? null ) === true ? $words[$word]['tokens'] : [] ];
+								$mods[(string) $component][] = $word;
+							}
+					}
+				}
+
 				foreach( (array) ( $part['json']['looks'] ?? [] ) as $component => $looks )
 					foreach( (array) $looks as $look => $entry ) {
 
@@ -225,10 +249,21 @@ namespace Nino\Modules\Theme {
 					$lookSheets[] = '/* look '. $component. '.'. $look. ' */'. ( $rule === '' ? '' : "\n". $rule ). ( $css === '' ? '' : "\n". $css );
 			}
 
+			// The section of each addition, after the sections of every look of every group: an addition is one class like a look, so the later rule wins where both set a token
+			$modSheets = [];
+
+			foreach( $modParts as [ $group, $component, $word, $values ] ) {
+
+				$rule = self::_lookRule( (array) ( $groups[$group] ?? [] ), (array) ( $tokens[$group] ?? [] ), $group, $component, $word, $values, $answer['dropped'], 'mod' );
+
+				if( $rule !== '' )
+					$modSheets[] = '/* mod '. $component. '.'. $word. ' */'. "\n". $rule;
+			}
+
 			// The standard look is one the component has: of the schema or added by the theme. Anything else is named and the component keeps its own standard
 			$looks = [];
 
-			foreach( $added + array_fill_keys( array_keys( $standard ), [] ) as $component => $words ) {
+			foreach( $added + array_fill_keys( array_keys( $standard ), [] ) + array_fill_keys( array_keys( $mods ), [] ) as $component => $words ) {
 
 				$word = null;
 
@@ -244,8 +279,8 @@ namespace Nino\Modules\Theme {
 				}
 
 				// A theme that names no standard leaves the standard as it was chosen before it
-				if( $words !== [] || $word !== null )
-					$looks[$component] = [ 'looks' => $words ] + ( ( $grounds[$component] ?? [] ) === [] ? [] : [ 'grounds' => $grounds[$component] ] ) + ( $component === 'page' && $hidden !== [] ? [ 'hidden' => $hidden ] : [] ) + ( $word === null ? [] : [ 'standard' => $word ] );
+				if( $words !== [] || $word !== null || isset( $mods[$component] ) === true )
+					$looks[$component] = [ 'looks' => $words ] + ( ( $grounds[$component] ?? [] ) === [] ? [] : [ 'grounds' => $grounds[$component] ] ) + ( $component === 'page' && $hidden !== [] ? [ 'hidden' => $hidden ] : [] ) + ( $word === null ? [] : [ 'standard' => $word ] ) + ( isset( $mods[$component] ) === true ? [ 'mods' => $mods[$component] ] : [] );
 			}
 
 			ksort( $looks );
@@ -315,7 +350,7 @@ namespace Nino\Modules\Theme {
 			if( $colours !== [] )
 				$blocks[] = self::_root( $colours, ':root, '. \Nino\Components::GROUNDED );
 
-			$blocks = array_merge( $blocks, $sheets, $lookSheets );
+			$blocks = array_merge( $blocks, $sheets, $lookSheets, $modSheets );
 
 			if( isset( $files['theme.css'] ) === true && trim( $files['theme.css'] ) !== '' )
 				$blocks[] = '/* theme.css */'. "\n". trim( $files['theme.css'] );
@@ -588,10 +623,11 @@ namespace Nino\Modules\Theme {
 		 *	@param		string		$look					The look
 		 *	@param		array			$values				key => value, as the part.json has them under tokens of the look
 		 *	@param		array			&$dropped			(reference) The dropped values of the build; the ones of this look are added
+		 *	@param		string		$kind					'look' for a look, 'mod' for an addition: the class is <component>--<kind>-<word> and a dropped value names it under the key $kind
 		 *
 		 *	@return 	string										'' where the look has no value that can be written
 		 */
-		private static function _lookRule( array $group, array $set, string $part, string $component, string $look, array $values, array &$dropped ): string {
+		private static function _lookRule( array $group, array $set, string $part, string $component, string $look, array $values, array &$dropped, string $kind = 'look' ): string {
 
 			$own = [];
 
@@ -608,7 +644,7 @@ namespace Nino\Modules\Theme {
 				if( $why === null )
 					$own[$key] = \Nino\Components::written( $spec, $value );
 				else
-					$dropped[] = [ 'part' => $part, 'token' => $key, 'value' => $value, 'why' => $why, 'look' => $component. '.'. $look ];
+					$dropped[] = [ 'part' => $part, 'token' => $key, 'value' => $value, 'why' => $why, $kind => $component. '.'. $look ];
 			}
 
 			if( $own === [] )
@@ -661,7 +697,7 @@ namespace Nino\Modules\Theme {
 			foreach( $repeated as $key => $text )
 				$lines[$group['tokens'][$key]['token']] = $text;
 
-			return self::_root( $lines, '.'. $component. '--look-'. $look );
+			return self::_root( $lines, '.'. $component. '--'. $kind. '-'. $look );
 		}
 
 		/**

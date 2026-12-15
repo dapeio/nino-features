@@ -6182,6 +6182,10 @@
 			if( entry[0] === 'look' )
 				return schema === undefined || labelOfLook( schema.lookLabels, entry[1] ) === '' ? word('finding/look-plain') : word( 'finding/look', lookLabel( schema, entry[1] ) );
 
+			// The detail of an addition is its word, or the two words of one axis joined by a plus: it is no name of a component
+			if( entry[0] === 'mod' )
+				return entry[1].indexOf( '+' ) === -1 ? word( 'finding/mod', entry[1] ) : word( 'finding/mod-axis', ...entry[1].split( '+', 2 ) );
+
 			if( entry[0] === 'unknown' )
 				return entry[2] === undefined ? word( 'finding/nofeature', component( entry[1] ) ) : word( 'finding/unknown', component( entry[1] ), localized( entry[2] ) );
 

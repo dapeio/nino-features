@@ -261,6 +261,8 @@ return [
 	'[[/_admin/builder/finding/nofeature]]'	=> 'The component “%s” doesn\'t exist. The page doesn\'t show it.',
 	'[[/_admin/builder/finding/look]]'	=> 'The theme has no style “%s”. The page uses the default style.',
 	'[[/_admin/builder/finding/look-plain]]'	=> 'The theme doesn\'t have this style. The page uses the default style.',
+	'[[/_admin/builder/finding/mod]]'	=> 'The addition “%s” isn\'t available here. The page doesn\'t apply it.',
+	'[[/_admin/builder/finding/mod-axis]]'	=> 'The additions “%s” and “%s” exclude each other. The page doesn\'t apply either of them.',
 	'[[/_admin/builder/finding/outside]]'	=> 'This component doesn\'t accept the value of “%s”. The page uses the default.',
 	'[[/_admin/builder/finding/foreign]]'	=> '“%s” isn\'t a setting of this component. The page ignores it.',
 	'[[/_admin/builder/finding/place]]'	=> '“%s” is in a place where it isn\'t allowed.',

@@ -200,7 +200,7 @@ A theme holds the files of these forms and no others. Any other path - a PHP fil
 | `theme.json` | key, version, name, description, license, brand, frames, source |
 | `theme.css` | the CSS of the theme as a whole |
 | `parts/page/part.json` | contract, the tokens of the page, looks of the page (each with label, ground, directions, hidden, tokens, source), standard |
-| `parts/<group>/part.json` | contract, tokens, looks (each with label, ground, directions, tokens, source), standard, source |
+| `parts/<group>/part.json` | contract, tokens, looks (each with label, ground, directions, tokens, source), standard, source, mods (each with tokens) |
 | `parts/<group>/part.css` | the CSS of the part |
 | `parts/<group>/looks/<component>.<look>.css` | the CSS of one look; the look is declared in `part.json`, and a look that says nothing but values has no such file |
 | `parts/page/looks/page.<look>.css` | the CSS of one look of the page; the look is declared in `part.json` under `looks.page`, and a look that says nothing but values has no such file |
@@ -241,7 +241,7 @@ The keys a file may carry:
 | File | Constant | Keys |
 | --- | --- | --- |
 | `theme.json` | `Packages::THEME_KEYS` | `key`, `version`, `name`, `description`, `license`, `brand`, `frames`, `source` |
-| `part.json` | `Packages::PART_KEYS` | `contract`, `tokens`, `looks`, `standard`, `source` |
+| `part.json` | `Packages::PART_KEYS` | `contract`, `tokens`, `looks`, `standard`, `source`, `mods` |
 | `brand` of `theme.json` | `Brand::KEYS` | `color-1`, `color-2`, `tone`, `mode`, `font-title`, `font-text`, `font-button`, `font-mono` |
 | `category` of `block.json` | `Blocks::CATEGORIES` | `intro`, `content`, `trust`, `offer`, `action`, `contact`, `header`, `footer` |
 
@@ -332,6 +332,14 @@ The kernel writes these classes, whatever the theme (the class of a look is the 
 | `[section-col size="100 m:50"]` | `section-col section-col--m-size-50` |
 
 A look that exists writes `<component>--look-<look>`; `regular` writes none. The attributes of a component write their own classes: `<component>--<attribute>-<value>` for a choice that is not the default, `<component>--<attribute>` for a switch that is on, and a prefix `m:` or `l:` for a width of the screen. The table above is the example theme drawn in a test project.
+
+## Additions
+
+An addition is a word that a call names in `mod`, as in `[button look="card" mod="caps pill"]`, and that sets token values: it brings no CSS of its own. Where a look is a style of a component, an addition is one property of it that the theme gives values to - capitals, a pill-shaped corner. `part.json` declares the additions of a component under `mods`, `<component>` then `<word>`, with `tokens`, `"mods": { "button": { "caps": { "tokens": { "button.transform": "uppercase" } } } }`. The tokens are held to the rules of the tokens of a look: a key is `<component>.<name>` of a token of the group and starts with the component, and a value has the form a value of the `tokens` of a part has (see [Tokens](#tokens)). An addition has no label, no file, no `ground`, no `directions` and no `standard`.
+
+The word is one of the kernel's, which stand in axes: density (`dense`, `airy`, `slim`, `tall`), size (`small`, `large`), corner (`square`, `round`, `pill`), type (`caps`, `bold`, `light`, `italic`), colour (`accent`, `quiet`, `ink`), depth (`shadow`), layout (`center`, `stacked`, `spread`, `columns`), fill (`dots`, `spotlight`) and line (`divider`, `stripe`, `plain`). A word stands in one axis only, and a call names at most one word of an axis. A word may not be a look of the same component as well: the checker refuses it as `mod-look`; the other refusals are `mod` (a component that is not of the group, a word that is none of the kernel's, an entry that is not `{ tokens }`) and `mod-tokens` (tokens that are missing, empty or not of the component). The part of the page has no additions.
+
+The kernel writes the class `<component>--mod-<word>` for each addition a call names that the theme has, behind the class of the look and of the ground and in the order of the axes above, not of the call: `[button look="card" mod="caps pill"]` is `button button--look-card button--mod-pill button--mod-caps`. A word the theme does not have is drawn as no class. The build writes the values of each addition as a rule of its own, `.button--mod-caps { --button-transform: uppercase; }`, after the rules of all looks of every group and before the `theme.css`, so that an addition wins against the look it is used with. A value the token does not take is left out and named in the report with the key `mod`, as it is for a look. The tokens that are worked out from a token an addition sets are written into its rule as well, as for a look. Additions are not looks: they do not count among the eight looks of a component, and a component that has additions and no look is a component of the theme all the same.
 
 ## Looks of the page
 
@@ -467,7 +475,7 @@ One checker, `\Nino\Packages::check()`, holds a theme to the form every time it 
 | `missing` | `the theme has no theme.json` |
 | `not-allowed` | `notes.txt: the file is no file of a theme` |
 | `file-version` | `theme.json: "version" is major.minor.patch` |
-| `part-key` | `parts/section/part.json: "ground" is no key of a part - there are contract, tokens, looks, standard, source` |
+| `part-key` | `parts/section/part.json: "ground" is no key of a part - there are contract, tokens, looks, standard, source, mods` |
 | `part-token` | `parts/section/part.json: the token "section-wrap.space" is no token named <component>.<name> with a value that is a share, a length, a number, a time or a word` |
 | `looks` | `parts/section/part.json: looks of "section-wrap": a component of the group, with a map of at most 8 looks, each a slug with { label, ground - a word of the attribute ground of the component, but none -, directions - one to three different words of the directions in their order, and where it was taken from a theme, source }` |
 | `look-token` | `parts/section/part.json: the tokens of the look "frame" of "section-wrap": a map of <component>.<name> of that component to a value that is a share, a length, a number, a time or a word, and none for the look regular` |

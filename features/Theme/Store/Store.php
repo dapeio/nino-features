@@ -54,7 +54,7 @@ namespace Nino\Modules\Theme {
 		// The order of the keys of the json files of a theme; keys a file has that are not listed follow in the order they came
 		private const array ORDER = [
 			'theme.json'	=> [ 'key', 'version', 'name', 'description', 'license', 'brand', 'source' ],
-			'part.json'		=> [ 'contract', 'tokens', 'looks', 'standard', 'source' ],
+			'part.json'		=> [ 'contract', 'tokens', 'looks', 'standard', 'source', 'mods' ],
 			'block.json'	=> [ 'name', 'description', 'category', 'rank', 'images', 'label', 'variants', 'standard', 'hidden', 'source' ],
 		];
 
@@ -510,7 +510,7 @@ namespace Nino\Modules\Theme {
 			// A map with nothing in it stays a map: a reader of tokens, standard, brand or looks expects an object
 			if( isset( self::ORDER[$name] ) === true && array_is_list( $data ) === false ) {
 
-				foreach( [ 'tokens', 'standard', 'brand', 'looks', 'source', 'name', 'description', 'label' ] as $key )
+				foreach( [ 'tokens', 'standard', 'brand', 'looks', 'source', 'mods', 'name', 'description', 'label' ] as $key )
 					if( ( $data[$key] ?? null ) === [] )
 						$data[$key] = new \stdClass();
 
@@ -518,6 +518,11 @@ namespace Nino\Modules\Theme {
 					foreach( $data['looks'] as $component => $looks )
 						if( $looks === [] )
 							$data['looks'][$component] = new \stdClass();
+
+				if( is_array( $data['mods'] ?? null ) === true )
+					foreach( $data['mods'] as $component => $words )
+						if( $words === [] )
+							$data['mods'][$component] = new \stdClass();
 			}
 
 			return (string) json_encode( $data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ). "\n";

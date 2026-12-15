@@ -261,6 +261,8 @@ return [
 	'[[/_admin/builder/finding/nofeature]]'	=> 'Die Komponente „%s“ gibt es nicht. Die Seite zeigt sie nicht an.',
 	'[[/_admin/builder/finding/look]]'	=> 'Das Theme hat keinen Stil „%s“. Die Seite verwendet den Standardstil.',
 	'[[/_admin/builder/finding/look-plain]]'	=> 'Diesen Stil hat das Theme nicht. Die Seite verwendet den Standardstil.',
+	'[[/_admin/builder/finding/mod]]'	=> 'Der Zusatz „%s“ ist hier nicht verfügbar. Die Seite wendet ihn nicht an.',
+	'[[/_admin/builder/finding/mod-axis]]'	=> 'Die Zusätze „%s“ und „%s“ schließen sich aus. Die Seite wendet keinen von beiden an.',
 	'[[/_admin/builder/finding/outside]]'	=> 'Diese Komponente akzeptiert den Wert von „%s“ nicht. Die Seite verwendet den Standardwert.',
 	'[[/_admin/builder/finding/foreign]]'	=> '„%s“ ist keine Einstellung dieser Komponente. Die Seite ignoriert sie.',
 	'[[/_admin/builder/finding/place]]'	=> '„%s“ steht an einer Stelle, an der es nicht vorgesehen ist.',

@@ -2013,6 +2013,28 @@ foreach( [ 'designer-look@example.com' => [ '/_admin/builder/manage', '/_admin/b
 check( 'a look that nobody knows is a hint and never a refusal, for the one who designs and the one who develops: it is saved as it is written, and the page draws the standard look',
 	$lookStatus === [ 200, 200 ] && str_contains( $lookSaved[0], 'look="nothing-like-it"' ) === true && str_contains( $lookSaved[1], 'look="nothing-like-it"' ) === true && str_contains( \Nino\Html::renderSource( $site, $lookSaved[1] ), 'nothing-like-it' ) === false );
 
+// an addition that the theme of the site lacks is a hint as a look is, and never a refusal: the call keeps its word, the page draws no class for it, and the screen is told with a finding
+$modSaved = [];
+$modStatus = [];
+$modFound = [];
+
+foreach( [ 'designer-mod@example.com' => [ '/_admin/builder/manage', '/_admin/builder/design/*' ], 'developer-mod@example.com' => [ '/*' ] ] as $mail => $perms ) {
+
+	builderAccount( $site, $mail, $perms );
+	\Nino\Filesystem::putFileContent( $site, '/templates/page-home.tpl', $after );
+	[ , $fresh ] = builderCall( $site, 'builder/open', [ 'template' => 'page-home' ] );
+	[ $modStatus[], $modAnswer ] = builderCall( $site, 'builder/save', [ 'template' => 'page-home', 'tree' => builderEdit( $fresh['tree'], $column, static function( array $node ): array {
+		$node['a']['mod'] = 'caps';
+		return $node;
+	} ), 'texts' => [], 'base' => $fresh['stamp'] ] );
+	$modSaved[] = (string) file_get_contents( builderFile( $site, 'page-home' ) );
+	$modFound[] = array_merge( ...array_values( $modAnswer['findings'] ?? [ [] ] ) );
+}
+
+check( 'an addition that the theme lacks is a hint and never a refusal, for the one who designs and the one who develops: it is saved as it is written, the screen is told with a finding of the code mod, and the page draws no class for it',
+	$modStatus === [ 200, 200 ] && str_contains( $modSaved[0], 'mod="caps"' ) === true && str_contains( $modSaved[1], 'mod="caps"' ) === true && $modFound[0] === [ [ 'mod', 'caps' ] ] && $modFound[1] === [ [ 'mod', 'caps' ] ]
+	&& str_contains( \Nino\Html::renderSource( $site, $modSaved[1] ), '--mod-' ) === false );
+
 builderAccount( $site, 'designer-after-look@example.com', [ '/_admin/builder/manage', '/_admin/builder/design/*' ] );
 \Nino\Filesystem::putFileContent( $site, '/templates/page-home.tpl', $after );
 

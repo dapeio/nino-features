@@ -232,15 +232,16 @@ namespace Nino\Modules {
 		 *	is not there, is no php or holds no entry for the component leaves what was asked as it is; so does one whose entry is none
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
-		 *	@param		array			$asked				[ 'name' => the component, 'looks' => the list of words, 'standard' => the word ], and 'labels' and 'grounds' where an earlier callback gave some
+		 *	@param		array			$asked				[ 'name' => the component, 'looks' => the list of words, 'standard' => the word ], and 'labels', 'grounds' and 'mods' where an earlier callback gave some
 		 *
 		 *	@return 	array											The same, with the looks added, the standard chosen, 'labels' => look => text or locale => text map and 'grounds' => look => the word of the ground it stands on;
-		 *																for the page - the name page - 'hidden' as well: the looks that are not offered where a look is chosen, a list of words
+		 *																'mods' => the list of the words of the additions where the theme gives the component some; for the page - the name page - 'hidden' as well: the looks that are not offered where a look is chosen, a list of words
 		 */
 		public static function looks( array &$appData, array $asked ): array {
 
 			$mine = ( self::$_draft === null ? self::_looks( $appData ) : self::_draftLooks( $appData, self::$_draft ) )[(string) ( $asked['name'] ?? '' )] ?? null;
 
+			// A component that has additions and no look is an entry with an empty 'looks': the compiler writes the key for every entry
 			if( is_array( $mine ) === false || is_array( $mine['looks'] ?? null ) === false || ( isset( $mine['standard'] ) === true && is_string( $mine['standard'] ) === false ) )
 				return $asked;
 
@@ -266,6 +267,15 @@ namespace Nino\Modules {
 			// Only the looks of the page can be hidden
 			if( ( $asked['name'] ?? '' ) === 'page' && is_array( $mine['hidden'] ?? null ) === true )
 				$answer['hidden'] = array_values( array_filter( $mine['hidden'], static fn( mixed $look ): bool => is_string( $look ) === true && isset( $labels[$look] ) === true ) );
+
+			// The additions of the component: the words of Components::MODS that the theme names, behind those an earlier callback gave. The kernel takes an answer that holds a word
+			// that is none of them as no list at all, so only the words of the list are passed on
+			if( is_array( $mine['mods'] ?? null ) === true ) {
+
+				$all = array_merge( ...array_values( \Nino\Components::MODS ) );
+				$given = is_array( $asked['mods'] ?? null ) === true && array_is_list( $asked['mods'] ) === true ? $asked['mods'] : [];
+				$answer['mods'] = array_values( array_unique( array_merge( $given, array_filter( $mine['mods'], static fn( mixed $word ): bool => is_string( $word ) === true && in_array( $word, $all, true ) === true ) ) ) );
+			}
 
 			return $answer;
 		}

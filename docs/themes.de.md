@@ -200,7 +200,7 @@ Ein Theme enthält Dateien dieser Formen und keine anderen. Jeder andere Pfad - 
 | `theme.json` | key, version, name, description, license, brand, frames, source |
 | `theme.css` | das CSS des Themes als Ganzes |
 | `parts/page/part.json` | Vertrag, die Tokens der Seite, Stile der Seite (jeder mit label, ground, directions, hidden, tokens, source), Standard |
-| `parts/<group>/part.json` | Vertrag, Tokens, Stile (jeder mit label, ground, directions, tokens, source), Standard, source |
+| `parts/<group>/part.json` | Vertrag, Tokens, Stile (jeder mit label, ground, directions, tokens, source), Standard, source, Zusätze (jeder mit tokens) |
 | `parts/<group>/part.css` | das CSS des Teils |
 | `parts/<group>/looks/<component>.<look>.css` | das CSS eines Stils; der Stil ist in `part.json` erklärt, und ein Stil, der nichts als Werte sagt, hat diese Datei nicht |
 | `parts/page/looks/page.<look>.css` | das CSS eines Stils der Seite; der Stil ist in `part.json` unter `looks.page` erklärt, und ein Stil, der nichts als Werte sagt, hat diese Datei nicht |
@@ -241,7 +241,7 @@ Die Schlüssel, die eine Datei tragen darf:
 | Datei | Konstante | Schlüssel |
 | --- | --- | --- |
 | `theme.json` | `Packages::THEME_KEYS` | `key`, `version`, `name`, `description`, `license`, `brand`, `frames`, `source` |
-| `part.json` | `Packages::PART_KEYS` | `contract`, `tokens`, `looks`, `standard`, `source` |
+| `part.json` | `Packages::PART_KEYS` | `contract`, `tokens`, `looks`, `standard`, `source`, `mods` |
 | `brand` in `theme.json` | `Brand::KEYS` | `color-1`, `color-2`, `tone`, `mode`, `font-title`, `font-text`, `font-button`, `font-mono` |
 | `category` in `block.json` | `Blocks::CATEGORIES` | `intro`, `content`, `trust`, `offer`, `action`, `contact`, `header`, `footer` |
 
@@ -332,6 +332,14 @@ Der Kernel schreibt diese Klassen, gleich welches Theme (die Klasse eines Stils 
 | `[section-col size="100 m:50"]` | `section-col section-col--m-size-50` |
 
 Ein Stil, den es gibt, schreibt `<component>--look-<look>`; `regular` schreibt keine. Die Attribute einer Komponente schreiben eigene Klassen: `<component>--<attribute>-<value>` für eine Wahl, die nicht der Standard ist, `<component>--<attribute>` für einen Schalter, der an ist, und ein Präfix `m:` oder `l:` für eine Breite des Bildschirms. Die Tabelle oben ist das Beispiel-Theme, in einem Testprojekt gezeichnet.
+
+## Zusätze
+
+Ein Zusatz ist ein Wort, das ein Aufruf in `mod` nennt, etwa `[button look="card" mod="caps pill"]`, und das Werte für Tokens setzt: er bringt kein eigenes CSS mit. Wo ein Stil eine Gestaltung der Komponente ist, ist ein Zusatz eine einzelne Eigenschaft von ihr, der das Theme Werte gibt - Großbuchstaben, eine Kapselform der Ecken. `part.json` erklärt die Zusätze einer Komponente unter `mods`, `<component>` und dann `<word>`, mit `tokens`, `"mods": { "button": { "caps": { "tokens": { "button.transform": "uppercase" } } } }`. Für die Tokens gelten die Regeln der Tokens eines Stils: ein Schlüssel ist `<component>.<name>` eines Tokens der Gruppe und beginnt mit der Komponente, und ein Wert hat die Form, die ein Wert der `tokens` eines Teils hat (siehe [Tokens](#tokens)). Ein Zusatz hat kein Label, keine Datei, keinen `ground`, keine `directions` und keinen `standard`.
+
+Das Wort ist eines des Kernels, die in Achsen stehen: Dichte (`dense`, `airy`, `slim`, `tall`), Größe (`small`, `large`), Rundung (`square`, `round`, `pill`), Schrift (`caps`, `bold`, `light`, `italic`), Farbe (`accent`, `quiet`, `ink`), Tiefe (`shadow`), Lage (`center`, `stacked`, `spread`, `columns`), Füllung (`dots`, `spotlight`) und Linie (`divider`, `stripe`, `plain`). Ein Wort steht in genau einer Achse, und ein Aufruf nennt höchstens ein Wort je Achse. Ein Wort darf nicht zugleich ein Stil derselben Komponente sein: der Prüfer lehnt es als `mod-look` ab; die anderen Ablehnungen sind `mod` (eine Komponente, die nicht zur Gruppe gehört, ein Wort, das keines des Kernels ist, ein Eintrag, der nicht `{ tokens }` ist) und `mod-tokens` (Tokens, die fehlen, leer sind oder nicht zur Komponente gehören). Der Teil der Seite hat keine Zusätze.
+
+Der Kernel schreibt für jeden Zusatz, den ein Aufruf nennt und den das Theme hat, die Klasse `<component>--mod-<word>`, hinter der Klasse des Stils und des Grundes und in der Reihenfolge der Achsen oben, nicht der des Aufrufs: `[button look="card" mod="caps pill"]` ist `button button--look-card button--mod-pill button--mod-caps`. Ein Wort, das das Theme nicht hat, wird ohne Klasse gezeichnet. Der Aufbau schreibt die Werte jedes Zusatzes als eigene Regel, `.button--mod-caps { --button-transform: uppercase; }`, hinter den Regeln aller Stile jeder Gruppe und vor der `theme.css`, damit ein Zusatz gegen den Stil gewinnt, mit dem er verwendet wird. Ein Wert, den das Token nicht nimmt, wird ausgelassen und im Bericht mit dem Schlüssel `mod` genannt, wie bei einem Stil. Die Tokens, die aus einem Token gerechnet werden, das ein Zusatz setzt, stehen ebenfalls in seiner Regel, wie bei einem Stil. Zusätze sind keine Stile: sie zählen nicht zu den acht Stilen einer Komponente, und eine Komponente mit Zusätzen und ohne Stil ist trotzdem eine Komponente des Themes.
 
 ## Stile der Seite
 
@@ -469,7 +477,7 @@ Ein Prüfer, `\Nino\Packages::check()`, hält ein Theme jedes Mal, wenn es geles
 | `missing` | `the theme has no theme.json` |
 | `not-allowed` | `notes.txt: the file is no file of a theme` |
 | `file-version` | `theme.json: "version" is major.minor.patch` |
-| `part-key` | `parts/section/part.json: "ground" is no key of a part - there are contract, tokens, looks, standard, source` |
+| `part-key` | `parts/section/part.json: "ground" is no key of a part - there are contract, tokens, looks, standard, source, mods` |
 | `part-token` | `parts/section/part.json: the token "section-wrap.space" is no token named <component>.<name> with a value that is a share, a length, a number, a time or a word` |
 | `looks` | `parts/section/part.json: looks of "section-wrap": a component of the group, with a map of at most 8 looks, each a slug with { label, ground - a word of the attribute ground of the component, but none -, directions - one to three different words of the directions in their order, and where it was taken from a theme, source }` |
 | `look-token` | `parts/section/part.json: the tokens of the look "frame" of "section-wrap": a map of <component>.<name> of that component to a value that is a share, a length, a number, a time or a word, and none for the look regular` |
