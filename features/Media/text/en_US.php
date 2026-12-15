@@ -1,0 +1,26 @@
+<?php
+// The workbench words of the panel Media, mixed into the fills of the workbench while the feature is on (see text() of the panel). A %s is filled by the script
+return [
+	'[[/_admin/nav/media]]'	=> 'Media',
+	'[[/_admin/media/label/files]]'	=> 'Media files',
+	'[[/_admin/error/media_key]]'	=> 'The key is invalid: expected are lower-case letters, digits and hyphens, starting with a letter.',
+	'[[/_admin/error/media_long]]'	=> 'The key is too long: at most %s characters are allowed.',
+	'[[/_admin/error/media_taken]]'	=> 'This key is already taken.',
+	'[[/_admin/error/media_folders_full]]'	=> 'There are already %s folders. More are not possible.',
+	'[[/_admin/error/media_files_full]]'	=> 'A folder can hold at most %s files.',
+	'[[/_admin/error/media_folder]]'	=> 'There is no folder with this key.',
+	'[[/_admin/error/media_folder_order]]'	=> 'The order was not saved because it did not include every folder. Reload the panel and try again.',
+	'[[/_admin/error/media_file]]'	=> 'This file doesn\'t exist.',
+	'[[/_admin/error/media_order]]'	=> 'The order was not saved because it did not include every file of the folder. Reload the panel and try again.',
+	'[[/_admin/error/media_name]]'	=> 'The file name is invalid: expected is a name with an extension, for example price-list.pdf.',
+	'[[/_admin/error/media_name_taken]]'	=> 'This folder already has a file with this name.',
+	'[[/_admin/error/media_ext]]'	=> 'This file extension isn\'t allowed. Allowed are: %s.',
+	'[[/_admin/error/media_ext_changed]]'	=> 'The extension always stays the same: expected is .%s. To use another extension, upload a new file.',
+	'[[/_admin/error/media_size]]'	=> 'The file is larger than %s.',
+	'[[/_admin/error/media_type]]'	=> 'The content of the file doesn\'t match the extension .%s. Check that it really is this kind of file.',
+	'[[/_admin/error/media_finfo]]'	=> 'This server can\'t check the content of files because the PHP extension fileinfo is missing, so Media doesn\'t take any files. Ask your host to turn the extension on.',
+	'[[/_admin/error/media_quota]]'	=> 'The quota of %s is used up. Delete files you no longer need.',
+	'[[/_admin/error/media_arrived]]'	=> 'The file didn\'t reach the server. Try again.',
+	'[[/_admin/error/media_locale]]'	=> 'This language doesn\'t exist.',
+	'[[/_admin/error/media_write]]'	=> 'Saving failed because the server couldn\'t write. Try again in a moment.',
+];

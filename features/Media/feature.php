@@ -1,0 +1,95 @@
+<?php
+// features/Media/feature.php - what the Features panel reads. The class is
+// not declared here: features/Media/ can only ever serve
+// \Nino\Modules\Media.
+return [
+	'key'					=> 'media',
+	'name'				=> [ 'en_US' => 'Media', 'de_DE' => 'Medien' ],
+	'description'	=> [
+		'en_US' => 'Media keeps files that every visitor may load: price lists, menus, statutes, and later sound and film. The files lie in folders, are uploaded in the workbench, and each has an address of its own that a button or a link can take. Documents open or are saved by what they are, and nothing a browser could run is ever accepted.',
+		'de_DE' => 'Medien verwaltet Dateien, die jeder Besucher laden darf, etwa Preislisten, Speisekarten oder Satzungen, später auch Ton und Film. Die Dateien liegen in Ordnern, werden in der Workbench hochgeladen und haben je eine eigene Adresse, die ein Button oder Link verwenden kann. Dokumente werden je nach Art geöffnet oder gespeichert, und nichts, was ein Browser ausführen könnte, wird angenommen.',
+	],
+	'manual'			=> [
+		'shortcodes' => [],
+		'markup' => [],
+		'routes' => [
+			'GET /.media/<id>/<name>' => [
+				'en_US' => 'A file for every visitor: pdf, sound and film open in the browser, everything else and every address with ?download=1 is saved; the kernel streams it, including ranges.',
+				'de_DE' => 'Eine Datei für jeden Besucher: pdf, Ton und Film öffnen sich im Browser, alles andere und jede Adresse mit ?download=1 wird gespeichert; der Kernel streamt sie, auch mit Ranges.',
+			],
+			'GET /.media/<id>/<name> (anything else)' => [
+				'en_US' => 'An unknown id, a name that is not the stored one and a file whose bytes are gone all get the 404 page of the website; the page cache and the statistics skip the address.',
+				'de_DE' => 'Eine unbekannte ID, ein Name, der nicht der gespeicherte ist, und eine Datei ohne Inhalt bekommen alle die 404-Seite der Webseite; Seitencache und Statistik überspringen die Adresse.',
+			],
+		],
+		'panel' => [
+			'Media' => [
+				'en_US' => 'Folders and their files: folders are made, renamed, ordered and deleted; files are uploaded one by one, replaced, renamed, titled per language, moved, ordered and deleted.',
+				'de_DE' => 'Ordner und ihre Dateien: Ordner anlegen, umbenennen, sortieren und löschen; Dateien einzeln hochladen, ersetzen, umbenennen, je Sprache betiteln, verschieben, sortieren und löschen.',
+			],
+			'Media: uploads' => [
+				'en_US' => 'Takes documents, sound and film of the allowed types, checked by their content; at most 50 folders, 200 files in a folder, and the quota in all.',
+				'de_DE' => 'Nimmt Dokumente, Ton und Film der erlaubten Typen an, geprüft am Inhalt; höchstens 50 Ordner, 200 Dateien je Ordner und das Kontingent insgesamt.',
+			],
+		],
+		'callbacks' => [],
+		'install' => [],
+	],
+	// It brings content an editor maintains, which is what puts it with the
+	// other content features
+	'category'		=> 'content',
+	'version'			=> '1.0.0',
+	'nino'				=> '^2.0',
+	'requires'		=> [],
+	// The index of the folders and files, and the files themselves: the
+	// daily backup carries both, and a restore puts both back from the same
+	// archive, so it needs no callback
+	'data'				=> [ '/data/media.php', '/data/media/' ],
+	'settings'		=> [
+		'types' => [
+			'type'	=> 'lines',
+			'label'	=> [ 'en_US' => 'File types', 'de_DE' => 'Dateitypen' ],
+			'hint'	=> [
+				'en_US' => 'The extensions that may be uploaded, one per line, without the dot, in lower case. Only extensions of this list are accepted, and the content of a file has to match its extension: pdf docx xlsx pptx odt ods odp txt csv zip mp3 m4a ogg opus wav flac aac mp4 m4v webm vtt. Files that are there stay available when an extension is taken off.',
+				'de_DE' => 'Die Endungen, die hochgeladen werden dürfen, eine pro Zeile, ohne Punkt, kleingeschrieben. Angenommen werden nur Endungen dieser Liste, und der Inhalt einer Datei muss zu ihrer Endung passen: pdf docx xlsx pptx odt ods odp txt csv zip mp3 m4a ogg opus wav flac aac mp4 m4v webm vtt. Vorhandene Dateien bleiben abrufbar, auch wenn eine Endung aus der Liste genommen wird.',
+			],
+			'default'	=> [ 'pdf', 'docx', 'xlsx', 'pptx', 'odt', 'ods', 'odp', 'txt', 'csv', 'zip', 'mp3', 'm4a', 'ogg', 'opus', 'wav', 'flac', 'aac', 'mp4', 'm4v', 'webm', 'vtt' ],
+		],
+		'maxSize' => [
+			'type'		=> 'int',
+			'label'		=> [ 'en_US' => 'Largest file', 'de_DE' => 'Größte Datei' ],
+			'hint'		=> [
+				'en_US' => 'How large one file may be, in megabytes. A file is sent in one request, so the server\'s own limit for an upload (upload_max_filesize and post_max_size) applies as well, and the smaller of the two counts. The panel names it before a file is chosen.',
+				'de_DE' => 'Wie groß eine Datei sein darf, in Megabyte. Eine Datei wird in einer einzigen Anfrage gesendet, deshalb gilt zusätzlich die Grenze Deines Servers für Uploads (upload_max_filesize und post_max_size), und die kleinere von beiden zählt. Das Panel nennt sie, bevor Du eine Datei auswählst.',
+			],
+			'min'			=> 1,
+			'max'			=> 4096,
+			'unit'		=> 'megabytes',
+			'default'	=> 32,
+		],
+		'quota' => [
+			'type'		=> 'int',
+			'label'		=> [ 'en_US' => 'Quota', 'de_DE' => 'Kontingent' ],
+			'hint'		=> [
+				'en_US' => 'How much space all files together may take up, in megabytes. Every daily backup carries all of them, so the backups take up many times this on the disk.',
+				'de_DE' => 'Wie viel Platz alle Dateien zusammen belegen dürfen, in Megabyte. Jedes tägliche Backup enthält alle Dateien, die Backups belegen auf dem Server also ein Vielfaches davon.',
+			],
+			'min'			=> 1,
+			'max'			=> 100000,
+			'unit'		=> 'megabytes',
+			'default'	=> 250,
+		],
+		'cache' => [
+			'type'		=> 'int',
+			'label'		=> [ 'en_US' => 'Time in the browser cache', 'de_DE' => 'Zeit im Cache des Browsers' ],
+			'hint'		=> [
+				'en_US' => 'How long a browser may keep a file, in seconds. The server cannot tell a browser that a file has not changed, so a short time makes a replaced file show up soon.',
+				'de_DE' => 'Wie lange ein Browser eine Datei behalten darf, in Sekunden. Der Server kann einem Browser nicht sagen, dass eine Datei unverändert ist. Bei einer kurzen Zeit ist eine ersetzte Datei deshalb schnell zu sehen.',
+			],
+			'min'			=> 0,
+			'max'			=> 86400,
+			'unit'		=> 'seconds',
+			'default'	=> 300,
+		],
+	],
+];

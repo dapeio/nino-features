@@ -1,0 +1,26 @@
+<?php
+// Die Workbench-Texte des Panels Medien, in die Fills der Workbench gemischt, solange das Feature aktiv ist (siehe text() des Panels). Ein %s füllt das Skript
+return [
+	'[[/_admin/nav/media]]'	=> 'Medien',
+	'[[/_admin/media/label/files]]'	=> 'Mediendateien',
+	'[[/_admin/error/media_key]]'	=> 'Der Schlüssel ist ungültig: erwartet werden Kleinbuchstaben, Ziffern und Bindestriche, am Anfang ein Buchstabe.',
+	'[[/_admin/error/media_long]]'	=> 'Der Schlüssel ist zu lang: erlaubt sind höchstens %s Zeichen.',
+	'[[/_admin/error/media_taken]]'	=> 'Dieser Schlüssel ist bereits vergeben.',
+	'[[/_admin/error/media_folders_full]]'	=> 'Es gibt bereits %s Ordner. Mehr sind nicht möglich.',
+	'[[/_admin/error/media_files_full]]'	=> 'Ein Ordner kann höchstens %s Dateien enthalten.',
+	'[[/_admin/error/media_folder]]'	=> 'Einen Ordner mit diesem Schlüssel gibt es nicht.',
+	'[[/_admin/error/media_folder_order]]'	=> 'Die Reihenfolge wurde nicht gespeichert, weil sie nicht alle Ordner enthielt. Lade das Panel neu und versuch es noch einmal.',
+	'[[/_admin/error/media_file]]'	=> 'Diese Datei gibt es nicht.',
+	'[[/_admin/error/media_order]]'	=> 'Die Reihenfolge wurde nicht gespeichert, weil sie nicht alle Dateien des Ordners enthielt. Lade das Panel neu und versuch es noch einmal.',
+	'[[/_admin/error/media_name]]'	=> 'Der Dateiname ist ungültig: erwartet wird ein Name mit Endung, zum Beispiel preisliste.pdf.',
+	'[[/_admin/error/media_name_taken]]'	=> 'In diesem Ordner gibt es bereits eine Datei mit diesem Namen.',
+	'[[/_admin/error/media_ext]]'	=> 'Diese Dateiendung ist nicht erlaubt. Erlaubt sind: %s.',
+	'[[/_admin/error/media_ext_changed]]'	=> 'Die Endung bleibt immer gleich: erwartet wird .%s. Für eine andere Endung lädst Du eine neue Datei hoch.',
+	'[[/_admin/error/media_size]]'	=> 'Die Datei ist größer als %s.',
+	'[[/_admin/error/media_type]]'	=> 'Der Inhalt der Datei passt nicht zur Endung .%s. Prüfe, ob es wirklich diese Art von Datei ist.',
+	'[[/_admin/error/media_finfo]]'	=> 'Dieser Server kann den Inhalt von Dateien nicht prüfen, weil die PHP-Erweiterung fileinfo fehlt. Deshalb nimmt Medien keine Dateien an. Bitte Deinen Hoster, die Erweiterung einzuschalten.',
+	'[[/_admin/error/media_quota]]'	=> 'Das Kontingent von %s ist erreicht. Lösche Dateien, die Du nicht mehr brauchst.',
+	'[[/_admin/error/media_arrived]]'	=> 'Die Datei ist nicht beim Server angekommen. Versuch es noch einmal.',
+	'[[/_admin/error/media_locale]]'	=> 'Diese Sprache gibt es nicht.',
+	'[[/_admin/error/media_write]]'	=> 'Speichern hat nicht geklappt, weil der Server nicht schreiben konnte. Versuch es gleich noch einmal.',
+];
