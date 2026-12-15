@@ -19,11 +19,27 @@ return [
 				'en_US' => 'Leaves out the kind and the size behind each title, which stand there by default as in PDF, 240 KB.',
 				'de_DE' => 'Lässt Art und Größe hinter jedem Titel weg, die standardmäßig dort stehen, etwa PDF, 240 KB.',
 			],
+			'[audio file="0cf45840a2eb"]' => [
+				'en_US' => 'Plays a sound file of the panel with the controls of the browser; with no file chosen, or a file that is gone, it draws nothing, and it never starts by itself.',
+				'de_DE' => 'Spielt eine Tondatei aus dem Panel mit den Bedienelementen des Browsers ab und startet nie von selbst; ohne gewählte oder bei fehlender Datei wird nichts angezeigt.',
+			],
+			'[audio title="Interview"]' => [
+				'en_US' => 'Writes the title above the player; left empty it is the title of the file in the language of the page, else its file name.',
+				'de_DE' => 'Schreibt den Titel über den Spieler; ohne Eintrag ist es der Titel der Datei in der Sprache der Seite, sonst ihr Dateiname.',
+			],
+			'[audio link="1"]' => [
+				'en_US' => 'Adds a link below the player with which a visitor saves the file.',
+				'de_DE' => 'Fügt unter dem Spieler einen Link hinzu, mit dem Besucher die Datei speichern.',
+			],
 		],
 		'markup' => [
 			'class="downloads"' => [
 				'en_US' => 'This is what the component writes: a list with one row for each file, its link, and its kind and size; it has no script.',
 				'de_DE' => 'Das schreibt die Komponente: eine Liste mit einer Zeile je Datei, ihrem Link sowie Art und Größe; sie hat kein Skript.',
+			],
+			'class="audio"' => [
+				'en_US' => 'This is what the component writes: a figure with the player of the browser, its title and, on request, a link to save the file; it has no script.',
+				'de_DE' => 'Das schreibt die Komponente: eine Figur mit dem Spieler des Browsers, seinem Titel und auf Wunsch einem Link zum Speichern der Datei; sie hat kein Skript.',
 			],
 		],
 		'routes' => [
@@ -42,8 +58,8 @@ return [
 				'de_DE' => 'Ordner und ihre Dateien: Ordner anlegen, umbenennen, sortieren, löschen; Dateien einzeln hochladen, ersetzen, umbenennen, je Sprache betiteln, verschieben, sortieren, löschen, Adresse kopieren.',
 			],
 			'Tokens: media' => [
-				'en_US' => 'The tokens of media: downloads.gap, downloads.size.',
-				'de_DE' => 'Die Tokens von media: downloads.gap, downloads.size.',
+				'en_US' => 'The tokens of media: downloads.gap, downloads.size, audio.gap.',
+				'de_DE' => 'Die Tokens von media: downloads.gap, downloads.size, audio.gap.',
 			],
 			'Media: uploads' => [
 				'en_US' => 'Takes documents, sound and film of the allowed types, checked by their content; the types and the largest file stand over the field before a file is chosen; at most 50 folders, 200 files in a folder.',
@@ -53,8 +69,8 @@ return [
 		'callbacks' => [],
 		'install' => [
 			'text/<locale>.php' => [
-				'en_US' => 'Puts the two sentences of an empty list, as the Builder shows them, into the Text panel.',
-				'de_DE' => 'Bringt die zwei Sätze einer leeren Liste, wie der Builder sie zeigt, ins Panel Texte.',
+				'en_US' => 'Puts the sentences of a component with nothing to draw, as the Builder shows them, and the word of the download link of audio into the Text panel.',
+				'de_DE' => 'Bringt die Sätze einer Komponente ohne Inhalt, wie der Builder sie zeigt, und das Wort des Download-Links von Audio ins Panel Texte.',
 			],
 			'blocks/media-downloads/' => [
 				'en_US' => 'A block: a headline, a sentence and the list of the files of a folder.',

@@ -1,7 +1,8 @@
-/*	media - the standard part: the files of a folder as a list of links, each with its kind and size in a quieter type behind the title	*/
+/*	media - the standard part: the files of a folder as a list of links, each with its kind and size in a quieter type behind the title, and a sound file as a player of the browser with its title	*/
 :root {
 	--downloads-gap: var(--page-space-2);
 	--downloads-size: var(--page-text-2);
+	--audio-gap: var(--page-space-2);
 }
 .downloads { display: flex; flex-direction: column; gap: var(--downloads-gap); width: 100%; margin: 0; padding: 0; list-style: none; }
 .downloads-item { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--page-space-2); margin: 0; padding: 0 0 var(--downloads-gap); border-bottom: var(--page-line) solid var(--brand-line); font-size: var(--downloads-size); line-height: var(--page-leading); }
@@ -10,9 +11,16 @@
 .downloads-link:focus-visible { outline: 2px solid var(--brand-accent); outline-offset: 3px; border-radius: var(--page-radius); }
 .downloads-meta { font-size: var(--page-text-1); color: var(--brand-ink-quiet); white-space: nowrap; }
 .downloads-note { margin: 0; padding: var(--page-space-2); border: var(--page-line) dashed var(--brand-line); border-radius: var(--page-radius); font-size: var(--page-text-1); color: var(--brand-ink-quiet); }
+/* The width is the column's: a figure shrinks to what is in it, and a player with no width of its own is a pill of 63 px (measured) */
+.audio { display: flex; flex-direction: column; gap: var(--audio-gap); width: 100%; margin: 0; padding: 0; }
+.audio-player { width: 100%; }
+.audio-title { margin: 0; line-height: var(--page-leading); overflow-wrap: anywhere; }
+.audio-link { margin: 0; font-size: var(--page-text-1); line-height: var(--page-leading); }
+.audio-download { overflow-wrap: anywhere; text-decoration-thickness: var(--page-line); text-underline-offset: .2em; transition: color var(--page-motion) ease; }
+.audio-download:focus-visible { outline: 2px solid var(--brand-accent); outline-offset: 3px; border-radius: var(--page-radius); }
 @media (min-width: 640px) {
 	.downloads-item { flex-wrap: nowrap; justify-content: space-between; column-gap: var(--page-space-3); }
 }
 @media (prefers-reduced-motion: reduce) {
-	.downloads-link { transition: none; }
+	.downloads-link, .audio-download { transition: none; }
 }

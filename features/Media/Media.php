@@ -14,8 +14,8 @@ namespace Nino\Modules {
 	/**
 	 *	Nino							A compact filesystembased php framework
 	 *	Media							Files that every visitor may load, kept in folders: a
-	 *										price list, a menu, the statutes - and, later, sound and
-	 *										film. An editor uploads them in the workbench (see
+	 *										price list, a menu, the statutes, a piece of sound - and,
+	 *										later, film. An editor uploads them in the workbench (see
 	 *										Media\Admin), and each has an address of its own,
 	 *										/.media/<id>/<name>, which a button or a link takes.
 	 *
@@ -74,7 +74,7 @@ namespace Nino\Modules {
 
 		public const array KINDS = [ 'audio', 'video', 'document' ];
 
-		// The pieces of markup the component downloads is made of: a row and the sentence of a list that has nothing to list
+		// The pieces of markup the components are made of: a row of downloads, the sentence of a component that has nothing to draw (in the preview), the link of audio
 		public const string TEMPLATES = '/features/Media/templates';
 
 		// The id of the section the demo of the group stands in, and the rows that a call in it draws in a preview: title, extension, bytes
@@ -781,6 +781,29 @@ namespace Nino\Modules {
 		}
 
 		/**
+		 *	The sound files a project has, as the choices of the attribute file of the component audio: the empty choice, no file, first
+		 *	and as the default, then every file whose extension is sound (kind(), not what finfo says) by its id, labelled with the name of
+		 *	its folder and its file name, in the order of the folders and, in a folder, of the files. An id that is no choice - a file that
+		 *	was deleted, or one that is no sound - is read by the register as the default, so it draws what no choice draws: nothing
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$attribute		The attribute that asks, file
+		 *
+		 *	@return 	array											id => label, '' first
+		 */
+		public static function audioOptions( array &$appData, string $attribute ): array {
+
+			$options = [ '' => [ 'de_DE' => 'Keine Datei', 'en_US' => 'No file' ] ];
+
+			foreach( self::folders( $appData ) as $folder )
+				foreach( $folder['files'] as $file )
+					if( $file['kind'] === 'audio' )
+						$options[$file['id']] = ( $folder['name'] !== '' ? $folder['name'] : $folder['key'] ). ' / '. $file['name'];
+
+			return $options;
+		}
+
+		/**
 		 *	A byte count the way a page writes one next to a link: whole bytes under 1 KB, whole KB under 1 MB, then MB and GB with
 		 *	one decimal where there is one, in the separators of the language of the page (\Nino\Format::number()). Not
 		 *	formatBytes(), which is the panel's and writes the units a size fills exactly
@@ -853,7 +876,7 @@ namespace Nino\Modules {
 				$folder	= $key !== '' && preg_match( self::KEY_PATTERN, $key ) === 1 ? self::folder( $appData, $key ) : null;
 
 				if( $folder === null || $folder['files'] === [] )
-					return self::_note( $appData, $folder === null ? 'no-folder' : 'no-files' );
+					return self::_note( $appData, 'downloads', $folder === null ? 'no-folder' : 'no-files' );
 
 				$locale	= \Nino\Locales::getCurrentLocale( $appData );
 				$native	= \Nino\Locales::getNativeLocale( $appData );
@@ -882,21 +905,79 @@ namespace Nino\Modules {
 		}
 
 		/**
-		 *	The sentence a component of this feature draws where it has nothing to list, and only in the preview of the Builder: on
+		 *	The renderer of the component audio, [audio file="0cf45840a2eb" title="" link="1"]: a sound file of the panel as a player with the
+		 *	controls of the browser, its title below it and, with link, a link that saves the file. The player has controls, preload none
+		 *	and the address of the file, and nothing else: autoplay, loop and muted are not attributes of the component and the markup of
+		 *	the template has none, so no call can switch them on. The title is the one of the call; where the call has none, the title of the
+		 *	file in the language of the page - else the site's native language, else any, else the name of the file (as in downloads).
+		 *	No file chosen - which is also what an id of a file that is gone, or of one that is no sound, becomes in the register - and a
+		 *	file whose bytes are gone draw nothing on the website; in the preview of the Builder they draw a sentence that says so, so
+		 *	that the component can be found and mended. The register has made the attributes ready, so they arrive escaped; the id is read
+		 *	back to look it up, and only an id of the pattern is looked up.
+		 *
+		 *	A title is text and stays text: it is escaped and put in as a token of the renderer, which the register fills in one pass and
+		 *	reads nothing of it a second time. The component carries no script
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array			$args					The attributes of the call
+		 *	@param		string		$content			Nothing: the component holds nothing
+		 *	@param		array			$context			Where the call stands
+		 *
+		 *	@return 	string											The player, a sentence for the preview, or '' where there is nothing to play
+		 */
+		public static function componentAudio( array &$appData, array $args, string $content, array $context ): string {
+
+			$id = html_entity_decode( (string) ( $args['file'] ?? '' ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+
+			if( $id === '' )
+				return self::_note( $appData, 'audio', 'no-file' );
+
+			$file = preg_match( self::ID_PATTERN, $id ) === 1 ? self::file( $appData, $id ) : null;
+			$path = $file !== null && $file['kind'] === 'audio' ? self::path( $appData, $file ) : null;
+
+			if( $file === null || $path === null || is_file( $path ) === false )
+				return self::_note( $appData, 'audio', 'no-sound' );
+
+			// A title of the call arrives escaped; the one of the file is text of the index and is escaped here
+			$title = trim( (string) ( $args['title'] ?? '' ) );
+
+			if( $title === '' ) {
+
+				$title = trim( self::localized( $file['title'], \Nino\Locales::getCurrentLocale( $appData ), \Nino\Locales::getNativeLocale( $appData ) ) );
+				$title = \Nino\Components::escape( $title !== '' ? $title : $file['name'] );
+			}
+
+			$url = self::url( $appData, $file );
+			$link = '';
+
+			if( ( $args['link'] ?? '0' ) === '1' )
+				$link = str_replace(
+					[ '[[href]]', '[[label]]' ],
+					[ \Nino\Components::escape( $url. '?download=1' ), \Nino\Components::escape( \Nino\Html::renderHtml( $appData, '[[/feature/media/audio/download]]' ) ) ],
+					\Nino\Feature::template( $appData, self::TEMPLATES, 'audio-link' )
+				);
+
+			// The title and the link go in as tokens of the renderer: the register fills the template in one pass and reads nothing it put in
+			return \Nino\Components::fill( $appData, 'audio', $args, $content, [ '[[src]]' => \Nino\Components::escape( $url ), '[[caption]]' => $title, '[[download]]' => $link ] );
+		}
+
+		/**
+		 *	The sentence a component of this feature draws where it has nothing to draw, and only in the preview of the Builder: on
 		 *	the website that is nothing. It is a word of the project's (a text key the unit delivers), put in through the fill engine
 		 *	here - what a renderer returns is not read for fills a second time - and escaped
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
-		 *	@param		string		$word					no-folder or no-files
+		 *	@param		string		$component		downloads or audio
+		 *	@param		string		$word					no-folder or no-files of downloads, no-file or no-sound of audio
 		 *
 		 *	@return 	string											The sentence in its markup; '' on the website
 		 */
-		private static function _note( array &$appData, string $word ): string {
+		private static function _note( array &$appData, string $component, string $word ): string {
 
 			if( \Nino\Preview::active( $appData ) === false )
 				return '';
 
-			return str_replace( '[[note]]', \Nino\Components::escape( \Nino\Html::renderHtml( $appData, '[[/feature/media/downloads/'. $word. ']]' ) ), \Nino\Feature::template( $appData, self::TEMPLATES, 'downloads-note' ) );
+			return str_replace( '[[note]]', \Nino\Components::escape( \Nino\Html::renderHtml( $appData, '[[/feature/media/'. $component. '/'. $word. ']]' ) ), \Nino\Feature::template( $appData, self::TEMPLATES, 'downloads-note' ) );
 		}
 	}
 }
