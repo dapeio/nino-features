@@ -53,8 +53,14 @@ namespace Nino\Modules\Transfer {
 			return self::MANAGE_PERM;
 		}
 
+		// The reader of a file first: the script of the panel finds it in Nino.admin.transferReader when it is loaded
 		public static function assets(): array {
-			return [ \Nino\Admin\Panels::relative( dirname( __DIR__ ). '/assets/admin.js' ) ];
+			return [ \Nino\Admin\Panels::relative( dirname( __DIR__ ). '/assets/reader.js' ), \Nino\Admin\Panels::relative( dirname( __DIR__ ). '/assets/admin.js' ) ];
+		}
+
+		// The list of the types and the view of an import, which replaces the list while a file is worked on
+		public static function panes(): array {
+			return [ 'transfer-list', 'transfer-import' ];
 		}
 
 		// Lucide arrow-left-right: geometry and no view
@@ -84,8 +90,34 @@ namespace Nino\Modules\Transfer {
 		}
 
 		/**
+		 *	Whether an import into a type can do anything for the account: the file can be read (no field key clashes with a column) and
+		 *	the account may add an element or change a field - one of an image never counts, a file does not carry it. The same rights
+		 *	plan() holds every row to, so that the list offers no import that every row of it would be refused
+		 *
+		 *	@param		array 		$type					A row of readTypes()
+		 *
+		 *	@return 	bool
+		 */
+		private static function _importable( array $type ): bool {
+
+			if( \Nino\Modules\Transfer::clashingKeys( (array) $type['model'] ) !== [] )
+				return false;
+
+			if( ( $type['rights']['insert'] ?? false ) === true )
+				return true;
+
+			foreach( (array) ( $type['rights']['update'] ?? [] ) as $key => $may )
+				if( $may === true && ( ( (array) ( $type['model'][$key] ?? [] ) )['type'] ?? 'string' ) !== 'image' )
+					return true;
+
+			return false;
+		}
+
+		/**
 		 *	Every type that readTypes() lists - those of the features and of the kernel included, as the panel Elements shows
-		 *	them - with its key, its title in the language of the workbench and the number of its elements
+		 *	them - with its key, its title in the language of the workbench, the number of its elements and whether the account
+		 *	may import into it (see _importable()), and the most rows one request of the check or the import takes: the browser
+		 *	cuts the rows of a file into bundles of that size
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		array 		&$request			(reference) Current server request
@@ -100,9 +132,9 @@ namespace Nino\Modules\Transfer {
 			$types = [];
 
 			foreach( \Nino\Elements::readTypes( $appData, [ 'locale' => \Nino\Admin\Admin::sessionLocale( $appData ) ] )['types'] as $type )
-				$types[] = [ 'type' => $type['type'], 'title' => $type['title'], 'count' => $type['count'] ];
+				$types[] = [ 'type' => $type['type'], 'title' => $type['title'], 'count' => $type['count'], 'importable' => self::_importable( $type ) ];
 
-			\Nino\Http::ok( $request, [ 'types' => $types ] );
+			\Nino\Http::ok( $request, [ 'types' => $types, 'batch' => \Nino\Modules\Transfer::BATCH ] );
 		}
 
 		/**

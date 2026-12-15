@@ -158,6 +158,9 @@ check( 'the manifest validates, is written for this kernel, keeps no data and br
 check( 'the feature switches on', \Nino\Features::activate( $appData, 'transfer' ) === true );
 check( 'the class answers the panel', \Nino\Modules\Transfer::adminPanels( $appData ) === [ \Nino\Modules\Transfer\Admin::class ] );
 
+check( 'the panel has two panes, the list and the view of an import, and loads the reader of a file before its own script', \Nino\Modules\Transfer\Admin::panes() === [ 'transfer-list', 'transfer-import' ]
+	&& array_map( 'basename', \Nino\Modules\Transfer\Admin::assets() ) === [ 'reader.js', 'admin.js' ] && array_filter( \Nino\Modules\Transfer\Admin::assets(), static fn( string $path ): bool => is_file( NINO_FEATURES_DIR. substr( $path, strlen( \Nino\Filesystem::FEATURES_DIR ) ) ) === false ) === [] );
+
 // --- the type with every kind of field, in two languages -------------------------------------------------------------------------
 \Nino\Elements::insertElementType( $appData, '/places', [ 'title' => [ 'type' => 'string' ] ] );
 \Nino\Elements::insertElementType( $appData, '/probe', [
@@ -217,6 +220,7 @@ $listed = \Nino\Elements::readTypes( $appData )['types'];
 check( 'the types name every type readTypes() lists, each with its key, its title and the number of its elements', count( $types ) === count( $listed ) && count( $types ) >= 3
 	&& array_column( $types, 'type' ) === array_column( $listed, 'type' ) && array_column( $types, 'count' ) === array_column( $listed, 'count' )
 	&& array_column( $types, 'title' ) === array_column( $listed, 'title' ) );
+check( 'the answer names the rows one request takes, which the browser cuts a file by', transferCall( $appData, 'transfer/types' )[1]['batch'] === \Nino\Modules\Transfer::BATCH );
 $counts = array_column( $types, 'count', 'type' );
 check( 'the number is the number of the elements', $counts['probe'] === 2 && $counts['places'] === 2 && $counts['empty'] === 0 );
 
@@ -545,6 +549,31 @@ $sameFlag = transferBundle( $appData, 'reqs', $reqHead, [ [ 'no', 'nein', '0', '
 check( 'a required yes or no that the file writes in another form and that says what is stored is no change of an element that is there: it is not sent, and needs no right', $sameFlag['checked'] === [ 'changed' ] && $sameFlag['states'] === [ 'updated' ] && \Nino\Elements::read( $appData, 'reqs', 'no' )['global']['label'] === 'y' );
 // The other types of the project are not those of the account
 check( 'a type the account has no right in is refused the same way', transferWhy( transferBundle( $appData, 'opts', $optHead, [ transferCells( $optHead, [ 'uri' => 'by-insert', 'kind' => 'a', 'must' => 'x' ] ) ] ) )[0] === 'elements_insert_not_allowed' );
+
+// What the list of the types offers: an import only where the account may add an element or change a field of the type - never for a field of an image, and never for a type whose field keys the file cannot carry
+$importable = static function() use ( &$appData ): array {
+	$types = transferCall( $appData, 'transfer/types' )[1]['types'];
+	return array_column( $types, 'importable', 'type' );
+};
+$as( 'insert@example.org' );
+$listed = $importable();
+check( 'the list says for every type whether an import into it can do anything: a boolean for each, and none for a type whose field keys clash with the columns', count( array_filter( $listed, 'is_bool' ) ) === count( $listed ) && $listed['clash-uri'] === false && $listed['clash-digits'] === false );
+check( 'an account that may add elements of a type, and change one field of it, may import into that type and into no other', $listed['probe'] === true && $listed['places'] === false && $listed['reqs'] === false && $listed['risky'] === false );
+$as( 'narrow@example.org' );
+$listed = $importable();
+check( 'an account that may change fields of a type and not add elements may import into it', $listed['probe'] === true && $listed['places'] === false );
+ninoUser( $appData, 'adder@example.org', array_merge( $probe, [ '/_admin/elements/probe/insert' ] ) );
+check( 'an account that may add elements of a type and change no field of it may import into it: the new rows are what it can do', $importable()['probe'] === true && $importable()['places'] === false );
+ninoUser( $appData, 'reads@example.org', array_merge( $probe, [ '/_admin/elements/places/update/title' ] ) );
+$listed = $importable();
+check( 'an account that holds the right of the panel and no right in a type has no import offered for that type, and has it for the type it holds a right in', $listed['probe'] === false && $listed['places'] === true && $listed['reqs'] === false );
+ninoUser( $appData, 'picture@example.org', array_merge( $probe, [ '/_admin/elements/probe/update/pic' ] ) );
+check( 'a right in the field of an image alone is no reason to import: the file never carries an image', $importable()['probe'] === false );
+ninoUser( $appData, 'picture-and-title@example.org', array_merge( $probe, [ '/_admin/elements/probe/update/pic', '/_admin/elements/probe/update/count' ] ) );
+check( 'with the right in another field as well it is', $importable()['probe'] === true );
+$as( 'both@example.org' );
+$listed = $importable();
+check( 'an account with no narrower right than the panel\'s may import into every type that the file can carry', $listed['probe'] === true && $listed['places'] === true && $listed['reqs'] === true && $listed['empty'] === true && $listed['clash-uri'] === false );
 
 // The doors, with a request that would change an element
 $files = transferTree( $appData );
