@@ -1017,6 +1017,19 @@
 		return S.variants.find( function( entry ) { return entry.at === at } );
 	};
 
+	// A form by its label, and by the word that says it is hidden where the server marks it so
+	const formLabel = function( item ) {
+		return localized( item[1] )+ ( item[3] === true ? ' · '+ word('variant/hidden') : '' );
+	};
+
+	// The form a section has, as the button of its bar says it: the label, where it is hidden with the word that says so; the word that names a mark the block has no variant for
+	const heldForm = function( held ) {
+
+		const here = held.items.find( function( item ) { return item[0] === held.current } );
+
+		return held.unknown === true ? word('variant/unknown') : ( here === undefined ? held.current : formLabel( here ) );
+	};
+
 	// What a block is called where it is shown: its name and the variant it has, "Block · Variant"; the form of block.tpl is called by the label of block.json
 	const blockShown = function( held ) {
 
@@ -1032,12 +1045,13 @@
 		if( held.unknown === true )
 			return localized( held.name )+ ' · '+ word('variant/unknown');
 
-		return localized( held.name )+ ( form === undefined ? '' : ' · '+ localized( form[1] ) );
+		return localized( held.name )+ ( form === undefined ? '' : ' · '+ formLabel( form ) );
 	};
 
-	// What a form of a block is called in a choice: its label, and where its template needs a feature that is off, that it does
+	// What a form of a block is called in a choice: its label, that it is hidden where the server says so - it says so to an account that sees what is hidden, and to no other - and, where its
+	// template needs a feature that is off, that it does
 	const formShown = function( item ) {
-		return localized( item[1] )+ ( ( item[2] ?? [] ).length > 0 ? ' · '+ word('variant/off') : '' );
+		return formLabel( item )+ ( ( item[2] ?? [] ).length > 0 ? ' · '+ word('variant/off') : '' );
 	};
 
 	// A control that chooses a variant: it cannot be used while a choice is asked of the server - the block of the draft is that block until the answer comes
@@ -1721,7 +1735,8 @@
 				return group;
 			}
 
-			group.items = info.options.map( function( choice ) { return { value : choice, label : frameWord( choice, info ), hint : '' } } );
+			// What the theme hides is offered to an account that sees what is hidden, and the answer names it: each of those says so in its label
+			group.items = info.options.map( function( choice ) { return { value : choice, label : frameWord( choice, info )+ ( ( info.hidden ?? [] ).indexOf( choice ) === -1 ? '' : ' · '+ word('variant/hidden') ), hint : '' } } );
 			group.value = markedFrame( info.options, have[side] );
 
 			if( info.missing === true )
@@ -1756,7 +1771,7 @@
 		}
 
 		group.items = [ { value : LOOK_STANDARD, label : word( 'frames/look-standard', called( info.standard ) || info.standard ), hint : '' } ].concat( info.options.map( function( look ) {
-			return { value : look, label : called( look ) || look, hint : called( look ) === '' ? '' : look };
+			return { value : look, label : ( called( look ) || look )+ ( ( info.hidden ?? [] ).indexOf( look ) === -1 ? '' : ' · '+ word('variant/hidden') ), hint : called( look ) === '' ? '' : look };
 		} ) );
 		// regular is the page itself: a page that says it has the standard look where the theme's standard is regular too, and the call that says it stays where the choice is not changed
 		if( have.look === 'regular' && info.standard === 'regular' )
@@ -3396,8 +3411,7 @@
 				const box = doc.createElement('span');
 				const trigger = doc.createElement('button');
 				const menu = doc.createElement('div');
-				const here = held.items.find( function( item ) { return item[0] === held.current } );
-				const shown = held.unknown === true ? word('variant/unknown') : ( here === undefined ? held.current : localized( here[1] ) );
+				const shown = heldForm( held );
 				const entries = [];
 
 				box.className = 'variant';
@@ -4625,6 +4639,15 @@
 		if( localized( entry.description ) !== localized( entry.name ) )
 			described.push( about.id );
 		text.appendChild( name );
+
+		// A block that block.json leaves out of the choice is offered to an account that sees what is hidden, and says so
+		if( entry.unlisted === true ) {
+
+			const mark = el( 'span', 'nino-admin-badge builder-tile-hidden', word('variant/hidden') );
+
+			mark.dataset.state = 'muted';
+			text.appendChild( mark );
+		}
 
 		// Where the block comes from is a quiet second line under its name - words in the colour of a hint, no label of its own
 		text.appendChild( el( 'span', 'nino-admin-hint builder-tile-origin', originWord( entry.origin ) ) );
@@ -8708,7 +8731,7 @@
 					return;
 
 				response.blocks.filter( function( entry ) { return entry.off === null } ).forEach( function( entry ) {
-					chosen.appendChild( Object.assign( el( 'option', '', localized( entry.name ) ), { value : entry.key } ) );
+					chosen.appendChild( Object.assign( el( 'option', '', localized( entry.name )+ ( entry.unlisted === true ? ' · '+ word('variant/hidden') : '' ) ), { value : entry.key } ) );
 				} );
 			} );
 
@@ -11848,7 +11871,7 @@
 			addComponent : addComponent, relNode : relNode, sourceOf : sourceOf, setAttr : setAttr, widthsOf : widthsOf, widthsWritten : widthsWritten, fixAttrs : fixAttrs, hintOf : hintOf, partsOf : partsOf,
 			slugOf : slugOf, loopOf : loopOf, keyOf : keyOf, applySource : applySource, fallbackText : fallbackText, picturesNow : picturesNow, pictureTargets : pictureTargets, layoutsOf : layoutsOf, freshText : freshText, backOf : backOf, paintBar : paintBar, api : api, save : save,
 			build : build, keyAt : keyAt, atOf : atOf, rowOf : rowOf, outlineItems : outlineItems, leaveExtended : leaveExtended, penOf : penOf, iconOf : iconOf, activeOf : activeOf, lookOf : lookOf,
-			glyphOf : glyphOf, glyph : glyph, DEVICES : DEVICES, selectBlock : selectBlock, variantOfBlock : variantOfBlock, stepOver : stepOver, chooseVariant : chooseVariant, blockVariantField : blockVariantField, tileOf : tileOf, typeTitle : typeTitle, loopElements : loopElements, pageDrawn : pageDrawn, instrument : instrument, seatAfter : seatAfter, roveTo : roveTo, tileTo : tileTo, markedFrame : markedFrame, shownOf : shownOf, rowAction : rowAction, redrawBox : redrawBox, focusWork : focusWork, sortSteps : sortSteps, sortWritten : sortWritten, sortSentence : sortSentence, directionWord : directionWord, sortKind : sortKind, penSpot : penSpot, PEN_INSET : PEN_INSET, PEN_SIZE : PEN_SIZE, markBox : markBox, boxOf : boxOf, aimFor : aimFor, seamAt : seamAt, renameBlock : renameBlock, setFrames : setFrames, lookOfCall : lookOfCall, lookGroups : lookGroups, sideOfCall : sideOfCall, choiceOfCall : choiceOfCall, frameWord : frameWord, frameGroups : frameGroups, frameValues : frameValues, frameTileChoice : frameTileChoice, legacyTiles : legacyTiles, identProblem : identProblem, identWhy : identWhy, sectionPen : sectionPen, carrierOf : carrierOf, seatOf : seatOf, stopsOf : stopsOf, loopStopsOf : loopStopsOf, openProperties : openProperties, readsOf : readsOf, frameCss : frameCss, paintOutline : paintOutline, elementsOfKey : elementsOfKey, keyInPage : keyInPage,
+			glyphOf : glyphOf, glyph : glyph, DEVICES : DEVICES, selectBlock : selectBlock, variantOfBlock : variantOfBlock, stepOver : stepOver, chooseVariant : chooseVariant, blockVariantField : blockVariantField, heldForm : heldForm, tileOf : tileOf, typeTitle : typeTitle, loopElements : loopElements, pageDrawn : pageDrawn, instrument : instrument, seatAfter : seatAfter, roveTo : roveTo, tileTo : tileTo, markedFrame : markedFrame, shownOf : shownOf, rowAction : rowAction, redrawBox : redrawBox, focusWork : focusWork, sortSteps : sortSteps, sortWritten : sortWritten, sortSentence : sortSentence, directionWord : directionWord, sortKind : sortKind, penSpot : penSpot, PEN_INSET : PEN_INSET, PEN_SIZE : PEN_SIZE, markBox : markBox, boxOf : boxOf, aimFor : aimFor, seamAt : seamAt, renameBlock : renameBlock, setFrames : setFrames, lookOfCall : lookOfCall, lookGroups : lookGroups, sideOfCall : sideOfCall, choiceOfCall : choiceOfCall, frameWord : frameWord, frameGroups : frameGroups, frameValues : frameValues, frameTileChoice : frameTileChoice, legacyTiles : legacyTiles, identProblem : identProblem, identWhy : identWhy, sectionPen : sectionPen, carrierOf : carrierOf, seatOf : seatOf, stopsOf : stopsOf, loopStopsOf : loopStopsOf, openProperties : openProperties, readsOf : readsOf, frameCss : frameCss, paintOutline : paintOutline, elementsOfKey : elementsOfKey, keyInPage : keyInPage,
 		},
 
 		/**

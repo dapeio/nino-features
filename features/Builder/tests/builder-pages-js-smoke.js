@@ -258,7 +258,7 @@ function world( options ) {
 				if( request.action === 'builder/list' )
 					w.reply( 200, options.list );
 				else if( request.action === 'builder/blocks' )
-					w.reply( 200, { blocks : [ { key : 'hero-full', name : 'Hero', off : null }, { key : 'old', name : 'Old', off : 'gone' } ] } );
+					w.reply( 200, { blocks : [ { key : 'hero-full', name : 'Hero', off : null }, { key : 'old', name : 'Old', off : 'gone' }, { key : 'tucked', name : 'Tucked', off : null, unlisted : true } ] } );
 				else if( request.action === 'builder/create' && serving.create !== null )
 					w.reply( serving.create.status, serving.create.body );
 				else if( request.action === 'builder/create' )
@@ -398,7 +398,7 @@ function world( options ) {
 	check( 'B. the menus are boxes, one for each menu of the site, the block is a choice that begins with none and offers the blocks that are offered', ( function() {
 		const boxes = findAll( form, function( el ) { return el.type === 'checkbox' } );
 		const select = form.querySelector('select');
-		return boxes.map( function( box ) { return box.value } ).join() === 'main,footer' && form.querySelector('.nino-admin-checklist') !== null && select.children.map( function( option ) { return option.value } ).join() === ',hero-full';
+		return boxes.map( function( box ) { return box.value } ).join() === 'main,footer' && form.querySelector('.nino-admin-checklist') !== null && select.children.map( function( option ) { return option.value } ).join() === ',hero-full,tucked' && select.children.map( function( option ) { return option.textContent } ).slice( 1 ).join( '|' ) === 'Hero|Tucked · '+ W('variant/hidden');
 	} )() );
 	check( 'B. the bar has the one main button, Create page, at the right, and the shell finds it as the bar of the form', ( function() {
 		const buttons = findAll( bar, function( el ) { return el.tagName === 'BUTTON' } );
@@ -901,6 +901,16 @@ function world( options ) {
 	check( 'L. the dialog offers Standard with the form of the theme in brackets, each form as "Block · Form", the hidden form the page has chosen as the value, and none; where no theme answers, the standard form by its plain word and none',
 		formed[0].items.map( function( item ) { return item.label } ).join( '|' ) === [ W( 'frames/look-standard', 'Kopf · Voll' ), 'Kopf · Schlank', 'Kopf · Geheim', W('frames/none') ].join( '|' ) && formed[0].value === 'secret' && formed[0].note === ''
 		&& formed[1].items.map( function( item ) { return item.label } ).join( '|' ) === [ W('frames/default'), W('frames/none') ].join( '|' ) && formed[1].value === 'default' );
+
+	// What the theme hides is among the options for an account that sees it, and the answer names it: the label says so; an answer with no such name labels nothing
+	const hides = { framed : true, locked : false, missing : false, current : 'default', standard : null, labels : { secret : 'Kopf · Geheim' }, options : [ 'default', 'secret', 'none' ], hidden : [ 'secret' ] };
+	const seen = model.frameGroups( { sides : { header : hides, footer : themeless }, look : { standard : 'regular', options : [ 'narrow', 'dark' ], labels : { narrow : 'Schmal', dark : 'Dunkel' }, current : null, missing : false, locked : false, hidden : [ 'dark' ] } }, { header : 'default', footer : 'default', look : 'regular' } );
+	const unseen = model.frameGroups( { sides : { header : Object.assign( {}, hides, { hidden : undefined } ), footer : themeless }, look : { standard : 'regular', options : [ 'narrow', 'dark' ], labels : { narrow : 'Schmal', dark : 'Dunkel' }, current : null, missing : false, locked : false } }, { header : 'default', footer : 'default', look : 'regular' } );
+	const labelsOf = function( groups, key ) { return groups.find( function( group ) { return group.key === key } ).items.map( function( item ) { return item.label } ).join( '|' ) };
+
+	check( 'L. a form and a look that the answer names as hidden say so in their label, and what the answer does not name is labelled as it is',
+		labelsOf( seen, 'header' ) === [ W('frames/default'), 'Kopf · Geheim · '+ W('variant/hidden'), W('frames/none') ].join( '|' ) && labelsOf( seen, 'look' ).split( '|' ).slice( 1 ).join( '|' ) === 'Schmal|Dunkel · '+ W('variant/hidden')
+		&& labelsOf( unseen, 'header' ) === [ W('frames/default'), 'Kopf · Geheim', W('frames/none') ].join( '|' ) && labelsOf( unseen, 'look' ).split( '|' ).slice( 1 ).join( '|' ) === 'Schmal|Dunkel' );
 
 	const odd = model.frameGroups( { sides : { header : Object.assign( {}, both, { missing : true, current : 'gone', options : [ 'default', 'none' ] } ), footer : Object.assign( {}, both, { locked : true } ) } }, { header : 'gone', footer : 'default' } );
 

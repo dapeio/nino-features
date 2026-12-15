@@ -258,6 +258,10 @@
 	font-weight: 600;
 }
 
+.builder-tile-hidden {
+	align-self: flex-start;
+}
+
 /* The extended view: the tree of a block, in the column that is the outline of the page */
 :is( #builder-app, .builder-hosted ) .builder-adv-tree {
 	display: grid;

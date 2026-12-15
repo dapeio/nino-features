@@ -379,7 +379,16 @@ $theme = [ 'looks' => [ 'narrow', 'dark', 'wide' ], 'standard' => 'regular', 'la
 
 check( 'a page offers the standard look, the looks of the theme that are not hidden - in the order of the theme - and the words they are called by; it has chosen none, nothing is missing and the call can be written; a page that calls no head has none to choose',
 	( $offer['look']['standard'] ?? '' ) === 'regular' && ( $offer['look']['options'] ?? [] ) === [ 'narrow', 'wide' ] && ( $offer['look']['labels'] ?? [] ) === [ 'narrow' => [ 'de_DE' => 'Schmal', 'en_US' => 'Narrow' ] ]
-	&& array_key_exists( 'current', $offer['look'] ?? [] ) === true && $offer['look']['current'] === null && $offer['look']['missing'] === false && $offer['look']['locked'] === false && array_key_exists( 'look', $bare ) === true && $bare['look'] === null );
+	&& array_key_exists( 'current', $offer['look'] ?? [] ) === true && $offer['look']['current'] === null && $offer['look']['missing'] === false && $offer['look']['locked'] === false && array_key_exists( 'look', $bare ) === true && $bare['look'] === null
+	&& array_key_exists( 'hidden', $offer['look'] ?? [] ) === false );
+
+// An account that holds the right to see what is hidden is offered every look, in the order of the theme, and the answer names the hidden ones; the one without it has no such name in its answer
+ninoUser( $site, 'designer-sees@example.com', [ '/_admin/builder/manage', '/_admin/builder/design/*', '/_admin/routes/manage', '/_admin/builder/hidden' ] );
+[ , $seesOffer ] = pfCall( $site, 'builder/pageframes', [ 'template' => 'page-home' ] );
+ninoUser( $site, 'designer@example.com', $designer );
+
+check( 'an account that sees what is hidden is offered the look the theme hides, in the order of the theme, and the answer says which looks are hidden - the labels name the hidden look as well',
+	( $seesOffer['look']['options'] ?? [] ) === [ 'narrow', 'dark', 'wide' ] && ( $seesOffer['look']['hidden'] ?? [] ) === [ 'dark' ] && ( $seesOffer['look']['labels'] ?? [] ) === [ 'narrow' => [ 'de_DE' => 'Schmal', 'en_US' => 'Narrow' ], 'dark' => 'Dark' ] && ( $seesOffer['look']['standard'] ?? '' ) === 'regular' && ( $seesOffer['look']['locked'] ?? true ) === false );
 
 // The line goes behind the head, on a line of its own, and nothing else of the page changes
 [ $wrote ] = pfCall( $site, 'builder/save', [ 'template' => 'page-home', 'tree' => $withLook( $open['tree'], 'narrow' ), 'texts' => $open['texts'], 'base' => $open['stamp'] ] );
@@ -560,6 +569,14 @@ $header = $forms['sides']['header'] ?? [];
 check( 'where a theme answers, the header offers the standard form with its name - "Block · Form" - then each form that is not hidden in the order of the theme, then none; the footer, for which the theme has no form, the standard one and none',
 	( $header['options'] ?? [] ) === [ 'default', 'slim', 'landing', 'none' ] && ( $header['standard'] ?? '' ) === $said( 'Kopf · Voll', 'Head · Full' ) && ( $header['labels'] ?? [] ) === [ 'slim' => $said( 'Kopf · Schlank', 'Head · Slim' ), 'landing' => $said( 'Kopf · Landung', 'Head · Landing' ) ]
 	&& ( $header['current'] ?? '' ) === 'default' && ( $header['missing'] ?? true ) === false && ( $forms['sides']['footer']['options'] ?? [] ) === [ 'default', 'none' ] && array_key_exists( 'standard', $forms['sides']['footer'] ?? [] ) === true && $forms['sides']['footer']['standard'] === null );
+
+ninoUser( $site, 'designer-sees@example.com', [ '/_admin/builder/manage', '/_admin/builder/design/*', '/_admin/routes/manage', '/_admin/builder/hidden' ] );
+[ , $seesForms ] = pfCall( $site, 'builder/pageframes', [ 'template' => 'page-home' ] );
+ninoUser( $site, 'designer@example.com', $designer );
+
+check( 'an account that sees what is hidden is offered the form the theme hides, in its place among the others, and the answer says which forms are hidden; the one that does not has none of them and no such name in its answer',
+	( $seesForms['sides']['header']['options'] ?? [] ) === [ 'default', 'slim', 'secret', 'landing', 'none' ] && ( $seesForms['sides']['header']['hidden'] ?? [] ) === [ 'secret' ] && ( $seesForms['sides']['footer']['hidden'] ?? null ) === []
+	&& array_key_exists( 'hidden', $header ) === false && array_key_exists( 'hidden', $forms['sides']['footer'] ?? [] ) === false && in_array( 'secret', $header['options'] ?? [], true ) === false );
 
 check( 'the answers of a site without a theme are the standard form and none, with no name for the standard form and no form',
 	( $noTheme['sides']['header']['options'] ?? [] ) === [ 'default', 'none' ] && array_key_exists( 'standard', $noTheme['sides']['header'] ?? [] ) === true && $noTheme['sides']['header']['standard'] === null && ( $noTheme['sides']['header']['labels'] ?? [] ) === [] );

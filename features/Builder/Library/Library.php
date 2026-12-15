@@ -26,10 +26,12 @@ namespace Nino\Modules\Builder {
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		string		$side					page, header or footer
+		 *	@param		bool			$sees					Whether the account sees what is left out of the choice of a page: the blocks that block.json marks unlisted and the forms it hides. A block of that kind carries 'unlisted' => true and a form of
+		 *																	that kind a fourth item, true; for an account that does not see them they are left out and the answer has no such mark
 		 *
-		 *	@return 	array											[ 'blocks' => [ key, name, description, category, origin, own, source, variants, off ], 'categories' => the words of the categories, in the order of the dialog ] - variants: [ [ name, label ], ... ], the name '' for block.tpl, [] for a block without a choice
+		 *	@return 	array											[ 'blocks' => [ key, name, description, category, origin, own, source, variants, off ], 'categories' => the words of the categories, in the order of the dialog ] - variants: [ [ name, label, missing ], ... ], the name '' for block.tpl, [] for a block without a choice
 		 */
-		public static function all( array &$appData, string $side = self::PAGE ): array {
+		public static function all( array &$appData, string $side = self::PAGE, bool $sees = false ): array {
 
 			$features = \Nino\Features::all( $appData );
 			$list = [];
@@ -37,6 +39,10 @@ namespace Nino\Modules\Builder {
 			foreach( \Nino\Blocks::all( $appData ) as $key => $block ) {
 
 				if( $block['side'] !== $side || ( ( $block['missing'] ?? [] ) === [] && self::block( $appData, (string) $key, '', $side ) === null ) )
+					continue;
+
+				// A block that block.json marks unlisted is no choice of a page: the blocks of a header and of a footer have no such mark that counts
+				if( $side === self::PAGE && $sees === false && ( $block['unlisted'] ?? false ) === true )
 					continue;
 
 				// A block that lacks the components of a feature that is off says which features: the entry is grey and is not put in
@@ -47,7 +53,7 @@ namespace Nino\Modules\Builder {
 
 				// Only the form that needs it is grey: a block whose block.tpl lacks a feature is put in as a variant that lacks none
 				// The dialog of the page offers no hidden form; the frames of the head and the foot put block.tpl in whatever they list, so their list is left whole
-				$forms = self::forms( $appData, (string) $key, $block, $side, $side === self::PAGE );
+				$forms = self::forms( $appData, (string) $key, $block, $side, $side === self::PAGE, null, $sees );
 				$open = array_filter( $forms, static fn( array $form ): bool => $form[2] === [] );
 
 				$list[] = [
@@ -61,7 +67,7 @@ namespace Nino\Modules\Builder {
 					'source'			=> (string) $block['origin'],
 					'variants'		=> $missing === [] || $open !== [] ? $forms : [],
 					'off'					=> $missing === [] || $open !== [] ? null : $missing,
-				];
+				] + ( $side === self::PAGE && $sees === true && ( $block['unlisted'] ?? false ) === true ? [ 'unlisted' => true ] : [] );
 			}
 
 			return [ 'blocks' => $list, 'categories' => self::GROUPS ];
@@ -306,6 +312,31 @@ namespace Nino\Modules\Builder {
 		}
 
 		/**
+		 *	Whether a block and one of its forms are a choice for the account that puts a block into a page: the block is not unlisted and the form is not hidden - block.tpl for '' -, or the account sees what is
+		 *	hidden. It is the rule of the dialog applied to what a request names; block() and blockOf() stay out of it, for the Theme lab puts in the blocks it works on whatever they say
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$key					The block
+		 *	@param		string		$variant			The form: '' for block.tpl
+		 *	@param		bool			$sees					Whether the account sees what is hidden
+		 *	@param		bool			$has					Whether the page has the block already: an unlisted block is then no obstacle, its forms that are hidden still are
+		 *
+		 *	@return 	bool
+		 */
+		public static function offered( array &$appData, string $key, string $variant, bool $sees, bool $has = false ): bool {
+
+			if( $sees === true )
+				return true;
+
+			$block = \Nino\Blocks::all( $appData )[$key] ?? null;
+
+			if( $block === null || ( $has === false && ( $block['unlisted'] ?? false ) === true ) )
+				return false;
+
+			return ( $variant === '' ? ( $block['hidden'] ?? false ) : ( $block['variants'][$variant]['hidden'] ?? false ) ) !== true;
+		}
+
+		/**
 		 *	The forms a block has: the standard form first, then block.tpl and the variants in the order of block.json, each under its label - what the one who puts a block in chooses from. A variant whose
 		 *	template needs a feature that is off - block.tpl as well - is listed with the keys of the features it lacks, to be shown grey and not chosen. A block that has no variant has no choice. Where the
 		 *	list is for a choice, the forms that block.json hides are left out - but the one a section has at the moment ($keep) stays, so that a section never loses its own form from its choice
@@ -316,28 +347,29 @@ namespace Nino\Modules\Builder {
 		 *	@param		string		$side
 		 *	@param		bool			$hide					Leave out the forms that are hidden
 		 *	@param		string|null	$keep				The form that stays in the list though it is hidden: '' for block.tpl; null for none
+		 *	@param		bool			$sees					Whether the account sees the forms that are hidden: with $hide they stay in the list, each with a fourth item, true
 		 *
 		 *	@return 	array											[ [ name, label, missing ], ... ], the name '' for block.tpl, missing the keys of the features a variant lacks, [] for a form that can be put in; [] where the block has no variant
 		 */
-		public static function forms( array &$appData, string $key, array $block, string $side = self::PAGE, bool $hide = false, ?string $keep = null ): array {
+		public static function forms( array &$appData, string $key, array $block, string $side = self::PAGE, bool $hide = false, ?string $keep = null, bool $sees = false ): array {
 
 			if( ( $block['variants'] ?? [] ) === [] )
 				return [];
 
 			$forms = [];
 
-			if( $hide === false || ( $block['hidden'] ?? false ) !== true || $keep === '' )
-				$forms[] = [ '', $block['form'], array_values( (array) ( $block['missing'] ?? [] ) ) ];
+			if( $hide === false || ( $block['hidden'] ?? false ) !== true || $keep === '' || $sees === true )
+				$forms[] = [ '', $block['form'], array_values( (array) ( $block['missing'] ?? [] ) ) ] + ( $hide === true && $sees === true && ( $block['hidden'] ?? false ) === true ? [ 3 => true ] : [] );
 
 			foreach( $block['variants'] as $name => $variant ) {
 
 				$lacks = array_values( (array) ( $variant['missing'] ?? [] ) );
 
-				if( $hide === true && ( $variant['hidden'] ?? false ) === true && $keep !== (string) $name )
+				if( $hide === true && ( $variant['hidden'] ?? false ) === true && $keep !== (string) $name && $sees === false )
 					continue;
 
 				if( $lacks !== [] || self::block( $appData, $key, (string) $name, $side ) !== null )
-					$forms[] = [ (string) $name, $variant['label'], $lacks ];
+					$forms[] = [ (string) $name, $variant['label'], $lacks ] + ( $hide === true && $sees === true && ( $variant['hidden'] ?? false ) === true ? [ 3 => true ] : [] );
 			}
 
 			// The standard form stands first in a list of choices; the others keep their order
@@ -358,10 +390,11 @@ namespace Nino\Modules\Builder {
 		 *	@param		array			$nodes				The tree of the page
 		 *	@param		array			$registry
 		 *	@param		string		$side					The side the roots are of: the page, or the header or the footer for a frame
+		 *	@param		bool			$sees					Whether the account sees the forms that are hidden: the items of a block of the page have them, as forms() marks them
 		 *
 		 *	@return 	array											[ [ at, state ('block', 'gone' or 'own'), and for the first two key, for 'block' name (locale => text), current (the variant, '' for block.tpl), items (as forms() has them), unknown (true where the mark names a variant the block has not) ] ]
 		 */
-		public static function shown( array &$appData, array $nodes, array $registry, string $side = self::PAGE ): array {
+		public static function shown( array &$appData, array $nodes, array $registry, string $side = self::PAGE, bool $sees = false ): array {
 
 			$out = [];
 			$listed = null;
@@ -386,7 +419,7 @@ namespace Nino\Modules\Builder {
 					continue;
 				}
 
-				$entry = [ 'at' => (int) $at, 'state' => 'block', 'key' => $marks['block'], 'name' => $block['name'], 'current' => $marks['variant'], 'items' => self::forms( $appData, $marks['block'], $block, $side, $side === self::PAGE, $marks['variant'] ) ];
+				$entry = [ 'at' => (int) $at, 'state' => 'block', 'key' => $marks['block'], 'name' => $block['name'], 'current' => $marks['variant'], 'items' => self::forms( $appData, $marks['block'], $block, $side, $side === self::PAGE, $marks['variant'], $sees ) ];
 
 				// A mark that names a variant the block has not is told so, and not shown as the word it is
 				if( $marks['variant'] !== '' && isset( $block['variants'][$marks['variant']] ) === false )
@@ -407,10 +440,11 @@ namespace Nino\Modules\Builder {
 		 *	@param		array			$registry
 		 *	@param		string		$name					The variant, '' for block.tpl
 		 *	@param		string		$side					The side the block is of: the page, or the header or the footer for a frame
+		 *	@param		bool			$sees					Whether the account sees the forms that are hidden: it may change to one
 		 *
 		 *	@return 	array|string							[ 'node' => the new root, 'block' => as block() answers it for the variant, 'was' => the marks the root had ] - or why there is none: 'own' for a root that carries no marks or has no id, 'gone' for a block the project has not, 'variant' for a variant it has not and for a hidden form the root does not have
 		 */
-		public static function variant( array &$appData, array $node, array $registry, string $name, string $side = self::PAGE ): array|string {
+		public static function variant( array &$appData, array $node, array $registry, string $name, string $side = self::PAGE, bool $sees = false ): array|string {
 
 			$marks = Tree::marks( $node );
 			$idName = isset( $registry[$node['n'] ?? ''] ) === true ? Tree::idAttribute( $registry[$node['n']] ) : '';
@@ -429,8 +463,8 @@ namespace Nino\Modules\Builder {
 			if( $block === null )
 				return 'variant';
 
-			// A form that is hidden is not a choice of a page: the section that has it keeps it, and no other section changes to it. The frames of the head and the foot hide nothing
-			if( $side === self::PAGE && $name !== $marks['variant'] && ( $name === '' ? ( $listed['hidden'] ?? false ) : ( $listed['variants'][$name]['hidden'] ?? false ) ) === true )
+			// A form that is hidden is not a choice of a page: the section that has it keeps it, and no other section changes to it - unless the account sees what is hidden. The frames of the head and the foot hide nothing
+			if( $side === self::PAGE && $sees === false && $name !== $marks['variant'] && ( $name === '' ? ( $listed['hidden'] ?? false ) : ( $listed['variants'][$name]['hidden'] ?? false ) ) === true )
 				return 'variant';
 
 			return [ 'node' => Tree::renamed( $block['tree'][0], $registry, $block['id'], $id ), 'block' => $block, 'was' => $marks ];

@@ -150,7 +150,7 @@ const words = {
 	[ 'home', 'not-found', 'runtime' ].forEach( function( key ) { asked.add( 'list/locked-'+ key ) } );
 	asked.add('new/copy');
 	[ 'header', 'footer' ].forEach( function( key ) { asked.add( 'frame/'+ key ) } );
-	[ 'content', 'build', 'design', 'content-edit', 'build-edit', 'design-edit' ].forEach( function( key ) { asked.add( 'scope/'+ key ) } );
+	[ 'content', 'build', 'design', 'hidden', 'content-edit', 'build-edit', 'design-edit', 'hidden-show' ].forEach( function( key ) { asked.add( 'scope/'+ key ) } );
 	// The two placeholders of the kernel, which the script puts together from their addresses
 	[ 'landscape', 'mark' ].forEach( function( key ) { asked.add( 'place/ph-'+ key ) } );
 	// The failure of a load is the one the shell's panel() asks for by the name of the panel

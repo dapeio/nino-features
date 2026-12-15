@@ -267,10 +267,11 @@ namespace Nino\Modules\Builder {
 		 *	@param		mixed			$inserted			id of the root of a block that was put in => the key of the block and, behind a slash, the name of its variant; \Nino\Blocks is asked for both, and the root must carry them as its marks
 		 *	@param		int				$level				The step the account holds
 		 *	@param		mixed			$chosen				uri of a slot of the page => [ label, width, height, file ]: the pictures a person made and has not saved
+		 *	@param		bool			$sees					Whether the account sees what is left out of the choice of a page: a block that block.json marks unlisted and a form it hides may be claimed. Where it does not, a claim of such a form holds only for the root of that id in the page as it is saved, and a claim of an unlisted block that the page has in any root holds for every form that is not hidden
 		 *
 		 *	@return 	array											'source', 'draft' (the source as a draft draws it), 'tree', 'sources', 'formats', 'texts' (key => language => text as it is kept), 'slots' (the slots of the copies and of the blocks put in, uri => slot), 'files', 'findings' (what the register has against the tree, for the screen of a person who designs) - or 'failure' => [ status, message, code, params, field ]
 		 */
-		public static function prepare( array &$appData, string $template, array $state, mixed $tree, mixed $texts, mixed $copies = [], mixed $inserted = [], int $level = \Nino\Modules\Builder::LEVEL_CONTENT, mixed $chosen = [] ): array {
+		public static function prepare( array &$appData, string $template, array $state, mixed $tree, mixed $texts, mixed $copies = [], mixed $inserted = [], int $level = \Nino\Modules\Builder::LEVEL_CONTENT, mixed $chosen = [], bool $sees = false ): array {
 
 			$registry = \Nino\Components::components( $appData );
 			$canonical = \Nino\Modules\Builder\Tree::canonical( $appData, $tree );
@@ -301,6 +302,37 @@ namespace Nino\Modules\Builder {
 
 				if( $block === null )
 					return [ 'failure' => [ 403, 'the block is none that is offered', 'builder_block', [], 'blocks' ] ];
+
+				// What is left out of the choice of a page is put in by the account that sees it, and kept by every account where the page has it. The page as it is saved says what it has: a root with the same block - whatever
+				// its id, for a section may be copied - lets the block be changed to any form that is not hidden, whatever the block is marked, and a hidden form is kept where the root of this id has exactly that form
+				if( \Nino\Modules\Builder\Library::sideOf( $template ) === \Nino\Modules\Builder\Library::PAGE && $sees === false ) {
+
+					$hasBlock = false;
+					$hasForm = false;
+					$clash = false;
+
+					foreach( $old as $node ) {
+
+						if( isset( $node['n'] ) === false || isset( $registry[$node['n']] ) === false )
+							continue;
+
+						$marks = \Nino\Modules\Builder\Tree::marks( $node );
+						$here = ( $name = \Nino\Modules\Builder\Tree::idAttribute( $registry[$node['n']] ) ) !== '' && ( $node['a'][$name] ?? null ) === $id;
+
+						// The id of a root that is another block, or no block, is not the claim's: the claim does not take it over
+						$clash = $clash || ( $here === true && ( $marks === null || $marks['block'] !== $key ) );
+
+						if( $marks !== null && $marks['block'] === $key ) {
+							$hasBlock = true;
+							$hasForm = $hasForm || ( $here === true && $marks['variant'] === $variant );
+						}
+					}
+
+					$hasBlock = $hasBlock && $clash === false;
+
+					if( $hasForm === false && \Nino\Modules\Builder\Library::offered( $appData, $key, $variant, false, $hasBlock ) === false )
+						return [ 'failure' => [ 403, 'the block is none that is offered', 'builder_block', [], 'blocks' ] ];
+				}
 
 				$blocks[$id] = $block;
 

@@ -348,9 +348,17 @@ namespace Nino\Modules\Builder {
 			[ 'text' => $text, 'given' => $given, 'navs' => $navs, 'slug' => $slug ] = $form;
 
 			$template = 'page-'. $slug;
-			$block = $key === '' ? null : Library::block( $appData, $key, '' );
+			// The form a block is put in is its standard form, the one that is offered where a person makes no choice: block.tpl may be a form that is hidden
+			$shape = $key === '' ? '' : (string) ( \Nino\Blocks::all( $appData )[$key]['standard'] ?? '' );
+			$block = $key === '' ? null : Library::block( $appData, $key, $shape );
 
-			if( $key !== '' && $block === null )
+			// A standard form that needs a feature which is off is no form to put in: the page has block.tpl then, where block.tpl is offered
+			if( $block === null && $shape !== '' ) {
+				$shape = '';
+				$block = Library::block( $appData, $key, $shape );
+			}
+
+			if( $key !== '' && ( $block === null || Library::offered( $appData, $key, $shape, \Nino\Modules\Builder::sees( $appData ) ) === false ) )
 				return [ 'failure' => [ 403, 'the block is none that is offered', 'builder_block', [], 'block' ] ];
 
 			$registry = \Nino\Components::components( $appData );

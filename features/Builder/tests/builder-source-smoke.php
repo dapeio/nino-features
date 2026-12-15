@@ -1244,6 +1244,10 @@ $routed = sourceCall( $site, 'builder/create', [ 'names' => [ 'de_DE' => 'Varian
 \Nino\Filesystem::putFileContent( $site, '/templates/page-variants.tpl', $vSource( $put( 'split-image-text' ), $put( 'hero-full' ), $put( 'list-over-elements' ) ) );
 $site['/nino/html/images']['/template/page-variants/split/picture'] = [ 'label' => 'Picture', 'width' => 1200, 'height' => 900, 'filename' => null ];
 $site['/nino/html/images']['/template/page-variants/hero/background'] = [ 'label' => 'Background', 'width' => 1920, 'height' => 1080, 'filename' => null ];
+// the slots are kept in the file of the project, as a save reads them: a save of this page gives the page its words and its pictures, and answers 500 for a slot that only the memory has
+$kept = \Nino\Filesystem::getFileContent( $site, '/config.php', [] );
+$kept['/nino/html/images'] = $site['/nino/html/images'];
+\Nino\Filesystem::putFileContent( $site, '/config.php', $kept );
 
 ninoUser( $site, 'variants-design@example.com', [ '/_admin/builder/manage', '/_admin/builder/design/*' ] );
 [ $status, $variantsOpen ] = sourceCall( $site, 'builder/open', [ 'template' => 'page-variants' ] );
@@ -1561,19 +1565,29 @@ $formsTree = static function( string $form ) use ( &$site, $vTree, $splitAt ): a
 
 	return $tree;
 };
-$formsShown = static function( string $form ) use ( &$site, $formsTree ): array {
+// A form that block.json hides is kept by the section that has it, and a section is what the saved page has: the account that does not see what is hidden is held to the page as it is saved, so the page is
+// saved with the form on it before the section is asked about
+$onForm = static function( string $form ) use ( &$site, $formsTree ): array {
 
-	[ , $preview ] = sourceCall( $site, 'builder/preview', [ 'template' => 'page-variants', 'tree' => $formsTree( $form ), 'texts' => [], 'inserted' => [ 'tripled' => 'tripled'. ( $form === '' ? '' : '/'. $form ) ] ] );
+	$tree = $formsTree( $form );
+
+	\Nino\Filesystem::putFileContent( $site, '/templates/page-variants.tpl', (string) ( \Nino\Modules\Builder\Tree::canonical( $site, $tree )[0] ?? '' ) );
+
+	return $tree;
+};
+$formsShown = static function( string $form ) use ( &$site, $onForm ): array {
+
+	[ , $preview ] = sourceCall( $site, 'builder/preview', [ 'template' => 'page-variants', 'tree' => $onForm( $form ), 'texts' => [], 'inserted' => [ 'tripled' => 'tripled'. ( $form === '' ? '' : '/'. $form ) ] ] );
 
 	return array_values( array_filter( $preview['variants'] ?? [], static fn( array $entry ): bool => ( $entry['key'] ?? '' ) === 'tripled' ) );
 };
 $onBase = $formsShown( '' );
 $onCee = $formsShown( 'cee' );
-[ $toCee, $toCeeBody ] = $choose( $formsTree( '' ), $splitAt, 'cee' );
-[ $toBee ] = $choose( $formsTree( '' ), $splitAt, 'bee' );
-[ $toBeeFromCee ] = $choose( $formsTree( 'cee' ), $splitAt, 'bee' );
-[ $toBase ] = $choose( $formsTree( 'cee' ), $splitAt, '' );
-[ $toSame ] = $choose( $formsTree( 'cee' ), $splitAt, 'cee' );
+[ $toCee, $toCeeBody ] = $choose( $onForm( '' ), $splitAt, 'cee' );
+[ $toBee ] = $choose( $onForm( '' ), $splitAt, 'bee' );
+[ $toBeeFromCee ] = $choose( $onForm( 'cee' ), $splitAt, 'bee' );
+[ $toBase ] = $choose( $onForm( 'cee' ), $splitAt, '' );
+[ $toSame ] = $choose( $onForm( 'cee' ), $splitAt, 'cee' );
 $beeRoot = \Nino\Modules\Builder\Library::block( $site, 'tripled', 'bee' )['tree'][0]['a'] ?? [];
 
 // block.tpl hidden: a section that has it keeps it in its choice, behind the standard form, and no other section is set to it
@@ -1591,9 +1605,9 @@ $formBase = \Nino\Modules\Builder\Custom::write( $site, 'tripled', [
 unset( $site['./nino/blocks/state'] );
 $baseHidden = $formsShown( '' );
 $baseHiddenOffered = array_column( ( sourceCall( $site, 'builder/blocks' )[1]['blocks'] ?? [] ), 'variants', 'key' )['tripled'] ?? [];
-[ $beeToBase ] = $choose( $formsTree( 'bee' ), $splitAt, '' );
-[ $baseToBase ] = $choose( $formsTree( '' ), $splitAt, '' );
-[ $ceeToBase, $ceeToBaseBody ] = $choose( $formsTree( 'cee' ), $splitAt, '' );
+[ $beeToBase ] = $choose( $onForm( 'bee' ), $splitAt, '' );
+[ $baseToBase ] = $choose( $onForm( '' ), $splitAt, '' );
+[ $ceeToBase, $ceeToBaseBody ] = $choose( $onForm( 'cee' ), $splitAt, '' );
 
 check( 'a block whose block.tpl is hidden: the dialog offers bee and cee, a section that has block.tpl keeps it in its choice - bee, block.tpl, cee - and the section of another form is refused the switch to it (403, the code of a variant)',
 	isset( $formBase['key'] ) === true && array_column( $baseHiddenOffered, 0 ) === [ 'bee', 'cee' ] && count( $baseHidden ) === 1 && array_column( $baseHidden[0]['items'], 0 ) === [ 'bee', '', 'cee' ] && $baseHidden[0]['current'] === ''
@@ -1604,6 +1618,213 @@ check( 'a block of three forms, bee the standard and cee hidden, is offered as b
 	&& count( $onBase ) === 1 && array_column( $onBase[0]['items'], 0 ) === [ 'bee', '' ] && count( $onCee ) === 1 && array_column( $onCee[0]['items'], 0 ) === [ 'bee', '', 'cee' ] && $onCee[0]['current'] === 'cee'
 	&& $toCee === 403 && ( $toCeeBody['code'] ?? '' ) === 'builder_variant' && $toBee === 200 && $toBeeFromCee === 200 && $toBase === 200 && $toSame === 200
 	&& ( $beeRoot['block'] ?? '' ) === 'tripled' && ( $beeRoot['variant'] ?? '' ) === 'bee' );
+\Nino\Filesystem::putFileContent( $site, '/templates/page-variants.tpl', $staySource );
+
+// what block.json leaves out of the choice - a block that is unlisted, a form that is hidden - is offered to an account that holds the right to see it, with a mark, and to no other; the server holds the same line where a block is
+// put in, a tile is drawn and a page is made, and what a saved page has stays with every account. 'tucked' is unlisted and has a hidden variant, 'shy' is listed and has one, 'tripled' has block.tpl hidden and bee as its
+// standard form, 'fall' and 'fallh' have a standard form that needs a feature which is off (block.tpl is shown for the one and hidden for the other), 'hdr' is an unlisted block of a header
+$hideWrite = static function( string $key, array $json, array $forms ) use ( &$site, $formName, $formWrap, $formText ): array {
+
+	$variants = [];
+
+	foreach( $forms as $name => $more )
+		$variants[$name] = [ 'label' => $formName( ucfirst( $name ) ) ] + ( $more[1] ?? [] );
+
+	return \Nino\Modules\Builder\Custom::write( $site, $key, [
+		'json'			=> json_encode( [ 'name' => $formName( ucfirst( $key ) ), 'description' => $formName( ucfirst( $key ) ), 'category' => 'content', 'rank' => 97, 'images' => new \stdClass() ] + ( $forms === [] ? [] : [ 'label' => $formName( 'Base' ) ] ) + $json
+			+ ( $forms === [] ? [] : [ 'variants' => $variants ] ) ). "\n",
+		'tpl'				=> $formWrap( $key, '' ),
+		'variants'	=> array_map( static fn( array $more ): string => $formWrap( $key, $more[0] ), $forms ),
+		'texts'			=> $formText,
+	] );
+};
+$title = "\t\t\t[section-title ~title]\n";
+$formWrote = \Nino\Modules\Builder\Custom::write( $site, 'tripled', [
+	'json'			=> json_encode( [ 'name' => $formName( 'Tripled' ), 'description' => $formName( 'Tripled' ), 'category' => 'content', 'rank' => 95, 'images' => new \stdClass(), 'label' => $formName( 'Base' ), 'standard' => 'bee', 'hidden' => true,
+		'variants' => [ 'cee' => [ 'label' => $formName( 'Cee' ) ], 'bee' => [ 'label' => $formName( 'Bee' ) ] ] ] ). "\n",
+	'tpl'				=> $formWrap( 'tripled', '' ),
+	'variants'	=> [ 'cee' => $formWrap( 'tripled', $title ), 'bee' => $formWrap( 'tripled', $title. $title ) ],
+	'texts'			=> $formText,
+] );
+$tuckedWrote = $hideWrite( 'tucked', [ 'unlisted' => true ], [ 'wide' => [ $title ], 'secret' => [ $title. $title, [ 'hidden' => true ] ] ] );
+$shyWrote = $hideWrite( 'shy', [], [ 'open' => [ $title ], 'secret' => [ $title. $title, [ 'hidden' => true ] ] ] );
+$offWrap = static fn( string $key ): string => str_replace( '[section-title ~title]', '[section-title ~title]'. "\n\t\t\t".'[copy text="x"]', $formWrap( $key, $title ) );
+
+foreach( [ 'fall' => [], 'fallh' => [ 'hidden' => true ] ] as $key => $more )
+	\Nino\Modules\Builder\Custom::write( $site, $key, [
+		'json'			=> json_encode( [ 'name' => $formName( ucfirst( $key ) ), 'description' => $formName( ucfirst( $key ) ), 'category' => 'content', 'rank' => 97, 'images' => new \stdClass(), 'label' => $formName( 'Base' ), 'standard' => 'fx',
+			'variants' => [ 'fx' => [ 'label' => $formName( 'Fx' ) ] ] ] + $more ). "\n",
+		'tpl'				=> $formWrap( $key, '' ),
+		'variants'	=> [ 'fx' => $offWrap( $key ) ],
+		'texts'			=> $formText,
+	] );
+
+$hdrWrote = \Nino\Modules\Builder\Custom::write( $site, 'hdr', [
+	'json'			=> json_encode( [ 'name' => $formName( 'Hdr' ), 'description' => $formName( 'Hdr' ), 'category' => 'header', 'rank' => 5, 'images' => new \stdClass(), 'unlisted' => true ] ). "\n",
+	'tpl'				=> "[header-wrap id=\"hdr\"]\n\t[header-logo]\n[/header-wrap]",
+	'texts'			=> [ 'en_US' => "{}\n", 'de_DE' => "{}\n" ],
+] );
+\Nino\Blocks::forget( $site );
+unset( $site['./nino/blocks/state'] );
+$treeWith = static function( string $key, string $form ) use ( &$site, $vTree, $splitAt ): array {
+
+	$tree = $vTree;
+	$tree[(int) $splitAt] = \Nino\Modules\Builder\Library::block( $site, $key, $form )['tree'][0] ?? [];
+
+	return $tree;
+};
+// the page as it is saved, with the section of a form in it: the way a page has what it has
+$savedWith = static function( array $tree ) use ( &$site, $staySource ): void {
+	\Nino\Filesystem::putFileContent( $site, '/templates/page-variants.tpl', $tree === [] ? $staySource : (string) ( \Nino\Modules\Builder\Tree::canonical( $site, $tree )[0] ?? '' ) );
+};
+// the words of a block put in, as a save carries them
+$wordsOf = static function( string $key, string $form ) use ( &$site ): array {
+
+	$block = \Nino\Modules\Builder\Library::block( $site, $key, $form );
+	$texts = [];
+
+	foreach( \Nino\Modules\Builder\Library::places( (array) $block, (string) ( $block['id'] ?? '' ), 'page-variants' ) as $place )
+		if( $place['kind'] !== 'image' )
+			foreach( [ 'de_DE', 'en_US' ] as $locale )
+				$texts[$place['key']][$locale] = (string) ( $block['texts'][$locale][$place['name']] ?? '' );
+
+	return $texts;
+};
+$claimOf = static fn( string $key, string $form ): array => [ $key => $key. ( $form === '' ? '' : '/'. $form ) ];
+$sceneOf = static function( int $round ) use ( &$site, $treeWith, $savedWith, $wordsOf, $claimOf, $choose, $splitAt, $staySource ): array {
+
+	$scene = [];
+	// a save keeps the words of the section it puts in under the page: the words are what the page had before, when the scene is over
+	$wordsKept = [ 'de_DE' => \Nino\Filesystem::getFileContent( $site, '/text/de_DE.php', [] ), 'en_US' => \Nino\Filesystem::getFileContent( $site, '/text/en_US.php', [] ) ];
+	$draft = static fn( string $key, string $form ): array => sourceCall( $site, 'builder/preview', [ 'template' => 'page-variants', 'tree' => $treeWith( $key, $form ), 'texts' => [], 'inserted' => $claimOf( $key, $form ) ] );
+	$answer = static fn( array $call ): array => [ $call[0], $call[1]['code'] ?? '' ];
+	$save = static function( string $key, string $form ) use ( &$site, $treeWith, $wordsOf, $claimOf ): array {
+
+		[ , $open ] = sourceCall( $site, 'builder/open', [ 'template' => 'page-variants' ] );
+
+		return sourceCall( $site, 'builder/save', [ 'template' => 'page-variants', 'tree' => $treeWith( $key, $form ), 'texts' => $wordsOf( $key, $form ), 'inserted' => $claimOf( $key, $form ), 'base' => $open['stamp'] ?? '' ] );
+	};
+	$forms = static fn( array $list ): array => array_map( static fn( array $form ): string => $form[0]. ( ( $form[3] ?? false ) === true ? '!' : '' ), $list );
+
+	$savedWith( [] );
+	[ , $listed ] = sourceCall( $site, 'builder/blocks' );
+	$entries = array_column( $listed['blocks'] ?? [], null, 'key' );
+	$scene['listed'] = [ isset( $entries['tucked'] ), $entries['tucked']['unlisted'] ?? null, $forms( $entries['tripled']['variants'] ?? [] ), isset( $entries['tripled']['unlisted'] ), $forms( $entries['shy']['variants'] ?? [] ), isset( $entries['shy']['unlisted'] ) ];
+	$scene['header'] = isset( array_column( \Nino\Modules\Builder\Library::all( $site, 'header', \Nino\Modules\Builder::sees( $site ) )['blocks'], null, 'key' )['hdr'] );
+	$scene['block'] = [ sourceCall( $site, 'builder/block', [ 'key' => 'tucked' ] )[0], sourceCall( $site, 'builder/block', [ 'key' => 'tripled' ] )[0], sourceCall( $site, 'builder/block', [ 'key' => 'tripled', 'variant' => 'bee' ] )[0],
+		sourceCall( $site, 'builder/block', [ 'key' => 'shy', 'variant' => 'secret' ] )[0], sourceCall( $site, 'builder/block', [ 'key' => 'shy', 'variant' => 'open' ] )[0] ];
+	$scene['tile'] = [ sourceCall( $site, 'builder/tile', [ 'template' => 'page-variants', 'key' => 'tucked' ] )[0], sourceCall( $site, 'builder/tile', [ 'template' => 'page-variants', 'key' => 'tripled' ] )[0],
+		sourceCall( $site, 'builder/tile', [ 'template' => 'page-variants', 'key' => 'tripled', 'variant' => 'bee' ] )[0], sourceCall( $site, 'builder/tile', [ 'template' => 'page-variants', 'key' => 'shy', 'variant' => 'secret' ] )[0] ];
+	$scene['claim'] = array_map( $answer, [ $draft( 'tucked', '' ), $draft( 'tripled', '' ), $draft( 'tripled', 'bee' ), $draft( 'shy', 'secret' ), $draft( 'shy', 'open' ) ] );
+	$scene['save'] = array_map( $answer, [ $save( 'tucked', '' ), $save( 'shy', 'secret' ), $save( 'shy', 'open' ) ] );
+	$savedWith( [] );
+
+	// a section of bee changes to block.tpl, which is hidden: the account that sees what is hidden may, the other is refused with the code of a variant
+	$scene['switch'] = $answer( $choose( $treeWith( 'tripled', 'bee' ), $splitAt, '' ) );
+
+	// the page has the unlisted block already: the account that does not see it changes the section to a form that is not hidden - and is refused the hidden one - and puts the block in nowhere else
+	$savedWith( $treeWith( 'tucked', '' ) );
+	$scene['has'] = [ $answer( $choose( $treeWith( 'tucked', '' ), $splitAt, 'wide' ) ), $answer( $choose( $treeWith( 'tucked', '' ), $splitAt, 'secret' ) ), $answer( $draft( 'tucked', 'wide' ) ), $answer( $save( 'tucked', 'wide' ) ) ];
+	// a copy of the section - another id, the form of the section - changes its form before the page is saved: the page has the block, and a copy is allowed to every account
+	$copied = $treeWith( 'tucked', '' );
+	$copy = $copied[(int) $splitAt];
+	$copy['a']['id'] = 'tucked-2';
+	array_splice( $copied, (int) $splitAt + 1, 0, [ $copy ] );
+	$scene['copy'] = [ $answer( $choose( $copied, (string) ( (int) $splitAt + 1 ), 'wide' ) ), $answer( $choose( $copied, (string) ( (int) $splitAt + 1 ), 'secret' ) ) ];
+	$savedWith( [] );
+	$scene['hasnot'] = $answer( $draft( 'tucked', 'wide' ) );
+
+	// a root of another block at the id is not taken over by the claim of an unlisted block, though the page carries that block elsewhere: the page has shy at the id and tucked in another root
+	$both = $treeWith( 'shy', '' );
+	$tuckedRoot = $treeWith( 'tucked', '' )[(int) $splitAt];
+	array_splice( $both, (int) $splitAt + 1, 0, [ $tuckedRoot ] );
+	$savedWith( $both );
+	$moved = $both;
+	$moved[(int) $splitAt] = $treeWith( 'tucked', 'wide' )[(int) $splitAt];
+	$moved[(int) $splitAt]['a']['id'] = 'shy';
+	$scene['other'] = $answer( sourceCall( $site, 'builder/preview', [ 'template' => 'page-variants', 'tree' => $moved, 'texts' => [], 'inserted' => [ 'shy' => 'tucked/wide' ] ] ) );
+
+	// a section that says in the tree it has the hidden form, which the saved page has not: the switch to it is the claim, and it is refused
+	$savedWith( $treeWith( 'shy', '' ) );
+	$scene['forged'] = $answer( $choose( $treeWith( 'shy', 'secret' ), $splitAt, 'secret' ) );
+	[ , $open ] = sourceCall( $site, 'builder/open', [ 'template' => 'page-variants' ] );
+	[ , $preview ] = sourceCall( $site, 'builder/preview', [ 'template' => 'page-variants', 'tree' => $treeWith( 'shy', '' ), 'texts' => [] ] );
+	$held = static fn( array $answer ): array => $forms( array_values( array_filter( $answer['variants'] ?? [], static fn( array $entry ): bool => ( $entry['key'] ?? '' ) === 'shy' ) )[0]['items'] ?? [] );
+	[ , $kept ] = sourceCall( $site, 'builder/save', [ 'template' => 'page-variants', 'tree' => $treeWith( 'shy', '' ), 'texts' => [], 'base' => $open['stamp'] ?? '' ] );
+	$scene['section'] = [ $held( $open ), $held( $preview ), $held( $kept ) ];
+	$savedWith( [] );
+
+	// a new page starts with the standard form; where that needs a feature that is off it is block.tpl, as far as that is offered
+	$scene['create'] = [];
+
+	foreach( [ 'tucked', 'tripled', 'fall', 'fallh' ] as $key ) {
+
+		[ $status, $made ] = sourceCall( $site, 'builder/create', [ 'names' => [ 'de_DE' => 'Neu '. $key, 'en_US' => 'New '. $key ], 'addresses' => [ 'de_DE' => '/neu-'. $key. '-'. $round, 'en_US' => '/new-'. $key. '-'. $round ], 'navs' => [], 'block' => $key ] );
+		$source = isset( $made['template'] ) === true ? (string) @file_get_contents( ninoSandboxDir( $site ). '/private/templates/'. $made['template']. '.tpl' ) : '';
+		$scene['create'][$key] = [ $status, $made['code'] ?? '', str_contains( $source, 'variant="bee"' ), str_contains( $source, 'block="'. $key. '"' ), str_contains( $source, 'variant="fx"' ) ];
+	}
+
+	// the header: what a block of the header says of unlisted counts for no account, and a header that is changed to it is no claim of a page
+	$frame = "[header-wrap id=\"old-head\"]\n[/header-wrap]\n";
+	\Nino\Filesystem::putFileContent( $site, '/templates/frame-header.tpl', $frame );
+	$state = \Nino\Modules\Builder\Store::state( $site, 'frame-header' );
+	$headBlock = \Nino\Modules\Builder\Library::block( $site, 'hdr', '', 'header' );
+	$prepared = $state === null || $headBlock === null ? [ 'failure' => [ 0, '', 'none' ] ] : \Nino\Modules\Builder\Store::prepare( $site, 'frame-header', $state, $headBlock['tree'], [], [], [ 'hdr' => 'hdr' ], \Nino\Modules\Builder::level( $site ), [], \Nino\Modules\Builder::sees( $site ) );
+	$scene['frame'] = $prepared['failure'][2] ?? 'ok';
+
+	foreach( $wordsKept as $locale => $words )
+		\Nino\Filesystem::putFileContent( $site, '/text/'. $locale. '.php', $words );
+
+	return $scene;
+};
+ninoUser( $site, 'designer-plain@example.com', [ '/_admin/builder/manage', '/_admin/builder/design/*', '/_admin/routes/manage' ] );
+$plainScene = $sceneOf( 0 );
+ninoUser( $site, 'designer-sees@example.com', [ '/_admin/builder/manage', '/_admin/builder/design/*', '/_admin/routes/manage', '/_admin/builder/hidden' ] );
+$seesScene = $sceneOf( 1 );
+ninoUser( $site, 'builder-sees@example.com', [ '/_admin/builder/manage', '/_admin/builder/build/edit', '/_admin/routes/manage', '/_admin/builder/hidden' ] );
+$buildForms = [];
+
+foreach( [ 'build-plain' => [], 'build-sees' => [ '/_admin/builder/hidden' ] ] as $who => $more ) {
+
+	ninoUser( $site, $who. '@example.com', array_merge( [ '/_admin/builder/manage', '/_admin/builder/build/edit', '/_admin/routes/manage' ], $more ) );
+	$savedWith( $treeWith( 'shy', '' ) );
+	[ , $buildOpen ] = sourceCall( $site, 'builder/open', [ 'template' => 'page-variants' ] );
+	$buildForms[$who] = array_map( static fn( array $form ): string => $form[0]. ( ( $form[3] ?? false ) === true ? '!' : '' ), array_values( array_filter( $buildOpen['variants'] ?? [], static fn( array $entry ): bool => ( $entry['key'] ?? '' ) === 'shy' ) )[0]['items'] ?? [] );
+}
+
+ninoUser( $site, 'builder-sees@example.com', [ '/_admin/builder/manage', '/_admin/builder/build/edit', '/_admin/routes/manage', '/_admin/builder/hidden' ] );
+$buildSees = [ sourceCall( $site, 'builder/block', [ 'key' => 'tucked' ] )[0], sourceCall( $site, 'builder/pageframes', [ 'template' => 'page-variants' ] )[0] ];
+\Nino\Filesystem::putFileContent( $site, '/templates/page-variants.tpl', $staySource );
+
+check( 'an account without the right to see what is hidden is not offered a block that block.json marks unlisted, and the forms of a block are the visible ones, with no mark in the answer: the list has no tucked, bee and cee for the block whose block.tpl is hidden, open for the block with a hidden variant, and no mark on any - and a block of the header is listed whatever it says of unlisted',
+	$tuckedWrote['key'] === 'tucked' && $shyWrote['key'] === 'shy' && $hdrWrote['key'] === 'hdr' && $plainScene['listed'] === [ false, null, [ 'bee', 'cee' ], false, [ '', 'open' ], false ] && $plainScene['header'] === true );
+check( 'an account without the right is refused what is left out of the choice where a block is put in: block, tile, a draft or a save that claims it and a new page - 403, the code of a block - for the unlisted block, for the hidden form of block.tpl and for a hidden variant, and takes what is offered - bee, the standard form, which a new page has though block.tpl is hidden',
+	$plainScene['block'] === [ 403, 403, 200, 403, 200 ] && $plainScene['tile'] === [ 403, 403, 200, 403 ] && $plainScene['claim'] === [ [ 403, 'builder_block' ], [ 403, 'builder_block' ], [ 200, '' ], [ 403, 'builder_block' ], [ 200, '' ] ]
+	&& $plainScene['save'] === [ [ 403, 'builder_block' ], [ 403, 'builder_block' ], [ 200, '' ] ] && $plainScene['switch'] === [ 403, 'builder_variant' ]
+	&& $plainScene['create']['tucked'] === [ 403, 'builder_block', false, false, false ] && $plainScene['create']['tripled'] === [ 200, '', true, true, false ] );
+check( 'an account that holds the right is offered the block that is unlisted, marked, and every form of a block, the hidden one marked: the list has tucked with unlisted, the forms bee, block.tpl and cee - block.tpl alone marked - and the hidden variant of shy - and it puts in what is left out: block, tile, a draft and a save that claim it, a change of a section to the form that is hidden and a new page, whose form is the standard form',
+	$seesScene['listed'] === [ true, true, [ 'bee', '!', 'cee' ], false, [ '', 'open', 'secret!' ], false ] && $seesScene['block'] === [ 200, 200, 200, 200, 200 ] && $seesScene['tile'] === [ 200, 200, 200, 200 ]
+	&& $seesScene['claim'] === [ [ 200, '' ], [ 200, '' ], [ 200, '' ], [ 200, '' ], [ 200, '' ] ] && $seesScene['save'] === [ [ 200, '' ], [ 200, '' ], [ 200, '' ] ] && $seesScene['switch'] === [ 200, '' ]
+	&& $seesScene['create']['tucked'] === [ 200, '', false, true, false ] && $seesScene['create']['tripled'] === [ 200, '', true, true, false ] && $seesScene['header'] === true );
+check( 'the forms told at a section to the account that builds - the open answer of the build step has no design in it - are the visible ones, and with the right all of them, the hidden one marked',
+	$buildForms === [ 'build-plain' => [ '', 'open' ], 'build-sees' => [ '', 'open', 'secret!' ] ] );
+check( 'the right gives no step: an account that builds and holds it is told the block that is left out and is refused the header and the footer - the design - as one that builds without it',
+	$buildSees === [ 200, 403 ] );
+check( 'a page that has an unlisted block lets every account change the section to a form of the block that is not hidden - the switch, a draft and a save are taken - and not to a hidden one (403, the code of a variant); the block is put in nowhere else (403), and a root that is another block at the id is no claim of the page',
+	$plainScene['has'] === [ [ 200, '' ], [ 403, 'builder_variant' ], [ 200, '' ], [ 200, '' ] ] && $plainScene['hasnot'] === [ 403, 'builder_block' ] && $plainScene['other'] === [ 403, 'builder_block' ] && $seesScene['has'] === [ [ 200, '' ], [ 200, '' ], [ 200, '' ], [ 200, '' ] ] );
+check( 'a copy of the section of an unlisted block, before the page is saved, changes to a form that is not hidden for every account - not to the hidden one - and the same block on a page that does not carry it is refused',
+	$plainScene['copy'] === [ [ 200, '' ], [ 403, 'builder_variant' ] ] && $seesScene['copy'] === [ [ 200, '' ], [ 200, '' ] ] && $plainScene['hasnot'] === [ 403, 'builder_block' ] );
+check( 'a section that says in its tree it has a hidden form that the saved page has not does not change to it: the switch is refused for the account that does not see what is hidden, and taken for the one that does',
+	$plainScene['forged'] === [ 403, 'builder_block' ] && $seesScene['forged'] === [ 200, '' ] );
+check( 'the forms told at a section - in the answer that opens the page, in the one of a draft and in the one of a save - are the visible ones for the account that does not see what is hidden, and all of them, the hidden one marked, for the one that does',
+	$plainScene['section'] === [ [ '', 'open' ], [ '', 'open' ], [ '', 'open' ] ] && $seesScene['section'] === [ [ '', 'open', 'secret!' ], [ '', 'open', 'secret!' ], [ '', 'open', 'secret!' ] ] );
+check( 'a new page whose standard form needs a feature that is off has block.tpl, where block.tpl is offered - 200 for a block that shows it - and where block.tpl is hidden it is refused for the account that does not see what is hidden (403, the code of a block) and made for the one that does',
+	$plainScene['create']['fall'] === [ 200, '', false, true, false ] && $plainScene['create']['fallh'] === [ 403, 'builder_block', false, false, false ] && $seesScene['create']['fall'] === [ 200, '', false, true, false ] && $seesScene['create']['fallh'] === [ 200, '', false, true, false ] );
+check( 'what a block of the header says of unlisted counts for no account: the header is changed to it with the claim of its block and no page is told it is not offered',
+	$plainScene['frame'] !== 'builder_block' && $seesScene['frame'] !== 'builder_block' );
+
+foreach( [ 'tucked', 'shy', 'fall', 'fallh', 'hdr' ] as $dropped )
+	\Nino\Modules\Builder\Custom::drop( $site, $dropped );
 \Nino\Modules\Builder\Custom::drop( $site, 'tripled' );
 \Nino\Modules\Builder\Custom::drop( $site, 'solo' );
 \Nino\Blocks::forget( $site );

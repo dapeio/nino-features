@@ -42,6 +42,10 @@ namespace Nino\Modules {
 		public const string BUILD = '/_admin/builder/build/edit';
 		public const string DESIGN = '/_admin/builder/design/edit';
 
+		// The right to see what is left out of the choice: a block that block.json marks unlisted, a form it hides, a hidden form of the header or the footer and a hidden style of a page.
+		// It is one segment below the scope on purpose - a permission with more than one is a description of the account (see _scoped()), and this one is no step: it gives no step and takes none
+		public const string HIDDEN = '/_admin/builder/hidden';
+
 		// The steps as numbers
 		public const int LEVEL_CONTENT = 1;
 		public const int LEVEL_BUILD = 2;
@@ -139,6 +143,19 @@ namespace Nino\Modules {
 				return self::LEVEL_BUILD;
 
 			return self::_scoped( $appData, self::CONTENT ) === true ? self::LEVEL_CONTENT : 0;
+		}
+
+		/**
+		 *	Whether the signed-in account is offered what is left out of the choice and may put it in: it holds the right HIDDEN, the permission of the panel or of the site covering it. It is no step
+		 *	of work: level() does not read it, and it is asked after the step has let the account in
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *
+		 *	@return 	bool
+		 */
+		public static function sees( array &$appData ): bool {
+
+			return \Nino\Auth::checkPermission( $appData, self::HIDDEN );
 		}
 
 		/**

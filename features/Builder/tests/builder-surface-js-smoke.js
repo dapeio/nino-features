@@ -2377,6 +2377,19 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 	const rest = function( x ) { while( x.w.timers.length > 0 ) x.w.timers.shift()() };
 	const outlineOf = function( x ) { return x.model.outlineItems().find( function( entry ) { return entry.id === x.model.keyAt( 2 ) } ) };
 
+	check( 'J. a form the server marks as hidden is called so where the section has it - in the outline and in the field of the lightbox - and a form it does not mark is called by its label alone', ( function() {
+		const marked = ofVariants( 4, '', { items : [ [ '', labelled( 'Basis', 'Base' ), [], true ], [ 'image-right', labelled( 'Rechts', 'Right' ), [] ] ] } );
+		const plain = ofVariants( 4, '', { items : [ [ '', labelled( 'Basis', 'Base' ), [] ], [ 'image-right', labelled( 'Rechts', 'Right' ), [] ] ] } );
+
+		return /Base · /.test( outlineOf( marked ).detail ) === true && outlineOf( marked ).detail.indexOf( W('variant/hidden') ) !== -1 && outlineOf( plain ).detail.indexOf( W('variant/hidden') ) === -1;
+	} )() );
+	check( 'J. the button of the bar of a section names the form it has, and says it is hidden where the server marks it so - a form it does not mark is named by its label alone, and a mark the block has no variant for by the word of an unknown variant', ( function() {
+		const marked = ofVariants( 4, '', { items : [ [ '', labelled( 'Basis', 'Base' ), [], true ], [ 'image-right', labelled( 'Rechts', 'Right' ), [] ] ] } );
+		const plain = ofVariants( 4, 'image-right', { items : [ [ '', labelled( 'Basis', 'Base' ), [], true ], [ 'image-right', labelled( 'Rechts', 'Right' ), [] ] ] } );
+		const odd = ofVariants( 4, 'nonsense', { unknown : true } );
+
+		return marked.model.heldForm( marked.S.variants[0] ) === 'Base · '+ W('variant/hidden') && plain.model.heldForm( plain.S.variants[0] ) === 'Right' && odd.model.heldForm( odd.S.variants[0] ) === W('variant/unknown');
+	} )() );
 	check( 'J. what a block is is shown as "Block · Variant", in the words of the block - in the lightbox of its root as in the outline - the form of block.tpl by the label block.json gives it; a root that was built by hand is shown as an own layout and one whose block the project has not as that, each with nothing that can be chosen', ( function() {
 		const x = ofVariants( 4, 'image-right' );
 		const field = x.model.blockVariantField( 2 );
@@ -2562,6 +2575,17 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 			&& pick.length === 6 && pick[3].disabled === true && pick[0].disabled !== true && inTile.length === 4 && inTile[3].disabled === true && inTile[1].disabled !== true && textOf( inTile[3] ).indexOf( W('variant/off') ) !== -1
 			&& x.w.requests.filter( function( request ) { return request.action === 'builder/variant' } ).length === 0
 			&& /Picture and text · unknown variant/.test( outlineOf( odd ).detail ) === true && textOf( odd.model.blockVariantField( 2 ) ).indexOf( W('variant/unknown') ) !== -1 && textOf( odd.model.blockVariantField( 2 ) ).indexOf( 'nonsense' ) === -1;
+	} )() );
+	check( 'J. what the server marks as hidden - a block that is unlisted, a form that is hidden - says so where it is offered: the tile has the mark of the block as a badge and the pick of its forms names the hidden one; a tile and a pick the server does not mark have neither', ( function() {
+		const listed = [ [ 'bee', labelled( 'Bee', 'Bee' ), [] ], [ '', labelled( 'Base', 'Base' ), [], true ], [ 'cee', labelled( 'Cee', 'Cee' ), [] ] ];
+		const make = function( forms, more ) { return opened().panel.model.tileOf( Object.assign( { key : 'k', name : 'K', description : 'K', origin : { label : 'x' }, own : false, variants : forms, hint : null, off : null }, more ), function() {} ) };
+		const marked = make( listed, { unlisted : true } );
+		const plain = make( listed.map( function( form ) { return form.slice( 0, 3 ) } ), {} );
+		const badge = function( tile ) { return findAll( tile, function( el ) { return /builder-tile-hidden/.test( el.className || '' ) } ) };
+		const options = function( tile ) { return findAll( tile, function( el ) { return el.tagName === 'OPTION' } ).map( textOf ) };
+
+		return badge( marked ).length === 1 && textOf( badge( marked )[0] ) === W('variant/hidden') && badge( plain ).length === 0
+			&& options( marked ).join( '|' ) === [ 'Bee', 'Base · '+ W('variant/hidden'), 'Cee' ].join( '|' ) && options( plain ).join( '|' ) === 'Bee|Base|Cee';
 	} )() );
 	check( 'J. a tile whose block.tpl is off chooses the first form that can be put in: its picture and its button are that variant, and the field shows it', ( function() {
 		const forms = [ [ '', labelled( 'Kopie', 'Copy' ), [ 'copy' ] ], [ 'on', labelled( 'Breit', 'Wide' ), [] ] ];

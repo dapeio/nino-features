@@ -1905,20 +1905,36 @@ echo "\nI. The extended view\n";
 
 // the steps: what the account holds is the step it works in - the door alone works at the content, and so does the door with the permission /_admin/builder/develop, which gives nothing, and what is described in detail holds only that
 $steps = [];
+$sees = [];
 
 foreach( [ 'door' => [ [ '/_admin/builder/manage' ], 1 ], 'content' => [ [ '/_admin/builder/manage', '/_admin/builder/content/*' ], 1 ], 'build' => [ [ '/_admin/builder/manage', '/_admin/builder/build/*' ], 2 ],
 	'build edit' => [ [ '/_admin/builder/manage', '/_admin/builder/build/edit' ], 2 ], 'design' => [ [ '/_admin/builder/manage', '/_admin/builder/design/*' ], 3 ],
 	'develop' => [ [ '/_admin/builder/manage', '/_admin/builder/develop' ], 1 ], 'panel blanket' => [ [ '/_admin/builder/*' ], 3 ], 'blanket' => [ [ '/*' ], 3 ],
-	'other' => [ [ '/_admin/builder/manage', '/_admin/builder/content/edit', '/_admin/builder/zzz/edit' ], 1 ], 'none' => [ [ '/_admin/builder/manage', '/_admin/builder/zzz/edit' ], 0 ] ] as $name => [ $perms, $step ] ) {
+	'other' => [ [ '/_admin/builder/manage', '/_admin/builder/content/edit', '/_admin/builder/zzz/edit' ], 1 ], 'none' => [ [ '/_admin/builder/manage', '/_admin/builder/zzz/edit' ], 0 ],
+	// the right to see what is hidden is no step: with the door it is the content, beside the build it is the build, beside the design the design, and a described account that holds only it does nothing
+	'door and hidden' => [ [ '/_admin/builder/manage', '/_admin/builder/hidden' ], 1 ], 'build and hidden' => [ [ '/_admin/builder/manage', '/_admin/builder/build/edit', '/_admin/builder/hidden' ], 2 ],
+	'design and hidden' => [ [ '/_admin/builder/manage', '/_admin/builder/design/edit', '/_admin/builder/hidden' ], 3 ], 'content and hidden' => [ [ '/_admin/builder/manage', '/_admin/builder/content/edit', '/_admin/builder/hidden' ], 1 ],
+	'zzz and hidden' => [ [ '/_admin/builder/manage', '/_admin/builder/zzz/edit', '/_admin/builder/hidden' ], 0 ] ] as $name => [ $perms, $step ] ) {
 
 	builderAccount( $site, str_replace( ' ', '', $name ). '-steps@example.com', $perms );
 	$steps[$name] = \Nino\Modules\Builder::level( $site ) === $step;
+	$sees[$name] = \Nino\Modules\Builder::sees( $site );
 }
 
 $scopes = \Nino\Modules\Builder\Admin::scopes( $site )[0];
 
 check( 'the three steps are told from what an account holds: the permission of the design and the whole panel or site may design, the permission of the build may build, the door alone is the content, and so is the door with the permission /_admin/builder/develop - which gives nothing; a described account that holds none of them does nothing, and the roles tab offers the three and no other',
-	array_filter( $steps, static fn( bool $ok ): bool => $ok === false ) === [] && array_column( $scopes['areas'], 'perm' ) === [ '/_admin/builder/content/*', '/_admin/builder/build/*', '/_admin/builder/design/*' ] && array_column( $scopes['areas'], 'id' ) === [ 'content', 'build', 'design' ] && $scopes['door'] === \Nino\Modules\Builder::PERM );
+	array_filter( $steps, static fn( bool $ok ): bool => $ok === false ) === [] && array_column( $scopes['areas'], 'perm' ) === [ '/_admin/builder/content/*', '/_admin/builder/build/*', '/_admin/builder/design/*' ] && array_column( $scopes['areas'], 'id' ) === [ 'content', 'build', 'design', 'hidden' ] && $scopes['door'] === \Nino\Modules\Builder::PERM );
+
+// the right to see what is hidden: the roles tab offers it as one action beside the three steps - an area of its own, with no permission for the whole area -, it is the one permission /_admin/builder/hidden, a panel or a site blanket covers it, and the editor role of a project does not hold it
+$hiddenArea = array_column( $scopes['areas'], null, 'id' )['hidden'] ?? [];
+$editorPerms = \Nino\Modules\Users\Roles::defaults( $site )['editor']['perms'] ?? [];
+builderAccount( $site, 'editor-role@example.com', array_merge( [ \Nino\Modules\Builder::PERM ], $editorPerms ) );
+$editorSees = \Nino\Modules\Builder::sees( $site );
+check( 'the right to see what is hidden is one permission beside the steps: no step comes with it and none goes, a described account that holds only it does nothing, a blanket of the panel or of the site holds it, and the editor role does not',
+	\Nino\Modules\Builder::HIDDEN === '/_admin/builder/hidden' && array_column( $hiddenArea['actions'] ?? [], 'perm' ) === [ \Nino\Modules\Builder::HIDDEN ] && isset( $hiddenArea['perm'] ) === false
+	&& $sees['door and hidden'] === true && $sees['build and hidden'] === true && $sees['design and hidden'] === true && $sees['zzz and hidden'] === true && $sees['door'] === false && $sees['design'] === false && $sees['develop'] === false
+	&& $sees['panel blanket'] === true && $sees['blanket'] === true && $editorPerms !== [] && in_array( \Nino\Modules\Builder::HIDDEN, $editorPerms, true ) === false && $editorSees === false );
 
 \Nino\Filesystem::putFileContent( $site, '/templates/page-home.tpl', (string) file_get_contents( __DIR__. '/fixtures/pages/page-home.tpl' ) );
 \Nino\Filesystem::putFileContent( $site, '/templates/page-contact.tpl', (string) file_get_contents( __DIR__. '/fixtures/pages/page-contact.tpl' ) );
@@ -2547,8 +2563,8 @@ $panelWords = [ 'de_DE' => require dirname( __DIR__ ). '/text/de_DE.php', 'en_US
 $actions = array_merge( ...array_map( static fn( array $area ): array => array_column( $area['actions'], 'label' ), \Nino\Modules\Builder\Admin::scopes( $site )[0]['areas'] ) );
 \Nino\Locales::useLocale( $site, 'en_US' );
 
-check( 'the three steps are words in the roles tab, in the language of the workbench: the label of an area is no key and no path, the two languages differ, and each area has an action with a sentence of its own in both languages',
-	array_filter( array_merge( ...array_values( $labels ) ), static fn( string $label ): bool => $label === '' || str_contains( $label, '/' ) === true || str_contains( $label, '[[' ) === true ) === [] && $labels['en_US'] !== $labels['de_DE'] && count( array_unique( $actions ) ) === 3
+check( 'the three steps and the right to see what is hidden are words in the roles tab, in the language of the workbench: the label of an area is no key and no path, the two languages differ, and each area has an action with a sentence of its own in both languages',
+	array_filter( array_merge( ...array_values( $labels ) ), static fn( string $label ): bool => $label === '' || str_contains( $label, '/' ) === true || str_contains( $label, '[[' ) === true ) === [] && $labels['en_US'] !== $labels['de_DE'] && count( array_unique( $actions ) ) === 4
 	&& array_filter( $actions, static fn( string $key ): bool => isset( $panelWords['en_US']['[['. $key. ']]'], $panelWords['de_DE']['[['. $key. ']]'] ) === false ) === [] );
 
 // the words of a look are the register's: what a callback says of a look is what the panel is told, and a look with no label has none

@@ -84,6 +84,13 @@ namespace Nino\Modules\Builder {
 					'actions'		=> [ [ 'id' => 'edit', 'label' => '/_admin/builder/scope/'. $area. '-edit', 'perm' => $perm ] ],
 				];
 
+			// The right to see what is hidden is no step: it stands beside the three as an area of its own with one action and no permission for the whole area, and gives no step and takes none
+			$areas[] = [
+				'id'				=> 'hidden',
+				'label'			=> self::_word( $appData, 'scope/hidden' ),
+				'actions'		=> [ [ 'id' => 'show', 'label' => '/_admin/builder/scope/hidden-show', 'perm' => \Nino\Modules\Builder::HIDDEN ] ],
+			];
+
 			return [ [ 'scope' => \Nino\Modules\Builder::SCOPE, 'door' => self::perm(), 'label' => '/_admin/builder/scope/name', 'areas' => $areas ] ];
 		}
 
@@ -297,7 +304,7 @@ namespace Nino\Modules\Builder {
 				return;
 
 			[ $template, $state, , $locale ] = $opened;
-			$prepared = Store::prepare( $appData, $template, $state, $data['tree'] ?? null, $data['texts'] ?? [], $data['slots'] ?? [], $data['inserted'] ?? [], $level, $data['pictures'] ?? [] );
+			$prepared = Store::prepare( $appData, $template, $state, $data['tree'] ?? null, $data['texts'] ?? [], $data['slots'] ?? [], $data['inserted'] ?? [], $level, $data['pictures'] ?? [], \Nino\Modules\Builder::sees( $appData ) );
 
 			if( isset( $prepared['failure'] ) === true ) {
 				self::_fail( $request, $prepared['failure'] );
@@ -341,7 +348,7 @@ namespace Nino\Modules\Builder {
 				'staged'		=> $prepared['staged'],
 				'address'		=> self::_address( $appData, $template, $locale ),
 				'findings'	=> $prepared['findings'],
-			] + ( $level >= \Nino\Modules\Builder::LEVEL_BUILD ? [ 'variants' => Library::shown( $appData, $prepared['tree'], \Nino\Components::components( $appData ), Library::PAGE ) ] : [] ) );
+			] + ( $level >= \Nino\Modules\Builder::LEVEL_BUILD ? [ 'variants' => Library::shown( $appData, $prepared['tree'], \Nino\Components::components( $appData ), Library::PAGE, \Nino\Modules\Builder::sees( $appData ) ) ] : [] ) );
 		}
 
 		public static function apiSave( array &$appData, array &$request ): void {
@@ -358,7 +365,7 @@ namespace Nino\Modules\Builder {
 				return;
 
 			[ $template, $state ] = $opened;
-			$prepared = Store::prepare( $appData, $template, $state, $data['tree'] ?? null, $data['texts'] ?? [], $data['slots'] ?? [], $data['inserted'] ?? [], $level, $data['pictures'] ?? [] );
+			$prepared = Store::prepare( $appData, $template, $state, $data['tree'] ?? null, $data['texts'] ?? [], $data['slots'] ?? [], $data['inserted'] ?? [], $level, $data['pictures'] ?? [], \Nino\Modules\Builder::sees( $appData ) );
 
 			if( isset( $prepared['failure'] ) === true ) {
 				self::_fail( $request, $prepared['failure'] );
@@ -560,7 +567,7 @@ namespace Nino\Modules\Builder {
 			if( self::_gate( $appData, $request, \Nino\Modules\Builder::LEVEL_BUILD ) === null )
 				return;
 
-			\Nino\Http::ok( $request, Library::all( $appData, Library::PAGE ) );
+			\Nino\Http::ok( $request, Library::all( $appData, Library::PAGE, \Nino\Modules\Builder::sees( $appData ) ) );
 		}
 
 		public static function apiBlock( array &$appData, array &$request ): void {
@@ -575,6 +582,12 @@ namespace Nino\Modules\Builder {
 
 			if( $block === null ) {
 				self::_fail( $request, [ 404, 'there is no such block', 'builder_block', [], 'key' ] );
+				return;
+			}
+
+			// A block that is left out of the choice, or a form of it, is not put in by an account that does not see what is hidden
+			if( Library::offered( $appData, $block['key'], $block['variant'], \Nino\Modules\Builder::sees( $appData ) ) === false ) {
+				self::_fail( $request, [ 403, 'the block is none that is offered', 'builder_block', [], 'key' ] );
 				return;
 			}
 
@@ -612,6 +625,11 @@ namespace Nino\Modules\Builder {
 
 			if( $tile === null ) {
 				self::_fail( $request, [ 404, 'there is no such block', 'builder_block', [], 'key' ] );
+				return;
+			}
+
+			if( Library::offered( $appData, \Nino\Admin\Admin::postString( $data, 'key' ), \Nino\Admin\Admin::postString( $data, 'variant' ), \Nino\Modules\Builder::sees( $appData ) ) === false ) {
+				self::_fail( $request, [ 403, 'the block is none that is offered', 'builder_block', [], 'key' ] );
 				return;
 			}
 
@@ -876,7 +894,7 @@ namespace Nino\Modules\Builder {
 			}
 
 			$node = $canonical[1][(int) $at];
-			$made = Library::variant( $appData, $node, $registry, $name, Library::PAGE );
+			$made = Library::variant( $appData, $node, $registry, $name, Library::PAGE, \Nino\Modules\Builder::sees( $appData ) );
 
 			if( is_string( $made ) === true ) {
 				self::_fail( $request, [ 403, $made === 'variant' ? 'the block has no such variant' : ( $made === 'gone' ? 'the block is not in this project' : 'the block has no marks' ), 'builder_variant'. ( $made === 'variant' ? '' : '_'. $made ), [], 'name' ] );
@@ -892,7 +910,7 @@ namespace Nino\Modules\Builder {
 			$inserted[$id] = $claim;
 
 			// The draft that comes of it is a draft like any other: held to the rule of the step, and nothing of it is written here
-			$prepared = Store::prepare( $appData, $template, $state, $tree, $data['texts'] ?? [], $data['slots'] ?? [], $inserted, $level, $data['pictures'] ?? [] );
+			$prepared = Store::prepare( $appData, $template, $state, $tree, $data['texts'] ?? [], $data['slots'] ?? [], $inserted, $level, $data['pictures'] ?? [], \Nino\Modules\Builder::sees( $appData ) );
 
 			if( isset( $prepared['failure'] ) === true ) {
 				self::_fail( $request, $prepared['failure'] );
@@ -1572,6 +1590,7 @@ namespace Nino\Modules\Builder {
 
 			$framed = Store::framed( $appData );
 			$sides = [];
+			$sees = \Nino\Modules\Builder::sees( $appData );
 
 			foreach( [ 'header', 'footer' ] as $side ) {
 
@@ -1580,16 +1599,20 @@ namespace Nino\Modules\Builder {
 				$labels = [];
 				$targets = [];
 				$known = [];
+				$marked = [];
 
-				// The forms of the theme in the order it names them: a form that is hidden is no choice of a page, unless the page has chosen it
+				// The forms of the theme in the order it names them: a form that is hidden is no choice of a page, unless the page has chosen it - or the account sees what is hidden, which marks each of them
 				foreach( $offered[$side]['forms'] as $form ) {
 
 					$known[] = $form['word'];
 					$targets[$form['word']] = [ 'block' => $form['block'], 'variant' => $form['variant'] ];
 
-					if( $form['hidden'] === false || $form['word'] === $choice ) {
+					if( $form['hidden'] === false || $form['word'] === $choice || $sees === true ) {
 						$options[] = $form['word'];
 						$labels[$form['word']] = self::_formLabel( $form['label'], $locale, $form['word'] );
+
+						if( $form['hidden'] === true )
+							$marked[] = $form['word'];
 					}
 				}
 
@@ -1616,10 +1639,10 @@ namespace Nino\Modules\Builder {
 					'standard'	=> $standard === null || $standard['label'] === null ? null : self::_formLabel( $standard['label'], $locale, '' ),
 					'open'			=> isset( $targets[(string) $choice] ) === true ? self::_formOpen( $appData, $targets[(string) $choice]['block'], $targets[(string) $choice]['variant'] ) : null,
 					'framed'		=> ( $framed[$side] ?? false ) === true,
-				];
+				] + ( $sees === true ? [ 'hidden' => $marked ] : [] );
 			}
 
-			\Nino\Http::ok( $request, [ 'sides' => $sides, 'look' => self::_pageLook( $appData, $current['header'] !== null, $looks, $other ), 'level' => $level ] );
+			\Nino\Http::ok( $request, [ 'sides' => $sides, 'look' => self::_pageLook( $appData, $current['header'] !== null, $looks, $other, $sees ), 'level' => $level ] );
 		}
 
 		/**
@@ -1717,11 +1740,12 @@ namespace Nino\Modules\Builder {
 		 *	@param		bool			$headed				Whether the page calls its head: the call that chooses the look is written behind it
 		 *	@param		array			$chosen				The words of the calls that choose a look, in the order the page has them
 		 *	@param		bool			$other				Whether the page has a call of page that is none of the form of a choice
+		 *	@param		bool			$sees					Whether the account sees what is hidden: the hidden looks are among the options, and 'hidden' names them
 		 *
-		 *	@return 	array|null								[ 'standard' => word, 'options' => the words to choose from, 'labels' => word => text or locale => text, 'current' => word or null, 'missing' => bool, 'locked' => bool ];
+		 *	@return 	array|null								[ 'standard' => word, 'options' => the words to choose from, 'labels' => word => text or locale => text, 'current' => word or null, 'missing' => bool, 'locked' => bool, and for an account that sees what is hidden 'hidden' => the words of the options that are hidden ];
 		 *																null where there is nothing to choose: the site has no look of the page, or the page calls no head
 		 */
-		private static function _pageLook( array &$appData, bool $headed, array $chosen, bool $other ): ?array {
+		private static function _pageLook( array &$appData, bool $headed, array $chosen, bool $other, bool $sees = false ): ?array {
 
 			$known = \Nino\Components::pageLooks( $appData );
 
@@ -1729,7 +1753,7 @@ namespace Nino\Modules\Builder {
 				return null;
 
 			$current = $chosen[0] ?? null;
-			$options = array_values( array_diff( array_keys( $known['looks'] ), $known['hidden'] ) );
+			$options = array_values( $sees === true ? array_keys( $known['looks'] ) : array_diff( array_keys( $known['looks'] ), $known['hidden'] ) );
 			$labels = [];
 
 			// A look that is hidden stays among the choices where the page has it; regular is the look of the page itself, and a page that says it has it
@@ -1747,7 +1771,7 @@ namespace Nino\Modules\Builder {
 				'current'		=> $current,
 				'missing'		=> $current !== null && $current !== 'regular' && array_key_exists( $current, $known['looks'] ) === false,
 				'locked'		=> $other === true || count( $chosen ) > 1,
-			];
+			] + ( $sees === true ? [ 'hidden' => array_values( array_map( 'strval', array_intersect( $options, $known['hidden'] ) ) ) ] : [] );
 		}
 
 		/**
@@ -2149,7 +2173,7 @@ namespace Nino\Modules\Builder {
 			$registry = \Nino\Components::components( $appData );
 
 			return [ 'last' => self::_last( $appData, $template ), 'unback' => $state === null ? '' : self::_unbacked( $appData, $template, $state, $nodes, $level ), 'stamp' => $state === null ? '' : Store::stamp( $state ), 'tree' => $nodes, 'texts' => $state['texts'] ?? [], 'sources' => Tree::sources( $nodes, $registry, $template ), 'known' => Tree::known( $nodes, $registry ), 'slots' => array_keys( $state['slots'] ?? [] ), 'images' => Pictures::shown( $appData, $state['slots'] ?? [] ) ]
-				+ [ 'schemas' => Tree::schemas( $appData, $nodes, $registry ) ] + ( $level >= \Nino\Modules\Builder::LEVEL_BUILD ? [ 'variants' => Library::shown( $appData, $nodes, $registry, Library::sideOf( $template ) ) ] : [] ) + ( $level >= \Nino\Modules\Builder::LEVEL_DESIGN ? [ 'findings' => Tree::findings( $appData, $nodes ) ] : [] );
+				+ [ 'schemas' => Tree::schemas( $appData, $nodes, $registry ) ] + ( $level >= \Nino\Modules\Builder::LEVEL_BUILD ? [ 'variants' => Library::shown( $appData, $nodes, $registry, Library::sideOf( $template ), \Nino\Modules\Builder::sees( $appData ) ) ] : [] ) + ( $level >= \Nino\Modules\Builder::LEVEL_DESIGN ? [ 'findings' => Tree::findings( $appData, $nodes ) ] : [] );
 		}
 
 		/**
@@ -2176,9 +2200,9 @@ namespace Nino\Modules\Builder {
 					$links[] = [ 'uri' => (string) $page['uri'], 'name' => (string) ( $page['names'][$locale] ?? '' ) !== '' ? (string) $page['names'][$locale] : (string) $page['uri'] ];
 
 			if( $level < \Nino\Modules\Builder::LEVEL_DESIGN )
-				return [ 'schemas' => Tree::schemas( $appData, $nodes, $registry ), 'links' => $links, 'titles' => self::_titles( $appData, $nodes ) ] + ( $level >= \Nino\Modules\Builder::LEVEL_BUILD ? [ 'variants' => Library::shown( $appData, $nodes, $registry, Library::sideOf( $template ) ) ] : [] );
+				return [ 'schemas' => Tree::schemas( $appData, $nodes, $registry ), 'links' => $links, 'titles' => self::_titles( $appData, $nodes ) ] + ( $level >= \Nino\Modules\Builder::LEVEL_BUILD ? [ 'variants' => Library::shown( $appData, $nodes, $registry, Library::sideOf( $template ), \Nino\Modules\Builder::sees( $appData ) ) ] : [] );
 
-			return [ 'schemas' => Tree::schemas( $appData, $nodes, $registry ), 'findings' => Tree::findings( $appData, $nodes ), 'links' => $links, 'variants' => Library::shown( $appData, $nodes, $registry, Library::sideOf( $template ) ), 'titles' => self::_titles( $appData, $nodes ) ];
+			return [ 'schemas' => Tree::schemas( $appData, $nodes, $registry ), 'findings' => Tree::findings( $appData, $nodes ), 'links' => $links, 'variants' => Library::shown( $appData, $nodes, $registry, Library::sideOf( $template ), \Nino\Modules\Builder::sees( $appData ) ), 'titles' => self::_titles( $appData, $nodes ) ];
 		}
 
 		/**
