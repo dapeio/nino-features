@@ -1,0 +1,68 @@
+{
+	"name": {
+		"de_DE": "Vergleich: Vorher und nachher",
+		"en_US": "Compare: before and after"
+	},
+	"description": {
+		"de_DE": "Ein Vorher-Nachher-Bild neben einem Text. Der Vergleich steht links, über die ganze Breite unter dem Titel oder zweimal nebeneinander.",
+		"en_US": "A before and after picture beside a text. The comparison stands on the left, across the full width below the headline or twice side by side."
+	},
+	"category": "trust",
+	"rank": 140,
+	"images": {
+		"a-before": {
+			"placeholder": "/nino/placeholder/landscape",
+			"width": 1200,
+			"height": 900,
+			"label": {
+				"de_DE": "Vergleich 1: vorher",
+				"en_US": "Comparison 1: before"
+			}
+		},
+		"a-after": {
+			"placeholder": "/nino/placeholder/landscape",
+			"width": 1200,
+			"height": 900,
+			"label": {
+				"de_DE": "Vergleich 1: nachher",
+				"en_US": "Comparison 1: after"
+			}
+		},
+		"b-before": {
+			"placeholder": "/nino/placeholder/landscape",
+			"width": 1200,
+			"height": 900,
+			"label": {
+				"de_DE": "Vergleich 2: vorher",
+				"en_US": "Comparison 2: before"
+			}
+		},
+		"b-after": {
+			"placeholder": "/nino/placeholder/landscape",
+			"width": 1200,
+			"height": 900,
+			"label": {
+				"de_DE": "Vergleich 2: nachher",
+				"en_US": "Comparison 2: after"
+			}
+		}
+	},
+	"label": {
+		"de_DE": "Vergleich links",
+		"en_US": "Comparison on the left"
+	},
+	"variants": {
+		"wide": {
+			"label": {
+				"de_DE": "Über die Breite",
+				"en_US": "Across the width"
+			}
+		},
+		"two": {
+			"label": {
+				"de_DE": "Zwei Vergleiche",
+				"en_US": "Two comparisons"
+			}
+		}
+	}
+}

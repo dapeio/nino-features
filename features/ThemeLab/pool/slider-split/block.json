@@ -1,0 +1,62 @@
+{
+	"name": {
+		"de_DE": "Slider mit Text",
+		"en_US": "Slider with text"
+	},
+	"description": {
+		"de_DE": "Ein Slider mit vier Bildern und daneben Dachzeile, Überschrift, Text und Knopf, oder der Slider über die Breite und der Text schmal darunter.",
+		"en_US": "A slider with four pictures and a kicker, headline, text and button beside it, or the slider across the width with the text narrow below it."
+	},
+	"category": "content",
+	"rank": 180,
+	"images": {
+		"a-picture": {
+			"placeholder": "/nino/placeholder/landscape",
+			"width": 1600,
+			"height": 1200,
+			"label": {
+				"de_DE": "Bild 1",
+				"en_US": "Picture 1"
+			}
+		},
+		"b-picture": {
+			"placeholder": "/nino/placeholder/landscape",
+			"width": 1600,
+			"height": 1200,
+			"label": {
+				"de_DE": "Bild 2",
+				"en_US": "Picture 2"
+			}
+		},
+		"c-picture": {
+			"placeholder": "/nino/placeholder/landscape",
+			"width": 1600,
+			"height": 1200,
+			"label": {
+				"de_DE": "Bild 3",
+				"en_US": "Picture 3"
+			}
+		},
+		"d-picture": {
+			"placeholder": "/nino/placeholder/landscape",
+			"width": 1600,
+			"height": 1200,
+			"label": {
+				"de_DE": "Bild 4",
+				"en_US": "Picture 4"
+			}
+		}
+	},
+	"label": {
+		"de_DE": "Slider links",
+		"en_US": "Slider left"
+	},
+	"variants": {
+		"top": {
+			"label": {
+				"de_DE": "Slider oben",
+				"en_US": "Slider above"
+			}
+		}
+	}
+}

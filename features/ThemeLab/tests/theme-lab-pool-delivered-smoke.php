@@ -295,6 +295,9 @@ $pages = [
 	'logo-slider' => [ 'trust', [ 'title-left' ] ],
 	'stats-counter' => [ 'trust', [ 'beside-text' ] ],
 	'tabs-content' => [ 'offer', [ 'beside', 'pictures' ] ],
+	'slider-split' => [ 'content', [ 'top' ] ],
+	'compare-split' => [ 'trust', [ 'wide', 'two' ] ],
+	'events-teaser' => [ 'content', [ 'list', 'beside' ] ],
 ];
 $containers = \Nino\Components::containers( $appData );
 $parse = static fn( string $source ): array => \Nino\Markup::parse( $source, $containers );
@@ -621,7 +624,7 @@ foreach( $folders as $name => $folder )
 
 check( 'every rule of the css of a look starts with the class of its look'. ( $loose !== [] ? ': '. json_encode( array_slice( $loose, 0, 5 ) ) : '' ), $loose === [] && $read > 100 );
 
-// A project whose Tabs was never switched on has only the features of the lab on: a block of the pool that calls a component of Tabs rests, it is not refused. A fresh sandbox, because the register of a
+// A project whose Tabs, Slider, Compare and Events were never switched on has only the features of the lab on: a block of the pool that calls a component of one of them rests, it is not refused. A fresh sandbox, because the register of a
 // request keeps the schemas of a feature that was switched off in it, so switching Tabs off in the sandbox above would leave the block valid
 $quiet = ninoSandbox( 'theme-lab-pool-delivered-quiet' );
 
@@ -647,10 +650,15 @@ foreach( $answer['blocks'] ?? [] as $row )
 			$refused[$row['key']] = $row['reason'];
 	}
 
-[ $tileStatus, $tile ] = ninoCall( $quiet, [ \Nino\Admin\Admin::class, 'handlePost' ], [ 'locale' => 'en_US', 'kind' => 'pool', 'key' => 'pool', 'block' => 'tabs-content', 'variant' => 'beside', 'token' => '' ], 'theme-lab/pool-tile' );
-$tile = json_decode( (string) json_encode( $tile ), true );
 check( 'with only the features of the lab on, no block of the pool is refused'. ( $refused !== [] ? ': '. json_encode( $refused ) : '' ), $status === 200 && $refused === [] && $seen === count( $names ) );
-check( 'with Tabs never switched on, the block with tabs rests: the tile of its form says off and has no sentence of the kernel', $tileStatus === 200 && ( $tile['state'] ?? '' ) === 'off' && isset( $tile['reason'] ) === false );
+
+foreach( [ 'tabs-content' => [ 'Tabs', 'beside' ], 'slider-split' => [ 'Slider', 'top' ], 'compare-split' => [ 'Compare', 'wide' ], 'events-teaser' => [ 'Events', 'list' ] ] as $block => [ $feature, $variant ] ) {
+
+	[ $tileStatus, $tile ] = ninoCall( $quiet, [ \Nino\Admin\Admin::class, 'handlePost' ], [ 'locale' => 'en_US', 'kind' => 'pool', 'key' => 'pool', 'block' => $block, 'variant' => $variant, 'token' => '' ], 'theme-lab/pool-tile' );
+	$tile = json_decode( (string) json_encode( $tile ), true );
+	check( 'with '. $feature. ' never switched on, '. $block. ' rests: the tile of its form '. $variant. ' says off and has no sentence of the kernel', $tileStatus === 200 && ( $tile['state'] ?? '' ) === 'off' && isset( $tile['reason'] ) === false );
+}
+
 \Nino\Filesystem::removeDir( ninoSandboxDir( $quiet ) );
 
 check( 'it ended without a warning', ninoWarnings() === [] );
