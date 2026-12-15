@@ -24,12 +24,12 @@ return [
 		],
 		'panel' => [
 			'Media' => [
-				'en_US' => 'Folders and their files: folders are made, renamed, ordered and deleted; files are uploaded one by one, replaced, renamed, titled per language, moved, ordered and deleted.',
-				'de_DE' => 'Ordner und ihre Dateien: Ordner anlegen, umbenennen, sortieren und löschen; Dateien einzeln hochladen, ersetzen, umbenennen, je Sprache betiteln, verschieben, sortieren und löschen.',
+				'en_US' => 'Folders and their files: folders are made, renamed, ordered and deleted; files are uploaded one by one, replaced, renamed, titled per language, moved, ordered, deleted and copied by address.',
+				'de_DE' => 'Ordner und ihre Dateien: Ordner anlegen, umbenennen, sortieren, löschen; Dateien einzeln hochladen, ersetzen, umbenennen, je Sprache betiteln, verschieben, sortieren, löschen, Adresse kopieren.',
 			],
 			'Media: uploads' => [
-				'en_US' => 'Takes documents, sound and film of the allowed types, checked by their content; at most 50 folders, 200 files in a folder, and the quota in all.',
-				'de_DE' => 'Nimmt Dokumente, Ton und Film der erlaubten Typen an, geprüft am Inhalt; höchstens 50 Ordner, 200 Dateien je Ordner und das Kontingent insgesamt.',
+				'en_US' => 'Takes documents, sound and film of the allowed types, checked by their content; the types and the largest file stand over the field before a file is chosen; at most 50 folders, 200 files in a folder.',
+				'de_DE' => 'Nimmt Dokumente, Ton und Film der erlaubten Typen an, geprüft am Inhalt; Typen und größte Datei stehen vor der Auswahl am Feld; höchstens 50 Ordner und 200 Dateien je Ordner.',
 			],
 		],
 		'callbacks' => [],

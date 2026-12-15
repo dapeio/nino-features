@@ -76,6 +76,12 @@ namespace Nino\Modules\Media {
 			return [ 'media-list', 'media-folder' ];
 		}
 
+		public static function assets(): array {
+			return [
+				\Nino\Admin\Panels::relative( dirname( __DIR__ ). '/assets/admin.js' ),
+			];
+		}
+
 		public static function text(): string {
 			return \Nino\Admin\Panels::relative( dirname( __DIR__ ). '/text' );
 		}
