@@ -42,9 +42,11 @@ check( 'the number says its format with an example, in both languages', preg_mat
 check( 'a tool offers it in a column', in_array( 'counter', \Nino\Components::allowed( $appData, 'section-col' ), true ) === true );
 
 $group = \Nino\Components::groups( $appData )['counter'] ?? [];
-check( 'the group carries these five tokens and no other, the weight is a number with its bounds',
-	array_keys( $group['tokens'] ?? [] ) === [ 'counter.size', 'counter.weight', 'counter.colour', 'counter.label-size', 'counter.gap' ]
-	&& array_column( $group['tokens'] ?? [], 'kind' ) === [ 'text', 'number', 'colour', 'text', 'space' ]
+check( 'the group carries these six tokens and no other, the weight is a number with its bounds, the order a choice of number-first and label-first',
+	array_keys( $group['tokens'] ?? [] ) === [ 'counter.size', 'counter.weight', 'counter.colour', 'counter.label-size', 'counter.gap', 'counter.order' ]
+	&& array_column( $group['tokens'] ?? [], 'kind' ) === [ 'text', 'number', 'colour', 'text', 'space', 'choice' ]
+	&& array_keys( $group['tokens']['counter.order']['options'] ?? [] ) === [ 'number-first', 'label-first' ]
+	&& ( $group['tokens']['counter.order']['default'] ?? null ) === 'number-first'
 	&& ( $group['tokens']['counter.weight']['min'] ?? null ) === 100 && ( $group['tokens']['counter.weight']['max'] ?? null ) === 900 && ( $group['tokens']['counter.weight']['step'] ?? null ) === 100
 	&& array_filter( $group['tokens'] ?? [], static fn( array $t ): bool => isset( $t['label']['de_DE'], $t['label']['en_US'] ) === false ) === [] );
 
@@ -77,6 +79,9 @@ $declared = static function( string $selector ) use ( &$rules ): string {
 			return $rule[2];
 	return '';
 };
+check( 'the order starts as number-first in the first :root rule, and the label moves only inside the style query on label-first: the label has no order of its own, and no other rule reads the token',
+	str_contains( $declared( ':root' ), '--counter-order: number-first;' ) === true && str_contains( $declared( '.counter-label' ), 'order' ) === false
+	&& str_contains( $declared( '@container style( --counter-order: label-first )' ), '.counter-label { order: -1; }' ) === true && substr_count( $part, 'order: -1' ) === 1 );
 check( 'no colour is written in the part: only the brand and the page give one', preg_match( '/#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(/', $part ) === 0 );
 check( 'the colour of the number is the token, whose default is the ink of the ground: the one colour that reads on base, alt, tint, primary and dark, where the line and the accent of the brand are one colour on the brand ground',
 	str_contains( $declared( ':root' ), '--counter-colour: var(--brand-ink);' ) === true && str_contains( $declared( '.counter-value' ), 'color: var(--counter-colour)' ) === true

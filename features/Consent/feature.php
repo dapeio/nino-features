@@ -46,8 +46,8 @@ return [
 		'routes' => [],
 		'panel' => [
 			'Tokens: consent' => [
-				'en_US' => 'The tokens of consent: space, radius.',
-				'de_DE' => 'Die Tokens von consent: space, radius.',
+				'en_US' => 'The tokens of consent: space, radius, gap, size, button-pad.',
+				'de_DE' => 'Die Tokens von consent: space, radius, gap, size, button-pad.',
 			],
 		],
 		'callbacks' => [

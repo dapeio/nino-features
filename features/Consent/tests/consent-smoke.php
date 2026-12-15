@@ -61,6 +61,34 @@ $part = (string) file_get_contents( $dir. '/groups/consent/part/part.css' );
 check( 'the standard part keeps the rule of mixing, sets the modal token only for the dialog and is in the style bundle', \Nino\Components::partProblems( $part, [ 'consent', 'consent-settings' ] ) === []
 	&& preg_match( '/\.consent--look-dialog\s*\{[^}]*--consent-modal:\s*1/', $part ) === 1 && str_contains( \Nino\Modules\Assets::stylesheet( $appData, '/.cache/style.css' ), '.consent-button' ) === true );
 
+$tokens = \Nino\Components::groups( $appData )['consent']['tokens'] ?? [];
+check( 'the group carries these five tokens and no other: the space, the gap and the button padding of kind space, the radius of kind length, the size of kind text, each labelled in both languages',
+	array_keys( $tokens ) === [ 'consent.space', 'consent.radius', 'consent.gap', 'consent.size', 'consent.button-pad' ]
+	&& array_column( $tokens, 'kind' ) === [ 'space', 'length', 'space', 'text', 'space' ]
+	&& array_filter( $tokens, static fn( array $t ): bool => isset( $t['label']['de_DE'], $t['label']['en_US'] ) === false ) === [] );
+check( 'the defaults the kernel reads from the first :root rule are, in the order of the tokens, the space of the page, its radius, the gap of the page, the text size of the page and half an em of padding',
+	array_column( $tokens, 'default' ) === [ 'var(--page-space-3)', 'var(--page-radius)', 'var(--page-space-2)', 'var(--page-text-1)', '.5em' ] );
+// The declarations of a rule of the part as property => values, so that a second declaration of the same property, or one of a neighbour such as row-gap, shows
+$declarations = static function( string $pattern ) use ( $part ): array {
+	$found = [];
+	if( preg_match( $pattern, $part, $block ) === 1 )
+		foreach( array_filter( array_map( 'trim', explode( ';', $block[1] ) ) ) as $line )
+			$found[trim( strstr( $line, ':', true ) )][] = trim( substr( strstr( $line, ':' ), 1 ) );
+	return $found;
+};
+$banner = $declarations( '/^\.consent \{([^}]*)\}/m' );
+$button = $declarations( '/^\.consent-button \{([^}]*)\}/m' );
+$buttonWide = $declarations( '/^\t\.consent-button \{([^}]*)\}/m' );
+$bannerWide = $declarations( '/^\t\.consent \{([^}]*)\}/m' );
+check( 'the banner reads its gap and its text size from the tokens, once each and with no other gap property; the button reads its padding from the token, once, narrow and from 640 px, with no padding property besides',
+	( $banner['gap'] ?? [] ) === [ 'var(--consent-gap)' ] && array_filter( array_keys( $banner ), static fn( string $p ): bool => str_contains( $p, 'gap' ) === true && $p !== 'gap' ) === []
+	&& ( $banner['font-size'] ?? [] ) === [ 'var(--consent-size)' ]
+	&& array_filter( array_keys( $banner ), static fn( string $p ): bool => str_starts_with( $p, 'font' ) === true && $p !== 'font-size' ) === []
+	&& array_filter( array_keys( $bannerWide ), static fn( string $p ): bool => str_contains( $p, 'gap' ) === true || str_starts_with( $p, 'font' ) === true ) === []
+	&& substr_count( $part, "\n.consent-button {" ) === 1 && substr_count( $part, "\n\t.consent-button {" ) === 1
+	&& array_values( array_filter( array_keys( $button ), static fn( string $p ): bool => str_starts_with( $p, 'padding' ) === true ) ) === [ 'padding' ] && $button['padding'] === [ 'var(--consent-button-pad) .4em' ] && ( $button['min-height'] ?? [] ) === [ '24px' ]
+	&& array_values( array_filter( array_keys( $buttonWide ), static fn( string $p ): bool => str_starts_with( $p, 'padding' ) === true ) ) === [ 'padding' ] && $buttonWide['padding'] === [ 'var(--consent-button-pad) 1em' ] );
+
 // The banner: what the settings switch on is in it, what they do not is neither shown nor storable
 $banner = $draw( '[consent]' );
 check( 'the banner is hidden until the script shows it, is a region with a name and a description, carries the cookie and the lifetime and has the three actions in order', preg_match( '/^<div class="consent" hidden role="region" aria-labelledby="consent-title" aria-describedby="consent-text" tabindex="-1" data-consent-cookie="nino_consent" data-consent-days="180">/', $banner ) === 1

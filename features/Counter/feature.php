@@ -41,8 +41,8 @@ return [
 		'routes' => [],
 		'panel' => [
 			'Tokens: counter' => [
-				'en_US' => 'The tokens of counter: size, weight, colour, label-size, gap.',
-				'de_DE' => 'Die Tokens von counter: size, weight, colour, label-size, gap.',
+				'en_US' => 'The tokens of counter: size, weight, colour, label-size, gap, order.',
+				'de_DE' => 'Die Tokens von counter: size, weight, colour, label-size, gap, order.',
 			],
 		],
 		'callbacks' => [],

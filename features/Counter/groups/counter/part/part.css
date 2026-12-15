@@ -5,6 +5,7 @@
 	--counter-colour: var(--brand-ink);
 	--counter-label-size: var(--page-text-2);
 	--counter-gap: var(--page-space-1);
+	--counter-order: number-first;
 }
 /*	The counter takes the alignment of the column it stands in: a column that centres its content centres the number and the label, one that does not leaves both at the start	*/
 .counter { position: relative; display: flex; flex-direction: column; align-items: inherit; gap: var(--counter-gap); min-width: 0; max-width: 100%; }
@@ -13,5 +14,9 @@
 /*	While the script counts it gives the number the width of the final value, which is the widest it gets: the number is a box of that width whose digits are aligned as the text around it is, so that the text before and after it, and the label, stay where they are	*/
 .counter-number { display: inline-block; }
 .counter-label { font-size: var(--counter-label-size); color: var(--brand-ink-quiet); overflow-wrap: anywhere; }
+/*	The order is read by a style query, because its words are no CSS values: a query styles the descendants of the element that holds the value, here the label of the counter. Style queries on custom properties are in every browser Nino targets (Firefox since 151); measured in Chromium	*/
+@container style( --counter-order: label-first ) {
+	.counter-label { order: -1; }
+}
 /*	The copy for a screen reader: out of the eye's way and still read, as the title of a tab is	*/
 .counter-said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
