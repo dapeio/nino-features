@@ -1,0 +1,1 @@
+<span class="downloads-meta">[[kind]]</span>

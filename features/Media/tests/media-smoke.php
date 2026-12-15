@@ -602,8 +602,8 @@ $manifest = \Nino\Features::manifest( $dir );
 
 check( 'the manifest validates, is written for this kernel, and names the key, the category and the version of a new feature',
 	is_array( $manifest ) === true && \Nino\Features::satisfies( (string) $manifest['nino'] ) === true && $manifest['key'] === 'media' && $manifest['category'] === 'content' && $manifest['version'] === '1.0.0' && $manifest['nino'] === '^2.0' );
-check( 'it requires nothing until a component draws something of Basis, brings no stylesheet and no script, and has no answer for the backup',
-	$manifest['requires'] === [] && $manifest['assets'] === [] && $manifest['answers'] === [] && isset( $manifest['components'] ) === false );
+check( 'it requires Basis, which its component stands on, brings no stylesheet and no script, and has no answer for the backup',
+	$manifest['requires'] === [ 'basis' ] && $manifest['assets'] === [] && $manifest['answers'] === [] && isset( $manifest['components'] ) === false );
 check( 'the backup carries the index and the folder of the bytes, both named in the manifest', $manifest['data'] === [ '/data/media.php', '/data/media/' ] && Media::INDEX === '/data/media.php' && Media::BYTES === '/data/media' );
 check( 'the four settings have their numbers: 32 MB for a file, 250 MB in all, 300 seconds in the browser, and the types of the table',
 	array_keys( $manifest['settings'] ) === [ 'types', 'maxSize', 'quota', 'cache' ]
@@ -787,8 +787,8 @@ check( 'the folders are ordered by a list that names every one, and a list that 
 	&& array_column( mediaFolders( $site ), 'key' ) === [ 'bare', 'umlaut', 'forms' ] );
 
 $options = Media::folderOptions( $site, 'folder' );
-check( 'the choices of a folder for the component are the empty one first - the first folder - and then each folder by its key with its name, in the order of the index',
-	array_keys( $options ) === [ '', 'bare', 'umlaut', 'forms' ] && $options['forms'] === '<b>Vordrucke</b>' && $options['bare'] === 'bare' && $options['']['de_DE'] === 'Erster Ordner' && $options['']['en_US'] === 'First folder' );
+check( 'the choices of a folder for the component are the empty one first - no folder - and then each folder by its key with its name, in the order of the index',
+	array_keys( $options ) === [ '', 'bare', 'umlaut', 'forms' ] && $options['forms'] === '<b>Vordrucke</b>' && $options['bare'] === 'bare' && $options['']['de_DE'] === 'Kein Ordner' && $options['']['en_US'] === 'No folder' );
 
 // The most folders there may be: a project that has more from before goes on working, only a new one is held to the number
 $many = [];

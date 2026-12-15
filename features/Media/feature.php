@@ -6,12 +6,26 @@ return [
 	'key'					=> 'media',
 	'name'				=> [ 'en_US' => 'Media', 'de_DE' => 'Medien' ],
 	'description'	=> [
-		'en_US' => 'Media keeps files that every visitor may load: price lists, menus, statutes, and later sound and film. The files lie in folders, are uploaded in the workbench, and each has an address of its own that a button or a link can take. Documents open or are saved by what they are, and nothing a browser could run is ever accepted.',
-		'de_DE' => 'Medien verwaltet Dateien, die jeder Besucher laden darf, etwa Preislisten, Speisekarten oder Satzungen, später auch Ton und Film. Die Dateien liegen in Ordnern, werden in der Workbench hochgeladen und haben je eine eigene Adresse, die ein Button oder Link verwenden kann. Dokumente werden je nach Art geöffnet oder gespeichert, und nichts, was ein Browser ausführen könnte, wird angenommen.',
+		'en_US' => 'Media keeps files that every visitor may load: price lists, menus, statutes, and later sound and film. The files lie in folders, are uploaded in the workbench, and each has an address of its own that a button or a link can take. A component shows the files of a folder as a list on a page. Documents open or are saved by what they are, and nothing a browser could run is ever accepted.',
+		'de_DE' => 'Medien verwaltet Dateien, die jeder Besucher laden darf, etwa Preislisten, Speisekarten oder Satzungen, später auch Ton und Film. Die Dateien liegen in Ordnern, werden in der Workbench hochgeladen und haben je eine eigene Adresse, die ein Button oder Link verwenden kann. Eine Komponente zeigt die Dateien eines Ordners als Liste auf einer Seite. Dokumente werden je nach Art geöffnet oder gespeichert, und nichts, was ein Browser ausführen könnte, wird angenommen.',
 	],
 	'manual'			=> [
-		'shortcodes' => [],
-		'markup' => [],
+		'shortcodes' => [
+			'[downloads folder="forms"]' => [
+				'en_US' => 'Lists the files of a folder as links, each with its title in the language of the page; with no folder chosen, or a folder that is gone or has no file, it draws nothing.',
+				'de_DE' => 'Listet die Dateien eines Ordners als Links auf, jede mit ihrem Titel in der Sprache der Seite; ohne gewählten, mit gelöschtem oder leerem Ordner wird nichts angezeigt.',
+			],
+			'[downloads meta="0"]' => [
+				'en_US' => 'Leaves out the kind and the size behind each title, which stand there by default as in PDF, 240 KB.',
+				'de_DE' => 'Lässt Art und Größe hinter jedem Titel weg, die standardmäßig dort stehen, etwa PDF, 240 KB.',
+			],
+		],
+		'markup' => [
+			'class="downloads"' => [
+				'en_US' => 'This is what the component writes: a list with one row for each file, its link, and its kind and size; it has no script.',
+				'de_DE' => 'Das schreibt die Komponente: eine Liste mit einer Zeile je Datei, ihrem Link sowie Art und Größe; sie hat kein Skript.',
+			],
+		],
 		'routes' => [
 			'GET /.media/<id>/<name>' => [
 				'en_US' => 'A file for every visitor: pdf, sound and film open in the browser, everything else and every address with ?download=1 is saved; the kernel streams it, including ranges.',
@@ -27,20 +41,33 @@ return [
 				'en_US' => 'Folders and their files: folders are made, renamed, ordered and deleted; files are uploaded one by one, replaced, renamed, titled per language, moved, ordered, deleted and copied by address.',
 				'de_DE' => 'Ordner und ihre Dateien: Ordner anlegen, umbenennen, sortieren, löschen; Dateien einzeln hochladen, ersetzen, umbenennen, je Sprache betiteln, verschieben, sortieren, löschen, Adresse kopieren.',
 			],
+			'Tokens: media' => [
+				'en_US' => 'The tokens of media: downloads.gap, downloads.size.',
+				'de_DE' => 'Die Tokens von media: downloads.gap, downloads.size.',
+			],
 			'Media: uploads' => [
 				'en_US' => 'Takes documents, sound and film of the allowed types, checked by their content; the types and the largest file stand over the field before a file is chosen; at most 50 folders, 200 files in a folder.',
 				'de_DE' => 'Nimmt Dokumente, Ton und Film der erlaubten Typen an, geprüft am Inhalt; Typen und größte Datei stehen vor der Auswahl am Feld; höchstens 50 Ordner und 200 Dateien je Ordner.',
 			],
 		],
 		'callbacks' => [],
-		'install' => [],
+		'install' => [
+			'text/<locale>.php' => [
+				'en_US' => 'Puts the two sentences of an empty list, as the Builder shows them, into the Text panel.',
+				'de_DE' => 'Bringt die zwei Sätze einer leeren Liste, wie der Builder sie zeigt, ins Panel Texte.',
+			],
+			'blocks/media-downloads/' => [
+				'en_US' => 'A block: a headline, a sentence and the list of the files of a folder.',
+				'de_DE' => 'Ein Block: eine Überschrift, ein Satz und die Liste der Dateien eines Ordners.',
+			],
+		],
 	],
 	// It brings content an editor maintains, which is what puts it with the
 	// other content features
 	'category'		=> 'content',
 	'version'			=> '1.0.0',
 	'nino'				=> '^2.0',
-	'requires'		=> [],
+	'requires'		=> [ 'basis' ],
 	// The index of the folders and files, and the files themselves: the
 	// daily backup carries both, and a restore puts both back from the same
 	// archive, so it needs no callback

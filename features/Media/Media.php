@@ -74,6 +74,13 @@ namespace Nino\Modules {
 
 		public const array KINDS = [ 'audio', 'video', 'document' ];
 
+		// The pieces of markup the component downloads is made of: a row and the sentence of a list that has nothing to list
+		public const string TEMPLATES = '/features/Media/templates';
+
+		// The id of the section the demo of the group stands in, and the rows that a call in it draws in a preview: title, extension, bytes
+		public const string EXAMPLE_SCOPE = 'downloads-example';
+		public const array EXAMPLE = [ [ 'Price list', 'pdf', 245760 ], [ 'Menu', 'pdf', 1258291 ], [ 'Statutes', 'docx', 88064 ] ];
+
 		// What a file is by its extension, not by what finfo says: finfo names video/mp4 for an m4a and video/webm for a webm that holds
 		// sound only (measured), so the type cannot tell sound from film. webm counts as film. What is in neither list is a document
 		private const array AUDIO = [ 'mp3', 'm4a', 'ogg', 'opus', 'wav', 'flac', 'aac' ];
@@ -753,8 +760,9 @@ namespace Nino\Modules {
 		}
 
 		/**
-		 *	The folders a project has, as the choices of the attribute folder of the component that lists one: the first folder that
-		 *	there is first and as the default, then each folder by its key with its name. The register asks for it when the first
+		 *	The folders a project has, as the choices of the attribute folder of the component that lists one: the empty choice, no
+		 *	folder, first and as the default, then each folder by its key with its name. A key that is no choice (a folder that was
+		 *	deleted) is read by the register as the default, so it draws what no choice draws: nothing. The register asks for it when the first
 		 *	drawing or the first tool needs it (the schema names this method in 'options')
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
@@ -764,12 +772,131 @@ namespace Nino\Modules {
 		 */
 		public static function folderOptions( array &$appData, string $attribute ): array {
 
-			$options = [ '' => [ 'de_DE' => 'Erster Ordner', 'en_US' => 'First folder' ] ];
+			$options = [ '' => [ 'de_DE' => 'Kein Ordner', 'en_US' => 'No folder' ] ];
 
 			foreach( self::folders( $appData ) as $folder )
 				$options[$folder['key']] = $folder['name'] !== '' ? $folder['name'] : $folder['key'];
 
 			return $options;
+		}
+
+		/**
+		 *	A byte count the way a page writes one next to a link: whole bytes under 1 KB, whole KB under 1 MB, then MB and GB with
+		 *	one decimal where there is one, in the separators of the language of the page (\Nino\Format::number()). Not
+		 *	formatBytes(), which is the panel's and writes the units a size fills exactly
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		int				$bytes
+		 *
+		 *	@return 	string
+		 */
+		public static function sizeLabel( array &$appData, int $bytes ): string {
+
+			$bytes = max( 0, $bytes );
+
+			if( $bytes < 1024 )
+				return $bytes. ' B';
+
+			// 1023.6 KB is 1024 KB once rounded, and reads as 1 MB
+			$units = [ 'KB' => 1024, 'MB' => 1024 ** 2, 'GB' => 1024 ** 3 ];
+			$value = 0.0;
+			$unit = 'KB';
+
+			foreach( $units as $name => $size ) {
+
+				$value = $name === 'KB' ? round( $bytes / $size ) : round( $bytes / $size, 1 );
+				$unit = $name;
+
+				if( $value < 1024 || $name === 'GB' )
+					break;
+			}
+
+			return ( \Nino\Format::number( $appData, $value ) ?? (string) $value ). ' '. $unit;
+		}
+
+		/**
+		 *	The renderer of the component downloads, [downloads folder="forms" meta="1"]: the files of one folder as a list of links,
+		 *	each with its title in the language of the page - else the site's native language, else any, else the name of the file -
+		 *	and, with meta, its kind and size ("PDF, 240 KB"). No folder chosen - which is also what a key of a folder that is gone
+		 *	becomes in the register - and a folder with no file draw nothing on the website; in the preview of the Builder (a request that holds a draft, which only an
+		 *	account of the workbench can make) they draw a sentence that says so, so that the component can be found and mended. The
+		 *	register has made the attributes ready, so they arrive escaped; the key is read back to look it up, and only a key of the
+		 *	pattern is looked up.
+		 *
+		 *	A title is editor text and stays text: it is escaped and put in as a token of the renderer, which the register fills in
+		 *	one pass and reads nothing of it a second time, so a call, a fill or a tag in it is only characters. The address is the one of the
+		 *	file (url()), percent-encoded. The component carries no script: a link opens or saves the file by the headers of its answer.
+		 *
+		 *	The demo of the group (groups/media/demo.tpl) has to show the list without a folder of the project, and a demo reads nothing
+		 *	of the project: its call stands in a section whose id is EXAMPLE_SCOPE, and a call there, in a preview, draws the three fixed
+		 *	rows of EXAMPLE in place of a folder. On the website - no draft - the id means nothing
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array			$args					The attributes of the call
+		 *	@param		string		$content			Nothing: the component holds nothing
+		 *	@param		array			$context			Where the call stands
+		 *
+		 *	@return 	string											The list, a sentence for the preview, or '' where there is nothing to draw
+		 */
+		public static function componentDownloads( array &$appData, array $args, string $content, array $context ): string {
+
+			$rows	= [];
+
+			if( ( $context['scope'] ?? '' ) === self::EXAMPLE_SCOPE && \Nino\Preview::active( $appData ) === true ) {
+
+				foreach( self::EXAMPLE as [ $title, $ext, $size ] )
+					$rows[] = [ '#', $title, strtoupper( $ext ). ', '. self::sizeLabel( $appData, $size ) ];
+			}
+			else {
+
+				$key		= html_entity_decode( (string) ( $args['folder'] ?? '' ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+				$folder	= $key !== '' && preg_match( self::KEY_PATTERN, $key ) === 1 ? self::folder( $appData, $key ) : null;
+
+				if( $folder === null || $folder['files'] === [] )
+					return self::_note( $appData, $folder === null ? 'no-folder' : 'no-files' );
+
+				$locale	= \Nino\Locales::getCurrentLocale( $appData );
+				$native	= \Nino\Locales::getNativeLocale( $appData );
+
+				foreach( $folder['files'] as $file ) {
+
+					$title = trim( self::localized( $file['title'], $locale, $native ) );
+					$rows[] = [ self::url( $appData, $file ), $title !== '' ? $title : $file['name'], strtoupper( $file['ext'] ). ', '. self::sizeLabel( $appData, $file['size'] ) ];
+				}
+			}
+
+			$meta		= ( $args['meta'] ?? '1' ) === '1';
+			$row		= \Nino\Feature::template( $appData, self::TEMPLATES, 'downloads-item' );
+			$kind		= \Nino\Feature::template( $appData, self::TEMPLATES, 'downloads-meta' );
+			$items	= '';
+
+			foreach( $rows as [ $href, $title, $about ] )
+				$items .= str_replace(
+					[ '[[href]]', '[[title]]', '[[meta]]' ],
+					[ \Nino\Components::escape( $href ), \Nino\Components::escape( $title ), $meta === true ? str_replace( '[[kind]]', \Nino\Components::escape( $about ), $kind ) : '' ],
+					$row
+				);
+
+			// The rows go in as a token of the renderer: the register fills the template in one pass and reads nothing it put in
+			return \Nino\Components::fill( $appData, 'downloads', $args, $content, [ '[[items]]' => $items ] );
+		}
+
+		/**
+		 *	The sentence a component of this feature draws where it has nothing to list, and only in the preview of the Builder: on
+		 *	the website that is nothing. It is a word of the project's (a text key the unit delivers), put in through the fill engine
+		 *	here - what a renderer returns is not read for fills a second time - and escaped
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$word					no-folder or no-files
+		 *
+		 *	@return 	string											The sentence in its markup; '' on the website
+		 */
+		private static function _note( array &$appData, string $word ): string {
+
+			if( \Nino\Preview::active( $appData ) === false )
+				return '';
+
+			return str_replace( '[[note]]', \Nino\Components::escape( \Nino\Html::renderHtml( $appData, '[[/feature/media/downloads/'. $word. ']]' ) ), \Nino\Feature::template( $appData, self::TEMPLATES, 'downloads-note' ) );
 		}
 	}
 }
