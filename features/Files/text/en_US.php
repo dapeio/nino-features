@@ -28,6 +28,8 @@ return [
 	'[[/_admin/files/empty/groups]]'	=> 'No groups yet. Give a member a group in the Members panel, then you can create folders for it here.',
 	'[[/_admin/files/empty/folders]]'	=> 'No folders yet.',
 	'[[/_admin/files/empty/filter]]'	=> 'No folders found.',
+	'[[/_admin/files/empty/media]]'	=> 'Files that anyone visiting the website may download go in the Media panel.',
+	'[[/_admin/files/label/media]]'	=> 'Open Media',
 
 	// The bar of the list and the buttons of a row
 	'[[/_admin/files/label/new]]'	=> 'New folder',

@@ -245,6 +245,41 @@ function words( key ) { return english[key] }
 	check( 'A. a group that has no folder yet is a box with the button that makes the first', named( v.folders, W('label/new') ).length === 1 && rowsOf( v.folders ).length === 0 && text( v.folders ).indexOf( W('empty/folders') ) !== -1 );
 }
 
+// The way to the panel Media from an empty directory: only where the rail has its entry, which the shell renders for an active feature the account may see
+{
+	const linksTo = function( root, href ) { return findAll( root, function( node ) { return node.tagName === 'A' && node.href === href } ) };
+	const railed = function( list ) {
+		const w = world( list );
+		const entry = element('a');
+		entry.id = 'admin-nav-media';
+		w.h.page.appendChild( entry );
+		w.open();
+		return w;
+	};
+
+	const none = LIST();
+	none.groups = [];
+	none.members = [];
+	none.folders = [];
+
+	const some = LIST();
+	some.folders = [];
+
+	const a = railed( clone( none ) );
+	const b = railed( clone( some ) );
+	const c = world( clone( some ) );
+	const d = railed( LIST() );
+	const hinted = function( w ) { return byClass( w.folders, 'nino-admin-hint' ).filter( function( node ) { return node.textContent.indexOf( W('empty/media') ) === 0 } ) };
+
+	check( 'A. with media in the rail, the empty directory without groups says under its sentence where files for every visitor go, with a link to the panel Media', hinted( a ).length === 1 && linksTo( hinted( a )[0], '#media' ).length === 1
+		&& linksTo( a.folders, '#media' )[0].textContent === W('label/media') && text( a.folders ).indexOf( W('empty/groups') ) < text( a.folders ).indexOf( W('empty/media') ) && buttons( a.folders ).length === 0 );
+	check( '...and the empty directory of a group without folders says it under the box with its button', hinted( b ).length === 1 && linksTo( b.folders, '#media' ).length === 1 && named( b.folders, W('label/new') ).length === 1 );
+	check( '...without the entry in the rail - media off, or not for this account - nothing points to it', hinted( c ).length === 0 && linksTo( c.folders, '#media' ).length === 0 && text( c.folders ).indexOf( W('empty/media') ) === -1 );
+	check( '...and a directory that has folders says nothing of it', hinted( d ).length === 0 && linksTo( d.folders, '#media' ).length === 0 );
+	check( '...the sentence and the link are in both languages, the German one says Webseite', [ 'empty/media', 'label/media' ].every( function( key ) { return [ german, english ].every( function( set ) { return String( set['/_admin/files/'+ key] ?? '' ) !== '' } ) } )
+		&& german['/_admin/files/empty/media'].indexOf('Webseite') !== -1 && german['/_admin/files/empty/media'].indexOf('„Medien“') !== -1 );
+}
+
 // --- B. narrowing and choosing -------------------------------------------------------------------------------------------------
 
 {

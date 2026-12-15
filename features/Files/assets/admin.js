@@ -720,6 +720,25 @@
 		return { sortBy : t('/_admin/common/table/sort-by'), sortNone : t('/_admin/common/table/sort-default'), sortUp : t('/_admin/common/table/sort-up'), sortDown : t('/_admin/common/table/sort-down') };
 	};
 
+	// What an empty directory says beyond itself: a folder here is for the members of a group, a file for every visitor of the site goes to the panel
+	// Media. Only where the rail has its entry - the shell renders admin-nav-<uri> for the panels of active features this account may see (the
+	// kernel's Admin::navHtml()) - so a project without media, or an account that may not open it, is pointed nowhere
+	const mediaHint = function() {
+
+		if( dc.getElementById('admin-nav-media') === null )
+			return null;
+
+		const hint = Nino.adminUi.hint( w('empty/media') );
+		const link = dc.createElement('a');
+
+		link.href = '#media';
+		link.textContent = w('label/media');
+		hint.appendChild( dc.createTextNode(' ') );
+		hint.appendChild( link );
+
+		return hint;
+	};
+
 	// The directory of the folders: narrowed by a group where there are two or more, searched, with a box to choose folders by
 	const drawList = function() {
 
@@ -744,6 +763,9 @@
 
 		if( S.members.length === 0 && S.folders.length === 0 ) {
 			mount.appendChild( Nino.adminUi.emptyState( w('empty/groups') ) );
+			const hint = mediaHint();
+			if( hint !== null )
+				mount.appendChild( hint );
 			return;
 		}
 
@@ -751,6 +773,9 @@
 
 		if( S.folders.length === 0 ) {
 			mount.appendChild( Nino.adminUi.emptyState( w('empty/folders'), Nino.adminUi.button( w('label/new'), function() { addFolder( make ) }, { kind : 'primary', id : 'files-new-first' } ) ) );
+			const hint = mediaHint();
+			if( hint !== null )
+				mount.appendChild( hint );
 			return;
 		}
 

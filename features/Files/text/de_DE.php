@@ -28,6 +28,8 @@ return [
 	'[[/_admin/files/empty/groups]]'	=> 'Noch keine Gruppen. Gib einem Mitglied im Panel „Mitglieder“ eine Gruppe, dann kannst Du hier Ordner dafür anlegen.',
 	'[[/_admin/files/empty/folders]]'	=> 'Noch keine Ordner.',
 	'[[/_admin/files/empty/filter]]'	=> 'Keine Ordner gefunden.',
+	'[[/_admin/files/empty/media]]'	=> 'Dateien, die jeder Besucher der Webseite laden darf, legst Du im Panel „Medien“ ab.',
+	'[[/_admin/files/label/media]]'	=> 'Medien öffnen',
 
 	// The bar of the list and the buttons of a row
 	'[[/_admin/files/label/new]]'	=> 'Neuer Ordner',
