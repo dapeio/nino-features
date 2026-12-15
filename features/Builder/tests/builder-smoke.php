@@ -2049,11 +2049,11 @@ $offerMods = true;
 $offerMods = false;
 $axes = array_merge( ...array_values( \Nino\Components::MODS ) );
 
-check( 'the schema of a component carries the additions of its theme by axis, in the order of the register and without an axis the theme has no word of, and the axis of each word of the register in that order; a component with none carries empty maps',
+check( 'the schema of a component carries the additions of its theme by axis, in the order of the register and without an axis the theme has no word of, and the axis of each word of the register in that order; a component with none carries an empty map of additions and the whole map of axes',
 	array_map( static fn( mixed $words ): mixed => $words, (array) $open['schemas']['section-col']['mods'] ) === [ 'density' => [ 'dense' ], 'corner' => [ 'round', 'pill' ], 'type' => [ 'caps' ] ]
 	&& array_keys( (array) $open['schemas']['section-col']['mods'] ) === [ 'density', 'corner', 'type' ] && array_keys( (array) $open['schemas']['section-col']['modAxes'] ) === $axes
 	&& $open['schemas']['section-col']['modAxes']['pill'] === 'corner' && $open['schemas']['section-col']['modAxes']['dense'] === 'density' && $open['schemas']['section-col']['modAxes']['caps'] === 'type'
-	&& (array) $open['schemas']['button']['mods'] === [] && (array) $open['schemas']['button']['modAxes'] === [] );
+	&& (array) $open['schemas']['button']['mods'] === [] && array_keys( (array) $open['schemas']['button']['modAxes'] ) === $axes && $open['schemas']['button']['modAxes']['pill'] === 'corner' );
 
 // a mod is words written as a look - lower case letters, digits and hyphens, one blank between two, none longer than a name: another is refused with a sentence of its own, unless it stood in the template
 $shapedMods = [];

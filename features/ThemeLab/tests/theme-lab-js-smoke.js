@@ -55,6 +55,39 @@ const themeRelative = path.relative( root, path.join( themeDir, 'assets/admin.js
 const themeWords = fills( path.relative( root, path.join( themeDir, 'text/en_US.php' ) ) );
 const copy = function( value ) { return JSON.parse( JSON.stringify( value ) ) };
 
+// The words of the additions are those of the builder, in both languages: an axis as it is written there, a word in the lower case the labs of this panel have
+check( 'the twelve axes and the 26 words of the additions are the same words in the lab as in the builder - in German and in English - where a word of the lab is written in lower case', ( function() {
+
+	const builder = { en : fills( path.relative( root, path.join( featureDir, '../Builder/text/en_US.php' ) ) ), de : fills( path.relative( root, path.join( featureDir, '../Builder/text/de_DE.php' ) ) ) };
+	let axes = 0;
+	let wordsSeen = 0;
+	const unlike = [];
+
+	[ 'en', 'de' ].forEach( function( language ) {
+
+		Object.keys( own[language] ).forEach( function( key ) {
+
+			const axis = /^\/_admin\/theme-lab\/mod-axis\/([a-z]+)$/.exec( key );
+			const word = /^\/_admin\/theme-lab\/mod-word\/([a-z]+)$/.exec( key );
+
+			if( axis !== null ) {
+				axes++;
+
+				if( builder[language]['/_admin/builder/mod/axis-'+ axis[1]] !== own[language][key] )
+					unlike.push( key );
+			}
+			else if( word !== null ) {
+				wordsSeen++;
+
+				if( String( builder[language]['/_admin/builder/mod/word-'+ word[1]] ).toLowerCase() !== own[language][key].toLowerCase() )
+					unlike.push( key );
+			}
+		} );
+	} );
+
+	return axes === 24 && wordsSeen === 52 && unlike.length === 0;
+} )() );
+
 // The keys the script asked for while the suites ran
 const asked = new Set();
 
@@ -9985,7 +10018,7 @@ const MODDED_ANSWER = function( looks ) {
 
 	check( 'the answer yes sends the same request with over', over !== undefined && over.payload.over === true && over.payload.mod === 'caps' );
 	w.reply( 'theme-lab/lookpool-copy', 200, { key : 'mod-section-title-caps', replaced : true } );
-	check( 'the answer is said in the words of an addition - with the word and the component - and the focus is on the button that was pressed', w.dialog() === null && told.length === 1 && told[0] === w.h.ui.format( T('mods/pool/done/over'), MOD_TEXT('caps'), 'section-title' ) && w.h.doc.activeElement === modButton( w, 'more', 'caps' ) );
+	check( 'the answer is said in the words of an addition - with the word and the component - and the focus is on the button that was pressed', w.dialog() === null && told.length === 1 && told[0] === w.h.ui.format( T('mods/pool/done/over'), MOD_TEXT('caps'), 'Title' ) && w.h.doc.activeElement === modButton( w, 'more', 'caps' ) );
 
 	// An entry the pool delivers is not replaced for good: the question says so
 	fire( modButton( w, 'more', 'caps' ), 'click' );

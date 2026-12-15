@@ -3210,7 +3210,7 @@
 
 				if( status === 200 && answered === true && typeof response.key === 'string' ) {
 
-					Nino.adminUi.say( word( response.replaced === true ? 'mods/pool/done/over' : 'mods/pool/done', modText( mod ), component.component ) );
+					Nino.adminUi.say( word( response.replaced === true ? 'mods/pool/done/over' : 'mods/pool/done', modText( mod ), component.label !== '' ? component.label : component.component ) );
 					lookPool().stale();
 					back();
 					return;

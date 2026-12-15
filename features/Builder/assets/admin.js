@@ -6184,7 +6184,7 @@
 
 			// The detail of an addition is its word, or the two words of one axis joined by a plus: it is no name of a component
 			if( entry[0] === 'mod' )
-				return entry[1].indexOf( '+' ) === -1 ? word( 'finding/mod', entry[1] ) : word( 'finding/mod-axis', ...entry[1].split( '+', 2 ) );
+				return entry[1].indexOf( '+' ) === -1 ? word( 'finding/mod', modShown( schema, entry[1] ) ) : word( 'finding/mod-axis', ...entry[1].split( '+', 2 ).map( function( one ) { return modShown( schema, one ) } ) );
 
 			if( entry[0] === 'unknown' )
 				return entry[2] === undefined ? word( 'finding/nofeature', component( entry[1] ) ) : word( 'finding/unknown', component( entry[1] ), localized( entry[2] ) );
@@ -9547,16 +9547,31 @@
 		return String( ( node.a ?? {} ).mod ?? '' ).split( /\s+/ ).filter( function( one ) { return one !== '' } );
 	};
 
-	// The axes the theme has additions for, each with the words of the theme, the word the call has in it - the first, where it names more than one - and whether the theme has that word. A word of the
-	// call that is the word of another axis, or of none, is no state of this axis
+	// A word of the register in the words of this panel, any other as it is written
+	const modShown = function( schema, one ) {
+		return schema !== undefined && ( schema.modAxes ?? {} )[one] !== undefined ? word( 'mod/word-'+ one ) : one;
+	};
+
+	// The axes that get a switch: the ones the theme has additions for and the ones whose word the call names - the theme may have lost its only word of an axis, and the word is to be switched off -, in
+	// the order of the register, each with the words of the theme, the word the call has in it - the first, where it names more than one - and whether the theme has that word. A word of the call that
+	// is the word of another axis, or of none, is no state of this axis
 	const modAxesOf = function( schema, node ) {
 
 		const given = modWordsOf( node );
+		const of = schema.modAxes ?? {};
+		const has = schema.mods ?? {};
+		const axes = [];
 
-		return Object.keys( schema.mods ?? {} ).map( function( axis ) {
+		Object.keys( of ).forEach( function( one ) {
 
-			const words = schema.mods[axis];
-			const current = given.find( function( one ) { return ( schema.modAxes ?? {} )[one] === axis } ) ?? '';
+			if( axes.indexOf( of[one] ) === -1 && ( has[of[one]] !== undefined || given.indexOf( one ) !== -1 ) )
+				axes.push( of[one] );
+		} );
+
+		return axes.map( function( axis ) {
+
+			const words = has[axis] ?? [];
+			const current = given.find( function( one ) { return of[one] === axis } ) ?? '';
 
 			return { axis : axis, words : words, current : current, missing : current !== '' && words.indexOf( current ) === -1 };
 		} );
@@ -9614,7 +9629,7 @@
 	const modField = function( rel, node, schema, entry ) {
 
 		const label = word( 'mod/axis-'+ entry.axis );
-		const shown = function( one ) { return ( schema.modAxes ?? {} )[one] === undefined ? one : word( 'mod/word-'+ one ) };
+		const shown = function( one ) { return modShown( schema, one ) };
 		const options = [ { value : '', label : word('mod/none') } ].concat( entry.words.map( function( one ) { return { value : one, label : shown( one ) } } ) );
 		const key = rel+ ':mod:'+ entry.axis;
 		const set = function( value ) { setMod( rel, entry.axis, value ) };

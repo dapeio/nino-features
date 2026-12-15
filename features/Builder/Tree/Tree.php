@@ -440,8 +440,8 @@ namespace Nino\Modules\Builder {
 				'standard'		=> $standard,
 				// The additions the theme has for the component: axis => its words, in the order of Components::MODS, only the axes the theme has a word of - an empty map for none, so the screen reads an object either way
 				'mods'				=> $mods === [] ? new \stdClass() : $mods,
-				// Word => axis of every word of Components::MODS, in its order: the axis of a word of a call that the theme does not have is told by this, the screen has no list of its own
-				'modAxes'			=> $mods === [] ? new \stdClass() : self::_modAxes(),
+				// Word => axis of every word of Components::MODS, in its order, whatever the theme has: the axis of a word of a call that the theme does not have is told by this, the screen has no list of its own
+				'modAxes'			=> self::_modAxes(),
 			];
 		}
 

@@ -2861,7 +2861,7 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 	const attrs = {
 		button : schema( 'Button', 'mouse-pointer', 'text', { looks : [ 'card' ], lookLabels : { card : 'Card' }, standard : 'regular', mods : themed, modAxes : wordAxis, attributes : { href : { type : 'link', label : 'Link', hint : '', default : '' }, tone : { type : 'choice', label : 'Tone', hint : '', default : 'a', options : [ 'a', 'b' ], optionLabels : { a : 'A', b : 'B' }, responsive : false } } } ),
 		'section-wrap' : schema( 'Section', 'panel-top', 'none', { side : 'page', looks : [ 'dark' ], lookLabels : { dark : 'Dark' }, standard : 'regular', mods : { density : [ 'dense', 'airy' ] }, modAxes : wordAxis, attributes : { id : { type : 'id', label : 'Id', hint : '', default : '' } } } ),
-		'section-col' : schema( 'Column', 'columns-3', 'none', { looks : [ 'card' ], lookLabels : { card : 'Card' }, standard : 'regular', mods : {}, modAxes : {}, attributes : { id : { type : 'id', label : 'Id', hint : '', default : '' } } } ),
+		'section-col' : schema( 'Column', 'columns-3', 'none', { looks : [ 'card' ], lookLabels : { card : 'Card' }, standard : 'regular', mods : {}, modAxes : wordAxis, attributes : { id : { type : 'id', label : 'Id', hint : '', default : '' } } } ),
 	};
 	const page = [
 		{ n : 'template', s : '/templates/html-header', a : {}, c : null }, { t : '\n' },
@@ -2930,6 +2930,27 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 			plain.close();
 
 			return order === 'look=select,MODHEAD,mod:density=steps' && none === 'look=select';
+		} )() );
+
+	check( 'L. a component the theme has no additions for has the heading and a switch for each word of the register its call names - the word as the chosen one with the sentence of the missing look, none to take it away - and none for a word that is no word of the register',
+		( function() {
+			const x = make( 1280 );
+
+			x.S.top[2].c[3].a.mod = 'pill nonsense caps';
+
+			const row = lookOf( x, '3' );
+			const order = row.order.join();
+			const type = findAll( row.dialog, function( el ) { return el.dataset !== undefined && el.dataset.stepKey === '3:mod:type' } )[0];
+			const names = findAll( type, function( el ) { return el.tagName === 'BUTTON' } ).map( function( el ) { return textOf( el ).trim() } );
+
+			const abs = x.model.absOf( '3' );
+
+			row.close();
+
+			const hint = ( x.S.findings = { [ abs ] : [ [ 'mod', 'pill' ], [ 'mod', 'nonsense' ] ] }, x.model.hintOf( abs ) );
+
+			return order === 'look=select,MODHEAD,mod:corner=steps,mod:type=steps' && names.join() === [ W('mod/none'), W( 'look/missing', W('mod/word-caps') ) ].join()
+				&& hint !== undefined && hint.text.indexOf( W('mod/word-pill') ) !== -1 && hint.text.indexOf( '\u201Cpill\u201D' ) === -1 && hint.text.indexOf('nonsense') !== -1;
 		} )() );
 
 	check( 'L. a word of the call the theme does not have is the chosen word of its axis, with the sentence of the missing look behind it, and it stays in the call until another word is chosen in that axis',
