@@ -343,6 +343,7 @@ return [
 	'[[/_admin/builder/rows/reset-tablet]]'	=> 'Reset %s to the smartphone value',
 	'[[/_admin/builder/rows/reset-desktop]]'	=> 'Reset %s to the tablet value',
 	'[[/_admin/builder/field/outside]]'	=> '%s (not a valid value)',
+	'[[/_admin/builder/field/gone]]'	=> '%s missing',
 	'[[/_admin/builder/confirm/unit-title]]'	=> 'Delete free HTML',
 	'[[/_admin/builder/confirm/unit-message]]'	=> 'Remove the free HTML and the calls inside it from the block? Until you save, Undo brings it back. Free HTML cannot be written in the Builder.',
 	'[[/_admin/builder/error/load]]'	=> 'The pages could not be loaded.',

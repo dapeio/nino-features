@@ -391,7 +391,7 @@ namespace Nino\Modules\Builder {
 
 		/**
 		 *	What the screen knows of one component to show its settings: its label, group, where it holds calls, what its source is, its attributes as the schema
-		 *	declares them - with the options a method answered - and its looks, the schema's and what the callbacks of the theme add, with the standard, and the additions the theme has
+		 *	declares them - with the options a method answered, and whether a method did - and its looks, the schema's and what the callbacks of the theme add, with the standard, and the additions the theme has
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		array			$registry
@@ -412,6 +412,8 @@ namespace Nino\Modules\Builder {
 					'default'			=> $declared['default'] ?? '',
 					'options'			=> is_array( $declared['options'] ?? null ) === true ? array_values( $declared['options'] ) : null,
 					'optionLabels'	=> is_array( $declared['optionLabels'] ?? null ) === true ? $declared['optionLabels'] : ( is_array( $declared['labels'] ?? null ) === true ? $declared['labels'] : null ),
+					// Whether a method answered the options (the kernel writes optionLabels for that case only; a static choice keeps its words under labels, which the line above folds into optionLabels): the screen says of a stray value of such a choice that the thing is missing
+					'listed'			=> is_array( $declared['optionLabels'] ?? null ) === true,
 					'responsive'	=> ( $declared['responsive'] ?? false ) === true,
 					'min'					=> $declared['min'] ?? null,
 					'max'					=> $declared['max'] ?? null,

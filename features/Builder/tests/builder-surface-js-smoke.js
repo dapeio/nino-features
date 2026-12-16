@@ -3018,4 +3018,36 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 	check( 'M. a saved page says so once: the bar of the page says it, and the panel adds nothing', w.said.length === 1 && w.said[0] === workbench['/_admin/common/msg/saved'] && workbench['/_admin/common/msg/saved'] !== '' );
 }
 
+// --- N. a choice whose value is no option: where a method listed the options the thing is gone, elsewhere the value is not valid ---------------------------------
+
+{
+	const audio = schema( 'Audio', 'play', 'none', { container : false, id : '', attributes : {
+		file : { type : 'choice', label : { de_DE : 'Datei', en_US : 'File' }, hint : '', default : '', options : [ '', 'aaaaaaaaaaaa' ], optionLabels : { '' : { de_DE : 'Keine Datei', en_US : 'No file' }, aaaaaaaaaaaa : 'Ton / a.mp3' }, responsive : false, listed : true },
+		ratio : { type : 'choice', label : 'Ratio', hint : '', default : '16-9', options : [ '16-9', '4-3' ], optionLabels : { '16-9' : '16:9', '4-3' : '4:3' }, responsive : false, listed : false },
+	} } );
+	const tree = [ { n : 'template', s : '/templates/html-header', a : {}, c : null }, { t : '\n' },
+		{ n : 'section-wrap', s : '', a : { id : 'x' }, c : [ { t : '\n' }, { n : 'audio', s : '', a : { file : 'ffffffffffff', ratio : '21-9' }, c : null }, { t : '\n' } ] }, { t : '\n' },
+		{ n : 'template', s : '/templates/html-footer', a : {}, c : null }, { t : '\n' } ];
+	const shown = function( lang ) {
+
+		const w = opened( { lang : lang, page : pageAnswer( { tree : tree, level : 4, schemas : Object.assign( {}, pageAnswer().schemas, { audio : audio } ) } ) } );
+
+		w.panel.model.state.box = null;
+		w.panel.model.openProperties( 2, '1', element('button'), function() {} );
+
+		const dialog = w.dialogs[w.dialogs.length - 1];
+
+		findAll( dialog, function( el ) { return el.tagName === 'BUTTON' && el.attributes['aria-expanded'] !== undefined && el.attributes['aria-controls'] !== undefined && el.className.indexOf('nino-admin-help-button') === -1 } ).forEach( function( head ) { fire( head, 'click' ) } );
+
+		return findAll( dialog, function( el ) { return el.tagName === 'SELECT' } ).map( function( select ) { return { key : select.dataset.key, value : select.value, labels : select.children.map( function( option ) { return option.textContent } ) } } );
+	};
+	const en = shown( 'en-US' );
+	const de = shown( 'de-DE' );
+	const of = function( list, name ) { return list.find( function( one ) { return one.key === '1:'+ name } ) };
+
+	check( 'N. a listed choice whose value is gone says that the thing is missing, by the name of the field in the language of the screen - not by the id', of( en, 'file' ) !== undefined && of( en, 'file' ).labels.indexOf( 'File missing' ) !== -1 && of( de, 'file' ).labels.indexOf( 'Datei fehlt' ) !== -1 && of( en, 'file' ).labels.join().indexOf( 'ffffffffffff' ) === -1 );
+	check( 'N. a choice with a fixed list keeps saying that its value is not valid, with the value', of( en, 'ratio' ) !== undefined && of( en, 'ratio' ).labels.indexOf( '21-9 (not a valid value)' ) !== -1 && of( de, 'ratio' ).labels.indexOf( '21-9 (kein gültiger Wert)' ) !== -1 );
+	check( 'N. the value of both stays the value that was given, until somebody chooses', of( en, 'file' ).value === 'ffffffffffff' && of( en, 'ratio' ).value === '21-9' );
+}
+
 done();

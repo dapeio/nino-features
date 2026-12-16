@@ -343,6 +343,7 @@ return [
 	'[[/_admin/builder/rows/reset-tablet]]'	=> '%s auf den Wert von Smartphone zurücksetzen',
 	'[[/_admin/builder/rows/reset-desktop]]'	=> '%s auf den Wert von Tablet zurücksetzen',
 	'[[/_admin/builder/field/outside]]'	=> '%s (kein gültiger Wert)',
+	'[[/_admin/builder/field/gone]]'	=> '%s fehlt',
 	'[[/_admin/builder/confirm/unit-title]]'	=> 'Freies HTML löschen',
 	'[[/_admin/builder/confirm/unit-message]]'	=> 'Das freie HTML mit den Aufrufen darin aus dem Block entfernen? Bis Du speicherst, holst Du es mit „Rückgängig“ zurück. Freies HTML lässt sich im Builder nicht schreiben.',
 	'[[/_admin/builder/error/load]]'	=> 'Die Seiten konnten nicht geladen werden.',

@@ -2092,4 +2092,10 @@ $drawn['general, no right'] = [ \Nino\Modules\Builder::draw( $appData, $request,
 check( 'the drawer of the draft of one block draws it with the trace only where the caller says the account may have it - and a source of two blocks, of free markup or of no call is not drawn: nothing of the language or the trace is set for any of them',
 	$drawn['one block'] === [ true, true, true ] && array_filter( $drawn, static fn( array $result, string $label ): bool => $label !== 'one block' && $result !== [ false, false, false ], ARRAY_FILTER_USE_BOTH ) === [] );
 
+// A choice whose options a method answered says so to the screen (a stray value of it is a thing that is gone); a static choice, whose words the schema keeps under labels, does not
+$listed = array_map( static fn( array $attribute ): bool => ( $attribute['listed'] ?? null ) === true, [ 'a method' => \Nino\Modules\Builder\Tree::schema( $site, $registryNow, 'icon' )['attributes']['name'], 'a menu' => \Nino\Modules\Builder\Tree::schema( $site, $registryNow, 'header-nav' )['attributes']['menu'], 'static labels' => \Nino\Modules\Builder\Tree::schema( $site, $registryNow, 'image' )['attributes']['ratio'], 'static labels of a button' => \Nino\Modules\Builder\Tree::schema( $site, $registryNow, 'button' )['attributes']['size'] ] );
+
+check( 'the schema of a component says of each choice whether a method listed its options: the icon and the menu of a navigation are listed, the ratio of an image and the size of a button, which carry their words as labels, are not',
+	$listed === [ 'a method' => true, 'a menu' => true, 'static labels' => false, 'static labels of a button' => false ] );
+
 ninoDone( $site );

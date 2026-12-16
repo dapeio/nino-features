@@ -9359,11 +9359,11 @@
 
 			const current = given === undefined ? standard : String( given );
 
-			// A value that is none of the options stays where it is, and says so
+			// A value that is none of the options stays where it is, and says so: where a method listed the options, the thing that was chosen is gone and the label names the field
 			const stray = given !== undefined && declared.options.indexOf( String( given ) ) === -1;
 
 			if( stray === true )
-				options.push( { value : String( given ), label : word( 'field/outside', String( given ) ) } );
+				options.push( { value : String( given ), label : declared.listed === true ? word( 'field/gone', label ) : word( 'field/outside', String( given ) ) } );
 
 			// A choice whose values the builder has a picture for - the alignments, the direction - is a strip of pictures, each named by its word: a value that has none is a word
 			const pictures = options.map( function( option ) { return glyphOf( name, option.value ) } );
