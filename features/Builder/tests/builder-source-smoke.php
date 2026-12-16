@@ -305,7 +305,7 @@ check( 'the choice of a source is for the one who designs: the one who may chang
 ninoUser( $site, 'designer@example.com', [ '/_admin/builder/manage', '/_admin/builder/design/*', '/_admin/routes/manage' ] );
 [ , $fields ] = sourceCall( $site, 'builder/keys', [ 'kind' => 'fields', 'type' => '/_placeholder' ] );
 
-check( 'the fields of the elements of a type are the fields of its model and the three every element has', array_keys( $fields['fields'] ) === [ 'id', 'uri', 'slug', 'title', 'text', 'date', 'price', 'link' ] && sourceCall( $site, 'builder/keys', [ 'kind' => 'fields', 'type' => '/../x' ] )[1]['fields'] === [] );
+check( 'the fields of the elements of a type are the fields of its model and the three every element has', array_keys( $fields['fields'] ) === [ 'id', 'uri', 'slug', 'title', 'text', 'image', 'date', 'price', 'link' ] && sourceCall( $site, 'builder/keys', [ 'kind' => 'fields', 'type' => '/../x' ] )[1]['fields'] === [] );
 
 // the alt of a picture is read as a text of its own - a designer writes it - and an address from a text that runs a script is not written
 $image = sourceAt( $loop['tree'], 'image', '~picture' );
