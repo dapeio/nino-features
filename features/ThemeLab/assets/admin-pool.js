@@ -11,12 +11,12 @@
  *											One request (theme-lab/pool-list, theme-lab/lookpool-list) reads every row; it is made when the window is opened and the list is older than half a minute. The directory (Nino.adminUi.directory with views)
  *											has two shapes of tiles - three and four to a row, both with the bar under the picture - and the table; over them stand the choice of the category, the search and, in the
  *											block pool, the choice of the source, and the choice of the shape (the block pool starts with three to a row, the look pool with four). A block is a block of its source and its key: the same key in the pool and in two themes are three
- *											blocks, and each says its source and its key. The block pool has two levels: the first has one tile for a block (the picture of block.tpl) and one row of the table, and a press on it opens the second, where each form - block.tpl and each variant - has a tile in its own style,
- *											with a box to tick, and the button Import takes the forms that are ticked. Opened from the forms of a block in Blocks, the window starts on the second level, with the forms of the blocks of that key from every source. A tile of the look pool is a look of a component, and so is a row of its table. What the hand chose - the shape, the source, the category, the search - is kept when the window is closed and is there when it is opened; the block pool is opened for a kind of call - the blocks of the pages from Blocks, the headers or the footers from the list of a place - which holds the blocks of that side alone, and what the hand chose is kept for each kind.
+ *											blocks, and each says its source and its key. The block pool has one tile and one row of the table for each form - block.tpl and each variant - in its own style, the forms of a block together, each with a box to tick (a press on the picture ticks it too). The bar over them says how many
+ *											forms are ticked, whatever the search, the category, the source, the page or the shape hides, and its button Import takes exactly those. Opened from the forms of a block in Blocks, the window holds the forms of the blocks of that key from every source and has the button Select all besides. A tile of the look pool is a look of a component, and so is a row of its table. What the hand chose - the shape, the source, the category, the search - is kept when the window is closed and is there when it is opened; the block pool is opened for a kind of call - the blocks of the pages from Blocks, the headers or the footers from the list of a place - which holds the blocks of that side alone, and what the hand chose is kept for each kind.
  *
  *											The picture of a tile is a page of the website in the stylesheet of the working theme (a frame the browser draws as a picture): the form of a block alone on it (theme-lab/pool-tile), the demo of the group of a
  *											component with the look as the look of that component (theme-lab/lookpool-tile). It is asked for when the tile is on screen and not before, once for as long as the draft the server keeps for it holds, and the server keeps the newest 192 (TILES), which the tiles of the blocks, the tiles of the looks of the look pool and the two pictures of the area Header & footer share: one ledger holds them in the order they were asked for. A block the kernel does not read says why in its
- *											picture, a block that needs a feature that is off says so, and neither has a button; the look pool has the same for a look that is refused and for one whose component has no feature that is on. The button of the second level imports the forms that are ticked - of each block one request - into the working theme (theme-lab/pool-take, soft, on the stamp)
+ *											picture, a block that needs a feature that is off says so, and neither has a button; the look pool has the same for a look that is refused and for one whose component has no feature that is on. The button Import of the bar imports the forms that are ticked - of each block one request - into the working theme (theme-lab/pool-take, soft, on the stamp)
  *											and the window stays open: a form that was imported says Imported on its tile, and the next block is imported on the stamp the answer gave (the lab itself is read anew when the window is
  *											closed). Of a theme the looks the block names that the working theme has not are offered (admin-take.js), of the pool the looks the block brings (parts/) are offered the same way, the ones
  *											its templates use ticked: the offer takes the place of the tiles in the window and gives them back. A look is imported the same way (theme-lab/lookpool-take); the working theme that has the look says so on the
@@ -319,7 +319,8 @@
 	 *															- image      { key, action, payload( token ) }: the picture, as draft() asks for it
 	 *															- pictured   pictured() is false for a picture that is not asked for any more; said( response ) is told what the server says of a picture it has none of
 	 *															- sight      the sight that asks for the picture (sight()), the one of the lab where none is given
-	 *															- onOpen     what a press of the picture does, with the id of its button and its name
+	 *															- onOpen     what a press of the picture does, with the id of its button and its name; openQuiet makes the button a second way to a control the tile has - a box in its bar - and not a control of its own:
+	 *																			it is no stop of the Tab key, a screen reader does not read it, and it has no name
 	 *
 	 *	@return		{void}
 	 */
@@ -376,8 +377,18 @@
 
 		item.appendChild( picture );
 
-		if( typeof spec.onOpen === 'function' )
-			item.appendChild( Nino.adminUi.button( '', spec.onOpen, { id : spec.openId, name : spec.name, className : 'theme-lab-pool-open' } ) );
+		if( typeof spec.onOpen === 'function' ) {
+
+			const open = Nino.adminUi.button( '', spec.onOpen, spec.openQuiet === true ? { className : 'theme-lab-pool-open' } : { id : spec.openId, name : spec.name, className : 'theme-lab-pool-open' } );
+
+			// Not removed from the page, and no name: the press on the picture is the pointer's way to the box, the box is the way of the keyboard and of a screen reader
+			if( spec.openQuiet === true ) {
+				open.setAttribute( 'tabindex', '-1' );
+				open.setAttribute( 'aria-hidden', 'true' );
+			}
+
+			item.appendChild( open );
+		}
 
 		item.appendChild( bar );
 
@@ -418,16 +429,17 @@
 		// The description of the pool, made at the end of this function: the code below asks it at the moment it is needed
 		let K = null;
 
-		// What the window holds: the lab, what the list read (the answer, its tiles - a row for each form of a block, a row for each look - its rows - a row for each block in the table - and when), what the hand chose that outlives every drawing and
+		// What the window holds: the lab, what the list read (the answer, its rows - a row for each form of a block, a row for each look, a tile and a row of the table alike - and when), what the hand chose that outlives every drawing and
 		// every opening (the state of the directory, the source, the shape), the pictures that were asked for (the newest 192 by the row and its source), what a tile said of its row (off, refused), the
 		// directory that is drawn, the sight of the tiles, the id of the button that has the focus once the window is drawn, the rows that were imported while the window is open, the stamp the last import
 		// answered ('' before the first), and the window itself with the elements of its content (the line, the body, the step that takes the place of the body) and what called it
 		const P = {
-			lab : null, data : null, cards : [], rows : [], extra : [], after : null, at : 0, wait : false, failed : '', held : {}, source : '', view : '', tiles : DRAFTS.tiles, marks : {}, table : null, sight : null,
+			lab : null, data : null, rows : [], extra : [], after : null, at : 0, wait : false, failed : '', held : {}, source : '', view : '', tiles : DRAFTS.tiles, marks : {}, table : null, sight : null,
 			focus : '', focusRow : '', entry : false, taking : false, copying : false, scope : '', memory : {},
 			dialog : null, done : null, mount : null, line : null, body : null, step : null, scroll : 0, pressed : '', imported : {}, touched : false, stamp : '',
-			// The second view of a pool that has one (K.second): the forms of the block that was opened, or of the blocks of one key - second -, the forms that are ticked, the forms of every block by its unit, and what the hand chose in it
-			second : null, ticked : {}, formsOf : {}, viewSecond : '3', heldSecond : {},
+			// Of a pool that has a choice of its rows (K.pick): the key of the block the window was opened for - only, '' for every block -, the forms that are ticked, and the row the focus goes to once the
+			// forms that were ticked are imported
+			only : '', ticked : {}, landing : '',
 		};
 
 		// A word of the pool: the description names the key
@@ -496,6 +508,9 @@
 				if( picture !== null )
 					noteIn( picture, K.state( row ) );
 			} );
+
+			// A form that cannot be imported has no box: it is not counted
+			syncBar();
 		};
 
 		// --- importing ----------------------------------------------------------------------------------------------------
@@ -504,8 +519,8 @@
 			if( P.mount === null )
 				return [];
 
-			// The second view waits as the tiles do: its boxes and its buttons are part of what is out of reach while a block is imported
-			return Array.from( P.mount.querySelectorAll('[data-pool-take], [data-pool-pick]') ).concat( [ S.take, S.all, S.back ].filter( function( one ) { return one !== null } ) );
+			// The boxes and the buttons of the bar wait as the buttons of the tiles do: they are part of what is out of reach while a block is imported
+			return Array.from( P.mount.querySelectorAll('[data-pool-take], [data-pool-pick]') ).concat( [ S.take, S.all, S.clear ].filter( function( one ) { return one !== null } ) );
 		};
 
 		const importedBadge = function() {
@@ -518,7 +533,7 @@
 			buttonsOf().filter( function( one ) { return one.dataset.poolUnit === unit } ).forEach( function( one ) { one.replaceWith( importedBadge() ) } );
 		};
 
-		// The forms of a block are imported: the box of each says so, in the second view that is open, and nothing is drawn anew
+		// The forms of a block are imported: the box of each says so, and nothing is drawn anew
 		const markPicked = function( forms ) {
 
 			const ids = forms.map( function( one ) { return one.id } );
@@ -529,7 +544,7 @@
 			Array.from( P.mount.querySelectorAll('[data-pool-pick]') ).filter( function( one ) { return ids.indexOf( one.dataset.poolPick ) !== -1 } ).forEach( function( one ) {
 				( one.parentNode !== null && one.parentNode.className === 'theme-lab-pool-pick' ? one.parentNode : one ).replaceWith( importedBadge() );
 			} );
-			syncSecond();
+			syncBar();
 		};
 
 		// The window the offer of the looks is a step of: it takes the place of the tiles and gives them back
@@ -601,13 +616,14 @@
 		 *	window stays open, and the stamp of the answer is the stamp of the next import: the screen behind it is read anew when the window is closed. A look the working theme has is replaced only where the hand says
 		 *	so (K.replace asks, and the server - theme-lab_taken - says it where the list was old): the request goes with how = replace then
 		 *
-		 *	@param		{Object}		row						A tile or a row of the table; of a pool with a second view the forms of one block that are ticked - { unit, kind, sourceKey, sourceName, key, forms, rows }
+		 *	@param		{Object}		row						A tile or a row of the table; of a pool with a choice of its rows the forms of one block that are ticked - { unit, kind, sourceKey, sourceName, key, forms, rows }
 		 *	@param		{string}		how						'' or 'replace'
 		 *	@param		{Function}	[then]				Called once the answer was said and the window has no step of the offer in the way: the next block of the forms that are ticked
+		 *	@param		{Function}	[refused]			Called once a refusal was said: the forms that are ticked after it are not sent
 		 *
 		 *	@return		{void}
 		 */
-		const send = function( row, how, then ) {
+		const send = function( row, how, then, refused ) {
 
 			if( P.taking === true )
 				return;
@@ -623,7 +639,7 @@
 
 				P.taking = false;
 				buttonsOf().forEach( function( one ) { one.disabled = false } );
-				syncSecond();
+				syncBar();
 
 				if( status !== 200 || answered === false || K.take.done( response ) === false ) {
 
@@ -639,6 +655,10 @@
 					}
 
 					told( Nino.adminUi.api.errorText( status, response, typeof K.take.error === 'function' ? K.take.error( row ) : K.take.error ), 'error' );
+
+					if( typeof refused === 'function' )
+						refused();
+
 					return;
 				}
 
@@ -647,12 +667,15 @@
 
 				P.touched = true;
 
-				// The forms of a block are marked one by one: a form that is imported has no box to tick any more
-				if( Array.isArray( row.rows ) === true )
+				// The forms of a block are marked one by one: a form that is imported has no box to tick any more, and the first one of the forms that were ticked is where the focus goes once the window is drawn
+				if( Array.isArray( row.rows ) === true ) {
+
+					P.landing = P.landing === '' ? row.rows[0].id : P.landing;
 					row.rows.forEach( function( one ) {
 						P.imported[one.id] = true;
 						delete P.ticked[one.id];
 					} );
+				}
 				else
 					P.imported[row.unit] = true;
 
@@ -708,7 +731,7 @@
 			draw();
 
 			// A row the table has not - an addition, which is in the list below it - has the focus in its place there
-			if( P.table !== null && P.pressed !== '' && P.second === null && P.table.focusRow( P.pressed ) === false && P.after !== null ) {
+			if( P.table !== null && P.pressed !== '' && P.table.focusRow( P.pressed ) === false && P.after !== null ) {
 
 				const row = Array.from( P.after.querySelectorAll('[data-row]') ).find( function( one ) { return one.dataset.row === P.pressed } );
 
@@ -885,7 +908,9 @@
 		};
 
 		/**
-		 *	One tile of the directory: the picture, and the bar with the name of the form or of the look, the line under it (K.about) and the buttons (tile() draws it, as the lists of the lab draw theirs)
+		 *	One tile of the directory: the picture, and the bar with the name of the form or of the look, the line under it (K.about) and the buttons (tile() draws it, as the lists of the lab draw theirs). The tile of a pool that
+		 *	has a choice of its rows (K.pick) is one form: a box to tick - the press on its picture ticks it too, and is no stop of the Tab key and has no name - and, on the base form of a block alone, the buttons that act on the
+		 *	whole block
 		 *
 		 *	@param		{Object}		row
 		 *	@param		{Element}		item					The li the directory gave
@@ -897,28 +922,32 @@
 			const buttons = [];
 			const badges = [];
 			const badge = K.badge( row );
-			const opens = typeof K.second === 'object';
+			const picking = typeof K.pick === 'object';
+			const box = picking === true ? pickOf( row ) : null;
+			const input = box !== null && box.tickBox !== undefined ? box.tickBox : null;
 
-			// A pool with a second view imports from it: a press on the picture of a block opens its forms, and the tile has no button of an import
-			if( K.takeable( row ) === true ) {
-
-				if( opens === false )
-					buttons.push( takeButton( row ) );
-			}
-			else
+			if( K.takeable( row ) === false )
 				item.classList.add('theme-lab-pool-tile--off');
 
-			// The server reads the entry and refuses what it cannot read, so that every tile has it, the one that shows no picture too
-			buttons.push( duplicateButton( row ) );
+			if( box !== null )
+				buttons.push( box );
+			else if( K.takeable( row ) === true )
+				buttons.push( takeButton( row ) );
 
-			if( K.removable( row ) === true )
-				buttons.push( removeButton( row ) );
+			// The server reads the entry and refuses what it cannot read, so that every tile has it, the one that shows no picture too. Duplicate and Delete are of the block: only its base form has them
+			if( picking === false || K.pick.whole( row ) === true ) {
+
+				buttons.push( duplicateButton( row ) );
+
+				if( K.removable( row ) === true )
+					buttons.push( removeButton( row ) );
+			}
 
 			if( badge !== '' )
 				badges.push( { text : badge } );
 
 			// A form that is left out of the choice of a page is listed all the same, and says so; so is a block that is left out whole, on each of its tiles
-			if( ( row.formHidden === true && opens === false ) || row.unlisted === true )
+			if( row.formHidden === true || row.unlisted === true )
 				badges.push( { text : word( 'pool/form/hidden' ), className : 'theme-lab-pool-hidden' } );
 
 			item.dataset.poolRow = row.id;
@@ -933,9 +962,15 @@
 				image		: { key : K.tile.key( row ), action : K.tile.action, payload : function( token ) { return K.tile.payload( row, token ) } },
 				pictured	: function() { return pictured( row ) },
 				sight		: P.sight,
-				onOpen	: opens === true && K.takeable( row ) === true ? function() { openSecond( row ) } : undefined,
-				openId	: PREFIX+ 'open-'+ row.n,
-				name		: opens === true ? K.label.open( row ) : undefined,
+				// The picture of a form is one more way to its box: the box is the control with the name, so that the button over the picture has none
+				onOpen	: input === null ? undefined : function() {
+
+					if( input.disabled !== true ) {
+						input.checked = input.checked !== true;
+						tick( row, input.checked );
+					}
+				},
+				openQuiet	: true,
 				said		: function( response ) {
 
 					P.marks[row.id] = { state : response.state, reason : typeof response.reason === 'string' ? response.reason : '' };
@@ -944,23 +979,23 @@
 			} );
 		};
 
-		// --- the second view ----------------------------------------------------------------------------------------------
+		// --- the choice of the forms ---------------------------------------------------------------------------------------
 
-		// What the second view holds that the hand changes: its rows, the box that says how many are ticked, and the buttons that act on them
-		const S = { rows : [], count : null, all : null, take : null, back : null };
+		// What the bar over the directory holds: the box that says how many forms are ticked, and the buttons that act on them
+		const S = { count : null, all : null, clear : null, take : null };
 
-		// The forms that are ticked: the ones that can be imported and are not imported yet
+		// The forms that are ticked, wherever the search, the choices and the pages of the directory leave them: the ones that can be imported and are not imported yet
 		const ticks = function() {
-			return S.rows.filter( function( row ) { return P.ticked[row.id] === true && P.imported[row.id] !== true && K.takeable( row ) === true } );
+			return P.rows.filter( function( row ) { return P.ticked[row.id] === true && P.imported[row.id] !== true && K.takeable( row ) === true } );
 		};
 
 		// The forms that can be ticked
 		const tickable = function() {
-			return S.rows.filter( function( row ) { return P.imported[row.id] !== true && K.takeable( row ) === true } );
+			return P.rows.filter( function( row ) { return P.imported[row.id] !== true && K.takeable( row ) === true } );
 		};
 
 		// The number of the forms that are ticked, and the buttons that need one
-		const syncSecond = function() {
+		const syncBar = function() {
 
 			if( S.take === null )
 				return;
@@ -968,9 +1003,11 @@
 			const count = ticks().length;
 
 			S.take.disabled = count === 0;
+			S.clear.hidden = count === 0;
 			S.count.textContent = count === 0 ? word('pool/forms/ticked/none') : ( count === 1 ? word('pool/forms/ticked/one') : word( 'pool/forms/ticked', count ) );
-			S.all.textContent = count > 0 && count === tickable().length ? word('pool/forms/clear') : word('pool/forms/all');
-			S.all.disabled = tickable().length === 0;
+
+			if( S.all !== null )
+				S.all.disabled = tickable().length === 0;
 		};
 
 		// The boxes in view show what P.ticked says
@@ -989,20 +1026,27 @@
 			else
 				delete P.ticked[row.id];
 
-			syncSecond();
+			syncBar();
 		};
 
-		// All the forms that can be ticked, or none where all of them are
+		// Every form that can be ticked
 		const tickAll = function() {
 
-			const rows = tickable();
-			const every = rows.length > 0 && ticks().length === rows.length;
-
-			rows.forEach( function( row ) { tick( row, every === false ) } );
+			tickable().forEach( function( row ) { P.ticked[row.id] = true } );
 			showTicks();
+			syncBar();
 		};
 
-		// The box of a form: the one thing a tile of the second view has to press
+		// No form is ticked: the button that did it is gone with the choice, and the focus goes to the search, the first control of the directory
+		const clearTicks = function() {
+
+			P.ticked = {};
+			showTicks();
+			syncBar();
+			P.table?.focusSearch();
+		};
+
+		// The box of a form: the one thing a tile of the forms has to press. The input is kept on the box for the button over the picture
 		const pickBox = function( row ) {
 
 			const box = el( 'label', 'theme-lab-pool-pick' );
@@ -1012,9 +1056,10 @@
 			input.id = PREFIX+ 'pick-'+ row.n;
 			input.checked = P.ticked[row.id] === true;
 			input.dataset.poolPick = row.id;
-			input.setAttribute( 'aria-label', K.second.label.pick( row ) );
+			input.setAttribute( 'aria-label', K.label.pick( row ) );
 			input.addEventListener( 'change', function() { tick( row, input.checked ) } );
 			box.appendChild( input );
+			box.tickBox = input;
 
 			return box;
 		};
@@ -1028,43 +1073,31 @@
 			return K.takeable( row ) === true ? pickBox( row ) : el( 'span', 'theme-lab-pool-pick-none' );
 		};
 
-		// One tile of the forms: the picture of the form and its box
-		const formTileOf = function( row, item ) {
+		// The bar over the directory: how many forms are ticked, the button that gives the choice up, Select all - in the window of the forms of one block alone - and the button Import
+		const pickedBar = function() {
 
-			const badges = [];
-			const badge = K.badge( row );
+			const bar = el( 'div', 'theme-lab-pool-picked-bar' );
 
-			if( K.takeable( row ) === false )
-				item.classList.add('theme-lab-pool-tile--off');
+			S.count = el( 'span', 'theme-lab-pool-picked-count' );
+			S.count.setAttribute( 'aria-live', 'polite' );
+			S.clear = Nino.adminUi.button( word('pool/forms/clear'), clearTicks, { kind : 'secondary', id : PREFIX+ 'clear' } );
+			S.all = P.only !== '' ? Nino.adminUi.button( word('pool/forms/all'), tickAll, { kind : 'secondary', id : PREFIX+ 'all' } ) : null;
+			S.take = Nino.adminUi.button( word('pool/take'), takeTicked, { kind : 'primary', id : PREFIX+ 'import' } );
+			bar.appendChild( S.count );
+			bar.appendChild( S.clear );
 
-			if( badge !== '' )
-				badges.push( { text : badge } );
+			if( S.all !== null )
+				bar.appendChild( S.all );
 
-			if( row.formHidden === true || row.unlisted === true )
-				badges.push( { text : word( 'pool/form/hidden' ), className : 'theme-lab-pool-hidden' } );
+			bar.appendChild( S.take );
+			syncBar();
 
-			item.dataset.poolRow = row.id;
-
-			tile( P.lab, item, {
-				side		: row.side,
-				title		: row.title,
-				lines		: [ K.about( row ) ],
-				badges	: badges,
-				buttons	: [ pickOf( row ) ],
-				note		: pictured( row ) === false ? K.state( row ) : '',
-				image		: { key : K.tile.key( row ), action : K.tile.action, payload : function( token ) { return K.tile.payload( row, token ) } },
-				pictured	: function() { return pictured( row ) },
-				sight		: P.sight,
-				said		: function( response ) {
-
-					P.marks[row.id] = { state : response.state, reason : typeof response.reason === 'string' ? response.reason : '' };
-					settle( row );
-				},
-			} );
+			return bar;
 		};
 
-		// The forms are imported: the block of each form that is ticked is asked for once, the forms of it in one request, and the stamp of each answer is the stamp of the next. A block whose looks are offered
-		// takes the window for the offer, and the blocks after it wait: their forms stay ticked
+		// The forms are imported: the block of each form that is ticked is asked for once, the forms of it in one request, and the stamp of each answer is the stamp of the next. The first refusal stops it: the forms
+		// that were imported leave the choice, the ones that were refused and the ones after them stay ticked, and the focus is on the button Import. A block whose looks are offered takes the window for the offer,
+		// and the blocks after it wait: their forms stay ticked
 		const takeTicked = function() {
 
 			if( P.taking === true )
@@ -1075,12 +1108,12 @@
 				return;
 			}
 
-			const groups = K.second.groups( ticks() );
+			const groups = K.pick.groups( ticks() );
 
 			if( groups.length === 0 )
 				return;
 
-			P.focus = P.second !== null && P.second.direct === true ? '' : PREFIX+ 'back';
+			P.landing = '';
 
 			const run = function( at ) {
 
@@ -1089,120 +1122,15 @@
 					return;
 				}
 
-				send( groups[at], '', function() { run( at + 1 ) } );
+				send( groups[at], '', function() { run( at + 1 ) }, function() {
+
+					// The button Import was disabled while the request was out and gave the focus away; measured: after a refusal the focus was on the page
+					P.landing = '';
+					dc.getElementById( PREFIX+ 'import' )?.focus();
+				} );
 			};
 
 			run( 0 );
-		};
-
-		// The forms of a block are opened: the window shows them in place of the blocks
-		const openSecond = function( row ) {
-
-			if( P.taking === true )
-				return;
-
-			const bar = scroller();
-
-			calm();
-			P.scroll = bar === null ? 0 : bar.scrollTop;
-			P.second = { unit : row.unit, from : row.n, direct : false };
-			P.ticked = {};
-			draw();
-
-			if( bar !== null )
-				bar.scrollTop = 0;
-		};
-
-		// The blocks are back, with the focus on the one that was opened
-		const closeSecond = function() {
-
-			if( P.second === null || P.taking === true )
-				return;
-
-			P.focus = PREFIX+ 'open-'+ P.second.from;
-			P.second = null;
-			P.ticked = {};
-			calm();
-			draw();
-
-			const bar = scroller();
-
-			if( bar !== null )
-				bar.scrollTop = P.scroll;
-		};
-
-		const drawSecond = function( bar, top ) {
-
-			const rows = K.second.rows( P.second );
-			const holder = el( 'div', 'theme-lab-pool-second' );
-			const head = el( 'div', 'theme-lab-pool-second-bar' );
-
-			S.rows = rows;
-			S.take = null;
-			S.all = null;
-			S.back = null;
-
-			if( P.second.direct !== true ) {
-				S.back = Nino.adminUi.button( word('pool/forms/back'), closeSecond, { kind : 'secondary', id : PREFIX+ 'back' } );
-				head.appendChild( S.back );
-			}
-
-			head.appendChild( el( 'strong', 'theme-lab-pool-second-title', K.second.heading( P.second, rows ) ) );
-			holder.appendChild( head );
-			P.body.appendChild( holder );
-
-			// A key none of the sources has: the window says so, and has nothing to take
-			if( rows.length === 0 ) {
-				holder.appendChild( Nino.adminUi.emptyState( word( 'pool/forms/empty', P.second.key ?? '' ) ) );
-				return;
-			}
-
-			S.count = el( 'span', 'theme-lab-pool-second-count' );
-			S.all = Nino.adminUi.button( word('pool/forms/all'), tickAll, { kind : 'secondary', id : PREFIX+ 'all' } );
-			S.take = Nino.adminUi.button( word('pool/take'), takeTicked, { kind : 'primary', id : PREFIX+ 'import' } );
-			head.appendChild( S.count );
-			head.appendChild( S.all );
-			head.appendChild( S.take );
-			syncSecond();
-
-			const mount = el( 'div', 'theme-lab-pool-table' );
-
-			holder.appendChild( mount );
-
-			P.table = Nino.adminUi.directory( {
-				mount		: mount,
-				rows		: rows,
-				rowKey	: 'id',
-				columns	: [
-					{ key : 'pick', label : word('pool/forms/col/pick'), sortable : false, render : function( value, row ) { return pickOf( row ) } },
-					{ key : 'title', label : word('blocks/col/name'), primary : true, render : function( value, row ) { return nameCell( row.title, row ) } },
-					{ key : 'sourceName', label : word('pool/col/source'), render : K.second.sourceCell },
-				],
-				labels	: { search : w('search'), empty : word( 'pool/forms/empty', P.second.key ?? '' ), noMatch : w('nomatch') },
-				searchText	: function( row ) { return row.searchText },
-				views		: viewsOf( viewsId()+ '-forms', formTileOf, { value : P.viewSecond } ),
-				state		: P.heldSecond,
-				onState	: function( state ) {
-
-					P.heldSecond = state;
-
-					if( typeof state.view === 'string' && VIEWS.some( function( one ) { return one.key === state.view } ) === true )
-						P.viewSecond = state.view;
-				},
-			} );
-
-			if( P.focus !== '' ) {
-				dc.getElementById( P.focus )?.focus();
-				P.focus = '';
-			}
-			else if( P.entry === true ) {
-
-				( dc.getElementById( PREFIX+ 'back' ) ?? { focus : function() { P.table.focusSearch() } } ).focus();
-				P.entry = false;
-			}
-
-			if( bar !== null )
-				bar.scrollTop = top;
 		};
 
 		// --- the table --------------------------------------------------------------------------------------------------
@@ -1222,19 +1150,13 @@
 			return cell;
 		};
 
-		// The button of a block of a pool with a second view: it opens the forms
-		const openButton = function( row ) {
-
-			const one = Nino.adminUi.button( word('pool/forms/open'), function() { openSecond( row ) }, { kind : 'secondary', id : PREFIX+ 'open-'+ row.n, className : 'nino-admin-btn--small' } );
-
-			one.setAttribute( 'aria-label', K.label.open( row ) );
-
-			return one;
-		};
-
+		// The buttons of a row of the table: of a pool with a choice of its rows - one row for each form - those of the block, on its base form alone
 		const actionsOf = function( row ) {
 
-			const buttons = K.takeable( row ) === true ? [ typeof K.second === 'object' ? openButton( row ) : takeButton( row ), duplicateButton( row ) ] : [ duplicateButton( row ) ];
+			if( typeof K.pick === 'object' && K.pick.whole( row ) === false )
+				return [];
+
+			const buttons = K.takeable( row ) === true && typeof K.pick !== 'object' ? [ takeButton( row ), duplicateButton( row ) ] : [ duplicateButton( row ) ];
 
 			if( K.removable( row ) === true )
 				buttons.push( removeButton( row ) );
@@ -1243,12 +1165,6 @@
 		};
 
 		// --- the view ---------------------------------------------------------------------------------------------------
-
-		// The rows of the shape that is drawn: a tile for each form or look, or a row for each block in the table
-		const current = function() {
-			return P.view === 'table' ? P.rows : P.cards;
-		};
-
 
 		const stop = function() {
 
@@ -1261,6 +1177,10 @@
 				P.table.destroy();
 
 			P.table = null;
+			S.count = null;
+			S.all = null;
+			S.clear = null;
+			S.take = null;
 		};
 
 
@@ -1272,16 +1192,23 @@
 
 			const rows = K.rows( P.data );
 
-			P.cards = rows.cards;
 			P.rows = rows.table;
+
+			// A form that is ticked and is not in the answer any more - the list was read anew - leaves the choice: it is neither counted nor sent, and is not ticked when it is back
+			const present = new Set( P.rows.map( function( row ) { return row.id } ) );
+
+			Object.keys( P.ticked ).forEach( function( key ) {
+
+				if( present.has( key ) === false )
+					delete P.ticked[key];
+			} );
 			P.extra = rows.extra ?? [];
-			P.formsOf = rows.forms ?? {};
 		};
 
 		// What the hand chose in a window is kept for the kind of its call - the blocks of the pages, the headers, the footers - and is there when that kind is opened next: the search for a footer does not stand in the
 		// window that imports blocks. The session keeps the shape of the tiles under the id of the window, and the id says the kind as well
 		const viewsId = function() {
-			return P.scope === '' || P.scope === 'page' ? id : id+ '-'+ P.scope;
+			return ( P.scope === '' || P.scope === 'page' ? id : id+ '-'+ P.scope )+ ( P.only === '' ? '' : '-forms' );
 		};
 
 		const draw = function() {
@@ -1314,13 +1241,17 @@
 			// The tiles that are near the edge of the window are asked for: the window is what scrolls, so that it is the root of the sight
 			P.sight = sight( bar );
 
-			// The forms of a block, or of the blocks of one key, take the place of the blocks
-			if( P.second !== null && typeof K.second === 'object' ) {
-				drawSecond( bar, top );
+			// A key none of the sources has: the window says so, and has nothing to take
+			if( P.only !== '' && P.rows.length === 0 ) {
+				P.body.appendChild( Nino.adminUi.emptyState( word( 'pool/forms/empty', P.only ) ) );
 				return;
 			}
 
 			P.body.appendChild( K.notes() );
+
+			// A pool that has a choice of its rows says how many are ticked above them
+			if( typeof K.pick === 'object' && P.rows.length > 0 )
+				P.body.appendChild( pickedBar() );
 
 			const mount = el( 'div', 'theme-lab-pool-table' );
 			const categories = K.categories();
@@ -1334,9 +1265,9 @@
 
 			P.table = Nino.adminUi.directory( {
 				mount		: mount,
-				rows		: current(),
+				rows		: P.rows,
 				rowKey	: 'id',
-				columns	: K.columns( nameCell ),
+				columns	: K.columns( nameCell, pickOf ),
 				labels	: { search : w('search'), get empty() { return K.empty() }, noMatch : w('nomatch') },
 				// The rows of a place are of one category: there is no choice of it
 				category	: categories === null ? undefined : {
@@ -1350,8 +1281,6 @@
 				searchText	: function( row ) { return row.searchText },
 				actions			: actionsOf,
 				actionsInline	: 3,
-				// A press on a row of a pool with a second view opens the forms of the block, where the block can be imported
-				onOpen			: typeof K.second === 'object' ? function( row ) { if( K.takeable( row ) === true ) openSecond( row ) } : undefined,
 				views				: viewsOf( viewsId(), tileOf, { value : P.view } ),
 				state				: P.held,
 				onState			: function( state ) {
@@ -1369,7 +1298,7 @@
 					P.view = view;
 					refreshAfter();
 
-					// The counts of the categories are those of the source, and the rows of the table are the blocks where the tiles are the forms: the directory is drawn anew, with the control the hand used in focus
+					// The counts of the categories are those of the source, and the table and the tiles are drawn from the same rows: the directory is drawn anew where the source or the shape changed, with the control the hand used in focus
 					if( P.source !== before || flipped === true )
 						wn.setTimeout( function() {
 
@@ -1394,7 +1323,7 @@
 			// The row that was duplicated: its own button is in the list that is drawn, the new row has the same button
 			if( P.focus === '' && P.focusRow !== '' ) {
 
-				const found = current().find( function( row ) { return row.id === P.focusRow } );
+				const found = P.rows.find( function( row ) { return row.id === P.focusRow } );
 
 				if( found !== undefined )
 					P.focus = PREFIX+ 'duplicate-'+ found.n;
@@ -1405,6 +1334,18 @@
 			if( P.focus !== '' ) {
 				dc.getElementById( P.focus )?.focus();
 				P.focus = '';
+			}
+			else if( P.landing !== '' ) {
+
+				// The forms that were ticked are imported: the focus is on the row of the first of them, where the search and the choices leave it in sight - the directory has it, tiles and rows alike - and on the search where they do not.
+				// Not through P.focusRow: draw() turns that into the button Duplicate of the row, which only the base form has, and the look pool uses it for the same after its Duplicate. reveal() says whether the row is among the rows
+				// the search and the choices leave, and brings its page. Without it the focus is lost: the box that has it is replaced by the badge Imported
+				const landing = P.landing;
+
+				P.landing = '';
+
+				if( P.table.reveal( landing ) === false || P.table.focusRow( landing ) === false )
+					P.table.focusSearch();
 			}
 			else if( P.entry === true ) {
 
@@ -1480,8 +1421,9 @@
 			P.dialog = null;
 			P.pressed = '';
 			P.entry = false;
-			P.second = null;
+			P.only = '';
 			P.ticked = {};
+			P.landing = '';
 		};
 
 		/**
@@ -1490,7 +1432,7 @@
 		 *
 		 *	@param		{Element|Function}	opener		What gets the focus back: the button that opened it
 		 *	@param		{Function}			done			done( imported ) once the window is closed
-		 *	@param		{Object}			[options]		{ category, scope, block } - the category that is chosen when the window is opened, where the caller has one (the look pool opened over a component: its group); none keeps what the hand chose. block is the key of a block: the block pool opens with the forms of the blocks of that key
+		 *	@param		{Object}			[options]		{ category, scope, block } - the category that is chosen when the window is opened, where the caller has one (the look pool opened over a component: its group); none keeps what the hand chose. block is the key of a block: the block pool holds the forms of the blocks of that key alone
 		 *
 		 *	@return		{void}
 		 */
@@ -1505,10 +1447,14 @@
 			P.stamp = '';
 			P.entry = true;
 
-			// The call says what the window holds - the blocks of the pages or the blocks of one place - and what the hand chose in a window of that kind is back
+			// The call says what the window holds - the blocks of the pages or the blocks of one place - and what the hand chose in a window of that kind is back. A call that names the key of a block holds the forms of the
+			// blocks of that key, whatever their source: it starts with nothing chosen, and what the hand chooses in it is not kept
 			P.scope = K.scope( options.scope );
+			P.only = typeof options.block === 'string' && options.block !== '' && typeof K.pick === 'object' ? options.block : '';
+			P.ticked = {};
+			P.landing = '';
 
-			const kept = P.memory[P.scope];
+			const kept = P.only === '' ? P.memory[P.scope] : undefined;
 
 			P.held = kept === undefined ? {} : kept.held;
 			P.source = kept === undefined ? '' : kept.source;
@@ -1517,10 +1463,6 @@
 
 			// The component of a view is chosen for this opening alone: what the hand had chosen is back at the next opening, unless the hand chose in the window
 			P.before = null;
-
-			// A call that names the key of a block opens the second view at once: the forms of the blocks of that key, whatever their source, and no list of blocks
-			P.second = typeof options.block === 'string' && options.block !== '' && typeof K.second === 'object' ? { key : options.block, direct : true } : null;
-			P.ticked = {};
 
 			if( typeof options.category === 'string' && options.category !== '' ) {
 				P.before = P.held.category ?? '';
@@ -1580,7 +1522,8 @@
 						P.held = Object.assign( {}, P.held, { category : P.before } );
 
 					P.before = null;
-					P.memory[P.scope] = { held : P.held, source : P.source, view : P.view };
+					if( P.only === '' )
+						P.memory[P.scope] = { held : P.held, source : P.source, view : P.view };
 
 					P.done = null;
 					teardown();
@@ -1616,13 +1559,14 @@
 	/**
 	 *	The description of the block pool: what a pool of the window is built from. The window asks it for
 	 *		id, view, t		the id of the window, the shape that is chosen first, the keys of the words the window shares in form with the other pool
-	 *		rows( data )		the rows of the answer of the list: { cards, table } - what a tile is and what a row of the table is - each with an id, a unit (what is imported and marked Imported), a title and an n
+	 *		rows( data )		the rows of the answer of the list: { table, extra } - a tile and a row of the table alike - each with an id, a unit (what is imported and marked Imported), a title and an n
 	 *		valid( data ), read( data ), list, tile, take, label		the answer that is a list, what the pool does with it, the requests and the words of the buttons
-	 *		state( row ), takeable( row ), about( row ), note( row ), badge( row ), removable( row )		what a row says in place of its picture, whether it has an import button, the line under its name, the note in the table, the badge, whether it can be deleted
+	 *		state( row ), takeable( row ), about( row ), note( row ), badge( row ), removable( row )		what a row says in place of its picture, whether it can be imported, the line under its name, the note in the table, the badge, whether it can be deleted
 	 *		scope( value ), title()		the kind of call a window is opened for (the blocks of the pages, or of one place) with the title of the window of that kind - what the hand chose is kept for each kind
 	 *		categories(), filters(), keep( held ), source( state ), columns( nameCell ), empty(), notes()		the choices over the rows - the categories are null where the rows have one - the columns, the sentence of an empty list and what the list says besides the rows
 	 *		copy( ... ), duplicate( row ), remove( row )		what writes the own pool
-	 *	and, for a pool that asks before it replaces, replace( row, go ): the question, which calls go( 'replace' )
+	 *	and, for a pool that asks before it replaces, replace( row, go ): the question, which calls go( 'replace' ); for a pool whose rows are ticked and imported together, pick { groups( rows ), whole( row ) }: the requests that import the rows that are ticked, and whether a row
+ *	is the one that holds the buttons of the whole block
 	 *
 	 *	@param		{Object}		h							What the window gives: P (its state), PREFIX, w, told, say, calm, stale, redraw, close
 	 *
@@ -1646,19 +1590,18 @@
 		};
 
 		/**
-		 *	The rows the answer makes: a block is a block of one source - the same key of two sources are two blocks -, a tile and a row of the table, and each of its forms is a row of the second view. The id of a
-		 *	form is the id of its block and the key of the form, last, so that the key of the block stays the third part of it; the tile of a block is drawn with its first form, block.tpl, and has the id of that form
+		 *	The rows the answer makes: a block is a block of one source - the same key of two sources are two blocks -, and each of its forms is a row, a tile and a row of the table alike. The rows of a block stand together, block.tpl
+		 *	first and then the forms in the order of block.json; the blocks are in the order of the answer. The id of a form is the id of its block and the key of the form, last, so that the key of the block stays the third part of
+		 *	it; block.tpl has the id of the block. A call that names the key of a block holds the rows of the blocks of that key alone
 		 *
 		 *	@param		{Object}		data					The answer of pool-list
 		 *
-		 *	@return		{Object}										{ cards, table, forms } - the tiles and the rows of the blocks, and the rows of the forms of each block by its unit
+		 *	@return		{Object}										{ table } - the rows of the forms
 		 */
 		const rowsOf = function( data ) {
 
 			const sources = {};
-			const cards = [];
-			const blocks = [];
-			const formsOf = {};
+			const table = [];
 			let made = 0;
 
 			data.sources.forEach( function( one ) { sources[one.kind+ '|'+ one.key] = one } );
@@ -1666,7 +1609,7 @@
 			data.blocks.forEach( function( block ) {
 
 				// The window holds the blocks of its kind of call alone: the answer has every block of every side
-				if( ( block.side ?? 'page' ) !== P.scope )
+				if( ( block.side ?? 'page' ) !== P.scope || ( P.only !== '' && block.key !== P.only ) )
 					return;
 
 				const source = sources[block.source.kind+ '|'+ block.source.key] ?? { kind : block.source.kind, key : block.source.key, name : '' };
@@ -1689,42 +1632,35 @@
 					category		: block.category,
 					categoryText	: categoryText( block.category ),
 					side				: block.side,
-					forms				: forms.length,
-					formsText		: forms.length === 1 ? word('pool/forms/one') : word( 'pool/forms', forms.length ),
 					reason			: block.reason,
 					unlisted		: block.unlisted === true,
 					formIds			: forms.map( function( form ) { return id+ '|'+ String( form.key ) } ),
 				};
-				const search = block.key+ ' '+ common.names+ ' '+ common.sourceName+ ' '+ forms.map( function( form ) { return String( form.label ) } ).join(' ');
 
-				blocks.push( Object.assign( { n : blocks.length, id : id, searchText : search }, common ) );
-
-				formsOf[id] = forms.map( function( form, at ) {
+				forms.forEach( function( form, at ) {
 
 					// block.tpl that is labelled by the name of the block is the base form of a block that has more
 					const label = form.key === '' && form.label === name ? word('pool/form/base') : String( form.label );
 
-					return Object.assign( {
+					table.push( Object.assign( {
 						n						: made++,
 						id					: common.formIds[at],
 						formKey			: String( form.key ),
-						formLabel		: String( form.label ),
 						formText		: forms.length > 1 ? label : name,
 						formHidden	: form.hidden === true,
+						// The column of the boxes draws a node, and has a value all the same: a cell with none is empty, and the table shows no empty cell of a card (a window up to 40rem) - the box would be gone
+						pick				: name,
 						title				: forms.length > 1 ? word( 'pool/tile/title', name, label ) : name,
 						searchText	: block.key+ ' '+ common.names+ ' '+ common.sourceName+ ' '+ String( form.label ),
-					}, common );
+					}, common ) );
 				} );
-
-				// The tile of a block has the picture of block.tpl and the name of the block; it is a row of the same blocks as the table
-				cards.push( Object.assign( { card : true, n : blocks.length - 1, id : common.formIds[0], formKey : '', formLabel : name, formHidden : false, title : name, searchText : search }, common ) );
 			} );
 
-			return { cards : cards, table : blocks, forms : formsOf };
+			return { table : table };
 		};
 
 
-		// What stands of a block or form that has no picture: the kernel does not read it, or a feature it needs is off. One that is none of both has no word here
+		// What stands of a form that has no picture: the kernel does not read its block, a picture of the block said that it is refused, or a feature the form needs is off. One that is none of these has no word here
 		const stateOf = function( row ) {
 
 			if( row.reason !== '' )
@@ -1736,27 +1672,13 @@
 			if( refused !== undefined )
 				return refused.reason !== '' ? word( 'blocks/state/refused', refused.reason ) : word('pool/tile/refused');
 
-			// The tile of a form says that its own feature is off, whatever the other forms of the block are; the row of a block says it where every form is
-			if( row.formKey !== undefined )
-				return P.marks[row.id] !== undefined ? word('pool/tile/off') : '';
-
-			return marks.length === row.formIds.length ? word('pool/tile/off') : '';
+			// The tile of a form says that its own feature is off, whatever the other forms of the block are
+			return P.marks[row.id] !== undefined ? word('pool/tile/off') : '';
 		};
 
-		// A block or form that can be imported: the kernel reads it and no feature it needs is off. A block can be opened where the kernel reads it and no picture of it said that it is refused: the form
-		// that is off is the form's, and the forms of the block that need no feature are there to be imported; a block whose every form is off is not opened
+		// A form that can be imported: the kernel reads its block and no feature it needs is off. The form that is off is the form's: the other forms of the block need no feature and are there to be imported
 		const takeable = function( row ) {
-
-			if( row.card !== true )
-				return stateOf( row ) === '';
-
-			return row.reason === '' && row.formIds.every( function( id ) { return P.marks[id] === undefined || P.marks[id].state === 'off' } ) && row.formIds.some( function( id ) { return P.marks[id] === undefined } );
-		};
-
-
-		// The rows of the shape that is drawn: a tile for each form, or a row for each block in the table
-		const current = function() {
-			return P.view === 'table' ? P.rows : P.cards;
+			return stateOf( row ) === '';
 		};
 
 		const inChoice = function( row, value ) {
@@ -1765,14 +1687,14 @@
 
 		// The rows of the source that is chosen
 		const inSource = function() {
-			return current().filter( function( row ) { return inChoice( row, P.source ) } );
+			return P.rows.filter( function( row ) { return inChoice( row, P.source ) } );
 		};
 
 		// The categories of the rows of the source with how many each has: the ones of the lab first, in its order, then what else is there
 		const categoryOptions = function() {
 
-			// A place has one category: its rows are the header or the footer, and there is nothing to choose
-			if( P.scope !== 'page' )
+			// A place has one category: its rows are the header or the footer, and there is nothing to choose; nor have the forms of one block
+			if( P.scope !== 'page' || P.only !== '' )
 				return null;
 
 			const rows = inSource();
@@ -1791,7 +1713,7 @@
 			const sources = P.data.sources;
 			const pool = sources.filter( function( one ) { return one.kind === 'pool' } );
 			const themes = sources.filter( function( one ) { return one.kind !== 'pool' } );
-			const rows = current();
+			const rows = P.rows;
 			const choice = function( one ) { return { value : one.kind+ '|'+ one.key, label : word( 'pool/source/choice', one.name !== '' ? one.name : one.key, rows.filter( function( row ) { return row.sourceId === one.kind+ '|'+ one.key } ).length ) } };
 
 			// All sources, the pool, the themes together, and each theme by its name
@@ -2055,7 +1977,7 @@
 			view		: '3',
 			// What a window of this pool is opened for: the blocks of the pages, or those of one place (the header or the footer). The call says which; none says the pages
 			scope		: function( value ) { return value === 'header' || value === 'footer' ? value : 'page' },
-			title		: function() { return word( P.second !== null && P.second.direct === true ? 'pool/title/forms' : ( P.scope === 'page' ? 'pool/title' : 'pool/title/'+ P.scope ) ) },
+			title		: function() { return word( P.only !== '' ? 'pool/title/forms' : ( P.scope === 'page' ? 'pool/title' : 'pool/title/'+ P.scope ) ) },
 			t				: { title : 'pool/title', search : 'pool/search', nomatch : 'pool/nomatch', loading : 'pool/loading', category : 'pool/category', wait : 'pool/wait' },
 			list		: { action : 'pool-list', error : '/_admin/theme-lab/error/pool' },
 			tile		: {
@@ -2063,7 +1985,7 @@
 				key			: function( row ) { return row.id+ '|'+ Nino.admin.workLocale.current },
 				payload	: function( row, token ) { return { kind : row.kind, key : row.sourceKey, block : row.key, variant : row.formKey, locale : Nino.admin.workLocale.current, token : token } },
 			},
-			// The forms that are ticked in the second view are imported, block by block: the answer says the key the block has - -2, -3 ... where a block of that key was held by another block than the working theme's -,
+			// The forms that are ticked are imported, block by block: the answer says the key the block has - -2, -3 ... where a block of that key was held by another block than the working theme's -,
 			// the key each form has and what the import leaves to do
 			take		: {
 				action	: 'pool-take',
@@ -2085,14 +2007,8 @@
 					return true;
 				},
 			},
-			// The second view: the forms of one block, or of the blocks of one key, each with its picture and a box. What it needs of the pool is here
-			second	: {
-				// The rows of the forms of the block that was opened, or of every block of the key that was named - the same key of several sources are several blocks
-				rows		: function( second ) {
-
-					return P.rows.filter( function( block ) { return second.unit !== undefined ? block.unit === second.unit : block.key === second.key } ).reduce( function( list, block ) { return list.concat( P.formsOf[block.unit] ?? [] ) }, [] );
-				},
-				heading	: function( second, rows ) { return word( 'pool/forms/of', rows.length > 0 ? rows[0].name : ( second.key ?? '' ) ) },
+			// The forms that are ticked, and what the pool needs of its rows for it
+			pick		: {
 				// The forms that are ticked, as the requests that import them: the forms of one block - of one source - are one
 				groups	: function( rows ) {
 
@@ -2112,14 +2028,11 @@
 
 					return order;
 				},
-				sourceCell	: sourceCell,
-				label		: {
-					pick		: function( row ) { return word( 'pool/forms/pick/of', row.formText, row.name, row.sourceName ) },
-				},
+				// Duplicate and Delete are of the whole block: the base form, block.tpl, holds them
+				whole		: function( row ) { return row.formKey === '' },
 			},
 			label		: {
-				take			: function( row ) { return word( 'pool/take/of', row.title ?? row.name, row.sourceName ) },
-				open			: function( row ) { return word( 'pool/forms/open/of', row.name, row.sourceName ) },
+				pick			: function( row ) { return word( 'pool/forms/pick/of', row.formText, row.name, row.sourceName ) },
 				duplicate	: function( row ) { return word( 'pool/duplicate/of', row.name ) },
 				remove		: function( row ) { return word( 'pool/remove/of', row.name ) },
 			},
@@ -2152,16 +2065,16 @@
 			},
 			keep		: function( held ) { return Object.assign( {}, held, { filters : Object.assign( {}, held.filters ?? {}, { [PREFIX+ 'source'] : P.source } ) } ) },
 			source	: function( state ) { return state.filters?.[PREFIX+ 'source'] ?? '' },
-			columns	: function( nameCell ) {
+			columns	: function( nameCell, pickOf ) {
 
 				return [
-					{ key : 'name', label : word('blocks/col/name'), primary : true, render : nameCell },
-					{ key : 'sourceName', label : word('pool/col/source'), render : sourceCell },
+					{ key : 'pick', label : word('pool/forms/col/pick'), sortable : false, render : function( value, row ) { return pickOf( row ) } },
+					{ key : 'title', label : word('blocks/col/name'), primary : true, render : nameCell },
 					{ key : 'categoryText', label : word('blocks/col/kind') },
-					{ key : 'formsText', label : word('pool/col/forms'), sortable : false },
+					{ key : 'sourceName', label : word('pool/col/source'), render : sourceCell },
 				];
 			},
-			empty		: function() { return word( P.source === 'pool|pool' || current().length === 0 ? 'pool/empty' : 'pool/none' ) },
+			empty		: function() { return word( P.source === 'pool|pool' || P.rows.length === 0 ? 'pool/empty' : 'pool/none' ) },
 			notes		: notesOf,
 			copy		: copy,
 			duplicate	: duplicate,
@@ -2212,11 +2125,11 @@
 		 *
 		 *	@param		{Object}		data					The answer of lookpool-list
 		 *
-		 *	@return		{Object}										{ cards, table, extra } - the tiles and the rows of the table are the looks, extra is the additions: they have no tile
+		 *	@return		{Object}										{ table, extra } - the tiles and the rows of the table are the looks, extra is the additions: they have no tile
 		 */
 		const rowsOf = function( data ) {
 
-			const cards = data.entries.filter( function( entry ) { return entry.kind !== 'mod' } ).map( function( entry, at ) {
+			const table = data.entries.filter( function( entry ) { return entry.kind !== 'mod' } ).map( function( entry, at ) {
 
 				const labels = entry.labels !== null && typeof entry.labels === 'object' ? entry.labels : {};
 				const label = named( labels, entry.look );
@@ -2251,7 +2164,7 @@
 				};
 			} );
 
-			return { cards : cards, table : cards, extra : modRowsOf( data ) };
+			return { table : table, extra : modRowsOf( data ) };
 		};
 
 		// What a row says of the look and its component: a look of the page is told as a look of the page, not of a component that is called page; an addition is told by its word
@@ -2448,9 +2361,9 @@
 
 			const counts = {};
 
-			P.cards.forEach( function( row ) { counts[row.category] = ( counts[row.category] ?? 0 ) + 1 } );
+			P.rows.forEach( function( row ) { counts[row.category] = ( counts[row.category] ?? 0 ) + 1 } );
 
-			return [ { value : '', label : word( 'lookpool/category/all', P.cards.length ) } ].concat( groups().filter( function( one ) { return counts[one.group] !== undefined || one.group === ( P.held.category ?? '' ) } ).map( function( one ) {
+			return [ { value : '', label : word( 'lookpool/category/all', P.rows.length ) } ].concat( groups().filter( function( one ) { return counts[one.group] !== undefined || one.group === ( P.held.category ?? '' ) } ).map( function( one ) {
 				return { value : one.group, label : word( 'lookpool/category/choice', groupText( one.group ), counts[one.group] ?? 0 ) };
 			} ) );
 		};
@@ -2464,7 +2377,7 @@
 			const counts = {};
 			let bare = 0;
 
-			P.cards.forEach( function( row ) {
+			P.rows.forEach( function( row ) {
 
 				row.directions.forEach( function( one ) { counts[one] = ( counts[one] ?? 0 ) + 1 } );
 
@@ -2473,7 +2386,7 @@
 			} );
 
 			const words = Array.isArray( P.data?.directions ) === true ? P.data.directions : [];
-			const options = [ { value : '', label : word( 'lookpool/direction/all', P.cards.length ) } ].concat( words.filter( function( one ) { return counts[one] !== undefined } ).map( function( one ) {
+			const options = [ { value : '', label : word( 'lookpool/direction/all', P.rows.length ) } ].concat( words.filter( function( one ) { return counts[one] !== undefined } ).map( function( one ) {
 				return { value : one, label : word( 'lookpool/direction/choice', directionName( one ), counts[one] ?? 0 ) };
 			} ) );
 
@@ -2754,7 +2667,7 @@
 				];
 			},
 			// The pool has looks but the chosen component or direction has none: the sentence says that, and the one of an empty pool stays for a pool that is empty
-			empty		: function() { return word( P.cards.length > 0 || P.extra.length > 0 ? 'lookpool/none' : 'lookpool/empty' ) },
+			empty		: function() { return word( P.rows.length > 0 || P.extra.length > 0 ? 'lookpool/none' : 'lookpool/empty' ) },
 			notes		: notesOf,
 			replace	: replace,
 			copy		: copy,

@@ -908,26 +908,33 @@
 	outline-offset: 2px;
 }
 
-/* The second level of the block pool: the forms of one block (or of the blocks of one key) with a box each. The bar has the way back, the title, how many are ticked and the buttons that act on them; the box sits in the bar of a tile */
-.theme-lab-pool-lightbox .theme-lab-pool-second {
-	display: grid;
-	gap: var(--nino-admin-space-3);
-	min-width: 0;
+/* The bar over the tiles of the block pool: how many forms are ticked, the way to give the choice up and the button that imports them; the box sits in the bar of a tile. The bar stays at the top of the window while the
+   tiles scroll under it, so that Import is in reach from the last tile of a page of 96, and the focus of a control that the browser scrolls into view is not hidden behind it. On a narrow window it breaks */
+.theme-lab-pool-lightbox .nino-admin-dialog-content:has( .theme-lab-pool-picked-bar ) {
+	scroll-padding-top: 4rem;
 }
 
-.theme-lab-pool-lightbox .theme-lab-pool-second-bar {
+.theme-lab-pool-lightbox .theme-lab-pool-picked-bar {
+	position: sticky;
+	/* The window's content has 4px of room for the ring of a field at the edge of what scrolls (margin -4px, padding 4px): the bar covers it, or the tiles show above the bar */
+	top: -4px;
+	z-index: 3;
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
 	gap: var(--nino-admin-space-2);
+	margin-bottom: var(--nino-admin-space-3);
+	padding-block: var(--nino-admin-space-2);
+	background: var(--editor-bg-elevated);
 }
 
-.theme-lab-pool-lightbox .theme-lab-pool-second-title {
+.theme-lab-pool-lightbox .theme-lab-pool-picked-bar [hidden] {
+	display: none;
+}
+
+.theme-lab-pool-lightbox .theme-lab-pool-picked-count {
 	flex: 1 1 auto;
 	min-width: 0;
-}
-
-.theme-lab-pool-lightbox .theme-lab-pool-second-count {
 	color: var(--editor-text-secondary);
 	font-size: var(--nino-admin-text-sm);
 }

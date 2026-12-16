@@ -6321,7 +6321,7 @@ const tileAsked = function( w ) { return w.requests.filter( function( r ) { retu
 	check( 'the choice of a place is the choice of its own list: the footer has the footer\'s tile', shapeOf( placeList(x) ) === T('pool/view/3') && labTiles( placeList(x) ).length === 1 && String( labTiles( placeList(x) )[0].className ).split(' ').indexOf('theme-lab-pool-tile--footer') !== -1 );
 }
 
-// --- N. The block pool: the second view of the area Blocks -------------------------------------------------------------------
+// --- N. The block pool: the window over the area Blocks, one tile for each form ------------------------------------------------
 
 // The answer of the one request that reads every source: the pool and two themes, three of them with a block that has the key hero-a
 const POOL = function() {
@@ -6358,24 +6358,22 @@ const tileOf = function( w, source, key, form = '' ) { return findAll( lightbox(
 const poolIn = function( w ) { return lightbox( w ) === undefined ? undefined : findAll( lightbox( w ), function( n ) { return String( n.className ).split(' ').indexOf('theme-lab-pool-area') !== -1 } )[0] };
 const takeIn = function( tile ) { return findAll( tile, function( n ) { return n.dataset !== undefined && n.dataset.poolTake !== undefined } )[0] };
 
-// The second view: a block is opened by the press on its picture, its forms are ticked - the box of a form has the id of the form - and imported with the button of the view
-const openIn = function( tile ) { return findAll( tile, function( n ) { return String( n.className ).split(' ').indexOf('theme-lab-pool-open') !== -1 } )[0] };
+// A form is ticked - the box of a form has the id of the form - and imported with the button of the bar; the button over the picture of its tile is a second way to its box
+const quietIn = function( tile ) { return findAll( tile, function( n ) { return String( n.className ).split(' ').indexOf('theme-lab-pool-open') !== -1 } )[0] };
 const pickIn = function( w, source, key, form = '' ) { return findAll( lightbox( w ), function( n ) { return n.tagName === 'INPUT' && n.dataset !== undefined && n.dataset.poolPick === source+ '|'+ key+ '|'+ form } )[0] };
 const rowsOfLightbox = function( w ) { return findAll( lightbox( w ), function( n ) { return n.tagName === 'LI' && n.dataset !== undefined && n.dataset.poolRow !== undefined } ).length };
 const importOf = function( w ) { return findAll( lightbox( w ), function( n ) { return n.id === 'theme-lab-pool-import' } )[0] };
-const backOf = function( w ) { return findAll( lightbox( w ), function( n ) { return n.id === 'theme-lab-pool-back' } )[0] };
+const allOf = function( w ) { return findAll( lightbox( w ), function( n ) { return n.id === 'theme-lab-pool-all' } )[0] };
+const clearOf = function( w ) { return findAll( lightbox( w ), function( n ) { return n.id === 'theme-lab-pool-clear' } )[0] };
+const countOf = function( w ) { return findAll( lightbox( w ), function( n ) { return String( n.className ).split(' ').indexOf('theme-lab-pool-picked-count') !== -1 } )[0] };
 const tickBox = function( box, on = true ) {
 
 	box.checked = on;
 	fire( box, 'change' );
 };
-// The button that imports the forms named of a block: the view of the forms of another block is left first, the block is opened, the boxes are ticked
+// The button that imports the forms named of a block: the boxes of the forms are ticked, the ones that are not ticked yet
 const ready = function( w, source, key, forms = [ '' ] ) {
 
-	if( backOf( w ) !== undefined )
-		fire( backOf( w ), 'click' );
-
-	fire( openIn( tileOf( w, source, key ) ), 'click' );
 	forms.forEach( function( form ) { tickBox( pickIn( w, source, key, form ) ) } );
 
 	return importOf( w );
@@ -6818,15 +6816,15 @@ const shutPool = function( w ) { fire( findAll( lightbox( w ), function( n ) { r
 
 for( const place of [ 'footer', 'header' ] ) {
 
-	// From the list of a place the window holds the blocks of that place: its title, no choice of a category, and nothing is asked of the server but the pool
+	// From the list of a place the window holds the forms of the blocks of that place: its title, no choice of a category, and nothing is asked of the server but the pool
 	const w = placeWorld( place );
 	const f = w.h.ui.format;
-	const wanted = place === 'footer' ? [ 'own|stock|stock-foot|', 'pool|pool|bar-foot|', 'pool|pool|plain-foot|' ] : [ 'own|stock|stock-head|', 'pool|pool|head-line|' ];
+	const wanted = place === 'footer' ? [ 'own|stock|stock-foot|', 'pool|pool|bar-foot|', 'pool|pool|bar-foot|wide', 'pool|pool|plain-foot|' ] : [ 'own|stock|stock-head|', 'pool|pool|head-line|', 'pool|pool|head-line|lite' ];
 
-	check( 'from the list of the '+ place+ ' the window is titled '+ T( 'pool/title/'+ place )+ ' and has a tile for each block of that place - not for its forms - and no other', text( lightbox( w ) ).indexOf( T( 'pool/title/'+ place ) ) !== -1 && poolTiles( w ).join() === wanted.join() );
+	check( 'from the list of the '+ place+ ' the window is titled '+ T( 'pool/title/'+ place )+ ' and has a tile for each form of each block of that place, the forms of a block together, and no other', text( lightbox( w ) ).indexOf( T( 'pool/title/'+ place ) ) !== -1 && poolTiles( w ).join() === wanted.join() );
 	check( '...there is one category and so no choice of it, the source and the search are there, and the request has no word of the place: the server does not choose', poolField( w, 'theme-lab-pool-category' ) === undefined && poolField( w, 'theme-lab-pool-source' ) !== undefined && poolSearch( w ) !== undefined
 		&& w.asked.length === 1 && w.asked[0].action === 'theme-lab/pool-list' && JSON.stringify( w.asked[0].payload ) === '{}' );
-	check( '...the source counts the blocks of the place alone', poolOptions( w, 'theme-lab-pool-source' )[0] === f( T('pool/source/all'), wanted.length ) );
+	check( '...the source counts the forms of the place alone', poolOptions( w, 'theme-lab-pool-source' )[0] === f( T('pool/source/all'), wanted.length ) );
 	check( '...Download pool is there as it is in every window of the pool', findAll( lightbox( w ), function( n ) { return n.tagName === 'BUTTON' && n.textContent.trim() === T('pool/download') } ).length === 1 );
 }
 
@@ -6840,13 +6838,13 @@ for( const place of [ 'footer', 'header' ] ) {
 	w.rest();
 	fire( poolShapes( w )[1], 'click' );
 	w.rest();
-	check( 'in the window of the footers: a source, a search and the small tiles are chosen, and the tiles are the ones that fit - the search reads the labels of the forms of a block as well', poolTiles( w ).join() === 'pool|pool|bar-foot|' && poolField( w, 'theme-lab-pool-source' ).value === 'pool|pool' );
+	check( 'in the window of the footers: a source, a search and the small tiles are chosen, and the tiles are the ones that fit - the search reads the label of the form', poolTiles( w ).join() === 'pool|pool|bar-foot|wide' && poolField( w, 'theme-lab-pool-source' ).value === 'pool|pool' );
 	shutPool( w );
 
 	w.h.router.set( 'theme-lab', [ 'frames', 'header' ] );
 	w.h.admin['theme-lab'].showCurrent();
 	fire( idOf( w, 'theme-lab-bar-import' ), 'click' );
-	check( 'the window of the headers starts as it is: no search, every source, large tiles', poolSearch( w ).value === '' && poolField( w, 'theme-lab-pool-source' ).value === '' && poolTiles( w ).length === 2
+	check( 'the window of the headers starts as it is: no search, every source, large tiles', poolSearch( w ).value === '' && poolField( w, 'theme-lab-pool-source' ).value === '' && poolTiles( w ).length === 3
 		&& findAll( poolIn( w ), function( n ) { return n.tagName === 'UL' && String( n.className ).indexOf('nino-admin-tiles--3') !== -1 } ).length === 1 );
 	shutPool( w );
 
@@ -6863,7 +6861,7 @@ for( const place of [ 'footer', 'header' ] ) {
 	w.h.admin['theme-lab'].showCurrent();
 	fire( idOf( w, 'theme-lab-bar-import' ), 'click' );
 	check( 'the window of the footers is as the hand left it - the search, the source and the small tiles - and the table that was chosen in Blocks is not its shape', poolSearch( w ).value === 'wide' && poolField( w, 'theme-lab-pool-source' ).value === 'pool|pool'
-		&& poolTiles( w ).join() === 'pool|pool|bar-foot|' && findAll( poolIn( w ), function( n ) { return n.tagName === 'UL' && String( n.className ).indexOf('nino-admin-tiles--4') !== -1 } ).length === 1 );
+		&& poolTiles( w ).join() === 'pool|pool|bar-foot|wide' && findAll( poolIn( w ), function( n ) { return n.tagName === 'UL' && String( n.className ).indexOf('nino-admin-tiles--4') !== -1 } ).length === 1 );
 }
 
 {
@@ -7054,7 +7052,7 @@ for( const place of [ 'footer', 'header' ] ) {
 
 	check( 'three shapes - large tiles, small tiles and the table - and the large tiles are the one that is shown', shapes.map( function( one ) { return one.getAttribute('aria-label') } ).join() === [ T('pool/view/3'), T('pool/view/4'), T('pool/view/table') ].join() && String( grid().className ).split(' ').indexOf('nino-admin-tiles--3') !== -1 );
 	fire( shapes[1], 'click' );
-	check( 'the small tiles have the bar after the picture and the button that opens the block, a child of the tile and no part of the picture, so that it covers none of it', String( grid().className ).split(' ').indexOf('nino-admin-tiles--4') !== -1 && findAll( tileOf( w, 'own|stock', 'hero-a' ), function( n ) { return String( n.className ).split(' ').indexOf('theme-lab-pool-bar') !== -1 && n.parentNode === tileOf( w, 'own|stock', 'hero-a' ) } ).length === 1
+	check( 'the small tiles have the bar after the picture and the button over the picture, a child of the tile and no part of the picture, so that it covers none of it', String( grid().className ).split(' ').indexOf('nino-admin-tiles--4') !== -1 && findAll( tileOf( w, 'own|stock', 'hero-a' ), function( n ) { return String( n.className ).split(' ').indexOf('theme-lab-pool-bar') !== -1 && n.parentNode === tileOf( w, 'own|stock', 'hero-a' ) } ).length === 1
 		&& findAll( tileOf( w, 'own|stock', 'hero-a' ), function( n ) { return String( n.className ).split(' ').indexOf('theme-lab-pool-picture') !== -1 && findAll( n, function( m ) { return String( m.className ).split(' ').indexOf('theme-lab-pool-bar') !== -1 } ).length === 0 } ).length === 1
 		&& tileOf( w, 'own|stock', 'hero-a' ).children.length === 3 && tileOf( w, 'own|stock', 'hero-a' ).children[2] === findAll( tileOf( w, 'own|stock', 'hero-a' ), function( n ) { return String( n.className ).split(' ').indexOf('theme-lab-pool-bar') !== -1 } )[0] );
 	fire( shapes[0], 'click' );
@@ -7064,7 +7062,7 @@ for( const place of [ 'footer', 'header' ] ) {
 
 	const rows = findAll( poolIn( w ), function( n ) { return n.tagName === 'TR' && n.dataset !== undefined && n.dataset.row !== undefined } );
 
-	check( 'the table has a row for each block with its source and its key, and the sources have their own column', rows.length === 6 && rows.filter( function( r ) { return r.dataset.row === 'own|stock|hero-a' } ).length === 1 && text( rows[0] ).indexOf('Block pool') !== -1 );
+	check( 'the table has a row for each form with its source and its key, and the sources have their own column', rows.length === 6 && rows.filter( function( r ) { return r.dataset.row === 'own|stock|hero-a|' } ).length === 1 && text( rows[0] ).indexOf('Block pool') !== -1 );
 }
 
 {
@@ -7102,7 +7100,7 @@ for( const place of [ 'footer', 'header' ] ) {
 }
 
 {
-	// The counts of the toolbar are the counts of what is drawn: the tiles of the forms in the shape of tiles, the blocks in the table
+	// The counts of the toolbar are the counts of what is drawn: a tile and a row of the table are a form, so that a block with three forms counts three, in the tiles and in the table alike
 	const data = POOL();
 
 	data.blocks[2].forms = [ { key : '', label : 'Hero A' }, { key : 'wide', label : 'Wide' }, { key : 'dark', label : 'Dark' } ];
@@ -7112,16 +7110,23 @@ for( const place of [ 'footer', 'header' ] ) {
 	const select = function( id ) { return findAll( poolIn( w ), function( n ) { return n.id === id } )[0] };
 	const labels = function( id ) { return Array.from( findAll( select( id ), function( n ) { return n.tagName === 'OPTION' } ) ).map( function( n ) { return n.textContent } ) };
 	const fmt = w.h.ui.format;
+	const counted = function() {
+		return labels('theme-lab-pool-category').join() === [ fmt( T('pool/category/all'), 8 ), fmt( T('pool/category/choice'), 'Intro', 5 ), fmt( T('pool/category/choice'), 'Content', 2 ), fmt( T('pool/category/choice'), 'Trust', 1 ) ].join()
+			&& labels('theme-lab-pool-source').join() === [ fmt( T('pool/source/all'), 8 ), fmt( T('pool/source/choice'), 'Block pool', 2 ), fmt( T('pool/source/themes'), 6 ), fmt( T('pool/source/choice'), 'Stock', 5 ), fmt( T('pool/source/choice'), 'Nino', 1 ) ].join();
+	};
 
-	check( 'in the shape of tiles the categories count tiles, and a tile is a block: a block with three forms is one in its category and in all of them', labels('theme-lab-pool-category').join() === [ fmt( T('pool/category/all'), 6 ), fmt( T('pool/category/choice'), 'Intro', 3 ), fmt( T('pool/category/choice'), 'Content', 2 ), fmt( T('pool/category/choice'), 'Trust', 1 ) ].join() );
-	check( '...and the sources count tiles: the blocks of a source, the themes together have the blocks of all of them', labels('theme-lab-pool-source').join() === [ fmt( T('pool/source/all'), 6 ), fmt( T('pool/source/choice'), 'Block pool', 2 ), fmt( T('pool/source/themes'), 4 ), fmt( T('pool/source/choice'), 'Stock', 3 ), fmt( T('pool/source/choice'), 'Nino', 1 ) ].join() );
+	check( 'in the shape of tiles the categories and the sources count forms: a block with three forms counts three, in its category, in its source and in all of them', counted() );
 
 	const shapes = findAll( poolIn( w ), function( n ) { return n.tagName === 'BUTTON' && String( n.className ).split(' ').indexOf('nino-admin-views-button') !== -1 } );
 
 	fire( shapes[2], 'click' );
 	w.rest();
-	check( 'in the table both count blocks: a row for each, whatever forms it has', labels('theme-lab-pool-category').join() === [ fmt( T('pool/category/all'), 6 ), fmt( T('pool/category/choice'), 'Intro', 3 ), fmt( T('pool/category/choice'), 'Content', 2 ), fmt( T('pool/category/choice'), 'Trust', 1 ) ].join()
-		&& labels('theme-lab-pool-source').join() === [ fmt( T('pool/source/all'), 6 ), fmt( T('pool/source/choice'), 'Block pool', 2 ), fmt( T('pool/source/themes'), 4 ), fmt( T('pool/source/choice'), 'Stock', 3 ), fmt( T('pool/source/choice'), 'Nino', 1 ) ].join() );
+	check( 'in the table they count the same forms: the table has the rows the tiles have', counted() && findAll( poolIn( w ), function( n ) { return n.tagName === 'TR' && n.dataset !== undefined && n.dataset.row !== undefined } ).length === 8 );
+
+	const heads = findAll( poolIn( w ), function( n ) { return n.tagName === 'TH' } ).map( function( n ) { return n.textContent.trim() !== '' ? n.textContent.trim() : text( n ).trim() } ).filter( function( one ) { return one !== '' } );
+
+	check( 'the table has the columns Selection, Name, Kind and Source - no column of the forms of a block - and the name of a row is the block and its form', heads.slice( 0, 4 ).join() === [ T('pool/forms/col/pick'), T('blocks/col/name'), T('blocks/col/kind'), T('pool/col/source') ].join() && heads.indexOf('Forms') === -1
+		&& text( findAll( poolIn( w ), function( n ) { return n.tagName === 'TR' && n.dataset !== undefined && n.dataset.row === 'own|stock|hero-a|wide' } )[0] ).indexOf( fmt( T('pool/tile/title'), 'Hero A', 'Wide' ) ) !== -1 );
 }
 
 {
@@ -7134,33 +7139,35 @@ for( const place of [ 'footer', 'header' ] ) {
 	const w = poolWorld( data );
 	const pictureOf = function( form ) { return findAll( tileOf( w, 'own|stock', 'hero-a', form ), function( n ) { return String( n.className ).split(' ').indexOf('theme-lab-pool-picture') !== -1 } )[0] };
 
-	fire( openIn( tileOf( w, 'own|stock', 'hero-a' ) ), 'click' );
+	tickBox( pickIn( w, 'own|stock', 'hero-a', 'wide' ) );
 	w.see( [ pictureOf( 'wide' ) ] );
 	w.reply( 'theme-lab/pool-tile', 200, { state : 'off' } );
 	w.see( [ pictureOf( '' ) ] );
 	w.reply( 'theme-lab/pool-tile', 200, TILE_ANSWER('tok-a') );
-	check( 'the tile of a form that needs a feature that is off says so and loses its box; the tiles of the other forms keep theirs and their picture', text( pictureOf( 'wide' ) ).indexOf( T('pool/tile/off') ) !== -1 && pickIn( w, 'own|stock', 'hero-a', 'wide' ) === undefined
+	check( 'a form that was ticked and then says that its feature is off is not counted: the bar says none and Import waits', countOf( w ).textContent.trim() === T('pool/forms/ticked/none') && importOf( w ).disabled === true );
+	check( 'the tile of a form that needs a feature that is off says so and loses its box and the button over its picture; the tiles of the other forms keep theirs and their picture', text( pictureOf( 'wide' ) ).indexOf( T('pool/tile/off') ) !== -1 && pickIn( w, 'own|stock', 'hero-a', 'wide' ) === undefined && quietIn( tileOf( w, 'own|stock', 'hero-a', 'wide' ) ) === undefined
+		&& quietIn( tileOf( w, 'own|stock', 'hero-a', 'dark' ) ) !== undefined
 		&& text( pictureOf( '' ) ).indexOf( T('pool/tile/off') ) === -1 && pickIn( w, 'own|stock', 'hero-a', '' ) !== undefined && pickIn( w, 'own|stock', 'hero-a', 'dark' ) !== undefined
 		&& findAll( tileOf( w, 'own|stock', 'hero-a', '' ), function( n ) { return n.tagName === 'IFRAME' } ).length === 1 );
 }
 
 {
-	// A block that is off or that the kernel does not read: it says so in its picture, and has no button to open it; the answer of the tile is what says it where the list did not
+	// A block that is off or that the kernel does not read: it says so in its picture, and its forms have no box; the answer of the tile is what says it where the list did not
 	const w = poolWorld();
 	const pictureOf = function( source, key ) { return findAll( tileOf( w, source, key ), function( n ) { return String( n.className ).split(' ').indexOf('theme-lab-pool-picture') !== -1 } )[0] };
 
-	check( 'a block the kernel does not read says why in its picture and has no button to open it; it is not looked at for a picture', openIn( tileOf( w, 'own|stock', 'broken' ) ) === undefined && text( pictureOf( 'own|stock', 'broken' ) ).indexOf( w.h.ui.format( T('blocks/state/refused'), 'the root has no id' ) ) !== -1
-		&& openIn( tileOf( w, 'own|stock', 'hero-a' ) ) !== undefined && w.looked.every( function( one ) { return one !== pictureOf( 'own|stock', 'broken' ) } ) );
+	check( 'a block the kernel does not read says why in its picture and its form has no box and no button over the picture; it is not looked at for a picture', pickIn( w, 'own|stock', 'broken' ) === undefined && quietIn( tileOf( w, 'own|stock', 'broken' ) ) === undefined && text( pictureOf( 'own|stock', 'broken' ) ).indexOf( w.h.ui.format( T('blocks/state/refused'), 'the root has no id' ) ) !== -1
+		&& pickIn( w, 'own|stock', 'hero-a' ) !== undefined && quietIn( tileOf( w, 'own|stock', 'hero-a' ) ) !== undefined && w.looked.every( function( one ) { return one !== pictureOf( 'own|stock', 'broken' ) } ) );
 
 	w.see( [ pictureOf( 'pool|pool', 'solo' ), pictureOf( 'shipped|nino', 'hero-a' ) ] );
 	w.reply( 'theme-lab/pool-tile', 200, { state : 'off' } );
 	w.reply( 'theme-lab/pool-tile', 200, { state : 'refused', reason : 'the block names no place' } );
-	check( 'a block that needs a feature that is off says so in its picture and loses its button; one the kernel refuses says why', text( pictureOf( 'pool|pool', 'solo' ) ).indexOf( T('pool/tile/off') ) !== -1 && openIn( tileOf( w, 'pool|pool', 'solo' ) ) === undefined
-		&& text( pictureOf( 'shipped|nino', 'hero-a' ) ).indexOf( w.h.ui.format( T('blocks/state/refused'), 'the block names no place' ) ) !== -1 && openIn( tileOf( w, 'shipped|nino', 'hero-a' ) ) === undefined );
+	check( 'a block that needs a feature that is off says so in its picture and loses its box; one the kernel refuses says why', text( pictureOf( 'pool|pool', 'solo' ) ).indexOf( T('pool/tile/off') ) !== -1 && pickIn( w, 'pool|pool', 'solo' ) === undefined && quietIn( tileOf( w, 'pool|pool', 'solo' ) ) === undefined
+		&& text( pictureOf( 'shipped|nino', 'hero-a' ) ).indexOf( w.h.ui.format( T('blocks/state/refused'), 'the block names no place' ) ) !== -1 && pickIn( w, 'shipped|nino', 'hero-a' ) === undefined && quietIn( tileOf( w, 'shipped|nino', 'hero-a' ) ) === undefined );
 
 	w.see( [ pictureOf( 'pool|pool', 'hero-a' ) ] );
 	w.reply( 'theme-lab/pool-tile', 500, { error : 'x' } );
-	check( 'a picture that could not be made says so and the block can still be opened', text( pictureOf( 'pool|pool', 'hero-a' ) ).indexOf( T('pool/tile/failed') ) !== -1 && openIn( tileOf( w, 'pool|pool', 'hero-a' ) ) !== undefined );
+	check( 'a picture that could not be made says so and the form keeps its box', text( pictureOf( 'pool|pool', 'hero-a' ) ).indexOf( T('pool/tile/failed') ) !== -1 && pickIn( w, 'pool|pool', 'hero-a' ) !== undefined );
 }
 
 // The step that takes the place of the tiles in the window, the line the window says things in, and the body that is out of view while the step is shown
@@ -7179,10 +7186,11 @@ const listed = function( w ) { return w.requests.filter( function( r ) { return 
 	w.h.ui.say = function( words ) { told.push( words ) };
 	w.requests.length = 0;
 
-	const opener = openIn( tileOf( w, 'own|stock', 'hero-a' ) );
+	const box = pickIn( w, 'own|stock', 'hero-a' );
 	const button = ready( w, 'own|stock', 'hero-a' );
 
-	check( 'the button of a tile opens the forms and is named with the block and its source, so that three buttons of one key can be told apart; the button of the forms says Import', opener.getAttribute('aria-label') === w.h.ui.format( T('pool/forms/open/of'), 'Hero A', 'Stock' ) && button.textContent.trim() === T('pool/take') && button.tagName === 'BUTTON' );
+	check( 'the box of a form is named with the form, the block and its source, so that the boxes of three sources of one key can be told apart; the button of the bar says Import', box.getAttribute('aria-label') === w.h.ui.format( T('pool/forms/pick/of'), 'Hero A', 'Hero A', 'Stock' ) && pickIn( w, 'pool|pool', 'hero-a' ).getAttribute('aria-label') === w.h.ui.format( T('pool/forms/pick/of'), 'Hero A of the pool', 'Hero A of the pool', 'Block pool' )
+		&& button.textContent.trim() === T('pool/take') && button.tagName === 'BUTTON' && button.id === 'theme-lab-pool-import' );
 	check( 'the line of the window has nothing to say before something is done', lineOf( w ).hidden === true );
 
 	w.h.admin['theme-lab'].model.state.files['theme.css'] = 'x { }';
@@ -7198,12 +7206,13 @@ const listed = function( w ) { return w.requests.filter( function( r ) { return 
 	check( 'the block is sent with its source, the forms that are ticked and the stamp the screen read, and nothing else - no path', sent !== undefined && JSON.stringify( sent.payload ) === JSON.stringify( { stamp : 'stamp-1', kind : 'own', key : 'stock', block : 'hero-a', forms : [ '' ] } ) );
 	check( '...while it is out no second import starts', ( button.click(), w.requests.filter( function( r ) { return r.action === 'theme-lab/pool-take' } ).length === 1 ) );
 
-	const waiting = findAll( lightbox( w ), function( n ) { return n.tagName === 'BUTTON' && ( n.id === 'theme-lab-pool-import' || n.id === 'theme-lab-pool-all' || n.id === 'theme-lab-pool-back' ) || n.tagName === 'INPUT' && n.dataset !== undefined && n.dataset.poolPick !== undefined } );
+	const waiting = findAll( lightbox( w ), function( n ) { return n.tagName === 'BUTTON' && ( n.id === 'theme-lab-pool-import' || n.id === 'theme-lab-pool-clear' ) || n.tagName === 'INPUT' && n.dataset !== undefined && n.dataset.poolPick !== undefined } );
 
 	check( '...and while it is out every button of the pool waits: a block is imported into the saved theme one at a time', waiting.length > 1 && waiting.every( function( one ) { return one.disabled === true } ) );
 
 	w.reply( 'theme-lab/pool-take', 404, { error : 'x', code : 'theme-lab_take_block', params : [ 'hero-a' ], field : 'block' } );
 	check( 'a refusal is said, as a toast and in the line, and the tile can be pressed once more - every button of the pool does', told.length === 1 && text( lineOf( w ) ).indexOf( told[0] ) !== -1 && importOf( w ).disabled !== true && waiting.every( function( one ) { return one.disabled !== true } ) );
+	check( '...the form that was refused stays ticked, the bar still counts it, and the focus is on Import - not on the page', box.checked === true && countOf( w ).textContent.trim() === T('pool/forms/ticked/one') && w.h.doc.activeElement === importOf( w ) );
 	told.length = 0;
 	importOf( w ).click();
 	w.reply( 'theme-lab/pool-take', 200, TAKE_ANSWER( { as : 'hero-a-2', named : 'Hero A 2', taken : { block : 'hero-a', as : 'hero-a-2', source : { key : 'stock', name : 'Stock', version : '1.1.0' } }, looks : BAND_OFFER } ) );
@@ -7211,8 +7220,8 @@ const listed = function( w ) { return w.requests.filter( function( r ) { return 
 	const said = w.h.ui.format( T('take/block/taken/as'), 'hero-a', 'Stock', 'hero-a-2' )+ ' '+ w.h.ui.format( T('take/block/named'), 'Hero A 2' )+ ' '+ w.h.ui.format( T('take/block/forms'), 'Hero A' );
 
 	check( 'a copy that has another key than the block has says so: the block, the theme and the key of the copy - and the name it was given where its own was taken - as a toast and in the line', told[0] === said && text( lineOf( w ) ).indexOf( said ) !== -1 && lineOf( w ).hidden === false );
-	check( 'the form says Imported on its tile, in place of its box, and the window stays in the forms of the block', badgeIn( tileOf( w, 'own|stock', 'hero-a' ) ) !== undefined && badgeIn( tileOf( w, 'own|stock', 'hero-a' ) ).textContent.trim() === T('pool/imported') && pickIn( w, 'own|stock', 'hero-a' ) === undefined
-		&& backOf( w ) !== undefined );
+	check( 'the form says Imported on its tile, in place of its box, and it has left the choice: the bar counts none and Import waits', badgeIn( tileOf( w, 'own|stock', 'hero-a' ) ) !== undefined && badgeIn( tileOf( w, 'own|stock', 'hero-a' ) ).textContent.trim() === T('pool/imported') && pickIn( w, 'own|stock', 'hero-a' ) === undefined
+		&& countOf( w ).textContent.trim() === T('pool/forms/ticked/none') && importOf( w ).disabled === true );
 	check( 'the window stays open and nothing is read anew: no list of the lab, no list of the pool', lightbox( w ) !== undefined && listed( w ) === 0 && none( w, 'theme-lab/pool-list' ) );
 
 	const step = stepIn( w );
@@ -7231,8 +7240,8 @@ const listed = function( w ) { return w.requests.filter( function( r ) { return 
 		&& JSON.stringify( fetch.payload ) === JSON.stringify( { stamp : 'stamp-2', kind : 'own', key : 'stock', group : 'section', component : 'section-wrap', look : 'band', hard : false, maintenance : false, how : '' } ) );
 	w.reply( 'theme-lab/take', 200, { stamp : 'stamp-3', hard : false, taken : { group : 'section', component : 'section-wrap', look : 'band', source : { key : 'stock', name : 'Stock', version : '1.1.0' } } } );
 	check( 'the answer is said with the number of looks that were imported and the step is gone: the tiles are back, the button that downloads the pool too, and the window is open', told[1] === w.h.ui.format( T('take/looks/taken/one'), 'Stock' ) && stepIn( w ) === undefined && bodyOf( w ).hidden === false && downloadOf( w ).hidden === false && lightbox( w ) !== undefined );
-	check( '...the focus is on the button that leads back to the blocks, the form that was imported says Imported, and the lab is not read anew while the window is open', w.h.doc.activeElement === backOf( w ) && badgeIn( tileOf( w, 'own|stock', 'hero-a' ) ) !== undefined && listed( w ) === 0 );
-	check( 'back in the blocks the tiles of the other blocks keep their button that opens them', ( fire( backOf( w ), 'click' ), openIn( tileOf( w, 'pool|pool', 'hero-a' ) ) !== undefined && openIn( tileOf( w, 'pool|pool', 'hero-a' ) ).disabled !== true ) );
+	check( '...the focus is on the tile of the form that was imported, the form says Imported, and the lab is not read anew while the window is open', w.h.doc.activeElement === tileOf( w, 'own|stock', 'hero-a' ) && badgeIn( tileOf( w, 'own|stock', 'hero-a' ) ) !== undefined && listed( w ) === 0 );
+	check( 'the other forms keep their box, and it can be pressed', pickIn( w, 'pool|pool', 'hero-a' ) !== undefined && pickIn( w, 'pool|pool', 'hero-a' ).disabled !== true );
 }
 
 {
@@ -7256,13 +7265,14 @@ const listed = function( w ) { return w.requests.filter( function( r ) { return 
 	ready( w, 'shipped|nino', 'hero-a' ).click();
 	check( 'the third is sent on the stamp of the second', w.requests.length === 1 && w.requests[0].payload.stamp === 'stamp-4' && w.requests[0].payload.kind === 'shipped' );
 	w.reply( 'theme-lab/pool-take', 200, TAKE_ANSWER( { stamp : 'stamp-5', taken : { block : 'hero-a', as : 'hero-a', source : { key : 'nino', name : 'Nino', version : '1.0.0' } } } ) );
-	check( 'the forms of all three say Imported when the block is opened once more, and the window is still open, with the blocks not imported keeping their button that opens them', [ [ 'own|stock', 'hero-a' ], [ 'own|stock', 'top-bar' ], [ 'shipped|nino', 'hero-a' ] ].every( function( one ) {
-
-		fire( backOf( w ), 'click' );
-		fire( openIn( tileOf( w, one[0], one[1] ) ), 'click' );
-
-		return badgeIn( tileOf( w, one[0], one[1] ) ) !== undefined && pickIn( w, one[0], one[1] ) === undefined;
-	} ) && ( fire( backOf( w ), 'click' ), openIn( tileOf( w, 'pool|pool', 'hero-a' ) ) !== undefined ) && lightbox( w ) !== undefined && listed( w ) === 0 );
+	// The directory is drawn anew - as the table, and as the tiles once more - and what was imported says so in it
+	fire( poolShapes( w )[2], 'click' );
+	w.rest();
+	fire( poolShapes( w )[0], 'click' );
+	w.rest();
+	check( 'the forms of all three say Imported when the directory is drawn anew - as the table and as the tiles once more -, and the window is still open, with the forms that are not imported keeping their box', [ [ 'own|stock', 'hero-a' ], [ 'own|stock', 'top-bar' ], [ 'shipped|nino', 'hero-a' ] ].every( function( one ) {
+		return badgeIn( tileOf( w, one[0], one[1] ) ) !== undefined && pickIn( w, one[0], one[1] ) === undefined && quietIn( tileOf( w, one[0], one[1] ) ) === undefined;
+	} ) && pickIn( w, 'pool|pool', 'hero-a' ) !== undefined && lightbox( w ) !== undefined && listed( w ) === 0 );
 
 	w.requests.length = 0;
 	fire( findAll( lightbox( w ), function( n ) { return n.tagName === 'BUTTON' && n.textContent.trim() === w.h.Nino.content.getText('/_admin/common/label/close') } )[0], 'click' );
@@ -7272,7 +7282,7 @@ const listed = function( w ) { return w.requests.filter( function( r ) { return 
 }
 
 {
-	// A block that block.json leaves out of the choice of the pages is listed all the same, and each of its tiles says so: the tile of the block and the tile of each of its forms - a block that is offered has no such mark
+	// A block that block.json leaves out of the choice of the pages is listed all the same, and each of its tiles says so: the tile of each of its forms - a block that is offered has no such mark
 	const data = POOL();
 
 	data.blocks[2].forms = [ { key : '', label : 'Hero A', standard : true, hidden : false }, { key : 'wide', label : 'Wide', standard : false, hidden : true }, { key : 'dark', label : 'Dark', standard : false, hidden : false } ];
@@ -7284,13 +7294,11 @@ const listed = function( w ) { return w.requests.filter( function( r ) { return 
 	const markOf = function( tile ) { return findAll( tile, function( n ) { return String( n.className ).split(' ').indexOf('theme-lab-pool-hidden') !== -1 } ) };
 
 	w.h.ui.say = function() {};
-	check( 'the tile of a block that is unlisted has the mark Hidden in its bar, once - and the tile of a block that is offered has none', markOf( tileOf( w, 'own|stock', 'hero-a' ) ).length === 1 && markOf( tileOf( w, 'own|stock', 'hero-a' ) )[0].textContent === T('pool/form/hidden') && markOf( tileOf( w, 'shipped|nino', 'hero-a' ) ).length === 0 );
-	fire( openIn( tileOf( w, 'own|stock', 'hero-a' ) ), 'click' );
-	check( '...each tile of its forms has it, once, whether the form is hidden as well or not', [ '', 'wide', 'dark' ].every( function( form ) { return markOf( tileOf( w, 'own|stock', 'hero-a', form ) ).length === 1 } ) );
+	check( 'the tile of each form of a block that is unlisted has the mark Hidden in its bar, once, whether the form is hidden as well or not - and the tile of a block that is offered has none', [ '', 'wide', 'dark' ].every( function( form ) { return markOf( tileOf( w, 'own|stock', 'hero-a', form ) ).length === 1 && markOf( tileOf( w, 'own|stock', 'hero-a', form ) )[0].textContent === T('pool/form/hidden') } ) && markOf( tileOf( w, 'shipped|nino', 'hero-a' ) ).length === 0 );
 }
 
 {
-	// The forms of a block that are imported say Imported, the form that is not ticked does not; a block has a tile for each of its forms in the view of its forms
+	// The forms of a block that are imported say Imported, the form that is not ticked does not; a block has a tile for each of its forms, together, block.tpl first
 	const data = POOL();
 
 	data.blocks[2].forms = [ { key : '', label : 'Hero A', standard : true, hidden : false }, { key : 'wide', label : 'Wide', standard : false, hidden : true }, { key : 'dark', label : 'Dark', standard : false, hidden : false } ];
@@ -7299,10 +7307,10 @@ const listed = function( w ) { return w.requests.filter( function( r ) { return 
 	const w = poolWorld( data );
 
 	w.h.ui.say = function() {};
-	check( 'the blocks have one tile for a block with three forms: the one of its base form, with the button that opens its forms', tileOf( w, 'own|stock', 'hero-a', '' ) !== undefined && tileOf( w, 'own|stock', 'hero-a', 'wide' ) === undefined && openIn( tileOf( w, 'own|stock', 'hero-a' ) ) !== undefined );
-	check( '...no tile of the blocks has a button that imports: the forms are imported from the view of the forms alone', findAll( lightbox( w ), function( n ) { return n.dataset !== undefined && n.dataset.poolTake !== undefined } ).length === 0 && takeIn( tileOf( w, 'own|stock', 'hero-a' ) ) === undefined );
-	fire( openIn( tileOf( w, 'own|stock', 'hero-a' ) ), 'click' );
-	check( 'a block with three forms has three tiles in its view - one for each form, each with its own key made of the source, the block and the form - and every tile has its own box', [ '', 'wide', 'dark' ].every( function( form ) { return tileOf( w, 'own|stock', 'hero-a', form ) !== undefined && pickIn( w, 'own|stock', 'hero-a', form ) !== undefined } ) );
+	check( 'a block with three forms has three tiles, the forms of the block together, block.tpl first and then the forms in the order of block.json', [ '', 'wide', 'dark' ].every( function( form ) { return tileOf( w, 'own|stock', 'hero-a', form ) !== undefined } )
+		&& findAll( poolIn( w ), function( n ) { return n.tagName === 'LI' && n.dataset !== undefined && n.dataset.poolRow !== undefined } ).map( function( n ) { return n.dataset.poolRow } ).join() === [ 'pool|pool|hero-a|', 'pool|pool|solo|', 'own|stock|hero-a|', 'own|stock|hero-a|wide', 'own|stock|hero-a|dark', 'own|stock|top-bar|', 'own|stock|broken|', 'shipped|nino|hero-a|' ].join() );
+	check( '...no tile has a button that imports: the forms are imported with the button of the bar', findAll( lightbox( w ), function( n ) { return n.dataset !== undefined && n.dataset.poolTake !== undefined } ).length === 0 && takeIn( tileOf( w, 'own|stock', 'hero-a' ) ) === undefined );
+	check( 'each of the three tiles has its own key made of the source, the block and the form, and its own box', [ '', 'wide', 'dark' ].every( function( form ) { return tileOf( w, 'own|stock', 'hero-a', form ) !== undefined && pickIn( w, 'own|stock', 'hero-a', form ) !== undefined } ) );
 	check( '...a tile says its form: the name of the block and the label of the form, and the form that is block.tpl says Base form', text( tileOf( w, 'own|stock', 'hero-a', 'wide' ) ).indexOf( w.h.ui.format( T('pool/tile/title'), 'Hero A', 'Wide' ) ) !== -1 && text( tileOf( w, 'own|stock', 'hero-a', '' ) ).indexOf( w.h.ui.format( T('pool/tile/title'), 'Hero A', 'Hero A' ) ) === -1 && text( tileOf( w, 'own|stock', 'hero-a', '' ) ).indexOf( w.h.ui.format( T('pool/tile/title'), 'Hero A', T('pool/form/base') ) ) !== -1 );
 	const hiddenMark = function( tile ) { return findAll( tile, function( n ) { return String( n.className ).split(' ').indexOf('theme-lab-pool-hidden') !== -1 } ) };
 	check( 'a form that block.json hides is listed all the same, with the mark Hidden in the bar of its tile - and the forms that are not hidden have none', tileOf( w, 'own|stock', 'hero-a', 'wide' ) !== undefined && hiddenMark( tileOf( w, 'own|stock', 'hero-a', 'wide' ) ).length === 1
@@ -7323,18 +7331,17 @@ const listed = function( w ) { return w.requests.filter( function( r ) { return 
 	w.reply( 'theme-lab/pool-take', 200, TAKE_ANSWER( { forms : [ { form : '', as : '' }, { form : 'wide', as : 'wide' } ] } ) );
 	check( 'importing two forms imports those two: their tiles say Imported and have no box, the form that was not ticked keeps its box, and the tiles of other blocks do not say it', [ '', 'wide' ].every( function( form ) { return badgeIn( tileOf( w, 'own|stock', 'hero-a', form ) ) !== undefined && pickIn( w, 'own|stock', 'hero-a', form ) === undefined } )
 		&& badgeIn( tileOf( w, 'own|stock', 'hero-a', 'dark' ) ) === undefined && pickIn( w, 'own|stock', 'hero-a', 'dark' ) !== undefined && importOf( w ).disabled === true );
-	fire( backOf( w ), 'click' );
-	check( 'back in the blocks the block that was opened is the one the focus is on, and the tiles of other blocks keep their button', w.h.doc.activeElement === openIn( tileOf( w, 'own|stock', 'hero-a' ) ) && openIn( tileOf( w, 'own|stock', 'top-bar' ) ) !== undefined );
+	check( 'the focus is on the tile of the first form that was imported, and the tiles of other blocks keep their box', w.h.doc.activeElement === tileOf( w, 'own|stock', 'hero-a', '' ) && pickIn( w, 'own|stock', 'top-bar' ) !== undefined );
 
 	const shapes = findAll( poolIn( w ), function( n ) { return n.tagName === 'BUTTON' && String( n.className ).split(' ').indexOf('nino-admin-views-button') !== -1 } );
 
 	fire( shapes[2], 'click' );
 	w.rest();
 
-	const row = findAll( poolIn( w ), function( n ) { return n.tagName === 'TR' && n.dataset !== undefined && n.dataset.row === 'own|stock|hero-a' } )[0];
+	const rowOf = function( form ) { return findAll( poolIn( w ), function( n ) { return n.tagName === 'TR' && n.dataset !== undefined && n.dataset.row === 'own|stock|hero-a|'+ form } )[0] };
 
-	check( 'the table has one row for the block, with how many forms it has, and it says no Imported while a form of the block is left', row !== undefined && text( row ).indexOf( w.h.ui.format( T('pool/forms'), 3 ) ) !== -1 && badgeIn( row ) === undefined
-		&& findAll( poolIn( w ), function( n ) { return n.tagName === 'TR' && n.dataset !== undefined && n.dataset.row !== undefined } ).length === 6 );
+	check( 'the table has a row for each form: the forms that were imported say Imported, the form that was not has its box in the column Selection', rowOf( '' ) !== undefined && badgeIn( rowOf( '' ) ) !== undefined && badgeIn( rowOf( 'wide' ) ) !== undefined && badgeIn( rowOf( 'dark' ) ) === undefined && pickIn( w, 'own|stock', 'hero-a', 'dark' ) !== undefined
+		&& findAll( poolIn( w ), function( n ) { return n.tagName === 'TR' && n.dataset !== undefined && n.dataset.row !== undefined } ).length === 8 );
 }
 
 {
@@ -7357,7 +7364,8 @@ const listed = function( w ) { return w.requests.filter( function( r ) { return 
 
 	const rowIds = function() { return findAll( lightbox( w ), function( n ) { return n.tagName === 'LI' && n.dataset !== undefined && n.dataset.poolRow !== undefined } ).map( function( n ) { return n.dataset.poolRow } ).sort() };
 
-	check( 'from the forms of a block the window opens on the forms: no blocks, no way back, a button that imports and a title that says forms', backOf( w ) === undefined && importOf( w ) !== undefined && importOf( w ).disabled === true && text( lightbox( w ) ).indexOf( T('pool/title/forms') ) !== -1 );
+	check( 'from the forms of a block the window holds the forms of that key alone: Select all and Import are in the bar, Import waits, and the title says forms', allOf( w ) !== undefined && importOf( w ) !== undefined && importOf( w ).disabled === true && text( lightbox( w ) ).indexOf( T('pool/title/forms') ) !== -1 );
+	check( '...the source and the search are there, and no choice of the category: the forms have one', poolField( w, 'theme-lab-pool-source' ) !== undefined && poolSearch( w ) !== undefined && poolField( w, 'theme-lab-pool-category' ) === undefined && w.h.doc.activeElement === poolSearch( w ) );
 	check( '...it holds the forms of the blocks of that key from every source - three sources - and of no other block', rowIds().join() === [ 'own|stock|preise|', 'own|stock|preise|vier', 'own|stock|preise|wide', 'pool|pool|preise|', 'pool|pool|preise|lite', 'shipped|nino|preise|' ].sort().join() );
 	check( '...each form has a box, and the forms of a source are named with it', rowIds().every( function( id ) { return pickIn( w, id.split('|').slice( 0, 2 ).join('|'), 'preise', id.split('|')[3] ) !== undefined } ) && text( tileOf( w, 'pool|pool', 'preise', 'lite' ) ).indexOf( 'Block pool' ) !== -1 );
 	tickBox( pickIn( w, 'pool|pool', 'preise', 'lite' ) );
@@ -7368,7 +7376,8 @@ const listed = function( w ) { return w.requests.filter( function( r ) { return 
 	w.reply( 'theme-lab/pool-take', 200, TAKE_ANSWER( { as : 'preise', forms : [ { form : 'lite', as : 'lite-2' } ], joined : true, taken : { block : 'preise', as : 'preise', source : { key : 'pool', name : 'Block pool', version : '1.0.0' } } } ) );
 	check( '...the next block is sent on the stamp of the answer, and the box of the form that was imported is gone', w.requests.length === 1 && w.requests[0].payload.stamp === 'stamp-2' && w.requests[0].payload.kind === 'own' && JSON.stringify( w.requests[0].payload.forms ) === JSON.stringify( [ 'wide' ] ) && pickIn( w, 'pool|pool', 'preise', 'lite' ) === undefined );
 	w.reply( 'theme-lab/pool-take', 200, TAKE_ANSWER( { stamp : 'stamp-3', as : 'preise', forms : [ { form : 'wide', as : 'wide' } ], joined : true, taken : { block : 'preise', as : 'preise', source : { key : 'stock', name : 'Stock', version : '1.1.0' } } } ) );
-	check( '...both say Imported, the other forms keep their box, and the window stays on the forms', badgeIn( tileOf( w, 'own|stock', 'preise', 'wide' ) ) !== undefined && badgeIn( tileOf( w, 'pool|pool', 'preise', 'lite' ) ) !== undefined && pickIn( w, 'own|stock', 'preise', 'vier' ) !== undefined && backOf( w ) === undefined );
+	check( '...the focus is on the tile of the first form that was imported', w.h.doc.activeElement === tileOf( w, 'pool|pool', 'preise', 'lite' ) );
+	check( '...both say Imported, the other forms keep their box, and the window stays open', badgeIn( tileOf( w, 'own|stock', 'preise', 'wide' ) ) !== undefined && badgeIn( tileOf( w, 'pool|pool', 'preise', 'lite' ) ) !== undefined && pickIn( w, 'own|stock', 'preise', 'vier' ) !== undefined );
 
 	// A key that no source has
 	const none_ = world();
@@ -7383,42 +7392,294 @@ const listed = function( w ) { return w.requests.filter( function( r ) { return 
 }
 
 {
-	// The answer of a block that was joined names the forms and the keys they were written under; Select all ticks every form that can be imported and clears them on a second press; the table opens the forms too
+	// The window of the blocks has no Select all - over 87 forms it would be a trap -, and the choice is given up with its own button; in the window for one block Select all ticks every form that can be imported; the answer of a block that was joined names the forms and the keys they were written under
 	const data = POOL();
 
 	data.blocks[2].forms = [ { key : '', label : 'Hero A' }, { key : 'wide', label : 'Wide' }, { key : 'dark', label : 'Dark' } ];
 	data.blocks[2].variants = 2;
 
 	const w = poolWorld( data );
+
+	check( 'the window of the blocks has no Select all, and Clear selection is not shown while nothing is ticked', allOf( w ) === undefined && clearOf( w ) !== undefined && clearOf( w ).hidden === true );
+	tickBox( pickIn( w, 'own|stock', 'hero-a', 'wide' ) );
+	tickBox( pickIn( w, 'pool|pool', 'hero-a', '' ) );
+	check( '...with a form ticked it is shown, as the one button that gives the choice up: it clears the boxes, hides itself and the focus goes to the search', clearOf( w ).hidden === false && clearOf( w ).textContent.trim() === T('pool/forms/clear')
+		&& ( clearOf( w ).focus(), fire( clearOf( w ), 'click' ), pickIn( w, 'own|stock', 'hero-a', 'wide' ).checked === false && pickIn( w, 'pool|pool', 'hero-a', '' ).checked === false ) && clearOf( w ).hidden === true && importOf( w ).disabled === true && w.h.doc.activeElement === poolSearch( w ) );
+
+	const v = world();
 	const told = [];
+	const one = POOL();
 
-	w.h.ui.say = function( words ) { told.push( words ) };
-
-	const v = poolWorld( data );
-
+	one.blocks.forEach( function( block ) { block.key = block.key === 'hero-a' ? 'preise' : block.key } );
+	one.blocks[2].forms = [ { key : '', label : 'Hero A' }, { key : 'wide', label : 'Wide' }, { key : 'dark', label : 'Dark' } ];
+	one.blocks[2].variants = 2;
+	v.h.Nino.admin.workLocale.current = 'en_US';
 	v.h.ui.say = function( words ) { told.push( words ) };
-	fire( openIn( tileOf( v, 'own|stock', 'hero-a' ) ), 'click' );
+	observe( v, [] );
+	v.open( PREISE(), [ 'blocks' ] );
+	openVariants( v, 'preise' );
+	fire( idOf( v, 'theme-lab-bar-import' ), 'click' );
+	v.reply( 'theme-lab/pool-list', 200, copy( one ) );
 
-	const all = findAll( lightbox( v ), function( n ) { return n.id === 'theme-lab-pool-all' } )[0];
-
-	check( 'Select all ticks every form and says so; the button that imports is ready', ( fire( all, 'click' ), [ '', 'wide', 'dark' ].every( function( form ) { return pickIn( v, 'own|stock', 'hero-a', form ).checked === true } ) ) && importOf( v ).disabled === false
-		&& text( lightbox( v ) ).indexOf( v.h.ui.format( T('pool/forms/ticked'), 3 ) ) !== -1 && all.textContent.trim() === T('pool/forms/clear') );
-	check( '...a second press clears them', ( fire( all, 'click' ), [ '', 'wide', 'dark' ].every( function( form ) { return pickIn( v, 'own|stock', 'hero-a', form ).checked === false } ) ) && importOf( v ).disabled === true && all.textContent.trim() === T('pool/forms/all') );
-	tickBox( pickIn( v, 'own|stock', 'hero-a', '' ) );
-	tickBox( pickIn( v, 'own|stock', 'hero-a', 'wide' ) );
+	check( 'Select all ticks every form of the key that can be imported - five forms of three sources - and says so; the button that imports is ready', ( fire( allOf( v ), 'click' ), [ [ 'pool|pool', '' ], [ 'own|stock', '' ], [ 'own|stock', 'wide' ], [ 'own|stock', 'dark' ], [ 'shipped|nino', '' ] ].every( function( one ) { return pickIn( v, one[0], 'preise', one[1] ).checked === true } ) ) && importOf( v ).disabled === false
+		&& countOf( v ).textContent.trim() === v.h.ui.format( T('pool/forms/ticked'), 5 ) && clearOf( v ).hidden === false );
+	check( '...Clear selection clears them, and Select all is still there to tick them once more', ( fire( clearOf( v ), 'click' ), [ [ 'pool|pool', '' ], [ 'own|stock', 'wide' ] ].every( function( one ) { return pickIn( v, one[0], 'preise', one[1] ).checked === false } ) ) && importOf( v ).disabled === true && allOf( v ).disabled !== true );
+	tickBox( pickIn( v, 'own|stock', 'preise', '' ) );
+	tickBox( pickIn( v, 'own|stock', 'preise', 'wide' ) );
 	importOf( v ).click();
 	v.reply( 'theme-lab/pool-take', 200, TAKE_ANSWER( { joined : true, forms : [ { form : '', as : 'hero-a-2' }, { form : 'wide', as : 'wide-2' } ] } ) );
 	check( 'a joined block says the block, the source and the forms - with the key where it is not the one of the form, and always for the base form', told[0] === v.h.ui.format( T('take/block/joined'), 'hero-a', 'Stock', 'Base form (hero-a-2), Wide (wide-2)' ) );
 
-	// The table: the row of a block has the button that opens its forms
-	const shapes = findAll( poolIn( w ), function( n ) { return n.tagName === 'BUTTON' && String( n.className ).split(' ').indexOf('nino-admin-views-button') !== -1 } );
+	// The table: the row of a form has its box in the column Selection, and a box of the table counts as a box of the tiles does
+	fire( poolShapes( w )[2], 'click' );
+	w.rest();
+	tickBox( pickIn( w, 'own|stock', 'hero-a', 'dark' ) );
+	check( 'the row of a form in the table has its box, and ticking it is counted by the bar', pickIn( w, 'own|stock', 'hero-a', 'dark' ) !== undefined && countOf( w ).textContent.trim() === T('pool/forms/ticked/one') && importOf( w ).disabled === false );
+}
 
-	fire( shapes[2], 'click' );
+{
+	// The button over the picture of a form is a second way to its box: no stop of the Tab key, no name for a screen reader, and a press on it ticks the box
+	const w = poolWorld();
+	const quiet = quietIn( tileOf( w, 'pool|pool', 'hero-a' ) );
+	const box = pickIn( w, 'pool|pool', 'hero-a' );
+
+	check( 'the button over the picture of a form is no stop of the Tab key and is hidden from a screen reader, and it has no name - the box is the control that has one', quiet !== undefined && quiet.getAttribute('tabindex') === '-1' && quiet.getAttribute('aria-hidden') === 'true'
+		&& quiet.getAttribute('aria-label') === null && quiet.getAttribute('title') === null && quiet.id === '' && box.getAttribute('aria-label') !== null && box.getAttribute('tabindex') === null );
+	fire( quiet, 'click' );
+	check( 'a press on it ticks the box, and the bar counts the form', box.checked === true && countOf( w ).textContent.trim() === T('pool/forms/ticked/one') && importOf( w ).disabled === false );
+	fire( quiet, 'click' );
+	check( '...a second press clears it', box.checked === false && countOf( w ).textContent.trim() === T('pool/forms/ticked/none') && importOf( w ).disabled === true );
+
+	const lab = world();
+
+	lab.open( PLACED(), [ 'frames', 'header' ] );
+	pickShape( placeList( lab ), '3' );
+
+	const labQuiet = findAll( placeList( lab ), function( n ) { return String( n.className ).split(' ').indexOf('theme-lab-pool-open') !== -1 } )[0];
+
+	check( 'the lists of the lab keep the button over the picture as a control with a name: it is a stop of the Tab key and a screen reader reads it', labQuiet !== undefined && labQuiet.getAttribute('aria-label') !== null && labQuiet.getAttribute('aria-label') !== '' && labQuiet.getAttribute('aria-hidden') === null && labQuiet.getAttribute('tabindex') === null );
+}
+
+{
+	// The choice lives until the window closes: it stays over the search, the category, the source, the page and the shape, the bar counts the forms the filters hide, and Import sends exactly the forms that are counted
+	const data = { sources : [
+		{ kind : 'pool', key : 'pool', name : 'Block pool', version : '1.0.0', count : 20, more : 0, failed : false },
+		{ kind : 'own', key : 'stock', name : 'Stock', version : '1.1.0', count : 10, more : 0, failed : false },
+	], blocks : [] };
+
+	for( let i = 0; i < 30; i++ )
+		data.blocks.push( { source : i < 20 ? { kind : 'pool', key : 'pool' } : { kind : 'own', key : 'stock' }, own : false, key : 'b-'+ ( i < 10 ? '0' : '' )+ i, names : { en_US : 'B '+ i }, category : i % 2 === 0 ? 'intro' : 'content', side : 'page', variants : 0, reason : '' } );
+
+	const w = poolWorld( data );
+	const select = function( id ) { return findAll( poolIn( w ), function( n ) { return n.id === id } )[0] };
+	const step = function( at ) { fire( findAll( poolIn( w ), function( n ) { return String( n.className ).split(' ').indexOf('nino-admin-table-step') !== -1 } )[at], 'click' ); w.rest() };
+	const ticked = function() { return countOf( w ).textContent.trim() };
+	const fmt = w.h.ui.format;
+
+	w.h.ui.say = function() {};
+	tickBox( pickIn( w, 'pool|pool', 'b-00' ) );
+	tickBox( pickIn( w, 'pool|pool', 'b-02' ) );
+	check( 'two forms ticked: the bar counts two', ticked() === fmt( T('pool/forms/ticked'), 2 ) );
+
+	typeInto( poolSearch( w ), 'B 29' );
+	w.rest();
+	check( 'a search that hides both of them leaves the choice and the count as they are; the form that is found has its box', tileOf( w, 'pool|pool', 'b-00' ) === undefined && ticked() === fmt( T('pool/forms/ticked'), 2 ) && pickIn( w, 'own|stock', 'b-29' ) !== undefined );
+	tickBox( pickIn( w, 'own|stock', 'b-29' ) );
+	typeInto( poolSearch( w ), '' );
+	w.rest();
+	check( '...the choice is back in the boxes when the search is cleared, and counts three', pickIn( w, 'pool|pool', 'b-00' ).checked === true && pickIn( w, 'pool|pool', 'b-02' ).checked === true && ticked() === fmt( T('pool/forms/ticked'), 3 ) );
+
+	choose( select('theme-lab-pool-category'), 'content' );
+	w.rest();
+	check( 'a category that hides the forms leaves the choice: the two forms of the other category are hidden, and the count stays three', tileOf( w, 'pool|pool', 'b-00' ) === undefined && ticked() === fmt( T('pool/forms/ticked'), 3 ) && pickIn( w, 'own|stock', 'b-29' ).checked === true );
+	choose( select('theme-lab-pool-category'), '' );
+	w.rest();
+	choose( select('theme-lab-pool-source'), 'own|stock' );
+	w.rest();
+	check( 'a source that hides the forms of the pool leaves the choice: the count stays three', tileOf( w, 'pool|pool', 'b-00' ) === undefined && ticked() === fmt( T('pool/forms/ticked'), 3 ) && pickIn( w, 'own|stock', 'b-29' ).checked === true );
+	choose( select('theme-lab-pool-source'), '' );
 	w.rest();
 
-	const opener = findAll( poolIn( w ), function( n ) { return n.tagName === 'BUTTON' && n.getAttribute('aria-label') === w.h.ui.format( T('pool/forms/open/of'), 'Hero A', 'Stock' ) } )[0];
+	step( 1 );
+	tickBox( pickIn( w, 'own|stock', 'b-25' ) );
+	step( 0 );
+	check( 'a page of the directory leaves the choice: ticked on the second page, counted from the first, and the box on the first page is ticked when it is back', ticked() === fmt( T('pool/forms/ticked'), 4 ) && pickIn( w, 'pool|pool', 'b-00' ).checked === true );
 
-	check( 'the row of the table has the button that opens the forms of the block, and it leads to the same view', opener !== undefined && ( fire( opener, 'click' ), importOf( w ) !== undefined && pickIn( w, 'own|stock', 'hero-a', 'dark' ) !== undefined && backOf( w ) !== undefined ) );
+	fire( poolShapes( w )[2], 'click' );
+	w.rest();
+	check( 'the table has the boxes as the tiles had them', pickIn( w, 'pool|pool', 'b-00' ).checked === true && pickIn( w, 'pool|pool', 'b-01' ).checked === false && ticked() === fmt( T('pool/forms/ticked'), 4 ) );
+	fire( poolShapes( w )[0], 'click' );
+	w.rest();
+	check( '...and the tiles once more', pickIn( w, 'pool|pool', 'b-02' ).checked === true && ticked() === fmt( T('pool/forms/ticked'), 4 ) );
+
+	w.requests.length = 0;
+	importOf( w ).click();
+
+	const sent = [];
+	const answer = function() {
+
+		const asked = w.requests.filter( function( r ) { return r.action === 'theme-lab/pool-take' } );
+
+		if( asked.length === 0 )
+			return false;
+
+		sent.push( asked[0].payload.block+ ':'+ asked[0].payload.forms.join() );
+		w.reply( 'theme-lab/pool-take', 200, TAKE_ANSWER( { as : asked[0].payload.block, taken : { block : asked[0].payload.block, as : asked[0].payload.block, source : { key : asked[0].payload.key, name : 'Source', version : '1.0.0' } } } ) );
+
+		return true;
+	};
+
+	while( answer() );
+
+	check( 'Import sends exactly the forms that are counted - the ones the search, the category, the source and the page left out too -, one request for each block, in the order of the list', sent.join() === 'b-00:,b-02:,b-25:,b-29:' );
+	check( '...every one of them says Imported - the first page shows two, and the second page two -, the choice is empty, and the focus is on the first of them', [ [ 'pool|pool', 'b-00' ], [ 'pool|pool', 'b-02' ] ].every( function( one ) { return badgeIn( tileOf( w, one[0], one[1] ) ) !== undefined } ) && ticked() === T('pool/forms/ticked/none') && clearOf( w ).hidden === true
+		&& w.h.doc.activeElement === tileOf( w, 'pool|pool', 'b-00' ) );
+	step( 1 );
+	check( '...the second page says it too', [ [ 'own|stock', 'b-25' ], [ 'own|stock', 'b-29' ] ].every( function( one ) { return badgeIn( tileOf( w, one[0], one[1] ) ) !== undefined } ) );
+}
+
+{
+	// A refusal in the middle of the forms that are ticked: the request that was refused is the last that is sent, the forms that were imported leave the choice, the refused one and the ones after it stay ticked, and the focus is on Import
+	const w = poolWorld();
+
+	w.h.ui.say = function() {};
+	const kinds = [];
+	const seen = new Set();
+	const sentOf = function() {
+
+		w.requests.filter( function( r ) { return r.action === 'theme-lab/pool-take' && seen.has( r ) === false } ).forEach( function( r ) { seen.add( r ); kinds.push( r.payload.kind ) } );
+
+		return kinds;
+	};
+
+	[ [ 'pool|pool', 'hero-a' ], [ 'own|stock', 'hero-a' ], [ 'shipped|nino', 'hero-a' ] ].forEach( function( one ) { tickBox( pickIn( w, one[0], one[1] ) ) } );
+	w.requests.length = 0;
+	importOf( w ).click();
+	sentOf();
+	w.reply( 'theme-lab/pool-take', 200, TAKE_ANSWER( { taken : { block : 'hero-a', as : 'hero-a', source : { key : 'pool', name : 'Block pool', version : '1.0.0' } } } ) );
+	sentOf();
+	w.reply( 'theme-lab/pool-take', 404, { error : 'x', code : 'theme-lab_take_block', params : [ 'hero-a' ], field : 'block' } );
+	sentOf();
+
+	check( 'the third request is not sent after the second was refused: two requests in all, of the pool and of the stock', w.requests.length === 0 && kinds.join() === 'pool,own' );
+	check( '...the form that was imported says Imported and has left the choice; the refused one and the one after it stay ticked, and the bar counts two', badgeIn( tileOf( w, 'pool|pool', 'hero-a' ) ) !== undefined && pickIn( w, 'own|stock', 'hero-a' ).checked === true && pickIn( w, 'shipped|nino', 'hero-a' ).checked === true && countOf( w ).textContent.trim() === w.h.ui.format( T('pool/forms/ticked'), 2 ) );
+	check( '...Import can be pressed once more, and the focus is on it', importOf( w ).disabled === false && w.h.doc.activeElement === importOf( w ) );
+	importOf( w ).click();
+	sentOf();
+	check( '...and it sends what is left: the refused one first, the one after it when that one is answered', kinds.join() === 'pool,own,own' && w.requests.length === 1 );
+}
+
+{
+	// Where the focus goes once the forms are imported: on the row of the first of them, and on the search where the filters hide that row
+	const w = poolWorld();
+
+	w.h.ui.say = function() {};
+	importForms( w, 'own|stock', 'top-bar' );
+	w.reply( 'theme-lab/pool-take', 200, TAKE_ANSWER( { as : 'top-bar', taken : { block : 'top-bar', as : 'top-bar', source : { key : 'stock', name : 'Stock', version : '1.1.0' } } } ) );
+	check( 'the focus is on the tile of the form that was imported, whichever of the forms of the window was ticked first - and not on the page', w.h.doc.activeElement === tileOf( w, 'own|stock', 'top-bar' ) );
+
+	tickBox( pickIn( w, 'pool|pool', 'hero-a' ) );
+	choose( poolField( w, 'theme-lab-pool-source' ), 'own|stock' );
+	w.rest();
+	check( 'a form that the source leaves out is ticked, and is no tile any more', tileOf( w, 'pool|pool', 'hero-a' ) === undefined && importOf( w ).disabled === false );
+	importOf( w ).click();
+	w.reply( 'theme-lab/pool-take', 200, TAKE_ANSWER( { taken : { block : 'hero-a', as : 'hero-a', source : { key : 'pool', name : 'Block pool', version : '1.0.0' } } } ) );
+	check( 'the form that was imported is not in sight - the source hides it -: the focus is on the search', w.h.doc.activeElement === poolSearch( w ) );
+	choose( poolField( w, 'theme-lab-pool-source' ), '' );
+	w.rest();
+	check( '...and it says Imported when the source is back', badgeIn( tileOf( w, 'pool|pool', 'hero-a' ) ) !== undefined );
+
+	// The table of the directory gives the row the focus as well, and the page of the row is the page that is shown
+	const x = poolWorld();
+
+	x.h.ui.say = function() {};
+	fire( poolShapes( x )[2], 'click' );
+	x.rest();
+	importForms( x, 'own|stock', 'top-bar' );
+	x.reply( 'theme-lab/pool-take', 200, TAKE_ANSWER( { as : 'top-bar', taken : { block : 'top-bar', as : 'top-bar', source : { key : 'stock', name : 'Stock', version : '1.1.0' } } } ) );
+	check( 'in the table the focus is on the row of the form that was imported', x.h.doc.activeElement !== null && x.h.doc.activeElement.tagName === 'TR' && x.h.doc.activeElement.dataset.row === 'own|stock|top-bar|' );
+}
+
+{
+	// Duplicate and Delete are of the whole block: only its base form has them, in the tile and in the table, named with the block
+	const data = POOL();
+
+	data.blocks[1].forms = [ { key : '', label : 'Solo' }, { key : 'wide', label : 'Wide' }, { key : 'dark', label : 'Dark' } ];
+
+	const w = poolWorld( data );
+	const ids = function( tile, key ) { return findAll( tile, function( n ) { return n.tagName === 'BUTTON' && String( n.id ).indexOf( 'theme-lab-pool-'+ key+ '-' ) === 0 } ) };
+	const names = function( tile ) { return ids( tile, 'duplicate' ).concat( ids( tile, 'remove' ) ).map( function( n ) { return n.getAttribute('aria-label') } ).join() };
+	const wanted = [ w.h.ui.format( T('pool/duplicate/of'), 'Solo' ), w.h.ui.format( T('pool/remove/of'), 'Solo' ) ].join();
+
+	check( 'the base form of a block of the own pool has Duplicate and Delete, named with the block - the name of the block, not the form -, and its other forms have neither', names( tileOf( w, 'pool|pool', 'solo', '' ) ) === wanted && ids( tileOf( w, 'pool|pool', 'solo', 'wide' ), 'duplicate' ).length === 0 && ids( tileOf( w, 'pool|pool', 'solo', 'wide' ), 'remove' ).length === 0
+		&& ids( tileOf( w, 'pool|pool', 'solo', 'dark' ), 'duplicate' ).length === 0 && ids( tileOf( w, 'pool|pool', 'solo', 'dark' ), 'remove' ).length === 0 );
+	check( '...a block that is not of the own pool has Duplicate on its base form alone', ids( tileOf( w, 'own|stock', 'hero-a' ), 'duplicate' ).length === 1 && ids( tileOf( w, 'own|stock', 'hero-a' ), 'remove' ).length === 0 );
+
+	fire( poolShapes( w )[2], 'click' );
+	w.rest();
+
+	const row = function( form ) { return findAll( poolIn( w ), function( n ) { return n.tagName === 'TR' && n.dataset !== undefined && n.dataset.row === 'pool|pool|solo|'+ form } )[0] };
+
+	check( 'in the table the same: the row of the base form has them, the rows of the other forms have none', names( row( '' ) ) === wanted && ids( row( 'wide' ), 'duplicate' ).length === 0 && ids( row( 'wide' ), 'remove' ).length === 0 && ids( row( 'dark' ), 'duplicate' ).length === 0 );
+}
+
+{
+	// The window for the forms of one block takes nothing of what the hand chose in the window of the blocks, and leaves nothing in it
+	const w = poolWorld();
+	const reopen = function( options ) { w.h.admin['theme-lab'].pool.open( idOf( w, 'theme-lab-bar-import' ), function() {}, options ) };
+
+	typeInto( poolSearch( w ), 'solo' );
+	w.rest();
+	shutPool( w );
+	reopen( { scope : 'page', block : 'hero-a' } );
+	check( 'a search typed in the window of the blocks does not stand in the window of the forms of a block: no search, and the forms of the key from its three sources', poolSearch( w ).value === '' && poolField( w, 'theme-lab-pool-source' ).value === '' && poolTiles( w ).length === 3 );
+	typeInto( poolSearch( w ), 'zzz' );
+	choose( poolField( w, 'theme-lab-pool-source' ), 'own|stock' );
+	w.rest();
+	shutPool( w );
+	reopen( { scope : 'page' } );
+	check( 'the window of the forms leaves its search and its source out of the window of the blocks: it is as the hand left it', poolSearch( w ).value === 'solo' && poolField( w, 'theme-lab-pool-source' ).value === '' && poolTiles( w ).join() === 'pool|pool|solo|' );
+}
+
+{
+	// The list is read anew while forms are ticked: a form that is not in the answer any more is not counted and not sent, and is not ticked when it is back
+	const w = poolWorld();
+
+	w.h.ui.say = function() {};
+	tickBox( pickIn( w, 'pool|pool', 'hero-a' ) );
+	tickBox( pickIn( w, 'own|stock', 'hero-a' ) );
+	check( 'two forms are ticked', countOf( w ).textContent.trim() === w.h.ui.format( T('pool/forms/ticked'), 2 ) );
+
+	const gone = POOL();
+
+	gone.blocks = gone.blocks.filter( function( one ) { return one.source.key !== 'stock' } );
+	w.h.admin['theme-lab'].pool.stale();
+	w.reply( 'theme-lab/pool-list', 200, copy( gone ) );
+	w.rest();
+	check( 'a form that the new answer has not is not counted: the bar counts the one that is left', countOf( w ).textContent.trim() === T('pool/forms/ticked/one') && pickIn( w, 'pool|pool', 'hero-a' ).checked === true );
+	w.requests.length = 0;
+	importOf( w ).click();
+	check( '...and is not sent: one request, of the pool', w.requests.length === 1 && w.requests[0].payload.kind === 'pool' );
+	w.reply( 'theme-lab/pool-take', 200, TAKE_ANSWER( { taken : { block : 'hero-a', as : 'hero-a', source : { key : 'pool', name : 'Block pool', version : '1.0.0' } } } ) );
+	check( '...nothing else follows', w.requests.length === 0 );
+
+	// It is back in a later answer: it is not ticked
+	w.h.admin['theme-lab'].pool.stale();
+	w.reply( 'theme-lab/pool-list', 200, copy( POOL() ) );
+	w.rest();
+	check( 'a form that was ticked, left the answer and is back is not ticked', pickIn( w, 'own|stock', 'hero-a' ).checked === false && countOf( w ).textContent.trim() === T('pool/forms/ticked/none') );
+}
+
+{
+	// The column of the boxes has a value in every row: a cell that has none is empty, and the table shows no empty cell of a card in a narrow window - the box would be gone
+	const w = poolWorld();
+
+	fire( poolShapes( w )[2], 'click' );
+	w.rest();
+
+	const cell = pickIn( w, 'pool|pool', 'hero-a' ).parentNode.parentNode;
+
+	check( 'the cell of the box in the table is no empty cell', cell.tagName === 'TD' && cell.classList.contains('is-empty') === false );
 }
 
 {
@@ -7440,7 +7701,7 @@ const listed = function( w ) { return w.requests.filter( function( r ) { return 
 	w.reply( 'theme-lab/pool-take', 200, TAKE_ANSWER( { taken : { block : 'hero-a', as : 'hero-a', source : { key : 'pool', name : 'Block pool', version : '1.0.0' } }, looks : [ BAND_OFFER[1] ] } ) );
 	check( 'the answer is said with the pool as its source, then a hint that the block uses the standard look where the working theme lacks a look; no step, nothing is fetched, the lab is not read anew',
 		told[0] === w.h.ui.format( T('take/block/taken'), 'hero-a', 'Block pool' )+ ' '+ w.h.ui.format( T('take/block/forms'), 'Hero A of the pool' ) && told[1] === T('pool/looks') && stepIn( w ) === undefined && none( w, 'theme-lab/take' ) && listed( w ) === 0 && bodyOf( w ).hidden === false );
-	check( '...and the hint is in the line of the window, and the focus is on the button back to the blocks', text( lineOf( w ) ).indexOf( T('pool/looks') ) !== -1 && w.h.doc.activeElement === backOf( w ) );
+	check( '...and the hint is in the line of the window, and the focus is on the tile of the form that was imported', text( lineOf( w ) ).indexOf( T('pool/looks') ) !== -1 && w.h.doc.activeElement === tileOf( w, 'pool|pool', 'hero-a' ) );
 
 	// The copy may have given the working theme a look the pictures are drawn in: a picture that was made is asked for anew after an import, with the token it had
 	w.requests.length = 0;
@@ -7499,7 +7760,7 @@ const listed = function( w ) { return w.requests.filter( function( r ) { return 
 
 	w.see( [ pictureOf( 'pool|pool', 'hero-a' ) ] );
 	w.reply( 'theme-lab/pool-tile', 200, Object.assign( TILE_ANSWER('tok-r'), { cut : true } ) );
-	check( 'a tile whose block has looks left off for want of room says so in its picture, and keeps its button', text( tileOf( w, 'pool|pool', 'hero-a' ) ).indexOf( T('pool/tile/cut') ) !== -1 && openIn( tileOf( w, 'pool|pool', 'hero-a' ) ) !== undefined );
+	check( 'a tile whose block has looks left off for want of room says so in its picture, and keeps its box', text( tileOf( w, 'pool|pool', 'hero-a' ) ).indexOf( T('pool/tile/cut') ) !== -1 && pickIn( w, 'pool|pool', 'hero-a' ) !== undefined );
 	w.requests.length = 0;
 	ready( w, 'pool|pool', 'hero-a' ).click();
 	w.reply( 'theme-lab/pool-take', 200, TAKE_ANSWER( { taken : { block : 'hero-a', as : 'hero-a', source : { key : 'pool', name : 'Block pool', version : '1.1.0' } }, looks : [ entry( 'a' ), entry( 'b' ), entry( 'c' ) ] } ) );
@@ -7739,11 +8000,11 @@ const listed = function( w ) { return w.requests.filter( function( r ) { return 
 // --- N2. The own pool: copying into it, duplicating, deleting and the file -----------------------------------------------------
 
 {
-	// The buttons: Duplicate on every tile, Delete on a block of the own pool alone
+	// The buttons: Duplicate on the base form of every block, Delete on a block of the own pool alone (these blocks have one form each: the other forms have none, see the tiles of a block with three forms)
 	const w = poolWorld();
 	const named = function( tile, key ) { return findAll( tile, function( n ) { return n.tagName === 'BUTTON' && String( n.id ).indexOf( 'theme-lab-pool-'+ key +'-' ) === 0 } )[0] };
 
-	check( 'every tile has Duplicate, named with the block, the one the kernel refuses too: the server reads the block and says what it refuses', [ [ 'pool|pool', 'hero-a' ], [ 'pool|pool', 'solo' ], [ 'own|stock', 'hero-a' ], [ 'shipped|nino', 'hero-a' ] ].every( function( one ) { return named( tileOf( w, one[0], one[1] ), 'duplicate' ) !== undefined } )
+	check( 'the tile of every block has Duplicate, named with the block, the one the kernel refuses too: the server reads the block and says what it refuses', [ [ 'pool|pool', 'hero-a' ], [ 'pool|pool', 'solo' ], [ 'own|stock', 'hero-a' ], [ 'shipped|nino', 'hero-a' ] ].every( function( one ) { return named( tileOf( w, one[0], one[1] ), 'duplicate' ) !== undefined } )
 		&& named( tileOf( w, 'own|stock', 'broken' ), 'duplicate' ) !== undefined && named( tileOf( w, 'own|stock', 'broken' ), 'take' ) === undefined && named( tileOf( w, 'own|stock', 'hero-a' ), 'duplicate' ).getAttribute('aria-label') === w.h.ui.format( T('pool/duplicate/of'), 'Hero A' ) );
 	check( 'only the block of the own pool has Delete: not a delivered one, not one of a theme', named( tileOf( w, 'pool|pool', 'solo' ), 'remove' ) !== undefined && named( tileOf( w, 'pool|pool', 'solo' ), 'remove' ).getAttribute('aria-label') === w.h.ui.format( T('pool/remove/of'), 'Solo' )
 		&& [ [ 'pool|pool', 'hero-a' ], [ 'own|stock', 'hero-a' ], [ 'shipped|nino', 'hero-a' ] ].every( function( one ) { return named( tileOf( w, one[0], one[1] ), 'remove' ) === undefined } ) );
@@ -7755,7 +8016,7 @@ const listed = function( w ) { return w.requests.filter( function( r ) { return 
 	const told = [];
 
 	w.h.ui.say = function( words ) { told.push( words ) };
-	fire( findAll( tileOf( w, 'own|stock', 'hero-a' ), function( n ) { return n.id === 'theme-lab-pool-duplicate-'+ w.h.admin['theme-lab'].pool.state.cards.find( function( r ) { return r.id === 'own|stock|hero-a|' } ).n } )[0], 'click' );
+	fire( findAll( tileOf( w, 'own|stock', 'hero-a' ), function( n ) { return n.id === 'theme-lab-pool-duplicate-'+ w.h.admin['theme-lab'].pool.state.rows.find( function( r ) { return r.id === 'own|stock|hero-a|' } ).n } )[0], 'click' );
 
 	const dialog = w.dialog();
 
@@ -7773,7 +8034,7 @@ const listed = function( w ) { return w.requests.filter( function( r ) { return 
 	check( 'the answer closes the dialog, says the key of the copy, and the pool is read anew - the window stays', w.dialog() === lightbox( w ) && told[0] === w.h.ui.format( T('pool/duplicated'), 'hero-a', 'hero-a-2' ) && w.requests.some( function( r ) { return r.action === 'theme-lab/pool-list' } ) );
 	w.reply( 'theme-lab/pool-list', 200, copy( POOL() ) );
 	check( 'the focus is on Duplicate of the block that was duplicated, in the list that is drawn, and not on the page', w.h.doc.activeElement !== null && w.h.doc.activeElement.tagName === 'BUTTON'
-		&& w.h.doc.activeElement.id === 'theme-lab-pool-duplicate-'+ w.h.admin['theme-lab'].pool.state.cards.find( function( r ) { return r.id === 'own|stock|hero-a|' } ).n );
+		&& w.h.doc.activeElement.id === 'theme-lab-pool-duplicate-'+ w.h.admin['theme-lab'].pool.state.rows.find( function( r ) { return r.id === 'own|stock|hero-a|' } ).n );
 }
 
 {
@@ -7787,7 +8048,7 @@ const listed = function( w ) { return w.requests.filter( function( r ) { return 
 
 	w.h.ui.say = function( words ) { told.push( words ) };
 
-	const row = w.h.admin['theme-lab'].pool.state.cards.find( function( r ) { return r.id === 'pool|pool|solo|' } );
+	const row = w.h.admin['theme-lab'].pool.state.rows.find( function( r ) { return r.id === 'pool|pool|solo|' } );
 	const levels = [];
 	const policy = w.h.admin.mode.policy;
 
@@ -7813,7 +8074,7 @@ const listed = function( w ) { return w.requests.filter( function( r ) { return 
 {
 	// A block that covers nothing: the question has no word of a delivered block
 	const w = poolWorld();
-	const row = w.h.admin['theme-lab'].pool.state.cards.find( function( r ) { return r.id === 'pool|pool|solo|' } );
+	const row = w.h.admin['theme-lab'].pool.state.rows.find( function( r ) { return r.id === 'pool|pool|solo|' } );
 
 	fire( findAll( tileOf( w, 'pool|pool', 'solo' ), function( n ) { return n.id === 'theme-lab-pool-remove-'+ row.n } )[0], 'click' );
 	check( 'a block that covers no delivered one is asked about without that sentence', w.dialog() !== null && text( w.dialog() ).indexOf( T('pool/remove/covers') ) === -1 );
@@ -8135,8 +8396,13 @@ const lookSelect = function( w, id ) { return findAll( looksIn( w ), function( n
 }
 
 {
-	// Two windows one after the other: no id is in both - the ids of each have the prefix of its pool - and none is twice in one. The shapes: the small tiles are the first of the looks, the large ones of the blocks
-	const w = poolWorld();
+	// Two windows one after the other: no id is in both - the ids of each have the prefix of its pool - and none is twice in one, the box of each form of a block with three forms and its Duplicate and Delete included. The shapes: the small tiles are the first of the looks, the large ones of the blocks
+	const many = POOL();
+
+	many.blocks[1].forms = [ { key : '', label : 'Solo' }, { key : 'wide', label : 'Wide' }, { key : 'dark', label : 'Dark' } ];
+	many.blocks[2].forms = [ { key : '', label : 'Hero A' }, { key : 'wide', label : 'Wide' }, { key : 'dark', label : 'Dark' } ];
+
+	const w = poolWorld( many );
 	// The ids of the kernel's own parts (a dialog's title) are the kernel's to keep apart: the ids of the lab are the ones in question
 	const labOnly = function( ids ) { return ids.filter( function( id ) { return id.indexOf('theme-lab-') === 0 } ) };
 	const blocks = labOnly( idsOf( lightbox( w ) ) );
@@ -8152,7 +8418,7 @@ const lookSelect = function( w, id ) { return findAll( looksIn( w ), function( n
 
 	check( 'the ids of the two windows are told apart: not one is in both, and the ones of each have the prefix of its pool', blocks.length > 0 && looks.length > 0 && looks.every( function( id ) { return blocks.indexOf( id ) === -1 } )
 		&& looks.every( function( id ) { return id.indexOf('theme-lab-looks-') === 0 } ) && blocks.every( function( id ) { return id.indexOf('theme-lab-pool-') === 0 } ) );
-	check( '...no id is in a window twice', new Set( blocks ).size === blocks.length && new Set( looks ).size === looks.length );
+	check( '...no id is in a window twice', new Set( blocks ).size === blocks.length && new Set( looks ).size === looks.length && blocks.filter( function( id ) { return id.indexOf('theme-lab-pool-pick-') === 0 } ).length === 9 );
 	check( 'the look pool starts in the small tiles: four to a row, the bar after the picture, in the tile and not in the picture', w.h.admin['theme-lab'].lookpool.state.view === '4' && findAll( looksIn( w ), function( n ) { return n.tagName === 'UL' && String( n.className ).indexOf('nino-admin-tiles--4') !== -1 } ).length === 1
 		&& findAll( looksTile( w, 'button-soft' ), function( n ) { return String( n.className ).split(' ').indexOf('theme-lab-pool-bar') !== -1 && n.parentNode === looksTile( w, 'button-soft' ) } ).length === 1 );
 }
