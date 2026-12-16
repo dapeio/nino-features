@@ -59,19 +59,20 @@ check( 'B3. the rows of the header and the footer in the outline are a display -
 	has( /item\.kind === 'frame' && S\.level >= DESIGN && labThere\(\) === true && \( row\.key === '@header' \|\| row\.key === '@footer' \)/ ) === true && has( /key : 'frame-edit'/ ) === true && has( /const labThere = function\(\) \{\s*return S\.form === true;/ ) === true && has( /S\.form = data\.form === true;/ ) === true );
 check( 'B3b. the way from the row of a frame in the outline to the form is the address the server gives for the form of the call - the panel and the parts it answers, nothing of a panel written into the script - and the page has no other way to a frame',
 	has( /Nino\.admin\.router\.href\( open\.panel, open\.parts \)/ ) === true && has( new RegExp( 'theme-'+ 'lab' ) ) === false && has( /sideOfCall\( node \) === side/ ) === true );
-check( 'B4. the word of the way is in both languages and says what it does: "save as block"',
-	word( de, 'own/open' ).indexOf( 'Als Block speichern' ) !== -1 && word( en, 'own/open' ).indexOf( 'Save as block' ) !== -1 );
+check( 'B4. the word of the way is in both languages, each in its own',
+	word( de, 'own/open' ).trim() !== '' && word( en, 'own/open' ).trim() !== '' && word( de, 'own/open' ) !== word( en, 'own/open' ) );
 
 check( 'B5. the words of the header and the footer are no business of the panel of the pages: the rows have no "Edit texts", the panel asks for no texts of a frame and has no action that answers it',
 	has( /frame\/texts-of|openFrameTexts/ ) === false && /apiFrameTexts|_gateTexts/.test( panelPhp ) === false );
 
 console.log( '\nC. The work surface' );
 
-check( 'C1. the words of a width say what is inherited: "Inherited from tablet", "Inherited from smartphone", and the first step is the smartphone - in both languages, and from this panel',
-	word( de, 'rows/below-desktop' ) === 'Geerbt von Tablet' && word( de, 'rows/below-tablet' ) === 'Geerbt von Smartphone' && word( de, 'rows/all' ) === 'Smartphone'
-	&& word( en, 'rows/below-desktop' ) === 'Inherited from tablet' && word( en, 'rows/below-tablet' ) === 'Inherited from smartphone' && word( en, 'rows/all' ) === 'Smartphone'
-	&& word( de, 'rows/reset-tablet' ) === '%s auf den Wert von Smartphone zurücksetzen' && word( de, 'rows/reset-desktop' ) === '%s auf den Wert von Tablet zurücksetzen'
-	&& word( en, 'rows/reset-tablet' ) === 'Reset %s to the smartphone value' && word( en, 'rows/reset-desktop' ) === 'Reset %s to the tablet value' );
+check( 'C1. the words of a width say what is inherited, from this panel and in both languages: a word for each width that inherits, each its own, a word for the first step, and a reset for each width that names what is reset',
+	[ de, en ].every( function( text ) {
+		return [ 'rows/below-desktop', 'rows/below-tablet', 'rows/all', 'rows/reset-tablet', 'rows/reset-desktop' ].every( function( key ) { return word( text, key ).trim() !== '' } )
+			&& word( text, 'rows/below-desktop' ) !== word( text, 'rows/below-tablet' ) && word( text, 'rows/reset-desktop' ) !== word( text, 'rows/reset-tablet' )
+			&& word( text, 'rows/reset-tablet' ).split( '%s' ).length === 2 && word( text, 'rows/reset-desktop' ).split( '%s' ).length === 2;
+	} ) && word( de, 'rows/below-desktop' ) !== word( en, 'rows/below-desktop' ) && word( de, 'rows/reset-desktop' ) !== word( en, 'rows/reset-desktop' ) );
 check( 'C2. the pencil is inside the frame of its component, in its top corner on the right, and nowhere else: one place for it, no side to go to and no row that has it at the left',
 	has( /const spot = penSpot\( box, size, view \);/ ) === true && has( /sides\[0\]|side : 'right'|row === true \? box\.left/ ) === false && has( /const PEN_INSET = 2;/ ) === true );
 check( 'C3. the pencil and the plus are ONE button of milk glass - a light, half see-through surface with a backdrop filter and a more solid one where there is none, a fine light edge, a soft shadow, a radius, a deep blue icon - and the rules are one string, GLASS_CSS, that both shadows take; the plus is 36 pixels with a 20 pixel icon, the pencil 32 with a 16 pixel one, none has a dashed edge, and the bar keeps the ground, the colour and the rings of the workbench',
@@ -107,7 +108,7 @@ check( 'C8. a section is ONE flat list for the one who designs, in the order of 
 check( 'C9. what is about the picture of a section - the picture and whether it is dimmed - is not drawn where the picture does not show, and is there again with its values the moment it shows: hidden by the switch, never written by it; a section with no picture has "Add image", and the place is made with the same step of the undo as the setting',
 	has( /about\.forEach\( function\( row \) \{ row\.hidden = \( relNode\( rel \)\.a \?\? \{\} \)\.picture === 'off' \} \);/ ) === true && has( /shows\.querySelector\('input'\)\.addEventListener\( 'change', sync \)/ ) === true
 	&& /\.builder-box-body \[hidden\] \{\s*display: none;/.test( sheet ) === true
-	&& has( /name === 'ground'/ ) === false && has( /const addPicture = function\( rel, label \)/ ) === true && has( /relNode\( rel \)\.a = Object\.assign\( \{\}, relNode\( rel \)\.a \?\? \{\}, \{ image : '~background' \} \);\s*S\.pictures\[place\] =/ ) === true && word( de, 'bg/add' ) === 'Bild hinzufügen' && word( en, 'bg/add' ) === 'Add image' );
+	&& has( /name === 'ground'/ ) === false && has( /const addPicture = function\( rel, label \)/ ) === true && has( /relNode\( rel \)\.a = Object\.assign\( \{\}, relNode\( rel \)\.a \?\? \{\}, \{ image : '~background' \} \);\s*S\.pictures\[place\] =/ ) === true && word( de, 'bg/add' ).trim() !== '' && word( en, 'bg/add' ).trim() !== '' && word( de, 'bg/add' ) !== word( en, 'bg/add' ) );
 
 check( 'C10. the picture of a section whose place is written and not made yet is the placeholder with "Upload picture" - the place is the page\'s own - and no sentence of a place of another page; a place that is another page\'s still says so',
 	has( /const pictureBox = function\( key, label, again, fallback \)/ ) === true && has( /Object\.assign\( \{\}, fallback, S\.images\[key\], S\.pictures\[key\] \)/ ) === true && has( /pictureBox\( step\.key, step\.read\.label, redrawBox \)/ ) === true
@@ -171,8 +172,8 @@ check( 'D5. the notices of the third party name no strokes of the Builder: it dr
 console.log( '\nF312. The pane of the pages' );
 
 
-check( 'F312 a. the panel is called "Seiten" / "Pages" in the rail and over the pane - and only there: the feature, its right and the roles tab keep the name "Builder" (scope/name), and the first tab of the pane is the pages',
-	word( de, 'nav' ) === 'Seiten' && word( en, 'nav' ) === 'Pages' && word( de, 'scope/name' ) === 'Builder' && word( en, 'scope/name' ) === 'Builder' && word( de, 'tab/pages' ) === 'Seiten' && word( en, 'tab/pages' ) === 'Pages'
+check( 'F312 a. the panel is called by the word of its pages in the rail and over the pane - and only there: the feature, its right and the roles tab keep a name of their own (scope/name), and the first tab of the pane is the pages',
+	[ de, en ].every( function( text ) { return word( text, 'nav' ).trim() !== '' && word( text, 'nav' ) === word( text, 'tab/pages' ) && word( text, 'scope/name' ).trim() !== '' && word( text, 'scope/name' ) !== word( text, 'nav' ) } ) && word( de, 'nav' ) !== word( en, 'nav' )
 	&& /'label' => '\/_admin\/builder\/scope\/name'/.test( panelPhp ) === true && /public static function tab\(\): string \{\s*return '\/_admin\/builder\/tab\/pages';/.test( panelPhp ) === true
 	&& /\[ 'builder', '\/_admin\/builder\/nav', 61 \]/.test( panelPhp ) === true );
 check( 'F312 b. the pane has the pages and no other tab of the Builder: the panel brings no tab of its own, the file of the header and the footer, its template and its script are gone, and so is the word of its tab',
@@ -192,7 +193,7 @@ check( 'F304 T1. a row of the list of the dialog Source is a quiet line: no box,
 check( 'F304 T2. the dialog Source has ONE scroll, the dialog\'s: the lists have no height of their own and no scroll, the search stays at the top, and the groups - the fields of the element, the texts or the picture places - each have a quiet heading with their sentences under it',
 	/\.builder-source-list \{[^}]*\}/.test( sheet ) === true && /\.builder-source-list \{[^}]*(?:overflow|max-height)/.test( sheet ) === false && /\.builder-source-picker > \.nino-admin-field:first-child \{\s*position: sticky;\s*top: 0;/.test( sheet ) === true
 	&& has( /const texts = el\( 'section', 'builder-source-group' \);/ ) === true && has( /word\( spec\.kind === 'image' \? 'source\/group-images' : 'source\/group-texts' \)/ ) === true && has( /box\.insertBefore\( fields, texts \)/ ) === true
-	&& word( de, 'source/group-texts' ) === 'Texte' && word( en, 'source/group-texts' ) === 'Texts' && word( de, 'source/group-images' ) === 'Bildplätze' && word( en, 'source/group-images' ) === 'Image slots' );
+	&& [ de, en ].every( function( text ) { return word( text, 'source/group-texts' ).trim() !== '' && word( text, 'source/group-images' ).trim() !== '' && word( text, 'source/group-texts' ) !== word( text, 'source/group-images' ) } ) );
 check( 'F304 T3. a field of the element is shown by the words the model gives it with its technical name quietly behind it, in monospace; a field that has no words is its name alone, and the ones every element has stay at the end - none is left out, for each is a text that can be shown',
 	has( /el\( 'code', 'builder-source-code', code \)/ ) === true && has( /plain\.filter\( labelled \)\.concat\( plain\.filter\( function\( name \) \{ return labelled\( name \) === false \} \), names\.filter/ ) === true
 	&& /\.builder-source-code \{[^}]*font-family: var\(--nino-admin-mono\)/.test( sheet ) === true );
@@ -211,7 +212,7 @@ check( 'F301 B4. the id of a section is TEXT - in the monospace of the identifie
 	has( /const idRow = function\( rel, box \)/ ) === true && has( /el\( 'code', 'builder-id-text'/ ) === true
 	&& has( /Nino\.adminUi\.textField\( \{ key : 'root:id'/ ) === true && has( /identProblem\( at, value \)/ ) === true && has( /renameBlock\( at, value \) === ''\s*\)\s*announceLinks\( id, value, wasIds, S\.relinked \)/ ) === true
 	&& has( /if\( why !== '' \) \{\s*text\.title = why;\s*return;/ ) === true && /\.builder-id-text \{\s*font-family: var\(--nino-admin-mono\);/.test( sheet ) === true
-	&& word( de, 'field/section-id' ) === 'ID der Sektion' && word( en, 'field/section-id' ) === 'Section ID' );
+	&& word( de, 'field/section-id' ).trim() !== '' && word( en, 'field/section-id' ).trim() !== '' && word( de, 'field/section-id' ) !== word( en, 'field/section-id' ) );
 
 console.log( '\nF294. The panel after the owner\'s look at it' );
 

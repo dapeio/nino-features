@@ -152,6 +152,9 @@ function ptRequest( string $sandbox, ?array $session = null, array $set = [] ): 
 
 	$appData = [ './nino/uid' => $sandbox ];
 	\Nino\AppData::prepare( $appData );
+
+	// A connection of the suite waits one second for a lock another process holds, not the five of a site (Db::BUSY): what holds the file for longer than the wait holds it until it is told to let go
+	$appData['./crm/db/wait'] = 1000;
 	$appData['./nino/filesystem/path']				= $sandbox;
 	$appData['./nino/filesystem/configpath']	= $sandbox. '/private';
 	$appData['./nino/filesystem/contentpath']	= $sandbox. '/private';

@@ -15,6 +15,11 @@
 # checkout - each test's header says what it holds.
 # A red suite does not stop the run: every suite runs, and a run with a red one
 # names each red suite on stderr at the end and ends with 1.
+# The suites of a kind run side by side - each is a process of its own with a
+# sandbox of its own -, as many at once as the machine has processors or as
+# NINO_TEST_JOBS says (1: one at a time). What a suite says, its warnings among
+# it, is shown whole under a line "=== <suite>", in the order of the names. A
+# kind ends before the next begins.
 #
 # What the run puts below features/ is told apart by a mark: every folder it copies
 # holds the file .check-sh-mark, written by this script before the first file of
@@ -32,6 +37,7 @@
 #
 # Usage: bin/check.sh            (../nino)
 #        NINO_ROOT=/path/to/nino bin/check.sh
+#        NINO_TEST_JOBS=1 bin/check.sh
 set -e
 
 here=$(cd "$(dirname "$0")/.." && pwd)
@@ -57,6 +63,12 @@ if [ ! -d "$root/features" ]; then
 	exit 2
 fi
 
+jobs=${NINO_TEST_JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}
+
+case "$jobs" in
+	''|*[!0-9]*|0) echo "NINO_TEST_JOBS is \"$jobs\": it names how many suites run at once, a number from 1" >&2; exit 2 ;;
+esac
+
 mark=".check-sh-mark"
 markText="written by bin/check.sh of the Nino feature catalogue: this folder was copied for a run and goes with it"
 lock="$root/features/.check-sh.lock"
@@ -73,7 +85,111 @@ cleanup() {
 	done
 }
 
+# What the suites say is kept below a directory of the run until it is shown: the number of the suites that were started, of the ones that
+# were shown, and the processes of the ones that may still run
+logs=""
+started=0
+shown=0
+running=""
+
+# A red suite does not end the run: every suite runs, the red ones are named at the end, and only then does the run end with 1 - so that one red
+# suite hides none behind it. Each is named by its path below the checkout (features/...) or below this repository (tests/...)
+red=""
+redCount=0
+
+# What the suite of a number said, under its name, once it has ended, and whether it was red
+show() {
+	name=$(cat "$logs/$1.name")
+	eval "pid=\$pid_$1"
+	status=0
+	wait "$pid" 2>/dev/null || status=$?
+	echo "=== $name"
+	cat "$logs/$1.out"
+	if [ "$status" -ne 0 ]; then
+		red="$red
+  $name"
+		redCount=$((redCount + 1))
+	fi
+}
+
+# The suites that have ended are shown, in the order they were started, up to the first that still runs
+flush() {
+	while [ "$shown" -lt "$started" ]; do
+		eval "pid=\$pid_$((shown + 1))"
+		if kill -0 "$pid" 2>/dev/null; then
+			break
+		fi
+		show $((shown + 1))
+		shown=$((shown + 1))
+	done
+}
+
+# How many of the suites that were started still run
+count() {
+	alive=""
+	counted=0
+	for pid in $running; do
+		if kill -0 "$pid" 2>/dev/null; then
+			alive="$alive $pid"
+			counted=$((counted + 1))
+		fi
+	done
+	running=$alive
+}
+
+# The suites of one kind, side by side: $1 is what the name of a suite is said without - the checkout or this repository -, $2 is yes for the tests
+# of this repository, which are told the checkout, and the rest are the suites. The kind has ended when this returns
+side_by_side() {
+	below=$1
+	own=$2
+	shift 2
+
+	for test in "$@"; do
+		[ -e "$test" ] || continue
+
+		case "$test" in
+			*.js) runner=node ;;
+			*) runner=php ;;
+		esac
+
+		# A place is free once fewer suites run than may run at once
+		count
+		while [ "$counted" -ge "$jobs" ]; do
+			sleep 0.1
+			flush
+			count
+		done
+
+		started=$((started + 1))
+		echo "${test#"$below"/}" > "$logs/$started.name"
+		if [ "$own" = yes ]; then
+			NINO_ROOT="$root" "$runner" "$test" > "$logs/$started.out" 2>&1 &
+		else
+			"$runner" "$test" > "$logs/$started.out" 2>&1 &
+		fi
+		eval "pid_$started=$!"
+		running="$running $!"
+	done
+
+	while [ "$shown" -lt "$started" ]; do
+		show $((shown + 1))
+		shown=$((shown + 1))
+	done
+}
+
+# The suites that still run are ended and what they said until then is shown, before the folders they run in are taken away
 release() {
+	trap '' INT TERM HUP
+	for pid in $running; do
+		kill "$pid" 2>/dev/null || true
+	done
+	while [ "$shown" -lt "$started" ]; do
+		show $((shown + 1))
+		shown=$((shown + 1))
+	done
+	if [ -n "$logs" ]; then
+		rm -rf "$logs"
+	fi
 	if [ "$locked" = yes ]; then
 		cleanup
 		if [ "$(cat "$lock" 2>/dev/null)" = "$$" ]; then
@@ -148,28 +264,14 @@ done
 
 php "$here/bin/catalogue.php" "$root" > /dev/null
 
-# A red suite does not end the run: every suite runs, the red ones are named at the end, and only then does the run end with 1 - so that one red
-# suite hides none behind it. Each is named by its path below the checkout (features/...) or below this repository (tests/...)
-red=""
-redCount=0
-failed() {
-	red="$red
-  $1"
-	redCount=$((redCount + 1))
-}
+logs=$(mktemp -d "${TMPDIR:-/tmp}/nino-check.XXXXXX")
 
-for test in "$root"/features/*/tests/*-smoke.php; do
-	[ -e "$test" ] || continue
-	php "$test" || failed "${test#"$root"/}"
-done
+side_by_side "$root" no "$root"/features/*/tests/*-smoke.php
 
 # The JavaScript suites of the copied features run the way the PHP suites do, from the same folder. Where node is not on the path (the server of
 # a release may have none) they are counted and left out with one sentence, and the status does not depend on them
 if command -v node > /dev/null 2>&1; then
-	for test in "$root"/features/*/tests/*-js-smoke.js; do
-		[ -e "$test" ] || continue
-		node "$test" || failed "${test#"$root"/}"
-	done
+	side_by_side "$root" no "$root"/features/*/tests/*-js-smoke.js
 else
 	skipped=0
 	for test in "$root"/features/*/tests/*-js-smoke.js; do
@@ -183,10 +285,7 @@ else
 	esac
 fi
 
-for test in "$here"/tests/*-smoke.php; do
-	[ -e "$test" ] || continue
-	NINO_ROOT="$root" php "$test" || failed "${test#"$here"/}"
-done
+side_by_side "$here" yes "$here"/tests/*-smoke.php
 
 case "$redCount" in
 	0) exit 0 ;;

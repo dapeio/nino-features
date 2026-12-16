@@ -48,7 +48,10 @@ Before editing:
    of Nino's guide applies to every feature.
 6. Where the feature has a test, extend it so it fails for the old behaviour
    and passes for the new one. A feature without tests may stay without;
-   a test is welcome, not required.
+   a test is welcome, not required. A change of content alone - a wording, a
+   value of a stylesheet, a block or a look of a pool, a sentence of a guide -
+   changes what the code does in nothing: it adds no test and edits none
+   (section 5).
 
 While editing, every change to a feature MUST keep `feature.php` in step,
 and the test where the feature carries one:
@@ -112,7 +115,7 @@ After editing:
 | `applications/<key>.php` | One application: an array of `key` (the file name), `name` and `description` per locale (`de_DE` and `en_US` required), `features` (keys of features of this catalogue, at least one, none twice), `next` (a path in the project with an optional anchor, no scheme, no `//`, or `null`), `start` (`starter`, `own` or `null`) and `menu` (`null` or `"folded"`; every field is written). An application is a set of features that works together and has an entry point - a kind of project, or the full installation with every feature that is no example; an addition stays a feature. The index publishes them as `applications` and the kernel's setup offers them - the kernel filters, the catalogue lists all |
 | `bin/applications.php` | Reads `applications/` and holds each file to the rules above - a feature of an application follows the features it requires, and those are listed too, since the kernel sets them up in the order of the list -, for `bin/build.php` and `bin/catalogue.php` alike: it returns the applications by key, the one with the most features last, and the problems, every one naming its file. A tool that copies `bin/build.php` elsewhere copies this file with it |
 | `bin/applicable.php` | `php bin/applicable.php <nino>` prints the directories of the features whose `nino` constraint the checkout's version satisfies (`\Nino\Features::satisfies()` of that checkout), one per line, and on STDERR the others with their reason (`Seo: skipped on Nino 1.3.2: needs ^1.4`). A feature written for a newer Nino claims nothing about an older one. A Nino with a Basis of its own is turned away with a sentence and status 1, before a feature is named. `bin/check.sh` and CI ask it, so the question has one answer. `bin/catalogue.php` does not ask what a Nino can run: it describes every feature of this repository |
-| `bin/check.sh` | Copies every feature the checkout can run (`bin/applicable.php`) into it (`../nino` or `NINO_ROOT`), runs `bin/catalogue.php`, those features' tests - the PHP suites, then every `tests/*-js-smoke.js` with `node`, which a run where `node` is not on the path leaves out with one sentence on STDERR, its status not depending on them - and every test under `tests/` and removes the copies. Every copied folder carries the file `.check-sh-mark`, and only folders with it are taken away, at the end and, for what a killed run left, at the start of the next run; a folder of the same name without it ends the run with a sentence and stays - unless it is empty, which a cut-off run leaves, and rmdir takes it -, `features/.htaccess` and everything outside `features/` are never touched, and `features/.check-sh.lock` (the process number) keeps a second run out - a lock of a process that is gone is taken over, a lock that is no readable file ends the run with a sentence. A Nino with a Basis of its own is turned away with a sentence |
+| `bin/check.sh` | Copies every feature the checkout can run (`bin/applicable.php`) into it (`../nino` or `NINO_ROOT`), runs `bin/catalogue.php`, those features' tests - the PHP suites, then every `tests/*-js-smoke.js` with `node`, which a run where `node` is not on the path leaves out with one sentence on STDERR, its status not depending on them - and every test under `tests/` and removes the copies. The suites of a kind run side by side, as many at once as the machine has processors or as `NINO_TEST_JOBS` says, and what each says is shown whole under a line `=== <suite>`, in the order of the names. Every copied folder carries the file `.check-sh-mark`, and only folders with it are taken away, at the end and, for what a killed run left, at the start of the next run; a folder of the same name without it ends the run with a sentence and stays - unless it is empty, which a cut-off run leaves, and rmdir takes it -, `features/.htaccess` and everything outside `features/` are never touched, and `features/.check-sh.lock` (the process number) keeps a second run out - a lock of a process that is gone is taken over, a lock that is no readable file ends the run with a sentence. A Nino with a Basis of its own is turned away with a sentence |
 | `bin/release.sh` | A release, run by the owner in the checkout on the server: `bin/check.sh` (`--quick` skips it), then `bin/build.php` into `public/` - archives, pictures, `catalogue.json`, its signature - with `NINO_CATALOGUE_KEY` and `NINO_CATALOGUE_URL` - the directory the web server delivers, so nothing is copied anywhere. It publishes what `main` carries, whether or not a version changed. A rehearsal is `bin/build.php` into another directory |
 | `tests/keys-smoke.php` | The grammar of the text keys (section 4b) over `install/text/` and `text/` of every feature: four segments of words with no number as a name, the namespace the feature's own (`/feature/<its key>/...`, `/template/<a template of its unit>/...`), the same keys in `de_DE` and `en_US`, and `/_nino/webpage<uri>/...` only for a page the feature's own route makes, which the feature names in its `tests/catalogue.php` with the place of the route in its code; a template of a unit gives its category to `/template/<category>/...` - a file directly in `install/templates/` its name, a mail or a pdf in `install/templates/mail/` or `install/templates/pdf/` the folder and the name, `mail-<name>` and `pdf-<name>` |
 | `tests/legal-smoke.php` | The sections of the privacy policy the features bring (`install/elements/privacy.php`, section 4c): named in the unit's manifest, the same sections in `*`, `de_DE` and `en_US`, ids of the feature, a position in its range (the range is the `legal` of the feature's own `tests/catalogue.php`: a feature that brings sections names one, a feature that brings none names none, and two ranges are the same or apart), only the tags and links of a field with blocks, no entity, no `[`, only placeholders Nino's Legal module replaces |
@@ -443,6 +446,24 @@ the PHP suites (`bin/check.sh` only where `node` is on the path); the PHP test
 beside it may run the script as well, where `node` is on the path. The
 JavaScript tests of the other features carry a stand-in of their own and run
 with any Nino.
+
+A test holds structure and function, never content: a wording of `text/`, a value
+or a declaration of a stylesheet, the markup of a delivered template beyond what
+a script or the kernel reads, a sentence of a guide, and the list of what a
+folder delivers - the blocks and looks of a pool, the components of a group -
+change without an edit of a test. So a test holds no literal of them: it
+compares with the value the feature's own file holds for the key, states a rule
+over everything a folder holds instead of naming what it holds, and asks the
+behaviour through the public flow instead of reading the source for a spelling.
+What a script, the kernel or another feature reads - an id, a class a script
+toggles, a route, a status, an error `code`, a text key - is structure and is
+pinned. Nino's guide has the rule in full
+([Tests and validation](https://github.com/dapeio/nino/blob/main/AGENTS.md#10-tests-and-validation)).
+A loop that looks for a race takes its rounds from `ninoRounds( $few, $many )`
+of the harness, and a test that needs another process to hold a lock holds it
+until it is told to let go, never for a length of time; a suite that holds the
+database of the CRM sets `./crm/db/wait` on its requests, so that a connection
+waits a second for the lock and not the five of a site.
 
 What the tests that go over every feature (`tests/legal-smoke.php`, `tests/keys-smoke.php`, `tests/panels-smoke.php`) need to know of a feature, the feature says itself, in `features/<Name>/tests/catalogue.php`. The file returns an array, and every key is there only where it applies; this is the whole file of a feature that brings a section of the privacy policy and a page of its own:
 

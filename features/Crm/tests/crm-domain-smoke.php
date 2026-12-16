@@ -19,6 +19,10 @@ declare(strict_types=1);
 $root = getenv( 'NINO_ROOT' ) ?: dirname( __DIR__, 3 );
 $source = dirname( __DIR__ );
 
+// How long a connection of the suite waits for a lock another process holds, in milliseconds: one second, not the five of a site (Db::BUSY). What holds the file for longer than the wait holds it
+// until it is told to let go, not by the clock, so a press that meets the file held answers after this wait
+const DOM_WAIT = 1000;
+
 /**
  *	Copy a folder with what is in it
  *
@@ -165,6 +169,8 @@ function domRequest( string $sandbox, array $set = [] ): array {
 	// The record of each feature (the version its activation wrote) is part of what a request has from the start: the kernel keeps the name of an element of an install unit that is deleted for good only for a feature that has one
 	$appData['/nino/features']								= (array) ( $config['/nino/features'] ?? [] );
 	$appData['./nino/test/sandbox']						= $sandbox;
+
+	$appData['./crm/db/wait']									= DOM_WAIT;
 	$appData									= $set + $appData;
 
 	\Nino\Html::init( $appData );
@@ -3990,7 +3996,7 @@ $tables = static fn(): array => [ domCount( $a, 'clients' ), domCount( $a, 'logb
 $before = $tables();
 $wait = domPressedWhileHeld( $a, $where, static function() use ( &$a, $m ): array { return domPost( $a, 'crm-clients/delete', [ 'id' => $m['a'], 'confirm' => 'K-0001' ] ); } );
 check( 'the deletion of a client while another process holds the whole file for longer than the connection waits is the 503 crm_busy with the time to wait - no failure of the database - and nothing is deleted; the press after it goes through', $wait[0] === 503 && ( $wait[1]['code'] ?? '' ) === 'crm_busy' && ( $wait[2]['/nino/http/response']['header']['Retry-After'] ?? '' ) === '5'
-	&& $wait[3] > 4 && \Nino\Modules\Crm\Clients::get( $a, $m['a'] ) !== null && $tables() === $before && domAnswer( $a, 'crm-clients/delete', [ 'id' => $m['a'], 'confirm' => 'K-0001' ] ) === '200 -' );
+	&& $wait[3] > 0.8 * DOM_WAIT / 1000 && \Nino\Modules\Crm\Clients::get( $a, $m['a'] ) !== null && $tables() === $before && domAnswer( $a, 'crm-clients/delete', [ 'id' => $m['a'], 'confirm' => 'K-0001' ] ) === '200 -' );
 
 $before = $tables();
 $wait = domPressedWhileHeld( $a, $where, static function() use ( &$a ): array { return domPost( $a, 'crm/wipe', [ 'confirm' => \Nino\Modules\Crm\Wipe::word( $a ) ] ); } );
@@ -4003,15 +4009,15 @@ $keyRows = static fn( array &$appData, string $key ): int => domCount( $appData,
 
 [ , $at, $s, $made ] = domFilled( 'stopped-wipe' );
 $stopped = domPressedAt( $at, 'after', 'crm/wipe', [ 'confirm' => 'LÖSCHEN' ], $dbFile( $s ) );
-check( 'the test phase whose database step is done, with the file then held by another process for longer than the connection waits, is 503 crm_wipe_stopped with the time to wait - not crm_busy, which says nothing was changed, and no failure of the database -: the clients are gone, the row of the run stands, and the log says it', $stopped[0] === [ 503, 'crm_wipe_stopped', '5' ] && $stopped[1] > 4
+check( 'the test phase whose database step is done, with the file then held by another process for longer than the connection waits, is 503 crm_wipe_stopped with the time to wait - not crm_busy, which says nothing was changed, and no failure of the database -: the clients are gone, the row of the run stands, and the log says it', $stopped[0] === [ 503, 'crm_wipe_stopped', '5' ] && $stopped[1] > 0.8 * DOM_WAIT / 1000
 	&& domCount( $s, 'clients' ) === 0 && $keyRows( $s, 'wiping.run' ) === 1 && str_contains( implode( ' ', domLog( $s, 3 ) ), 'Stopped wiping' ) === true );
 $stopped = domPressedAt( $at, 'after', 'crm/wipe', [ 'confirm' => 'LÖSCHEN' ], $dbFile( $s ) );
-check( 'the press that finishes a run of the test phase that was begun, with the file held by another process for longer than the connection waits after the press has begun to finish it, is 503 crm_wipe_stopped as well - the database step was done by the press before -, the row of the run stands, and the press after it finishes the run', $stopped[0] === [ 503, 'crm_wipe_stopped', '5' ] && $stopped[1] > 4
+check( 'the press that finishes a run of the test phase that was begun, with the file held by another process for longer than the connection waits after the press has begun to finish it, is 503 crm_wipe_stopped as well - the database step was done by the press before -, the row of the run stands, and the press after it finishes the run', $stopped[0] === [ 503, 'crm_wipe_stopped', '5' ] && $stopped[1] > 0.8 * DOM_WAIT / 1000
 	&& $keyRows( $s, 'wiping.run' ) === 1 && domAnswer( $s, 'crm/wipe', [ 'confirm' => 'LÖSCHEN' ] ) === '200 -' && $keyRows( $s, 'wiping.run' ) === 0 );
 
 [ , $at, $s, $made ] = domFilled( 'stopped-delete' );
 $stopped = domPressedAt( $at, 'after', 'crm-clients/delete', [ 'id' => $made['a'], 'confirm' => 'K-0001' ], $dbFile( $s ) );
-check( 'the deletion of a client whose database step is done, with the file then held by another process for longer than the connection waits, is 503 crm_clients_delete_stopped with the time to wait - not crm_busy and not crm_database -: the client is gone, the journal stands, the log says it, and the press after it, by the number, finishes the deletion', $stopped[0] === [ 503, 'crm_clients_delete_stopped', '5' ] && $stopped[1] > 4
+check( 'the deletion of a client whose database step is done, with the file then held by another process for longer than the connection waits, is 503 crm_clients_delete_stopped with the time to wait - not crm_busy and not crm_database -: the client is gone, the journal stands, the log says it, and the press after it, by the number, finishes the deletion', $stopped[0] === [ 503, 'crm_clients_delete_stopped', '5' ] && $stopped[1] > 0.8 * DOM_WAIT / 1000
 	&& \Nino\Modules\Crm\Clients::get( $s, $made['a'] ) === null && $keyRows( $s, 'erasing.K-0001' ) === 1 && str_contains( implode( ' ', domLog( $s, 3 ) ), 'Stopped deleting client K-0001' ) === true
 	&& domAnswer( $s, 'crm-clients/delete', [ 'number' => 'K-0001', 'confirm' => 'K-0001' ] ) === '200 -' && $keyRows( $s, 'erasing.K-0001' ) === 0 );
 
@@ -4023,7 +4029,7 @@ $busy = domPressedWhileHeld( $s, $at, static function() use ( &$s ): array { ret
 check( 'the press that finishes the deletion of a client by its number, while another process holds the whole file from before the press, is 503 crm_busy with the time to wait - it has changed nothing - and the journal stands', $begun === '500 crm_clients_delete_step' && $busy[0] === 503 && ( $busy[1]['code'] ?? '' ) === 'crm_busy' && ( $busy[2]['/nino/http/response']['header']['Retry-After'] ?? '' ) === '5'
 	&& $keyRows( $s, 'erasing.K-0001' ) === 1 );
 $stopped = domPressedAt( $at, 'after', 'crm-clients/delete', [ 'number' => 'K-0001', 'confirm' => 'K-0001' ], $dbFile( $s ) );
-check( 'the press that finishes the deletion of a client, with the file held by another process for longer than the connection waits after the press has done a step of a package, is 503 crm_clients_delete_stopped: the deletion was begun by the press before and this one has begun to finish it; the press after it finishes it', $stopped[0] === [ 503, 'crm_clients_delete_stopped', '5' ] && $stopped[1] > 4
+check( 'the press that finishes the deletion of a client, with the file held by another process for longer than the connection waits after the press has done a step of a package, is 503 crm_clients_delete_stopped: the deletion was begun by the press before and this one has begun to finish it; the press after it finishes it', $stopped[0] === [ 503, 'crm_clients_delete_stopped', '5' ] && $stopped[1] > 0.8 * DOM_WAIT / 1000
 	&& $keyRows( $s, 'erasing.K-0001' ) === 1 && domAnswer( $s, 'crm-clients/delete', [ 'number' => 'K-0001', 'confirm' => 'K-0001' ] ) === '200 -' && $keyRows( $s, 'erasing.K-0001' ) === 0 );
 
 // A project that goes with the client or the test phase and that the veto of the kernel finds the file held for: the veto probes the write lock, and nothing else is asked of the file between the database step and it. The file is
@@ -4083,7 +4089,7 @@ check( 'the press that finishes that run, and meets the file held at the veto of
 // The test phase repeats its question where its write lock is held for longer than the connection waits: the press, in a process of its own, stops before the lock, and another process takes the file
 $before = domCount( $a, 'clients' );
 $stopped = domPressedAt( $where, 'wipe', 'crm/wipe', [ 'confirm' => 'LÖSCHEN' ], $dbFile( $a ) );
-check( 'the test phase whose write lock another process holds for longer than the connection waits - the process of the press stopped before the lock, and the file was taken after the questions that come first - is 503 crm_busy with the time to wait and never 500 crm_database, and no client is deleted', $stopped[0] === [ 503, 'crm_busy', '5' ] && $stopped[1] > 4 && domCount( $a, 'clients' ) === $before && $before > 0 );
+check( 'the test phase whose write lock another process holds for longer than the connection waits - the process of the press stopped before the lock, and the file was taken after the questions that come first - is 503 crm_busy with the time to wait and never 500 crm_database, and no client is deleted', $stopped[0] === [ 503, 'crm_busy', '5' ] && $stopped[1] > 0.8 * DOM_WAIT / 1000 && domCount( $a, 'clients' ) === $before && $before > 0 );
 
 // A reader that holds a read transaction keeps the commit from going through: the transaction goes back, and what the run counted in it went back with it
 [ , $at, $s, $made ] = domFilled( 'commit-busy' );
@@ -6982,7 +6988,10 @@ check( 'a type file that cannot be locked for writing is crm_elements_failed for
 [ $project, $where, $a, $m ] = domFilled( 'retry' );
 check( 'a commit that waits for a reader who lets go after the first wait is tried a second time and goes through: the project is deleted with its rows and the answer is the plain one', ( static function() use ( &$a, $m, $where ): bool {
 	$ready = $where. '/shared-ready';
-	$holder = proc_open( [ PHP_BINARY, __FILE__, 'shared-worker', $GLOBALS['features'], $where, $ready, '7' ], [ 1 => [ 'pipe', 'w' ], 2 => [ 'pipe', 'w' ] ], $held, null, [ 'NINO_ROOT' => $GLOBALS['root'] ] + getenv() );
+
+	// The reader holds the file for three seconds and the connection waits two for it: the first wait ends while the reader holds, the second while it has let go, each with a second to spare
+	\Nino\Modules\Crm\Db::pdo( $a )->exec( 'PRAGMA busy_timeout = 2000' );
+	$holder = proc_open( [ PHP_BINARY, __FILE__, 'shared-worker', $GLOBALS['features'], $where, $ready, '3' ], [ 1 => [ 'pipe', 'w' ], 2 => [ 'pipe', 'w' ] ], $held, null, [ 'NINO_ROOT' => $GLOBALS['root'] ] + getenv() );
 
 	// The holder says it holds by a file; how long it takes to start is the machine's, so the wait ends by the signal, and only a holder that never starts ends it by the clock
 	for( $until = microtime( true ) + 120; microtime( true ) < $until && is_file( $ready ) === false; )
@@ -7008,7 +7017,7 @@ check( 'a step of an open deletion that belongs to a package that is installed i
 [ $project, $where, $a, $m ] = domFilled( 'strays' );
 check( 'a commit that the readers keep off for the whole wait does not leave a naked failure: the project is deleted, the answer says the rest is cleared later, the rows are left as strays that the status shows, the button clears them and the packages are told then - with a reader that is a process of its own, which holds the database for longer than both waits', ( static function() use ( &$a, $m, $where ): bool {
 	$ready = $where. '/shared-ready';
-	$holder = proc_open( [ PHP_BINARY, __FILE__, 'shared-worker', $GLOBALS['features'], $where, $ready, (string) ( 2 * \Nino\Modules\Crm\Db::BUSY / 1000 + 4 ) ], [ 1 => [ 'pipe', 'w' ], 2 => [ 'pipe', 'w' ] ], $held, null, [ 'NINO_ROOT' => $GLOBALS['root'] ] + getenv() );
+	$holder = proc_open( [ PHP_BINARY, __FILE__, 'shared-worker', $GLOBALS['features'], $where, $ready, (string) ( 2 * DOM_WAIT / 1000 + 2 ) ], [ 1 => [ 'pipe', 'w' ], 2 => [ 'pipe', 'w' ] ], $held, null, [ 'NINO_ROOT' => $GLOBALS['root'] ] + getenv() );
 
 	// The holder says it holds by a file; how long it takes to start is the machine's, so the wait ends by the signal, and only a holder that never starts ends it by the clock
 	for( $until = microtime( true ) + 120; microtime( true ) < $until && is_file( $ready ) === false; )

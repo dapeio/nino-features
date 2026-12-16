@@ -33,6 +33,45 @@ defined( 'NINO_FEATURES_DIR' ) === false || exit( "crm-files-portal-pages-smoke.
 define( 'NINO_FEATURES_DIR', $features );
 require $root. '/tests/harness.php';
 
+/**	The words that ship - of the feature, of the features beside it and of the kernel - as the text files have them: what a page says is held against them, and no wording is spelled out in this suite.
+	shippedWord() is the text of a key with its placeholders filled - a key without a text ends the run -, shippedPiece() the longest run of it between
+	its placeholders and the characters a page writes as entities: what a page shows of it whatever is put in	*/
+function shippedWord( string $key, array $with = [], string $locale = 'de_DE' ): string {
+
+	static $words = [];
+
+	if( isset( $words[$locale] ) === false ) {
+
+		// The files of the feature itself first, then those of the features beside it and of the kernel: a key the feature has is never read from another
+		$root = getenv( 'NINO_ROOT' ) ?: dirname( __DIR__, 3 );
+		$words[$locale] = [];
+
+		foreach( [ dirname( __DIR__ ). '/', dirname( __DIR__, 2 ). '/*/', $root. '/_admin/', $root. '/_admin/Nino/Modules/*/', $root. '/_nino/Nino/Modules/*/' ] as $base )
+			foreach( [ 'install/text', 'text', 'Surface/text' ] as $dir )
+				foreach( glob( $base. $dir. '/'. $locale. '.php' ) ?: [] as $file )
+					$words[$locale] += (array) include $file;
+	}
+
+	$said = $words[$locale]['[['. $key. ']]'] ?? $words[$locale][$key] ?? null;
+
+	if( is_string( $said ) === false || trim( $said ) === '' )
+		throw new \RuntimeException( 'no text for '. $key. ' in '. $locale );
+
+	return strtr( $said, $with );
+}
+
+function shippedPiece( string $key, string $locale = 'de_DE' ): string {
+
+	// A page writes & < > " and ' as entities: a run of the text ends at them as it ends at a placeholder
+	$parts = preg_split( '~\{[a-z-]+\}|%[sdn]|[&<>"\']~', shippedWord( $key, [], $locale ) ) ?: [ '' ];
+	usort( $parts, static fn( string $a, string $b ): int => strlen( $b ) <=> strlen( $a ) );
+
+	if( trim( $parts[0] ) === '' )
+		throw new \RuntimeException( 'no run of text in '. $key. ' in '. $locale );
+
+	return trim( $parts[0] );
+}
+
 $signals = sys_get_temp_dir(). '/nino-crm-files-pages-signals-'. bin2hex( random_bytes( 6 ) );
 
 if( $worker === false ) {
@@ -195,7 +234,7 @@ check( 'the style and the script of the package are linked in the page, and the 
 
 echo "The page of the uploads\n";
 
-check( 'the page is the page of the member: the form of Files, put into the upload folder of the group, with the token of the session, and the sentence of an empty folder', $page[0] === 200 && $has( $page, 'crm-head__title">Dateien senden' ) && $has( $page, 'id="crm-up-heading">Gesendet</h2>' ) && $has( $page, 'class="files-upload crm-upload"' ) && $has( $page, 'name="folder" value="'. $uf. '"' ) && $has( $page, 'name="_csrf"' ) && $has( $page, 'crm-up__none' ) );
+check( 'the page is the page of the member: the form of Files, put into the upload folder of the group, with the token of the session, and the sentence of an empty folder', $page[0] === 200 && $has( $page, 'crm-head__title">Dateien senden' ) && $has( $page, 'id="crm-up-heading">'. shippedWord( '/feature/crm-files/upload/heading' ). '</h2>' ) && $has( $page, 'class="files-upload crm-upload"' ) && $has( $page, 'name="folder" value="'. $uf. '"' ) && $has( $page, 'name="_csrf"' ) && $has( $page, 'crm-up__none' ) );
 $mark( 'ann', '2000-06-01T00:00:00Z' );
 $uploaded = $put( 'ann', $uf, 'Ann Notes.txt', 'ANN-BYTES' );
 check( 'a member of the client sends a file through the route of Files: the answer is the 200 of the route, and the file is in the folder, by the member', $uploaded[0] === 200 && count( $files( $uf ) ) === 1 && ( $files( $uf )[0]['by']['id'] ?? '' ) === $ann['id'] );
@@ -206,7 +245,7 @@ $other = cfFile( $web, $uf, 'Back.pdf', 'PDF-BYTES', [ 'kind' => 'owner', 'id' =
 $page = $get( 'ann', '/portal/upload' );
 check( 'a file of the owner in the folder is listed with the mark that it is new, and the newest stands first', $has( $page, 'Back.pdf' ) && strpos( (string) $page[2], 'Ann Notes.txt' ) < strpos( (string) $page[2], 'Back.pdf' ) && $has( $page, 'crm-up__new' ) );
 $en = $get( 'ann', '/portal/upload', [ 'locale' => 'en_US' ] );
-check( 'in English the page speaks English: the head, the form and the list have no key and no German in them', $en[0] === 200 && $has( $en, 'id="crm-up-form-heading">New file</h2>' ) && $has( $en, 'id="crm-up-heading">Sent</h2>' ) && preg_match( '~\[\[/feature/|Dateien senden~', (string) $en[2] ) === 0 && $has( $en, 'Back.pdf' ) );
+check( 'in English the page speaks English: the head, the form and the list have no key and no German in them', $en[0] === 200 && $has( $en, 'id="crm-up-form-heading">'. shippedWord( '/feature/crm-files/upload/send', [], 'en_US' ). '</h2>' ) && $has( $en, 'id="crm-up-heading">'. shippedWord( '/feature/crm-files/upload/heading', [], 'en_US' ). '</h2>' ) && preg_match( '~\[\[/feature/|Dateien senden~', (string) $en[2] ) === 0 && $has( $en, 'Back.pdf' ) );
 [ $madeY, $madeM, $madeD ] = explode( '-', substr( (string) $files( $uf )[0]['created'], 0, 10 ) );
 $madeDe = $get( 'ann', '/portal/upload', [ 'locale' => 'de_DE' ] );
 check( 'the day of a file is written in the order of the language of the page: d.m.Y in German, m/d/Y in American English', $has( $madeDe, '>'. $madeD. '.'. $madeM. '.'. $madeY. '<' ) && $has( $en, '>'. $madeM. '/'. $madeD. '/'. $madeY. '<' ) && $has( $en, $madeD. '.'. $madeM. '.'. $madeY ) === false );
@@ -231,7 +270,7 @@ check( 'the account of another client has its own page: its form carries its own
 \Nino\Modules\Crm\Db::exec( $web, 'INSERT INTO files_closing ( grp, since ) VALUES ( :g, :s )', [ 'g' => cfGroup( $ada ), 's' => '2026-01-01T00:00:00Z' ] );
 $closing = $get( 'ann', '/portal/upload' );
 \Nino\Modules\Crm\Db::exec( $web, 'DELETE FROM files_closing WHERE grp = :g', [ 'g' => cfGroup( $ada ) ] );
-check( 'the folder is Files\' to give: for a group that is being closed the page says the upload cannot be reached - no form, no file - and the entry of the navigation is not there', $closing[0] === 200 && $has( $closing, 'crm-up__empty' ) && $has( $closing, 'gerade nicht erreichbar' ) && $has( $closing, 'eingerichtet' ) === false && $has( $closing, 'files-upload' ) === false && $has( $closing, 'Back.pdf' ) === false && $has( $closing, 'href="/portal/upload"' ) === false );
+check( 'the folder is Files\' to give: for a group that is being closed the page says the upload cannot be reached - no form, no file - and the entry of the navigation is not there', $closing[0] === 200 && $has( $closing, 'crm-up__empty' ) && $has( $closing, shippedPiece( '/feature/crm-files/upload/off' ) ) && $has( $closing, 'eingerichtet' ) === false && $has( $closing, 'files-upload' ) === false && $has( $closing, 'Back.pdf' ) === false && $has( $closing, 'href="/portal/upload"' ) === false );
 // A client the owner made no upload folder for: the area is being set up, which is not what a folder that Files withholds says
 $fay = cfClient( $web, [ 'name' => 'Fay Example' ] );
 $fayMember = cfMember( $web, $mails, 'fay', cfGroup( $fay ) );
@@ -239,7 +278,7 @@ cfSignIn( $web, 'admin@example.org' );
 \Nino\Modules\CrmPortal\Accounts::link( $web, (int) $fay['id'], $fayMember['id'] );
 $S['fay'] = (array) ( $web['./cf/members']['fay'] ?? [] );
 $fayPage = $get( 'fay', '/portal/upload' );
-check( 'where the client has no folder for uploads yet the page says the area is being set up - no form, no file - and not that the upload cannot be reached', $fayPage[0] === 200 && $has( $fayPage, 'crm-up__empty' ) && $has( $fayPage, 'eingerichtet' ) && $has( $fayPage, 'gerade nicht erreichbar' ) === false && $has( $fayPage, 'files-upload' ) === false );
+check( 'where the client has no folder for uploads yet the page says the area is being set up - no form, no file - and not that the upload cannot be reached', $fayPage[0] === 200 && $has( $fayPage, 'crm-up__empty' ) && $has( $fayPage, 'eingerichtet' ) && $has( $fayPage, shippedPiece( '/feature/crm-files/upload/off' ) ) === false && $has( $fayPage, 'files-upload' ) === false );
 \Nino\Modules\Crm\Settings::set( $web, 'privacy_text', 'Privacy text' );
 $held = $get( 'ann', '/portal/upload' );
 check( 'while a step of the gate is pending the portal leads to the step - a 303 to the page of the privacy policy, with the page asked for to come back to - and draws no form and no file', $held[0] === 303 && str_starts_with( (string) ( $held[1]['Location'] ?? '' ), '/portal/datenschutz' ) && $has( $held, 'files-upload' ) === false && $has( $held, 'Back.pdf' ) === false );

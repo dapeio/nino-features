@@ -46,6 +46,16 @@ $GLOBALS['pdSet'] = $clock( '2026-12-05T12:00' );
 $slugs = static fn( array $r ): array => preg_match_all( '~data-date="([^"]*)"~', (string) $r[2], $found ) > 0 ? $found[1] : [];
 $has = static fn( array $r, string $needle ): bool => str_contains( (string) $r[2], $needle );
 
+// The words of the feature, as its text file has them: what a page says is held against them, and no wording is spelled out here. $word() is the text of a key with its
+// placeholders filled, $piece() the longest run of it between its placeholders - what a page shows of it whatever is put in
+$words = include dirname( __DIR__ ). '/install/text/de_DE.php';
+$word = static fn( string $name, array $with = [] ): string => strtr( (string) $words['[[/feature/crm-dates/'. $name. ']]'], $with );
+$piece = static function( string $name ) use ( $words ): string {
+	$parts = preg_split( '~\{[a-z-]+\}|%[sdn]~', (string) $words['[[/feature/crm-dates/'. $name. ']]'] ) ?: [ '' ];
+	usort( $parts, static fn( string $a, string $b ): int => strlen( $b ) <=> strlen( $a ) );
+	return trim( $parts[0] );
+};
+
 /**
  *	A world with the clients Ada (K-0001), Bob (K-0002) and Carla (K-0003, switched off), the dates of the suite, and the accounts ann (Ada), bob (Bob) and carl (Carla), linked to their clients
  *
@@ -244,10 +254,10 @@ $today = $tileAt( '2026-12-05T12:00' );
 $tomorrow = $tileAt( '2026-12-06T12:00' );
 $days = $tileAt( '2026-12-01T12:00' );
 $in = $tileAt( '2026-12-02T23:59' );
-check( 'where a figure stands by itself the key figure is the next date: its label, its day, and when it is - today for the day that is today', ( $today[0] ?? '' ) === 'Nächster Termin' && preg_match( '~^0?5\.( ?Dez\.?|12\.)$~u', $today[1] ?? '' ) === 1 && ( $today[2] ?? '' ) === 'heute' );
-check( 'tomorrow for the date of the day after, and the number of days for the ones after that - counted in days of the site, not in hours', preg_match( '~^0?7\.( ?Dez\.?|12\.)$~u', $tomorrow[1] ?? '' ) === 1 && ( $tomorrow[2] ?? '' ) === 'morgen' && ( $days[2] ?? '' ) === 'in 3 Tagen' && ( $in[2] ?? '' ) === 'in 2 Tagen' );
+check( 'where a figure stands by itself the key figure is the next date: its label, its day, and when it is - today for the day that is today', ( $today[0] ?? '' ) === $word( 'tile/label' ) && $word( 'tile/label' ) !== '' && preg_match( '~^0?5\.( ?Dez\.?|12\.)$~u', $today[1] ?? '' ) === 1 && ( $today[2] ?? '' ) === $word( 'tile/today' ) && $word( 'tile/today' ) !== '' );
+check( 'tomorrow for the date of the day after, and the number of days for the ones after that - counted in days of the site, not in hours', preg_match( '~^0?7\.( ?Dez\.?|12\.)$~u', $tomorrow[1] ?? '' ) === 1 && ( $tomorrow[2] ?? '' ) === $word( 'tile/tomorrow' ) && $word( 'tile/tomorrow' ) !== $word( 'tile/today' ) && ( $days[2] ?? '' ) === $word( 'tile/days', [ '{days}' => '3' ] ) && ( $in[2] ?? '' ) === $word( 'tile/days', [ '{days}' => '2' ] ) && str_contains( $word( 'tile/days' ), '{days}' ) === true );
 $running = $tileAt( '2026-12-09T12:00' );
-check( 'a date that began on an earlier day and is running is the next one, and it is today - never a number of days below nothing', preg_match( '~^0?8\.( ?Dez\.?|12\.)$~u', $running[1] ?? '' ) === 1 && ( $running[2] ?? '' ) === 'heute' );
+check( 'a date that began on an earlier day and is running is the next one, and it is today - never a number of days below nothing', preg_match( '~^0?8\.( ?Dez\.?|12\.)$~u', $running[1] ?? '' ) === 1 && ( $running[2] ?? '' ) === $word( 'tile/today' ) );
 check( 'the key figure links to the page of the dates', preg_match( '~data-kpi="dates"~', (string) $serve( 'ann', '/portal', $withRow )[2] ) === 1 && preg_match( '~<a[^>]*href="/portal/dates"[^>]*data-kpi="dates"~', (string) $serve( 'ann', '/portal', $withRow )[2] ) === 1 );
 $dan = $serve( 'dan', '/portal', $withRow );
 check( 'a client with no date that is coming has no card and no key figure, and the start page is drawn all the same', $dan[0] === 200 && $has( $dan, 'data-card="dates"' ) === false && $next( $dan ) === [] && ninoWarnings() === [] );
@@ -267,7 +277,7 @@ $good = (string) file_get_contents( $file );
 file_put_contents( $file, "<?php\nreturn 'x';\n" );
 $broken = $serve( 'ann', '/portal/dates' );
 $brokenStart = $serve( 'ann', '/portal', $withRow );
-check( 'where the type of Events cannot be read the page says so and lists nothing - it is not the sentence that nothing is coming - and the start page has no card and no figure', $broken[0] === 200 && $slugs( $broken ) === [] && $has( $broken, 'gerade nicht laden' ) && $has( $broken, 'Im Moment stehen keine Termine an' ) === false && $has( $brokenStart, 'data-card="dates"' ) === false && $next( $brokenStart ) === [] );
+check( 'where the type of Events cannot be read the page says so and lists nothing - it is not the sentence that nothing is coming - and the start page has no card and no figure', $broken[0] === 200 && $slugs( $broken ) === [] && $has( $broken, $piece( 'portal/unavailable' ) ) && $has( $broken, $piece( 'portal/empty' ) ) === false && $piece( 'portal/unavailable' ) !== $piece( 'portal/empty' ) && $has( $brokenStart, 'data-card="dates"' ) === false && $next( $brokenStart ) === [] );
 file_put_contents( $file, $good );
 check( 'with the type restored the page lists the dates it listed before the file was damaged', $slugs( $serve( 'ann', '/portal/dates' ) ) === $expected );
 $warnings = ninoWarnings();
@@ -288,7 +298,7 @@ $inTokyo = static function( string $who, string $uri, array $o = [] ) use ( $whe
 };
 $zoned = $inTokyo( 'dan', '/portal', $withRow + [ 'set' => $tokyo ] );
 $zonedPage = $inTokyo( 'dan', '/portal/dates', [ 'set' => $tokyo ] );
-check( 'the dates are read in the zone of the site, not the one php runs in: a date after midnight there is the next day, the key figure says tomorrow and names the 10th', date_default_timezone_get() === 'UTC' && ( $next( $zoned )[2] ?? '' ) === 'morgen' && preg_match( '~^0?10\.( ?Dez\.?|12\.)$~u', $next( $zoned )[1] ?? '' ) === 1 );
+check( 'the dates are read in the zone of the site, not the one php runs in: a date after midnight there is the next day, the key figure says tomorrow and names the 10th', date_default_timezone_get() === 'UTC' && ( $next( $zoned )[2] ?? '' ) === $word( 'tile/tomorrow' ) && preg_match( '~^0?10\.( ?Dez\.?|12\.)$~u', $next( $zoned )[1] ?? '' ) === 1 );
 check( 'and the page of the dates writes its day and its hour as the site has them: the 10th, half past midnight', $has( $zonedPage, 'datetime="2026-12-10T00:30"' ) && $has( $zonedPage, '10.12.2026, 00:30' ) );
 $ask = static fn( array $r ): string => \Nino\Modules\CrmPortal\Greeting::zone( $r[3] )->getName();
 check( 'the portal asks the zone of the site through the hook and the package answers it: the zone of Events, with the portal and with the page alike', $ask( $zonedPage ) === 'Asia/Tokyo' );
@@ -396,7 +406,7 @@ $failed = pdServe( $whereF, $accF['ann']['session'], '/portal/dates' );
 $failedWarnings = ninoWarnings();
 $failedStart = pdServe( $whereF, $accF['ann']['session'], '/portal' );
 $failedStartWarnings = ninoWarnings();
-check( 'where the table of the dates cannot be read the page says the dates cannot be reached - it is no empty list, no sentence that nothing is coming, and no page of an error - and says so to the log', $failed[0] === 200 && $slugs( $failed ) === [] && $has( $failed, 'gerade nicht laden' ) && $has( $failed, 'Im Moment stehen keine Termine an' ) === false && count( $failedWarnings ) === 1 && str_starts_with( $failedWarnings[0], 'CrmDates: the dates of a client could not be read (PDOException)' ) );
+check( 'where the table of the dates cannot be read the page says the dates cannot be reached - it is no empty list, no sentence that nothing is coming, and no page of an error - and says so to the log', $failed[0] === 200 && $slugs( $failed ) === [] && $has( $failed, $piece( 'portal/unavailable' ) ) && $has( $failed, $piece( 'portal/empty' ) ) === false && count( $failedWarnings ) === 1 && str_starts_with( $failedWarnings[0], 'CrmDates: the dates of a client could not be read (PDOException)' ) );
 check( 'and the start page is drawn without the card and the figure, the portal saying so in its log', $failedStart[0] === 200 && $has( $failedStart, 'data-card="dates"' ) === false && $next( $failedStart ) === [] && count( array_filter( $failedStartWarnings, static fn( string $warning ): bool => str_contains( $warning, '(dates)' ) ) ) === 3 );
 
 [ $whereR, $ownerR, $accR, $idsR ] = $world( 'pd-removed', [ 'basis', 'members', 'events', 'crm', 'crm-portal', 'crm-dates' ] );

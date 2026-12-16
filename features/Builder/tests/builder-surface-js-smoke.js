@@ -948,7 +948,7 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 		const address = tabs( 'https://example.org' );
 		const key = tabs( '~title' );
 
-		return none.order === 'Internal page|Address|Choose a value|Create new' && none.open === 'Internal page' && address.open === 'Address' && key.open === 'Choose a value';
+		return none.order === [ W('source/tab-page'), W('source/tab-address'), W('source/tab-pick'), W('source/tab-new') ].join('|') && new Set( none.order.split('|') ).size === 4 && none.open === W('source/tab-page') && address.open === W('source/tab-address') && key.open === W('source/tab-pick');
 	} )() );
 
 	check( 'F326 c. the dialog of the source lists each text with its words, where it is from and - quietly, in monospace, on a line of its own - the key it is saved under; the same key twice is ONE row, two keys with the same words are two rows each with its own key; no row says "Page Page ..." or "Another place"; the search finds a key as it finds words', ( function() {
@@ -2061,13 +2061,13 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 			const key = retargeted( level, '~target' );
 			const literal = retargeted( level, '/a' );
 
-			return key.tabs === 'Internal page|Address' && key.href === '~target' && key.key === 'page:/contact' && literal.tabs === 'Internal page|Address' && literal.href === 'page:/contact' && literal.key === '/a';
+			return key.tabs === W('source/tab-page')+ '|'+ W('source/tab-address') && key.href === '~target' && key.key === 'page:/contact' && literal.tabs === W('source/tab-page')+ '|'+ W('source/tab-address') && literal.href === 'page:/contact' && literal.key === '/a';
 		} ) );
 	check( 'H. the account that designs has the four tabs for the source of a link, the address that is chosen is written into the call, and the text of the key it read stays', ( function() {
 
 		const design = retargeted( 3, '~target' );
 
-		return design.tabs === 'Internal page|Address|Choose a value|Create new' && design.href === 'page:/contact' && design.key === '/a';
+		return design.tabs === [ W('source/tab-page'), W('source/tab-address'), W('source/tab-pick'), W('source/tab-new') ].join('|') && design.href === 'page:/contact' && design.key === '/a';
 	} )() );
 	check( 'H. the account that may design gets the tip, the target and the fixed text as fields and the buttons that change a source, and the markup of a call of html from no step', ( function() {
 		const two = ofLevel( 3 );

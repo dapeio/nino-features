@@ -23,6 +23,8 @@ declare(strict_types=1);
  *										H. where node is not on the path the run says so in one sentence on stderr, ends with 0 and has run the PHP suites
  *										I. a red suite ends no run: the suites after it run - PHP, JavaScript and this repository's own -, and at the end the run names every red
  *										   suite on stderr by its path, ends with 1 and leaves nothing behind
+ *										J. the suites of a kind run side by side, as many at once as NINO_TEST_JOBS says, and what each says is shown whole under its name in the
+ *										   order of the names; a number that is none ends the run with 2 before anything is copied
  *
  *	Usage: php tests/check-smoke.php
  *	       NINO_ROOT=/path/to/nino php tests/check-smoke.php
@@ -73,6 +75,17 @@ if( getenv( "CHECK_SMOKE_WAIT" ) !== false ) {
 }
 PHP;
 
+// With CHECK_SMOKE_ORDER both tests leave a line in the file "order" beside the checkout when they begin and when they end, with a while between the two
+$order = <<<'PHP'
+
+if( getenv( "CHECK_SMOKE_ORDER" ) !== false ) {
+	$name = basename( dirname( __DIR__ ) );
+	file_put_contents( dirname( getenv( "NINO_ROOT" ) ?: "." ). "/order", "began ". $name. "\n", FILE_APPEND | LOCK_EX );
+	usleep( 400000 );
+	file_put_contents( dirname( getenv( "NINO_ROOT" ) ?: "." ). "/order", "ended ". $name. "\n", FILE_APPEND | LOCK_EX );
+}
+PHP;
+
 // The JavaScript suite of Probe leaves a line in the file js-ran beside the checkout - a trace only its run makes - and, with CHECK_SMOKE_JS_FAIL, is red
 $probeJs = <<<'JS'
 'use strict';
@@ -87,7 +100,7 @@ foreach( [ 'Probe' => 'probe', 'Basis' => 'basis' ] as $directory => $key ) {
 	mkdir( $work. '/repo/features/'. $directory. '/tests', 0755, true );
 	file_put_contents( $work. '/repo/features/'. $directory. '/feature.php', '<?php return [ \'key\' => \''. $key. '\', \'name\' => [ \'en_US\' => \''. $directory. '\', \'de_DE\' => \''. $directory. '\' ], \'description\' => [ \'en_US\' => \'A probe.\', \'de_DE\' => \'Eine Probe.\' ], \'category\' => \'system\', \'version\' => \'1.0.0\', \'nino\' => \'^2.0\' ];' );
 	file_put_contents( $work. '/repo/features/'. $directory. '/'. $directory. '.php', '<?php namespace Nino\\Modules { class '. $directory. ' {} }' );
-	file_put_contents( $work. '/repo/features/'. $directory. '/tests/'. $key. '-smoke.php', $key === 'probe' ? $probe : '<?php echo "RAN basis from ", basename( dirname( __DIR__ ) ), "\n"; exit( getenv( "CHECK_SMOKE_BASIS_FAIL" ) === false ? 0 : 1 );' );
+	file_put_contents( $work. '/repo/features/'. $directory. '/tests/'. $key. '-smoke.php', $key === 'probe' ? $probe. $order : '<?php echo "RAN basis from ", basename( dirname( __DIR__ ) ), "\n";'. $order. ' exit( getenv( "CHECK_SMOKE_BASIS_FAIL" ) === false ? 0 : 1 );' );
 
 	if( $key === 'probe' )
 		file_put_contents( $work. '/repo/features/'. $directory. '/tests/'. $key. '-js-smoke.js', $probeJs );
@@ -309,7 +322,7 @@ $bare = $work. '/bare';
 mkdir( $bare, 0755 );
 $directories = array_values( array_filter( explode( ':', (string) getenv( 'PATH' ) ), static fn( string $directory ): bool => $directory !== '' ) );
 
-foreach( [ 'sh', 'cat', 'cp', 'rm', 'rmdir', 'mkdir', 'dirname', 'kill', 'ps', 'sleep', 'env' ] as $tool )
+foreach( [ 'sh', 'cat', 'cp', 'rm', 'rmdir', 'mkdir', 'mktemp', 'getconf', 'dirname', 'kill', 'ps', 'sleep', 'env' ] as $tool )
 	foreach( $directories as $directory )
 		if( is_file( $directory. '/'. $tool ) === true && is_executable( $directory. '/'. $tool ) === true ) {
 			symlink( $directory. '/'. $tool, $bare. '/'. $tool );
@@ -355,6 +368,31 @@ unlink( $work. '/repo/tests/own-smoke.php' );
 [ $status, , $err ] = $run( $fifth, [ 'CHECK_SMOKE_BASIS_FAIL' => '1' ] );
 
 check( 'one red suite is named in a sentence of one', $status === 1 && str_ends_with( $err, "1 suite was red:\n  features/Basis/tests/basis-smoke.php\n" ) === true );
+
+echo "\nJ. Suites side by side\n";
+
+$sixth = $checkout( 'sixth' );
+$orderOf = static function() use ( $work ): array {
+
+	$lines = array_values( array_filter( explode( "\n", (string) @file_get_contents( $work. '/order' ) ) ) );
+	@unlink( $work. '/order' );
+
+	return $lines;
+};
+
+[ $status, $out ] = $run( $sixth, [ 'CHECK_SMOKE_ORDER' => '1', 'NINO_TEST_JOBS' => '2' ] );
+$two = $orderOf();
+
+check( 'with two jobs the tests of Basis and Probe run at once: both began before either ended', $status === 0 && count( $two ) === 4 && str_starts_with( $two[0], 'began' ) === true && str_starts_with( $two[1], 'began' ) === true );
+check( '...and what each said is shown whole under its name, in the order of the names', str_contains( $out, "=== features/Basis/tests/basis-smoke.php\nRAN basis from Basis\n=== features/Probe/tests/probe-smoke.php\nRAN probe from Probe\n" ) === true );
+
+[ $status ] = $run( $sixth, [ 'CHECK_SMOKE_ORDER' => '1', 'NINO_TEST_JOBS' => '1' ] );
+
+check( 'with one job the test of Probe begins when the one of Basis has ended', $status === 0 && $orderOf() === [ 'began Basis', 'ended Basis', 'began Probe', 'ended Probe' ] );
+
+[ $status, $out, $err ] = $run( $sixth, [ 'NINO_TEST_JOBS' => 'many' ] );
+
+check( 'a number of jobs that is none ends the run with 2 and a sentence, and nothing is copied', $status === 2 && str_contains( $err, 'NINO_TEST_JOBS' ) === true && $out === '' && $left( $sixth ) === [ '.htaccess' ] );
 
 $empty = [];
 ninoDone( $empty );

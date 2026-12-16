@@ -4,9 +4,12 @@ declare(strict_types=1);
 /**
  *	Nino features
  *	design-smoke.php	Contract test for the feature Design: the palette and the brand as pure functions, the values and what is kept of them, the suggestion
- *										that is asked for, the stylesheet and its few rules, the file and the bundle, and a backup that comes back whole
+ *										that is asked for, the stylesheet and its few rules, the file and the bundle, and a backup that comes back whole. No standard of the
+ *										brand, no factor of a size, no stack of a font and no colour the palette works out is written here: they are read from Brand::DEFAULTS,
+ *										Design::FACTORS, Brand::fonts() and the Nino.css of the checkout, and the palette is held by its rules, so that another colour, factor
+ *										or shade is no line of this suite
  *
- *										A. the palette: the pairs as worked out, the contrast, a colour
+ *										A. the palette: the pairs are the contrasts of the colours they name, the accent that is kept or moved, the contrast, a colour
  *										B. the brand: what a value may be, what is refused, the fonts of public/fonts/, the colours of the reset
  *										C. the values: the file, medium and the reset of a value, the stamp
  *										D. the suggestion: own value, suggestion, none - in every mix - and an answer that is none
@@ -93,6 +96,11 @@ function designLast( string $css, string $token ): ?string {
 	return preg_match_all( '/'. preg_quote( $token, '/' ). ':\s*([^;]+);/', $css, $found ) > 0 ? trim( end( $found[1] ) ) : null;
 }
 
+/** What the kernel's own stylesheet gives a token: the standard a page has where neither the brand nor the project names a value. Read from the Nino.css of the checkout, never written here */
+function designKernel( string $token ): ?string {
+	return designLast( (string) file_get_contents( ( getenv( 'NINO_ROOT' ) ?: dirname( __DIR__, 3 ) ). '/_nino/Nino.css' ), $token );
+}
+
 /** The next request of the project: the list of the bundle is read from the register anew and init() is run, which takes in the stylesheet of the brand where there is one */
 function designRestart( array &$appData ): void {
 
@@ -121,16 +129,26 @@ function designRoot( string $css ): array {
 // ---------------------------------------------------------------------------------------------------------------------------------
 echo "\nA. The palette\n";
 
-$pairs = static fn( string $color, string $tone ): array => array_map( static fn( float $ratio ): float => round( $ratio, 2 ), Palette::pairs( Palette::make( $color, '#2b2622', $tone ), $color, '#2b2622' ) );
-check( 'the palette of the blue of Nino.css, neutral: the eight pairs and the contrast of each pair a part reads, as worked out', $pairs( '#1c5db8', 'neutral' ) === [
-	'light ink/base' => 16.49, 'light quiet/base' => 6.01, 'light accent/base' => 6.35, 'light ink/alt' => 14.95, 'light quiet/alt' => 5.45, 'light accent/alt' => 5.76, 'light ink/tint' => 14.22, 'light quiet/tint' => 5.19, 'light accent/tint' => 5.48, 'light button' => 6.35,
-	'dark ink/base' => 15.0, 'dark quiet/base' => 8.28, 'dark accent/base' => 8.32, 'dark ink/alt' => 13.75, 'dark quiet/alt' => 7.59, 'dark accent/alt' => 7.63, 'dark ink/tint' => 12.71, 'dark quiet/tint' => 7.01, 'dark accent/tint' => 7.05,
-	'dark ink/picture' => 8.44, 'dark quiet/picture' => 4.66, 'dark accent/picture' => 4.68, 'dark button' => 9.48, 'primary' => 6.35, 'second' => 14.97 ] );
-check( 'a brown, warm: the accent is the colour where it holds on every ground, lighter in the dark mode where it does not', Palette::make( '#9a4b1d', '#2b2622', 'warm' )['light']['accent'] === '#9a4b1d' && Palette::make( '#9a4b1d', '#2b2622', 'warm' )['dark']['accent'] === '#ef986c'
-	&& $pairs( '#9a4b1d', 'warm' )['dark accent/picture'] === 4.63 && $pairs( '#9a4b1d', 'warm' )['primary'] === 6.18 );
-check( 'a yellow, cool: the colour written on it is black, its accent in the light mode is its hue in the lightness that reads, in the dark mode it is itself', Palette::make( '#ffd400', '#2b2622', 'cool' )['on-color-1'] === '#000000' && Palette::make( '#ffd400', '#2b2622', 'cool' )['light']['accent'] === '#7f6904'
-	&& Palette::make( '#ffd400', '#2b2622', 'cool' )['dark']['accent'] === '#ffd400' && $pairs( '#ffd400', 'cool' )['primary'] === 14.67 );
+/** The grounds of a mode a colour is read on: base, alt and tint, and in the dark mode the picture under the veil */
+$stands = static fn( array $palette, string $mode ): array => [ 'base' => $palette[$mode]['base'], 'alt' => $palette[$mode]['alt'], 'tint' => $palette[$mode]['tint'] ] + ( $mode === 'dark' ? [ 'picture' => Palette::VEIL ] : [] );
 
+// The pairs of a palette, each named by the two colours it is the contrast of - the palette of the standard of the brand, whatever its colours are
+$palette = Palette::make( Brand::DEFAULTS['color-1'], Brand::DEFAULTS['color-2'], Brand::DEFAULTS['tone'] );
+$named = [ 'primary' => [ $palette['on-color-1'], Brand::DEFAULTS['color-1'] ], 'second' => [ $palette['on-color-2'], Brand::DEFAULTS['color-2'] ] ];
+
+foreach( [ 'light', 'dark' ] as $mode ) {
+
+	foreach( $stands( $palette, $mode ) as $ground => $colour )
+		foreach( [ 'ink', 'quiet', 'accent' ] as $role )
+			$named[$mode. ' '. $role. '/'. $ground] = [ $palette[$mode][$role], $colour ];
+
+	$named[$mode. ' button'] = [ $palette[$mode]['on'], $palette[$mode]['accent'] ];
+}
+
+$worked = Palette::pairs( $palette, Brand::DEFAULTS['color-1'], Brand::DEFAULTS['color-2'] );
+$off = array_keys( array_filter( $named, static fn( array $pair, string $name ): bool => abs( ( $worked[$name] ?? 0.0 ) - Palette::contrast( $pair[0], $pair[1] ) ) > 1e-9, ARRAY_FILTER_USE_BOTH ) );
+check( 'the pairs of the palette of the standard of the brand are every pair a part reads and no other, each the contrast of the two colours it names'. ( $off === [] ? '' : ' - NOT: '. implode( ', ', $off ) ),
+	$off === [] && array_diff_key( $worked, $named ) === [] && count( $worked ) === count( $named ) && array_filter( $palette['light'] + $palette['dark'], static fn( string $colour ): bool => Palette::color( $colour ) === null ) === [] );
 mt_srand( 20261116 );
 $colours = [ '#ffffff', '#000000', '#777777', '#00ff00', '#ffd400', '#00c8ff', '#ff6a00', '#1c5db8' ];
 
@@ -139,16 +157,31 @@ for( $i = 0; $i < 150; $i++ )
 
 $lowest = [];
 $made = 0;
+$accents = [ 'kept' => 0, 'moved' => 0, 'wrong' => [] ];
 
 foreach( $colours as $colour )
 	foreach( array_keys( Palette::TONES ) as $tone ) {
 
 		$made++;
+		$palette = Palette::make( $colour, '#123456', $tone );
 
-		foreach( Palette::pairs( Palette::make( $colour, '#123456', $tone ), $colour, '#123456' ) as $pair => $ratio )
+		foreach( Palette::pairs( $palette, $colour, '#123456' ) as $pair => $ratio )
 			$lowest[$pair] = min( $lowest[$pair] ?? INF, $ratio );
+
+		// The accent of a mode: the colour itself where it reads on every ground of the mode, and else another of its lightness - darker on the light grounds, lighter on the dark ones
+		foreach( [ 'light', 'dark' ] as $mode ) {
+
+			$reads	= min( array_map( static fn( string $ground ): float => Palette::contrast( $colour, $ground ), $stands( $palette, $mode ) ) ) >= Palette::TARGET;
+			$accent	= $palette[$mode]['accent'];
+			$accents[$reads === true ? 'kept' : 'moved']++;
+
+			if( $reads === true ? $accent !== $colour : $accent === $colour || ( Palette::contrast( $accent, '#000000' ) > Palette::contrast( $colour, '#000000' ) ) !== ( $mode === 'dark' ) )
+				$accents['wrong'][] = $colour. ' '. $tone. ' '. $mode;
+		}
 	}
 
+check( 'the accent is the colour where it holds on every ground of the mode, and where it does not its hue in the lightness that reads - darker in the light mode, lighter in the dark one: '. $accents['kept']. ' kept, '. $accents['moved']. ' moved'. ( $accents['wrong'] === [] ? '' : ' - NOT: '. implode( ', ', array_slice( $accents['wrong'], 0, 6 ) ) ),
+	$accents['wrong'] === [] && $accents['kept'] > 0 && $accents['moved'] > 0 );
 check( 'over '. $made. ' palettes - '. count( $colours ). ' colours, three tones - the ink holds 7 : 1 on every ground, the quiet ink and the accent 4.5 : 1, in both modes and in the dark one on the picture under the veil',
 	$made === 3 * count( $colours ) && count( $lowest ) === 25 && array_filter( $lowest, static fn( float $ratio, string $pair ): bool => $ratio < ( str_contains( $pair, ' ink/' ) === true ? 7.0 : 4.5 ) && $pair !== 'primary' && $pair !== 'second', ARRAY_FILTER_USE_BOTH ) === [] );
 check( 'the colour written on a colour is the better of white and black, and never under the square root of 21', $lowest['primary'] >= 4.58 && $lowest['second'] >= 4.58 && $lowest['light button'] >= 4.5 && Palette::on( '#ffffff' ) === '#000000' && Palette::on( '#000000' ) === '#ffffff' && Palette::on( '#777777' ) === '#000000' );
@@ -193,16 +226,16 @@ check( 'a suggestion is a map of the keys of the brand with a value each takes, 
 check( '...and anything else is the key that is wrong: a value, a key there is none of, a font that is a path, an answer that is no map', Brand::suggestion( [ 'color-1' => 'red' ] ) === 'color-1' && Brand::suggestion( [ 'size' => 'large' ] ) === 'size' && Brand::suggestion( [ 'font-text' => '../x' ] ) === 'font-text'
 	&& Brand::suggestion( 'dark' ) === 'brand' && Brand::suggestion( null ) === 'brand' && Brand::suggestion( [ 'mode' => 'blue' ] ) === 'mode' );
 
-check( 'the font of the code is its own: it does not follow the font of the titles, and it is system-mono where nothing says otherwise, the own or the suggested font before that',
-	Brand::effective( [ 'font-title' => 'system-serif' ], [] )['font-mono'] === 'system-mono' && Brand::effective( [ 'font-title' => 'system-serif', 'font-mono' => 'system-sans' ], [] )['font-mono'] === 'system-sans'
+check( 'the font of the code is its own: it does not follow the font of the titles, and it is its standard where nothing says otherwise, the own or the suggested font before that',
+	Brand::effective( [ 'font-title' => 'system-serif' ], [] )['font-mono'] === Brand::DEFAULTS['font-mono'] && Brand::effective( [ 'font-title' => 'system-serif', 'font-mono' => 'system-sans' ], [] )['font-mono'] === 'system-sans'
 	&& Brand::effective( [], [ 'font-mono' => 'system-serif' ] )['font-mono'] === 'system-serif' && Brand::effective( [ 'font-mono' => 'system-sans' ], [ 'font-mono' => 'system-serif' ] )['font-mono'] === 'system-sans' && Brand::named( [ 'font-title' => 'system-serif' ], [] ) === [ 'font-title' ] );
 check( 'the value of every key: the own one, else the suggestion, else the default of Nino.css - and the keys that are named are those with an own value or a suggestion',
-	Brand::effective( [ 'color-1' => '#111111' ], [ 'color-1' => '#222222', 'tone' => 'warm' ] ) === [ 'color-1' => '#111111', 'color-2' => '#18191b', 'tone' => 'warm', 'mode' => 'auto', 'font-title' => 'system-sans', 'font-text' => 'system-sans', 'font-button' => 'system-sans', 'font-mono' => 'system-mono' ]
+	Brand::effective( [ 'color-1' => '#111111' ], [ 'color-1' => '#222222', 'tone' => 'warm' ] ) === array_replace( Brand::DEFAULTS, [ 'color-1' => '#111111', 'color-2' => Brand::derived( '#111111' ), 'tone' => 'warm', 'font-text' => Brand::DEFAULTS['font-title'], 'font-button' => Brand::DEFAULTS['font-title'] ] )
 	&& Brand::named( [ 'mode' => 'dark' ], [ 'tone' => 'warm', 'mode' => 'light' ] ) === [ 'tone', 'mode' ] && Brand::named( [], [] ) === [] );
 check( 'the font of the text and of the buttons is the font of the titles where nothing else says - as it is in Nino.css - the own or suggested font of the titles included, and their own value or suggestion before that',
 	Brand::effective( [ 'font-title' => 'system-serif' ], [] )['font-text'] === 'system-serif' && Brand::effective( [], [ 'font-title' => 'system-mono' ] )['font-button'] === 'system-mono'
-	&& Brand::effective( [ 'font-title' => 'system-serif', 'font-text' => 'system-mono' ], [ 'font-button' => 'system-mono' ] ) === [ 'color-1' => '#1c5db8', 'color-2' => '#17233a', 'tone' => 'neutral', 'mode' => 'auto', 'font-title' => 'system-serif', 'font-text' => 'system-mono', 'font-button' => 'system-mono', 'font-mono' => 'system-mono' ]
-	&& Brand::effective( [], [] )['font-text'] === 'system-sans' && Brand::named( [ 'font-title' => 'system-serif' ], [] ) === [ 'font-title' ] );
+	&& Brand::effective( [ 'font-title' => 'system-serif', 'font-text' => 'system-mono' ], [ 'font-button' => 'system-mono' ] ) === array_replace( Brand::DEFAULTS, [ 'font-title' => 'system-serif', 'font-text' => 'system-mono', 'font-button' => 'system-mono' ] )
+	&& Brand::effective( [], [] )['font-text'] === Brand::DEFAULTS['font-title'] && array_keys( Brand::DEFAULTS ) === Brand::KEYS && Brand::named( [ 'font-title' => 'system-serif' ], [] ) === [ 'font-title' ] );
 check( 'there is a palette to work out where a colour is named, or a tone that is not the neutral one, and not otherwise', Brand::colours( [ 'tone' => 'neutral' ], [ 'color-2' ] ) === true && Brand::colours( [ 'tone' => 'warm' ], [ 'tone' ] ) === true
 	&& Brand::colours( [ 'tone' => 'neutral' ], [ 'tone', 'mode' ] ) === false && Brand::colours( [ 'tone' => 'neutral' ], [] ) === false );
 
@@ -228,11 +261,11 @@ foreach( [
 }
 
 $fonts = Brand::fonts( $appData );
-check( 'a font is a folder of public/fonts/ with a font.json that says a name without a quote, a fallback of the three, faces of a weight, a style and a .woff2 file of the folder that is there: of nine folders, one is a font', array_keys( $fonts ) === [ 'system-sans', 'system-serif', 'system-mono', 'good-font' ] && $fonts['good-font']['stack'] === '"Good Font", Georgia, serif' );
+check( 'a font is a folder of public/fonts/ with a font.json that says a name without a quote, a fallback of the three, faces of a weight, a style and a .woff2 file of the folder that is there: of nine folders, one is a font', array_keys( $fonts ) === array_merge( array_keys( Brand::SYSTEM ), [ 'good-font' ] ) && preg_match( '/^"Good Font", (.+, )?serif$/D', $fonts['good-font']['stack'] ) === 1 );
 designFont( $appData, 'zeta-mono', 'Zeta Mono', 'monospace' );
 $fonts = Brand::fonts( $appData );
 check( 'a font says whether its letters are of equal width: system-mono, and a folder whose fallback is monospace - the others are not', array_map( static fn( array $font ): bool => ( $font['mono'] ?? null ) === true, $fonts ) === [ 'system-sans' => false, 'system-serif' => false, 'system-mono' => true, 'good-font' => false, 'zeta-mono' => true ]
-	&& $fonts['zeta-mono']['stack'] === '"Zeta Mono", ui-monospace, monospace' );
+	&& preg_match( '/^"Zeta Mono", (.+, )?monospace$/D', $fonts['zeta-mono']['stack'] ) === 1 );
 \Nino\Filesystem::removeDir( \Nino\Filesystem::path( $appData, '/fonts/zeta-mono' ) );
 
 // a folder that is a link is no font, though what it points at is one
@@ -346,14 +379,14 @@ $all = [ 'color-1' => '#aa0000', 'tone' => 'warm', 'font-title' => 'open-sans', 
 $suggested = [ 'color-1' => '#bb0000', 'color-2' => '#00bb00', 'mode' => 'dark', 'font-title' => 'system-mono', 'font-text' => 'open-sans' ];
 $answer['value'] = $suggested;
 check( 'the build asks the hook: with no value of the project the stylesheet follows the suggestion, in every value it names', Design::build( $appData ) === true && designRoot( (string) file_get_contents( $cssFile ) )['--brand-color-1'] === '#bb0000' && designRoot( (string) file_get_contents( $cssFile ) )['--brand-color-2'] === '#00bb00'
-	&& designRoot( (string) file_get_contents( $cssFile ) )['--brand-scheme'] === 'dark' && designRoot( (string) file_get_contents( $cssFile ) )['--brand-font-title'] === Brand::SYSTEM['system-mono'] && designRoot( (string) file_get_contents( $cssFile ) )['--brand-font-text'] === '"Open Sans", system-ui, sans-serif'
+	&& designRoot( (string) file_get_contents( $cssFile ) )['--brand-scheme'] === 'dark' && designRoot( (string) file_get_contents( $cssFile ) )['--brand-font-title'] === Brand::SYSTEM['system-mono'] && designRoot( (string) file_get_contents( $cssFile ) )['--brand-font-text'] === Brand::fonts( $appData )['open-sans']['stack']
 	&& isset( designRoot( (string) file_get_contents( $cssFile ) )['--brand-font-button'] ) === false );
 check( '...and the suggestion is never written as a value of the project', Design::values( $appData ) === [] && trim( (string) file_get_contents( ninoSandboxDir( $appData ). '/private/data/design/design.json' ) ) === '{}' );
 
 check( 'the values of the project go before the suggestion in every value they set, and the suggestion stands in the others', Design::restore( $appData, $all ) === true && Design::values( $appData ) === $all
 	&& designRoot( (string) file_get_contents( $cssFile ) )['--brand-color-1'] === '#aa0000' && designRoot( (string) file_get_contents( $cssFile ) )['--brand-color-2'] === '#00bb00'
-	&& designRoot( (string) file_get_contents( $cssFile ) )['--brand-scheme'] === 'dark' && designRoot( (string) file_get_contents( $cssFile ) )['--brand-font-title'] === '"Open Sans", system-ui, sans-serif'
-	&& designRoot( (string) file_get_contents( $cssFile ) )['--brand-font-text'] === '"Open Sans", system-ui, sans-serif' && designRoot( (string) file_get_contents( $cssFile ) )['--brand-font-button'] === Brand::SYSTEM['system-serif'] );
+	&& designRoot( (string) file_get_contents( $cssFile ) )['--brand-scheme'] === 'dark' && designRoot( (string) file_get_contents( $cssFile ) )['--brand-font-title'] === Brand::fonts( $appData )['open-sans']['stack']
+	&& designRoot( (string) file_get_contents( $cssFile ) )['--brand-font-text'] === Brand::fonts( $appData )['open-sans']['stack'] && designRoot( (string) file_get_contents( $cssFile ) )['--brand-font-button'] === Brand::SYSTEM['system-serif'] );
 check( 'taking an own value back lets the suggestion stand, the others stay: the file holds what the project set and no suggestion', Design::restore( $appData, [ 'tone' => 'warm', 'font-button' => 'system-serif' ] ) === true
 	&& designRoot( (string) file_get_contents( $cssFile ) )['--brand-color-1'] === '#bb0000' && designRoot( (string) file_get_contents( $cssFile ) )['--brand-font-title'] === Brand::SYSTEM['system-mono']
 	&& json_decode( (string) file_get_contents( ninoSandboxDir( $appData ). '/private/data/design/design.json' ), true ) === [ 'tone' => 'warm', 'font-button' => 'system-serif' ] );
@@ -414,8 +447,7 @@ check( 'the second colour alone writes no line for the first - a style.css that 
 check( 'a tone that is not neutral writes the pairs and no colour at all, and the neutral tone named is nothing to write', array_keys( $tone ) === $otherLines && Design::css( $appData, [ 'tone' => 'neutral' ], [] ) === '' && Design::css( $appData, [ 'tone' => 'neutral', 'mode' => 'dark' ], [] ) === ":root {\n\t--brand-scheme: dark;\n}\n" );
 check( 'the mode is a scheme: light dark for auto, and it is written alone where it is named alone', designRoot( Design::css( $appData, [ 'mode' => 'auto' ], [] ) ) === [ '--brand-scheme' => 'light dark' ] && designRoot( Design::css( $appData, [], [ 'mode' => 'light' ] ) ) === [ '--brand-scheme' => 'light' ] );
 
-// The three sizes: each of the 27 combinations of small, medium and large, with the factors as they are said
-$factors = [ 'size' => [ 'small' => '0.9375', 'large' => '1.125' ], 'text' => [ 'small' => '0.9', 'large' => '1.1' ], 'space' => [ 'small' => '0.8', 'large' => '1.25' ] ];
+// The three sizes: every combination of small, medium and large, each with the factor the one constant has for it - no factor is written here
 $combinations = [];
 $right = [];
 
@@ -428,16 +460,18 @@ foreach( [ 'small', 'medium', 'large' ] as $size )
 
 			foreach( $values as $key => $step )
 				if( $step !== 'medium' )
-					$expected['--brand-scale-'. $key] = $factors[$key][$step];
+					$expected['--brand-scale-'. $key] = Design::FACTORS[$key][$step];
 
 			$css = Design::css( $appData, $values, [] );
 			$combinations[] = $size. '/'. $text. '/'. $space;
-			$right[] = designRoot( $css ) === $expected && ( $expected === [] ? $css === '' : substr_count( $css, 'brand-scale' ) === count( $expected ) );
+			$right[] = array_map( 'floatval', designRoot( $css ) ) === $expected && ( $expected === [] ? $css === '' : substr_count( $css, 'brand-scale' ) === count( $expected ) );
 		}
 
-check( 'all '. count( $combinations ). ' combinations of the three sizes give the factors as they are said - page 0.9375 and 1.125, text 0.9 and 1.1, space 0.8 and 1.25 - and medium writes no line', count( $combinations ) === 27 && array_values( array_unique( $right ) ) === [ true ] && array_sum( array_map( 'intval', $right ) ) === 27 );
-check( 'a size is written by the file the project keeps: medium never reaches it', Design::restore( $appData, [ 'size' => 'medium', 'text' => 'large', 'space' => 'medium' ] ) === true && designRoot( (string) file_get_contents( $cssFile ) ) === [ '--brand-scale-text' => '1.1' ] );
-check( 'the factors are the one constant, and every standard of it is 1', Design::FACTORS === [ 'size' => [ 'small' => 0.9375, 'medium' => 1.0, 'large' => 1.125 ], 'text' => [ 'small' => 0.9, 'medium' => 1.0, 'large' => 1.1 ], 'space' => [ 'small' => 0.8, 'medium' => 1.0, 'large' => 1.25 ] ] );
+check( 'all '. count( $combinations ). ' combinations of the three sizes give the factors of the constant, each as a plain number, and medium writes no line', count( $combinations ) === 27 && array_values( array_unique( $right ) ) === [ true ] && array_sum( array_map( 'intval', $right ) ) === 27
+	&& preg_match( '/^\d+(\.\d*[1-9])?$/D', (string) ( designRoot( Design::css( $appData, [ 'size' => 'large' ], [] ) )['--brand-scale-size'] ?? '' ) ) === 1 );
+check( 'a size is written by the file the project keeps: medium never reaches it', Design::restore( $appData, [ 'size' => 'medium', 'text' => 'large', 'space' => 'medium' ] ) === true && array_map( 'floatval', designRoot( (string) file_get_contents( $cssFile ) ) ) === [ '--brand-scale-text' => Design::FACTORS['text']['large'] ] );
+check( 'the factors are the one constant: three sizes of three steps, small under the standard, large over it, and every standard of it is 1', array_keys( Design::FACTORS ) === [ 'size', 'text', 'space' ]
+	&& array_filter( Design::FACTORS, static fn( array $steps ): bool => array_keys( $steps ) !== [ 'small', 'medium', 'large' ] || $steps['medium'] !== 1.0 || $steps['small'] >= 1.0 || $steps['small'] <= 0.0 || $steps['large'] <= 1.0 ) === [] );
 
 // A draft is looked at before it is written: a value that breaks out of the rule, a mode that is none and a suggestion that is none write nothing
 $break = Design::css( $appData, [ 'color-1' => '#000000; } body { display: none', 'mode' => 'x', 'size' => 'huge', 'tone' => 'cool' ], [ 'mode' => 'x' ] );
@@ -447,7 +481,7 @@ check( 'css() checks what it is given: a value that is none of its key is not wr
 
 // Fonts
 $fontCss = Design::css( $appData, [ 'font-title' => 'open-sans', 'font-text' => 'lora', 'font-button' => 'open-sans' ], [] );
-check( 'a font named has its stack and a face for each file of its folder, once however often it is named', designRoot( $fontCss ) === [ '--brand-font-title' => '"Open Sans", system-ui, sans-serif', '--brand-font-text' => '"Lora", Georgia, serif', '--brand-font-button' => '"Open Sans", system-ui, sans-serif' ]
+check( 'a font named has its stack and a face for each file of its folder, once however often it is named', designRoot( $fontCss ) === [ '--brand-font-title' => Brand::fonts( $appData )['open-sans']['stack'], '--brand-font-text' => Brand::fonts( $appData )['lora']['stack'], '--brand-font-button' => Brand::fonts( $appData )['open-sans']['stack'] ]
 	&& substr_count( $fontCss, '@font-face' ) === 3 && str_contains( $fontCss, '@font-face { font-family: "Open Sans"; font-style: normal; font-weight: 700; font-display: swap; src: url("[[/nino/public]]/fonts/open-sans/open-sans-700.woff2") format("woff2"); }' ) === true
 	&& str_starts_with( $fontCss, '@font-face' ) === true );
 check( 'a system font has its stack and no face', Design::css( $appData, [ 'font-title' => 'system-serif' ], [] ) === ":root {\n\t--brand-font-title: ". Brand::SYSTEM['system-serif']. ";\n}\n" );
@@ -455,9 +489,9 @@ check( 'a system font has its stack and no face', Design::css( $appData, [ 'font
 // The font of the code: a line of its own with its face, and the stack of equal width of the system where its folder is gone
 designFont( $appData, 'zeta-mono', 'Zeta Mono', 'monospace' );
 $monoCss = Design::css( $appData, [ 'font-mono' => 'zeta-mono' ], [] );
-check( 'the font of the code has its stack on --brand-font-mono and a face for its folder, and the font of the titles is not written for it', designRoot( $monoCss ) === [ '--brand-font-mono' => '"Zeta Mono", ui-monospace, monospace' ] && substr_count( $monoCss, '@font-face' ) === 1
+check( 'the font of the code has its stack on --brand-font-mono and a face for its folder, and the font of the titles is not written for it', designRoot( $monoCss ) === [ '--brand-font-mono' => Brand::fonts( $appData )['zeta-mono']['stack'] ] && substr_count( $monoCss, '@font-face' ) === 1
 	&& str_contains( $monoCss, 'url("[[/nino/public]]/fonts/zeta-mono/zeta-mono-400.woff2")' ) === true && designRoot( Design::css( $appData, [ 'font-mono' => 'system-serif' ], [] ) ) === [ '--brand-font-mono' => Brand::SYSTEM['system-serif'] ]
-	&& designRoot( Design::css( $appData, [ 'font-title' => 'zeta-mono' ], [] ) ) === [ '--brand-font-title' => '"Zeta Mono", ui-monospace, monospace' ] );
+	&& designRoot( Design::css( $appData, [ 'font-title' => 'zeta-mono' ], [] ) ) === [ '--brand-font-title' => Brand::fonts( $appData )['zeta-mono']['stack'] ] );
 Design::restore( $appData, [ 'font-mono' => 'zeta-mono' ] );
 \Nino\Filesystem::removeDir( \Nino\Filesystem::path( $appData, '/fonts/zeta-mono' ) );
 check( 'a font of the code whose folder is gone is the system stack of equal width with no face for it, not the one of the titles, and the value stays what the project set', Design::build( $appData ) === true && designRoot( (string) file_get_contents( $cssFile ) ) === [ '--brand-font-mono' => Brand::SYSTEM['system-mono'] ]
@@ -468,7 +502,7 @@ Design::restore( $appData, [] );
 Design::restore( $appData, [ 'font-title' => 'lora', 'font-text' => 'open-sans' ] );
 \Nino\Filesystem::removeDir( \Nino\Filesystem::path( $appData, '/fonts/lora' ) );
 check( 'a font whose folder is gone is the stack of the system with no face for it, while the others keep theirs and the value stays what the project set', Design::build( $appData ) === true && designRoot( (string) file_get_contents( $cssFile ) )['--brand-font-title'] === Brand::SYSTEM['system-sans']
-	&& designRoot( (string) file_get_contents( $cssFile ) )['--brand-font-text'] === '"Open Sans", system-ui, sans-serif' && str_contains( (string) file_get_contents( $cssFile ), 'lora' ) === false && substr_count( (string) file_get_contents( $cssFile ), '@font-face' ) === 2
+	&& designRoot( (string) file_get_contents( $cssFile ) )['--brand-font-text'] === Brand::fonts( $appData )['open-sans']['stack'] && str_contains( (string) file_get_contents( $cssFile ), 'lora' ) === false && substr_count( (string) file_get_contents( $cssFile ), '@font-face' ) === 2
 	&& Design::values( $appData ) === [ 'font-title' => 'lora', 'font-text' => 'open-sans' ] );
 check( 'a request for the values that leaves that font alone does not refuse it, and one that names another font that is not there does', Design::clean( $appData, [ 'font-title' => 'lora', 'size' => 'large' ], Design::values( $appData ) ) === [ 'font-title' => 'lora', 'size' => 'large' ] && Design::clean( $appData, [ 'font-title' => 'lora' ] ) === 'font-title' );
 
@@ -504,7 +538,7 @@ Design::restore( $own, [ 'color-2' => '#112233', 'size' => 'large' ] );
 \Nino\Html::init( $own );
 $own['/nino/html/assets']['/.cache/style.css'] = [ '/_nino/Nino.css', '/assets/style.css' ];
 \Nino\Modules::callModules( $own, 'init' );
-check( 'with no value for the first colour in the panel, the colour of style.css stands, though a second colour and a size are set', designLast( designBundle( $own ), '--brand-color-1' ) === '#ff0000' && designLast( designBundle( $own ), '--brand-color-2' ) === '#112233' && designLast( designBundle( $own ), '--brand-scale-size' ) === '1.125' );
+check( 'with no value for the first colour in the panel, the colour of style.css stands, though a second colour and a size are set', designLast( designBundle( $own ), '--brand-color-1' ) === '#ff0000' && designLast( designBundle( $own ), '--brand-color-2' ) === '#112233' && (float) designLast( designBundle( $own ), '--brand-scale-size' ) === Design::FACTORS['size']['large'] );
 Design::restore( $own, [ 'color-1' => '#00aa00', 'color-2' => '#112233' ] );
 check( 'with a value for it, the value of the panel stands against style.css', designLast( designBundle( $own ), '--brand-color-1' ) === '#00aa00' );
 Design::restore( $own, [ 'color-2' => '#112233' ] );
@@ -520,12 +554,12 @@ foreach( [ 'the second colour' => [ 'color-2' => '#112233' ], 'a warm tone' => [
 	$accent = designLast( $text, '--brand-accent-base' );
 	$followed[$what] = $what === 'the first colour' ? str_starts_with( (string) $accent, 'light-dark( #' ) === true
 		: str_contains( (string) $accent, 'var(--brand-color-1)' ) === true && designLast( $text, '--brand-color-1' ) === '#ff0000' && designLast( $text, '--brand-on-accent-base' ) !== null && str_contains( (string) designLast( $text, '--brand-on-accent-base' ), 'var(' ) === true
-		&& designLast( $text, '--brand-ground-tint' ) === 'light-dark( #e6eefa, #1b2a44 )' && str_contains( (string) designLast( $text, '--brand-ground-alt' ), 'light-dark( #' ) === true;
+		&& designLast( $text, '--brand-ground-tint' ) === designKernel( '--brand-ground-tint' ) && designKernel( '--brand-ground-tint' ) !== null && str_contains( (string) designLast( $text, '--brand-ground-alt' ), 'light-dark( #' ) === true;
 }
 
 check( 'a style.css that sets the first colour is followed by the accent, what is written on it and the tint of the kernel where only the second colour or only a tone is set, and the first colour of the panel makes them its own: '. implode( ', ', array_keys( $followed ) ), array_values( array_unique( $followed ) ) === [ true ] && count( $followed ) === 3 );
 Design::restore( $own, [] );
-check( 'with nothing set the bundle holds no rule of the brand but those of the kernel and of style.css', str_contains( designBundle( $own ), '--brand-scale-size: 1.125' ) === false && designLast( designBundle( $own ), '--brand-color-1' ) === '#ff0000' );
+check( 'with nothing set the bundle holds no rule of the brand but those of the kernel and of style.css', designLast( designBundle( $own ), '--brand-scale-size' ) === designKernel( '--brand-scale-size' ) && substr_count( designBundle( $own ), '--brand-scale-size:' ) === 1 && designLast( designBundle( $own ), '--brand-color-1' ) === '#ff0000' );
 
 // A colour of the same length saved over the file of the one before it: the size is the same, and the bundle sees the save by the modification time
 // alone (path, size and time, see Assets::_getFileHashes()). The file before is given a time ahead, so that the case does not hang on the clock; two saves
@@ -638,16 +672,16 @@ $site['/nino/http/routes']['GET://data.json'] = [ 'uri' => '/data.json', 'body' 
 [ $status, $open ] = designCall( $site, 'design/open' );
 check( 'open answers the pages a preview may show: the paths of the routes that answer html, with no wildcard and none that answers an error', $status === 200 && array_column( $open['pages'], 'path' ) === [ '/', '/about' ] && $open['pages'][1]['title'] === '' );
 check( 'open answers what nothing is set: no value, the stamp of none, no suggestion, the standard of Nino.css, three sizes of three steps, the fonts of the system and of the folder, and the palette of the page as it is',
-	$status === 200 && $open['values'] === [] && $open['stamp'] === Design::stamp( [] ) && $open['suggested'] === [] && $open['defaults'] === Brand::DEFAULTS && $open['sizes'] === [ 'size' => [ 'small', 'medium', 'large' ], 'text' => [ 'small', 'medium', 'large' ], 'space' => [ 'small', 'medium', 'large' ] ]
-	&& array_column( $open['fonts'], 'key' ) === [ 'system-sans', 'system-serif', 'system-mono', 'open-sans' ] && $open['fonts'][3] === [ 'key' => 'open-sans', 'name' => 'Open Sans', 'system' => false, 'mono' => false ] && array_column( $open['fonts'], 'mono' ) === [ false, false, true, false ] && $open['named'] === [] && $open['effective'] === Brand::DEFAULTS
-	&& $open['palette']['source'] === 'reset' && $open['palette']['colors']['color-1'] === '#1c5db8' && $open['unavailable'] === [] && is_array( $open['pages'] ) === true );
+	$status === 200 && $open['values'] === [] && $open['stamp'] === Design::stamp( [] ) && $open['suggested'] === [] && $open['defaults'] === Brand::DEFAULTS && $open['sizes'] === array_map( 'array_keys', Design::FACTORS )
+	&& array_column( $open['fonts'], 'key' ) === array_merge( array_keys( Brand::SYSTEM ), [ 'open-sans' ] ) && $open['fonts'][3] === [ 'key' => 'open-sans', 'name' => 'Open Sans', 'system' => false, 'mono' => false ] && array_column( $open['fonts'], 'mono' ) === [ false, false, true, false ] && $open['named'] === [] && $open['effective'] === Brand::DEFAULTS
+	&& $open['palette']['source'] === 'reset' && $open['palette']['colors']['color-1'] === ( Brand::reset( $site )['color-1'] ?? null ) && $open['unavailable'] === [] && is_array( $open['pages'] ) === true );
 
 // A suggestion, from a registered callback: what the screen shows where the project set nothing
 $answer = [ 'value' => [ 'color-1' => '#aa0000', 'mode' => 'dark', 'font-text' => 'open-sans', 'font-mono' => 'system-serif' ] ];
 \Nino\Callbacks::registerCallback( $site, Design::SUGGESTION, static function( array &$appData, mixed &$args ) use ( &$answer ): mixed { return $answer['value']; } );
 [ , $open ] = designCall( $site, 'design/open' );
 check( 'with a suggestion the answer carries it apart from the values, the effective values follow it, the palette is the one of the suggested colour, and the palette says where it comes from',
-	$open['values'] === [] && $open['suggested'] === $answer['value'] && $open['effective']['color-1'] === '#aa0000' && $open['effective']['font-title'] === 'system-sans' && $open['effective']['font-mono'] === 'system-serif' && $open['named'] === [ 'color-1', 'mode', 'font-text', 'font-mono' ]
+	$open['values'] === [] && $open['suggested'] === $answer['value'] && $open['effective']['color-1'] === '#aa0000' && $open['effective']['font-title'] === Brand::DEFAULTS['font-title'] && $open['effective']['font-mono'] === 'system-serif' && $open['named'] === [ 'color-1', 'mode', 'font-text', 'font-mono' ]
 	&& $open['palette']['source'] === 'brand' && $open['palette']['colors']['color-1'] === '#aa0000' && $open['palette']['contrast']['primary'] > 4.5 );
 
 // Each action: with the right, without any right, and with the right of the other tab only
@@ -687,8 +721,8 @@ $mine = [ 'color-1' => '#9a4b1d', 'font-title' => 'open-sans', 'size' => 'large'
 check( 'a save writes design.json without the medium and builds brand.css, with the suggestion standing where the project set nothing; it answers the values, the new stamp and the palette',
 	$status === 200 && $saved['values'] === [ 'color-1' => '#9a4b1d', 'font-title' => 'open-sans', 'size' => 'large', 'space' => 'small' ] && $saved['stamp'] === Design::stamp( $saved['values'] ) && $saved['stamp'] !== $base
 	&& json_decode( (string) file_get_contents( $valuesFile ), true ) === $saved['values'] && Design::values( $site ) === $saved['values']
-	&& designRoot( (string) file_get_contents( $brandFile ) )['--brand-color-1'] === '#9a4b1d' && designRoot( (string) file_get_contents( $brandFile ) )['--brand-scheme'] === 'dark' && designRoot( (string) file_get_contents( $brandFile ) )['--brand-scale-size'] === '1.125'
-	&& designRoot( (string) file_get_contents( $brandFile ) )['--brand-scale-space'] === '0.8' && isset( designRoot( (string) file_get_contents( $brandFile ) )['--brand-scale-text'] ) === false && $saved['effective']['font-text'] === 'open-sans' && $saved['palette']['source'] === 'brand' );
+	&& designRoot( (string) file_get_contents( $brandFile ) )['--brand-color-1'] === '#9a4b1d' && designRoot( (string) file_get_contents( $brandFile ) )['--brand-scheme'] === 'dark' && (float) designRoot( (string) file_get_contents( $brandFile ) )['--brand-scale-size'] === Design::FACTORS['size']['large']
+	&& (float) designRoot( (string) file_get_contents( $brandFile ) )['--brand-scale-space'] === Design::FACTORS['space']['small'] && isset( designRoot( (string) file_get_contents( $brandFile ) )['--brand-scale-text'] ) === false && $saved['effective']['font-text'] === 'open-sans' && $saved['palette']['source'] === 'brand' );
 
 // The stamp: the values were changed by somebody else since they were opened
 $before = [ (string) file_get_contents( $valuesFile ), (string) file_get_contents( $brandFile ) ];
@@ -800,7 +834,7 @@ $page = $visit( \Nino\Preview::QUERY. '='. $token );
 $styled = $inside( $page );
 
 check( 'the page that asks with the token has the bundle built in memory with the draft in the place of the stylesheet of the brand: the colour and the factor of the draft, the stylesheet of the project as it is, the layers',
-	$styled !== '' && str_contains( $page, '<link' ) === false && designLast( $styled, '--brand-color-1' ) === '#112233' && designLast( $styled, '--brand-scale-size' ) === '1.125' && str_contains( $styled, '#9a4b1d' ) === false
+	$styled !== '' && str_contains( $page, '<link' ) === false && designLast( $styled, '--brand-color-1' ) === '#112233' && (float) designLast( $styled, '--brand-scale-size' ) === Design::FACTORS['size']['large'] && str_contains( $styled, '#9a4b1d' ) === false
 	&& str_contains( $styled, '.own { color: red; }' ) === true && str_contains( $styled, '@layer nino.reset, nino.components, nino.theme, project;' ) === true && strpos( $styled, '.own { color: red; }' ) < strpos( $styled, '--brand-color-1: #112233;' ) );
 check( 'the page without the token has the link to the stored bundle and the stored colour: the file is the one it was, byte for byte, and holds none of the draft',
 	str_contains( $plain, '<link rel="stylesheet"' ) === true && str_contains( $plain, 'data-nino-design-preview' ) === false && (string) file_get_contents( $publicFile ) === $publicBefore && designLast( $publicBefore, '--brand-color-1' ) === '#9a4b1d'
@@ -841,7 +875,7 @@ check( 'a token that is none, and a token of another kind, draw the page as it i
 // A draft that names nothing takes the stored stylesheet out of the page of the preview, which is how the standard is seen
 [ , $nothing ] = designCall( $site, 'design/preview', [ 'values' => [] ] );
 $empty = $inside( $visit( \Nino\Preview::QUERY. '='. $nothing['token'] ) );
-check( 'a draft of no values shows the page without the brand of the stored ones, in the same bundle', $empty !== '' && designLast( $empty, '--brand-color-1' ) === '#1c5db8' && str_contains( $empty, '#9a4b1d' ) === false && is_file( $brandFile ) === true );
+check( 'a draft of no values shows the page without the brand of the stored ones, in the same bundle', $empty !== '' && designLast( $empty, '--brand-color-1' ) === designKernel( '--brand-color-1' ) && designKernel( '--brand-color-1' ) !== null && str_contains( $empty, '#9a4b1d' ) === false && is_file( $brandFile ) === true );
 
 // Before anything was saved: no stylesheet of the brand is in the bundle, and the draft has one
 $site = designSite( 'design-preview-first' );
@@ -850,7 +884,7 @@ ninoUser( $site, 'maker@example.com', [ Design::PERM ] );
 [ , $draft ] = designCall( $site, 'design/preview', [ 'values' => [ 'mode' => 'dark', 'text' => 'small' ] ] );
 $first = $inside( $visit( \Nino\Preview::QUERY. '='. $draft['token'] ) );
 check( 'a draft shows before the first save: the project has no stylesheet of the brand, the bundle of the draft has the lines of the draft behind the project\'s own, and the plain page has none of it',
-	designLast( $first, '--brand-scheme' ) === 'dark' && designLast( $first, '--brand-scale-text' ) === '0.9' && strpos( $first, '.own { color: red; }' ) < strpos( $first, '--brand-scheme: dark;' ) && is_file( $sandbox. '/private/assets/brand.css' ) === false
+	designLast( $first, '--brand-scheme' ) === 'dark' && (float) designLast( $first, '--brand-scale-text' ) === Design::FACTORS['text']['small'] && strpos( $first, '.own { color: red; }' ) < strpos( $first, '--brand-scheme: dark;' ) && is_file( $sandbox. '/private/assets/brand.css' ) === false
 	&& str_contains( $visit( '' ), '<link rel="stylesheet"' ) === true && \Nino\Html::getAssets( $site, '/.cache/style.css' ) === [ '/_nino/Nino.css', '/assets/style.css' ] );
 
 // The suggestion stands in the draft where the draft names no value, as it does in the stylesheet
@@ -1389,13 +1423,27 @@ check( 'a second colour that the own style.css sets wins against the brand that 
 $saved = designRoot( (string) file_get_contents( ninoSandboxDir( $site ). '/private/assets/brand.css' ) );
 check( 'a save with the second colour writes it, and no initial', $status === 200 && $saved['--brand-color-2'] === '#112233' && in_array( 'initial', $saved, true ) === false );
 
-// What the panel shows for the second colour: the derived colour, 35 % of the first and 65 % of the ink of Nino.css, and white on it
+// What the panel shows for the second colour: the colour that follows the first - the mix of the first with the ink that Nino.css makes of it - and the colour that reads on it
 Design::restore( $site, [ 'color-1' => '#9a4b1d' ] );
 [ , $open ] = designCall( $site, 'design/open' );
-$derived = Palette::contrast( '#ffffff', '#472d20' );
-check( 'the panel shows for the second colour what the page shows: effective, the palette, the colour written on it and its contrast are those of #472d20, 35 % of #9a4b1d with #1b1d21, and white', Brand::derived( '#9a4b1d' ) === '#472d20' && $open['effective']['color-2'] === '#472d20'
-	&& $open['palette']['colors']['color-2'] === '#472d20' && $open['palette']['colors']['on-color-2'] === '#ffffff' && $open['palette']['contrast']['second'] === floor( $derived * 100 + 1e-9 ) / 100 && $open['palette']['contrast']['second'] > 5.25 && $open['defaults']['color-2'] === '#17233a' );
-check( 'the colours that mix with the ink come out as the page computes them - the ends included, without a tie to round the wrong way: #000000 and #ffffff', Brand::derived( '#000000' ) === '#121315' && Brand::derived( '#ffffff' ) === '#6b6c6f' && Brand::derived( '#111111' ) === '#18191b' );
+$second = Brand::derived( '#9a4b1d' );
+$derived = Palette::contrast( Palette::on( $second ), $second );
+check( 'the panel shows for the second colour what the page shows: effective, the palette, the colour written on it and its contrast are those of the colour that follows the first', Palette::color( $second ) === $second && $second !== '#9a4b1d' && $open['effective']['color-2'] === $second
+	&& $open['palette']['colors']['color-2'] === $second && $open['palette']['colors']['on-color-2'] === Palette::on( $second ) && $open['palette']['contrast']['second'] === floor( $derived * 100 + 1e-9 ) / 100 && $open['defaults']['color-2'] === Brand::DEFAULTS['color-2'] );
+
+// The mix is the one the kernel writes: the share of the first colour and the ink are read from the line --brand-second-from-1 of its Nino.css, and each channel is rounded as the page rounds it
+preg_match( '/^color-mix\( in srgb, var\(--brand-color-1\) (\d+)%, (#[0-9a-f]{6}) \)$/', (string) designKernel( '--brand-second-from-1' ), $mix );
+$mixed = static function( string $colour ) use ( $mix ): string {
+
+	$channels = [];
+
+	foreach( [ 1, 3, 5 ] as $at )
+		$channels[] = sprintf( '%02x', intdiv( (int) $mix[1] * (int) hexdec( substr( $colour, $at, 2 ) ) + ( 100 - (int) $mix[1] ) * (int) hexdec( substr( $mix[2], $at, 2 ) ) + 50, 100 ) );
+
+	return '#'. implode( '', $channels );
+};
+check( 'the colours that mix with the ink come out as the page computes them from the line of Nino.css - the ends included, without a tie to round the wrong way', isset( $mix[2] ) === true
+	&& array_filter( array_merge( $colours, [ '#000000', '#ffffff', '#111111', '#9a4b1d' ] ), static fn( string $colour ): bool => Brand::derived( $colour ) !== $mixed( $colour ) ) === [] );
 
 $suggested['value'] = [ 'color-1' => '#aa0000' ];
 Design::restore( $site, [] );

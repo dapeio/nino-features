@@ -51,6 +51,16 @@ if( $worker === false ) {
 use Nino\Modules\Crm\Db;
 use Nino\Modules\CrmDocuments\Signing;
 
+// The words of the feature, as its text files have them: what a page says is held against them, and no wording is spelled out here. $word() is the text of a key with its
+// placeholders filled, $piece() the longest run of it between its placeholders - what a page shows of it whatever is put in
+$words = [ 'de_DE' => include dirname( __DIR__ ). '/install/text/de_DE.php', 'en_US' => include dirname( __DIR__ ). '/install/text/en_US.php' ];
+$word = static fn( string $name, array $with = [], string $locale = 'de_DE' ): string => strtr( (string) $words[$locale]['[[/feature/crm-documents/'. $name. ']]'], $with );
+$piece = static function( string $name, string $locale = 'de_DE' ) use ( $words ): string {
+	$parts = preg_split( '~\{[a-z-]+\}|%[sdn]~', (string) $words[$locale]['[[/feature/crm-documents/'. $name. ']]'] ) ?: [ '' ];
+	usort( $parts, static fn( string $a, string $b ): int => strlen( $b ) <=> strlen( $a ) );
+	return trim( $parts[0] );
+};
+
 /**
  *	The id a request that is made says, or why not: the answer of an ask for a signature as the process of a race has it
  */
@@ -477,10 +487,10 @@ $startAnn = dpPage( $where, $web, 'ann', '/portal' );
 $linkOf = '/.sign?r='. $sign7;
 $cancelledRow = dpRow( $web, (int) $p4['id'] );
 
-check( 'the row of a document that waits for a signature has the button to Sign, with the way back to the page; the other client sees none of it, and the start page names the document with the same way', $listAnn[0] === 200 && str_contains( $listAnn[2], $linkOf. '&amp;return=' ) === true && str_contains( $listAnn[2], 'Jetzt unterschreiben' ) === true
-	&& str_contains( $listBob[2], $linkOf ) === false && str_contains( $startAnn[2], $linkOf ) === true && str_contains( $startAnn[2], 'Zur Unterschrift' ) === true );
+check( 'the row of a document that waits for a signature has the button to Sign, with the way back to the page; the other client sees none of it, and the start page names the document with the same way', $listAnn[0] === 200 && str_contains( $listAnn[2], $linkOf. '&amp;return=' ) === true && str_contains( $listAnn[2], $word( 'portal-list/sign' ) ) === true && $word( 'portal-list/sign' ) !== ''
+	&& str_contains( $listBob[2], $linkOf ) === false && str_contains( $startAnn[2], $linkOf ) === true && str_contains( $startAnn[2], $word( 'card/row-sign' ) ) === true && $word( 'card/row-sign' ) !== '' );
 check( 'the row of a document whose request was taken back has no button to sign, though the document still names the request', $cancelledRow['sign_id'] !== '' && $cancelledRow['sign_state'] === 'cancelled' && str_contains( $listAnn[2], '/.sign?r='. $cancelledRow['sign_id'] ) === false && str_contains( $startAnn[2], '/.sign?r='. $cancelledRow['sign_id'] ) === false );
-check( 'the row of a signed document has the signed file, and no button to sign', str_contains( $listAnn[2], '/.sign/pdf?r='. dpRow( $web, (int) $p5['id'] )['sign_id']. '&amp;kind=signed' ) === true && str_contains( $listAnn[2], 'Unterschriebene Datei' ) === true && str_contains( $listAnn[2], '/.sign?r='. dpRow( $web, (int) $p5['id'] )['sign_id'] ) === false );
+check( 'the row of a signed document has the signed file, and no button to sign', str_contains( $listAnn[2], '/.sign/pdf?r='. dpRow( $web, (int) $p5['id'] )['sign_id']. '&amp;kind=signed' ) === true && str_contains( $listAnn[2], $word( 'portal-list/signed' ) ) === true && $word( 'portal-list/signed' ) !== '' && str_contains( $listAnn[2], '/.sign?r='. dpRow( $web, (int) $p5['id'] )['sign_id'] ) === false );
 
 $sign5 = dpRow( $web, (int) $p5['id'] )['sign_id'];
 $noteOwn = dpPage( $where, $web, 'ann', '/portal/documents?sign='. $sign5. '&sign-state=signed' );
@@ -497,8 +507,8 @@ $startCat = dpPage( $where, $web, 'cat', '/portal' );
 $noteCat = dpPage( $where, $web, 'cat', '/portal/documents?sign='. $sign5. '&sign-state=signed' );
 
 check( 'the other account of the same client sees no button to sign, no signed file, no entry on its start page and no note of the return for the request of the account that was asked - none of those links would open for it',
-	$listCat[0] === 200 && str_contains( $listCat[2], $linkOf ) === false && str_contains( $listCat[2], '/.sign/pdf?r='. $sign5 ) === false && str_contains( $listCat[2], 'Jetzt unterschreiben' ) === false && str_contains( $listCat[2], 'Unterschriebene Datei' ) === false
-	&& str_contains( $startCat[2], $linkOf ) === false && str_contains( $startCat[2], 'Zur Unterschrift' ) === false && str_contains( $noteCat[2], 'crm-sign__state' ) === false );
+	$listCat[0] === 200 && str_contains( $listCat[2], $linkOf ) === false && str_contains( $listCat[2], '/.sign/pdf?r='. $sign5 ) === false && str_contains( $listCat[2], $word( 'portal-list/sign' ) ) === false && str_contains( $listCat[2], $word( 'portal-list/signed' ) ) === false
+	&& str_contains( $startCat[2], $linkOf ) === false && str_contains( $startCat[2], $word( 'card/row-sign' ) ) === false && str_contains( $noteCat[2], 'crm-sign__state' ) === false );
 
 // What Sign says over what the row stores: a request that the panel took back is no button, and an action works on what Sign says
 $p9 = sgDocument( $web, (int) $ada['id'], 'Ninth privacy' );
@@ -568,7 +578,7 @@ $offNeeds = array_filter( \Nino\Modules\CrmDocuments\Figures::needs( $web ), sta
 Db::exec( $web, 'UPDATE documents SET sign_state = :state WHERE id = :id', [ 'state' => $beforeOff['sign_state'], 'id' => (int) $p7['id'] ] );
 
 check( 'with Sign off a document stored as looked at is no need of the owner, and the row of a signed document has no signed file in the portal: the page of Sign is not there to answer it',
-	$offNeeds === [] && str_contains( $offList[2], 'Fifth privacy' ) === true && str_contains( $offList[2], '/.sign/pdf?r=' ) === false && str_contains( $offList[2], 'Unterschriebene Datei' ) === false );
+	$offNeeds === [] && str_contains( $offList[2], 'Fifth privacy' ) === true && str_contains( $offList[2], '/.sign/pdf?r=' ) === false && str_contains( $offList[2], $word( 'portal-list/signed' ) ) === false );
 
 \Nino\Features::activate( $web, 'sign' );
 $web = sgWeb( $where );
@@ -756,7 +766,7 @@ $goneAnswers = [ dpAnswer( $g, 'crm-documents/sign-remind', [ 'id' => $goneDoc['
 
 check( 'the only request of the site is that of an account that Members deletes: Sign takes it away with the account, the index holds none, and the document says it is cancelled - an empty index is no unreadable one - while its row is not written; the portal shows the other account no row of it',
 	$goneOnly === true && $removed === 'ok' && $goneIndex === [] && $goneRow['sign_state'] === 'requested' && ( $goneGet['sign_state'] ?? '' ) === 'cancelled' && $goneAfter === $goneRow
-	&& str_contains( $goneList[2], '/.sign?r='. $goneRow['sign_id'] ) === false && str_contains( $goneList[2], 'Jetzt unterschreiben' ) === false );
+	&& str_contains( $goneList[2], '/.sign?r='. $goneRow['sign_id'] ) === false && str_contains( $goneList[2], $word( 'portal-list/sign' ) ) === false );
 
 $goneAsk = sgPost( $g, 'crm-documents/sign', [ 'id' => $goneDoc['id'], 'account' => $kimB['id'], 'notify' => false ] );
 $goneNew = dpRow( $g, (int) $goneDoc['id'] );

@@ -30,6 +30,45 @@ defined( 'NINO_FEATURES_DIR' ) === false || exit( "crm-exercises-calendar-smoke.
 define( 'NINO_FEATURES_DIR', $features );
 require $root. '/tests/harness.php';
 
+/**	The words that ship - of the feature, of the features beside it and of the kernel - as the text files have them: what a page says is held against them, and no wording is spelled out in this suite.
+	shippedWord() is the text of a key with its placeholders filled - a key without a text ends the run -, shippedPiece() the longest run of it between
+	its placeholders and the characters a page writes as entities: what a page shows of it whatever is put in	*/
+function shippedWord( string $key, array $with = [], string $locale = 'de_DE' ): string {
+
+	static $words = [];
+
+	if( isset( $words[$locale] ) === false ) {
+
+		// The files of the feature itself first, then those of the features beside it and of the kernel: a key the feature has is never read from another
+		$root = getenv( 'NINO_ROOT' ) ?: dirname( __DIR__, 3 );
+		$words[$locale] = [];
+
+		foreach( [ dirname( __DIR__ ). '/', dirname( __DIR__, 2 ). '/*/', $root. '/_admin/', $root. '/_admin/Nino/Modules/*/', $root. '/_nino/Nino/Modules/*/' ] as $base )
+			foreach( [ 'install/text', 'text', 'Surface/text' ] as $dir )
+				foreach( glob( $base. $dir. '/'. $locale. '.php' ) ?: [] as $file )
+					$words[$locale] += (array) include $file;
+	}
+
+	$said = $words[$locale]['[['. $key. ']]'] ?? $words[$locale][$key] ?? null;
+
+	if( is_string( $said ) === false || trim( $said ) === '' )
+		throw new \RuntimeException( 'no text for '. $key. ' in '. $locale );
+
+	return strtr( $said, $with );
+}
+
+function shippedPiece( string $key, string $locale = 'de_DE' ): string {
+
+	// A page writes & < > " and ' as entities: a run of the text ends at them as it ends at a placeholder
+	$parts = preg_split( '~\{[a-z-]+\}|%[sdn]|[&<>"\']~', shippedWord( $key, [], $locale ) ) ?: [ '' ];
+	usort( $parts, static fn( string $a, string $b ): int => strlen( $b ) <=> strlen( $a ) );
+
+	if( trim( $parts[0] ) === '' )
+		throw new \RuntimeException( 'no run of text in '. $key. ' in '. $locale );
+
+	return trim( $parts[0] );
+}
+
 date_default_timezone_set( 'UTC' );
 
 register_shutdown_function( static function() use ( $features ): void {
@@ -268,7 +307,7 @@ check( 'each day of the week says how many exercises are due on it: the ones wit
 check( 'each day is a link to itself that keeps the view and the first day, and leads to the exercises of the day; the day says its weekday, its date and its count for a screen reader', $w['2026-12-17']['href'] === '/portal/exercises?show=week&from=2026-12-16&day=2026-12-17#exercises-day' && $w['2026-12-17']['said'] === 'Donnerstag, 17.12.2026, 5 Übungen' && $w['2026-12-16']['said'] === 'Mittwoch, 16.12.2026, 4 Übungen, Heute' );
 check( 'the bar names the week, has back, today and forward as links that move the first day and the chosen day by seven days, and the switch has three links of which the one that is on is current', str_contains( (string) $week[2], '<p class="crm-ex__period">16.12.2026 – 22.12.2026</p>' )
 	&& str_contains( (string) $week[2], 'href="/portal/exercises?show=week&amp;from=2026-12-09&amp;day=2026-12-09"' ) && str_contains( (string) $week[2], 'href="/portal/exercises?show=week&amp;from=2026-12-23&amp;day=2026-12-23"' ) && str_contains( (string) $week[2], 'href="/portal/exercises?show=week&amp;from=2026-12-16&amp;day=2026-12-16"' )
-	&& preg_match( '~<a class="crm-ex__switch-link" href="/portal/exercises\?show=week&amp;from=2026-12-16&amp;day=2026-12-16" aria-current="true">Woche</a>~', (string) $week[2] ) === 1 && str_contains( (string) $week[2], '>Monat</a>' ) && str_contains( (string) $week[2], '>Liste</a>' )
+	&& preg_match( '~<a class="crm-ex__switch-link" href="/portal/exercises\\?show=week&amp;from=2026-12-16&amp;day=2026-12-16" aria-current="true">'. preg_quote( shippedWord( '/feature/crm-exercises/portal/show-week' ), '~' ). '</a>~', (string) $week[2] ) === 1 && str_contains( (string) $week[2], '>'. shippedWord( '/feature/crm-exercises/portal/show-month' ). '</a>' ) && str_contains( (string) $week[2], '>'. shippedWord( '/feature/crm-exercises/portal/show-list' ). '</a>' )
 	&& substr_count( (string) $week[2], 'crm-ex__switch-link" href="/portal/exercises?show=week&amp;from=2026-12-16&amp;day=2026-12-16" aria-current="true"' ) === 1 && preg_match_all( '~crm-ex__switch-link" href="[^"]*" aria-current="true"~', (string) $week[2] ) === 1 );
 
 $month = $get( 'ann', '/portal/exercises?show=month&from=2026-12-10&day=2026-12-10' );
@@ -292,7 +331,7 @@ check( 'February 2027 begins on a Monday and ends on a Sunday: four rows of the 
 
 $daysList = $get( 'ann', '/portal/exercises?show=list&from=2026-12-10&day=2026-12-10' );
 $dl = pcDays( $daysList );
-check( 'the list is the days of the calendar month that have an exercise, one line each in order - every day of December here, since two assignments have no day - with the words for the count', count( $dl ) === 31 && $dl[0]['day'] === '2026-12-01' && $dl[30]['day'] === '2026-12-31' && str_contains( (string) $daysList[2], 'crm-ex__days' ) && $dl[15]['said'] === 'Mittwoch, 16.12.2026, 4 Übungen, Heute' && str_contains( (string) $daysList[2], '<span class="crm-ex__day-sum">4</span><span class="crm-ex__day-unit">Übungen</span>' ) );
+check( 'the list is the days of the calendar month that have an exercise, one line each in order - every day of December here, since two assignments have no day - with the words for the count', count( $dl ) === 31 && $dl[0]['day'] === '2026-12-01' && $dl[30]['day'] === '2026-12-31' && str_contains( (string) $daysList[2], 'crm-ex__days' ) && $dl[15]['said'] === 'Mittwoch, 16.12.2026, 4 Übungen, Heute' && str_contains( (string) $daysList[2], '<span class="crm-ex__day-sum">4</span><span class="crm-ex__day-unit">'. shippedWord( '/feature/crm-exercises/portal/unit-many' ). '</span>' ) );
 
 echo "The exercises of the chosen day\n";
 
@@ -317,8 +356,8 @@ $r = $post( 'ann', $f );
 check( 'a post marks that day: a 303 to the same view with the place of the card; one row for the account at that day, one line of the logbook with the day in it',
 	$r[0] === 303 && $locate( $r ) === '/portal/exercises?show=week&from=2026-12-16&day=2026-12-16&item='. $item['rhythm']. '&done-state=done#exercise-'. $item['rhythm'] && $marks() === [ [ $item['rhythm'], 'ann', '2026-12-16' ] ] && $ada( 'exercise-done' ) === [ [ 'exercise-done', (string) $item['rhythm'], 'ann@example.org', [ 'title' => 'Rhythm', 'day' => '2026-12-16' ] ] ] );
 $landed = $get( 'ann', $locate( $r ) );
-check( 'the page it leads to is that day in that view, says it in the card of the assignment - done, with the button that takes it back - and the overview is the same week', $landed[0] === 200 && pcDates( $landed ) === pcDates( $day16 ) && str_contains( pcCard( $landed, $item['rhythm'] ), 'Als erledigt markiert.' ) && str_contains( pcCard( $landed, $item['rhythm'] ), 'crm-ex__card--done' ) && $form( $landed, $item['rhythm'] )['on'] === '0'
-	&& str_contains( pcCard( $landed, $item['scales'] ), 'Als erledigt markiert.' ) === false );
+check( 'the page it leads to is that day in that view, says it in the card of the assignment - done, with the button that takes it back - and the overview is the same week', $landed[0] === 200 && pcDates( $landed ) === pcDates( $day16 ) && str_contains( pcCard( $landed, $item['rhythm'] ), shippedPiece( '/feature/crm-exercises/portal/state-done' ) ) && str_contains( pcCard( $landed, $item['rhythm'] ), 'crm-ex__card--done' ) && $form( $landed, $item['rhythm'] )['on'] === '0'
+	&& str_contains( pcCard( $landed, $item['scales'] ), shippedPiece( '/feature/crm-exercises/portal/state-done' ) ) === false );
 check( 'the same post a second time changes nothing and writes no second line', $locate( $post( 'ann', $f ) ) === $locate( $r ) && count( $marks() ) === 1 && count( $ada( 'exercise-done' ) ) === 1 );
 $other = $get( 'ann', '/portal/exercises?day=2026-12-17&from=2026-12-16&show=week' );
 check( 'yesterday\'s mark does not make today done: the next day shows the same assignment open - and a day with the mark shows it as done, the page of another account shows it open', array_column( array_filter( pcCards( $other ), static fn( array $card ): bool => $card[0] === $item['rhythm'] ), 2 ) === [ false ] && array_column( array_filter( pcCards( $landed ), static fn( array $card ): bool => $card[0] === $item['rhythm'] ), 2 ) === [ true ]
@@ -390,7 +429,7 @@ check( 'the 19th has only the ones with no day and the endless one: with Scales 
 $bobOnly = pePlan( $where, $owner, $ids['dan'], [ [ '00003', [ 'mode' => 'permanent' ] ], [ '00002', [ 'mode' => 'permanent', 'day' => '2026-12-16' ] ] ] );
 pcView( $where, $owner, $ids['dan'], 'calendar' );
 $permanentOnly = $get( 'dan', '/portal/exercises?show=week&from=2026-12-16' );
-check( 'a day with only permanent exercises has a count and no sign - not an empty one that says "all done"', array_column( pcDays( $permanentOnly ), 'count', 'day' )['2026-12-16'] === 2 && str_contains( (string) $permanentOnly[2], 'crm-ex__day-done' ) === false && str_contains( (string) $permanentOnly[2], 'alles erledigt' ) === false );
+check( 'a day with only permanent exercises has a count and no sign - not an empty one that says "all done"', array_column( pcDays( $permanentOnly ), 'count', 'day' )['2026-12-16'] === 2 && str_contains( (string) $permanentOnly[2], 'crm-ex__day-done' ) === false && str_contains( (string) $permanentOnly[2], shippedPiece( '/feature/crm-exercises/portal/all-done' ) ) === false );
 peRun( $where, 'DELETE FROM exercise_done' );
 
 echo "The turn of a plan from the list to the calendar and back\n";
@@ -526,22 +565,22 @@ check( 'the overview counts them on the Mondays of the week and of the month tha
 echo "The states\n";
 
 $dan = $get( 'cleo', '/portal/exercises?day=2027-03-20', '2027-03-20 12:00:00' );
-check( 'a day with nothing due says so in a sentence in the place of the cards, and the overview is above it', $dan[0] === 200 && str_contains( (string) $dan[2], 'An diesem Tag steht nichts für Dich an.' ) && pcCards( $dan ) === [] && count( pcDays( $dan ) ) === 7 );
-check( 'the list of a month with nothing is that sentence of the month, not an empty list', str_contains( (string) $get( 'cleo', '/portal/exercises?show=list&from=2027-02-10', '2027-03-20 12:00:00' )[2], 'In diesem Monat steht nichts für Dich an.' ) && str_contains( (string) $get( 'cleo', '/portal/exercises?show=list&from=2027-02-10', '2027-03-20 12:00:00' )[2], 'crm-ex__days' ) === false );
+check( 'a day with nothing due says so in a sentence in the place of the cards, and the overview is above it', $dan[0] === 200 && str_contains( (string) $dan[2], shippedPiece( '/feature/crm-exercises/portal/day-empty' ) ) && pcCards( $dan ) === [] && count( pcDays( $dan ) ) === 7 );
+check( 'the list of a month with nothing is that sentence of the month, not an empty list', str_contains( (string) $get( 'cleo', '/portal/exercises?show=list&from=2027-02-10', '2027-03-20 12:00:00' )[2], shippedPiece( '/feature/crm-exercises/portal/list-empty' ) ) && str_contains( (string) $get( 'cleo', '/portal/exercises?show=list&from=2027-02-10', '2027-03-20 12:00:00' )[2], 'crm-ex__days' ) === false );
 check( 'a client with no assignments - in a plan that is a calendar - is told that nothing is assigned yet, with no overview', ( static function() use ( $where, $owner, $ids, $get ): bool {
 
 	pcView( $where, $owner, $ids['dan'], 'calendar' );
 	peRun( $where, 'DELETE FROM exercise_items WHERE client_id = :c', [ 'c' => $ids['dan'] ] );
 	$r = $get( 'dan', '/portal/exercises' );
 
-	return $r[0] === 200 && str_contains( (string) $r[2], 'Im Moment hat' ) && str_contains( (string) $r[2], 'crm-ex__month' ) === false && str_contains( (string) $r[2], 'crm-ex__week' ) === false;
+	return $r[0] === 200 && str_contains( (string) $r[2], shippedPiece( '/feature/crm-exercises/portal/empty' ) ) && str_contains( (string) $r[2], 'crm-ex__month' ) === false && str_contains( (string) $r[2], 'crm-ex__week' ) === false;
 } )() );
 $type = (string) file_get_contents( $where. '/private/elements/crm-exercises.php' );
 file_put_contents( $where. '/private/elements/crm-exercises.php', "<?php\nreturn 'broken';\n" );
 $broken = $get( 'ann', '/portal/exercises' );
 $brokenPost = $post( 'ann', $one( $item['arp'], '2026-12-18' ) );
 file_put_contents( $where. '/private/elements/crm-exercises.php', $type );
-check( 'a type that cannot be read is said: the exercises cannot be loaded - never that there are none, no overview, no card; the post is a 503 with Retry-After and writes nothing', $broken[0] === 200 && str_contains( (string) $broken[2], 'Die Übungen lassen sich gerade nicht laden.' ) && str_contains( (string) $broken[2], 'Im Moment hat' ) === false && pcDays( $broken ) === [] && $brokenPost[0] === 503 && ( $brokenPost[1]['Retry-After'] ?? '' ) === '5' && $marks() === [] && ninoWarnings() === [] );
+check( 'a type that cannot be read is said: the exercises cannot be loaded - never that there are none, no overview, no card; the post is a 503 with Retry-After and writes nothing', $broken[0] === 200 && str_contains( (string) $broken[2], shippedPiece( '/feature/crm-exercises/portal/unavailable' ) ) && str_contains( (string) $broken[2], shippedPiece( '/feature/crm-exercises/portal/empty' ) ) === false && pcDays( $broken ) === [] && $brokenPost[0] === 503 && ( $brokenPost[1]['Retry-After'] ?? '' ) === '5' && $marks() === [] && ninoWarnings() === [] );
 check( 'the first and the last day of a plan have no day before and after: the week of the 2000-01-01 has no link back, the month of December 2100 none forward', str_contains( (string) $get( 'ann', '/portal/exercises?from=2000-01-01&day=2000-01-01' )[2], 'from=1999-12-25' ) === false && str_contains( (string) $get( 'ann', '/portal/exercises?show=month&from=2100-12-05&day=2100-12-05' )[2], 'from=2101-01-01' ) === false && $get( 'ann', '/portal/exercises?show=month&from=2100-12-05&day=2100-12-05' )[0] === 200
 	&& pcDays( $get( 'ann', '/portal/exercises?show=month&from=2000-01-05&day=2000-01-05' ) )[0]['link'] === false );
 

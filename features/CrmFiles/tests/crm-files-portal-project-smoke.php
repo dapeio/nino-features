@@ -35,6 +35,45 @@ defined( 'NINO_FEATURES_DIR' ) === false || exit( "crm-files-portal-project-smok
 define( 'NINO_FEATURES_DIR', $features );
 require $root. '/tests/harness.php';
 
+/**	The words that ship - of the feature, of the features beside it and of the kernel - as the text files have them: what a page says is held against them, and no wording is spelled out in this suite.
+	shippedWord() is the text of a key with its placeholders filled - a key without a text ends the run -, shippedPiece() the longest run of it between
+	its placeholders and the characters a page writes as entities: what a page shows of it whatever is put in	*/
+function shippedWord( string $key, array $with = [], string $locale = 'de_DE' ): string {
+
+	static $words = [];
+
+	if( isset( $words[$locale] ) === false ) {
+
+		// The files of the feature itself first, then those of the features beside it and of the kernel: a key the feature has is never read from another
+		$root = getenv( 'NINO_ROOT' ) ?: dirname( __DIR__, 3 );
+		$words[$locale] = [];
+
+		foreach( [ dirname( __DIR__ ). '/', dirname( __DIR__, 2 ). '/*/', $root. '/_admin/', $root. '/_admin/Nino/Modules/*/', $root. '/_nino/Nino/Modules/*/' ] as $base )
+			foreach( [ 'install/text', 'text', 'Surface/text' ] as $dir )
+				foreach( glob( $base. $dir. '/'. $locale. '.php' ) ?: [] as $file )
+					$words[$locale] += (array) include $file;
+	}
+
+	$said = $words[$locale]['[['. $key. ']]'] ?? $words[$locale][$key] ?? null;
+
+	if( is_string( $said ) === false || trim( $said ) === '' )
+		throw new \RuntimeException( 'no text for '. $key. ' in '. $locale );
+
+	return strtr( $said, $with );
+}
+
+function shippedPiece( string $key, string $locale = 'de_DE' ): string {
+
+	// A page writes & < > " and ' as entities: a run of the text ends at them as it ends at a placeholder
+	$parts = preg_split( '~\{[a-z-]+\}|%[sdn]|[&<>"\']~', shippedWord( $key, [], $locale ) ) ?: [ '' ];
+	usort( $parts, static fn( string $a, string $b ): int => strlen( $b ) <=> strlen( $a ) );
+
+	if( trim( $parts[0] ) === '' )
+		throw new \RuntimeException( 'no run of text in '. $key. ' in '. $locale );
+
+	return trim( $parts[0] );
+}
+
 $signals = sys_get_temp_dir(). '/nino-crm-files-project-signals-'. bin2hex( random_bytes( 6 ) );
 
 if( $worker === false ) {
@@ -275,7 +314,7 @@ check( 'the preview lists the titles - Song with its newer version - and the pla
 check( 'the versions of the title are listed - the newer first - and the open one is marked; the removed file of another title says that it is removed', str_contains( $preview[1], 'Song.02.mp3' ) && str_contains( $preview[1], 'Song.01.mp3' ) && strpos( $preview[1], 'Song.02.mp3' ) < strpos( $preview[1], 'Song.01.mp3' ) && preg_match( '~aria-current="true">Song.02.mp3~', $preview[1] ) === 1 && str_contains( $preview[1], 'Other' ) );
 check( 'a file the member may not list - hidden - is in no tab, and the files of another client are in none', str_contains( (string) $p[2], 'Hidden' ) === false && str_contains( (string) $p[2], 'Draft' ) === false && str_contains( (string) $p[2], 'Secret' ) === false );
 check( 'the files tab lists the final files - the removed one with its sentence and no way to open it - and the media tab the rest', $files !== null && str_contains( $files[1], 'Master.mp3' ) && str_contains( $files[1], 'Booklet.pdf' ) && str_contains( $files[1], 'Old.wav' ) && str_contains( $files[1], 'data-files-gone' ) && $media !== null && str_contains( $media[1], 'Cover.png' ) && str_contains( $media[1], 'Song.0' ) === false );
-check( 'the download of the project is closed: no way to save a file, no way to take all home, and the sentence that says so', str_contains( (string) $p[2], '?download=1' ) === false && str_contains( (string) $p[2], 'final.zip' ) === false && $has( $p, 'noch nicht freigegeben' ) );
+check( 'the download of the project is closed: no way to save a file, no way to take all home, and the sentence that says so', str_contains( (string) $p[2], '?download=1' ) === false && str_contains( (string) $p[2], 'final.zip' ) === false && $has( $p, shippedPiece( '/feature/crm-files/project/locked' ) ) );
 check( 'a name that is markup is text on the page: escaped, its place is no place of the template, and a tag in it is no tag', $media !== null && str_contains( $media[1], '&lt;img src=x onerror=alert(1)&gt;' ) && str_contains( (string) $p[2], '<img src=x' ) === false && str_contains( $media[1], 'Alle Final-Dateien' ) === false );
 
 \Nino\Modules\Crm\Db::exec( $web, 'UPDATE client_accounts SET visited_before = :b WHERE member_id = :m', [ 'b' => gmdate( 'Y-m-d\TH:i:s\Z', time() - 3600 ), 'm' => $ann['id'] ] );
@@ -366,7 +405,7 @@ echo "Saving one file and the ZIP while the download is open\n";
 
 $p = $page( 'ann' );
 $files = $section( $p, 'files' );
-check( 'with the download open each file has the way to save it, the files tab has the way to take all home, and the sentence of the closed download is gone', $files !== null && str_contains( $files[1], '/.files/'. $id( $final1 ). '?download=1' ) && str_contains( $files[1], 'href="/.crm/files/final.zip?project='. $mixId. '"' ) && $has( $p, 'noch nicht freigegeben' ) === false );
+check( 'with the download open each file has the way to save it, the files tab has the way to take all home, and the sentence of the closed download is gone', $files !== null && str_contains( $files[1], '/.files/'. $id( $final1 ). '?download=1' ) && str_contains( $files[1], 'href="/.crm/files/final.zip?project='. $mixId. '"' ) && $has( $p, shippedPiece( '/feature/crm-files/project/locked' ) ) === false && $has( $p, shippedPiece( '/feature/crm-files/project/locked-one' ) ) === false );
 check( 'the way to save a removed file is not drawn, and the one of a hidden file is not either', str_contains( (string) $p[2], '/.files/'. $id( $finalGone ). '?download=1' ) === false && str_contains( (string) $p[2], $id( $hidden ) ) === false );
 check( 'a member saves a final file through the route of Files with its bytes, and a removed file is not given', ( function() use ( $get, $id, $final1, $finalGone ): bool {
 	$r = $get( 'ann', '/.files/'. $id( $final1 ). '?download=1' );

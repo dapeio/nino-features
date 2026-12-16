@@ -1091,7 +1091,7 @@ const yes = function( w ) {
 
 	click( card, inMain( card, '[data-tab="history"]' )[0] );
 	await settle();
-	check( '...the history is the times it was made, finalised, sent, reminded - oldest first - and no line of a package that is not there', inMain( card, '#tab li' ).length >= 3 && textOf( inMain( card, '#tab li' )[0] ).indexOf( 'Als Entwurf angelegt' ) > -1 );
+	check( '...the history is the times it was made, finalised, sent, reminded - oldest first - and no line of a package that is not there', inMain( card, '#tab li' ).length >= 3 && textOf( inMain( card, '#tab li' )[0] ).indexOf( texts['doc.history-created'] ) > -1 && texts['doc.history-created'] !== '' );
 	click( card, inMain( card, '[data-tab="notes"]' )[0] );
 	await settle();
 	check( '...the notes are kept: a text that is saved with its own post, and nothing else', inMain( card, '#notes' )[0].value === 'Call on Monday' );
@@ -1644,7 +1644,7 @@ const yes = function( w ) {
 
 	click( fresh, inMain( fresh, '#finalise' )[0] );
 	await settle();
-	check( 'finalising asks first: the draft is stored, the number is given and the file made, and after that nothing can change', fresh.dialogs.length === 1 && hasText( fresh.dialogs[0], 'Die Nummer wird vergeben' ) && fresh.all( 'crm-documents/finalise' ).length === 0 );
+	check( 'finalising asks first: the draft is stored, the number is given and the file made, and after that nothing can change', fresh.dialogs.length === 1 && hasText( fresh.dialogs[0], texts['doc.finalise-text'] ) && texts['doc.finalise-text'] !== texts['doc.finalise-text-plain'] && fresh.all( 'crm-documents/finalise' ).length === 0 );
 	yes( fresh );
 	await settle();
 	check( '...a day of this year needs no more: finalise is posted with the id and no year, and the card of the document opens', fresh.last( 'crm-documents/finalise' ).data.id === '20' && fresh.last( 'crm-documents/finalise' ).data.closed_year === undefined && fresh.location.hash === '#document-20' );

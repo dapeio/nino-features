@@ -59,8 +59,11 @@ namespace Nino\Modules\Crm {
 		private const string FAILED = './crm/db/failed';
 		private const string PRAGMA_LOG = './crm/db/pragmas';
 
-		// What is set on every connection, in this order: the wait for a lock, the keys between tables, the journal that keeps the file whole, and the zeroing of what a deletion frees
-		private const array PRAGMAS = [ 'busy_timeout = '. self::BUSY, 'foreign_keys = ON', 'journal_mode = DELETE', 'secure_delete = ON' ];
+		// How long the connections of the request wait for a lock where that is not BUSY: app data may carry a shorter time under this key, for a test that holds a lock (see busy())
+		private const string WAIT = './crm/db/wait';
+
+		// What is set on every connection after the wait for a lock (busy()), in this order: the keys between tables, the journal that keeps the file whole, and the zeroing of what a deletion frees
+		private const array PRAGMAS = [ 'foreign_keys = ON', 'journal_mode = DELETE', 'secure_delete = ON' ];
 
 		// The statements the runner of a deletion may not run inside the transaction of the core: the ones that begin, end or leave it, change the connection or the file
 		private const string OUTSIDE = '/^(?:\s|--[^\n]*(?:\n|$)|\/\*.*?\*\/)*(?:BEGIN|COMMIT|END|ROLLBACK|SAVEPOINT|RELEASE|ATTACH|DETACH|PRAGMA|VACUUM)\b/isD';
@@ -71,6 +74,21 @@ namespace Nino\Modules\Crm {
 		// The shape of a table name a package may have, and of the time written to the register
 		private const string TABLE = '/^[a-z][a-z0-9_]{0,62}$/D';
 		private const string TIME = 'Y-m-d\TH:i:s\Z';
+
+		/**
+		 *	How long a connection of the request waits for a lock another process holds, in milliseconds: BUSY - or the shorter time app data carries under
+		 *	WAIT, which a test that holds a lock sets so that its waits are no five seconds each. A time that is longer than BUSY, or none, is BUSY
+		 *
+		 *	@param		array 		$appData
+		 *
+		 *	@return 	int
+		 */
+		private static function busy( array $appData ): int {
+
+			$wait = (int) ( $appData[self::WAIT] ?? self::BUSY );
+
+			return $wait > 0 && $wait < self::BUSY ? $wait : self::BUSY;
+		}
 
 		/**
 		 *	The connection to the database, opened and checked on first use: a file that is not there is made with the core's schema, one that is the core's
@@ -247,7 +265,7 @@ namespace Nino\Modules\Crm {
 			// which runs as 8.4, reports method_exists( \PDO::class, 'connect' ) as always true
 			$pdo = \PHP_VERSION_ID >= 80400 ? \PDO::connect( 'sqlite:'. $file, null, null, $options ) : new \PDO( 'sqlite:'. $file, null, null, $options );
 
-			foreach( self::PRAGMAS as $pragma ) {
+			foreach( array_merge( [ 'busy_timeout = '. self::busy( $appData ) ], self::PRAGMAS ) as $pragma ) {
 				$pdo->exec( 'PRAGMA '. $pragma );
 				$appData[self::PRAGMA_LOG][$file][] = $pragma;
 			}

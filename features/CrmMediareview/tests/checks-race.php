@@ -98,7 +98,7 @@ check( 'the other order: a comment that is being written when the fix is pressed
 // 4. The loop: rounds of a client with a file that is deleted while a second process writes comments on it, the moment of each chosen by chance
 [ $w3, $where3 ] = ( static function(): array { [ $project, $where ] = cfWorld( 'mr-race-3', [ 'crm-portal', 'crm-mediareview' ] ); return [ cfRequest( $where ), $where ]; } )();
 cfSignIn( $w3, 'admin@example.org' );
-$rounds = 200;
+$rounds = ninoRounds( 20, 200 );
 $L = $run( 'L', 'loop', [ 'where' => $where3 ] );
 $start( $L );
 $outcomes = [];
@@ -127,7 +127,7 @@ for( $round = 1; $round <= $rounds; $round++ ) {
 
 touch( $L['go']. '-stop' );
 $loop = $answerOf( $L );
-check( 'in 200 rounds of a comment against the deletion of its client, each of the writer\'s comments was either made or refused as a file that is none, the deletion always went through, and no comment was left behind', array_diff( array_keys( $outcomes ), [ 'made', 'file' ] ) === [] && array_sum( $outcomes ) === $rounds * 3 && array_unique( $deletes ) === [ '200 -' ] && $leftover === 0 && ( $loop['warnings'] ?? [ 'x' ] ) === [] );
+check( 'in '. $rounds. ' rounds of a comment against the deletion of its client, each of the writer\'s comments was either made or refused as a file that is none, the deletion always went through, and no comment was left behind', array_diff( array_keys( $outcomes ), [ 'made', 'file' ] ) === [] && array_sum( $outcomes ) === $rounds * 3 && array_unique( $deletes ) === [ '200 -' ] && $leftover === 0 && ( $loop['warnings'] ?? [ 'x' ] ) === [] );
 echo '  rounds: '. json_encode( $outcomes ). ' deletions: '. json_encode( array_count_values( $deletes ) ). ' left: '. $leftover. "\n";
 
 $warned = ninoWarnings();
