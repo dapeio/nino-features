@@ -477,7 +477,7 @@ check( 'the blocks of the pool together bring at most '. \Nino\Modules\ThemeLab\
 
 // The blocks of pages share a short list of looks; one more look needs the word of the owner of the pool. Heads and feet are not held to it
 $budget = [
-	'section-col' => [ 'outline', 'shadow', 'feature', 'quote', 'stat' ], 'section-row' => [ 'ruled' ], 'section-subtitle' => [ 'kicker' ], 'image' => [ 'round' ], 'section-wrap' => [ 'slim' ],
+	'section-col' => [ 'outline', 'shadow', 'feature', 'stat' ], 'section-row' => [ 'ruled' ], 'section-subtitle' => [ 'kicker' ], 'image' => [ 'round' ], 'section-wrap' => [ 'slim' ],
 	'accordion' => [ 'boxed' ], 'icon' => [ 'circle' ], 'tabs' => [ 'pills' ], 'slider' => [ 'cards' ], 'counter' => [ 'tile' ],
 ];
 $beyond = [];
@@ -593,6 +593,41 @@ foreach( $folders as $name => $folder )
 				$eyebrows[] = $name. '/'. $path. ': '. $node['n'];
 
 check( 'no template of the pool names the look eyebrow, and the folder of the look pool has no entry of it'. ( $eyebrows !== [] ? ': '. json_encode( $eyebrows ) : '' ), $eyebrows === [] && is_dir( dirname( __DIR__ ). '/pool-looks/section-title-eyebrow' ) === false );
+
+// The blocks of testimonials draw each quotation with the quote component, with its name and role as places of the block and the portrait of the one-portrait form as the image of the quote; the looks that quoted a column or a text are not in the pool, nor in the part of a block
+$quoted = [];
+$asked = [ 'testimonials' => [ 'block.tpl' => 3, 'variants/single.tpl' => 1, 'variants/portrait.tpl' => 1 ], 'testimonial-slider' => [ 'block.tpl' => 6, 'variants/cards.tpl' => 6 ] ];
+
+foreach( $asked as $name => $paths )
+	foreach( $paths as $path => $count ) {
+
+		$nodes = dlvNodes( $parse( $folders[$name][$path] ?? '' ) );
+		$quotes = array_values( array_filter( $nodes, static fn( array $node ): bool => $node['n'] === 'quote' ) );
+		$image = $path === 'variants/portrait.tpl' ? '~portrait' : null;
+
+		if( count( $quotes ) !== $count || count( array_filter( $nodes, static fn( array $node ): bool => $node['n'] === 'text' || ( $node['a']['look'] ?? '' ) === 'quote' ) ) !== 0 )
+			$quoted[] = $name. '/'. $path. ': '. count( $quotes ). ' quotes';
+
+		foreach( $quotes as $node )
+			if( ( $node['s'] ?? '' ) !== '~quote' || ( $node['a']['name'] ?? '' ) !== '~name' || ( $node['a']['role'] ?? '' ) !== '~role' || ( $node['a']['image'] ?? null ) !== $image )
+				$quoted[] = $name. '/'. $path. ': a quote with '. json_encode( [ $node['s'] ?? null, $node['a'] ?? null ] );
+	}
+
+foreach( [ 'testimonials', 'testimonial-slider' ] as $name )
+	foreach( $folders[$name] as $path => $bytes )
+		if( str_starts_with( $path, 'parts/' ) === true && str_contains( $bytes, '"quote"' ) === true )
+			$quoted[] = $name. '/'. $path. ': a look of quote';
+
+// The looks of the pool of looks that name the word quote: only the form of the quote component, none of a column or a text
+$quoteLooks = [];
+
+foreach( glob( dirname( $pool ). '/pool-looks/*/parts/*/part.json' ) ?: [] as $file )
+	foreach( (array) ( ( (array) json_decode( (string) file_get_contents( $file ), true ) )['looks'] ?? [] ) as $component => $words )
+		foreach( array_keys( (array) $words ) as $word )
+			if( str_contains( (string) $word, 'quote' ) === true || $component === 'quote' )
+				$quoteLooks[] = $component. '.'. $word;
+
+check( 'the blocks of testimonials draw each quotation with the quote component, name, role and portrait as its places, and bring no look for it; the pool of looks has the bar form of the component and no look of the word quote for a column or a text'. ( $quoted !== [] ? ': '. json_encode( $quoted ) : '' ), $quoted === [] && is_dir( $pool. '/testimonials/parts' ) === false && $quoteLooks === [ 'quote.bar' ] );
 
 // The lite form of the description foot ends with an empty column: footer.css counts .footer-col:last-child as the column of the contact details, and without it that rule would meet the menu
 $cols = array_values( array_filter( (array) ( $parse( $folders['footer-description']['variants/lite.tpl'] ?? '' )[0]['c'] ?? [] ), static fn( array $node ): bool => ( $node['n'] ?? '' ) === 'footer-col' ) );

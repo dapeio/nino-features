@@ -1,18 +1,18 @@
 {
 	"contract": "basis@^1.0",
 	"looks": {
-		"text": {
-			"quote": {
+		"quote": {
+			"bar": {
 				"label": {
-					"de_DE": "Zitat",
-					"en_US": "Quote"
+					"de_DE": "Balken",
+					"en_US": "Bar"
 				},
 				"directions": [
 					"editorial",
 					"fine"
 				],
 				"tokens": {
-					"text.size": "125%"
+					"quote.size": "125%"
 				}
 			}
 		}

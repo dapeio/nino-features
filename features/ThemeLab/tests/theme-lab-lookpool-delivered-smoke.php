@@ -412,6 +412,7 @@ $said = [
 	'protected-form-bold' => [ 'protected-form.radius' => '0' ],
 	'protected-form-line' => [ 'protected-form.radius' => '0' ],
 	'protected-form-pill' => [ 'protected-form.radius' => '999px' ],
+	'quote-bar' => [ 'quote.size' => '125%' ],
 	'search-form-bold' => [ 'search-form.radius' => '0' ],
 	'search-form-joined' => [ 'search-form.gap' => '0' ],
 	'search-form-line' => [ 'search-form.radius' => '0' ],
@@ -425,7 +426,6 @@ $said = [
 	'section-col-offset' => [ 'section-col.line' => '300%', 'section-col.radius' => '0' ],
 	'section-col-outline' => [ 'section-col.line' => '200%' ],
 	'section-col-polaroid' => [ 'section-col.radius' => '0' ],
-	'section-col-quote' => [ 'section-col.line' => '300%' ],
 	'section-subtitle-accent' => [ 'section-subtitle.colour' => 'accent', 'section-subtitle.weight' => '600' ],
 	'section-subtitle-caps' => [ 'section-subtitle.size' => '85%', 'section-subtitle.tracking' => '0.1em', 'section-subtitle.transform' => 'uppercase' ],
 	'section-subtitle-kicker' => [ 'section-subtitle.colour' => 'accent', 'section-subtitle.size' => '80%', 'section-subtitle.tracking' => '0.12em', 'section-subtitle.transform' => 'uppercase', 'section-subtitle.weight' => '600' ],
@@ -454,10 +454,24 @@ $said = [
 	'text-columns' => [ 'text.measure' => '170%' ],
 	'text-fine' => [ 'text.size' => '85%' ],
 	'text-lead' => [ 'text.measure' => '60ch', 'text.size' => '130%' ],
-	'text-quote' => [ 'text.size' => '125%' ],
 ];
 
 check( 'the looks of values are the ones planned and say the values planned: no other look has a value', array_filter( array_map( static fn( array $look ): array => $look['tokens'], $looks ) ) === $said );
+// The bar form of the quote component draws no mark: of all the declarations of content the pool delivers for each pseudo-element of the words, in the order of the rules and of
+// the declarations within one, the last says none (each selector of a list counts), or the mark of the standard part would show above the words
+$noMark = [ 'before' => '', 'after' => '' ];
+$barCss = (string) preg_replace( '#/\*.*?\*/#s', '', (string) ( $looks['quote-bar']['css'] ?? '' ) );
+
+if( preg_match_all( '#([^{}]+)\{([^{}]*)\}#', $barCss, $rules, PREG_SET_ORDER ) > 0 )
+	foreach( $rules as $rule )
+		foreach( explode( ',', $rule[1] ) as $selector )
+			if( preg_match( '#^\.quote--look-bar \.quote-text::(before|after)$#', trim( $selector ), $pseudo ) === 1 )
+				foreach( explode( ';', $rule[2] ) as $declaration )
+					if( preg_match( '#^\s*content\s*:\s*(.*?)\s*$#s', $declaration, $value ) === 1 )
+						$noMark[$pseudo[1]] = $value[1];
+
+check( 'the bar form of the quote draws no mark: the words of the quote have content none before and after', $noMark === [ 'before' => 'none', 'after' => 'none' ] );
+
 // The ground each look stands on
 $grounds = [
 	'footer-wrap-brand' => 'primary',
@@ -712,6 +726,7 @@ $directions = [
 	'protected-form-line' => [ 'clear', 'fine' ],
 	'protected-form-pill' => [ 'soft', 'playful' ],
 	'protected-form-soft' => [ 'soft', 'modern' ],
+	'quote-bar' => [ 'editorial', 'fine' ],
 	'search-form-bold' => [ 'sharp', 'poster' ],
 	'search-form-joined' => [ 'clear', 'modern' ],
 	'search-form-line' => [ 'clear', 'fine' ],
@@ -732,7 +747,6 @@ $directions = [
 	'section-col-offset' => [ 'sharp', 'playful' ],
 	'section-col-outline' => [ 'clear', 'technical' ],
 	'section-col-polaroid' => [ 'playful' ],
-	'section-col-quote' => [ 'editorial', 'fine' ],
 	'section-col-ruled' => [ 'clear', 'editorial' ],
 	'section-col-shadow' => [ 'classic', 'modern' ],
 	'section-col-stat' => [ 'poster', 'classic' ],
@@ -807,7 +821,6 @@ $directions = [
 	'text-justify' => [ 'editorial', 'classic' ],
 	'text-lead' => [ 'editorial', 'poster' ],
 	'text-note' => [ 'soft', 'classic' ],
-	'text-quote' => [ 'editorial', 'fine' ],
 	'ticker-band' => [ 'editorial', 'classic' ],
 	'ticker-caps' => [ 'sharp', 'poster' ],
 	'ticker-divided' => [ 'editorial', 'playful' ],

@@ -1,0 +1,4 @@
+/*	Quote, bar: the bar in the accent stands at the words alone, as wide as the token for the line says, and the author stays outside of it; the words are italic and have no mark above them. The larger size comes from its token	*/
+.quote--look-bar { padding-block: 0; padding-inline-start: 0; border-inline-start: 0; }
+.quote--look-bar .quote-text { padding-inline-start: var(--page-space-4); border-inline-start: var(--quote-line) solid var(--brand-accent); }
+.quote--look-bar .quote-text::before, .quote--look-bar .quote-text::after { content: none; }

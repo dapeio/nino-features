@@ -1,15 +1,21 @@
 {
 	"title": "What our customers say",
 	"a-quote": "They listened to us and did not try to sell us something right away. The result is just what we had imagined.",
-	"a-name": "Katrin W., private customer",
+	"a-name": "Katrin W.",
+	"a-role": "private customer",
 	"b-quote": "Agreements were reliable, and whenever something changed we were told right away.",
-	"b-name": "Markus T., owner of a café",
+	"b-name": "Markus T.",
+	"b-role": "owner of a café",
 	"c-quote": "Clean work and an honest price. Whenever we had a question, someone was on the phone.",
-	"c-name": "Dagmar K., property management",
+	"c-name": "Dagmar K.",
+	"c-role": "property management",
 	"d-quote": "After the appointment everything was tidied up, and everything important was explained to us calmly.",
 	"d-name": "The Böhm family",
+	"d-role": "regular customers",
 	"e-quote": "We have worked together for several years and have never had to worry about appointments.",
-	"e-name": "Stefan R., manager of a small business",
+	"e-name": "Stefan R.",
+	"e-role": "manager of a small business",
 	"f-quote": "Friendly, punctual and with a good eye for what matters to us.",
-	"f-name": "Anja S., chair of a club"
+	"f-name": "Anja S.",
+	"f-role": "chair of a club"
 }
