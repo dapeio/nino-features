@@ -87,7 +87,7 @@ $bare = array_values( array_filter( $names, static fn( string $name ): bool => s
 $classes = array_values( array_unique( array_merge( $classes, array_filter( $names, static fn( string $name ): bool => str_contains( $name, '-' ) === true ) ) ) );
 $tokens = array_values( array_unique( array_filter( $tokens, static fn( string $token ): bool => preg_match( '/^--(?:page|brand)-/', $token ) !== 1 ) ) );
 
-check( 'what Basis brings is read from its folder: twenty-five components, classes with a hyphen and tokens of its parts', count( $names ) === 25 && count( $classes ) > 20 && count( $tokens ) > 20 && count( $containers ) > 5 );
+check( 'what Basis brings is read from its folder: twenty-six components, classes with a hyphen and tokens of its parts', count( $names ) === 26 && count( $classes ) > 20 && count( $tokens ) > 20 && count( $containers ) > 5 );
 
 /**
  *	The names a source calls, at any depth

@@ -306,8 +306,8 @@ check( 'validate() accepts every clean schema as it is, unchanged'. ( $unstable 
 
 $appData = collectionsSite();
 $schemas = \Nino\Components::components( $appData );
-check( 'switched on, the register holds the four - and the twenty-five of Basis beside them, the loop collection among them -, and the group', count( $schemas ) === 29 && array_diff( COLLECTIONS_COMPONENTS, array_keys( $schemas ) ) === []
-	&& array_diff( array_keys( \Nino\Components::groups( $appData ) ), [ 'accordion', 'button', 'footer', 'header', 'icon', 'image', 'loop', 'quote', 'section', 'text', 'collection' ] ) === [] && count( \Nino\Components::groups( $appData ) ) === 11 );
+check( 'switched on, the register holds the four - and the twenty-six of Basis beside them, the loop collection among them -, and the group', count( $schemas ) === 30 && array_diff( COLLECTIONS_COMPONENTS, array_keys( $schemas ) ) === []
+	&& array_diff( array_keys( \Nino\Components::groups( $appData ) ), [ 'accordion', 'button', 'footer', 'header', 'icon', 'image', 'loop', 'quote', 'section', 'table', 'text', 'collection' ] ) === [] && count( \Nino\Components::groups( $appData ) ) === 12 );
 
 check( 'each of the four names an icon of the workbench for the tree of a tool, and they are told apart', ( static function() use ( $schemas ): bool {
 

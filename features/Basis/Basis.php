@@ -18,7 +18,7 @@ namespace Nino\Modules {
 	 *										with a standard look. A feature of the catalogue, switched off until a project switches it on
 	 *
 	 *										What this class holds is what the schemas of components/ cannot say: the renderers
-	 *										of the sixteen components that compute (a picture looked up, the entries of a menu, a link
+	 *										of the seventeen components that compute (a picture looked up, the entries of a menu, a link
 	 *										that is none, a text that is cleaned, the name that ties the entries of an accordion together, an icon read from a file) and the options of the attributes
 	 *										that name a menu and an icon. The kernel reads the folders, registers the components and puts the standard
 	 *										part of each group into the style bundle (\Nino\Features::registerComponents(),
@@ -68,6 +68,16 @@ namespace Nino\Modules {
 			'by-role'			=> '<span class="quote-by-role">[[role]]</span>',
 			'item'				=> '<div class="collection-item" data-collection-value="[[value]]">[[content]]</div>',
 			'empty'				=> '<p class="collection-empty">[[text]]</p>',
+			'table-caption'	=> '<caption id="[[id]]">[[caption]]</caption>',
+			'table-labelled'	=> ' aria-labelledby="[[id]]"',
+			'table-label'	=> ' aria-label="[[label]]"',
+			'table-head'	=> '<thead><tr class="table-row">[[cells]]</tr></thead>',
+			'table-line'	=> '<tr class="table-row">[[cells]]</tr>',
+			'table-th'		=> '<th class="table-cell" scope="[[scope]]">[[cell]]</th>',
+			'table-td'		=> '<td class="table-cell[[number]]">[[cell]]</td>',
+			'table-number'	=> ' table-cell--number',
+			'cell-tag'		=> '<[[tag]]>[[inner]]</[[tag]]>',
+			'cell-a'			=> '<a href="[[href]]">[[inner]]</a>',
 		];
 
 		// Where the log has been told that a picture is a link with no name: once for each picture of the request
@@ -671,6 +681,263 @@ namespace Nino\Modules {
 			}
 
 			return \Nino\Components::fill( $appData, 'quote', $args, $content, [ '[[by]]' => $by ] );
+		}
+
+		/**
+		 *	The lines and cells of the text of a table, read from the tree of the value and not from its string: a row ends at a <br> that stands
+		 *	directly in the value, a cell at a tab or at " | " (a space, a bar, a space) in a text that stands directly in the value. A bar or a tab
+		 *	inside a link or another tag, in an address, or with no space beside it (A|B) divides nothing. Each cell is rebuilt from the
+		 *	nodes - the text escaped, the tags the value may hold with the one attribute a link has, the address held to \Nino\Components::address() -
+		 *	so nothing is written that the value did not hold, and every bracket is an entity (the register reads the answer of a renderer once, measured with
+		 *	\Nino\Html::renderSource(), and a page's own fills are not read in it either; the entity keeps it so wherever it is put). A cell stays a cell where it is empty; a row with no content in it is left out
+		 *
+		 *	@param		string		$value				What the register made of a text of the format lines
+	 *	@param		bool			$head					Whether the first row is the head, which the corner of a table pasted from a spreadsheet is put back in
+		 *
+		 *	@return 	array											[ [ [ 'html' => string, 'text' => string ], ... ], ... ], every row as long as the longest, [] where no cell has content
+		 */
+		private static function _grid( string $value, bool $head ): array {
+
+			$doc = new \DOMDocument();
+			$before = libxml_use_internal_errors( true );
+
+			// Wrapped in a tag no html has, as \Nino\Html::sanitizeHtml() reads a value, and told it is utf-8
+			$doc->loadHTML( '<?xml encoding="utf-8"?><nino-sanitize>'. $value. '</nino-sanitize>', LIBXML_NOERROR | LIBXML_NOWARNING | LIBXML_HTML_NODEFDTD | LIBXML_HTML_NOIMPLIED );
+			libxml_clear_errors();
+			libxml_use_internal_errors( $before );
+
+			$wrap = $doc->getElementsByTagName( 'nino-sanitize' )->item( 0 );
+
+			if( $wrap === null )
+				return [];
+
+			$rows = [];
+			$row = [];
+			$cell = [];
+			$fresh = true;
+
+			foreach( iterator_to_array( $wrap->childNodes ) as $node ) {
+
+				if( $node->nodeType === XML_TEXT_NODE ) {
+
+					$text = $node->textContent;
+
+					// lines trims the whole value, so the space before the bar of a first cell that is empty is gone: a row that starts with "| " has an empty first cell
+					if( $fresh === true && str_starts_with( $text, '| ' ) === true )
+						$text = ' '. $text;
+
+					// lines trims the whole value, so the space after the bar of an empty last cell is gone as well: a line that ends in " |" (the end of the value,
+					// or a break after it) has an empty last cell
+					$after = $node->nextSibling;
+
+					if( str_ends_with( $text, ' |' ) === true && ( $after === null || strtolower( $after->nodeName ) === 'br' ) )
+						$text .= ' ';
+
+					$fresh = false;
+
+					// The bar needs a space before it and one after it (A|B is one cell); the space after is looked at and not taken, so that "A | | C" has an empty cell between the bars as "A |  | C" has
+					foreach( preg_split( '/\t| \|(?= )/', $text ) ?: [] as $at => $piece ) {
+
+						if( $at > 0 ) {
+							$row[] = self::_cell( $cell );
+							$cell = [];
+						}
+
+						if( $piece !== '' )
+							$cell[] = [ 'text', '', $piece ];
+					}
+
+					continue;
+				}
+
+				if( $node->nodeType !== XML_ELEMENT_NODE )
+					continue;
+
+				if( strtolower( $node->nodeName ) === 'br' ) {
+
+					$row[] = self::_cell( $cell );
+					$rows[] = $row;
+					$row = [];
+					$cell = [];
+					$fresh = true;
+					continue;
+				}
+
+				$fresh = false;
+				$cell[] = [ 'html', self::_cellNode( $node ), $node->textContent ];
+			}
+
+			$row[] = self::_cell( $cell );
+			$rows[] = $row;
+
+			// A row with no content in any cell is no row
+			$rows = array_values( array_filter( $rows, static fn( array $row ): bool => array_filter( $row, static fn( array $found ): bool => $found['has'] === true ) !== [] ) );
+
+			if( $rows === [] )
+				return [];
+
+			$width = max( array_map( 'count', $rows ) );
+
+			// A table pasted from a spreadsheet starts with a tab where its corner is empty, and lines trims the tab off the whole value (measured on
+			// \Nino\Html::_trimBreaks()): the first row, one cell short of the longest, has lost the empty cell at its left
+			if( $head === true && count( $rows[0] ) === $width - 1 && $width > 1 )
+				array_unshift( $rows[0], [ 'html' => '', 'text' => '', 'has' => false ] );
+
+			foreach( $rows as $at => $row )
+				for( $count = count( $row ); $count < $width; $count++ )
+					$rows[$at][] = [ 'html' => '', 'text' => '', 'has' => false ];
+
+			return $rows;
+		}
+
+		/**
+		 *	One cell of a table written from its parts, the space at its two ends cut
+		 *
+		 *	@param		array			$parts				[ 'text' | 'html', the html of the part, the plain text of it ], in the order they stand
+		 *
+		 *	@return 	array											[ 'html' => the cell written for html, 'text' => its plain text, 'has' => whether it holds anything ]
+		 */
+		private static function _cell( array $parts ): array {
+
+			$first = array_key_first( $parts );
+			$last = array_key_last( $parts );
+
+			if( $first !== null && $parts[$first][0] === 'text' )
+				$parts[$first][2] = ltrim( $parts[$first][2] );
+
+			if( $last !== null && $parts[$last][0] === 'text' )
+				$parts[$last][2] = rtrim( $parts[$last][2] );
+
+			$html = '';
+			$text = '';
+			$has = false;
+
+			foreach( $parts as [ $kind, $written, $plain ] ) {
+
+				$html .= $kind === 'text' ? self::_text( $plain ) : $written;
+				$text .= $plain;
+				$has = $has === true || $plain !== '' || $kind === 'html';
+			}
+
+			return [ 'html' => $html, 'text' => $text, 'has' => $has ];
+		}
+
+		/**
+		 *	A tag of a value rebuilt: the tags of the value (strong, em, span, code, a, and br in them) with the one attribute a link has,
+		 *	and the text of any other tag - what a value holds is the clean one, and what it does not hold is not written
+		 *
+		 *	@param		\DOMNode	$node
+		 *
+		 *	@return 	string										Written for html
+		 */
+		private static function _cellNode( \DOMNode $node ): string {
+
+			$inner = '';
+
+			foreach( iterator_to_array( $node->childNodes ) as $child ) {
+
+				if( $child->nodeType === XML_TEXT_NODE )
+					$inner .= self::_text( $child->textContent );
+				elseif( $child->nodeType === XML_ELEMENT_NODE )
+					$inner .= self::_cellNode( $child );
+			}
+
+			$tag = strtolower( $node->nodeName );
+
+			// A line break inside a tag of the value is written as the parser writes it
+			if( $tag === 'br' )
+				return (string) $node->ownerDocument?->saveHTML( $node );
+
+			if( $tag === 'a' && $node instanceof \DOMElement ) {
+
+				$href = trim( $node->getAttribute( 'href' ) );
+
+				return \Nino\Components::address( $href ) === true && str_starts_with( $href, 'page:' ) === false
+					? strtr( self::$html['cell-a'], [ '[[href]]' => self::_text( $href ), '[[inner]]' => $inner ] )
+					: $inner;
+			}
+
+			return in_array( $tag, [ 'strong', 'em', 'span', 'code' ], true ) === true ? strtr( self::$html['cell-tag'], [ '[[tag]]' => $tag, '[[inner]]' => $inner ] ) : $inner;
+		}
+
+		/**
+		 *	Whether the text of a cell is only a number, an amount or a percentage: 12, 1 200, -3,5 %, 90 €, € 1.200,50 - digits in groups of three
+		 *	with a space, a point, a comma or an apostrophe, a decimal part, a sign, and a currency sign or a percent sign on either side
+		 *
+		 *	@param		string		$text
+		 *
+		 *	@return 	bool
+		 */
+		private static function _number( string $text ): bool {
+			return preg_match( '/^[-+\x{2212}]?[ \x{00A0}]?(?:[\x{20AC}$\x{00A3}\x{00A5}][ \x{00A0}]?)?[-+\x{2212}]?\d+(?:[ .,\x{0027}\x{2019}\x{00A0}\x{202F}]\d{3})*(?:[.,]\d+)?(?:[ \x{00A0}]?(?:%|[\x{20AC}$\x{00A3}\x{00A5}]|EUR|USD|CHF|GBP))?$/Du', $text ) === 1;
+		}
+
+		/**
+		 *	Replace table: the text of the call as a table - a line of it is a row, and a tab or " | " divides the cells of a row. The first row is
+		 *	the head and the first column the heads of the rows where the call says so; a cell that is only a number is set to the right, unless
+		 *	numbers is off. The table stands in a box that scrolls where the page is too narrow for it, and the box is a region a keyboard stops at, named by the
+		 *	caption, or by a word of the feature where there is none. Where the text holds no cell, nothing is drawn
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array			$args					The arguments made ready by the register
+		 *	@param		string		$content			''
+		 *	@param		array			$context			The place the call stands in
+		 *
+		 *	@return 	string
+		 */
+		public static function componentTable( array &$appData, array $args, string $content, array $context ): string {
+
+			$head = $args['head'] === '1';
+			$rows = self::_grid( (string) $args['value'], $head );
+
+			if( $rows === [] )
+				return '';
+
+			$rowhead = $args['rowhead'] === '1';
+			$numbers = $args['numbers'] === 'auto';
+			$lines = '';
+			$top = '';
+
+			foreach( $rows as $at => $row ) {
+
+				$cells = '';
+
+				foreach( $row as $column => $found ) {
+
+					if( ( $head === true && $at === 0 ) || ( $rowhead === true && $column === 0 ) )
+						$cells .= strtr( self::$html['table-th'], [ '[[scope]]' => $head === true && $at === 0 ? 'col' : 'row', '[[cell]]' => $found['html'] ] );
+					else
+						$cells .= strtr( self::$html['table-td'], [ '[[number]]' => $numbers === true && self::_number( $found['text'] ) === true ? self::$html['table-number'] : '', '[[cell]]' => $found['html'] ] );
+				}
+
+				if( $head === true && $at === 0 )
+					$top = str_replace( '[[cells]]', $cells, self::$html['table-head'] );
+				else
+					$lines .= str_replace( '[[cells]]', $cells, self::$html['table-line'] );
+			}
+
+			// The register hands the caption over escaped but leaves a bracket as it is: written as an entity it is text wherever the page goes on
+			$caption = str_replace( [ '[', ']' ], [ '&#91;', '&#93;' ], trim( (string) $args['caption'] ) );
+			$word = $caption === '' ? self::_tableWord( $appData ) : '';
+			$id = 'table-'. (string) ( $appData[self::COUNT]['table'] = (int) ( $appData[self::COUNT]['table'] ?? 0 ) + 1 );
+
+			return \Nino\Components::fill( $appData, 'table', $args, $lines, [
+				'[[caption]]'	=> $caption === '' ? '' : strtr( self::$html['table-caption'], [ '[[id]]' => $id, '[[caption]]' => $caption ] ),
+				'[[head]]'		=> $top,
+				'[[name]]'		=> $caption === '' ? ( $word === '' ? '' : str_replace( '[[label]]', $word, self::$html['table-label'] ) ) : str_replace( '[[id]]', $id, self::$html['table-labelled'] ),
+			] );
+		}
+
+		/**
+		 *	The name of a table that has no caption: the word of the feature, text <the words of the feature>table/label, in the language of the page; ''
+		 *	where the project has none (it has not applied the contents of the feature anew), and then the box has no aria-label: an empty one is worse than none
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *
+		 *	@return 	string										Written for html
+		 */
+		private static function _tableWord( array &$appData ): string {
+			return self::_text( html_entity_decode( (string) ( \Nino\Html::resolveTextfill( $appData, \Nino\Features::textRoot( $appData, 'basis' ). 'table/label' ) ?? '' ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ) );
 		}
 
 		/**

@@ -107,6 +107,10 @@ return [
 				'en_US' => 'A quotation with its author: the text, name, role, image for the portrait and href for the source, which makes the name a link; the mark before the words is the one of the language of the text.',
 				'de_DE' => 'Ein Zitat mit Urheber: der Text, name, role, image für das Porträt und href für die Quelle, die den Namen zum Link macht; das Zeichen vor dem Text ist das der Sprache des Textes.',
 			],
+			'[table]' => [
+				'en_US' => 'A table from one text: a line is a row, and " | " typed or a tab pasted from a spreadsheet divides the cells; head, rowhead, caption, numbers; it stands anywhere, in a tab too.',
+				'de_DE' => 'Eine Tabelle aus einem Text, Zeile für Zeile: getippte Zellen trennt " | ", eingefügte aus einer Tabellenkalkulation ein Tabulator; head, rowhead, caption, numbers; sie steht überall, auch im Reiter.',
+			],
 			'[text]' => [
 				'en_US' => 'A text with paragraphs and lists: size s, m or l, format inline, lines or blocks, and the room between its paragraphs set by the token text.gap.',
 				'de_DE' => 'Ein Text mit Absätzen und Listen: size s, m oder l, format inline, lines oder blocks, und der Raum zwischen den Absätzen durch das Token text.gap.',
@@ -213,17 +217,9 @@ return [
 				'en_US' => 'The tokens of image: radius, height, caption-size.',
 				'de_DE' => 'Die Tokens von image: radius, height, caption-size.',
 			],
-			'Tokens: section-wrap' => [
-				'en_US' => 'The tokens of section-wrap: space.',
-				'de_DE' => 'Die Tokens von section-wrap: space.',
-			],
-			'Tokens: section-row' => [
-				'en_US' => 'The tokens of section-row: gap, narrow, wide.',
-				'de_DE' => 'Die Tokens von section-row: gap, narrow, wide.',
-			],
-			'Tokens: section-col' => [
-				'en_US' => 'The tokens of section-col: pad, radius, line.',
-				'de_DE' => 'Die Tokens von section-col: pad, radius, line.',
+			'Tokens: section-wrap / section-row / section-col' => [
+				'en_US' => 'The tokens of section-wrap: space; of section-row: gap, narrow, wide; of section-col: pad, radius, line.',
+				'de_DE' => 'Die Tokens von section-wrap: space; von section-row: gap, narrow, wide; von section-col: pad, radius, line.',
 			],
 			'Tokens: section-title' => [
 				'en_US' => 'The tokens of section-title: space, size-s, size, size-l, size-xl, weight, leading, transform, tracking (signed: may be negative), colour, rule.',
@@ -240,6 +236,14 @@ return [
 			'Tokens: quote' => [
 				'en_US' => 'The tokens of quote: size, line, gap.',
 				'de_DE' => 'Die Tokens von quote: size, line, gap.',
+			],
+			'Tokens: table' => [
+				'en_US' => 'The tokens of table: pad, line.',
+				'de_DE' => 'Die Tokens von table: pad, line.',
+			],
+			'table, table-wrap, table-row, table-cell' => [
+				'en_US' => 'The markup of a table: a table-wrap box that scrolls, with the table in it; a table-cell is a th with a scope or a td, and table-cell--number marks a number.',
+				'de_DE' => 'Das Markup einer Tabelle: eine Hülle table-wrap, die scrollt, mit der table darin; eine table-cell ist ein th mit scope oder ein td, table-cell--number markiert eine Zahl.',
 			],
 			'Tokens: accordion' => [
 				'en_US' => 'The tokens of accordion: gap, line, radius.',
