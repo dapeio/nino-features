@@ -33,8 +33,8 @@ return [
 				'de_DE' => 'Ohne JavaScript steht die Meldung eines gesendeten Formulars im Absatz jedes Formulars der Seite und wird von dem gezeigt, das die Adresse nennt (das Fragment).',
 			],
 			'Tokens: form' => [
-				'en_US' => 'The tokens of form: gap, radius, size.',
-				'de_DE' => 'Die Tokens von form: gap, radius, size.',
+				'en_US' => 'The tokens of form: gap, radius, size, label-size, label-weight, label-colour, field-pad, columns, submit.',
+				'de_DE' => 'Die Tokens von form: gap, radius, size, label-size, label-weight, label-colour, field-pad, columns, submit.',
 			],
 		],
 		'routes' => [],

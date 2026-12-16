@@ -111,11 +111,98 @@ check( 'the component is registered in its group, with a label in both languages
 	&& ( $group['part'] ?? false ) === true );
 check( 'every attribute has a label in both languages, and the component has the two looks', array_filter( $schema['attributes'] ?? [], static fn( array $a ): bool => isset( $a['label']['de_DE'], $a['label']['en_US'] ) === false ) === []
 	&& array_keys( \Nino\Components::looks( $appData, 'form' )['looks'] ?? [] ) === [ 'regular', 'filled', 'line' ] );
-check( 'the group has the three tokens, and the standard part keeps the rule of mixing', array_map( static fn( array $token ): string => $token['kind'], $group['tokens'] ?? [] ) === [ 'form.gap' => 'space', 'form.radius' => 'length', 'form.size' => 'text' ]
+check( 'the group has the nine tokens in their kinds, and the standard part keeps the rule of mixing', array_map( static fn( array $token ): string => $token['kind'], $group['tokens'] ?? [] ) === [ 'form.gap' => 'space', 'form.radius' => 'length', 'form.size' => 'text',
+	'form.label-size' => 'text', 'form.label-weight' => 'number', 'form.label-colour' => 'colour', 'form.field-pad' => 'space', 'form.columns' => 'number', 'form.submit' => 'choice' ]
 	&& \Nino\Components::partProblems( (string) file_get_contents( $dir. '/groups/form/part/part.css' ), [ 'form' ] ) === [] );
+$tokens = $group['tokens'] ?? [];
+check( 'each token has the value it has without a theme: the gap of the fields is the second step of the space (the first the page can show), the label has the size and the ink of its form, a weight of 600, the padding of a field is the third step, one column and the button at the start',
+	array_map( static fn( array $token ): ?string => $token['default'] ?? null, $tokens ) === [ 'form.gap' => 'var(--page-space-2)', 'form.radius' => 'calc( var(--page-radius) )', 'form.size' => 'var(--page-text-2)',
+		'form.label-size' => '1em', 'form.label-weight' => '600', 'form.label-colour' => 'var(--brand-ink)', 'form.field-pad' => 'var(--page-space-3)', 'form.columns' => '1', 'form.submit' => 'start' ] );
+check( 'the weight is a number of 100 to 900 in steps of 100, the columns are one or two, the button is at the start or has the full width - and nothing else is a value',
+	( $tokens['form.label-weight']['min'] ?? null ) === 100 && ( $tokens['form.label-weight']['max'] ?? null ) === 900 && ( $tokens['form.label-weight']['step'] ?? null ) === 100
+	&& ( $tokens['form.columns']['min'] ?? null ) === 1 && ( $tokens['form.columns']['max'] ?? null ) === 2 && ( $tokens['form.columns']['step'] ?? null ) === 1
+	&& array_keys( $tokens['form.submit']['options'] ?? [] ) === [ 'start', 'full' ]
+	&& \Nino\Components::validValue( $tokens['form.columns'], '2' ) === true && \Nino\Components::validValue( $tokens['form.columns'], '3' ) === false && \Nino\Components::validValue( $tokens['form.columns'], '0' ) === false
+	&& \Nino\Components::validValue( $tokens['form.label-weight'], '500' ) === true && \Nino\Components::validValue( $tokens['form.label-weight'], '550' ) === false
+	&& \Nino\Components::validValue( $tokens['form.submit'], 'full' ) === true && \Nino\Components::validValue( $tokens['form.submit'], 'wide' ) === false
+	&& \Nino\Components::written( $tokens['form.columns'], '2' ) === '2' && \Nino\Components::written( $tokens['form.submit'], 'full' ) === 'full'
+	&& \Nino\Components::written( $tokens['form.field-pad'], '125%' ) === 'calc( ( var(--page-space-3) ) * 1.25 )' && \Nino\Components::written( $tokens['form.label-colour'], 'ink' ) === 'var(--brand-ink)' );
 check( 'a tool offers it in the flow of a column', in_array( 'form', \Nino\Components::allowed( $appData, 'section-col' ), true ) === true );
 check( 'the key is a choice among the forms there are - the first form for the empty word', ( $schema['attributes']['key']['type'] ?? '' ) === 'choice'
 	&& array_keys( \Nino\Modules\Forms::options( $appData, 'key' ) ) === [ '', 'contact' ] );
+
+// The rules of the part, read as the cascade has them: [ the query or media they stand in, the selector, what they say ], in the order of the file
+$part = (string) file_get_contents( $dir. '/groups/form/part/part.css' );
+$rules = [];
+$readRules = static function( string $css, string $in ) use ( &$readRules, &$rules ): void {
+	$at = 0;
+	while( preg_match( '/\G\s*(?:\/\*.*?\*\/\s*)*([^{}]+)\{/As', $css, $head, 0, $at ) === 1 ) {
+		$depth = 1;
+		$from = $at + strlen( $head[0] );
+		$to = $from;
+		for( ; $to < strlen( $css ) && $depth > 0; $to++ )
+			$depth += $css[$to] === '{' ? 1 : ( $css[$to] === '}' ? -1 : 0 );
+		$inner = substr( $css, $from, $to - $from - 1 );
+		$selector = trim( $head[1] );
+		if( str_starts_with( $selector, '@media' ) === true || str_starts_with( $selector, '@container' ) === true )
+			$readRules( $inner, trim( $selector ) );
+		else
+			$rules[] = [ $in, $selector, $inner ];
+		$at = $to;
+	}
+};
+$readRules( $part, '' );
+$rule = static function( string $in, string $selector ) use ( &$rules ): string {
+	foreach( $rules as $found )
+		if( $found[0] === $in && $found[1] === $selector )
+			return $found[2];
+	return '';
+};
+$place = static function( string $in, string $selector ) use ( &$rules ): int {
+	foreach( $rules as $at => $found )
+		if( $found[0] === $in && $found[1] === $selector )
+			return $at;
+	return -1;
+};
+$gates = [ '@container style( --form-radius: calc( var(--page-radius) ) )', '@container style( --page-field-fill: tint )', '@container style( --page-field-fill: ink )', '@container style( --page-field-fill: none )' ];
+$said = static fn( string $in, string $selector ): string => preg_replace( '/\s+/', ' ', trim( $rule( $in, $selector ) ) );
+$times = static function( string $selector ) use ( &$rules ): int {
+	$count = 0;
+	foreach( $rules as $found )
+		$count += $found[1] === $selector ? 1 : 0;
+	return $count;
+};
+check( 'the standard of the radius is calc( var(--page-radius) ) in the first :root rule, so that a radius a theme sets that equals the radius of the page is not taken for the standard by the query',
+	str_contains( $rule( '', ':root' ), '--form-radius: calc( var(--page-radius) );' ) === true && str_contains( $rule( '', ':root' ), '--form-gap: var(--page-space-2);' ) === true );
+check( 'a field is as high and as lined as the fields of the page say, and has the padding of the form, and its text and font are the ones of the ground: the rule says it in full',
+	$said( '', '.form .form-control' ) === 'box-sizing: border-box; width: 100%; min-height: max( 2.75rem, var(--page-field-height) ); padding: var(--page-space-2) var(--form-field-pad); border: var(--page-field-line) solid var(--brand-ink-quiet); border-radius: var(--form-radius); background: var(--brand-ground); color: inherit; font: inherit;' );
+check( 'the corners of a field are the radius of the form, and the radius of the fields of the page only where the form has the standard: the query says nothing else; the button and the message read the radius of the form alone',
+	$said( $gates[0], '.form .form-control' ) === 'border-radius: var(--page-field-radius);' && substr_count( $part, '--page-field-radius' ) === 1
+	&& str_contains( $rule( '', '.form .form-submit' ), 'border-radius: var(--form-radius)' ) === true && str_contains( $rule( '', '.form .form-message' ), 'border-radius: var(--form-radius)' ) === true );
+check( 'each fill of the page is the declarations of the kernel, and nothing else: tint is the tint of the ink at 8 % with the ink as text, ink is the ink with the ground as text and as placeholder, none is the line under the field without a corner',
+	$said( $gates[1], '.form .form-control' ) === 'background: color-mix( in srgb, var(--brand-ink) 8%, var(--brand-ground) ); color: var(--brand-ink);'
+	&& $said( $gates[2], '.form .form-control' ) === 'background: var(--brand-ink); color: var(--brand-ground);'
+	&& $said( $gates[2], '.form .form-control::placeholder' ) === 'color: color-mix( in srgb, var(--brand-ground) 92%, var(--brand-ink) );'
+	&& $said( $gates[3], '.form .form-control' ) === 'border-width: 0 0 var(--page-field-line); border-radius: 0; background: transparent;' );
+check( 'every query comes after the rule of the field it overrides, in the order radius, tint, ink, none, and the looks come after the queries: a look wins over the fill of the page, as it won over the field',
+	$place( '', '.form .form-control' ) > -1 && $place( '', '.form .form-control' ) < $place( $gates[0], '.form .form-control' ) && $place( $gates[0], '.form .form-control' ) < $place( $gates[1], '.form .form-control' )
+	&& $place( $gates[1], '.form .form-control' ) < $place( $gates[2], '.form .form-control' ) && $place( $gates[2], '.form .form-control' ) < $place( $gates[3], '.form .form-control' )
+	&& $place( $gates[2], '.form .form-control' ) < $place( $gates[2], '.form .form-control::placeholder' )
+	&& $place( $gates[3], '.form .form-control' ) < $place( '', '.form--look-filled .form-control' ) && $place( $gates[3], '.form .form-control' ) < $place( '', '.form--look-line .form-control' )
+	&& $place( $gates[2], '.form .form-control::placeholder' ) < $place( '', '.form--look-filled .form-control::placeholder, .form--look-line .form-control::placeholder' ) );
+check( 'no later rule sets the field or the label: the selector of the field and that of the label stand once outside the queries, and the field once in each of the four, so a rule after them cannot undo a token',
+	$times( '.form .form-control' ) === 5 && $times( '.form .form-label' ) === 1 && $times( '.form .form-control::placeholder' ) === 1 && count( array_filter( $rules, static fn( array $found ): bool => $found[1] === '.form .form-control' && $found[0] === '' ) ) === 1 );
+check( 'the looks filled and line have the text of the field on the ground and, where a fill of the page sets a placeholder, the placeholder of the browser, so that the fill ink cannot leave them writing the ground on the ground',
+	str_contains( $rule( '', '.form--look-filled .form-control' ), 'color: inherit;' ) === true && str_contains( $rule( '', '.form--look-line .form-control' ), 'color: inherit;' ) === true
+	&& $said( '', '.form--look-filled .form-control::placeholder, .form--look-line .form-control::placeholder' ) === 'color: revert;' );
+check( 'the label reads its size, weight and colour from the tokens, in the one rule it has',
+	$said( '', '.form .form-label' ) === 'padding: 0; font-size: var(--form-label-size); font-weight: var(--form-label-weight); color: var(--form-label-colour);' );
+check( 'the columns are set from the width of a tablet only (768 px), as many as the token says, and the field of a text, a group, the note, the message and the button take all of them; a phone has no columns',
+	str_contains( $rule( '', '.form' ), 'grid-template-columns' ) === false && str_contains( $rule( '@media (min-width: 768px)', '.form' ), 'grid-template-columns: repeat( var(--form-columns), minmax( 0, 1fr ) )' ) === true
+	&& str_contains( $rule( '@media (min-width: 768px)', '.form .form-field:has( .form-textarea ), .form .form-group, .form .form-note, .form .form-message, .form .form-submit' ), 'grid-column: 1 / -1' ) === true
+	&& str_contains( $rule( '', '.form' ), 'gap: var(--form-gap)' ) === true );
+check( 'the full width of the button is the style query on the token: stretch outside it is nowhere, and the button starts at the start',
+	str_contains( $rule( '@container style( --form-submit: full )', '.form .form-submit' ), 'justify-self: stretch' ) === true && substr_count( $part, 'justify-self: stretch' ) === 1 && str_contains( $rule( '', '.form .form-submit' ), 'justify-self: start' ) === true );
 
 $blocks = \Nino\Blocks::all( $appData );
 check( 'both blocks are listed with the feature as their origin, without a missing feature and without a refusal',

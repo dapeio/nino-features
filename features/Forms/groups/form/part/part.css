@@ -1,15 +1,36 @@
 /*	form - the standard part: the fields of a form in a column, the message the script (or the page, without a script) writes, and the two looks that paint the fields, filled and line.
 	A form carries .nino-form for the script of the kernel and nothing else of it: the look is this part's.	*/
 :root {
-	--form-gap: var(--page-space-3);
-	--form-radius: var(--page-radius);
+	--form-gap: var(--page-space-2);
+	--form-radius: calc( var(--page-radius) );
 	--form-size: var(--page-text-2);
+	--form-label-size: 1em;
+	--form-label-weight: 600;
+	--form-label-colour: var(--brand-ink);
+	--form-field-pad: var(--page-space-3);
+	--form-columns: 1;
+	--form-submit: start;
 }
 .form { display: grid; gap: var(--form-gap); width: 100%; max-width: 100%; font-size: var(--form-size); }
 .form .form-field { display: grid; gap: var(--page-space-1); min-width: 0; margin: 0; padding: 0; border: 0; }
-.form .form-label { padding: 0; font-weight: 600; }
+.form .form-label { padding: 0; font-size: var(--form-label-size); font-weight: var(--form-label-weight); color: var(--form-label-colour); }
 .form .form-star { color: var(--brand-ink-quiet); }
-.form .form-control { box-sizing: border-box; width: 100%; min-height: 2.75rem; padding: var(--page-space-2) var(--page-space-3); border: var(--page-line) solid var(--brand-ink-quiet); border-radius: var(--form-radius); background: var(--brand-ground); color: inherit; font: inherit; }
+.form .form-control { box-sizing: border-box; width: 100%; min-height: max( 2.75rem, var(--page-field-height) ); padding: var(--page-space-2) var(--form-field-pad); border: var(--page-field-line) solid var(--brand-ink-quiet); border-radius: var(--form-radius); background: var(--brand-ground); color: inherit; font: inherit; }
+/*	The corners of a field are the radius of the form where the theme sets one, and the radius of the fields of the page where it does not, which the style query sees by the value of the token. The standard is a token with a line in the first :root rule because Components::defaults() requires the line and written() builds a share of it (200%) from it; it is written calc( var(--page-radius) ) so that a radius a theme sets, even one equal to the radius of the page, is not taken for it. The button and the message read the radius of the form alone	*/
+@container style( --form-radius: calc( var(--page-radius) ) ) {
+	.form .form-control { border-radius: var(--page-field-radius); }
+}
+/*	The fill of a field is read by style queries, because the words of --page-field-fill are no CSS values; ground is the rule above. These come before the looks of the form, which win over them	*/
+@container style( --page-field-fill: tint ) {
+	.form .form-control { background: color-mix( in srgb, var(--brand-ink) 8%, var(--brand-ground) ); color: var(--brand-ink); }
+}
+@container style( --page-field-fill: ink ) {
+	.form .form-control { background: var(--brand-ink); color: var(--brand-ground); }
+	.form .form-control::placeholder { color: color-mix( in srgb, var(--brand-ground) 92%, var(--brand-ink) ); }
+}
+@container style( --page-field-fill: none ) {
+	.form .form-control { border-width: 0 0 var(--page-field-line); border-radius: 0; background: transparent; }
+}
 .form .form-textarea { min-height: 8rem; resize: vertical; }
 .form .form-control:focus-visible, .form .form-box:focus-visible, .form .form-submit:focus-visible { outline: 2px solid var(--brand-accent); outline-offset: 2px; }
 .form .form-control[aria-invalid="true"], .form .form-box[aria-invalid="true"] { outline: 2px solid var(--brand-ink); outline-offset: 1px; }
@@ -21,6 +42,15 @@
 .form .form-submit { justify-self: start; min-height: 2.75rem; padding: var(--page-space-2) calc( var(--page-space-2) * 2.5 ); border: var(--page-line) solid var(--brand-accent); border-radius: var(--form-radius); background: var(--brand-accent); color: var(--brand-on-accent); font-family: var(--brand-font-button); font-size: inherit; font-weight: 600; cursor: pointer; transition: filter var(--page-motion); }
 .form .form-submit:hover { filter: brightness( .9 ); }
 .form .form-submit:disabled { opacity: .6; cursor: default; }
+/*	The width of the button is read by a style query, because stretch is no value of the token	*/
+@container style( --form-submit: full ) {
+	.form .form-submit { justify-self: stretch; }
+}
+/*	From the width of a tablet the fields stand in as many columns as the token says, with the gap of the form between them; the field of a text, a group, the note, the message and the button take the width of all of them	*/
+@media (min-width: 768px) {
+	.form { grid-template-columns: repeat( var(--form-columns), minmax( 0, 1fr ) ); }
+	.form .form-field:has( .form-textarea ), .form .form-group, .form .form-note, .form .form-message, .form .form-submit { grid-column: 1 / -1; }
+}
 /*	The message: empty it is nothing. What it says is in its words, the box only sets it apart - a bar at its start, and for a refusal that the page was sent back with a double one, so that colour is never the one signal	*/
 .form .form-message { margin: 0; padding: var(--page-space-2) var(--page-space-3); border-inline-start: 4px solid var(--brand-accent); border-radius: var(--form-radius); background: color-mix( in srgb, var(--brand-ink) 8%, var(--brand-ground) ); font-size: var(--page-text-1); }
 .form .form-message:empty { display: none; }
@@ -28,11 +58,12 @@
 /*	Without a script the page writes the message of a sent form into the paragraph of every form of the page, and the one the address names shows it (the fragment of the redirect is the id of the form). The script puts tabindex on a paragraph it has written into: from then on that message is its own	*/
 .form .form-message[data-form-outcome]:not([tabindex]) { display: none; }
 .form:target > .form-message[data-form-outcome]:not([tabindex]) { display: block; }
-/*	filled: tinted fields without a box, the line under a field only	*/
-.form--look-filled .form-control { border-width: 0 0 var(--page-line); border-color: var(--brand-ink-quiet); background: color-mix( in srgb, var(--brand-ink) 7%, var(--brand-ground) ); }
+/*	filled: tinted fields without a box, the line under a field only. The look sets the text and the placeholder of its own, as the field has them on the ground: the fill of the page (ink) sets them for the fields it paints, and a look that paints with its own background must not keep them	*/
+.form--look-filled .form-control { border-width: 0 0 var(--page-line); border-color: var(--brand-ink-quiet); color: inherit; background: color-mix( in srgb, var(--brand-ink) 7%, var(--brand-ground) ); }
+.form--look-filled .form-control::placeholder, .form--look-line .form-control::placeholder { color: revert; }
 .form--look-filled .form-control:focus-visible { background: var(--brand-ground); }
 /*	line: a field is a rule under the words, no fill and no corner	*/
-.form--look-line .form-control { padding-inline: 0; border-width: 0 0 var(--page-line); border-radius: 0; background: transparent; }
+.form--look-line .form-control { padding-inline: 0; border-width: 0 0 var(--page-line); border-radius: 0; color: inherit; background: transparent; }
 .form--look-line .form-control:focus-visible { border-bottom-width: 2px; outline-offset: 4px; }
 .form--look-line .form-message { border-radius: 0; }
 @media print {
