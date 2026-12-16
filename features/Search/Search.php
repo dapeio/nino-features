@@ -486,7 +486,7 @@ namespace Nino\Modules {
 			if( $hits === [] )
 				return self::_empty( $appData, $args );
 
-			$nodes = self::_unid( $appData, (array) $context['children'] );
+			$nodes = \Nino\Modules\Elements::unid( $appData, (array) $context['children'] );
 			$round = $context;
 			$models = [];
 			$scored = [];
@@ -580,44 +580,6 @@ namespace Nino\Modules {
 					return '';
 
 			return str_replace( '[[lang]]', \Nino\Components::escape( $tags[0] ), self::$html['lang'] );
-		}
-
-		/**
-		 *	The nodes of a loop without the ids of what they hold: an id would stand once for each hit in the page, and a
-		 *	~name of it reads the section outside the loop. Which attribute is an id is the register's to say
-		 *
-		 *	@param		array 		&$appData			(reference) Array with current app data
-		 *	@param		array			$nodes
-		 *
-		 *	@return 	array
-		 */
-		private static function _unid( array &$appData, array $nodes ): array {
-
-			$ids = [];
-
-			foreach( \Nino\Components::components( $appData ) as $name => $schema )
-				foreach( $schema['attributes'] as $attribute => $declared )
-					if( $declared['type'] === 'id' )
-						$ids[$name][] = $attribute;
-
-			$strip = static function( array $nodes ) use ( &$strip, $ids ): array {
-
-				foreach( $nodes as $at => $node ) {
-
-					if( is_array( $node ) === false || isset( $node['n'] ) === false )
-						continue;
-
-					foreach( (array) ( $ids[(string) $node['n']] ?? [] ) as $attribute )
-						unset( $nodes[$at]['a'][$attribute] );
-
-					if( is_array( $node['c'] ?? null ) === true )
-						$nodes[$at]['c'] = $strip( $node['c'] );
-				}
-
-				return $nodes;
-			};
-
-			return $strip( $nodes );
 		}
 
 		/**

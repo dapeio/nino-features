@@ -891,44 +891,6 @@ namespace Nino\Modules {
 		}
 
 		/**
-		 *	The nodes of a loop without the ids of what they hold: an id would stand once for each post in the page, and a
-		 *	~name of it reads the section outside the loop. Which attribute is an id is the register's to say
-		 *
-		 *	@param		array 		&$appData			(reference) Array with current app data
-		 *	@param		array 		$nodes
-		 *
-		 *	@return 	array
-		 */
-		private static function _unid( array &$appData, array $nodes ): array {
-
-			$ids = [];
-
-			foreach( \Nino\Components::components( $appData ) as $name => $schema )
-				foreach( $schema['attributes'] as $attribute => $declared )
-					if( $declared['type'] === 'id' )
-						$ids[$name][] = $attribute;
-
-			$strip = static function( array $nodes ) use ( &$strip, $ids ): array {
-
-				foreach( $nodes as $at => $node ) {
-
-					if( is_array( $node ) === false || isset( $node['n'] ) === false )
-						continue;
-
-					foreach( (array) ( $ids[(string) $node['n']] ?? [] ) as $attribute )
-						unset( $nodes[$at]['a'][$attribute] );
-
-					if( is_array( $node['c'] ?? null ) === true )
-						$nodes[$at]['c'] = $strip( $node['c'] );
-				}
-
-				return $nodes;
-			};
-
-			return $strip( $nodes );
-		}
-
-		/**
 		 *	The children of a loop drawn once for each post, one after the other where the call stands. Nothing is drawn
 		 *	round them, so that a column stands in the row it was written in; the box of a post that is in a language other
 		 *	than the page's is taken out of the layout by the part
@@ -943,7 +905,7 @@ namespace Nino\Modules {
 		 */
 		private static function _loop( array &$appData, array $section, array $posts, array $context, bool $entry = false ): string {
 
-			$nodes = self::_unid( $appData, (array) $context['children'] );
+			$nodes = \Nino\Modules\Elements::unid( $appData, (array) $context['children'] );
 			$model = \Nino\Elements::getElementModel( $appData, $section['type'] );
 			$fills = is_array( $context['fills'] ?? null ) === true ? $context['fills'] : [];
 			$round = $context;

@@ -192,6 +192,8 @@ check( 'a list inside a list draws nothing, so that the rounds of a page are the
 	substr_count( $draw( '[search-results limit="2"][text .uri][search-results][text .uri][/search-results][/search-results]' ), 'class="text"' ) === 2 );
 check( 'columns of a row are what a list draws inside a row, and a loop adds no element of its own',
 	$draw( '[section-wrap id="s"][section-row][search-results limit="2"][section-col][text .uri][/section-col][/search-results][/section-row][/section-wrap]' ) === '<section id="s" class="section-wrap"><div class="section-row"><div class="section-col"><div class="text">/articles/orbit-title</div></div><div class="section-col"><div class="text">/articles/hostile</div></div></div></section>' );
+check( 'a component with an id carries none in a round, and one outside the list keeps its id',
+	$draw( '[section-wrap id="out"][search-results limit="2"][section-wrap id="in"][text .uri][/section-wrap][/search-results][/section-wrap]' ) === '<section id="out" class="section-wrap"><section class="section-wrap"><div class="text">/articles/orbit-title</div></section><section class="section-wrap"><div class="text">/articles/hostile</div></section></section>' );
 
 // What is not there
 $visit( [ 'q' => 'zzzzzzzz' ] );

@@ -200,6 +200,9 @@ check( 'the title, the summary and the author stay text: a tag, a call and a fil
 	$draw( '[posts limit="1"][section-col][section-title .title][text .summary][/section-col][/posts]' ) !== ''
 	&& str_contains( $draw( '[posts limit="1"][section-col][section-title .title][/section-col][/posts]' ), '<script' ) === false
 	&& str_contains( $draw( '[posts limit="1"][section-col][text .summary][/section-col][/posts]' ), '&lt;i&gt;x&lt;/i&gt;' ) === true );
+$idDrawn = $draw( '[section-col id="outside"]o[/section-col][posts limit="2"][section-col id="inside"]i[/section-col][/posts]' );
+check( 'a component of a round carries no id, there would be one in the page for each post - and the id outside the list stays',
+	str_contains( $idDrawn, 'id="outside"' ) === true && str_contains( $idDrawn, 'id="inside"' ) === false && substr_count( $idDrawn, 'class="section-col"' ) === 3 );
 $visit( '/blog/first-light' );
 $appData['./posts/current'] = '/posts/first-light';
 $entry = $draw( '[posts-entry][section-col][section-title .title][text .author][text .body][/section-col][/posts-entry]' );

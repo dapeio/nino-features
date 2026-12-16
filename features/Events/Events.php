@@ -325,6 +325,7 @@ namespace Nino\Modules {
 		 *	start, with the date as the element of the round: a component in it reads .title, .start, .slug and the other fields
 		 *	of the date. The loop is the kernel's (\Nino\Modules\Elements::queryLoop(): the query narrows by a field) with the scope,
 		 *	the order and the viewer's visibility applied to what it found, and then offset and limit, which count what the viewer sees.
+		 *	The children are the nodes of the kernel's loop without ids (\Nino\Modules\Elements::unid()), so a component in a round carries none.
 		 *	Where nothing is in the scope one line says so
 		 *
 		 *	order is read from the date that is nearest to now: asc is the soonest first, and for past that is the one that
@@ -355,7 +356,7 @@ namespace Nino\Modules {
 				return \Nino\Components::fill( $appData, 'events', $args, $content, [ '[[state]]' => \Nino\Components::escape( self::_word( $appData, '/feature/events/state/'. $scope ) ) ] );
 
 			$model	= \Nino\Elements::getElementModel( $appData, self::TYPE );
-			$nodes	= self::_unid( $appData, (array) ( $context['children'] ?? [] ) );
+			$nodes	= \Nino\Modules\Elements::unid( $appData, (array) ( $context['children'] ?? [] ) );
 			$fills	= is_array( $context['fills'] ?? null ) === true ? $context['fills'] : [];
 			$round	= $context;
 			$html		= '';
@@ -597,44 +598,6 @@ namespace Nino\Modules {
 			$word = \Nino\Html::getFills( $appData )['[['. $key. ']]'] ?? null;
 
 			return is_string( $word ) === true ? html_entity_decode( $word, ENT_QUOTES | ENT_HTML5, 'UTF-8' ) : '[['. $key. ']]';
-		}
-
-		/**
-		 *	The nodes of a loop without the ids of what they hold: an id would stand once for each date, and a ~name of it reads the
-		 *	scope outside the loop. Which attribute is an id is the register's to say
-		 *
-		 *	@param		array 		&$appData
-		 *	@param		array 		$nodes
-		 *
-		 *	@return 	array
-		 */
-		private static function _unid( array &$appData, array $nodes ): array {
-
-			$ids = [];
-
-			foreach( \Nino\Components::components( $appData ) as $name => $schema )
-				foreach( $schema['attributes'] as $attribute => $declared )
-					if( $declared['type'] === 'id' )
-						$ids[$name][] = $attribute;
-
-			$strip = static function( array $nodes ) use ( &$strip, $ids ): array {
-
-				foreach( $nodes as $at => $node ) {
-
-					if( is_array( $node ) === false || isset( $node['n'] ) === false )
-						continue;
-
-					foreach( (array) ( $ids[(string) $node['n']] ?? [] ) as $attribute )
-						unset( $nodes[$at]['a'][$attribute] );
-
-					if( is_array( $node['c'] ?? null ) === true )
-						$nodes[$at]['c'] = $strip( $node['c'] );
-				}
-
-				return $nodes;
-			};
-
-			return $strip( $nodes );
 		}
 
 		// --- The routes -----------------------------------------------------------------
