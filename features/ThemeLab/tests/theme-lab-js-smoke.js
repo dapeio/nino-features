@@ -7185,7 +7185,7 @@ for( const place of [ 'footer', 'header' ] ) {
 	const labels = function( id ) { return Array.from( findAll( select( id ), function( n ) { return n.tagName === 'OPTION' } ) ).map( function( n ) { return n.textContent } ) };
 	const fmt = w.h.ui.format;
 	const counted = function() {
-		return labels('theme-lab-pool-category').join() === [ fmt( T('pool/category/all'), 8 ), fmt( T('pool/category/choice'), 'Intro', 5 ), fmt( T('pool/category/choice'), 'Content', 2 ), fmt( T('pool/category/choice'), 'Trust', 1 ) ].join()
+		return labels('theme-lab-pool-category').join() === [ fmt( T('pool/category/all'), 8 ), fmt( T('pool/category/choice'), T('blocks/category/intro'), 5 ), fmt( T('pool/category/choice'), T('blocks/category/content'), 2 ), fmt( T('pool/category/choice'), T('blocks/category/trust'), 1 ) ].join()
 			&& labels('theme-lab-pool-source').join() === [ fmt( T('pool/source/all'), 8 ), fmt( T('pool/source/choice'), 'Block pool', 2 ), fmt( T('pool/source/themes'), 6 ), fmt( T('pool/source/choice'), 'Stock', 5 ), fmt( T('pool/source/choice'), 'Nino', 1 ) ].join();
 	};
 

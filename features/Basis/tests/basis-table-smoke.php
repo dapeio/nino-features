@@ -243,17 +243,20 @@ check( 'a head of two cells over a row of two cells is not changed', tableCells(
 
 echo "\nC. The markup\n";
 
+// The word that names a table without a caption, as the unit of Basis delivers it for a language
+$tableWord = static fn( string $locale ): string => trim( (string) ( ( (array) include basisUnderTest(). '/install/text/'. $locale. '.php' )['[[/feature/basis/table/label]]'] ?? '' ) );
+
 $plain = tableDraw( $appData, '[table text="a | b"][/table]' );
 check( 'a table is a box that is a region and a keyboard reaches, named by a word of the feature where it has no caption, with the head in a thead and the rows in a tbody',
-	$plain === '<div class="table-wrap" role="region" aria-label="Table" tabindex="0"><table class="table"><thead><tr class="table-row"><th class="table-cell" scope="col">a</th><th class="table-cell" scope="col">b</th></tr></thead><tbody></tbody></table></div>' );
+	$plain === '<div class="table-wrap" role="region" aria-label="'. $tableWord( 'en_US' ). '" tabindex="0"><table class="table"><thead><tr class="table-row"><th class="table-cell" scope="col">a</th><th class="table-cell" scope="col">b</th></tr></thead><tbody></tbody></table></div>' );
 $bare = tableDraw( tableSite( 'en_US', false ), '[table text="a | b"][/table]' );
 check( 'where the project has no word for the table, the box has no aria-label at all', str_contains( $bare, '<div class="table-wrap" role="region" tabindex="0">' ) === true && str_contains( $bare, 'aria-label' ) === false );
-check( '...in the language of the page', str_contains( tableDraw( tableSite( 'de_DE' ), '[table text="a | b"][/table]' ), ' aria-label="Tabelle" ' ) === true );
+check( '...in the language of the page', str_contains( tableDraw( tableSite( 'de_DE' ), '[table text="a | b"][/table]' ), ' aria-label="'. $tableWord( 'de_DE' ). '" ' ) === true && $tableWord( 'de_DE' ) !== '' && $tableWord( 'de_DE' ) !== $tableWord( 'en_US' ) );
 
 $captioned = tableDraw( $appData, '[table caption="Prices" text="a | b<br>c | d"][/table][table text="e"][/table][table caption="Two" text="f"][/table]' );
 check( 'a caption is the first child of the table and the name of the box; the ids are one for each table of the page',
 	str_contains( $captioned, '<div class="table-wrap" role="region" aria-labelledby="table-1" tabindex="0"><table class="table"><caption class="table-caption" id="table-1">Prices</caption><thead>' ) === true
-	&& str_contains( $captioned, 'aria-label="Table"' ) === true && str_contains( $captioned, '<div class="table-wrap" role="region" aria-labelledby="table-3" tabindex="0"><table class="table"><caption class="table-caption" id="table-3">Two</caption>' ) === true
+	&& str_contains( $captioned, 'aria-label="'. $tableWord( 'en_US' ). '"' ) === true && $tableWord( 'en_US' ) !== '' && str_contains( $captioned, '<div class="table-wrap" role="region" aria-labelledby="table-3" tabindex="0"><table class="table"><caption class="table-caption" id="table-3">Two</caption>' ) === true
 	&& preg_match_all( '/ id="([^"]+)"/', $captioned, $ids ) === 2 && $ids[1] === [ 'table-1', 'table-3' ] );
 check( 'a caption is written escaped and its brackets are entities: a call in it is no call',
 	str_contains( tableDraw( $appData, '[table caption="[button] <b>x</b>" text="a"][/table]' ), '<caption class="table-caption" id="table-1">&#91;button&#93; &lt;b&gt;x&lt;/b&gt;</caption>' ) === true );
