@@ -123,7 +123,7 @@ return [
 		],
 	],
 	'category'		=> 'content',
-	'version'			=> '2.0.0',
+	'version'			=> '2.0.1',
 	'nino'				=> '^2.0',
 	'php'					=> [],
 	// Basis: the cells of a list are columns and the fields of a date are drawn by its text and title
