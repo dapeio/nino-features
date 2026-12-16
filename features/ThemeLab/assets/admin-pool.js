@@ -1591,7 +1591,8 @@
 
 		/**
 		 *	The rows the answer makes: a block is a block of one source - the same key of two sources are two blocks -, and each of its forms is a row, a tile and a row of the table alike. The rows of a block stand together, block.tpl
-		 *	first and then the forms in the order of block.json; the blocks are in the order of the answer. The id of a form is the id of its block and the key of the form, last, so that the key of the block stays the third part of
+		 *	first and then the forms in the order of block.json; the blocks are in the order of the page: the place of their category in the categories of the lab (a category that is not there last), then the rank, then the key, then the place in the
+		 *	answer. A header and a footer have one category, so their blocks are in the order of the rank. The id of a form is the id of its block and the key of the form, last, so that the key of the block stays the third part of
 		 *	it; block.tpl has the id of the block. A call that names the key of a block holds the rows of the blocks of that key alone
 		 *
 		 *	@param		{Object}		data					The answer of pool-list
@@ -1601,8 +1602,8 @@
 		const rowsOf = function( data ) {
 
 			const sources = {};
-			const table = [];
-			let made = 0;
+			const units = [];
+			const known = Array.isArray( P.lab.data.blockMeta?.categories ) === true ? P.lab.data.blockMeta.categories : [];
 
 			data.sources.forEach( function( one ) { sources[one.kind+ '|'+ one.key] = one } );
 
@@ -1616,6 +1617,10 @@
 				const name = named( block.names, block.key );
 				const forms = Array.isArray( block.forms ) === true && block.forms.length > 0 ? block.forms : [ { key : '', label : name } ];
 				const id = source.kind+ '|'+ source.key+ '|'+ block.key;
+
+				const place = known.indexOf( block.category );
+				const rank = Number.isInteger( block.rank ) === true ? block.rank : 999;
+				const rows = [];
 
 				const common = {
 					unit				: id,
@@ -1642,8 +1647,7 @@
 					// block.tpl that is labelled by the name of the block is the base form of a block that has more
 					const label = form.key === '' && form.label === name ? word('pool/form/base') : String( form.label );
 
-					table.push( Object.assign( {
-						n						: made++,
+					rows.push( Object.assign( {
 						id					: common.formIds[at],
 						formKey			: String( form.key ),
 						formText		: forms.length > 1 ? label : name,
@@ -1653,6 +1657,32 @@
 						title				: forms.length > 1 ? word( 'pool/tile/title', name, label ) : name,
 						searchText	: block.key+ ' '+ common.names+ ' '+ common.sourceName+ ' '+ String( form.label ),
 					}, common ) );
+				} );
+
+				units.push( { rows : rows, key : block.key, at : units.length, rank : rank, category : P.scope === 'page' ? ( place === -1 ? known.length : place ) : 0 } );
+			} );
+
+			// One block stays together in the order of its forms. Array.prototype.sort() is stable; the place in the answer is compared all the same
+			units.sort( function( a, b ) {
+
+				if( a.category !== b.category )
+					return a.category - b.category;
+
+				if( a.rank !== b.rank )
+					return a.rank - b.rank;
+
+				if( a.key !== b.key )
+					return a.key < b.key ? -1 : 1;
+
+				return a.at - b.at;
+			} );
+
+			const table = [];
+
+			units.forEach( function( unit ) {
+				unit.rows.forEach( function( row ) {
+					row.n = table.length;
+					table.push( row );
 				} );
 			} );
 

@@ -7066,6 +7066,55 @@ for( const place of [ 'footer', 'header' ] ) {
 }
 
 {
+	// The order of a page: the blocks by the place of their category in the categories of the lab (an unknown category last), then rank, then key, then the place in the answer; the forms of a block stay together, block.tpl first
+	const data = POOL();
+	const add = function( source, key, category, rank, forms ) {
+
+		const block = { source : source, own : false, key : key, names : { en_US : 'Name of '+ key }, category : category, side : 'page', variants : forms.length - 1, reason : '', forms : forms.map( function( one ) { return { key : one, label : one === '' ? 'Name of '+ key : one } } ) };
+
+		if( rank !== null )
+			block.rank = rank;
+
+		data.blocks.push( block );
+	};
+
+	data.blocks.length = 0;
+	add( { kind : 'pool', key : 'pool' }, 'z-trust', 'trust', 5, [ '' ] );
+	add( { kind : 'pool', key : 'pool' }, 'odd', 'offer', 0, [ '' ] );
+	add( { kind : 'pool', key : 'pool' }, 'b-content', 'content', 20, [ '', 'wide' ] );
+	add( { kind : 'pool', key : 'pool' }, 'a-content', 'content', 20, [ '' ] );
+	add( { kind : 'pool', key : 'pool' }, 'r-content', 'content', 3, [ '', 'wide' ] );
+	add( { kind : 'pool', key : 'pool' }, 'hero', 'intro', 999, [ '' ] );
+	add( { kind : 'own', key : 'stock' }, 'hero', 'intro', null, [ '', 'dark' ] );
+	add( { kind : 'own', key : 'stock' }, 'also-odd', 'action', 0, [ '' ] );
+	add( { kind : 'shipped', key : 'nino' }, 'top', 'intro', 1, [ '' ] );
+
+	const order = [ 'shipped|nino|top|', 'pool|pool|hero|', 'own|stock|hero|', 'own|stock|hero|dark', 'pool|pool|r-content|', 'pool|pool|r-content|wide', 'pool|pool|a-content|', 'pool|pool|b-content|', 'pool|pool|b-content|wide', 'pool|pool|z-trust|', 'own|stock|also-odd|', 'pool|pool|odd|' ];
+	const w = poolWorld( data );
+	const inOrder = function() { return findAll( poolIn( w ), function( n ) { return n.tagName === 'LI' && n.dataset !== undefined && n.dataset.poolRow !== undefined } ).map( function( n ) { return n.dataset.poolRow } ) };
+
+	w.h.ui.say = function() {};
+	check( 'the tiles stand in the order of a page: the categories of the lab in its order, in each the rank, then the key, then the source as the answer has it; the forms of a block together, block.tpl first - a block with no rank has 999, and an unknown category comes last', inOrder().join() === order.join() );
+	fire( poolShapes( w )[2], 'click' );
+	w.rest();
+	check( 'the table begins in the same order', findAll( poolIn( w ), function( n ) { return n.tagName === 'TR' && n.dataset !== undefined && n.dataset.row !== undefined } ).map( function( n ) { return n.dataset.row } ).join() === order.join() );
+}
+
+{
+	// A header and a footer have one category: their blocks stand by rank, then key
+	const data = PLACE_POOL();
+
+	data.blocks.forEach( function( block ) {
+		block.rank = { 'bar-foot' : 30, 'plain-foot' : 10, 'stock-foot' : 10 }[block.key] ?? 999;
+	} );
+
+	const w = placeWorld( 'footer', data );
+
+	check( 'the window of the footers lists them by rank and then by key, and the forms of a block together', poolTiles( w ).length === 4
+		&& findAll( poolIn( w ), function( n ) { return n.tagName === 'LI' && n.dataset !== undefined && n.dataset.poolRow !== undefined } ).map( function( n ) { return n.dataset.poolRow } ).join() === 'pool|pool|plain-foot|,own|stock|stock-foot|,pool|pool|bar-foot|,pool|pool|bar-foot|wide' );
+}
+
+{
 	// The pictures: asked for when the tile is on screen, once, with the source and the key, and drawn as a frame the browser makes a picture of
 	const w = poolWorld();
 	const pictureOf = function( source, key ) { return findAll( tileOf( w, source, key ), function( n ) { return String( n.className ).split(' ').indexOf('theme-lab-pool-picture') !== -1 } )[0] };
@@ -7307,8 +7356,8 @@ const listed = function( w ) { return w.requests.filter( function( r ) { return 
 	const w = poolWorld( data );
 
 	w.h.ui.say = function() {};
-	check( 'a block with three forms has three tiles, the forms of the block together, block.tpl first and then the forms in the order of block.json', [ '', 'wide', 'dark' ].every( function( form ) { return tileOf( w, 'own|stock', 'hero-a', form ) !== undefined } )
-		&& findAll( poolIn( w ), function( n ) { return n.tagName === 'LI' && n.dataset !== undefined && n.dataset.poolRow !== undefined } ).map( function( n ) { return n.dataset.poolRow } ).join() === [ 'pool|pool|hero-a|', 'pool|pool|solo|', 'own|stock|hero-a|', 'own|stock|hero-a|wide', 'own|stock|hero-a|dark', 'own|stock|top-bar|', 'own|stock|broken|', 'shipped|nino|hero-a|' ].join() );
+	check( 'a block with three forms has three tiles, the forms of the block together, block.tpl first and then the forms in the order of block.json, the blocks by category and key where none has a rank', [ '', 'wide', 'dark' ].every( function( form ) { return tileOf( w, 'own|stock', 'hero-a', form ) !== undefined } )
+		&& findAll( poolIn( w ), function( n ) { return n.tagName === 'LI' && n.dataset !== undefined && n.dataset.poolRow !== undefined } ).map( function( n ) { return n.dataset.poolRow } ).join() === [ 'pool|pool|hero-a|', 'own|stock|hero-a|', 'own|stock|hero-a|wide', 'own|stock|hero-a|dark', 'shipped|nino|hero-a|', 'own|stock|broken|', 'pool|pool|solo|', 'own|stock|top-bar|' ].join() );
 	check( '...no tile has a button that imports: the forms are imported with the button of the bar', findAll( lightbox( w ), function( n ) { return n.dataset !== undefined && n.dataset.poolTake !== undefined } ).length === 0 && takeIn( tileOf( w, 'own|stock', 'hero-a' ) ) === undefined );
 	check( 'each of the three tiles has its own key made of the source, the block and the form, and its own box', [ '', 'wide', 'dark' ].every( function( form ) { return tileOf( w, 'own|stock', 'hero-a', form ) !== undefined && pickIn( w, 'own|stock', 'hero-a', form ) !== undefined } ) );
 	check( '...a tile says its form: the name of the block and the label of the form, and the form that is block.tpl says Base form', text( tileOf( w, 'own|stock', 'hero-a', 'wide' ) ).indexOf( w.h.ui.format( T('pool/tile/title'), 'Hero A', 'Wide' ) ) !== -1 && text( tileOf( w, 'own|stock', 'hero-a', '' ) ).indexOf( w.h.ui.format( T('pool/tile/title'), 'Hero A', 'Hero A' ) ) === -1 && text( tileOf( w, 'own|stock', 'hero-a', '' ) ).indexOf( w.h.ui.format( T('pool/tile/title'), 'Hero A', T('pool/form/base') ) ) !== -1 );
