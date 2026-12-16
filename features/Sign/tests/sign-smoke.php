@@ -31,6 +31,37 @@ $root = getenv( 'NINO_ROOT' ) ?: dirname( __DIR__, 3 );
 defined( 'NINO_FEATURES_DIR' ) === true || define( 'NINO_FEATURES_DIR', dirname( __DIR__, 2 ) );
 require $root. '/tests/harness.php';
 
+/*	The rules of size read the standard part as the browser reads it: the value of a property, a length in px, the least a size comes to	*/
+// The value the last declaration of a property in the body of a rule gives - the last one wins, as in the browser; '' where there is none
+function cssValue( string $body, string $property ): string {
+	return preg_match_all( '/(?:^|[;{\s])'. preg_quote( $property, '/' ). ':\s*([^;]+)(?:;|$)/', $body, $found ) > 0 ? trim( (string) end( $found[1] ) ) : '';
+}
+// A length of px or rem in px (the root size of the browser is 16px); NAN for anything else
+function lengthPx( string $value ): float {
+	return preg_match( '/^(-?\d*\.?\d+)(px|rem)$/', trim( $value ), $length ) === 1 ? (float) $length[1] * ( $length[2] === 'rem' ? 16 : 1 ) : NAN;
+}
+// The least a size comes to in px: a length, or max() of lengths and tokens, which is never below the greatest length in it; NAN where it names no length
+function leastPx( string $value ): float {
+	if( preg_match( '/^max\((.*)\)$/s', trim( $value ), $inside ) !== 1 )
+		return lengthPx( $value );
+	$lengths = array_filter( array_map( 'lengthPx', explode( ',', $inside[1] ) ), static fn( float $px ): bool => is_nan( $px ) === false );
+	return $lengths === [] ? NAN : (float) max( $lengths );
+}
+// The least size of a target that a finger and a pointer reach: WCAG 2.2 SC 2.5.8 asks for 24 CSS px
+const TARGET_PX = 24;
+// The thickness a ring of the focus has at least: WCAG 2.2 SC 2.4.13 asks for 2 CSS px
+const RING_PX = 2;
+// The width in px of the ring of the focus that the declarations of a rule draw: an outline of a style that draws, or an inset box-shadow with no blur; 0 where they draw none
+function ringPx( string $body ): float {
+	if( preg_match( '/^(\S+)\s+(?:solid|dashed|dotted|double|groove|ridge|inset|outset)\s+\S/', cssValue( $body, 'outline' ), $outline ) === 1 )
+		$width = lengthPx( cssValue( $body, 'outline-width' ) !== '' ? cssValue( $body, 'outline-width' ) : $outline[1] );
+	else
+		$width = preg_match( '/^inset\s+0\s+0\s+0\s+(\S+)\s/', cssValue( $body, 'box-shadow' ), $shadow ) === 1 ? lengthPx( $shadow[1] ) : NAN;
+	return is_nan( $width ) === true ? 0.0 : $width;
+}
+// The least size of the text of a field: below 16 CSS px a phone zooms into the field that takes the focus
+const FIELD_TEXT_PX = 16;
+
 /*	Worker mode: this same file re-entered as a process of its own, pointed at the sandbox of the suite. Two requests that are alike and run at once are only seen from
 	processes - flock() is per open file description, so one process proves nothing about the lock - and so is a write that fails for the user a process runs as	*/
 if( in_array( $argv[1] ?? '', [ 'sign-worker', 'removed-worker' ], true ) === true ) {
@@ -639,9 +670,14 @@ $ruleOf = static fn( string $css, string $selector ): string => preg_match( '/(?
 [ $noneGate, $rest ] = $blockOf( $rest, '@container style( --page-field-fill: none )' );
 $control = $ruleOf( $rest, '.sign-form-input' );
 $gateAt = static fn( string $prelude ): int|false => strpos( $signPart, '@container style( '. $prelude. ' ) {' );
-check( 'the field of the typed name reads the height and the line of the fields of the page, and the radius of its own token; no other rule reads the height or the line, only the gate of none',
-	str_contains( $control, 'min-height: max( 2.75rem, var(--page-field-height) );' ) === true && str_contains( $control, 'border: var(--page-field-line) solid' ) === true
-	&& str_contains( $control, 'border-radius: var(--sign-form-radius);' ) === true && str_contains( $control, 'var(--page-line)' ) === false
+// What the page offers for a field - every token of \Nino\Components::PAGE whose name begins --page-field- - is read by the part: a token it reads none of is a setting of the site that the field does not follow
+$fieldTokens = array_values( array_filter( array_keys( \Nino\Components::PAGE ), static fn( string $token ): bool => str_starts_with( $token, '--page-field-' ) === true ) );
+$unreadFieldTokens = array_values( array_filter( $fieldTokens, static fn( string $token ): bool => preg_match( '/'. preg_quote( $token, '/' ). '\s*[):]/', $signPart ) !== 1 ) );
+// The radius of the field, as the group declares it
+$ownRadius = (string) ( \Nino\Components::groups( $appData )['sign']['tokens']['sign-form.radius']['token'] ?? '' );
+check( 'the field of the typed name reads the height and the line of the fields of the page, and the radius of its own token; no other rule reads the height or the line, only the gate of none'. ( $unreadFieldTokens === [] ? '' : ' - not '. implode( ', ', $unreadFieldTokens ) ),
+	$fieldTokens !== [] && $unreadFieldTokens === [] && str_contains( cssValue( $control, 'min-height' ), 'var(--page-field-height)' ) === true
+	&& str_starts_with( cssValue( $control, 'border' ), 'var(--page-field-line) ' ) === true && $ownRadius !== '' && cssValue( $control, 'border-radius' ) === 'var('. $ownRadius. ')' && str_contains( $control, 'var(--page-line)' ) === false
 	&& substr_count( $signPart, '--page-field-line' ) === 2 && substr_count( $signPart, '--page-field-height' ) === 1 );
 check( '...it takes the radius of the fields of the page only inside the gate of the standard radius, which no other rule reads: the radius a theme sets for the form keeps the field, the frame, the pad and the button alike',
 	$radiusGate === '.sign-form-input { border-radius: var(--page-field-radius); }' && substr_count( $signPart, '--page-field-radius' ) === 1
@@ -2952,9 +2988,13 @@ function signTouchChecks( string $form, string $sheet ): void {
 		&& count( signFind( $form, '//input[@type="checkbox"]' ) ) === 1 );
 	check( '...the canvas is an image for a reader and keeps the name its label gives it', count( signFind( $form, '//canvas[@data-sign-pad][@role="img"][@aria-labelledby]' ) ) === 1
 		&& count( signFind( $form, '//p[@id="'. signAttr( signFind( $form, '//canvas[@data-sign-pad]' ), 'aria-labelledby' ). '"]' ) ) === 1 );
-	check( 'the box is 1.5rem square, and the label that holds it is a flex line that shows a hand', preg_match( '/width:\s*1\.5rem;\s*height:\s*1\.5rem;/', $rule( '.sign-form-check' ) ) === 1 && preg_match( '/display:\s*flex;[^}]*cursor:\s*pointer;/', $rule( '.sign-form-consent label' ) ) === 1 );
-	check( '...the buttons of the form are 2.75rem high', preg_match( '/min-height:\s*2\.75rem;/', $rule( '.sign-form-button' ) ) === 1 );
-	check( '...the field of the typed name is 2.75rem high at the least, or as high as the fields of the page, and 16px at the least, so that a phone does not zoom into it', preg_match( '/min-height:\s*max\( 2\.75rem, var\(--page-field-height\) \);/', $rule( '.sign-form-input' ) ) === 1 && preg_match( '/font-size:\s*max\( 16px, 1em \);/', $rule( '.sign-form-input' ) ) === 1 );
-	check( '...the links of the form - the one that opens the document, the one to the signed document - are underlined and as high as a line a finger hits', preg_match( '/display:\s*inline-block;\s*min-height:\s*1\.75rem;[^}]*text-decoration:\s*underline;/', $rule( '.sign-form-open a, .sign-form-link a, .sign-list a' ) ) === 1 );
-	check( '...and the frame of the document, the field, the buttons and the pad have a ring of focus', preg_match( '/outline:\s*2px solid var\(--brand-accent\);/', $rule( '.sign-form-frame:focus-visible, .sign-form-input:focus-visible, .sign-form-button:focus-visible, .sign-form-check:focus-visible, .sign-form-pad-canvas:focus-visible, .sign-form-open a:focus-visible, .sign-list a:focus-visible, .sign-form-link a:focus-visible' ) ) === 1 );
+	check( 'the box is a target of 24 px at the least in both directions, and so is the height of the label that holds it', leastPx( cssValue( $rule( '.sign-form-check' ), 'width' ) ) >= TARGET_PX && leastPx( cssValue( $rule( '.sign-form-check' ), 'height' ) ) >= TARGET_PX
+		&& leastPx( cssValue( $rule( '.sign-form-consent label' ), 'min-height' ) ) >= TARGET_PX );
+	check( '...the buttons of the form are targets of 24 px at the least', leastPx( cssValue( $rule( '.sign-form-button' ), 'min-height' ) ) >= TARGET_PX );
+	check( '...the field of the typed name is a target of 24 px at the least, or as high as the fields of the page, and its text is 16 px at the least, so that a phone does not zoom into it',
+		str_contains( cssValue( $rule( '.sign-form-input' ), 'min-height' ), 'var(--page-field-height)' ) === true && leastPx( cssValue( $rule( '.sign-form-input' ), 'min-height' ) ) >= TARGET_PX && leastPx( cssValue( $rule( '.sign-form-input' ), 'font-size' ) ) >= FIELD_TEXT_PX );
+	check( '...the links of the form - the one that opens the document, the one to the signed document - are underlined and a box as high as a target of 24 px at the least',
+		cssValue( $rule( '.sign-form-open a, .sign-form-link a, .sign-list a' ), 'display' ) === 'inline-block' && leastPx( cssValue( $rule( '.sign-form-open a, .sign-form-link a, .sign-list a' ), 'min-height' ) ) >= TARGET_PX
+		&& cssValue( $rule( '.sign-form-open a, .sign-form-link a, .sign-list a' ), 'text-decoration' ) === 'underline' );
+	check( '...and the frame of the document, the field, the buttons and the pad have a ring of focus of 2 px at the least', ringPx( $rule( '.sign-form-frame:focus-visible, .sign-form-input:focus-visible, .sign-form-button:focus-visible, .sign-form-check:focus-visible, .sign-form-pad-canvas:focus-visible, .sign-form-open a:focus-visible, .sign-list a:focus-visible, .sign-form-link a:focus-visible' ) ) >= RING_PX );
 }

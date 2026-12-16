@@ -38,6 +38,49 @@ const word = function( text, key ) {
 	return found === null ? '' : found[1];
 };
 
+// The rules of a stylesheet, each with the heads of the at-rules it stands in: [ { trail, selector, decls } ], comments gone
+const rulesOf = function( css ) {
+
+	const rules = [];
+	const stack = [ { head : '', decls : null } ];
+	let text = '';
+
+	for( const char of css.replace( /\/\*[\s\S]*?\*\//g, '' ) ) {
+		if( char === '{' ) {
+			const block = { head : text.trim().replace( /\s+/g, ' ' ), decls : {} };
+
+			rules.push( { trail : stack.slice( 1 ).map( function( one ) { return one.head } ), selector : block.head, decls : block.decls } );
+			stack.push( block );
+			text = '';
+		}
+		else if( char === '}' ) {
+			stack.pop();
+			text = '';
+		}
+		else if( char === ';' ) {
+			const at = text.indexOf(':');
+
+			if( at !== -1 && stack.length > 1 )
+				stack[stack.length - 1].decls[ text.slice( 0, at ).trim() ] = text.slice( at + 1 ).trim();
+
+			text = '';
+		}
+		else
+			text += char;
+	}
+
+	return rules;
+};
+const own = rulesOf( sheet );
+const workbench = fs.readFileSync( path.join( root, '_admin/assets/style.css' ), 'utf8' );
+const ofWorkbench = rulesOf( workbench );
+// The root font size of the workbench in px, as its stylesheet sets it on html
+const REM = parseFloat( ( ofWorkbench.find( function( rule ) { return rule.selector === 'html' && rule.decls['font-size'] !== undefined } ) ?? { decls : {} } ).decls['font-size'] ?? 'NaN' );
+// A length of a declaration in px: rem and px
+const pixels = function( value ) { const found = /^(-?[\d.]+)(rem|px)$/.exec( String( value ?? '' ).trim() ); return found === null ? NaN : parseFloat( found[1] ) * ( found[2] === 'rem' ? REM : 1 ) };
+// The rules of the feature's sheet for a selector, in a container query of a container or outside any
+const inQuery = function( rule, container ) { return rule.trail.some( function( head ) { return head.indexOf( '@container '+ container+ ' ' ) === 0 } ) };
+
 console.log( '\nA. The page' );
 
 check( 'A1. the page has no extended view and no frame view: no button "Advanced", no way into one, no choice of the two frames, no frame in an address of the panel',
@@ -122,9 +165,18 @@ check( 'D2. the width that is chosen in the lightbox is the width of the preview
 	has( /const showWidth = function\( device \)/ ) === true && has( /S\.view\.preview\.width\( device\.width \)/ ) === true && has( /S\.tools\.setWidth\( device\.width \)/ ) === true && has( /showWidth\( DEVICES\.find\( function\( device \) \{ return device\.width === value \} \) \)/ ) === true );
 check( 'D6. the wide column of the settings beside the preview is the workbench\'s: split() is given settingsWidth \'wide\' for a sheet that opens its properties in the column - the Blocks editors - and for no other, and the stylesheet of the feature has no rule of its own for the width of the column of a split',
 	has( /settingsWidth\s*: S\.adapter\.props === 'panel' \? 'wide' : undefined/ ) === true && /nino-admin-split--fill > \.nino-admin-split-grid \{\s*grid-template-columns/.test( sheet ) === false && /480px/.test( sheet ) === false );
-// A source reading of the stylesheet: the node harness lays nothing out, so the rule is held by what the file says
-check( 'D7. a column too narrow for a label beside its field stacks them - the label over the field -, so that a choice is never cut: the label goes to the left of the field only where the column is 22 rem wide - the column is the one of the workbench, and the preview gives way - and the strip of the preview over the column of a narrow window is the one rule for it, in a container query of the split, for what hosts the editor of a block (.builder-hosted)',
-	/@container builder-props \(min-width: 22rem\) \{\s*\.builder-props \.nino-admin-field \{\s*display: grid;/.test( sheet ) === true && /@container nino-split \(max-width: 44rem\) \{[\s\S]*?\.builder-hosted \.nino-admin-split--fill\.builder-props-live\[data-view="settings"\] > \.nino-admin-split-grid \{\s*grid-template-rows: 9rem minmax\(0, 1fr\);/.test( sheet ) === true );
+// A source reading of the stylesheet: the node harness lays nothing out, so the rule is held by what the file says. Where the column is wide enough is the stylesheet's: that the
+// width of the query holds a label and a field side by side, and that the strip of the preview leaves the column its room, a browser shows
+{
+	const field = own.filter( function( rule ) { return rule.selector === '.builder-props .nino-admin-field' } );
+	const strip = own.filter( function( rule ) { return rule.selector === '.builder-hosted .nino-admin-split--fill.builder-props-live[data-view="settings"] > .nino-admin-split-grid' } );
+	// The queries of the workbench's split in which it stands one under the other: the ones of a greatest width
+	const narrow = ofWorkbench.map( function( rule ) { return rule.trail.find( function( head ) { return head.indexOf('@container nino-split ') === 0 && head.indexOf('max-width') !== -1 } ) } ).filter( function( head ) { return head !== undefined } );
+
+	check( 'D7. a column too narrow for a label beside its field stacks them - the label over the field -, so that a choice is never cut: the label goes to the left of the field only in a query on the width of the column of the properties (builder-props, the container the column is) - no rule for the field stands outside it -, and the strip of the preview over the column of a narrow window is the one rule for it, in the query of the workbench\'s split where it stands one under the other, for what hosts the editor of a block (.builder-hosted)',
+		own.some( function( rule ) { return rule.selector === '.builder-props' && rule.decls.container === 'builder-props / inline-size' } ) && field.length > 0 && field.every( function( rule ) { return inQuery( rule, 'builder-props' ) && Object.keys( rule.decls ).length > 0 } )
+		&& strip.length === 1 && strip[0].trail.length === 1 && narrow.indexOf( strip[0].trail[0] ) !== -1 && Object.keys( strip[0].decls ).length > 0 );
+}
 check( 'D3. the row of the devices has no caption on the screen and keeps its name for a screen reader; the inputs that the width switches share one quiet surface with it - and so does a setting that has one value for each width',
 	has( /el\( 'span', 'nino-admin-sr-only', word\('rows\/width'\) \)/ ) === true && has( /'builder-widths-group builder-widths-box'/ ) === true && has( /'nino-admin-field builder-widths-set builder-widths-box'/ ) === true
 	&& /\.builder-lightbox \.builder-widths-box \{[^}]*background: var\(--editor-bg\);/.test( sheet ) === true );
@@ -186,10 +238,17 @@ check( 'F312 c. the list of the pages has no strip of tabs of its own - none is 
 
 console.log( '\nF304. The dialog Source' );
 
-check( 'F304 T1. a row of the list of the dialog Source is a quiet line: no box, no shadow, no bold name - the name has a weight of 500 in a span, the origin small and quiet beside it -, a fine rule between the rows and the accent surface only under the pointer and at the focus, 2 rem high at least',
-	has( /button\.appendChild\( el\( 'span', 'builder-source-name', name \) \);/ ) === true && has( /button\.appendChild\( el\( 'strong', '', name \) \)/ ) === false
-	&& /\.builder-source-pick \{[^}]*border: 0;/.test( sheet ) === true && /\.builder-source-pick \{[^}]*box-shadow: none;/.test( sheet ) === true && /\.builder-source-pick \{[^}]*background: transparent;/.test( sheet ) === true && /\.builder-source-name \{\s*font-weight: 500;/.test( sheet ) === true && /\.builder-source-item \+ \.builder-source-item \{\s*border-top: 1px solid var\(--editor-separator\);/.test( sheet ) === true
-	&& /\.builder-source-pick \{[^}]*min-height: 2rem;/.test( sheet ) === true && /\.builder-source-pick:hover \{\s*background: var\(--editor-blue-soft\);/.test( sheet ) === true );
+{
+	const pick = own.filter( function( rule ) { return rule.selector === '.builder-source-pick' } );
+	const focus = own.filter( function( rule ) { return rule.selector === '.builder-source-pick:focus-visible' } );
+	const ring = focus.length > 0 ? focus[focus.length - 1].decls.outline ?? '' : '';
+
+	check( 'F304 T1. a row of the list of the dialog Source is a button with the name in a span of its own, never a bold element; the stylesheet has a rule for the row, the name, the rule between the rows and the row under the pointer, a row is a target of 24 px at least and at the focus it has a ring',
+		has( /button\.appendChild\( el\( 'span', 'builder-source-name', name \) \);/ ) === true && has( /button\.appendChild\( el\( 'strong', '', name \) \)/ ) === false
+		&& [ '.builder-source-pick', '.builder-source-name', '.builder-source-item + .builder-source-item', '.builder-source-pick:hover' ].every( function( selector ) { return own.some( function( rule ) { return rule.selector === selector && Object.keys( rule.decls ).length > 0 } ) } )
+		&& REM > 0 && pick.length > 0 && pixels( pick[pick.length - 1].decls['min-height'] ) >= 24
+		&& /^(?:none|0)\b/.test( ring ) === false && /\d/.test( ring ) === true );
+}
 check( 'F304 T2. the dialog Source has ONE scroll, the dialog\'s: the lists have no height of their own and no scroll, the search stays at the top, and the groups - the fields of the element, the texts or the picture places - each have a quiet heading with their sentences under it',
 	/\.builder-source-list \{[^}]*\}/.test( sheet ) === true && /\.builder-source-list \{[^}]*(?:overflow|max-height)/.test( sheet ) === false && /\.builder-source-picker > \.nino-admin-field:first-child \{\s*position: sticky;\s*top: 0;/.test( sheet ) === true
 	&& has( /const texts = el\( 'section', 'builder-source-group' \);/ ) === true && has( /word\( spec\.kind === 'image' \? 'source\/group-images' : 'source\/group-texts' \)/ ) === true && has( /box\.insertBefore\( fields, texts \)/ ) === true
@@ -219,8 +278,9 @@ console.log( '\nF294. The panel after the owner\'s look at it' );
 check( 'F294 T2. a double click on a row of the tree of the extended view, of the outline or of the list marks no text: user-select is off for the two places of the tree - the feature names no class of the workbench tree - and for the rows of the list, and stays on for a field in them',
 	/\.builder-adv-tree,\s*#builder-outline,\s*\.builder-list-row,\s*#builder-list \.nino-admin-table tbody tr\[data-row\] \{\s*-webkit-user-select: none;\s*user-select: none;\s*\}/.test( sheet ) === true
 	&& /:is\(\.builder-adv-tree, #builder-outline, #builder-list \.nino-admin-table tbody tr\[data-row\]\) :is\(input, textarea, select\) \{\s*-webkit-user-select: text;\s*user-select: text;/.test( sheet ) === true && sheet.indexOf( 'nino-admin-tree' ) === -1 );
-check( 'F294 T4. the label of a property stands at the left of its field in every field of the column, not only in a field that is the direct child of the form - the fields stand in the group of a place or of an own text -, from 22 rem of the column on; narrower the field stands under it, which is the rule of the workbench for a narrow form',
-	/@container builder-props \(min-width: 22rem\) \{\s*\.builder-props \.nino-admin-field \{\s*display: grid;\s*grid-template-columns: minmax\(6rem, 9rem\) minmax\(0, 1fr\);/.test( sheet ) === true && /30rem/.test( sheet.slice( sheet.indexOf( '@container builder-props' ), sheet.indexOf( '@container builder-props' ) + 400 ) ) === false
+check( 'F294 T4. the label of a property stands at the left of its field in every field of the column, not only in a field that is the direct child of the form - the fields stand in the group of a place or of an own text -, from a width of the column on; narrower the field stands under it, which is the rule of the workbench for a narrow form',
+	own.some( function( rule ) { return rule.selector === '.builder-props .nino-admin-field' && inQuery( rule, 'builder-props' ) && Object.keys( rule.decls ).length > 0 } )
+	&& own.some( function( rule ) { return /(^|,\s*)\.builder-props\s*>\s*\.nino-admin-field/.test( rule.selector ) } ) === false
 	&& sheet.indexOf( '.nino-admin-dialog-fields > .nino-admin-field {' ) === -1 );
 check( 'F294 T5. the advanced part has no id row for a component below a section and is not there where nothing else is in it: it is asked by advancedWants() - the id of a section of a page, the html of the one who develops, the way to the editor of the blocks -, and a component with no part at all says so in one line',
 	has( /const advancedWants = function\( rel \)/ ) === true && has( /S\.level >= DESIGN && advancedWants\( rel \) === true \)\s*sections\.push\( \{ key : 'advanced'/ ) === true

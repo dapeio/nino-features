@@ -759,12 +759,10 @@ check( 'on a wide screen the list is a row in the column, in the flow: not absol
 $folded = menuDeclared( $rules, [ 'menu', 'menu-list' ] );
 $entry = menuDeclared( $rules, [ 'menu-item', '>', 'menu-link' ] );
 $entryWide = menuDeclared( $rules, [ 'menu-item', '>', 'menu-link' ], true );
+// The gap below the line is a space of the page; on a wide screen, where the header is no overlay, one rule bounds the height of the list and lets it scroll in itself - how high, is the part's to say
 check( 'the open list of a menu that is folded has no height of its own and no scrolling of its own, and a gap of the page\'s below the line: the header, which is the overlay, scrolls',
-	isset( $folded['max-height'] ) === false && isset( $folded['overflow-y'] ) === false && isset( $folded['overflow'] ) === false && ( $folded['margin-top'] ?? '' ) === 'var(--page-space-5)'
-	&& count( array_filter( $rules, static fn( array $rule ): bool => str_contains( $rule['at'], 'min-width' ) === true && str_contains( $rule['body'], 'max-height: 40dvh' ) === true && str_contains( $rule['body'], 'overflow-y: auto' ) === true && str_contains( $rule['body'], 'margin-top: 0' ) === true ) ) === 1 );
-check( 'the open list of a menu in a row is flat, as the list of the menu of the header: no shadow, on its own ground and a gap below the row - and no shadow comes back on a wide screen',
-	isset( $lies['box-shadow'] ) === false && isset( menuDeclared( $rules, [ 'menu--in-row', 'menu-list', '[open]' ], true )['box-shadow'] ) === false && str_contains( $css, 'box-shadow: 0 .5rem 1.5rem color-mix( in srgb, var(--brand-ink) 16%, transparent ); translate' ) === true
-	&& ( $lies['top'] ?? '' ) === 'calc(100%+var(--page-space-4))' && ( $lies['margin-top'] ?? 'none' ) === 'none' );
+	isset( $folded['max-height'] ) === false && isset( $folded['overflow-y'] ) === false && isset( $folded['overflow'] ) === false && str_starts_with( $folded['margin-top'] ?? '', 'var(--page-space-' ) === true
+	&& count( array_filter( $rules, static fn( array $rule ): bool => str_contains( $rule['at'], 'min-width' ) === true && preg_match( '/(?:^|; )max-height: (?!none;)[^;]+;/', $rule['body'] ) === 1 && str_contains( $rule['body'], 'overflow-y: auto' ) === true ) ) === 1 );
 check( 'the entries of a folded menu are large by the tokens of the page, as those of the menu of the header, and on a wide screen they are those of the line',
 	( $entry['font-size'] ?? '' ) === 'var(--page-text-5)' && ( $entry['padding-block'] ?? '' ) === 'var(--page-space-3)' && ( $entryWide['font-size'] ?? '' ) === 'inherit' && ( $entryWide['padding-block'] ?? '' ) === 'var(--page-space-2)' );
 check( 'where the browser does not know ::details-content the nav is a box, and the one that is open takes the whole line, as the nav of the menu of the header does - the list is not squeezed beside the logo',

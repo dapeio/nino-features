@@ -17,6 +17,16 @@ $root = getenv( 'NINO_ROOT' ) ?: dirname( __DIR__, 3 );
 defined( 'NINO_FEATURES_DIR' ) === true || define( 'NINO_FEATURES_DIR', dirname( __DIR__, 2 ) );
 require $root. '/tests/harness.php';
 
+/*	The rules of size read the standard part as the browser reads it: the value of a property, a length in px	*/
+// The value the last declaration of a property in the body of a rule gives - the last one wins, as in the browser; '' where there is none
+function cssValue( string $body, string $property ): string {
+	return preg_match_all( '/(?:^|[;{\s])'. preg_quote( $property, '/' ). ':\s*([^;]+)(?:;|$)/', $body, $found ) > 0 ? trim( (string) end( $found[1] ) ) : '';
+}
+// A length of px or rem in px (the root size of the browser is 16px); NAN for anything else
+function lengthPx( string $value ): float {
+	return preg_match( '/^(-?\d*\.?\d+)(px|rem)$/', trim( $value ), $length ) === 1 ? (float) $length[1] * ( $length[2] === 'rem' ? 16 : 1 ) : NAN;
+}
+
 $dir = dirname( __DIR__ );
 $type = require $dir. '/install/rating.php';
 // The words the unit delivers, and the sentence and the count of votes a page draws from them
@@ -252,9 +262,10 @@ $part = (string) preg_replace( '~/\*.*?\*/~s', '', (string) file_get_contents( $
 $rule = static function( string $selector ) use ( $part ): string {
 	return preg_match( '/(?:^|\})\s*'. preg_quote( $selector, '/' ). '\s*\{([^}]*)\}/', $part, $found ) === 1 ? $found[1] : '';
 };
-check( 'the part gives the text its line breaks (pre-line) and a block of its own, and the list is a grid of columns at least as wide as a card that is one column where the line is narrow, with no list marks',
-	str_contains( $rule( '.rating-text' ), 'white-space: pre-line' ) === true && str_contains( $rule( '.rating-text' ), 'display: block' ) === true
-	&& str_contains( $rule( '.ratings' ), 'display: grid' ) === true && str_contains( $rule( '.ratings' ), 'repeat( auto-fit, minmax( min( 100%, 16rem ), 1fr ) )' ) === true && str_contains( $rule( '.ratings' ), 'list-style: none' ) === true );
+// The text of an entry keeps the line breaks it was written with; the columns of the list fill the line, each at least the width of a card and never wider than the line, so that the list is one column where the line is narrower than a card
+check( 'the part gives the text its line breaks (pre-line), and the list is a grid of columns at least as wide as a card that is one column where the line is narrow',
+	cssValue( $rule( '.rating-text' ), 'white-space' ) === 'pre-line' && cssValue( $rule( '.ratings' ), 'display' ) === 'grid'
+	&& preg_match( '/^repeat\(\s*auto-fit,\s*minmax\(\s*min\(\s*100%,\s*(\S+)\s*\),\s*1fr\s*\)\s*\)$/', cssValue( $rule( '.ratings' ), 'grid-template-columns' ), $card ) === 1 && lengthPx( $card[1] ) > 0 );
 check( 'the stars, the score, the votes and the name are held apart by the gap token, as far as something follows, and a link of a source is in the colour of its text, the votes in the quiet one',
 	str_contains( $rule( '.rating-stars, .rating-value:not( :last-child ), .rating-count:not( :last-child ), .rating-name:not( :last-child )' ), 'margin-inline-end: var(--rating-gap)' ) === true
 	&& str_contains( $rule( '.rating-link' ), 'color: inherit' ) === true && str_contains( $rule( '.rating-count' ), 'color: var(--brand-ink-quiet)' ) === true && str_contains( $rule( '.rating-text' ), 'margin-block: var(--rating-gap)' ) === true );

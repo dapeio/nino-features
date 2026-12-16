@@ -717,9 +717,13 @@ check( 'a theme is asked for the part - the group, the feature and the file - an
 check( 'the part asks for no width of the page but the print: no media query on a width, so that no threshold of the catalogue is missed', preg_match_all( '/@media\s*([^{]*)\{/', $css, $queries ) === 1 && $queries[1] === [ 'print ' ] );
 check( 'a row the filter hides stays hidden: the row of a list and the row of a table set no display of their own, and the box of a loop is the part of the loop in Basis (basis-smoke.php)', preg_match( '/\.collection-item/', $css ) === 0 && preg_match( '/\.collection-empty/', $css ) === 0
 	&& preg_match( '/\.collection-list-row\s*\{[^}]*display\s*:/', $css ) === 0 && preg_match( '/\.collection-table-row\s*\{[^}]*display\s*:/', $css ) === 0 );
+// A ring of the focus is 2 CSS px at least (WCAG 2.2 SC 2.4.13) and a target 24 px at least (SC 2.5.8), each read from what the rule says: the width of an outline of a style that draws, and a length of px or rem
+$ruleOf = static fn( string $selector ): string => preg_match( '/(?:^|\})\s*'. preg_quote( $selector, '/' ). '\s*\{([^}]*)\}/', $css, $found ) === 1 ? $found[1] : '';
+$lengthOf = static fn( string $value ): float => preg_match( '/^(\d*\.?\d+)(px|rem)$/', trim( $value ), $found ) === 1 ? (float) $found[1] * ( $found[2] === 'rem' ? 16 : 1 ) : 0.0;
+$ringOf = static fn( string $body ): float => preg_match( '/(?:^|[\s;])outline:\s*(\S+)\s+(?:solid|dashed|dotted|double|groove|ridge|inset|outset)\s/', $body, $found ) === 1 ? $lengthOf( $found[1] ) : 0.0;
 check( 'the table scrolls in its own box and a keyboard reaches it; the buttons have a ring for the keyboard and a size above 24 px', preg_match( '/\.collection-table-wrap\s*\{[^}]*overflow-x:\s*auto/', $css ) === 1
-	&& preg_match( '/\.collection-table-wrap:focus-visible\s*\{[^}]*outline/', $css ) === 1 && preg_match( '/\.collection-filter-button:focus-visible\s*\{[^}]*outline/', $css ) === 1
-	&& preg_match( '/\.collection-filter-button\s*\{[^}]*min-height:\s*2\.25rem/', $css ) === 1 );
+	&& $ringOf( $ruleOf( '.collection-table-wrap:focus-visible' ) ) >= 2 && $ringOf( $ruleOf( '.collection-filter-button:focus-visible' ) ) >= 2
+	&& preg_match( '/(?:^|[\s;])min-height:\s*([^;]+);/', $ruleOf( '.collection-filter-button' ), $height ) === 1 && $lengthOf( $height[1] ) >= 24 );
 
 // --- E. What must never be read ------------------------------------------------------------------------------
 

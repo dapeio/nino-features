@@ -199,6 +199,22 @@ function pinPanelAnswers( array &$appData ): void {
 	$answers = [];
 	$same = true;
 
+	// The sample text of an empty body and the sample table of a slot that a preview shows are templates of the feature (templates/preview-sample.tpl,
+	// preview-slot.tpl) and so content: the body of a preview is compared as the same template with each of them written as an html block - with the
+	// shipped ones for the answer of the panel, with the ones the answers were recorded with (fixtures/preview-sample.html, preview-slot.html) for the recording
+	$words = static fn( string $dir, string $extension ): array => [ 'sample' => rtrim( (string) file_get_contents( $dir. '/preview-sample'. $extension ), "\n" ), 'slot' => rtrim( (string) file_get_contents( $dir. '/preview-slot'. $extension ), "\n" ) ];
+	$shipped = $words( dirname( __DIR__ ). '/templates', '.tpl' );
+	$own = $words( __DIR__. '/fixtures', '.html' );
+	$previewed = static function( array &$project, array $template, string $file, array $words ): string {
+
+		$blocks = array_map( static fn( array $block ): array => $block['type'] === 'slot' ? [ 'type' => 'html', 'html' => $words['slot'] ] : $block, $template['blocks'] );
+		$blocks = $blocks === [] ? [ [ 'type' => 'html', 'html' => $words['sample'] ] ] : $blocks;
+
+		return (string) json_encode( [ 'pdf' => base64_encode( Pdf::compose( $project, [ 'blocks' => $blocks ] + $template, [], [ 'title' => $template['name'] ], true ) ), 'file' => $file ] );
+	};
+	$previews = 0;
+	$sampled = $shipped['sample'] !== '' && $shipped['slot'] !== '';
+
 	foreach( [ 'empty', 'stock' ] as $kind ) {
 
 		$stock = ninoSandbox( 'pdf-answers-'. $kind );
@@ -226,7 +242,17 @@ function pinPanelAnswers( array &$appData ): void {
 		foreach( $calls as $call ) {
 
 			$answer = ninoCall( $stock, [ \Nino\Admin\Admin::class, 'handlePost' ], $call[1] ?? [], $call[0] );
-			$answers[ $kind. ' '. $call[0]. ' '. json_encode( $call[1] ?? [] ) ] = [ 'status' => $answer[0], 'sha256' => hash( 'sha256', (string) json_encode( $answer[1] ) ), 'length' => strlen( (string) json_encode( $answer[1] ) ) ];
+			$body = (string) json_encode( $answer[1] );
+			$template = $call[0] === 'pdf/layout/preview' ? [ 'name' => 'Design', 'tag' => '', 'blocks' => [] ] : ( $call[0] === 'pdf/preview' && $answer[0] === 200 ? Store::template( $stock, $call[1], false )['template'] : null );
+
+			if( $template !== null ) {
+				$file = $call[0] === 'pdf/layout/preview' ? 'design.pdf' : 'preview.pdf';
+				$sampled = $sampled && $body === $previewed( $stock, $template, $file, $shipped );
+				$body = $previewed( $stock, $template, $file, $own );
+				$previews++;
+			}
+
+			$answers[ $kind. ' '. $call[0]. ' '. json_encode( $call[1] ?? [] ) ] = [ 'status' => $answer[0], 'sha256' => hash( 'sha256', $body ), 'length' => strlen( $body ) ];
 
 			// The view is the data the panel answered with, key for key
 			$view = [ 'pdf/layout/get' => View::layout( $stock ), 'pdf/blocks/list' => View::blocks( $stock ), 'pdf/templates/list' => View::templates( $stock ) ][ $call[0] ] ?? null;
@@ -240,6 +266,7 @@ function pinPanelAnswers( array &$appData ): void {
 
 	check( 'the answers of the panel are what they were before the four assemblers moved to View: '. count( $recorded ). ' bodies - the layout, the blocks, the templates, the editor of two templates and of two that are none, both previews - have the SHA-256 and the length recorded on the stock, on an empty project and on the stock'
 		. ( $differ === [] ? '' : ' - differ: '. implode( ' | ', array_slice( $differ, 0, 4 ) ) ), $differ === [] && count( $recorded ) === 19 && count( $answers ) === 19 );
+	check( '...the four previews among them - the layout on both projects, a template with a slot and an empty one - are the template laid out with the sample text of the feature in its empty body and its sample table in each slot, the bodies above with the samples the answers were recorded with', $sampled === true && $previews === 4 );
 	check( '...and View::layout(), blocks() and templates() are the very data of those answers', $same === true );
 	check( '...View::offer() is what the editor is offered: the tags, the library, the paper and the ranges - and templates() carries it', array_keys( View::offer( $appData ) ) === [ 'tags', 'library', 'paper', 'ranges' ] && array_slice( View::templates( $appData ), 1 ) === View::offer( $appData ) );
 }

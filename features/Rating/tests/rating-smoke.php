@@ -18,6 +18,16 @@ $root = getenv( 'NINO_ROOT' ) ?: dirname( __DIR__, 3 );
 defined( 'NINO_FEATURES_DIR' ) === true || define( 'NINO_FEATURES_DIR', dirname( __DIR__, 2 ) );
 require $root. '/tests/harness.php';
 
+/*	The rules of size read the standard part as the browser reads it: the value of a property, a length in px	*/
+// The value the last declaration of a property in the body of a rule gives - the last one wins, as in the browser; '' where there is none
+function cssValue( string $body, string $property ): string {
+	return preg_match_all( '/(?:^|[;{\s])'. preg_quote( $property, '/' ). ':\s*([^;]+)(?:;|$)/', $body, $found ) > 0 ? trim( (string) end( $found[1] ) ) : '';
+}
+// A length of px or rem in px (the root size of the browser is 16px); NAN for anything else
+function lengthPx( string $value ): float {
+	return preg_match( '/^(-?\d*\.?\d+)(px|rem)$/', trim( $value ), $length ) === 1 ? (float) $length[1] * ( $length[2] === 'rem' ? 16 : 1 ) : NAN;
+}
+
 $dir = dirname( __DIR__ );
 // The words the unit delivers, and the sentence and the count of votes a page draws from them
 $words = [ 'de_DE' => require $dir. '/install/text/de_DE.php', 'en_US' => require $dir. '/install/text/en_US.php' ];
@@ -252,8 +262,10 @@ check( 'the stars are in the colour of the token and an empty star keeps the out
 	&& str_contains( $declared( '.rating-star' ), 'fill: none' ) === true && str_contains( $declared( '.rating-star' ), 'stroke: currentColor' ) === true );
 check( 'a half star is the fill cut at the middle', str_contains( $declared( '.rating-star--half .rating-star-fill' ), 'clip-path: inset( 0 50% 0 0 )' ) === true );
 check( 'paper has no ground: the stars and the count take the colour of the text in print', str_contains( $declared( '.rating-stars, .rating-count', 'print' ), 'color: inherit' ) === true );
-check( 'the copy for a screen reader is out of the eye\'s way: a pixel, clipped, out of the flow',
-	str_contains( $declared( '.rating-said' ), 'position: absolute' ) === true && str_contains( $declared( '.rating-said' ), 'clip-path: inset( 50% )' ) === true && str_contains( $declared( '.rating-said' ), 'width: 1px' ) === true );
+// The copy keeps its place for a screen reader and takes none from the eye: out of the flow, clipped from every side to the middle, and a box of a fixed length that keeps what overflows it, so that its words give the page no width and no scroll
+check( 'the copy for a screen reader is out of the eye\'s way: a box of a fixed size, clipped whole, out of the flow',
+	cssValue( $declared( '.rating-said' ), 'position' ) === 'absolute' && preg_match( '/^inset\(\s*(\d+)%\s*\)$/', cssValue( $declared( '.rating-said' ), 'clip-path' ), $clipped ) === 1 && (int) $clipped[1] >= 50
+	&& cssValue( $declared( '.rating-said' ), 'overflow' ) === 'hidden' && is_nan( lengthPx( cssValue( $declared( '.rating-said' ), 'width' ) ) ) === false && is_nan( lengthPx( cssValue( $declared( '.rating-said' ), 'height' ) ) ) === false );
 check( 'no colour is written in the part: only the brand and the page give one', preg_match( '/#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(/', $part ) === 0 );
 
 echo "\nB. The stars: full, half and empty on both sides of each rounding\n";

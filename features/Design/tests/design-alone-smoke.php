@@ -55,9 +55,11 @@ $bundle = static function() use ( &$appData ): string {
 	return (string) file_get_contents( \Nino\Filesystem::path( $appData, '/.cache/style.css' ) );
 };
 $last = static fn( string $css, string $token ): ?string => preg_match_all( '/'. preg_quote( $token, '/' ). ':\s*([^;]+);/', $css, $found ) > 0 ? trim( end( $found[1] ) ) : null;
+// The value the kernel's Nino.css gives a token, the one the bundle has where the brand writes none
+$reset = static fn( string $token ): ?string => $last( (string) file_get_contents( $root. '/_nino/Nino.css' ), $token );
 
 check( 'with nothing set there is no value, no stylesheet of the brand and no file', Design::values( $appData ) === [] && Design::suggestion( $appData ) === [] && Design::build( $appData ) === true && is_file( $sandbox. '/private/assets/brand.css' ) === false
-	&& \Nino\Html::getAssets( $appData, '/.cache/style.css' ) === [ '/_nino/Nino.css', '/assets/style.css' ] && $last( $bundle(), '--brand-scale-size' ) === '1' );
+	&& \Nino\Html::getAssets( $appData, '/.cache/style.css' ) === [ '/_nino/Nino.css', '/assets/style.css' ] && $reset( '--brand-scale-size' ) !== null && $last( $bundle(), '--brand-scale-size' ) === $reset( '--brand-scale-size' ) );
 
 // A font of the project, as the folder of public/fonts/ holds it
 \Nino\Filesystem::putFileContent( $appData, '/fonts/lora/font.json', [ 'name' => 'Lora', 'fallback' => 'serif', 'faces' => [ [ 'weight' => 400, 'style' => 'normal', 'file' => 'lora-400.woff2' ] ] ] );
@@ -76,7 +78,7 @@ check( 'the bundle has the colour, the stack of the font with its face, and the 
 	&& $last( $css, '--brand-scale-size' ) === '1.125' && $last( $css, '--brand-scale-text' ) === '0.9' && $last( $css, '--brand-scale-space' ) === '1.25' );
 
 check( 'a change reaches the bundle, and taking every value back takes the stylesheet out of it', Design::restore( $appData, [ 'color-1' => '#112233', 'size' => 'small' ] ) === true && $last( $bundle(), '--brand-color-1' ) === '#112233' && $last( $bundle(), '--brand-scale-size' ) === '0.9375'
-	&& Design::restore( $appData, [] ) === true && is_file( $sandbox. '/private/assets/brand.css' ) === false && $last( $bundle(), '--brand-color-1' ) === '#1c5db8' );
+	&& Design::restore( $appData, [] ) === true && is_file( $sandbox. '/private/assets/brand.css' ) === false && $reset( '--brand-color-1' ) !== null && $reset( '--brand-color-1' ) !== '#112233' && $last( $bundle(), '--brand-color-1' ) === $reset( '--brand-color-1' ) );
 check( 'nothing of it was a warning', ninoWarnings() === [] );
 
 echo "\nC. The panel, the save and the preview\n";
@@ -102,7 +104,7 @@ check( 'it opens with the values the project set - the colour, the font, the thr
 
 [ $status, $saved ] = $call( 'design/save', [ 'values' => [ 'color-1' => '#9a4b1d', 'font-title' => 'lora', 'text' => 'large' ], 'base' => $open['stamp'] ] );
 check( 'it saves: the values are written, the stylesheet is built and its colour, its font and its factor are in the delivered bundle', $status === 200 && $saved['values'] === [ 'color-1' => '#9a4b1d', 'font-title' => 'lora', 'text' => 'large' ]
-	&& Design::values( $appData ) === $saved['values'] && $last( $bundle(), '--brand-color-1' ) === '#9a4b1d' && $last( $bundle(), '--brand-scale-text' ) === '1.1' && $last( $bundle(), '--brand-scale-size' ) === '1' );
+	&& Design::values( $appData ) === $saved['values'] && $last( $bundle(), '--brand-color-1' ) === '#9a4b1d' && $last( $bundle(), '--brand-scale-text' ) === '1.1' && $reset( '--brand-scale-size' ) !== null && $last( $bundle(), '--brand-scale-size' ) === $reset( '--brand-scale-size' ) );
 
 [ , $draft ] = $call( 'design/preview', [ 'values' => [ 'color-1' => '#445566', 'space' => 'small' ] ] );
 ninoVisit( $appData, '/?'. \Nino\Preview::QUERY. '='. $draft['token'] );

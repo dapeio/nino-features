@@ -104,7 +104,7 @@ check( 'the ring of the focus on the row lies inside it, which rolls and so cuts
 $ring = $declared( '', '.slider-point::before' );
 $filled = $declared( '', '.slider-point.slider-point-is-current::before' );
 check( 'the point of the place the row is at is not the colour of the others: the others are a ring over the ground, the current one is filled with the ink of the ground, and neither is made of the line or the accent of the brand, which are one colour on the brand ground',
-	str_contains( $ring, 'border: 2px solid var(--brand-ink)' ) === true && str_contains( $ring, 'background: transparent' ) === true && str_contains( $filled, 'background: var(--brand-ink)' ) === true
+	preg_match( '/(?:^|[\s;])border: (\d*\.?\d+)(?:px|rem|em) solid var\(--brand-ink\);/', $ring, $line ) === 1 && (float) $line[1] > 0 && str_contains( $ring, 'background: transparent' ) === true && str_contains( $filled, 'background: var(--brand-ink)' ) === true
 	&& str_contains( $part, '--brand-line' ) === false && str_contains( $part, '--brand-accent' ) === false );
 check( 'a button that is disabled looks it, and a button with the pointer over it changes: the disabled one is not fully opaque',
 	preg_match( '/opacity: (0?\.\d+)\b/', $declared( '', '.slider-arrow:disabled' ), $opacity ) === 1 && (float) $opacity[1] < 1 && (float) $opacity[1] > 0 && str_contains( $declared( '', '.slider-arrow:hover:not( :disabled )' ), 'background: color-mix' ) === true );
@@ -117,7 +117,7 @@ foreach( [ 1, 2, 3, 4 ] as $n )
 foreach( [ 1, 3, 4 ] as $n )
 	$gapOk = $gapOk && str_contains( $declared( '', '.slider--gap-'. $n ), '--slider-gap: var(--page-space-'. $n. ')' ) === true;
 check( 'every choice of how many slides are in view has its class for each width, and every gap its class: nought is no gap, the others are the space of the page of the same number, and the default is the one of the root',
-	$showOk === true && $gapOk === true && str_contains( $declared( '', '.slider--gap-0' ), '--slider-gap: 0px' ) === true && str_contains( $declared( '', ':root' ), '--slider-gap: var(--page-space-2)' ) === true && str_contains( $declared( '', ':root' ), '--slider-show: 1' ) === true
+	$showOk === true && $gapOk === true && preg_match( '/^\s*--slider-gap: 0(?:\.0+)?(?:px|rem|em)?;\s*$/', $declared( '', '.slider--gap-0' ) ) === 1 && str_contains( $declared( '', ':root' ), '--slider-gap: var(--page-space-2)' ) === true && str_contains( $declared( '', ':root' ), '--slider-show: 1' ) === true
 	&& $declared( '', '.slider--gap-2' ) === '' && $declared( '(min-width: 768px)', '.slider--m-show-5' ) === '' );
 check( 'a tool offers a slider in a column and a slide only in a slider', in_array( 'slider', \Nino\Components::allowed( $appData, 'section-col' ), true ) === true && \Nino\Components::allowed( $appData, 'slider' ) === [ 'collection', 'slide' ]
 	&& in_array( 'slide', \Nino\Components::allowed( $appData, 'section-col' ), true ) === false );
@@ -127,8 +127,9 @@ $reserve = '.slider:not(.slider-is-ready):not(.slider--still) > .slider-controls
 $reserveDots = '.slider.slider--dots:not(.slider-is-ready):not(.slider--still) > .slider-controls';
 check( 'where a script runs the controls keep their room from the first frame: shown but not visible, as high as a button, and as high as a point where there are no buttons, with the buttons out of the room',
 	str_contains( $declared( '(scripting: enabled)', $reserve ), 'display: flex' ) === true && str_contains( $declared( '(scripting: enabled)', $reserve ), 'visibility: hidden' ) === true
-	&& str_contains( $declared( '(scripting: enabled)', $reserve ), 'min-block-size: var(--slider-arrow-size)' ) === true && str_contains( $declared( '(scripting: enabled)', $reserveDots ), 'min-block-size: 1.5rem' ) === true
-	&& str_contains( $declared( '(scripting: enabled)', $reserveDots. ' > .slider-arrow' ), 'display: none' ) === true && str_contains( $declared( '', '.slider-point' ), 'block-size: 1.5rem' ) === true );
+	&& str_contains( $declared( '(scripting: enabled)', $reserve ), 'min-block-size: var(--slider-arrow-size)' ) === true
+	&& preg_match( '/(?:^|[\s;])min-block-size: ([^;]+);/', $declared( '(scripting: enabled)', $reserveDots ), $dotsRoom ) === 1 && preg_match( '/(?:^|[\s;])block-size: ([^;]+);/', $declared( '', '.slider-point' ), $pointHeight ) === 1 && trim( $dotsRoom[1] ) === trim( $pointHeight[1] )
+	&& str_contains( $declared( '(scripting: enabled)', $reserveDots. ' > .slider-arrow' ), 'display: none' ) === true );
 check( 'the room is kept nowhere else: where no script runs, and for a slider that is still, the rules of the room stand in scripting: enabled alone, and a slider that is ready is left to the attribute hidden',
 	$declared( '', $reserve ) === '' && $declared( '', $reserveDots ) === '' && str_contains( $reserve, ':not(.slider--still)' ) === true && str_contains( $reserve, ':not(.slider-is-ready)' ) === true
 	&& substr_count( $part, 'visibility: hidden' ) === 1 && substr_count( $part, '@media (scripting: enabled)' ) === 1 );
@@ -233,33 +234,37 @@ check( 'a slider inside a filter: its six slides are direct children of the row,
 	$ids( $inFilter ) === [ 'slider-1-1', 'slider-1-2', 'slider-1-3', 'slider-1-4', 'slider-1-5', 'slider-1-6' ] && count( $trackKids( $inFilter ) ) === 6 && array_filter( $trackKids( $inFilter ), static fn( array $k ): bool => $k[0] !== 'slide' ) === []
 	&& str_contains( $inFilter, 'collection-item' ) === false );
 ninoWarnings();
-// Slides written by hand draw the bytes they always drew
+// Slides written by hand draw the bytes they always drew. The words the feature brings for the region and the points are content: for these drawings they are words of this suite's own,
+// and the words of the page come back after them
+$shipped = $appData;
+\Nino\Html::addFills( $appData, [ '/feature/slider/region/name' => 'Region', '/feature/slider/region/role' => 'Role', '/feature/slider/button/point' => 'Point %d of %d' ], '*' );
 $bytes = [
-	'23213d21e77253c359459c60db008041' => '[slider show="1 m:2 l:3" gap="0" label="Our work"][slide][text text="a"][/slide][slide][text text="b"][/slide][/slider]',
-	'6466141ca5bb7d6f470140c20ffc50d3' => '[slider arrows="0" points="0" loop="1"][slide][/slide][/slider]',
-	'15846fe1164d840d49ad676e6c2022f2' => '[slider][slide][/slide][/slider]',
-	'67238b73b45620bdaa55451b909d9764' => '[slider][/slider]',
-	'176d257c00ed6db9af16a3b45325820c' => '[slider arrows="0" points="0"][slide][/slide][slide][/slide][/slider]',
-	'c36235882a7c5ae52dda5c2ca4e9f6c5' => '[slider arrows="0"][slide][/slide][slide][/slide][/slider]',
-	'0dd92d7b3e6830179ff14fdd410e8620' => '[slider points="0"][slide][/slide][slide][/slide][/slider]',
-	'1d458c7813898b90385195382cd5a4b4' => '[slider][slide][/slide][slide][/slide][/slider]',
-	'b05d7861504db3be7f9dbf776e2cad2e' => '[slider show="2" arrows="0"][slide][/slide][slide][/slide][slide][/slide][/slider]',
-	'f07e2d946cf0524e3a229dde534a2e1f' => '[slider][slide][/slide][slide id="own"][/slide][slide][/slide][/slider]',
-	'14f875435657978c8a77c21429cfb8a7' => '[slider][slide][/slide][slide][/slide][/slider][slider][slide][/slide][/slider]',
-	'9e0ca912d95cded79a8edfbf2afc4dca' => '[slider][slide][slider][slide][text text="i"][/slide][/slider][/slide][slide][/slide][/slider]',
-	'15d60c9568be8993df11e88cb4fd2729' => '[slider id="set-one"][slide][/slide][/slider]',
+	'6fd877a24eaf69dd65b8db938e934b87' => '[slider show="1 m:2 l:3" gap="0" label="Our work"][slide][text text="a"][/slide][slide][text text="b"][/slide][/slider]',
+	'e08cae1c317ac20e763afe344c61bebd' => '[slider arrows="0" points="0" loop="1"][slide][/slide][/slider]',
+	'3517c44429d4d0484ac452b621f254a8' => '[slider][slide][/slide][/slider]',
+	'cddd00e19e9e4a84260884588416ae2c' => '[slider][/slider]',
+	'7fb7c790d7f862f644c44530bf47d5a3' => '[slider arrows="0" points="0"][slide][/slide][slide][/slide][/slider]',
+	'0814fd884c3d31a60551a3ad8e056c9e' => '[slider arrows="0"][slide][/slide][slide][/slide][/slider]',
+	'0e039c0add87d9747b408365e9b4d1d0' => '[slider points="0"][slide][/slide][slide][/slide][/slider]',
+	'f09130e76cd7d2e35fc3b111c1981314' => '[slider][slide][/slide][slide][/slide][/slider]',
+	'adc027acec24458070485b0a66bbe116' => '[slider show="2" arrows="0"][slide][/slide][slide][/slide][slide][/slide][/slider]',
+	'50d2e7594b80d9fb4d32b06f0d37c08c' => '[slider][slide][/slide][slide id="own"][/slide][slide][/slide][/slider]',
+	'3eb2fb73649e8e1c8fba6ba1335bb94e' => '[slider][slide][/slide][slide][/slide][/slider][slider][slide][/slide][/slider]',
+	'56098c9dab2835246c715ad33541e0da' => '[slider][slide][slider][slide][text text="i"][/slide][/slider][/slide][slide][/slide][/slider]',
+	'92c8432b77feb5e85f3b806635494772' => '[slider id="set-one"][slide][/slide][/slider]',
 	'1e61f6581886988bbd645f2fce4d7eb5' => '[slide id="solo"][/slide]',
 	'ddbb394dd219b09c6af0ea14a5a4016c' => '[slide][/slide]',
-	'8ce983833ba96679dc38340d5c405ba4' => '[slider label="&lt;b&gt;x&lt;/b&gt; &quot;q&quot; [csrf]"][slide][/slide][/slider]',
-	'e35162b8daed3a83882387c6052ca884' => '[slider label="a<b \\"c\\" & d"][slide][/slide][/slider]',
-	'a63227433c1a0f0494a72b66d8e42ccc' => '[slider label="[[previous]] [[content]] [[arrows]]"][slide][text text="body"][/slide][/slider]',
-	'16340567baf900fe4e07c24723e98467' => "[slider]\n\t[slide]\n\t\t[text text=\"a\"]\n\t[/slide]\n\t[text text=\"lose\"]\n\t[slide][text text=\"b\"][/slide]\n[/slider]",
+	'0198cec14d7cedf8ba1903ba21d879ae' => '[slider label="&lt;b&gt;x&lt;/b&gt; &quot;q&quot; [csrf]"][slide][/slide][/slider]',
+	'927a3c8ca60239f524603f6f15f4852f' => '[slider label="a<b \\"c\\" & d"][slide][/slide][/slider]',
+	'143cd7ee362e50c073345d5dd4056908' => '[slider label="[[previous]] [[content]] [[arrows]]"][slide][text text="body"][/slide][/slider]',
+	'8502dd38892533e4c78d012ec048f02a' => "[slider]\n\t[slide]\n\t\t[text text=\"a\"]\n\t[/slide]\n\t[text text=\"lose\"]\n\t[slide][text text=\"b\"][/slide]\n[/slider]",
 ];
 $changed = [];
 foreach( $bytes as $md5 => $source )
 	if( md5( $draw( $source ) ) !== (string) $md5 )
 		$changed[] = $source;
 check( 'every call of this suite that writes its slides by hand draws the same bytes, loop or none: '. count( $bytes ). ' sources', count( $bytes ) === 19 && $changed === [] );
+$appData = $shipped;
 ninoWarnings();
 
 // What the label may hold

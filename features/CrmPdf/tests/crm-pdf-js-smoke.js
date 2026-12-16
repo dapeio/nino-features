@@ -366,10 +366,32 @@ function server( over ) {
 	const sheet = fs.readFileSync( path.join( featureDir, 'Surface/assets/crm-pdf.css' ), 'utf8' );
 	const queries = sheet.match( /@media[^{]*/g ) || [];
 
-	check( 'the style sheet is written from the phone up: its queries are min-width of the thresholds of the catalogue, and it sets no colour of its own but the tokens of the surface (and the white of a picture\'s ground)', queries.length > 0 && queries.every( function( query ) { return /^@media \(min-width: (?:640|768|1024|1280)px\)\s*$/.test( query ) } ) === true
-		&& ( sheet.match( /#[0-9a-fA-F]{3,8}\b/g ) || [] ).every( function( colour ) { return colour.toLowerCase() === '#fff' } ) === true );
+	// The rules of the sheet, the innermost ones: the selector and the declarations, property and value
+	const rules = ( sheet.replace( /\/\*[\s\S]*?\*\//g, '' ).match( /[^{};]+\{[^{}]*\}/g ) || [] ).map( function( rule ) {
+		return { selector : rule.slice( 0, rule.indexOf( '{' ) ).trim(), declarations : rule.slice( rule.indexOf( '{' )+ 1, -1 ).split( ';' ).filter( function( one ) { return one.indexOf( ':' ) !== -1 } ).map( function( one ) {
+			return { property : one.slice( 0, one.indexOf( ':' ) ).trim(), value : one.slice( one.indexOf( ':' )+ 1 ).trim() };
+		} ) };
+	} );
+	const ownColours = [];
 
-	check( 'the picture field, which is hidden behind its label, shows the focus on the label: the sheet has the rule for a label whose field has the focus (the rule as text - what it does to the computed style is shown by the run in the browser, not here) and no rule for a sibling that does not exist', /label\.btn:has\(\+ input\.file:focus-visible\)\s*\{[^}]*outline: 2px solid var\(--accent\)/.test( sheet ) === true && /input\.file:focus-visible \+ \.actions/.test( sheet ) === false );
+	rules.forEach( function( rule ) {
+		rule.declarations.forEach( function( one ) { if( /#[0-9a-fA-F]{3,8}\b/.test( one.value ) === true ) ownColours.push( rule.selector+ ' { '+ one.property+ ' }' ) } );
+	} );
+
+	check( 'the style sheet is written from the phone up: its queries are min-width of the thresholds of the catalogue, and it sets no colour of its own but the tokens of the surface (and the ground of a picture the script puts in .pic)'+ ( ownColours.every( function( one ) { return /^\.pic \{ background(?:-color)? \}$/.test( one ) } ) === true ? '' : ' - own colours: '+ ownColours.join( ', ' ) ), queries.length > 0 && queries.every( function( query ) { return /^@media \(min-width: (?:640|768|1024|1280)px\)\s*$/.test( query ) } ) === true
+		&& rules.length > 10 && ( sheet.match( /#[0-9a-fA-F]{3,8}\b/g ) || [] ).length === ownColours.length && ownColours.every( function( one ) { return /^\.pic \{ background(?:-color)? \}$/.test( one ) } ) === true );
+
+	// A ring: an outline of a width above nought in a colour of the tokens
+	const ring = function( rule ) {
+		return rule.declarations.some( function( one ) {
+			const width = /(?:^|\s)(\d*\.?\d+)px(?:\s|$)/.exec( one.value );
+
+			return one.property === 'outline' && width !== null && parseFloat( width[1] ) > 0 && /\bvar\(--[\w-]+\)/.test( one.value ) === true && /\bnone\b/.test( one.value ) === false;
+		} );
+	};
+
+	check( 'the picture field, which is hidden behind its label, shows the focus on the label: the sheet has a rule that draws a ring - an outline of a width in a colour of the tokens - on a label whose field has the focus (what it does to the computed style is shown by the run in the browser, not here) and no rule for a sibling that does not exist', rules.some( function( rule ) { return rule.selector.split( ',' ).some( function( one ) { return one.trim() === 'label.btn:has(+ input.file:focus-visible)' } ) && ring( rule ) } ) === true
+		&& /input\.file:focus-visible \+ \.actions/.test( sheet ) === false );
 
 	// --- B. the page and the rail ----------------------------------------------------------------------------------------
 

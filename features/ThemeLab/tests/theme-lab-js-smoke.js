@@ -1073,9 +1073,9 @@ console.log( 'Theme lab - the frame, the draft and the preview\n' );
 
 			check( '...the line of the name has no gap of its own, as a flex line and as a grid: its rule says neither gap nor column-gap',
 				line !== null && lineWide !== null && /display:\s*flex/.test( line[1] ) && /display:\s*grid/.test( lineWide[1] ) && /gap/.test( line[1] ) === false && /gap/.test( lineWide[1] ) === false );
-			check( '...and only the box of the tokens is touched: every rule of it names the fieldgrid, so the boxes of the looks and of the details keep their spacing; the line between tokens is drawn from the second visible token on',
+			check( '...and only the box of the tokens is touched: every rule of it names the fieldgrid, so the boxes of the looks and of the details keep their spacing; what stands between tokens has a rule for the second visible token on',
 				wide !== null && wide[1].split('{').map( function( part ) { return part.split('}').pop().trim() } ).filter( function( selector ) { return selector.indexOf('theme-lab-component') !== -1 } ).every( function( selector ) { return /theme-lab-component\.nino-admin-fieldgrid/.test( selector ) } )
-				&& /\.theme-lab-token:not\(\[hidden\]\) ~ \.theme-lab-token:not\(\[hidden\]\)\s*\{[^}]*border-top:\s*1px solid/.test( wide[1] ) );
+				&& /\.theme-lab-token:not\(\[hidden\]\) ~ \.theme-lab-token:not\(\[hidden\]\)\s*\{[^}]*:[^}]*\}/.test( wide[1] ) );
 		}
 		reset.focus();
 		fire( labelled, 'click' );

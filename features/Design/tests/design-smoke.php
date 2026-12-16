@@ -1247,7 +1247,8 @@ check( 'and the callback throws and leaves the staged file where it is, for the 
 // ---------------------------------------------------------------------------------------------------------------------------------
 echo "\nN. The palette of the panel is the page's\n";
 
-// The tint, the accent and the colour written on it are the reset's where the first colour is not named: the stylesheet writes none of them, and the panel shows what the page has
+// The tint, the accent and the colour written on it are the reset's where the first colour is not named: the stylesheet writes none of them, and the panel shows what the page has.
+// A contrast of whole figures comes back from json as an integer: it is compared as a number
 $site = designSite( 'design-palette-page' );
 ninoUser( $site, 'maker@example.com', [ Design::PERM ] );
 $reset = Brand::reset( $site );
@@ -1260,7 +1261,7 @@ foreach( [ 'colour 2 alone' => [ 'color-2' => '#112233' ], 'a tone alone' => [ '
 	$colors = (array) ( $open['palette']['colors'] ?? [] );
 	$page[$what] = $status === 200 && $open['palette']['source'] === 'brand'
 		&& array_map( static fn( string $mode ): array => array_map( static fn( string $role ): string => $colors[$mode][$role], [ 'tint', 'accent', 'on' ] ), [ 'light', 'dark' ] ) === array_map( static fn( string $mode ): array => array_map( static fn( string $role ): string => $reset[$mode][$role], [ 'tint', 'accent', 'on' ] ), [ 'light', 'dark' ] )
-		&& $open['palette']['contrast']['light button'] === floor( Palette::contrast( $reset['light']['on'], $reset['light']['accent'] ) * 100 + 1e-9 ) / 100
+		&& (float) $open['palette']['contrast']['light button'] === floor( Palette::contrast( $reset['light']['on'], $reset['light']['accent'] ) * 100 + 1e-9 ) / 100
 		&& str_contains( (string) file_get_contents( ninoSandboxDir( $site ). '/private/assets/brand.css' ), '--brand-accent' ) === false;
 }
 

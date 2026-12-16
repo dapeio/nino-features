@@ -18,6 +18,25 @@ $root = getenv( 'NINO_ROOT' ) ?: dirname( __DIR__, 3 );
 defined( 'NINO_FEATURES_DIR' ) === true || define( 'NINO_FEATURES_DIR', dirname( __DIR__, 2 ) );
 require $root. '/tests/harness.php';
 
+/*	The rules of size read the standard part as the browser reads it: the value of a property, a length in px, the least a size comes to	*/
+// The value the last declaration of a property in the body of a rule gives - the last one wins, as in the browser; '' where there is none
+function cssValue( string $body, string $property ): string {
+	return preg_match_all( '/(?:^|[;{\s])'. preg_quote( $property, '/' ). ':\s*([^;]+)(?:;|$)/', $body, $found ) > 0 ? trim( (string) end( $found[1] ) ) : '';
+}
+// A length of px or rem in px (the root size of the browser is 16px); NAN for anything else
+function lengthPx( string $value ): float {
+	return preg_match( '/^(-?\d*\.?\d+)(px|rem)$/', trim( $value ), $length ) === 1 ? (float) $length[1] * ( $length[2] === 'rem' ? 16 : 1 ) : NAN;
+}
+// The least a size comes to in px: a length, or max() of lengths and tokens, which is never below the greatest length in it; NAN where it names no length
+function leastPx( string $value ): float {
+	if( preg_match( '/^max\((.*)\)$/s', trim( $value ), $inside ) !== 1 )
+		return lengthPx( $value );
+	$lengths = array_filter( array_map( 'lengthPx', explode( ',', $inside[1] ) ), static fn( float $px ): bool => is_nan( $px ) === false );
+	return $lengths === [] ? NAN : (float) max( $lengths );
+}
+// The least size of a target that a finger and a pointer reach: WCAG 2.2 SC 2.5.8 asks for 24 CSS px
+const TARGET_PX = 24;
+
 $dir = dirname( __DIR__ );
 $appData = ninoSandbox( 'newsletter' );
 $appData['./nino/filesystem/path'] = $root;
@@ -97,9 +116,14 @@ $ruleOf = static fn( string $css, string $selector ): string => preg_match( '/(?
 [ $noneGate, $rest ] = $blockOf( $rest, '@container style( --page-field-fill: none )' );
 $control = $ruleOf( $rest, '.newsletter-signup-control' );
 $gateAt = static fn( string $prelude ): int|false => strpos( $plain, '@container style( '. $prelude. ' ) {' );
-check( 'the field reads the height and the line of the fields of the page, and the radius of its own token',
-	str_contains( $control, 'min-height: max( 2.75rem, var(--page-field-height) );' ) === true && str_contains( $control, 'border: var(--page-field-line) solid' ) === true
-	&& str_contains( $control, 'border-radius: var(--newsletter-signup-radius);' ) === true && str_contains( $control, 'var(--page-line)' ) === false );
+// What the page offers for a field - every token of \Nino\Components::PAGE whose name begins --page-field- - is read by the part: a token it reads none of is a setting of the site that the field does not follow
+$fieldTokens = array_values( array_filter( array_keys( \Nino\Components::PAGE ), static fn( string $token ): bool => str_starts_with( $token, '--page-field-' ) === true ) );
+$unreadFieldTokens = array_values( array_filter( $fieldTokens, static fn( string $token ): bool => preg_match( '/'. preg_quote( $token, '/' ). '\s*[):]/', $plain ) !== 1 ) );
+// The radius of the field, as the group declares it
+$ownRadius = (string) ( $group['tokens']['newsletter-signup.radius']['token'] ?? '' );
+check( 'the field reads the height and the line of the fields of the page, and the radius of its own token; its height is never below a target of 24 px, whatever the page sets'. ( $unreadFieldTokens === [] ? '' : ' - not '. implode( ', ', $unreadFieldTokens ) ),
+	$fieldTokens !== [] && $unreadFieldTokens === [] && str_contains( cssValue( $control, 'min-height' ), 'var(--page-field-height)' ) === true && leastPx( cssValue( $control, 'min-height' ) ) >= TARGET_PX
+	&& str_starts_with( cssValue( $control, 'border' ), 'var(--page-field-line) ' ) === true && $ownRadius !== '' && cssValue( $control, 'border-radius' ) === 'var('. $ownRadius. ')' && str_contains( $control, 'var(--page-line)' ) === false );
 check( 'the field takes the radius of the fields of the page only inside the gate of the standard radius, which no other rule reads: the radius a theme sets for the newsletter-signup keeps the field and the button alike',
 	$radiusGate === '.newsletter-signup-control { border-radius: var(--page-field-radius); }' && substr_count( $plain, '--page-field-radius' ) === 1 && str_contains( $ruleOf( $rest, '.newsletter-signup-submit, .newsletter-result-button' ), 'border-radius: var(--newsletter-signup-radius);' ) === true
 	&& ( $group['tokens']['newsletter-signup.radius']['default'] ?? '' ) === 'calc( var(--page-radius) )' );

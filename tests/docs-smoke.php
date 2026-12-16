@@ -403,10 +403,10 @@ function docsBold( string $markdown, array $words ): array {
 	$found	= [];
 	$count	= 0;
 
-	// The line that names the language is no word of the workbench
+	// The line that names the language is no word of the workbench: a label in bold and the link to the guide of the other language, a document beside it
 	foreach( explode( "\n", docsProse( $markdown ) ) as $line ) {
 
-		if( preg_match( '/^\*\*(Language|Sprache):\*\*/', $line ) === 1 )
+		if( preg_match( '/^\*\*[^*]+:\*\*[^*]*\]\([^)\/:#]+\.md\)[^*]*$/', $line ) === 1 )
 			continue;
 
 		preg_match_all( '/\*\*([^*]+)\*\*/', $line, $bold );
@@ -926,7 +926,7 @@ foreach( [ 'English' => [ $english, 'en_US' ], 'German' => [ $german, 'de_DE' ] 
 
 // The detector: a word that no text has, and a word that has one - the first text of the workbench that a line in bold can hold, read from its files
 $said = (string) array_key_first( array_filter( docsWords( 'en_US' ), static fn( bool $yes, string|int $text ): bool => preg_match( '/^[^*\n]*[^*\s][^*\n]*$/', (string) $text ) === 1, ARRAY_FILTER_USE_BOTH ) );
-[ $found ] = docsBold( "A **". $said. "** and a **Wholly invented word**.\n**Language:** English\n```\n**Hidden**\n```\n", docsWords( 'en_US' ) );
+[ $found ] = docsBold( "A **". $said. "** and a **Wholly invented word**.\n**Language:** English · [Deutsch](guide.de.md)\n```\n**Hidden**\n```\n", docsWords( 'en_US' ) );
 
 check( 'a bold word that is no text of the workbench is found, a text of it is not, the line of the language is no word and a block of code holds none', $said !== '' && $found === [ 'Wholly invented word' ] );
 

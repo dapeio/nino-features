@@ -417,6 +417,32 @@ function ptSwitch( string $where, string $key, bool $active ): void {
 	}, [] );
 }
 
+/**
+ *	The colour the first :root rule of a stylesheet says for a token, in the light or the dark palette, followed through its variables: what the standard of the kernel is, read from
+ *	Nino.css, so that the suite holds no value of the stylesheet
+ *
+ *	@param		string		$css
+ *	@param		string		$name					A token, '--brand-accent-base'
+ *	@param		int				$side					0 the light palette, 1 the dark one
+ *	@param		int				$depth
+ *
+ *	@return 	string										'#rrggbb', '' where the rule says no colour
+ */
+function ptSays( string $css, string $name, int $side = 0, int $depth = 0 ): string {
+
+	preg_match( '/:root\s*\{([^}]*)\}/', (string) preg_replace( '~/\*.*?\*/~s', '', $css ), $rule );
+	preg_match_all( '/(--[a-z0-9-]+)\s*:\s*([^;]+);/', $rule[1] ?? '', $found, PREG_SET_ORDER );
+	$value = trim( (string) ( array_column( $found, 2, 1 )[$name] ?? '' ) );
+	$value = preg_match( '/^light-dark\(\s*(.+?)\s*,\s*(.+?)\s*\)$/s', $value, $pair ) === 1 ? $pair[$side + 1] : $value;
+
+	if( preg_match( '/^var\(\s*(--[a-z0-9-]+)\s*\)$/', $value, $var ) === 1 )
+		return $depth < 4 ? ptSays( $css, $var[1], $side, $depth + 1 ) : '';
+
+	$value = preg_match( '/^#([0-9a-f])([0-9a-f])([0-9a-f])$/i', $value, $short ) === 1 ? '#'. $short[1]. $short[1]. $short[2]. $short[2]. $short[3]. $short[3] : $value;
+
+	return preg_match( '/^#[0-9a-f]{6}$/iD', $value ) === 1 ? strtolower( $value ) : '';
+}
+
 $features = sys_get_temp_dir(). '/nino-crm-portal-pages-features-'. bin2hex( random_bytes( 6 ) );
 mkdir( $features, 0755, true );
 register_shutdown_function( static function() use ( $features ): void {
@@ -1280,13 +1306,22 @@ $dinaStart = $g4( $dinaSes, '/portal' );
 $dinaProjects = $g4( $dinaSes, '/portal/projekte' );
 check( 'a client that has to give data a package needs is led to the page of the data from the start page and from the projects, and gets none of the cards', $dinaStart[0] === 303 && str_contains( (string) $location( $dinaStart ), '/portal/meine-daten' ) && $dinaProjects[0] === 303 );
 
-// The lightbox of the first visit
+// The lightbox of the first visit, held to the template the feature ships for German (install/templates/portal-welcome.tpl): its title with the name of the account, as many
+// slides as it has sections, and none of the text of its comments
+$welcome = (string) file_get_contents( $catalogue. '/CrmPortal/install/templates/portal-welcome.tpl' );
+preg_match_all( '~<!--(.*?)-->~s', $welcome, $welcomeNotes );
+$welcomeNotes = array_map( static fn( string $note ): string => trim( (string) strtok( trim( $note ), "\n" ) ), $welcomeNotes[1] );
+$welcomeSlides = preg_match_all( '~<section\b~', (string) preg_replace( '~<!--.*?-->~s', '', $welcome ) );
+$welcomeTitle = preg_match( '~<h2>(.*?)</h2>~s', (string) preg_replace( '~<!--.*?-->~s', '', $welcome ), $welcomeHead ) === 1 && str_contains( $welcomeHead[1], '[[name]]' ) === true ? str_replace( '[[name]]', 'Cleo', $welcomeHead[1] ) : '';
 $first = $g4( $cleoSes, '/portal' );
 $dump( 'welcome', $first );
 check( 'at its first visit an account is greeted with the lightbox: a dialog with the title and the slides of the template of the project in the language of the account, the sections the slides, the lead on the first - with the form that keeps that it was closed',
-	$first[0] === 200 && $has( $first, '<dialog class="crm-welcome" id="crm-welcome"' ) && $has( $first, 'data-crm-welcome="first"' ) && $has( $first, 'data-welcome-count="5"' ) && substr_count( (string) $first[2], 'data-welcome-slide="' ) === 5 && $has( $first, 'Hallo Cleo,' )
-	&& $has( $first, 'action="/.crm/portal/welcome"' ) && preg_match( '~id="crm-welcome-form"[^>]*>(?:(?!</form>).)*name="page" value="/portal"~s', (string) $first[2] ) === 1 && $has( $first, 'nino:template-name' ) === false && $has( $first, 'Dieses' ) === false );
-check( '...the comments of the template are not drawn, {owner} is the name of the site, and the dots and the form are there', $has( $first, '<!--' ) === false && $has( $first, 'Example Studio' ) && $has( $first, 'data-welcome-dot="5"' ) && $has( $first, 'id="crm-welcome-form"' ) );
+	$first[0] === 200 && $has( $first, '<dialog class="crm-welcome" id="crm-welcome"' ) && $has( $first, 'data-crm-welcome="first"' ) && $welcomeSlides > 1 && $has( $first, 'data-welcome-count="'. $welcomeSlides. '"' ) && substr_count( (string) $first[2], 'data-welcome-slide="' ) === $welcomeSlides
+	&& $welcomeTitle !== '' && $has( $first, $welcomeTitle )
+	&& $has( $first, 'action="/.crm/portal/welcome"' ) && preg_match( '~id="crm-welcome-form"[^>]*>(?:(?!</form>).)*name="page" value="/portal"~s', (string) $first[2] ) === 1 && $has( $first, 'nino:template-name' ) === false );
+check( '...the comments of the template are not drawn - the first line of none of them is on the page -, {owner} is the name of the site, and the dots and the form are there', $has( $first, '<!--' ) === false
+	&& count( $welcomeNotes ) > 1 && array_filter( $welcomeNotes, static fn( string $line ): bool => $line === '' || $has( $first, $line ) || $has( $first, htmlspecialchars( $line ) ) ) === []
+	&& $has( $first, 'Example Studio' ) && $has( $first, 'data-welcome-dot="'. $welcomeSlides. '"' ) && $has( $first, 'id="crm-welcome-form"' ) );
 $cleoAcc = ptRows( $w4, 'SELECT member_id, welcomed FROM client_accounts WHERE welcomed = \'\' ORDER BY member_id' );
 $closed = $cleoSes;
 $closeIt = ptServe( $w4, $closed, '/.crm/portal/welcome', 'POST', [ 'page' => '/portal' ] );
@@ -1580,7 +1615,18 @@ $brandApp = static function() use ( $wb ): array {
 };
 $sheet = $features. '/CrmPortalBrand/assets/brand.css';
 $brand = static fn( string $extra = '' ): bool => file_put_contents( $sheet, ":root {\n\t--brand-accent-base: light-dark( #9a4b1d, #86b6f6 );\n\t--brand-ground-base: light-dark( #fbf8f4, #1d1612 );\n\t--brand-ink-base: light-dark( #2b1d14, #f3e9e0 );\n". $extra. "}\n" ) !== false;
-$standard = static fn( array $doc, string $svg, array $bars ): bool => $doc['theme_color'] === '#1c5db8' && $doc['background_color'] === '#f6f6f6' && str_contains( $svg, 'fill="#1c5db8"' ) === true && $bars === [ [ '#ffffff', 'light' ], [ '#15171b', 'dark' ] ];
+
+// The standard of the kernel is what Nino.css says: the accent of the light palette, the grounds of the light and the dark one, and the ground of the app, the light ground a hair
+// (4 %) toward the ink - as a sheet of the suite has it below
+$kernel = (string) file_get_contents( $wb. '/_nino/Nino.css' );
+$kernelSays = [ 'accent' => ptSays( $kernel, '--brand-accent-base' ), 'light' => ptSays( $kernel, '--brand-ground-base' ), 'dark' => ptSays( $kernel, '--brand-ground-base', 1 ), 'ink' => ptSays( $kernel, '--brand-ink-base' ) ];
+$kernelPage = '#';
+
+foreach( [ 1, 3, 5 ] as $at )
+	$kernelPage .= sprintf( '%02x', (int) round( hexdec( substr( $kernelSays['light'], $at, 2 ) ) * .96 + hexdec( substr( $kernelSays['ink'], $at, 2 ) ) * .04 ) );
+
+$standard = static fn( array $doc, string $svg, array $bars ): bool => in_array( '', $kernelSays, true ) === false && $doc['theme_color'] === $kernelSays['accent'] && $doc['background_color'] === $kernelPage
+	&& str_contains( $svg, 'fill="'. $kernelSays['accent']. '"' ) === true && $bars === [ [ $kernelSays['light'], 'light' ], [ $kernelSays['dark'], 'dark' ] ];
 
 $brand();
 [ $doc, $svg, $bars ] = $brandApp();

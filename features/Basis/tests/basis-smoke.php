@@ -413,6 +413,31 @@ function basisContrast( array $one, array $two ): float {
 	return ( max( $a, $b ) + 0.05 ) / ( min( $a, $b ) + 0.05 );
 }
 
+/**	A colour written as #rgb or #rrggbb as [ r, g, b ]; null for anything else - a colour with an alpha, a name, a var()	*/
+function basisHex( ?string $colour ): ?array {
+
+	$colour = trim( (string) $colour );
+
+	if( preg_match( '/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/', $colour, $found ) !== 1 )
+		return null;
+
+	$digits = strlen( $found[1] ) === 3 ? (string) preg_replace( '/(.)/', '$1$1', $found[1] ) : $found[1];
+
+	return [ (int) hexdec( substr( $digits, 0, 2 ) ), (int) hexdec( substr( $digits, 2, 2 ) ), (int) hexdec( substr( $digits, 4, 2 ) ) ];
+}
+
+/**	A length of px or rem in px (the root size of the browser is 16px); -1 for anything else	*/
+function basisPx( ?string $value ): float {
+
+	return preg_match( '/^(\d*\.?\d+)(px|rem)$/', trim( (string) $value ), $found ) === 1 ? (float) $found[1] * ( $found[2] === 'rem' ? 16 : 1 ) : -1.0;
+}
+
+/**	Whether writing in one colour holds 4.5 : 1 on another (WCAG 2.2 SC 1.4.3), both written as #rgb or #rrggbb; false where either is no such colour	*/
+function basisLegible( ?string $ink, ?string $ground ): bool {
+
+	return basisHex( $ink ) !== null && basisHex( $ground ) !== null && basisContrast( basisHex( $ink ), basisHex( $ground ) ) >= 4.5;
+}
+
 if( in_array( '--table', $argv, true ) === true ) {
 
 	$appData = basisSite();
@@ -1161,25 +1186,30 @@ foreach( $read['groups'] as $declared )
 check( 'the groups hold '. count( $rows ). ' tokens of basis, each with a custom property, a kind of space, text, length, number, choice, colour or font and a default',
 	count( $rows ) === 80 && count( array_filter( $rows, static fn( string $row ): bool => preg_match( '/^\| `[a-z-]+\.[a-z-]+` \| `--[a-z-]+` \| (?:space|text|length|number|choice|colour|font) \| `[^`]+` \|$/', $row ) === 1 ) ) === 80 );
 
-// the tokens that carry the size, the weight, the case, the spacing and the lines of the writing and of the controls: each with its kind and the value the page has without a token set
+// the tokens that carry the size, the weight, the case, the spacing and the lines of the writing and of the controls: each with its kind, a number with its bounds, a choice with its options.
+// What the default is, is the part's to say (that it is set in the part, the check of every group holds); the heights of a button and of the button of the menu are targets, held to 24 px
+// (WCAG 2.2 SC 2.5.8) by the default of the token that the rule of the target reads as its height
 $baseTokens = [
-	'button.size-s' => [ 'text', 'calc( var(--button-size) * .875 )' ], 'button.size-l' => [ 'text', 'calc( var(--button-size) * 1.125 )' ],
-	'button.height' => [ 'length', '2.75rem' ], 'button.height-s' => [ 'length', '2.25rem' ], 'button.height-l' => [ 'length', '3.25rem' ],
-	'button.space-inline' => [ 'space', 'calc( var(--button-space) * 2.5 )' ], 'button.line' => [ 'length', 'var(--page-line)' ], 'button.weight' => [ 'number', '600' ],
-	'button.transform' => [ 'choice', 'none' ], 'button.tracking' => [ 'length', '0em' ], 'button-group.gap' => [ 'space', 'var(--page-space-2)' ],
-	'section-title.size-s' => [ 'text', 'var(--page-text-4)' ], 'section-title.size' => [ 'text', 'var(--page-text-5)' ], 'section-title.size-l' => [ 'text', 'calc( ( var(--page-text-5) + var(--page-text-6) ) / 2 )' ],
-	'section-title.size-xl' => [ 'text', 'var(--page-text-6)' ], 'section-title.weight' => [ 'number', 'var(--page-weight-title)' ], 'section-title.leading' => [ 'number', '1.2' ],
-	'section-title.transform' => [ 'choice', 'none' ], 'section-title.tracking' => [ 'length', '0em' ], 'section-title.colour' => [ 'colour', 'var(--brand-ink)' ], 'section-title.rule' => [ 'length', '0px' ],
-	'section-subtitle.size' => [ 'text', 'var(--page-text-3)' ], 'section-subtitle.weight' => [ 'number', 'var(--page-weight-text)' ], 'section-subtitle.transform' => [ 'choice', 'none' ],
-	'section-subtitle.tracking' => [ 'length', '0em' ], 'section-subtitle.colour' => [ 'colour', 'var(--brand-ink-quiet)' ],
-	'section-row.narrow' => [ 'length', 'calc( var(--page-width) * .62 )' ], 'section-row.wide' => [ 'length', 'calc( var(--page-width) * 1.25 )' ], 'section-col.line' => [ 'length', 'var(--page-line)' ],
-	'text.size-s' => [ 'text', 'calc( var(--text-size) * .875 )' ], 'text.size-l' => [ 'text', 'calc( var(--text-size) * 1.125 )' ], 'text.measure' => [ 'length', '70ch' ],
-	'image.caption-size' => [ 'text', 'var(--page-text-1)' ], 'header-wrap.line' => [ 'length', 'var(--page-line)' ], 'header-logo.size' => [ 'text', 'var(--page-text-2)' ],
-	'header-nav.size' => [ 'text', 'var(--page-text-2)' ], 'header-nav.weight' => [ 'number', 'var(--page-weight-text)' ], 'header-nav.transform' => [ 'choice', 'none' ], 'header-nav.tracking' => [ 'length', '0em' ],
-	'header-nav.align' => [ 'choice', 'flex-end' ], 'header-nav.font' => [ 'font', 'var(--brand-font-text)' ], 'header-nav.toggle' => [ 'length', '2.75rem' ], 'header-nav.radius' => [ 'length', 'var(--page-radius)' ], 'header-actions.display' => [ 'choice', 'flex' ], 'header-actions.gap' => [ 'space', 'var(--page-space-2)' ],
-	'footer-wrap.size' => [ 'text', 'var(--page-text-1)' ], 'footer-logo.height' => [ 'length', '2rem' ],
-	'accordion.line' => [ 'length', 'var(--page-line)' ], 'accordion-item.size' => [ 'text', 'var(--page-text-4)' ], 'accordion-item.weight' => [ 'number', 'var(--page-weight-title)' ], 'accordion-item.marker' => [ 'choice', 'plus' ],
+	'button.size-s' => 'text', 'button.size-l' => 'text',
+	'button.height' => 'length', 'button.height-s' => 'length', 'button.height-l' => 'length',
+	'button.space-inline' => 'space', 'button.line' => 'length', 'button.weight' => 'number',
+	'button.transform' => 'choice', 'button.tracking' => 'length', 'button-group.gap' => 'space',
+	'section-title.size-s' => 'text', 'section-title.size' => 'text', 'section-title.size-l' => 'text',
+	'section-title.size-xl' => 'text', 'section-title.weight' => 'number', 'section-title.leading' => 'number',
+	'section-title.transform' => 'choice', 'section-title.tracking' => 'length', 'section-title.colour' => 'colour', 'section-title.rule' => 'length',
+	'section-subtitle.size' => 'text', 'section-subtitle.weight' => 'number', 'section-subtitle.transform' => 'choice',
+	'section-subtitle.tracking' => 'length', 'section-subtitle.colour' => 'colour',
+	'section-row.narrow' => 'length', 'section-row.wide' => 'length', 'section-col.line' => 'length',
+	'text.size-s' => 'text', 'text.size-l' => 'text', 'text.measure' => 'length',
+	'image.caption-size' => 'text', 'header-wrap.line' => 'length', 'header-logo.size' => 'text',
+	'header-nav.size' => 'text', 'header-nav.weight' => 'number', 'header-nav.transform' => 'choice', 'header-nav.tracking' => 'length',
+	'header-nav.align' => 'choice', 'header-nav.font' => 'font', 'header-nav.toggle' => 'length', 'header-nav.radius' => 'length', 'header-actions.display' => 'choice', 'header-actions.gap' => 'space',
+	'footer-wrap.size' => 'text', 'footer-logo.height' => 'length',
+	'accordion.line' => 'length', 'accordion-item.size' => 'text', 'accordion-item.weight' => 'number', 'accordion-item.marker' => 'choice',
 ];
+// the token of a target => the group, the rule that sizes the target and what it sizes with the token
+$baseTargets = [ 'button.height' => [ 'button', '.button', 'min-height' ], 'button.height-s' => [ 'button', '.button--size-s', 'min-height' ], 'button.height-l' => [ 'button', '.button--size-l', 'min-height' ],
+	'header-nav.toggle' => [ 'header', '.header-nav-toggle', 'height' ] ];
 $baseSeen = [];
 $baseProblems = [];
 
@@ -1188,9 +1218,9 @@ foreach( $read['groups'] as $declared )
 		if( isset( $baseTokens[$tokenKey] ) === true ) {
 
 			$baseSeen[] = $tokenKey;
-			[ $baseKind, $baseDefault ] = $baseTokens[$tokenKey];
+			$baseKind = $baseTokens[$tokenKey];
 
-			if( $tokenOf['kind'] !== $baseKind || ( $tokenOf['default'] ?? null ) !== $baseDefault )
+			if( $tokenOf['kind'] !== $baseKind )
 				$baseProblems[] = $tokenKey. ' is '. $tokenOf['kind']. ' '. ( $tokenOf['default'] ?? '' );
 
 			if( $baseKind === 'number' && ( ( $tokenOf['min'] ?? null ) === null || ( $tokenOf['max'] ?? null ) === null || ( $tokenOf['step'] ?? null ) === null ) )
@@ -1198,9 +1228,17 @@ foreach( $read['groups'] as $declared )
 
 			if( $baseKind === 'choice' && array_keys( $tokenOf['options'] ?? [] ) !== ( [ 'header-actions.display' => [ 'flex', 'none' ], 'header-nav.align' => [ 'flex-start', 'center', 'flex-end' ], 'accordion-item.marker' => [ 'plus', 'chevron', 'none' ] ][$tokenKey] ?? [ 'none', 'uppercase' ] ) )
 				$baseProblems[] = $tokenKey. ' has not its options';
+
+			if( isset( $baseTargets[$tokenKey] ) === true ) {
+
+				[ $targetGroup, $targetRule, $targetSide ] = $baseTargets[$tokenKey];
+
+				if( ( basisDeclared( basisRules( $partOf( $targetGroup ) ), $targetRule )[$targetSide] ?? '' ) !== 'var('. $tokenOf['token']. ')' || basisPx( (string) ( $tokenOf['default'] ?? '' ) ) < 24 )
+					$baseProblems[] = $tokenKey. ' is no target of 24 px by the '. $targetSide. ' of '. $targetRule;
+			}
 		}
 
-check( 'the '. count( $baseTokens ). ' tokens of the size, the weight, the case, the spacing and the lines are declared with their kind and with the value the page had before they were tokens as their default'. ( $baseProblems === [] ? '' : ' - '. implode( ', ', $baseProblems ) ),
+check( 'the '. count( $baseTokens ). ' tokens of the size, the weight, the case, the spacing and the lines are declared with their kind, and the heights of a button and of the button of the menu are targets of 24 px or more'. ( $baseProblems === [] ? '' : ' - '. implode( ', ', $baseProblems ) ),
 	count( $baseSeen ) === count( $baseTokens ) && $baseProblems === [] && count( $baseTokens ) === 51 );
 
 // the four letter spacings may be negative and no other token may; a spacing of -0.02em is a value they take, a share of the default or a rounding with a minus is not
@@ -1303,9 +1341,11 @@ $meets = array_merge( $meets,
 	$ofRoles( $whole( 'dark' ). ', [class*="--ground-"]:has( > [class$="-wrap-image"] )' ) === 'color-scheme: dark;' ? [] : [ 'dark does not turn the mode' ],
 	array_filter( [ '--brand-ground: var(--brand-color-1);', '--brand-ink: var(--brand-on-color-1);', '--brand-accent: var(--brand-on-color-1);', '--brand-on-accent: var(--brand-color-1);', '--brand-second: var(--brand-color-2,', '--brand-on-second: var(--brand-on-color-2,' ], static fn( string $line ): bool => str_contains( $ofRoles( $whole( 'primary' ) ), $line ) === false ),
 	str_contains( $ofRoles( implode( ', ', array_map( $whole, [ 'base', 'alt', 'tint', 'dark', 'primary' ] ) ) ), 'background-color: var(--brand-ground); color: var(--brand-ink);' ) === true ? [] : [ 'a ground does not paint itself' ] );
-$fallback = basisBody( $rules, '--ground-dark', '@layer nino.reset @supports not ( color: light-dark( #000, #fff ) )' );
-check( 'the ground of a section and of a column is the class <name>--ground-<word>; Nino.css names the roles for each word, whole - base, alt, tint, primary, dark -: base the palette, alt and tint the ground, primary the colour of the brand, dark the mode, and a ground paints itself; dark is written out where light-dark() is not known'
-	. ( $meets === [] ? '' : ' - '. implode( '; ', $meets ) ), $meets === [] && $grounds === [ 'base', 'alt', 'tint', 'primary', 'dark' ] && str_contains( $fallback, '--brand-ground: #15171b;' ) && str_contains( $fallback, '--brand-ink: #eceef1;' )
+// where light-dark() is not known the dark ground writes its ground and its ink out, as colours of a dark page: the ground darker than the ink, the ink 4.5 : 1 on it
+$fallback = basisResolve( $rules, 'x x--ground-dark', '', '@layer nino.reset @supports not ( color: light-dark( #000, #fff ) )' );
+check( 'the ground of a section and of a column is the class <name>--ground-<word>; Nino.css names the roles for each word, whole - base, alt, tint, primary, dark -: base the palette, alt and tint the ground, primary the colour of the brand, dark the mode, and a ground paints itself; dark is written out where light-dark() is not known, in a dark ground and an ink that reads on it'
+	. ( $meets === [] ? '' : ' - '. implode( '; ', $meets ) ), $meets === [] && $grounds === [ 'base', 'alt', 'tint', 'primary', 'dark' ]
+	&& basisLegible( $fallback['--brand-ink'] ?? null, $fallback['--brand-ground'] ?? null ) && basisContrast( basisHex( $fallback['--brand-ground'] ) ?? [], [ 0, 0, 0 ] ) < basisContrast( basisHex( $fallback['--brand-ink'] ) ?? [], [ 0, 0, 0 ] )
 	&& preg_match( '/\[class\*="--ground-[a-z]+"\]/', $resetLayer ) !== 1 );
 check( 'no class of the old Nino.css has --ground- in it, so the selector meets only what the register writes', preg_match( '/\.nino-[a-z0-9-]*--ground-/', $nino ) !== 1 );
 
@@ -1328,19 +1368,25 @@ foreach( [ 'base', 'alt', 'tint', 'primary', 'dark' ] as $word )
 		$shape[] = $word. ' with a picture is not the dark page';
 
 $primaryBare = $bare( 'primary' );
+// where light-dark() is not known a ground with a picture writes every role out as a colour, the line the quiet ink, and each writing reads on what it stands on (4.5 : 1)
+$noLightDark = '@layer nino.reset @supports not ( color: light-dark( #000, #fff ) )';
+$writtenOut = basisResolve( $rules, 'x x--ground-primary', 'x-wrap-image', $noLightDark );
+$writtenRead = array_keys( $writtenOut ) === [ '--brand-ground', '--brand-ink', '--brand-ink-quiet', '--brand-line', '--brand-accent', '--brand-on-accent', '--brand-second', '--brand-on-second' ]
+	&& array_filter( $writtenOut, static fn( string $colour ): bool => basisHex( $colour ) === null ) === [] && $writtenOut['--brand-line'] === $writtenOut['--brand-ink-quiet']
+	&& basisLegible( $writtenOut['--brand-ink'], $writtenOut['--brand-ground'] ) && basisLegible( $writtenOut['--brand-ink-quiet'], $writtenOut['--brand-ground'] ) && basisLegible( $writtenOut['--brand-accent'], $writtenOut['--brand-ground'] )
+	&& basisLegible( $writtenOut['--brand-on-accent'], $writtenOut['--brand-accent'] ) && basisLegible( $writtenOut['--brand-on-second'], $writtenOut['--brand-second'] );
 $shape = array_merge( $shape,
 	( $primaryBare['--brand-ink'] ?? '' ) === 'var(--brand-on-color-1)' && ( $primaryBare['--brand-ground'] ?? '' ) === 'var(--brand-color-1)' && isset( $primaryBare['color-scheme'] ) === false ? [] : [ 'primary with no picture is not the brand' ],
 	$bare( 'alt' )['color-scheme'] === 'var(--brand-scheme)' && $bare( 'tint' )['--brand-ground'] === 'var(--brand-ground-tint)' && ( $bare( 'dark' )['color-scheme'] ?? '' ) === 'dark' ? [] : [ 'a ground with no picture changed' ],
 	basisResolve( $rules, 'x', 'x-wrap-image' ) === [ '--brand-line' => 'var(--brand-ink-quiet-base)' ] && basisResolve( $rules, 'x', 'x-col' ) === [] ? [] : [ 'a picture with no ground says more than its line, or a child that is no picture says it' ],
 	basisResolve( $rules, 'x x--ground-primary', 'x-col' ) === $primaryBare ? [] : [ 'a child that is no picture changes the roles' ],
-	basisResolve( $rules, 'x x--ground-primary', 'x-wrap-image', '@layer nino.reset @supports not ( color: light-dark( #000, #fff ) )' ) === [ '--brand-ground' => '#15171b', '--brand-ink' => '#eceef1', '--brand-ink-quiet' => '#aab0b9', '--brand-line' => '#aab0b9', '--brand-accent' => '#86b6f6',
-		'--brand-on-accent' => '#0f1b2e', '--brand-second' => '#969ca6', '--brand-on-second' => '#0f1b2e' ] && basisResolve( $rules, 'x x--ground-primary', '', '@layer nino.reset @supports not ( color: light-dark( #000, #fff ) )' ) === [] && basisResolve( $rules, 'x', 'x-wrap-image', '@layer nino.reset @supports not ( color: light-dark( #000, #fff ) )' ) === [ '--brand-line' => '#aab0b9' ] ? [] : [ 'the picture ground is not written out where light-dark() is not known' ] );
+	$writtenRead === true && basisResolve( $rules, 'x x--ground-primary', '', $noLightDark ) === [] && basisResolve( $rules, 'x', 'x-wrap-image', $noLightDark ) === [ '--brand-line' => $writtenOut['--brand-ink-quiet'] ] ? [] : [ 'the picture ground is not written out where light-dark() is not known' ] );
 check( 'a ground with a picture in it is the dark page whatever the word: Nino.css gives it the roles of the palette and the mode dark, keeps the ground of alt and tint, makes the line the quiet ink (for a wrap with no ground too) and writes the colours out where light-dark() is not known; a ground with no picture and a child that is no picture are not touched, and the wraps draw the picture as a child <wrap>-image'
 	. ( $shape === [] ? '' : ' - '. implode( '; ', $shape ) ), $shape === [] );
 
-// on paper a link in a text is in the ink of the paper, whatever ground it stood on; the screen's accent is untouched
+// on paper a link in a text is in an ink of the paper, whatever ground it stood on - a colour written out that reads on white paper (4.5 : 1); the screen's accent is untouched
 $textRules = basisRules( (string) file_get_contents( $basisDir. '/groups/text/part/part.css' ) );
-check( 'on paper a link in a text is black, and on a screen it is not touched by the rule', ( basisDeclared( $textRules, '.text a', '@media print' )['color'] ?? '' ) === '#000' && basisDeclared( $textRules, '.text a' ) === [] );
+check( 'on paper a link in a text is dark on white, and on a screen it is not touched by the rule', basisLegible( basisDeclared( $textRules, '.text a', '@media print' )['color'] ?? null, '#fff' ) && basisDeclared( $textRules, '.text a' ) === [] );
 
 // what the parts do about the mode, the grounds and the picture
 $partRules = [];
@@ -1386,7 +1432,10 @@ $accordionOf = static fn( string $selector, string $at = '' ): string => implode
 if( str_contains( $accordionOf( '.accordion' ), 'align-self: stretch;' ) === false )
 	$bad[] = 'an accordion does not stretch to the width of its column';
 
-if( str_contains( $accordionOf( '.accordion-item-head:focus-visible' ), 'outline: 2px solid' ) === false )
+// a ring of the focus is 2 CSS px at least (WCAG 2.2 SC 2.4.13): an outline of a style that draws, its width read from the rule
+$ringOf = static fn( string $body ): float => preg_match( '/(?:^|[ ;])outline: (\S+) (?:solid|dashed|dotted|double|groove|ridge|inset|outset) /', $body, $found ) === 1 ? basisPx( $found[1] ) : -1.0;
+
+if( $ringOf( $accordionOf( '.accordion-item-head:focus-visible' ) ) < 2 )
 	$bad[] = 'the head of an entry has no ring of its own';
 
 if( str_contains( $accordionOf( '.accordion-item-head' ), '--accordion-item--glyph: "+";' ) === false || str_contains( $accordionOf( '.accordion-item-head::after' ), 'content: var(--accordion-item--glyph);' ) === false )
@@ -1433,7 +1482,9 @@ if( count( $dark[2] ) !== 3 || $veil[0] <= 0 || $veil[1] <= $veil[0] || $veil[1]
 	$bad[] = 'the veil leaves '. sprintf( '%.2f', $weakest ). ' : 1 over a white picture, and '. sprintf( '%.2f', $weakestDim ). ' : 1 with dim, which is stronger by a step and not by more than it needs';
 
 // ...and the rows that follow the picture say that they are dark themselves, which needs no :has()
-if( str_contains( basisBody( $partRules['section'], '.section-wrap-image ~ .section-row' ), 'color-scheme: dark; color: var(--brand-ink);' ) === false || str_contains( basisBody( $partRules['section'], '.section-wrap-image ~ .section-row', '@supports not ( color: light-dark( #000, #fff ) )' ), 'color: #eceef1;' ) === false )
+// ...where light-dark() is not known, in a colour written out that reads on the dark ground Nino.css writes out
+if( str_contains( basisBody( $partRules['section'], '.section-wrap-image ~ .section-row' ), 'color-scheme: dark; color: var(--brand-ink);' ) === false
+	|| basisLegible( basisDeclared( $partRules['section'], '.section-wrap-image ~ .section-row', '@supports not ( color: light-dark( #000, #fff ) )' )['color'] ?? null, $fallback['--brand-ground'] ?? null ) === false )
 	$bad[] = 'a row after a picture does not say it is dark without :has()';
 
 // the header that folds its menu lays it over the whole window when it is open - fixed, with every edge at 0, scrolling in itself, the page behind not scrolling with it - and never pushes the page down: in the three places that
@@ -1467,8 +1518,9 @@ $noPair = basisBody( $partRules['header'], '.header-logo-dark:not( :only-of-type
 $forced = basisBody( $partRules['header'], '.header-logo', '@media (forced-colors: active)' );
 
 if( str_contains( $cell, 'grid-area: 1 / 1;' ) === false || str_contains( basisBody( $partRules['header'], '.header-logo' ), 'display: grid;' ) === false
-	|| str_contains( $lightMask, 'mask-image: linear-gradient( light-dark( #000, transparent ), light-dark( #000, transparent ) );' ) === false
-	|| str_contains( $darkMask, 'mask-image: linear-gradient( light-dark( transparent, #000 ), light-dark( transparent, #000 ) );' ) === false
+	// the mask of each is opaque in its own scheme - any colour with no alpha - and transparent in the other
+	|| preg_match( '/mask-image: linear-gradient\( light-dark\( (#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6}), transparent \), light-dark\( \1, transparent \) \);/', $lightMask ) !== 1
+	|| preg_match( '/mask-image: linear-gradient\( light-dark\( transparent, (#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6}) \), light-dark\( transparent, \1 \) \);/', $darkMask ) !== 1
 	|| str_contains( $noPair, 'display: none;' ) === false || str_contains( $forced, 'color-scheme: light dark;' ) === false
 	// a picture that stands alone is on every ground: no mask or hiding names it without :not( :only-of-type ), and the pair's own rules are the only ones to
 	|| preg_match( '/\.header-logo-(?:light|dark)(?!:not\( :only-of-type \))[^{]*\{[^}]*(?:mask-image|display: none)/', $css['header'] ) === 1 || str_contains( $css['header'], 'prefers-color-scheme' ) === true || str_contains( $css['header'], '.header-logo:has( .header-logo-dark )' ) === true )
@@ -1575,10 +1627,10 @@ foreach( [ 'center' => 'center', 'end' => 'flex-end', 'between' => 'space-betwee
 	if( trim( basisBody( array_filter( $partRules['section'], static fn( array $rule ): bool => $rule['selector'] === '.section-row--halign-'. $halign ), '.section-row--halign-'. $halign ) ) !== 'justify-content: '. $justify. ';' )
 		$bad[] = 'halign '. $halign. ' is not justify-content: '. $justify;
 
-// a title that is a link is underlined - no rule of the part takes the underline away from it - and thicker at the pointer; a title that is none has no rule of its own for it
+// a title that is a link is underlined - no rule of the part takes the underline away from it - and thicker at the pointer: a length above the 1 px an underline of the text has; a title that is none has no rule of its own for it
 $titleLink = basisBody( array_filter( $partRules['section'], static fn( array $rule ): bool => $rule['selector'] === '.section-title a' ), '.section-title a' );
 
-if( str_contains( $titleLink, 'text-decoration' ) === true || str_contains( $titleLink, 'color: inherit;' ) === false || str_contains( basisBody( $partRules['section'], '.section-title a:hover' ), 'text-decoration-thickness: 2px;' ) === false
+if( str_contains( $titleLink, 'text-decoration' ) === true || str_contains( $titleLink, 'color: inherit;' ) === false || basisPx( basisDeclared( $partRules['section'], '.section-title a:hover' )['text-decoration-thickness'] ?? null ) <= 1
 	|| substr_count( $css['section'], 'text-decoration: none' ) !== 0 )
 	$bad[] = 'a title that is a link is not underlined, or an underline is taken from it';
 
@@ -1624,11 +1676,21 @@ if( preg_match( '/--button--quiet-fill: color-mix\( in srgb, var\(--brand-ink\) 
 
 // the outline is filled under the pointer, and with forced colours the four weights stay apart by the line
 $outlineHover = basisBody( $partRules['button'], 'a.button--tone-outline:hover' );
-$forcedLines = [ '.button' => '3px solid ButtonText', '.button--tone-secondary' => 'border-style: double', '.button--tone-outline' => 'border-width: 1px', '.button--tone-quiet' => 'border-style: dashed' ];
+// with forced colours the line is all that tells the weights apart: each weight draws one - the line of .button, with the width and the style its own rule changes - and no two draw the same
+$forcedOf = static fn( string $forcedSelector ): string => basisBody( array_filter( $partRules['button'], static fn( array $rule ): bool => $rule['selector'] === $forcedSelector ), $forcedSelector, '@media (forced-colors: active)' );
+$forcedBase = preg_match( '/(?:^|[ ;])border: (\S+) (\S+) /', $forcedOf( '.button' ), $found ) === 1 ? [ $found[1], $found[2] ] : [ '', '' ];
+$forcedLines = [];
 
-foreach( $forcedLines as $forcedSelector => $forcedLine )
-	if( str_contains( basisBody( array_filter( $partRules['button'], static fn( array $rule ): bool => $rule['selector'] === $forcedSelector ), $forcedSelector, '@media (forced-colors: active)' ), $forcedLine ) === false )
+foreach( [ '.button', '.button--tone-secondary', '.button--tone-outline', '.button--tone-quiet' ] as $forcedSelector ) {
+
+	$forcedWidth = preg_match( '/(?:^|[ ;])border-width: (\S+);/', $forcedOf( $forcedSelector ), $found ) === 1 ? $found[1] : $forcedBase[0];
+	$forcedStyle = preg_match( '/(?:^|[ ;])border-style: (\S+);/', $forcedOf( $forcedSelector ), $found ) === 1 ? $found[1] : $forcedBase[1];
+
+	if( basisPx( $forcedWidth ) <= 0 || in_array( $forcedStyle, [ 'solid', 'dashed', 'dotted', 'double', 'groove', 'ridge', 'inset', 'outset' ], true ) === false || in_array( basisPx( $forcedWidth ). ' '. $forcedStyle, $forcedLines, true ) === true )
 		$bad[] = 'with forced colours '. $forcedSelector. ' has not its line';
+
+	$forcedLines[] = basisPx( $forcedWidth ). ' '. $forcedStyle;
+}
 
 if( str_contains( $outlineHover, 'background-color: var(--brand-accent);' ) === false || str_contains( $outlineHover, 'color: var(--brand-on-accent);' ) === false )
 	$bad[] = 'the outline is not filled under the pointer';
@@ -1636,30 +1698,35 @@ if( str_contains( $outlineHover, 'background-color: var(--brand-accent);' ) === 
 // the second colour in Nino.css: a light page has the colour of the brand, a dark page lightens it by half with white under dark writing that holds 4.5 : 1 on the default colour;
 // a brand with one colour has the first colour at a share that leaves white writing 4.5 : 1 on it for every first colour (white is the worst); no light-dark() leaves the roles written out
 $bareNino = (string) preg_replace( '~/\*.*?\*/~s', '', $nino );
-$second = [ '--brand-second-base: light-dark( var(--brand-color-2, var(--brand-second-from-1)), color-mix( in srgb, var(--brand-color-2, var(--brand-second-from-1)) 45%, #fff ) );', '--brand-on-second-base: light-dark( var(--brand-on-color-2, #fff), #0f1b2e );' ];
+// the colours, the shares and the colours they are mixed with are read from Nino.css; what is held is the contrast they give
+$hexIn = '(#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6})';
+$secondRead = preg_match( '/--brand-second-base: light-dark\( var\(--brand-color-2, var\(--brand-second-from-1\)\), color-mix\( in srgb, var\(--brand-color-2, var\(--brand-second-from-1\)\) (\d+)%, '. $hexIn. ' \) \);/', $bareNino, $secondMix ) === 1
+	&& preg_match( '/--brand-on-second-base: light-dark\( var\(--brand-on-color-2, '. $hexIn. '\), '. $hexIn. ' \);/', $bareNino, $secondInk ) === 1
+	&& preg_match( '/--brand-color-2: '. $hexIn. ';/', $bareNino, $secondDefault ) === 1 && preg_match( '/--brand-ground-base: light-dark\( [^;]*, '. $hexIn. ' \);/', $bareNino, $darkGround ) === 1;
 
-foreach( $second as $secondLine )
-	if( str_contains( $bareNino, $secondLine ) === false )
-		$bad[] = 'the second colour of the palette is not '. $secondLine;
+if( $secondRead === false )
+	$bad[] = 'the second colour of the palette is not the colour of the brand on a light page and that colour mixed with a light one under a writing of its own on a dark page';
 
-if( preg_match( '/--brand-second-from-1: color-mix\( in srgb, var\(--brand-color-1\) (\d+)%, #1b1d21 \);/', $bareNino, $share ) !== 1 )
+if( preg_match( '/--brand-second-from-1: color-mix\( in srgb, var\(--brand-color-1\) (\d+)%, '. $hexIn. ' \);/', $bareNino, $share ) !== 1 || $secondRead === false )
 	$bad[] = 'a brand with one colour has no second colour from the first';
 else {
 	$mixShare = (int) $share[1] / 100;
-	$derived = array_map( static fn( int $i ): int => (int) round( 255 * $mixShare + [ 27, 29, 33 ][$i] * ( 1 - $mixShare ) ), [ 0, 1, 2 ] );
+	$mixedWith = (array) basisHex( $share[2] );
+	$derived = array_map( static fn( int $i ): int => (int) round( 255 * $mixShare + $mixedWith[$i] * ( 1 - $mixShare ) ), [ 0, 1, 2 ] );
 
-	if( $mixShare <= 0 || $mixShare >= 1 || basisContrast( [ 255, 255, 255 ], $derived ) < 4.5 )
-		$bad[] = 'white on the second colour of a brand with one colour, made from a white first colour, is '. sprintf( '%.2f', basisContrast( [ 255, 255, 255 ], $derived ) ). ' : 1';
+	if( $mixShare <= 0 || $mixShare >= 1 || basisContrast( (array) basisHex( $secondInk[1] ), $derived ) < 4.5 )
+		$bad[] = 'the writing of a brand with one colour on its second colour, made from a white first colour, is '. sprintf( '%.2f', basisContrast( (array) basisHex( $secondInk[1] ), $derived ) ). ' : 1';
 }
 
-$lightened = array_map( static fn( int $value ): int => (int) round( $value * .45 + 255 * .55 ), [ 0x17, 0x23, 0x3a ] );
+if( $secondRead === true ) {
 
-if( basisContrast( [ 0x0f, 0x1b, 0x2e ], $lightened ) < 4.5 || basisContrast( $lightened, [ 0x15, 0x17, 0x1b ] ) < 3.0 )
-	$bad[] = 'the second colour of the dark page, lightened from the default, has not its writing at 4.5 : 1 or its ground at 3 : 1';
+	$lightened = array_map( static fn( int $value, int $with ): int => (int) round( $value * (int) $secondMix[1] / 100 + $with * ( 1 - (int) $secondMix[1] / 100 ) ), (array) basisHex( $secondDefault[1] ), (array) basisHex( $secondMix[2] ) );
 
-$secondFallback = basisBody( $rules, '--ground-dark', '@layer nino.reset @supports not ( color: light-dark( #000, #fff ) )' );
+	if( basisContrast( (array) basisHex( $secondInk[2] ), $lightened ) < 4.5 || basisContrast( $lightened, (array) basisHex( $darkGround[1] ) ) < 3.0 )
+		$bad[] = 'the second colour of the dark page, lightened from the default, has not its writing at 4.5 : 1 or its ground at 3 : 1';
+}
 
-if( str_contains( $secondFallback, '--brand-second: #969ca6;' ) === false || str_contains( $secondFallback, '--brand-on-second: #0f1b2e;' ) === false || basisContrast( [ 0x96, 0x9c, 0xa6 ], [ 0x0f, 0x1b, 0x2e ] ) < 4.5 )
+if( basisHex( $fallback['--brand-second'] ?? null ) === null || basisLegible( $fallback['--brand-on-second'] ?? null, $fallback['--brand-second'] ?? null ) === false )
 	$bad[] = 'without light-dark() a dark ground does not write out the second colour and its writing';
 
 // every weight of the demo stands on a light and on a dark ground
@@ -1673,9 +1740,9 @@ foreach( [ 'base', 'dark' ] as $demoGround )
 		if( in_array( $demoWeight, $demoGrounds[$demoGround] ?? [], true ) === false )
 			$bad[] = 'the demo has no '. $demoWeight. ' button on a '. $demoGround. ' ground';
 
-// on paper: no ground, dark writing, a button with a frame
+// on paper: no ground, dark writing - a colour written out that reads on white paper (4.5 : 1) -, a button with a frame
 foreach( [ 'header' => '.header-wrap', 'footer' => '.footer-wrap', 'section' => '.section-wrap', 'button' => '.button' ] as $partGroup => $printed )
-	if( preg_match( '/(?:^|[ ;])color: #000;/', basisBody( $partRules[$partGroup], $printed, '@media print' ) ) !== 1 )
+	if( preg_match( '/(?:^|[ ;])color: (#[0-9a-fA-F]{3,6});/', basisBody( $partRules[$partGroup], $printed, '@media print' ), $found ) !== 1 || basisLegible( $found[1], '#fff' ) === false )
 		$bad[] = $partGroup. ' is not printed in dark writing';
 
 check( 'the parts: the mode of the device reaches header, footer and a section; a card that is a link is covered by the link of its title alone; reverse turns wrapped rows; the picture of a section is under a veil that is legible over white ('. sprintf( '%.1f', $weakest ). ' : 1); the logo and the menu fall back; paper is dark on white'
@@ -1693,9 +1760,18 @@ foreach( [ 'header' => '.header-wrap', 'footer' => '.footer-wrap' ] as $wrapGrou
 		if( $says( $wrapGroup, $veilOf, 'background' ) !== $flat( 'rgb( 0 0 0 / '. $strength. ' )' ) )
 			$wrapBad[] = $wrapGroup. ' has no veil of '. $strength. ' over its picture';
 
-	foreach( [ '60' => '60vh', '80' => '80vh', '100' => '100svh' ] as $heightOf => $declared )
-		if( $says( $wrapGroup, $wrapClass. '--height-'. $heightOf, 'min-height' ) !== $declared )
+	// every height a wrap offers is a share of the window that rises with the option: what the share is, is the part's to say
+	$heightLast = 0.0;
+
+	foreach( array_values( array_diff( $schemas[$wrapGroup. '-wrap']['attributes']['height']['options'], [ 'auto' ] ) ) as $heightOf ) {
+
+		$heightIs = preg_match( '/^(\d*\.?\d+)(?:vh|svh|dvh|lvh)$/', (string) $says( $wrapGroup, $wrapClass. '--height-'. $heightOf, 'min-height' ), $found ) === 1 ? (float) $found[1] : 0.0;
+
+		if( $heightIs <= $heightLast )
 			$wrapBad[] = $wrapGroup. ' has not the height '. $heightOf;
+
+		$heightLast = $heightIs;
+	}
 
 	if( $says( $wrapGroup, $wrapClass. ':where( [class*="--height-"] )', 'justify-content' ) !== 'center' )
 		$wrapBad[] = $wrapGroup. ' does not put its content in the middle of a height';

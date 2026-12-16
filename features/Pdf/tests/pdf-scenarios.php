@@ -77,7 +77,9 @@ return static function( array &$appData ): array {
 	$say( Store::saveTemplate( $appData, [ 'key' => 'long', 'isNew' => true, 'name' => 'Long', 'tag' => 'information', 'blocks' => [ [ 'type' => 'html', 'block' => 'long' ], [ 'type' => 'pagebreak' ], [ 'type' => 'html', 'html' => '<p>[[c]] [[a.b]]</p>' ] ] ] ) );
 	$emit( 'long', Pdf::render( $appData, 'long', [ 'tokens' => [ 'c' => 'X[[pages]]Y [[page]]', 'a' => [ 'b' => 'Köln' ] ] ], [ 'append' => '<p>'. str_repeat( 'appended ', 900 ). '</p>', 'title' => 'Lång', 'date' => '2026-02-03' ] ) );
 	$emit( 'preview', Pdf::compose( $appData, Pdf::template( $appData, 'seals' ), [], [ 'title' => 'x' ], true ) );
-	$emit( 'preview-empty', Pdf::compose( $appData, [ 'name' => 'Design', 'tag' => '', 'blocks' => [] ], [], [ 'title' => 'Design' ], true ) );
+	// The sample text a preview shows in an empty body is a template of the feature (templates/preview-sample.tpl) and so content: the body is the one block of
+	// the sample the source was recorded with (fixtures/preview-sample.html), and pdf-smoke.php holds that an empty body is laid out as that block
+	$emit( 'preview-empty', Pdf::compose( $appData, [ 'name' => 'Design', 'tag' => '', 'blocks' => [ [ 'type' => 'html', 'html' => rtrim( (string) file_get_contents( __DIR__. '/fixtures/preview-sample.html' ), "\n" ) ] ] ], [], [ 'title' => 'Design' ], true ) );
 
 	// The design: a sheet that names every selector and property, merged over the feature's
 	$design = <<<'CSS'
