@@ -12,8 +12,8 @@ return [
 	'manual'			=> [
 		'shortcodes' => [
 			'[tabs]...[/tabs]' => [
-				'en_US' => 'A set of fields: what stands between the tags are the tabs, and the bar of labels is written from their titles.',
-				'de_DE' => 'Eine Gruppe von Feldern: Was zwischen den Tags steht, sind die Reiter, und die Leiste mit den Beschriftungen wird aus ihren Titeln geschrieben.',
+				'en_US' => 'A set of fields: its tabs, written or from a [collection] loop (title=".title"), give the titles the bar of labels is written from; an id on a tab in a loop is dropped.',
+				'de_DE' => 'Eine Gruppe von Feldern: Ihre Reiter, geschrieben oder aus einer [collection]-Schleife (title=".title"), liefern die Titel für die Leiste; eine id an einem Reiter in einer Schleife entfällt.',
 			],
 			'[tab id="prices" title="Prices"]...[/tab]' => [
 				'en_US' => 'One field of a set with its title, which is its label in the bar; without an id it takes tabs-<n>-<k>, which stays the same on every request.',
@@ -51,7 +51,7 @@ return [
 	],
 	// It changes how what is already on the page behaves and manages no content of its own - the Features panel files that with the sliders and the lightboxes
 	'category'		=> 'ui',
-	'version'			=> '1.0.0',
+	'version'			=> '1.1.0',
 	'nino'				=> '^2.0',
 	'requires'		=> [ 'basis' ],
 	// Nothing under data/: what a tab holds is what stands between its tags

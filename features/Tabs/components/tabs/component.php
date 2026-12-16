@@ -6,7 +6,7 @@ return [
 	'label'      => [ 'de_DE' => 'Reiter', 'en_US' => 'Tabs' ],
 	'icon'       => 'panels-top-left',
 	'in'         => [ 'flow' ],
-	'offers'     => [ 'tabs' ],
+	'offers'     => [ 'tabs', 'loop' ],
 	'children'   => 'nodes',
 	'preview'    => 'block',
 	'attributes' => [
