@@ -257,7 +257,7 @@ A group of components offers tokens: a name `<component>.<name>`, such as `secti
 | all kinds | `Components::KINDS` | `space`, `text`, `length`, `number`, `time`, `choice`, `colour`, `font` |
 | the roles of a colour | `Components::COLOURS` | `ink`, `ink-quiet`, `accent`, `second`, `line`, `ground` |
 | the words of a font | `Components::FONTS` | `title`, `text`, `button`, `mono` |
-| the grounds | `Components::GROUNDS` | `none`, `base`, `alt`, `tint`, `primary`, `dark` |
+| the grounds | `Components::GROUNDS` | `none`, `base`, `alt`, `tint`, `primary`, `dark`, `gradient-1`, `gradient-2` |
 
 - `space`, `text`, `length` take a share of the default, `120%` (1% to 1000%), or a length with its unit: `rem`, `px`, `em`, `ch`, `vw`, `vh`, or `0`. A share behaves as the default does: a fluid default stays fluid. On a `space` or a `text` token a length in `rem`, `px`, `ch`, `vw` or `vh` grows with the sizes of the project; `em` stays as written. A `length` token that is marked signed may take a minus, `-0.02em`. Nothing else is a value: no `calc()`, no `var()`.
 - `number` takes a number within the limits of the token, on its steps; `time` takes `0.3s` or `150ms`; `choice` takes one of the words the token lists.

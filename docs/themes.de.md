@@ -257,7 +257,7 @@ Eine Gruppe von Komponenten bietet Tokens an: einen Namen `<component>.<name>`, 
 | alle Arten | `Components::KINDS` | `space`, `text`, `length`, `number`, `time`, `choice`, `colour`, `font` |
 | die Rollen einer Farbe | `Components::COLOURS` | `ink`, `ink-quiet`, `accent`, `second`, `line`, `ground` |
 | die Worte einer Schrift | `Components::FONTS` | `title`, `text`, `button`, `mono` |
-| die Gründe | `Components::GROUNDS` | `none`, `base`, `alt`, `tint`, `primary`, `dark` |
+| die Gründe | `Components::GROUNDS` | `none`, `base`, `alt`, `tint`, `primary`, `dark`, `gradient-1`, `gradient-2` |
 
 - `space`, `text`, `length` nehmen einen Anteil des Standards, `120%` (1% bis 1000%), oder eine Länge mit Einheit: `rem`, `px`, `em`, `ch`, `vw`, `vh` oder `0`. Ein Anteil verhält sich wie der Standard: ein fließender Standard bleibt fließend. Bei einem Token `space` oder `text` wächst eine Länge in `rem`, `px`, `ch`, `vw` oder `vh` mit den Größen des Projekts; `em` bleibt, wie geschrieben. Ein Token `length`, das als vorzeichenfähig gekennzeichnet ist, darf ein Minus nehmen, `-0.02em`. Nichts anderes ist ein Wert: kein `calc()`, kein `var()`.
 - `number` nimmt eine Zahl innerhalb der Grenzen des Tokens, auf seinen Schritten; `time` nimmt `0.3s` oder `150ms`; `choice` nimmt eines der Worte, die das Token aufführt.
