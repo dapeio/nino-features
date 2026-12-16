@@ -42,6 +42,33 @@ check( 'the standard part keeps the rule of mixing and is in the style bundle', 
 check( 'a tool offers it in a column, with the looks tiles and big beside the plain one', in_array( 'countdown', \Nino\Components::allowed( $appData, 'section-col' ), true ) === true
 	&& array_keys( \Nino\Components::looks( $appData, 'countdown' )['looks'] ?? [] ) === [ 'regular', 'tiles', 'big' ] );
 check( 'nothing in the part moves: no animation, no transition, so there is nothing for "less motion" to take away', preg_match( '/\banimation\b|\btransition\b|@keyframes/', $part ) === 0 );
+// No browser here: the rule is held at the source of the part. Without the script the parts are hidden and the date line is all there is, so in tiles and big it takes the size of the digits; after the end the sentence of the script stays small
+$dateRule = '.countdown--look-%s:not( .countdown-is-done ):has( > .countdown-parts[hidden] ) > .countdown-date';
+preg_match_all( '/^([^{\n]*\.countdown-date[^{\n]*)\{([^}]*)\}/m', $part, $dateRules, PREG_SET_ORDER );
+$dateBody = static function( string $look ) use ( $dateRules, $dateRule ): string {
+	$body = '';
+	foreach( $dateRules as $found )
+		if( in_array( sprintf( $dateRule, $look ), array_map( 'trim', explode( ',', $found[1] ) ), true ) === true )
+			$body .= $found[2];
+	return $body;
+};
+check( 'tiles and big give the date line the size of the digits while the parts are hidden: a block, the size and the line height of a value, tabular figures, a break inside a long word',
+	str_contains( $dateBody( 'tiles' ), 'display: block' ) === true && str_contains( $dateBody( 'big' ), 'display: block' ) === true
+	&& str_contains( $dateBody( 'tiles' ), 'font-size: calc( var(--countdown-size) * var(--countdown-scale) )' ) === true && str_contains( $dateBody( 'big' ), 'font-size: calc( var(--countdown-size) * var(--countdown-scale) )' ) === true
+	&& str_contains( $dateBody( 'tiles' ), 'line-height: 1.1' ) === true && str_contains( $dateBody( 'tiles' ), 'font-variant-numeric: tabular-nums' ) === true && str_contains( $dateBody( 'tiles' ), 'overflow-wrap: break-word' ) === true
+	&& preg_match( '/\.countdown-value \{[^}]*font-size: calc\( var\(--countdown-size\) \* var\(--countdown-scale\) \); [^}]*line-height: 1\.1;/', $part ) === 1 );
+check( 'big writes the date line in the type of the title and tiles on the area and with the inner space of a tile, the way their parts are written',
+	str_contains( $dateBody( 'big' ), 'font-family: var(--brand-font-title)' ) === true && str_contains( $dateBody( 'big' ), 'font-weight: var(--page-weight-title)' ) === true
+	&& str_contains( $dateBody( 'tiles' ), 'background: color-mix( in srgb, var(--brand-ink) 10%, var(--brand-ground) )' ) === true && str_contains( $dateBody( 'tiles' ), 'width: fit-content' ) === true
+	&& str_contains( $dateBody( 'tiles' ), 'padding: var(--page-space-1) var(--page-space-2)' ) === true );
+$dateSelectors = [];
+foreach( $dateRules as $found )
+	foreach( array_map( 'trim', explode( ',', $found[1] ) ) as $selector )
+		if( $selector !== '.countdown-parts[hidden]' && $selector !== '.countdown-date[hidden]' )
+			$dateSelectors[] = $selector;
+check( 'the sentence after the end is not a date, and the plain look is as it was: every other rule of the date line is one of tiles or big, bound to the parts being hidden and the end not being reached',
+	count( $dateSelectors ) === 4 && array_filter( $dateSelectors, static fn( string $selector ): bool => in_array( $selector, [ sprintf( $dateRule, 'tiles' ), sprintf( $dateRule, 'big' ) ], true ) === false ) === []
+	&& str_contains( $part, 'countdown--look-regular' ) === false );
 
 // The moment, once, with its offset: the same instant for every reader
 $html = $draw( '[countdown to="2026-12-24 18:00"]' );

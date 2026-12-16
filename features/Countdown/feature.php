@@ -56,7 +56,7 @@ return [
 	// It changes how something already on the page reads, over time - the
 	// Features panel files that with the sliders and the lightboxes
 	'category'		=> 'ui',
-	'version'			=> '2.0.0',
+	'version'			=> '2.0.1',
 	'nino'				=> '^2.0',
 	'requires'		=> [ 'basis' ],
 	// Nothing under data/: the moment is written into the page it counts down
