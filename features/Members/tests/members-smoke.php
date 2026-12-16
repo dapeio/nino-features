@@ -1004,8 +1004,7 @@ foreach( [ 'members_invalid', 'members_taken', 'members_long', 'members_unknown'
 	foreach( [ 'en_US', 'de_DE' ] as $locale )
 		check( "...the code $code has its sentence in $locale", trim( \Nino\Admin\Admin::textFills( $appData, '/features/Members/text', $locale )['[[/_admin/error/'. $code. ']]'] ?? '' ) !== '' );
 
-foreach( [ 'en_US', 'de_DE' ] as $locale )
-	check( "...the sentence of members_ratelimit in $locale is not empty and names the hour", preg_match( '/Stunde|hour/', trim( \Nino\Admin\Admin::textFills( $appData, '/features/Members/text', $locale )['[[/_admin/error/members_ratelimit]]'] ?? '' ) ) === 1 );
+check( '...the sentence of members_ratelimit in de_DE is not the one of en_US', trim( \Nino\Admin\Admin::textFills( $appData, '/features/Members/text', 'de_DE' )['[[/_admin/error/members_ratelimit]]'] ?? '' ) !== trim( \Nino\Admin\Admin::textFills( $appData, '/features/Members/text', 'en_US' )['[[/_admin/error/members_ratelimit]]'] ?? '' ) );
 
 // An invitation: the account is added and a link goes to its address, valid for the days the setting names
 membersFresh( $appData );

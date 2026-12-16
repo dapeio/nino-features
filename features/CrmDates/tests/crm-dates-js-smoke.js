@@ -591,7 +591,7 @@ const texts_of = function( nodes ) { return nodes.map( textOf ) };
 	check( '...and nothing is sent before the question is answered', adopt.all( 'crm-dates/adopt' ).length === 0 );
 	click( adopt, inMain( adopt, '#assign-k-0001' )[0] );
 	await settle();
-	check( 'giving them away asks first: the group, the number of dates and the client that has the group today are in the question, which says it is the client of today - and it has no field to type in', adopt.dialogs.length === 1 && adopt.all( 'crm-dates/adopt' ).length === 0 && hasText( adopt.dialogs[0], 'K-0001 Nordlicht Records GmbH' ) && hasText( adopt.dialogs[0], 'k-0001' ) && hasText( adopt.dialogs[0], '2' ) && hasText( adopt.dialogs[0], 'heute' ) && all( adopt.dialogs[0], 'input' ).length === 0 );
+	check( 'giving them away asks first: the group, the number of dates and the client that has the group today are in the question, which says it is the client of today - and it has no field to type in', adopt.dialogs.length === 1 && adopt.all( 'crm-dates/adopt' ).length === 0 && texts['dates.assign-text'].split( '%s' ).length === 4 && hasText( adopt.dialogs[0], texts['dates.assign-text'].replace( '%s', 'k-0001' ).replace( '%s', '2' ).replace( '%s', 'K-0001 Nordlicht Records GmbH' ) ) && all( adopt.dialogs[0], 'input' ).length === 0 );
 	click( adopt, all( adopt.dialogs[0], 'button' )[0] );
 	await settle();
 	check( 'a no sends nothing', adopt.all( 'crm-dates/adopt' ).length === 0 );

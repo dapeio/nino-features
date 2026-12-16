@@ -917,20 +917,22 @@ csQuiet( 'no warning or notice of PHP was raised by the deletions' );
 echo "\nThe test phase\n";
 
 [ $where4, $s4 ] = csWorld( 'wipe' );
+// The word the test phase asks for, as the text file of the core has it in the language of the accounts of the suite
+$wipeWord = (string) ( ( include $catalogue. '/Crm/text/de_DE.php' )['[[/_admin/crm/wipe/word]]'] ?? '' );
 $ids4 = csClients( $where4, $s4['admin@example.org'] );
 $owner4 = $s4['sites@example.org'];
 foreach( [ 'K-0001' => 'live', 'K-0002' => 'planned', 'K-0003' => 'ended' ] as $number => $state )
 	csBody( $where4, $owner4, $CS. 'save', [ 'client_id' => $ids4[$number], 'host' => 'wipe-'. strtolower( $state ). '.example', 'state' => $state ] );
 $kept = csRows( $where4 );
 
-check( 'an account with the permission of the CRM and none of the panel does not empty the test phase: nothing is deleted', csAnswer( $where4, $s4['crm@example.org'], 'crm/wipe', [ 'confirm' => 'LÖSCHEN' ] ) === '403 crm_wipe_perm' && csRows( $where4 ) === $kept );
+check( 'an account with the permission of the CRM and none of the panel does not empty the test phase: nothing is deleted', csAnswer( $where4, $s4['crm@example.org'], 'crm/wipe', [ 'confirm' => $wipeWord ] ) === '403 crm_wipe_perm' && csRows( $where4 ) === $kept );
 csExec( $where4, 'INSERT INTO settings ( key, value ) VALUES ( \'wiping.run\', \'{}\' )' );
 check( 'while a run of the test phase is open no website is made or changed and no key is made: 409 crm_wipe_unfinished, and nothing is written', csAnswer( $where4, $owner4, $CS. 'save', [ 'client_id' => $ids4['K-0001'], 'host' => 'wiping.example' ] ) === '409 crm_wipe_unfinished'
 	&& csAnswer( $where4, $owner4, $CS. 'save', [ 'id' => (int) $kept[0]['id'], 'note' => 'wiping' ] ) === '409 crm_wipe_unfinished' && csAnswer( $where4, $owner4, $CS. 'key', [ 'id' => (int) $kept[0]['id'] ] ) === '409 crm_wipe_unfinished' && csRows( $where4 ) === $kept );
 csExec( $where4, 'DELETE FROM settings WHERE key = \'wiping.run\'' );
-[ $status, $body ] = csPost( $where4, $s4['admin@example.org'], 'crm/wipe', [ 'confirm' => 'LÖSCHEN' ] );
-check( 'the test phase deletes every website, the live one too, and counts them in the answer', $status === 200 && ( $body['sites'] ?? -1 ) === 3 && csRows( $where4 ) === [] && ( csBody( $where4, $s4['admin@example.org'], 'crm-clients/list' )['clients'] ?? [ 1 ] ) === [] );
-check( 'a run after that finds none: the count is 0', ( csBody( $where4, $s4['admin@example.org'], 'crm/wipe', [ 'confirm' => 'LÖSCHEN' ] )['sites'] ?? -1 ) === 0 );
+[ $status, $body ] = csPost( $where4, $s4['admin@example.org'], 'crm/wipe', [ 'confirm' => $wipeWord ] );
+check( 'the test phase deletes every website, the live one too, and counts them in the answer', trim( $wipeWord ) !== '' && $status === 200 && ( $body['sites'] ?? -1 ) === 3 && csRows( $where4 ) === [] && ( csBody( $where4, $s4['admin@example.org'], 'crm-clients/list' )['clients'] ?? [ 1 ] ) === [] );
+check( 'a run after that finds none: the count is 0', ( csBody( $where4, $s4['admin@example.org'], 'crm/wipe', [ 'confirm' => $wipeWord ] )['sites'] ?? -1 ) === 0 );
 csQuiet( 'no warning or notice of PHP was raised by the test phase' );
 
 echo "\nThe card and the list of the clients\n";

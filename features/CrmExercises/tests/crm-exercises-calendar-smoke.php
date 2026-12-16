@@ -69,6 +69,12 @@ function shippedPiece( string $key, string $locale = 'de_DE' ): string {
 	return trim( $parts[0] );
 }
 
+/**	A word of the portal of the exercises, as shippedWord() has it	*/
+function pcWord( string $name, array $with = [], string $locale = 'de_DE' ): string {
+
+	return shippedWord( '/feature/crm-exercises/portal/'. $name, $with, $locale );
+}
+
 date_default_timezone_set( 'UTC' );
 
 register_shutdown_function( static function() use ( $features ): void {
@@ -284,9 +290,9 @@ foreach( [ 'show' => '?show=year', 'show as a list' => '?show[]=month', 'from' =
 check( 'a show, from or day that is none is the default - a week from today, today chosen - and says nothing of what it was: '. implode( ', ', array_keys( $sames ) ), array_filter( $sames, static fn( bool $same ): bool => $same === false ) === [] );
 $chosen = $get( 'ann', '/portal/exercises?show=week&from=2026-12-14&day=2026-12-18' );
 check( 'a week from the 14th with the 18th chosen shows those seven days, marks the 18th as the chosen day and the 16th as today, and heads the day below with it', pcDates( $chosen ) === [ '2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18', '2026-12-19', '2026-12-20' ]
-	&& array_column( array_filter( pcDays( $chosen ), static fn( array $day ): bool => $day['current'] ), 'day' ) === [ '2026-12-18' ] && array_column( array_filter( pcDays( $chosen ), static fn( array $day ): bool => $day['today'] ), 'day' ) === [ '2026-12-16' ] && str_contains( (string) $chosen[2], '<span>Freitag, 18.12.2026</span>' ) );
+	&& array_column( array_filter( pcDays( $chosen ), static fn( array $day ): bool => $day['current'] ), 'day' ) === [ '2026-12-18' ] && array_column( array_filter( pcDays( $chosen ), static fn( array $day ): bool => $day['today'] ), 'day' ) === [ '2026-12-16' ] && str_contains( (string) $chosen[2], '<span>'. pcWord( 'weekday-5' ). ', 18.12.2026</span>' ) );
 $english = $get( 'ann', '/portal/exercises?show=week&from=2026-12-14&day=2026-12-18', '2026-12-16 10:00:00', [ 'locale' => 'en_US' ] );
-check( 'in English the days are written the American way with English words, and no key of a text is left', str_contains( (string) $english[2], '<span>Friday, 12/18/2026</span>' ) && str_contains( (string) $english[2], 'Monday, 12/14/2026' ) && preg_match( '~\[\[|/feature/crm-exercises/~', $main( $english ) ) === 0 );
+check( 'in English the days are written the American way with English words, and no key of a text is left', str_contains( (string) $english[2], '<span>'. pcWord( 'weekday-5', [], 'en_US' ). ', 12/18/2026</span>' ) && str_contains( (string) $english[2], pcWord( 'weekday-1', [], 'en_US' ). ', 12/14/2026' ) && pcWord( 'weekday-5', [], 'en_US' ) !== pcWord( 'weekday-5' ) && preg_match( '~\[\[|/feature/crm-exercises/~', $main( $english ) ) === 0 );
 
 echo "The overview: week, month, list\n";
 
@@ -304,7 +310,7 @@ $w = $byDay( $week );
 // Scales (no day) and Metronome (permanent, no day) on every day; Arpeggios on the 18th; Rhythm (daily x3) on the 16th, 17th, 18th; Warm up (daily, endless) every day; Chords (weekly x2) on the 14th and 21st; Metronome-17 on the 17th
 check( 'each day of the week says how many exercises are due on it: the ones with no day on every day, the one of the day, the daily ones for as many days as they have, the weekly one on its weekday',
 	array_map( static fn( array $day ): int => $day['count'], $w ) === [ '2026-12-16' => 4, '2026-12-17' => 5, '2026-12-18' => 5, '2026-12-19' => 3, '2026-12-20' => 3, '2026-12-21' => 4, '2026-12-22' => 3 ] );
-check( 'each day is a link to itself that keeps the view and the first day, and leads to the exercises of the day; the day says its weekday, its date and its count for a screen reader', $w['2026-12-17']['href'] === '/portal/exercises?show=week&from=2026-12-16&day=2026-12-17#exercises-day' && $w['2026-12-17']['said'] === 'Donnerstag, 17.12.2026, 5 Übungen' && $w['2026-12-16']['said'] === 'Mittwoch, 16.12.2026, 4 Übungen, Heute' );
+check( 'each day is a link to itself that keeps the view and the first day, and leads to the exercises of the day; the day says its weekday, its date and its count for a screen reader', $w['2026-12-17']['href'] === '/portal/exercises?show=week&from=2026-12-16&day=2026-12-17#exercises-day' && $w['2026-12-17']['said'] === pcWord( 'weekday-4' ). ', 17.12.2026, '. pcWord( 'count-many', [ '{count}' => '5' ] ) && $w['2026-12-16']['said'] === pcWord( 'weekday-3' ). ', 16.12.2026, '. pcWord( 'count-many', [ '{count}' => '4' ] ). ', '. pcWord( 'today' ) );
 check( 'the bar names the week, has back, today and forward as links that move the first day and the chosen day by seven days, and the switch has three links of which the one that is on is current', str_contains( (string) $week[2], '<p class="crm-ex__period">16.12.2026 – 22.12.2026</p>' )
 	&& str_contains( (string) $week[2], 'href="/portal/exercises?show=week&amp;from=2026-12-09&amp;day=2026-12-09"' ) && str_contains( (string) $week[2], 'href="/portal/exercises?show=week&amp;from=2026-12-23&amp;day=2026-12-23"' ) && str_contains( (string) $week[2], 'href="/portal/exercises?show=week&amp;from=2026-12-16&amp;day=2026-12-16"' )
 	&& preg_match( '~<a class="crm-ex__switch-link" href="/portal/exercises\\?show=week&amp;from=2026-12-16&amp;day=2026-12-16" aria-current="true">'. preg_quote( shippedWord( '/feature/crm-exercises/portal/show-week' ), '~' ). '</a>~', (string) $week[2] ) === 1 && str_contains( (string) $week[2], '>'. shippedWord( '/feature/crm-exercises/portal/show-month' ). '</a>' ) && str_contains( (string) $week[2], '>'. shippedWord( '/feature/crm-exercises/portal/show-list' ). '</a>' )
@@ -313,17 +319,17 @@ check( 'the bar names the week, has back, today and forward as links that move t
 $month = $get( 'ann', '/portal/exercises?show=month&from=2026-12-10&day=2026-12-10' );
 $m = pcDays( $month );
 check( 'a month is the calendar month of from as a grid of whole weeks: December 2026 from Monday the 30th of November to Sunday the 3rd of January - five rows, the days of the neighbours dimmed and links as well', count( $m ) === 35 && $m[0]['day'] === '2026-11-30' && $m[34]['day'] === '2027-01-03' && array_sum( array_map( static fn( array $day ): int => str_contains( $day['class'], 'crm-ex__day--outside' ) ? 1 : 0, $m ) ) === 4
-	&& array_filter( $m, static fn( array $day ): bool => $day['link'] === false ) === [] && substr_count( (string) $month[2], '<tr>' ) === 6 && substr_count( (string) $month[2], '<th scope="col"' ) === 7 && str_contains( (string) $month[2], '<p class="crm-ex__period">Dezember 2026</p>' ) );
+	&& array_filter( $m, static fn( array $day ): bool => $day['link'] === false ) === [] && substr_count( (string) $month[2], '<tr>' ) === 6 && substr_count( (string) $month[2], '<th scope="col"' ) === 7 && str_contains( (string) $month[2], '<p class="crm-ex__period">'. pcWord( 'month-12' ). ' 2026</p>' ) );
 $m1 = $byDay( $month );
 check( 'the grid says what the week does for the days it has in common, and a day of the month before counts as well: the 30th of November has the ones with no day and the endless daily one does not start before December', $m1['2026-12-16']['count'] === 4 && $m1['2026-11-30']['count'] === 2 && $m1['2026-12-01']['count'] === 3 && $m1['2027-01-03']['count'] === 3 );
 check( 'back leads to the first of November, forward to the first of January (the turn of the year), today to today in the same view, and the switch to a week keeps the first day and the chosen day', str_contains( (string) $month[2], 'href="/portal/exercises?show=month&amp;from=2026-11-01&amp;day=2026-11-01"' ) && str_contains( (string) $month[2], 'href="/portal/exercises?show=month&amp;from=2027-01-01&amp;day=2027-01-01"' )
 	&& str_contains( (string) $month[2], 'href="/portal/exercises?show=month&amp;from=2026-12-16&amp;day=2026-12-16"' ) && str_contains( (string) $month[2], 'href="/portal/exercises?show=week&amp;from=2026-12-10&amp;day=2026-12-10"' ) );
 $january = $get( 'ann', '/portal/exercises?show=month&from=2027-01-15&day=2027-01-15' );
-check( 'January 2027 goes back to December 2026 and forward to February; its grid starts on the 28th of December', str_contains( (string) $january[2], 'from=2026-12-01&amp;day=2026-12-01' ) && str_contains( (string) $january[2], 'from=2027-02-01&amp;day=2027-02-01' ) && pcDates( $january )[0] === '2026-12-28' && str_contains( (string) $january[2], 'Januar 2027' ) );
+check( 'January 2027 goes back to December 2026 and forward to February; its grid starts on the 28th of December', str_contains( (string) $january[2], 'from=2026-12-01&amp;day=2026-12-01' ) && str_contains( (string) $january[2], 'from=2027-02-01&amp;day=2027-02-01' ) && pcDates( $january )[0] === '2026-12-28' && str_contains( (string) $january[2], pcWord( 'month-1' ). ' 2027' ) );
 $leap = $get( 'ann', '/portal/exercises?show=month&from=2028-02-10&day=2028-02-29' );
 $l = pcDays( $leap );
 check( 'February 2028 has its 29th: the grid is five rows from Monday the 31st of January to Sunday the 5th of March, the 29th is a day of the month and the chosen one', count( $l ) === 35 && $l[0]['day'] === '2028-01-31' && $l[34]['day'] === '2028-03-05' && in_array( '2028-02-29', array_column( $l, 'day' ), true ) === true && array_column( array_filter( $l, static fn( array $day ): bool => $day['current'] ), 'day' ) === [ '2028-02-29' ]
-	&& str_contains( (string) $get( 'ann', '/portal/exercises?show=month&from=2027-02-10' )[2], 'class="crm-ex__period">Februar 2027' ) && count( pcDays( $get( 'ann', '/portal/exercises?show=month&from=2027-02-10' ) ) ) === 28 && str_contains( (string) $leap[2], 'Dienstag, 29.02.2028' ) );
+	&& str_contains( (string) $get( 'ann', '/portal/exercises?show=month&from=2027-02-10' )[2], 'class="crm-ex__period">'. pcWord( 'month-2' ). ' 2027' ) && count( pcDays( $get( 'ann', '/portal/exercises?show=month&from=2027-02-10' ) ) ) === 28 && str_contains( (string) $leap[2], pcWord( 'weekday-2' ). ', 29.02.2028' ) );
 $six = $get( 'ann', '/portal/exercises?show=month&from=2026-08-10&day=2026-08-10' );
 check( 'a month of six rows has them: August 2026 starts on a Saturday and the grid is 42 days from the 27th of July to the 6th of September', count( pcDays( $six ) ) === 42 && pcDates( $six )[0] === '2026-07-27' && pcDates( $six )[41] === '2026-09-06' && substr_count( (string) $six[2], '<tr>' ) === 7 );
 $short = $get( 'ann', '/portal/exercises?show=month&from=2027-02-10&day=2027-02-10' );
@@ -331,7 +337,7 @@ check( 'February 2027 begins on a Monday and ends on a Sunday: four rows of the 
 
 $daysList = $get( 'ann', '/portal/exercises?show=list&from=2026-12-10&day=2026-12-10' );
 $dl = pcDays( $daysList );
-check( 'the list is the days of the calendar month that have an exercise, one line each in order - every day of December here, since two assignments have no day - with the words for the count', count( $dl ) === 31 && $dl[0]['day'] === '2026-12-01' && $dl[30]['day'] === '2026-12-31' && str_contains( (string) $daysList[2], 'crm-ex__days' ) && $dl[15]['said'] === 'Mittwoch, 16.12.2026, 4 Übungen, Heute' && str_contains( (string) $daysList[2], '<span class="crm-ex__day-sum">4</span><span class="crm-ex__day-unit">'. shippedWord( '/feature/crm-exercises/portal/unit-many' ). '</span>' ) );
+check( 'the list is the days of the calendar month that have an exercise, one line each in order - every day of December here, since two assignments have no day - with the words for the count', count( $dl ) === 31 && $dl[0]['day'] === '2026-12-01' && $dl[30]['day'] === '2026-12-31' && str_contains( (string) $daysList[2], 'crm-ex__days' ) && $dl[15]['said'] === pcWord( 'weekday-3' ). ', 16.12.2026, '. pcWord( 'count-many', [ '{count}' => '4' ] ). ', '. pcWord( 'today' ) && str_contains( (string) $daysList[2], '<span class="crm-ex__day-sum">4</span><span class="crm-ex__day-unit">'. shippedWord( '/feature/crm-exercises/portal/unit-many' ). '</span>' ) );
 
 echo "The exercises of the chosen day\n";
 
@@ -416,7 +422,7 @@ $post( 'ann', $one( $item['warm'], '2026-12-17' ) );
 $post( 'ann', $one( $item['rhythm'], '2026-12-17' ) );
 $signs = $sign( 'ann', '&day=2026-12-17' );
 check( 'the 17th has the sign when the three of it that are to be ticked off are, whatever else stands on it: the permanent ones that are due do not stop it and do not make it; the 16th, whose Rhythm and Warm up are open, has none', $signs['2026-12-17'] === true && $signs['2026-12-16'] === false && $signs['2026-12-18'] === false
-	&& str_contains( (string) $get( 'ann', '/portal/exercises?show=week&from=2026-12-16' )[2], 'Donnerstag, 17.12.2026, 5 Übungen, alles erledigt' ) && str_contains( (string) $get( 'ann', '/portal/exercises?show=week&from=2026-12-16' )[2], 'crm-ex__day-done' ) );
+	&& str_contains( (string) $get( 'ann', '/portal/exercises?show=week&from=2026-12-16' )[2], pcWord( 'weekday-4' ). ', 17.12.2026, '. pcWord( 'count-many', [ '{count}' => '5' ] ). ', '. pcWord( 'all-done' ) ) && str_contains( (string) $get( 'ann', '/portal/exercises?show=week&from=2026-12-16' )[2], 'crm-ex__day-done' ) );
 $post( 'ann', $one( $item['warm'], '2026-12-17', [ 'on' => '0' ] ) );
 check( 'taking one back takes the sign away', $sign( 'ann', '' )['2026-12-17'] === false );
 $post( 'ann', $one( $item['warm'], '2026-12-17' ) );
@@ -549,7 +555,7 @@ check( 'one minute before midnight of the zone it is still the 15th, one minute 
 $utc = $get( 'ann', '/portal/exercises', '2026-06-15 22:30:00', [ 'hook' => pcAt( '2026-06-15 22:30:00', 'UTC' ) ] );
 $tokyo = $get( 'ann', '/portal/exercises', '2026-06-15 22:30:00', [ 'hook' => pcAt( '2026-06-15 22:30:00', 'Asia/Tokyo' ) ] );
 check( 'the day is the day of the zone of the site and of nobody else: the same moment is the 15th in UTC, the 16th in Berlin and the 16th in Tokyo - and the clock of the machine is read by nothing', pcDates( $utc )[0] === '2026-06-15' && pcDates( $after )[0] === '2026-06-16' && pcDates( $tokyo )[0] === '2026-06-16' && pcDates( $get( 'ann', '/portal/exercises', '2030-01-01 00:00:00' ) )[0] === '2030-01-01' );
-check( 'the page for today is the page for the day of the zone: the same exercises are on the day the clock says', $titles( $after ) === $titles( $get( 'ann', '/portal/exercises?day=2026-06-16' ) ) && str_contains( (string) $after[2], '<span>Dienstag, 16.06.2026</span>' ) );
+check( 'the page for today is the page for the day of the zone: the same exercises are on the day the clock says', $titles( $after ) === $titles( $get( 'ann', '/portal/exercises?day=2026-06-16' ) ) && str_contains( (string) $after[2], '<span>'. pcWord( 'weekday-2' ). ', 16.06.2026</span>' ) );
 
 // A weekly assignment on Mondays through the nights the clocks of Europe/Berlin are put forward (2027-03-28) and back (2027-10-31): Scales from Monday the 22nd of March, Arpeggios from Monday the 25th of October, both without end
 pePlan( $where, $owner, $ids['cleo'], [ [ '00002', [ 'day' => '2027-03-22', 'rhythm' => 'weekly', 'times' => 0 ] ], [ '2', [ 'day' => '2027-10-25', 'rhythm' => 'weekly', 'times' => 0 ] ] ] );

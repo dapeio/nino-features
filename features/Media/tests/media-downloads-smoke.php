@@ -288,7 +288,8 @@ $spelled = downloadsGet( $sandbox, '/first?nino-preview=0123456789abcdef01234567
 $sentence = downloadsGet( $sandbox, '/first', $preview );
 check( 'in the preview the list that has no folder says so in a sentence of the project\'s words, so that the component is found; on the website, and with a query that only spells a token, there is nothing',
 	$spelled['body'] === '' && downloadsGet( $sandbox, '/first' )['body'] === '' && $sentence['body'] === '<p class="downloads-note">'. htmlspecialchars( $words['de_DE']['[[/feature/media/downloads/no-folder]]'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8' ). '</p>'
-	&& str_contains( downloadsGet( $sandbox, '/first', static function( array &$appData ) use ( $preview ): void { $preview( $appData ); $appData['./nino/locales/current'] = 'en_US'; } )['body'], 'No folder.' ) === true );
+	&& str_contains( downloadsGet( $sandbox, '/first', static function( array &$appData ) use ( $preview ): void { $preview( $appData ); $appData['./nino/locales/current'] = 'en_US'; } )['body'], htmlspecialchars( $words['en_US']['[[/feature/media/downloads/no-folder]]'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8' ) ) === true
+	&& $words['en_US']['[[/feature/media/downloads/no-folder]]'] !== $words['de_DE']['[[/feature/media/downloads/no-folder]]'] );
 
 downloadsIndex( $site, [ $forms, $other, $wild ] );
 $gone = htmlspecialchars( $words['de_DE']['[[/feature/media/downloads/no-folder]]'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8' );

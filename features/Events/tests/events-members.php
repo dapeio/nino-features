@@ -95,14 +95,14 @@ $signIn( null );
 echo "\n[event-feed] and the token of a member\n";
 
 $link = eventsFind( eventsRender( $appData, '[event-feed]' ), '//a' )[0] ?? null;
-check( 'a visitor gets the link to the public feed, with the word of the unit, the class and a type, and no token is made', $link !== null && $link->getAttribute( 'href' ) === 'https://example.org/club/.events.ics' && $link->getAttribute( 'class' ) === 'event-feed' && $link->textContent === 'Kalender abonnieren'
+check( 'a visitor gets the link to the public feed, with the word of the unit, the class and a type, and no token is made', $link !== null && $link->getAttribute( 'href' ) === 'https://example.org/club/.events.ics' && $link->getAttribute( 'class' ) === 'event-feed' && $link->textContent === $unit['de_DE']['[[/feature/events/feed/label]]']
 	&& $link->getAttribute( 'type' ) === 'text/calendar' && $link->getAttribute( 'rel' ) === 'nofollow' && eventsData( $appData ) === [] );
 
 $signIn( $ada );
 $member = eventsFind( eventsRender( $appData, '[event-feed]' ), '//a' )[0] ?? null;
 preg_match( '~^https://example\.org/club/\.events\.ics\?k=([a-f0-9]{64})$~', (string) $member?->getAttribute( 'href' ), $found );
 $adaToken = $found[1] ?? '';
-check( 'a member who is signed in gets the link with a token of 64 hex characters, the word for their calendar', $adaToken !== '' && $member?->textContent === 'Deinen Kalender abonnieren' && $member?->getAttribute( 'class' ) === 'event-feed' );
+check( 'a member who is signed in gets the link with a token of 64 hex characters, the word for their calendar', $adaToken !== '' && $member?->textContent === $unit['de_DE']['[[/feature/events/feed/member]]'] && $unit['de_DE']['[[/feature/events/feed/member]]'] !== $unit['de_DE']['[[/feature/events/feed/label]]'] && $member?->getAttribute( 'class' ) === 'event-feed' );
 check( '...the same token at every render after the first, so that a calendar app can be subscribed to it', eventsFind( eventsRender( $appData, '[event-feed]' ), '//a' )[0]?->getAttribute( 'href' ) === $member?->getAttribute( 'href' ) && count( eventsData( $appData )['tokens'] ?? [] ) === 1
 	&& \Nino\Modules\Events\Tokens::account( $appData, $adaToken ) === $ada );
 $signIn( $bob );

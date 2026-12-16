@@ -7,6 +7,8 @@ defined( 'NINO_FEATURES_DIR' ) === true || define( 'NINO_FEATURES_DIR', dirname(
 require $root. '/tests/harness.php';
 
 $dir = dirname( __DIR__ );
+// The name of the region as the unit's own file holds it: what a page draws is compared with it
+$regionName = ( require __DIR__. '/../install/text/de_DE.php' )['[[/feature/slider/region/name]]'];
 $manifest = \Nino\Features::manifest( $dir );
 check( 'the manifest validates and is written for this kernel: category ui, version 1.0.0, Basis required, no data, no setting and the one script', is_array( $manifest ) === true && $manifest['key'] === 'slider' && \Nino\Features::satisfies( (string) $manifest['nino'] ) === true
 	&& isset( $manifest['components'] ) === false && $manifest['category'] === 'ui' && $manifest['version'] === '1.0.0' && $manifest['requires'] === [ 'basis' ] && $manifest['data'] === [] && $manifest['settings'] === []
@@ -198,7 +200,7 @@ check( 'a label with < and " and & is escaped once and cannot leave the attribut
 $token = $draw( '[slider label="[[previous]] [[content]] [[arrows]]"][slide][text text="body"][/slide][/slider]' );
 check( 'a label that spells the tokens of the markup is text there: the buttons and the slides are not filled into it', str_contains( $token, 'aria-label="[[previous]] [[content]] [[arrows]]"' ) === true && substr_count( $token, '<button' ) === 2 && substr_count( $token, '<p>body</p>' ) === 1 );
 $named = $draw( '[slider][slide][/slide][/slider]' );
-check( 'a slider with no label has the name of the region from the words of the page', str_contains( $named, 'aria-label="Slider"' ) === true );
+check( 'a slider with no label has the name of the region from the words of the page', str_contains( $named, 'aria-label="'. $regionName. '"' ) === true && trim( $regionName ) !== '' );
 \Nino\Html::addFills( $appData, [ '/feature/slider/region/name' => 'Karussell <b>' ], '*' );
 check( 'and the word is escaped where a project writes one that holds a tag', str_contains( $draw( '[slider][slide][/slide][/slider]' ), 'aria-label="Karussell &lt;b&gt;"' ) === true );
 ninoWarnings();

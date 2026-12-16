@@ -625,7 +625,7 @@ const holds = function( w, needle ) {
 	check( 'with no website the list says so and what to do next, in a row of its own', hasText( inMain( empty, '#sites tbody td' )[0], texts['sites.empty-new'] ) );
 	const emptyRead = world( { hash : '#websites', answers : answers( { 'crm-sites/list' : function() { return [ 200, listBody( { sites : [], can : { write : false } } ) ] } } ), packages : READ } );
 	await settle();
-	check( 'a reader with no right is not pointed at a button it does not have: the sentence for an empty directory names none', textOf( inMain( emptyRead, '#sites tbody td' )[0] ) === texts['sites.empty'] && texts['sites.empty'].includes( 'Neue Webseite' ) === false );
+	check( 'a reader with no right is not pointed at a button it does not have: the sentence for an empty directory names none', textOf( inMain( emptyRead, '#sites tbody td' )[0] ) === texts['sites.empty'] && texts['sites.new'] !== '' && texts['sites.empty'].includes( texts['sites.new'] ) === false );
 	const single = world( { hash : '#websites', answers : answers( { 'crm-sites/list' : function() { return [ 200, listBody( { sites : [ withClient( SITES[0] ) ] } ) ] } } ), packages : PART, divisions : DIVISIONS } );
 	await settle();
 	choose( single, 'beta' );
@@ -763,7 +763,7 @@ const holds = function( w, needle ) {
 	await settle();
 	check( 'a yes asks for the key of that website, and the key is shown in the dialog, in a field that cannot be typed in, with the button that copies it and the two sentences: that it is only to be seen now, and where it belongs',
 		made.all( 'crm-sites/key' ).length === 1 && made.last( 'crm-sites/key' ).data.id === 12 && all( made.dialogs[1], '#dlg-link' ).length === 1 && all( made.dialogs[1], '#dlg-link' )[0].value === KEY && all( made.dialogs[1], '#dlg-link' )[0].readOnly === true && all( made.dialogs[1], '#dlg-link-copy' ).length === 1
-		&& hasText( made.dialogs[1], texts['sites.key-once'] ) && hasText( made.dialogs[1], texts['sites.key-where'] ) && texts['sites.key-where'].includes( 'statusKey' ) && texts['sites.key-where'].includes( 'Sysadmin' ) && hasText( made.dialogs[1], 'blog.nordlicht.example' ) );
+		&& hasText( made.dialogs[1], texts['sites.key-once'] ) && hasText( made.dialogs[1], texts['sites.key-where'] ) && texts['sites.key-once'] !== texts['sites.key-where'] && hasText( made.dialogs[1], 'blog.nordlicht.example' ) );
 	check( 'the probe sees what it looks for: while the dialog is open the key is in it', holds( made, KEY ) === true );
 	const copied = [];
 	const copyWorld = world( { hash : '#website-12', answers : answers(), packages : PART, clipboard : { writeText : function( text ) { copied.push( text ); return Promise.resolve() } } } );

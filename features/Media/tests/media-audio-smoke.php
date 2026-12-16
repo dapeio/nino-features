@@ -19,6 +19,8 @@ defined( 'NINO_FEATURES_DIR' ) === true || define( 'NINO_FEATURES_DIR', dirname(
 require $root. '/tests/harness.php';
 
 $dir = dirname( __DIR__ );
+// The word of the link in both languages, read from the unit's own files: what a page draws is compared with it
+$download = [ 'de_DE' => ( require __DIR__. '/../install/text/de_DE.php' )['[[/feature/media/audio/download]]'], 'en_US' => ( require __DIR__. '/../install/text/en_US.php' )['[[/feature/media/audio/download]]'] ];
 
 use Nino\Modules\Media;
 
@@ -281,8 +283,8 @@ check( 'a file whose id is twelve digits and no letter is a choice like any othe
 $linked = audioGet( $sandbox, '/linked' );
 $unlinked = audioGet( $sandbox, '/unlinked' );
 check( 'with the link on a link stands last, after the title and the player - in the words of the language of the page - to the address of the file with ?download=1; with it off, and without the word, there is none',
-	$linked['body'] === $player( 'aaaaaaaaaaaa/ton.mp3', 'Hörprobe', '<p class="audio-link"><a class="audio-download" href="/.media/aaaaaaaaaaaa/ton.mp3?download=1">Datei herunterladen</a></p>' )
-	&& str_contains( audioGet( $sandbox, '/linked', $inEnglish )['body'], '>Download file</a>' ) === true && $unlinked['body'] === $play['body'] && str_contains( $play['body'], 'audio-link' ) === false );
+	$linked['body'] === $player( 'aaaaaaaaaaaa/ton.mp3', 'Hörprobe', '<p class="audio-link"><a class="audio-download" href="/.media/aaaaaaaaaaaa/ton.mp3?download=1">'. htmlspecialchars( $download['de_DE'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8' ). '</a></p>' )
+	&& str_contains( audioGet( $sandbox, '/linked', $inEnglish )['body'], '>'. htmlspecialchars( $download['en_US'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8' ). '</a>' ) === true && $download['de_DE'] !== $download['en_US'] && $unlinked['body'] === $play['body'] && str_contains( $play['body'], 'audio-link' ) === false );
 check( 'the address of the player is the file, played in the browser, and the address of the link saves it',
 	( $played = audioGet( $sandbox, '/.media/aaaaaaaaaaaa/ton.mp3' ) )['status'] === 200 && str_starts_with( (string) $played['header']['Content-Disposition'], 'inline;' ) === true
 	&& ( $saved = audioGet( $sandbox, '/.media/aaaaaaaaaaaa/ton.mp3?download=1' ) )['status'] === 200 && str_starts_with( (string) $saved['header']['Content-Disposition'], 'attachment;' ) === true );

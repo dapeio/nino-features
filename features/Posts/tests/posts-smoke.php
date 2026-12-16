@@ -372,7 +372,7 @@ $second = $visit( '/blog/notes' );
 $second['/nino/http/response']['uri'] = '/b2';
 \Nino\Modules\Posts::callbackIndex( $appData, $second );
 $fills = \Nino\Html::getFills( $appData );
-check( 'the list of a second section has a title and a description of its own where nobody wrote them: the first section\'s, not the key', ( $fills['[[/_nino/webpage/b2/title]]'] ?? '' ) === 'Blog' && ( $fills['[[/_nino/webpage/b2/description]]'] ?? '' ) !== '' );
+check( 'the list of a second section has a title and a description of its own where nobody wrote them: the first section\'s, not the key', ( $fills['[[/_nino/webpage/b2/title]]'] ?? '' ) === $words['de_DE']['[[/_nino/webpage/blog/title]]'] && trim( $words['de_DE']['[[/_nino/webpage/blog/title]]'] ) !== '' && ( $fills['[[/_nino/webpage/b2/description]]'] ?? '' ) !== '' );
 \Nino\Filesystem::putFileContent( $appData, $sections::PATH, [ 'sections' => [ 'blog' => [ 'type' => '/posts', 'path' => 'blog', 'perPage' => 2 ] ] ] );
 unset( $appData['./posts/sections'] );
 

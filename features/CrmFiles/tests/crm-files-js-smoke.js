@@ -1271,7 +1271,7 @@ const item = function( w, id, label ) {
 	await settle();
 	upload( lost, [ chosen( 'a.wav', 100 ) ] );
 	await settle();
-	check( 'an upload that finds the session ended says it in the dialog of the session, with the link, and says nothing else', lost.dialogs.length === 1 && hasText( lost.dialogs[0], 'Sitzung abgelaufen' ) && all( lost.dialogs[0], 'a' ).length === 1 );
+	check( 'an upload that finds the session ended says it in the dialog of the session, with the link, and says nothing else', lost.dialogs.length === 1 && hasText( lost.dialogs[0], texts['session.title'] ) && texts['session.title'] !== '' && all( lost.dialogs[0], 'a' ).length === 1 );
 	const stale = world( { hash : '#project-12-files', answers : answers( { 'crm-files/upload' : function() { return [ 403, { error : 'x', code : 'csrf' } ] } } ) } );
 	await settle();
 	upload( stale, [ chosen( 'a.wav', 100 ) ] );
@@ -1287,7 +1287,9 @@ const item = function( w, id, label ) {
 	pickRows( mid, [ 'f00000000002', 'f00000000001', 'f00000000003', 'f00000000004' ] );
 	click( mid, inMain( mid, '#project-files-list-remove' )[0] );
 	await settle();
-	check( 'the question for files with one that is gone names the three that are on the server', hasText( mid.dialogs[0], '3 Dateien (' ) );
+	// The question up to its second place, with the number in the first: what it says of how many files go
+	const many = texts['file.remove-text-many'];
+	check( 'the question for files with one that is gone names the three that are on the server', many.split( '%s' ).length === 3 && hasText( mid.dialogs[0], many.slice( 0, many.indexOf( '%s', many.indexOf( '%s' )+ 2 ) ).replace( '%s', '3' ) ) );
 	click( mid, all( mid.dialogs[0], 'button' ).pop() );
 	await settle();
 	check( 'a refusal in the middle stops the run there: the file after it is not asked for, and the file that is gone never is', mid.all( 'crm-files/remove' ).map( function( call ) { return call.data.id } ).join() === 'f00000000002,f00000000001' && hasText( mid.toast, 'The version is approved.' ) );

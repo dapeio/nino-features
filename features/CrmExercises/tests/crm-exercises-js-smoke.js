@@ -330,6 +330,19 @@ async function settle() {
 }
 
 /**
+ *	@param		{string}	sentence				A word of the package with its places, %s
+ *	@param		{...*}		values						What goes into them, in order
+ *
+ *	@return		{string}									The sentence as the script fills it: each %s by the next value, in one pass
+ */
+function filled( sentence, ...values ) {
+
+	let n = 0;
+
+	return sentence.replace( /%s/g, function() { return String( values[n++] ) } );
+}
+
+/**
  *	@param		{Object}	node
  *
  *	@return		{string}									The text of a node and of everything under it
@@ -1357,8 +1370,8 @@ const rowsOfTemplates = function( w ) { return inMain( w, '#templates tbody tr' 
 
 	// The actions of a row
 	const names = all( rows( w )[0], 'button' ).map( function( one ) { return one.dataset.act } ).join();
-	check( 'a row has its actions as icon buttons in the order of the guide - edit, then the link, up, down, and the bin last - each named by its word and the medium, none a character', names === 'label,share,up,down,delete' && all( rows( w )[0], 'button' ).every( function( one ) { return one.className.split( ' ' ).includes( 'iconbtn' ) && one.textContent === '' && all( one, 'svg' ).length === 1 && one.getAttribute( 'aria-label' ) === one.title } ) && all( rows( w )[0], 'button' )[0].getAttribute( 'aria-label' ) === 'Bezeichnung ändern: Notenblatt'
-		&& all( rows( w )[0], 'button' ).pop().className.split( ' ' ).includes( 'danger' ) && all( rows( w )[0], 'button' ).pop().getAttribute( 'aria-label' ) === 'Medium löschen: Notenblatt' );
+	check( 'a row has its actions as icon buttons in the order of the guide - edit, then the link, up, down, and the bin last - each named by its word and the medium, none a character', names === 'label,share,up,down,delete' && all( rows( w )[0], 'button' ).every( function( one ) { return one.className.split( ' ' ).includes( 'iconbtn' ) && one.textContent === '' && all( one, 'svg' ).length === 1 && one.getAttribute( 'aria-label' ) === one.title } ) && all( rows( w )[0], 'button' )[0].getAttribute( 'aria-label' ) === filled( texts['exercises.action-of'], texts['exercises.label-change'], 'Notenblatt' ) && texts['exercises.action-of'].split( '%s' ).length === 3
+		&& all( rows( w )[0], 'button' ).pop().className.split( ' ' ).includes( 'danger' ) && all( rows( w )[0], 'button' ).pop().getAttribute( 'aria-label' ) === filled( texts['exercises.action-of'], texts['exercises.media-delete'], 'Notenblatt' ) );
 	check( '...a medium that has its link has the copy and the revoke in place of the create, and says that the link is on; a link to a page has no link to share; a file that is gone has none to create', all( rows( w )[1], 'button' ).map( function( one ) { return one.dataset.act } ).join() === 'label,copy,unshare,up,down,delete' && hasText( rows( w )[1], texts['exercises.link-on'] )
 		&& all( rows( w )[4], 'button' ).map( function( one ) { return one.dataset.act } ).join() === 'label,up,down,delete' && all( rows( w )[5], 'button' ).map( function( one ) { return one.dataset.act } ).join() === 'label,up,down,delete' );
 	check( '...the first row cannot go up and the last cannot go down: those buttons are off', buttonOf( w, 11, 'up' ).disabled === true && buttonOf( w, 17, 'down' ).disabled === true && buttonOf( w, 12, 'up' ).disabled !== true );
@@ -1613,7 +1626,7 @@ const rowsOfTemplates = function( w ) { return inMain( w, '#templates tbody tr' 
 	check( 'in English the list has the English words and no German one, and no key stands for a word', hasText( english.main, textsEn['exercises.column-media'] ) && hasText( english.main, textsEn['exercises.all'] ) && hasText( english.main, texts['exercises.column-media'] ) === false && /\bexercises\.[a-z-]+/.test( textOf( english.main ) ) === false );
 	const englishOne = world( { hash : '#exercise-00001', locale : 'en_US', answers : library().answers, packages : packages_() } );
 	await settle();
-	check( '...and at an exercise with its media, its sentences and its buttons', hasText( englishOne.main, textsEn['exercises.media'] ) && hasText( englishOne.main, textsEn['exercises.gone'] ) && hasText( englishOne.main, textsEn['exercises.file-missing'] ) && /\bexercises\.[a-z-]+/.test( textOf( englishOne.main ) ) === false && buttonOf( englishOne, 11, 'delete' ).getAttribute( 'aria-label' ) === 'Delete medium: Notenblatt' && hasText( englishOne.main, 'Heads' ) === false );
+	check( '...and at an exercise with its media, its sentences and its buttons', hasText( englishOne.main, textsEn['exercises.media'] ) && hasText( englishOne.main, textsEn['exercises.gone'] ) && hasText( englishOne.main, textsEn['exercises.file-missing'] ) && /\bexercises\.[a-z-]+/.test( textOf( englishOne.main ) ) === false && buttonOf( englishOne, 11, 'delete' ).getAttribute( 'aria-label' ) === filled( textsEn['exercises.action-of'], textsEn['exercises.media-delete'], 'Notenblatt' ) && textsEn['exercises.media-delete'] !== texts['exercises.media-delete'] && hasText( englishOne.main, 'Heads' ) === false );
 	check( 'the sentences say Workbench, as the terms of the surface have it, and never Werkstatt', Object.keys( own.de_DE ).every( function( key ) { return own.de_DE[key].indexOf( 'Werkstatt' ) === -1 } ) );
 	check( 'both languages have the same keys, none of them empty, and every word the script asks for is one of them', Object.keys( own.de_DE ).join() === Object.keys( own.en_US ).join() && Object.keys( own.de_DE ).every( function( key ) { return own.de_DE[key] !== '' && own.en_US[key] !== '' } ) && ( function() {
 		const asked = new Set();
@@ -2022,7 +2035,7 @@ const rowsOfTemplates = function( w ) { return inMain( w, '#templates tbody tr' 
 	// Both languages, the names of digits, and hostile text
 	const planEnglish = planned( {}, {}, { locale : 'en_US' } );
 	await settle();
-	check( 'in English the tab, the plan and the stand are in English, and the day is written the way that language writes it', texts_of( inMain( planEnglish, '.tabs button' ) ).includes( own.en_US['exercises.plan-tab'] ) && textOf( inMain( planEnglish, '#plan-today' )[0] ) === own.en_US['exercises.plan-today'].replace( '%s', '05/17/2031' ) && textOf( inMain( planEnglish, '#plan-stand-1' )[0] ).startsWith( 'Anna: 3 of 7, last on 12/10/2026' ) );
+	check( 'in English the tab, the plan and the stand are in English, and the day is written the way that language writes it', texts_of( inMain( planEnglish, '.tabs button' ) ).includes( own.en_US['exercises.plan-tab'] ) && textOf( inMain( planEnglish, '#plan-today' )[0] ) === own.en_US['exercises.plan-today'].replace( '%s', '05/17/2031' ) && textOf( inMain( planEnglish, '#plan-stand-1' )[0] ).startsWith( filled( own.en_US['exercises.plan-stand-last'], 'Anna', 3, 7, '12/10/2026' ) ) && own.en_US['exercises.plan-stand-last'].split( '%s' ).length === 5 );
 	check( '...the labels, the rhythms and the kinds are the words of that language', hasText( rowOf( planEnglish, 1 ), own.en_US['exercises.plan-f-rhythm'] ) && hasText( rowOf( planEnglish, 1 ), own.en_US['exercises.plan-rhythm-weekly'] ) && hasText( rowOf( planEnglish, 1 ), own.en_US['exercises.plan-mode-permanent'] ) && hasText( inMain( planEnglish, '#plan-stand-2' )[0], own.en_US['exercises.plan-stand-open'].replace( '%s', 'ben@example.org' ) ) );
 	const wildest = '<img src=x onerror=1>[[/x]] [b]';
 	const planWild = planned( { text : wildest, items : [ assignment( 1, '00007', { text : wildest } ), assignment( 2, '00001', { text : wildest } ) ], accounts : [ { id : 'm1', name : wildest, email : '', state : 'signed' } ] } );

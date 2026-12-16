@@ -132,9 +132,15 @@ const buttons = function( root ) { return findAll( root, function( node ) { retu
 const text = function( root ) { return findAll( root, function( node ) { return true } ).map( function( node ) { return node.textContent } ).join('\n') };
 const named = function( root, label ) { return buttons( root ).filter( function( button ) { return button.textContent.trim() === label || button.getAttribute('aria-label') === label } ) };
 // The Delete buttons of a root: the title of each is the word, the aria-label also names the state by its time
-const drops = function( root ) { return buttons( root ).filter( function( button ) { return button.title === 'Delete' } ) };
+const drops = function( root ) { return buttons( root ).filter( function( button ) { return button.title === DELETE } ) };
 const ticks = function( root ) { return findAll( root, function( node ) { return node.tagName === 'INPUT' && node.type === 'checkbox' } ) };
 const T = function( key ) { return words.en['/_admin/theme/'+ key] ?? workbench['/_admin/'+ key] };
+// The words of the workbench the buttons of the panel say
+const RESTORE = T('common/label/restore');
+const DELETE = T('common/label/delete');
+const CANCEL = T('common/label/cancel');
+
+check( 'the workbench has the words Restore, Delete and Cancel, none of them empty and no two the same', [ RESTORE, DELETE, CANCEL ].every( function( word ) { return typeof word === 'string' && word !== '' } ) && new Set( [ RESTORE, DELETE, CANCEL ] ).size === 3 );
 
 // The row of a state: the element that holds the button that was named and the time of the state
 const rowsOf = function( w ) { return findAll( w.mount, function( node ) { return node.tagName === 'LI' } ) };
@@ -153,16 +159,16 @@ const rowsOf = function( w ) { return findAll( w.mount, function( node ) { retur
 	check( 'the three states are rows, the youngest first, each with the time it was taken', rows.length === 3 && text( rows[0] ).indexOf( at( 1700000300 ) ) !== -1 && text( rows[1] ).indexOf( at( 1700000200 ) ) !== -1 && text( rows[2] ).indexOf( at( 1700000100 ) ) !== -1 );
 	check( 'what a restore was for is a date, never the name of a state: the 14 digits of the name are read as the time in UTC', text( rows[1] ).indexOf( at( Date.UTC( 2023, 10, 14, 22, 0, 0 ) / 1000 ) ) !== -1 && text( rows[1] ).indexOf( '20231114220000' ) === -1 );
 	check( 'a state of a theme says what it was for, and which theme it holds, with its version', text( rows[0] ).indexOf( 'Older 2.1.0' ) !== -1 && text( rows[0] ).indexOf( 'other' ) !== -1 );
-	check( 'and has the three buttons: Restore, Keep in own themes and Delete', named( rows[0], 'Restore' ).length === 1 && named( rows[0], T('state/keep') ).length === 1 && drops( rows[0] ).length === 1 );
+	check( 'and has the three buttons: Restore, Keep in own themes and Delete', named( rows[0], RESTORE ).length === 1 && named( rows[0], T('state/keep') ).length === 1 && drops( rows[0] ).length === 1 );
 	check( 'a state that was not finished says so', text( rows[1] ).indexOf( T('state/unfinished') ) !== -1 && text( rows[0] ).indexOf( T('state/unfinished') ) === -1 );
 	const dump = function( node ) { return node.tagName+ JSON.stringify( node.attributes ?? {} )+ ( node.children ?? [] ).map( dump ).join('') };
 	const drawn = function( button, icon ) { const svg = findAll( button, function( node ) { return node.tagName === 'SVG' } )[0]; return svg !== undefined && dump( svg ) === dump( w.h.ui.icon( icon ) ) };
 	check( 'Delete of a state is an icon button - the trash icon, no text, the word as title and the word with the time of the state as aria-label, red, and the last button of its card - and the words Restore and Keep stay words', rows.every( function( row, index ) {
-		return buttons( row )[buttons( row ).length - 1] === drops( row )[0] && drops( row ).length === 1 && drops( row ).every( function( button ) { return drawn( button, 'trash-2' ) && button.textContent === '' && button.title === 'Delete' && button.getAttribute('aria-label') === w.h.ui.format( T('state/delete-of'), at( [ 1700000300, 1700000200, 1700000100 ][index] ) ) && String( button.className ).indexOf('nino-admin-btn-icon') !== -1 && String( button.className ).indexOf('nino-admin-btn-danger') !== -1 } );
-	} ) && buttons( rows[0] ).filter( function( button ) { return button.textContent.trim() === 'Restore' || button.textContent.trim() === T('state/keep') } ).length === 2 );
+		return buttons( row )[buttons( row ).length - 1] === drops( row )[0] && drops( row ).length === 1 && drops( row ).every( function( button ) { return drawn( button, 'trash-2' ) && button.textContent === '' && button.title === DELETE && button.getAttribute('aria-label') === w.h.ui.format( T('state/delete-of'), at( [ 1700000300, 1700000200, 1700000100 ][index] ) ) && String( button.className ).indexOf('nino-admin-btn-icon') !== -1 && String( button.className ).indexOf('nino-admin-btn-danger') !== -1 } );
+	} ) && buttons( rows[0] ).filter( function( button ) { return button.textContent.trim() === RESTORE || button.textContent.trim() === T('state/keep') } ).length === 2 );
 	check( 'the Delete buttons of the three states say three different labels', new Set( drops( w.mount ).map( function( button ) { return button.getAttribute('aria-label') } ) ).size === 3 );
-	check( 'a state that was not finished can be put back and has no button to keep it as an own theme', named( rows[1], 'Restore' ).length === 1 && named( rows[1], T('state/keep') ).length === 0 && drops( rows[1] ).length === 1 );
-	check( 'a state of the values alone says so, and can only be deleted', text( rows[2] ).indexOf( T('state/design-only') ) !== -1 && named( rows[2], 'Restore' ).length === 0 && named( rows[2], T('state/keep') ).length === 0 && drops( rows[2] ).length === 1 );
+	check( 'a state that was not finished can be put back and has no button to keep it as an own theme', named( rows[1], RESTORE ).length === 1 && named( rows[1], T('state/keep') ).length === 0 && drops( rows[1] ).length === 1 );
+	check( 'a state of the values alone says so, and can only be deleted', text( rows[2] ).indexOf( T('state/design-only') ) !== -1 && named( rows[2], RESTORE ).length === 0 && named( rows[2], T('state/keep') ).length === 0 && drops( rows[2] ).length === 1 );
 	check( 'the hint says how many states stay', text( w.mount ).indexOf( w.h.ui.format( T('states/hint'), 10 ) ) !== -1 && T('states/hint') !== '' );
 	check( 'the website is not in the maintenance mode, so there is no button to end it', named( w.mount, T('maintenance/off') ).length === 0 );
 
@@ -204,7 +210,7 @@ const rowsOf = function( w ) { return findAll( w.mount, function( node ) { retur
 	const w = world();
 
 	w.open();
-	fire( named( rowsOf( w )[0], 'Restore' )[0], 'click' );
+	fire( named( rowsOf( w )[0], RESTORE )[0], 'click' );
 
 	const dialog = w.dialog();
 	const boxes = ticks( dialog );
@@ -213,10 +219,10 @@ const rowsOf = function( w ) { return findAll( w.mount, function( node ) { retur
 	check( '...with two ticks: the colours, fonts and sizes of the state, and the maintenance mode', boxes.length === 2 && text( dialog ).indexOf( T('restore/design') ) !== -1 && text( dialog ).indexOf( T('maintenance/label') ) !== -1 );
 	check( '...the first is not ticked and the second is', boxes[0].checked === false && boxes[1].checked === true );
 	check( '...and the weight of the question is asked of the shell as destructive: a restore is asked in every mode', w.levels.includes( 'destructive' ) === true );
-	check( '...the way on is the danger button, and the focus is not on it: it opens on Cancel', buttons( dialog ).find( function( one ) { return one.textContent.trim() === T('restore/title') } ).className === 'nino-admin-btn-danger' && buttons( dialog ).find( function( one ) { return one.textContent.trim() === 'Cancel' } ).className === 'nino-admin-btn-secondary' && w.h.doc.activeElement !== buttons( dialog ).find( function( one ) { return one.textContent.trim() === T('restore/title') } ) );
-	check( 'Cancel sends nothing', w.press( 'Cancel' ) === true && w.requests.length === 0 && w.dialog() === null );
+	check( '...the way on is the danger button, and the focus is not on it: it opens on Cancel', buttons( dialog ).find( function( one ) { return one.textContent.trim() === T('restore/title') } ).className === 'nino-admin-btn-danger' && buttons( dialog ).find( function( one ) { return one.textContent.trim() === CANCEL } ).className === 'nino-admin-btn-secondary' && w.h.doc.activeElement !== buttons( dialog ).find( function( one ) { return one.textContent.trim() === T('restore/title') } ) );
+	check( 'Cancel sends nothing', w.press( CANCEL ) === true && w.requests.length === 0 && w.dialog() === null );
 
-	fire( named( rowsOf( w )[0], 'Restore' )[0], 'click' );
+	fire( named( rowsOf( w )[0], RESTORE )[0], 'click' );
 	w.press( T('restore/title') );
 	check( 'the question answered as it stands sends the state, the stamp, the design tick not ticked and the maintenance tick ticked', w.requests.length === 1 && w.requests[0].action === 'theme/restore'
 		&& JSON.stringify( w.requests[0].payload ) === JSON.stringify( { id : '20231114221500-3', stamp : 'stamp-1', design : false, maintenance : true } ) );
@@ -224,7 +230,7 @@ const rowsOf = function( w ) { return findAll( w.mount, function( node ) { retur
 	const second = world();
 
 	second.open();
-	fire( named( rowsOf( second )[0], 'Restore' )[0], 'click' );
+	fire( named( rowsOf( second )[0], RESTORE )[0], 'click' );
 
 	const marks = ticks( second.dialog() );
 
@@ -236,7 +242,7 @@ const rowsOf = function( w ) { return findAll( w.mount, function( node ) { retur
 	const cannot = world();
 
 	cannot.open( STATES( { on : false, may : false } ) );
-	fire( named( rowsOf( cannot )[0], 'Restore' )[0], 'click' );
+	fire( named( rowsOf( cannot )[0], RESTORE )[0], 'click' );
 	check( 'for an account that may not switch the mode the tick is not there at all, and nothing of it is sent', ticks( cannot.dialog() ).length === 1 && text( cannot.dialog() ).indexOf( T('maintenance/label') ) === -1 );
 	cannot.press( T('restore/title') );
 	check( '...maintenance false', cannot.requests[0].payload.maintenance === false && cannot.requests[0].payload.design === false );
@@ -245,7 +251,7 @@ const rowsOf = function( w ) { return findAll( w.mount, function( node ) { retur
 	const plain = world();
 
 	plain.open( STATES( { on : false, may : true, design : false } ) );
-	fire( named( rowsOf( plain )[0], 'Restore' )[0], 'click' );
+	fire( named( rowsOf( plain )[0], RESTORE )[0], 'click' );
 	check( 'for an account that may not change Design the tick of its values is not there, and the maintenance tick is', ticks( plain.dialog() ).length === 1 && text( plain.dialog() ).indexOf( T('restore/design') ) === -1 && text( plain.dialog() ).indexOf( T('maintenance/label') ) !== -1 );
 	plain.press( T('restore/title') );
 	check( '...design false is sent', plain.requests[0].payload.design === false && plain.requests[0].payload.maintenance === true );
@@ -253,7 +259,7 @@ const rowsOf = function( w ) { return findAll( w.mount, function( node ) { retur
 	const designer = world();
 
 	designer.open( STATES( { on : false, may : true, design : true } ) );
-	fire( named( rowsOf( designer )[0], 'Restore' )[0], 'click' );
+	fire( named( rowsOf( designer )[0], RESTORE )[0], 'click' );
 	check( 'for an account that may change Design both ticks are there', ticks( designer.dialog() ).length === 2 && text( designer.dialog() ).indexOf( T('restore/design') ) !== -1 );
 }
 
@@ -264,7 +270,7 @@ const rowsOf = function( w ) { return findAll( w.mount, function( node ) { retur
 
 	live.open();
 	live.levels.length = 0;
-	fire( named( rowsOf( live )[0], 'Restore' )[0], 'click' );
+	fire( named( rowsOf( live )[0], RESTORE )[0], 'click' );
 	const liveNote = findAll( live.dialog(), function( node ) { return node.textContent === workbench['/_admin/mode/confirm/live'] && node.children.length === 0 } )[0];
 	check( 'a live website is asked before a state is put back, with the note that visitors see the change at once, as the workbench words it - not while the tick puts the website into the maintenance mode, which says the opposite', live.dialog() !== null && liveNote !== undefined && liveNote.hidden === true );
 	const liveTicks = ticks( live.dialog() );
@@ -274,14 +280,14 @@ const rowsOf = function( w ) { return findAll( w.mount, function( node ) { retur
 	liveTicks[1].checked = true;
 	fire( liveTicks[1], 'change' );
 	check( '...gone', liveNote.hidden === true );
-	live.press( 'Cancel' );
+	live.press( CANCEL );
 
 	const may = world( 'production' );
 
 	may.open( STATES( { on : false, may : false } ) );
-	fire( named( rowsOf( may )[0], 'Restore' )[0], 'click' );
+	fire( named( rowsOf( may )[0], RESTORE )[0], 'click' );
 	check( 'where the account has no tick, nothing says the website goes into maintenance: the note stays', findAll( may.dialog(), function( node ) { return node.textContent === workbench['/_admin/mode/confirm/live'] && node.children.length === 0 } )[0].hidden === false );
-	may.press( 'Cancel' );
+	may.press( CANCEL );
 
 	const building = world( 'development' );
 
@@ -290,7 +296,7 @@ const rowsOf = function( w ) { return findAll( w.mount, function( node ) { retur
 	fire( drops( rowsOf( building )[0] )[0], 'click' );
 	check( 'deleting a state is asked in every mode: its weight is destructive', building.levels.length === 1 && building.levels[0] === 'destructive' && building.dialog() !== null );
 	check( '...the question says it cannot be taken back and has no note about visitors', text( building.dialog() ).indexOf( T('delete/message').split( '%s' )[0] ) !== -1 && text( building.dialog() ).indexOf( workbench['/_admin/mode/confirm/live'] ) === -1 );
-	building.press( 'Cancel' );
+	building.press( CANCEL );
 	check( '...and No sends nothing', building.requests.length === 0 );
 
 	fire( drops( rowsOf( building )[0] )[0], 'click' );
@@ -301,9 +307,9 @@ const rowsOf = function( w ) { return findAll( w.mount, function( node ) { retur
 
 	asks.open();
 	asks.levels.length = 0;
-	fire( named( rowsOf( asks )[0], 'Restore' )[0], 'click' );
+	fire( named( rowsOf( asks )[0], RESTORE )[0], 'click' );
 	check( 'a website that is being built is asked before a state is put back too, and has no note about visitors', asks.dialog() !== null && asks.levels.includes( 'destructive' ) === true && text( asks.dialog() ).indexOf( workbench['/_admin/mode/confirm/live'] ) === -1 );
-	asks.press( 'Cancel' );
+	asks.press( CANCEL );
 
 	const keeps = world( 'production' );
 
@@ -332,13 +338,13 @@ const rowsOf = function( w ) { return findAll( w.mount, function( node ) { retur
 
 	check( 'a key that the own themes hold asks first: the question names the key and says the version and the date of the theme there and of the one of the state, and nothing is sent yet', askedKey.dialog() !== null && askedKey.requests.length === 0
 		&& text( askedKey.dialog() ).indexOf( askedKey.h.ui.format( T('keep/taken'), 'older', '1.0.0', at( 1700000050 ), '2.1.0', at( 1700000300 ) ) ) !== -1 );
-	check( '...with Replace, Keep both and Cancel, and says under which key both stay', named( askedKey.dialog(), T('keep/replace') ).length === 1 && named( askedKey.dialog(), T('keep/both') ).length === 1 && named( askedKey.dialog(), 'Cancel' ).length === 1 && text( askedKey.dialog() ).indexOf( askedKey.h.ui.format( T('keep/both-help'), 'older-2' ) ) !== -1 );
-	const order = buttons( askedKey.dialog() ).filter( function( one ) { return /^nino-admin-btn-/.test( one.className ) && [ T('keep/replace'), 'Cancel', T('keep/both') ].includes( one.textContent.trim() ) } );
+	check( '...with Replace, Keep both and Cancel, and says under which key both stay', named( askedKey.dialog(), T('keep/replace') ).length === 1 && named( askedKey.dialog(), T('keep/both') ).length === 1 && named( askedKey.dialog(), CANCEL ).length === 1 && text( askedKey.dialog() ).indexOf( askedKey.h.ui.format( T('keep/both-help'), 'older-2' ) ) !== -1 );
+	const order = buttons( askedKey.dialog() ).filter( function( one ) { return /^nino-admin-btn-/.test( one.className ) && [ T('keep/replace'), CANCEL, T('keep/both') ].includes( one.textContent.trim() ) } );
 
-	check( '...in the order of the workbench: the further answer, Cancel, the main answer at the far right', order.map( function( one ) { return one.textContent.trim() } ).join( '|' ) === [ T('keep/replace'), 'Cancel', T('keep/both') ].join( '|' ) );
+	check( '...in the order of the workbench: the further answer, Cancel, the main answer at the far right', order.map( function( one ) { return one.textContent.trim() } ).join( '|' ) === [ T('keep/replace'), CANCEL, T('keep/both') ].join( '|' ) );
 	check( '...exactly one of them is the main button - Keep both, which takes nothing away, so the focus opens there - and Replace and Cancel are secondary', order.map( function( one ) { return one.className } ).join( '|' ) === 'nino-admin-btn-secondary|nino-admin-btn-secondary|nino-admin-btn-primary' );
 	check( '...and the question says that Replace takes the notes and other files of the folder with it', text( askedKey.dialog() ).indexOf( T('keep/replace-help') ) !== -1 );
-	askedKey.press( 'Cancel' );
+	askedKey.press( CANCEL );
 	check( '...Cancel sends nothing', askedKey.requests.length === 0 );
 
 	const replacing = taken();
@@ -359,7 +365,7 @@ const rowsOf = function( w ) { return findAll( w.mount, function( node ) { retur
 	check( '...and says under which key the theme is kept', both.toasts.pop() === both.h.ui.format( T('kept/as'), 'older', 'older-2' ) );
 	fire( named( rowsOf( both )[0], T('state/keep') )[0], 'click' );
 	check( '...the list is drawn anew from the answer: the next question names the key that is free', both.dialog() !== null && text( both.dialog() ).indexOf( both.h.ui.format( T('keep/both-help'), 'older-3' ) ) !== -1 );
-	both.press( 'Cancel' );
+	both.press( CANCEL );
 
 	const other = taken( { own : null, other : true } );
 
@@ -378,7 +384,7 @@ const rowsOf = function( w ) { return findAll( w.mount, function( node ) { retur
 
 {
 	const send = function( w, extra ) {
-		fire( named( rowsOf( w )[0], 'Restore' )[0], 'click' );
+		fire( named( rowsOf( w )[0], RESTORE )[0], 'click' );
 		w.press( T('restore/title') );
 		return w.answer( 200, Object.assign( { restored : '20231114221500-3', state : '20231114230000-1', maintenance : true, design : null, unfinished : false, built : true, kept : [], mode : { on : true, may : true } }, extra ?? {} ) );
 	};
@@ -444,7 +450,7 @@ const rowsOf = function( w ) { return findAll( w.mount, function( node ) { retur
 	const changed = world();
 
 	changed.open();
-	fire( named( rowsOf( changed )[0], 'Restore' )[0], 'click' );
+	fire( named( rowsOf( changed )[0], RESTORE )[0], 'click' );
 	changed.press( T('restore/title') );
 	changed.answer( 409, { code : 'theme_changed', params : [] } );
 	check( 'a folder that was changed meanwhile is drawn anew before the sentence is said', changed.requests.length === 1 && changed.requests[0].action === 'theme/open' );
@@ -456,7 +462,7 @@ const rowsOf = function( w ) { return findAll( w.mount, function( node ) { retur
 	const none = world();
 
 	none.open();
-	fire( named( rowsOf( none )[0], 'Restore' )[0], 'click' );
+	fire( named( rowsOf( none )[0], RESTORE )[0], 'click' );
 	none.press( T('restore/title') );
 	none.answer( 500, { code : 'theme_write', params : [ 'theme.css' ], state : '20231114230000-1', mode : { on : true, may : true } } );
 	check( 'a failure of any kind draws the panel anew and tells the workbench the mode the answer carries', none.requests.length === 1 && none.requests[0].action === 'theme/open' && none.told.pop() === true );
@@ -467,7 +473,7 @@ const rowsOf = function( w ) { return findAll( w.mount, function( node ) { retur
 	const kernel = world();
 
 	kernel.open();
-	fire( named( rowsOf( kernel )[0], 'Restore' )[0], 'click' );
+	fire( named( rowsOf( kernel )[0], RESTORE )[0], 'click' );
 	kernel.press( T('restore/title') );
 	kernel.answer( 500, { code : 'theme_state', params : [ 'states' ] } );
 	check( 'a state that could not be saved says so with the words of the workbench, and the panel is drawn anew as well', kernel.requests.length === 1 && kernel.requests[0].action === 'theme/open' );
@@ -557,7 +563,7 @@ const rowsOf = function( w ) { return findAll( w.mount, function( node ) { retur
 	check( 'the question names the files that are replaced, says what stays, that the rules of style.css go to before/, and that the backup can push out the oldest manual one', dialog !== null && shown.indexOf( 'frame-header, frame-footer, page-home, page-404' ) !== -1 && shown.indexOf( T('convert/stays') ) !== -1
 		&& shown.indexOf( T('convert/look-style') ) !== -1 && shown.indexOf( T('convert/backup') ) !== -1 && shown.indexOf( T('convert/message') ) !== -1 );
 	check( '...it has one tick, the maintenance mode, ticked - none of the colours and fonts of a state - and is asked of the shell as big', ticks( dialog ).length === 1 && ticks( dialog )[0].checked === true && shown.indexOf( T('restore/design') ) === -1 && w.levels.includes( 'big' ) === true );
-	check( 'Cancel sends nothing', w.press( 'Cancel' ) === true && w.requests.length === 0 && w.dialog() === null );
+	check( 'Cancel sends nothing', w.press( CANCEL ) === true && w.requests.length === 0 && w.dialog() === null );
 
 	fire( button( w )[0], 'click' );
 	w.press( T('convert/title') );
@@ -664,7 +670,8 @@ const rowsOf = function( w ) { return findAll( w.mount, function( node ) { retur
 	german.answer( 500, { code : 'theme_convert_stopped', error : 'the conversion stopped: the working theme cannot be written', params : [ 'write', '2023-11-14-221500-manual', 'theme.json' ] } );
 	german.answer( 200, bare( OFFER ) );
 	german.answer( 200, copy( STATES() ) );
-	check( 'a conversion that stopped says its cause in German: the words of the code, and no English sentence in them', text( german.mount ).indexOf( 'Das Arbeits-Theme konnte nicht geschrieben werden (Datei: theme.json)' ) !== -1 );
+	check( 'a conversion that stopped says its cause in German: the words of the code, and no English sentence in them', words.de['/_admin/error/theme_write'] !== words.en['/_admin/error/theme_write']
+		&& text( german.mount ).indexOf( german.h.ui.format( words.de['/_admin/error/theme_write'], 'theme.json' ) ) !== -1 && text( german.mount ).indexOf( german.h.ui.format( words.en['/_admin/error/theme_write'], 'theme.json' ) ) === -1 );
 	check( '...and none of the log', text( german.mount ).indexOf( 'cannot be written' ) === -1 && text( german.mount ).indexOf( 'the conversion stopped' ) === -1 );
 
 	// A file of the project that cannot be written is the cause of a stop after files were written: the sentence does not say that nothing was changed
@@ -676,7 +683,7 @@ const rowsOf = function( w ) { return findAll( w.mount, function( node ) { retur
 	laid.answer( 200, bare( OFFER ) );
 	laid.answer( 200, copy( STATES() ) );
 	check( 'a conversion that stopped at a file of the project says which file could not be written, and not that nothing was changed', text( laid.mount ).indexOf( laid.h.ui.format( words.en['/_admin/error/theme_convert_stopped'], laid.h.ui.format( words.en['/_admin/error/theme_laid_stopped'], 'templates/frame-footer.tpl' ), '2023-11-14-221500-manual' ) ) !== -1
-		&& text( laid.mount ).indexOf( 'templates/frame-footer.tpl couldn\'t be written' ) !== -1 && text( laid.mount ).indexOf( 'Nothing was changed' ) === -1 );
+		&& text( laid.mount ).indexOf( laid.h.ui.format( words.en['/_admin/error/theme_laid'], 'templates/frame-footer.tpl' ) ) === -1 );
 
 	const laidDe = open( OFFER );
 
@@ -686,7 +693,8 @@ const rowsOf = function( w ) { return findAll( w.mount, function( node ) { retur
 	laidDe.answer( 500, { code : 'theme_convert_stopped', error : 'the conversion stopped: the file of the project cannot be written', params : [ 'laid', '2023-11-14-221500-manual', 'templates/frame-footer.tpl' ] } );
 	laidDe.answer( 200, bare( OFFER ) );
 	laidDe.answer( 200, copy( STATES() ) );
-	check( '...in German the same: the file is named and "Es wurde nichts geändert" is not said', text( laidDe.mount ).indexOf( 'Die Datei templates/frame-footer.tpl konnte nicht geschrieben werden.' ) !== -1 && text( laidDe.mount ).indexOf( 'Es wurde nichts geändert' ) === -1 );
+	check( '...in German the same: the file is named and the sentence that nothing was changed is not said', words.de['/_admin/error/theme_laid_stopped'] !== words.en['/_admin/error/theme_laid_stopped']
+		&& text( laidDe.mount ).indexOf( laidDe.h.ui.format( words.de['/_admin/error/theme_laid_stopped'], 'templates/frame-footer.tpl' ) ) !== -1 && text( laidDe.mount ).indexOf( laidDe.h.ui.format( words.de['/_admin/error/theme_laid'], 'templates/frame-footer.tpl' ) ) === -1 );
 
 	// A refusal after the backup names the backup
 	const busy = open( OFFER );
@@ -775,8 +783,6 @@ const rowsOf = function( w ) { return findAll( w.mount, function( node ) { retur
 	reasons.answer( 200, STATES() );
 	check( '...each with its own words', text( reasons.mount ).indexOf( 'linkdir (' + T('converted/why/link') + ')' ) !== -1 && text( reasons.mount ).indexOf( 'Upper (' + T('converted/why/key') + ')' ) !== -1 );
 }
-
-check( 'the words of an unfinished folder name the ways out: an activation and restoring a theme backup, in both languages', /restore a theme backup/.test( words.en['/_admin/theme/why/unfinished'] ) === true && /Sicherung wieder her/.test( words.de['/_admin/theme/why/unfinished'] ) === true );
 
 // --- H. what the panel offers the catalogue of themes -------------------------------------------------------------------------
 

@@ -335,6 +335,61 @@ function wsVisit( string $sandbox, string $locale, string $uri ): array {
 }
 
 /**
+ *	The words a page of the project draws in a language that the suite did not write itself: every fill of the language and of no language after a request of the
+ *	start page, but for the data of the company - the words of no language, as wsTestData() writes them - and the page 'blank' (wsTestData()), the keys of the
+ *	blacklist of the texts (no words an editor translates: the language of the page, the addresses), the addresses and the fills the kernel sets while it draws (/nino/: the language
+ *	tag, the folder of the public files, the address of the request). The Basis fixtures were drawn with the words as they were
+ *	delivered then, so a page is compared with them with these words taken out (wsSame())
+ *
+ *	@param		string		$sandbox
+ *	@param		string		$locale
+ *
+ *	@return 	array										The words, each with the forms a page writes it in: as it is, escaped for HTML and escaped in a JSON string, with and without
+ *																	the escapes of the characters that are no ASCII
+ */
+function wsDelivered( string $sandbox, string $locale ): array {
+
+	$appData = wsBoot( $sandbox, $locale );
+	\Nino\request( $appData, [ 'REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/', 'REMOTE_ADDR' => '127.0.0.1', 'HTTP_HOST' => 'example.com', 'HTTPS' => 'on' ] );
+
+	$forms = [];
+	$global = (array) \Nino\Filesystem::getFileContent( $appData, '/text/global.php', [] );
+	$blacklist = \Nino\Text::blacklist( $appData );
+
+	foreach( \Nino\Html::getFills( $appData, $locale ) + \Nino\Html::getFills( $appData, '*' ) as $key => $value ) {
+
+		if( is_string( $value ) === false || preg_match( '/\p{L}/u', $value ) !== 1 || ( $global[$key] ?? null ) === $value || isset( $blacklist[trim( (string) $key, '[]' )] ) === true || str_starts_with( (string) $key, '[[/nino/' ) === true || str_starts_with( (string) $key, '[[/_nino/webpage/blank/' ) === true || str_ends_with( (string) $key, '/uri]]' ) === true )
+			continue;
+
+		foreach( [ $value, htmlspecialchars( $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8' ), substr( (string) json_encode( $value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ), 1, -1 ), substr( (string) json_encode( $value ), 1, -1 ) ] as $form )
+			if( $form !== '' )
+				$forms[$form] = "\x00";
+	}
+
+	return $forms;
+}
+
+/**
+ *	Whether a part of a page of the project is the part of a fixture: byte for byte, but for the delivered words (wsDelivered()) - each place the project draws one
+ *	of them holds some text in the fixture, with no markup in it, and every other byte is the same
+ *
+ *	@param		string		$body					The part of the page the project drew
+ *	@param		string		$fixture				The part of the fixture
+ *	@param		array 		$words					wsDelivered() of the language of the page
+ *
+ *	@return 	bool
+ */
+function wsSame( string $body, string $fixture, array $words ): bool {
+
+	if( $body === $fixture )
+		return true;
+
+	$pattern = '~^'. implode( '[^<>"]+?', array_map( static fn( string $piece ): string => preg_quote( $piece, '~' ), explode( "\x00", strtr( $body, $words ) ) ) ). '$~su';
+
+	return preg_match( $pattern, $fixture ) === 1;
+}
+
+/**
  *	The pages the fixtures hold, as the project draws them: file name => body
  *
  *	@param		string		$sandbox
@@ -529,10 +584,15 @@ check( 'the first request of a visitor makes it the working theme of the project
 
 // The header and the footer are built by the build of that request, from the blocks of the theme, in the languages of the project
 $blockOf = static fn( string $name ): string => (string) file_get_contents( $unitDir. '/data/theme/start/blocks/'. $name. '/block.tpl' );
-$headerWords = [ 'de_DE' => 'Jetzt kontaktieren', 'en_US' => 'Contact us' ];
+$headerWords = [];
+
+foreach( $locales as $locale )
+	$headerWords[$locale] = (string) ( json_decode( (string) file_get_contents( $unitDir. '/data/theme/start/blocks/start-header/text/'. $locale. '.json' ), true )['button'] ?? '' );
+
 $frameMap = (array) include $dir. '/private/data/theme/live/frames.php';
 check( 'the same request built the header and the footer from the blocks of the theme: frame-header.tpl and frame-footer.tpl are block.tpl of start-header and start-footer byte for byte, the button of the header and its link are words of both languages under the keys the template reads, and the map names the build\'s files',
 	(string) file_get_contents( $dir. '/private/templates/frame-header.tpl' ) === $blockOf( 'start-header' ) && (string) file_get_contents( $dir. '/private/templates/frame-footer.tpl' ) === $blockOf( 'start-footer' )
+	&& trim( $headerWords['de_DE'] ) !== '' && trim( $headerWords['en_US'] ) !== '' && $headerWords['de_DE'] !== $headerWords['en_US']
 	&& array_filter( $headerWords, function( string $word, string $locale ) use ( &$app ): bool { return ( \Nino\Filesystem::getFileContent( $app, '/text/'. $locale. '.php', [] )['[[/template/frame-header/header/button]]'] ?? '' ) !== $word
 		|| ( \Nino\Filesystem::getFileContent( $app, '/text/'. $locale. '.php', [] )['[[/template/frame-header/header/link]]'] ?? '' ) !== 'page:/contact'; }, ARRAY_FILTER_USE_BOTH ) === []
 	&& $frameMap['files'] === [ 'frame-footer-start-footer.tpl', 'frame-footer.tpl', 'frame-header-start-header.tpl', 'frame-header.tpl' ] && $frameMap['header']['standard'] === [ 'block' => 'start-header', 'variant' => '', 'own' => true ] );
@@ -553,28 +613,30 @@ check( 'the addresses the templates link to by name are fills of the project in 
 
 wsTestData( $app, $locales );
 $drawn = wsPages( $dir, $locales );
+$delivered = array_combine( $locales, array_map( static fn( string $locale ): array => wsDelivered( $dir, $locale ), $locales ) );
 $ignored = ninoWarnings();
 
-// The pages of the fixtures are the pages of the project, byte for byte - no stamp of a bundle is compared, and nothing else is left out
+// The pages of the fixtures are the pages of the project, byte for byte - no stamp of a bundle is compared, and no delivered word (wsSame()), and nothing else is left out
 $differing = [];
 
 // but for the header, which the project draws in direct form (logo, menu and header-actions straight in header-wrap) where the fixtures draw a row of columns
 foreach( $drawn as $name => $body ) {
 
 	$fixture = (string) file_get_contents( $fixtures. '/drawn/'. $name );
+	$words = $delivered[explode( '.', $name )[1]];
 
-	if( wsWithoutFrames( wsStamps( $body ) ) !== wsWithoutFrames( wsStamps( $fixture ) ) || wsStamps( wsHeaderOf( $body ) ) !== wsStamps( wsDirectHeader( $fixture ) ) || wsDirectHeader( $fixture ) === ''
-		|| wsFooterParts( wsStamps( $body ) ) !== wsFooterParts( wsStamps( $fixture ) ) || wsFooterParts( $body ) === '' )
+	if( wsSame( wsWithoutFrames( wsStamps( $body ) ), wsWithoutFrames( wsStamps( $fixture ) ), $words ) === false || wsSame( wsStamps( wsHeaderOf( $body ) ), wsStamps( wsDirectHeader( $fixture ) ), $words ) === false || wsDirectHeader( $fixture ) === ''
+		|| wsSame( wsFooterParts( wsStamps( $body ) ), wsFooterParts( wsStamps( $fixture ) ), $words ) === false || wsFooterParts( $body ) === '' )
 		$differing[] = $name;
 }
 
-check( 'the starter pages in both languages are drawn byte for byte as the fixtures hold them, but for the stamps of the bundles, the header in direct form and the footer, whose menu and legal line are the fixtures\''. ( $differing === [] ? '' : ' - '. implode( ', ', $differing ) ), $differing === [] && count( $drawn ) === 8 );
+check( 'the starter pages in both languages are drawn byte for byte as the fixtures hold them, but for the stamps of the bundles, the delivered words, the header in direct form and the footer, whose menu and legal line are the fixtures\''. ( $differing === [] ? '' : ' - '. implode( ', ', $differing ) ), $differing === [] && count( $drawn ) === 8 );
 
 [ $statusHome, $home ] = wsVisit( $dir, 'de_DE', '/' );
 [ $statusNone, $none ] = wsVisit( $dir, 'de_DE', '/gibt-es-nicht' );
 check( 'one header, one footer, one h1 and the menus of the routes on the start page; a page that is not there is the page of the unit with the status 404',
 	$statusHome === 200 && substr_count( $home, '<header' ) === 1 && substr_count( $home, '<footer' ) === 1 && substr_count( $home, '<h1' ) === 1 && substr_count( $home, 'class="header-nav-list"' ) === 1 && substr_count( $home, 'class="footer-nav"' ) === 1
-	&& substr_count( $home, 'aria-current="page"' ) === 2 && $statusNone === 404 && str_contains( $none, 'Seite nicht gefunden' ) === true && substr_count( $none, '<header' ) === 1 );
+	&& substr_count( $home, 'aria-current="page"' ) === 2 && $statusNone === 404 && trim( (string) ( ( include $unitDir. '/text/de_DE.php' )['[[/template/page-404/hero/title]]'] ?? '' ) ) !== '' && str_contains( $none, htmlspecialchars( (string) ( include $unitDir. '/text/de_DE.php' )['[[/template/page-404/hero/title]]'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8' ) ) === true && substr_count( $none, '<header' ) === 1 );
 
 $booted = wsBoot( $dir, 'de_DE' );
 $findings = array_filter( \Nino\Modules\Legal::check( $booted ), static fn( array $finding ): bool => $finding['kind'] === 'nav' );
@@ -616,6 +678,7 @@ foreach( [ 'de_DE', 'en_US' ] as $one ) {
 	[ $status ] = wsWizard( $app, [ 'start' ] );
 	wsTestData( $app, [ $one ] );
 	$drawn = wsPages( $dir, [ $one ] );
+	$words = wsDelivered( $dir, $one );
 	$ignored = ninoWarnings();
 	$other = $one === 'de_DE' ? 'en_US' : 'de_DE';
 
@@ -627,12 +690,12 @@ foreach( [ 'de_DE', 'en_US' ] as $one ) {
 		$expected = wsStamps( (string) file_get_contents( $fixtures. '/drawn/'. $name ) );
 		$expected = (string) preg_replace( '#<ul class="footer-legal-locales">.*?</ul>#s', '', $expected );
 
-		if( wsWithoutFrames( wsStamps( $body ) ) !== wsWithoutFrames( $expected ) || wsStamps( wsHeaderOf( $body ) ) !== wsStamps( wsDirectHeader( $expected ) ) || wsDirectHeader( $expected ) === ''
-			|| wsFooterParts( wsStamps( $body ) ) !== wsFooterParts( $expected ) || wsFooterParts( $body ) === '' )
+		if( wsSame( wsWithoutFrames( wsStamps( $body ) ), wsWithoutFrames( $expected ), $words ) === false || wsSame( wsStamps( wsHeaderOf( $body ) ), wsStamps( wsDirectHeader( $expected ) ), $words ) === false || wsDirectHeader( $expected ) === ''
+			|| wsSame( wsFooterParts( wsStamps( $body ) ), wsFooterParts( $expected ), $words ) === false || wsFooterParts( $body ) === '' )
 			$differing[] = $name;
 	}
 
-	check( $one. ': the pages are drawn as the fixtures hold them, but for the stamps of the bundles, the header in direct form, the footer and the list of languages, which a project with one language does not have'. ( $differing === [] ? '' : ' - '. implode( ', ', $differing ) ),
+	check( $one. ': the pages are drawn as the fixtures hold them, but for the stamps of the bundles, the delivered words, the header in direct form, the footer and the list of languages, which a project with one language does not have'. ( $differing === [] ? '' : ' - '. implode( ', ', $differing ) ),
 		$status === 200 && $differing === [] && count( $drawn ) === 4 && str_contains( $drawn['home.'. $one. '.html'], 'footer-legal-locales' ) === false );
 
 	$text = \Nino\Filesystem::getFileContent( $app, '/text/'. $one. '.php', [] );

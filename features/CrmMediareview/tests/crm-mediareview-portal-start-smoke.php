@@ -144,7 +144,7 @@ $rows = $ready( $s );
 check( 'the start page has a row for the newest version of each title that may be approved - Song, Clip and Free - and none for the older version, the text, the final file and the file whose bytes are gone', $s[0] === 200 && count( $rows ) === 3 && substr_count( (string) $s[2], shippedPiece( '/feature/crm-mediareview/start/ready' ) ) === 3 && $has( $s, 'Mix · Song' ) && $has( $s, 'Mix · Clip' ) && $has( $s, 'Mix · Free' ) && $has( $s, 'Mix · Notes' ) === false && $has( $s, 'Mix · Master' ) === false && $has( $s, 'Mix · Bare' ) === false );
 check( 'the row of the title leads to the page of its newest version, which opens it', str_contains( implode( ' ', $rows ), 'file='. $two ) && str_contains( implode( ' ', $rows ), 'file='. $clip ) && str_contains( implode( ' ', $rows ), 'file='. $free ) && str_contains( implode( ' ', $rows ), 'file='. $id( $files['one'] ) ) === false );
 $en = $start( 'ann', [ 'locale' => 'en_US' ] );
-check( 'in English the row says Ready for approval', $en[0] === 200 && substr_count( (string) $en[2], shippedPiece( '/feature/crm-mediareview/start/ready', 'en_US' ) ) === 3 && str_contains( (string) $en[2], '[[/feature/' ) === false );
+check( 'in English the row says Ready for approval', $en[0] === 200 && shippedPiece( '/feature/crm-mediareview/start/ready', 'en_US' ) !== shippedPiece( '/feature/crm-mediareview/start/ready' ) && substr_count( (string) $en[2], shippedPiece( '/feature/crm-mediareview/start/ready', 'en_US' ) ) === 3 && str_contains( (string) $en[2], '[[/feature/' ) === false );
 
 $p = $page( 'ann', $two );
 check( 'the overview of the project has the line that says there are files to approve, with the way to the preview', $has( $p, 'class="crm-mr-need"' ) && $has( $p, shippedPiece( '/feature/crm-mediareview/start/need' ) ) && $has( $p, 'tab=preview' ) );
@@ -206,13 +206,13 @@ Comments::add( $web, $id( $files['one'] ), $owner, null, 'Owner answers Ann a se
 $s = $start( 'ann' );
 check( 'two of them are said in the plural; the answer to the account of another client and the answer that is older than the mark are not counted', $has( $s, shippedWord( '/feature/crm-mediareview/fresh/answers-many', [ '{count}' => '2' ] ) ) );
 $en = $start( 'ann', [ 'locale' => 'en_US' ] );
-check( 'in English the news say answers to your comments', $has( $en, shippedWord( '/feature/crm-mediareview/fresh/answers-many', [ '{count}' => '2' ], 'en_US' ) ) );
+check( 'in English the news say answers to your comments', shippedWord( '/feature/crm-mediareview/fresh/answers-many', [], 'en_US' ) !== shippedWord( '/feature/crm-mediareview/fresh/answers-many' ) && $has( $en, shippedWord( '/feature/crm-mediareview/fresh/answers-many', [ '{count}' => '2' ], 'en_US' ) ) );
 $g = $start( 'bob' );
 check( 'the guest and the visitor are told no news', str_contains( (string) $g[2], shippedPiece( '/feature/crm-mediareview/fresh/answers-many' ) ) === false && str_contains( (string) $start( '' )[2], shippedPiece( '/feature/crm-mediareview/fresh/answers-many' ) ) === false );
 
 Comments::add( $web, $id( $files['one'] ), [ 'kind' => 'member', 'id' => (string) $ann['id'], 'group' => cfGroup( $ada ) ], null, 'Ann answers herself', $mine['id'], '/x' );
 $s = $start( 'ann' );
-check( 'an answer of a member is no answer of the owner: the news stay at two', $has( $s, shippedWord( '/feature/crm-mediareview/fresh/answers-many', [ '{count}' => '2' ] ) ) && $has( $s, '3 Antworten' ) === false );
+check( 'an answer of a member is no answer of the owner: the news stay at two', $has( $s, shippedWord( '/feature/crm-mediareview/fresh/answers-many', [ '{count}' => '2' ] ) ) && $has( $s, shippedWord( '/feature/crm-mediareview/fresh/answers-many', [ '{count}' => '3' ] ) ) === false );
 
 echo "A project whose files are held back\n";
 

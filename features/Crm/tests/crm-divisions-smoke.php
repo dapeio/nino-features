@@ -18,6 +18,12 @@ declare(strict_types=1);
 $root = getenv( 'NINO_ROOT' ) ?: dirname( __DIR__, 3 );
 $source = dirname( __DIR__ );
 
+// The shipped words the suite compares with: the words of the surface of the core in both languages, the word the test phase asks for in German - the language of the accounts of the suite - and
+// the title of a key that no element has, with the key put in for the one placeholder
+$surface = [ 'de_DE' => (array) include __DIR__. '/../Surface/text/de_DE.php', 'en_US' => (array) include __DIR__. '/../Surface/text/en_US.php' ];
+$wipeWord = (string) ( ( include __DIR__. '/../text/de_DE.php' )['[[/_admin/crm/wipe/word]]'] ?? '' );
+$unknown = static fn( string $key, string $locale = 'de_DE' ): string => str_replace( '%s', $key, (string) $surface[$locale]['division.unknown'] );
+
 /**
  *	Copy a folder with what is in it
  *
@@ -749,16 +755,16 @@ try {
 	[ $home, $a ] = dvWorld( 'divisions-orphan' );
 	dvMake( $a, 'alpha', 'Alpha', 10 );
 
-	check( 'a key that is stored and has no element is shown as unknown, in the language of the request - never as none, never as another division', \Nino\Modules\Crm\Divisions::title( $a, 'gone' ) === 'Unbekannt (gone)' && \Nino\Modules\Crm\Divisions::known( $a, 'gone' ) === false && \Nino\Modules\Crm\Divisions::title( $a, 'alpha' ) === 'Alpha' );
+	check( 'a key that is stored and has no element is shown as unknown, in the language of the request - never as none, never as another division', substr_count( (string) $surface['de_DE']['division.unknown'], '%s' ) === 1 && $unknown( '' ) !== $unknown( '', 'en_US' ) && \Nino\Modules\Crm\Divisions::title( $a, 'gone' ) === $unknown( 'gone' ) && \Nino\Modules\Crm\Divisions::known( $a, 'gone' ) === false && \Nino\Modules\Crm\Divisions::title( $a, 'alpha' ) === 'Alpha' );
 
 	$a['./crm/surface/texts/locale'] = 'en_US';
 	unset( $a['./crm/surface/texts/words'] );
 
-	check( '...and in English where the request is English', \Nino\Modules\Crm\Divisions::title( $a, 'gone' ) === 'Unknown (gone)' && \Nino\Modules\Crm\Divisions::title( $a, 'gone', 'de_DE' ) === 'Unknown (gone)' );
+	check( '...and in English where the request is English', substr_count( (string) $surface['en_US']['division.unknown'], '%s' ) === 1 && \Nino\Modules\Crm\Divisions::title( $a, 'gone' ) === $unknown( 'gone', 'en_US' ) && \Nino\Modules\Crm\Divisions::title( $a, 'gone', 'de_DE' ) === $unknown( 'gone', 'en_US' ) );
 
 	unset( $a['./crm/surface/texts/locale'], $a['./crm/surface/texts/words'] );
 
-	check( 'a key with a percent sign in it is a word of the sentence, never the sentence: it is put in as it is', \Nino\Modules\Crm\Divisions::title( $a, 'gone%s%d' ) === 'Unbekannt (gone%s%d)' );
+	check( 'a key with a percent sign in it is a word of the sentence, never the sentence: it is put in as it is', \Nino\Modules\Crm\Divisions::title( $a, 'gone%s%d' ) === $unknown( 'gone%s%d' ) );
 }
 catch( \Throwable $e ) {
 	dvCrashed( 'a key that no element has', $e );
@@ -867,7 +873,7 @@ try {
 
 	check( 'the elements are gone and the rows still name them', ( $removed[0]['ok'] ?? null ) === true && ( $removed[1]['ok'] ?? null ) === true && \Nino\Modules\Crm\Divisions::keys( $a ) === [ 'delta' ] && dvCount( $a, 'clients', 'division IN ( \'alpha\', \'beta\' )' ) === 2 );
 	check( 'a client whose division has no element is saved while the request does not send the division: the key stays and the other fields are written', dvAnswer( $a, 'crm-clients/save', [ 'id' => (string) $one, 'city' => 'Ort' ] ) === '200 -' && \Nino\Modules\Crm\Db::row( $a, 'SELECT division, city FROM clients WHERE id = :id', [ 'id' => $one ] ) === [ 'division' => 'alpha', 'city' => 'Ort' ] );
-	check( 'the card and the list say the key as it is stored, and the title says unknown', ( dvBody( $a, 'crm-clients/get', [ 'id' => (string) $one ] )['client']['division'] ?? null ) === 'alpha' && \Nino\Modules\Crm\Divisions::title( $a, 'alpha' ) === 'Unbekannt (alpha)' );
+	check( 'the card and the list say the key as it is stored, and the title says unknown', ( dvBody( $a, 'crm-clients/get', [ 'id' => (string) $one ] )['client']['division'] ?? null ) === 'alpha' && \Nino\Modules\Crm\Divisions::title( $a, 'alpha' ) === $unknown( 'alpha' ) );
 	check( 'the key the client has is a valid value when it is sent a second time, at the endpoint and in Clients::change()', dvAnswer( $a, 'crm-clients/save', [ 'id' => (string) $one, 'division' => 'alpha', 'city' => 'Anderswo' ] ) === '200 -' && is_array( \Nino\Modules\Crm\Clients::change( $a, $one, [ 'division' => 'alpha' ] ) ) === true
 		&& \Nino\Modules\Crm\Db::row( $a, 'SELECT division, city FROM clients WHERE id = :id', [ 'id' => $one ] ) === [ 'division' => 'alpha', 'city' => 'Anderswo' ] );
 	check( 'another key that has no element is refused - also one that another client has - and nothing is written', dvAnswer( $a, 'crm-clients/save', [ 'id' => (string) $one, 'division' => 'beta', 'city' => 'Nirgends' ] ) === '400 crm_clients_division' && \Nino\Modules\Crm\Clients::change( $a, $one, [ 'division' => 'beta' ] ) === 'format:division'
@@ -1192,7 +1198,7 @@ try {
 	\Nino\Modules\Crm\Projects::forget( $a );
 
 	check( 'where projects of another division are in the phase too, the refusal counts only those: 409 crm_phase_division with 1 - not 2, the project with no division is none of them - at the endpoint, and the sentence of the Elements panel names the number 1 and not 2', $status === 409 && ( $body['code'] ?? '' ) === 'crm_phase_division' && ( $body['params'] ?? null ) === [ 1 ]
-		&& ( $result['ok'] ?? null ) === false && str_contains( (string) ( $result['error'] ?? '' ), '(Anzahl: 1)' ) === true && array_column( \Nino\Modules\Crm\Projects::phases( $a ), 'division', 'key' )['p-two'] === '' );
+		&& ( $result['ok'] ?? null ) === false && substr_count( (string) $surface['de_DE']['veto.phase-division-used'], '%s' ) === 2 && str_contains( (string) ( $result['error'] ?? '' ), vsprintf( (string) $surface['de_DE']['veto.phase-division-used'], [ 'p-two', '1' ] ) ) === true && array_column( \Nino\Modules\Crm\Projects::phases( $a ), 'division', 'key' )['p-two'] === '' );
 }
 catch( \Throwable $e ) {
 	dvCrashed( 'a phase and the projects with no division', $e );
@@ -1286,9 +1292,9 @@ try {
 	$client = (int) ( dvBody( $a, 'crm-clients/save', [ 'name' => 'Ada Example' ] )['client']['id'] ?? 0 );
 	\Nino\Modules\Crm\Db::exec( $a, 'UPDATE clients SET division = \'alpha\' WHERE id = :id', [ 'id' => $client ] );
 	\Nino\Modules\Crm\Db::exec( $a, 'INSERT INTO project_states ( project, division ) VALUES ( \'00001\', \'alpha\' )' );
-	$answer = dvAnswer( $a, 'crm/wipe', [ 'confirm' => 'LÖSCHEN' ] );
+	$answer = dvAnswer( $a, 'crm/wipe', [ 'confirm' => $wipeWord ] );
 
-	check( 'the test phase deletes the clients and the rows of the projects with their division and leaves the divisions: the type file has the element, and no row names it any more', $answer === '200 -' && dvCount( $a, 'clients' ) === 0 && dvCount( $a, 'project_states' ) === 0 && \Nino\Modules\Crm\Divisions::keys( $a ) === [ 'alpha' ]
+	check( 'the test phase deletes the clients and the rows of the projects with their division and leaves the divisions: the type file has the element, and no row names it any more', trim( $wipeWord ) !== '' && $answer === '200 -' && dvCount( $a, 'clients' ) === 0 && dvCount( $a, 'project_states' ) === 0 && \Nino\Modules\Crm\Divisions::keys( $a ) === [ 'alpha' ]
 		&& \Nino\Modules\Crm\Divisions::used( $a, 'alpha' )['used'] === false );
 }
 catch( \Throwable $e ) {

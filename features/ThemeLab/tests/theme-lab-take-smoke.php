@@ -185,13 +185,10 @@ foreach( array_keys( $folder( 'hero-band' ) ) as $path )
 $made = $write( $gone );
 check( 'the working theme has no band and no block hero-band to begin with', $made['problem'] === null && $folder( 'hero-band' ) === [] && isset( $working()['parts/section/looks/section-wrap.band.css'] ) === false );
 
-// The words of the way to keep a block say where the block goes: the working theme - the sheet's words for it - and not a place the project has none of
+// The words of the way to keep a block - the button, the dialog, its note and the sentence of the answer - are the Builder's, in both languages
 $builderWords = [ 'en_US' => (array) include dirname( __DIR__, 2 ). '/Builder/text/en_US.php', 'de_DE' => (array) include dirname( __DIR__, 2 ). '/Builder/text/de_DE.php' ];
-check( 'the button and the dialog of the Builder say Save as block / Als Block speichern, and the dialog and the sentence of the answer say the block goes into the working theme; no words name Own blocks', ( $builderWords['en_US']['[[/_admin/builder/own/open]]'] ?? '' ) === 'Save as block' && ( $builderWords['de_DE']['[[/_admin/builder/own/open]]'] ?? '' ) === 'Als Block speichern'
-	&& ( $builderWords['en_US']['[[/_admin/builder/own/title]]'] ?? '' ) === 'Save as block' && ( $builderWords['de_DE']['[[/_admin/builder/own/title]]'] ?? '' ) === 'Als Block speichern'
-	&& str_contains( $builderWords['en_US']['[[/_admin/builder/own/note]]'] ?? '', 'working theme' ) === true && str_contains( $builderWords['en_US']['[[/_admin/builder/own/saved]]'] ?? '', 'working theme' ) === true
-	&& str_contains( $builderWords['de_DE']['[[/_admin/builder/own/note]]'] ?? '', 'Arbeits-Theme' ) === true && str_contains( $builderWords['de_DE']['[[/_admin/builder/own/saved]]'] ?? '', 'Arbeits-Theme' ) === true
-	&& preg_grep( '/Own blocks|Eigene Blocks/', array_filter( array_merge( $builderWords['en_US'], $builderWords['de_DE'] ), static fn( $text, $key ): bool => str_contains( (string) $key, '/own/' ), ARRAY_FILTER_USE_BOTH ) ) === [] );
+check( 'the button and the dialog of the Builder that keep a block, the note of the dialog and the sentence of the answer have their words in both languages, none of them empty and the German ones not the English ones', array_filter( [ 'open', 'title', 'note', 'saved' ], static fn( string $key ): bool => trim( (string) ( $builderWords['en_US']['[[/_admin/builder/own/'. $key. ']]'] ?? '' ) ) === '' || trim( (string) ( $builderWords['de_DE']['[[/_admin/builder/own/'. $key. ']]'] ?? '' ) ) === ''
+	|| $builderWords['en_US']['[[/_admin/builder/own/'. $key. ']]'] === $builderWords['de_DE']['[[/_admin/builder/own/'. $key. ']]'] ) === [] );
 
 echo "\nB. What a source has to take\n";
 

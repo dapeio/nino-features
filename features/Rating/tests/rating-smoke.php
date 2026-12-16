@@ -19,6 +19,10 @@ defined( 'NINO_FEATURES_DIR' ) === true || define( 'NINO_FEATURES_DIR', dirname(
 require $root. '/tests/harness.php';
 
 $dir = dirname( __DIR__ );
+// The words the unit delivers, and the sentence and the count of votes a page draws from them
+$words = [ 'de_DE' => require $dir. '/install/text/de_DE.php', 'en_US' => require $dir. '/install/text/en_US.php' ];
+$said = static fn( string $locale, string $score ): string => htmlspecialchars( str_replace( '{score}', $score, $words[$locale]['[[/feature/rating/score/said]]'] ), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8' );
+$votes = static fn( string $locale, int $count, string $number ): string => htmlspecialchars( str_replace( '{count}', $number, $words[$locale][$count === 1 ? '[[/feature/rating/count/one]]' : '[[/feature/rating/count/many]]'] ), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8' );
 
 /**
  *	A project with Basis, and with the feature where asked, and a page of its own for every call the suite draws - the route of a page is a body that is a source
@@ -264,28 +268,30 @@ foreach( $cases as $word => $expected )
 		$wrong[] = $word. ' is '. implode( ',', $fills( $get( $word ) ) );
 
 check( '0 and 0.2 are five empty stars, 0.3 is half a star, 2.5 is two and a half, 4.7 is four and a half, 4.8 and 5 and 5.0 are five full ones'. ( $wrong === [] ? '' : ' - '. implode( '; ', $wrong ) ), $wrong === [] );
-check( '0 is a score: five empty stars and the sentence, not nothing', $get( 'zero' ) === '<div class="rating">'. $stars( 'empty', 'empty', 'empty', 'empty', 'empty' ). '<span class="rating-value">0 von 5 Sternen</span></div>' );
+check( '0 is a score: five empty stars and the sentence, not nothing', $get( 'zero' ) === '<div class="rating">'. $stars( 'empty', 'empty', 'empty', 'empty', 'empty' ). '<span class="rating-value">'. $said( 'de_DE', '0' ). '</span></div>' );
 check( 'the whole call: five full stars, the sentence with the sign of the page, the votes, the source as a link with its address escaped once - all in one div, in this order',
-	$get( 'full' ) === '<div class="rating">'. $stars( 'full', 'full', 'full', 'full', 'full' ). '<span class="rating-value">4,8 von 5 Sternen</span> <span class="rating-count">127 Bewertungen</span> <span class="rating-by"><a class="rating-link" href="https://example.com/x?a=1&amp;b=2">bei Google</a></span></div>' );
+	$get( 'full' ) === '<div class="rating">'. $stars( 'full', 'full', 'full', 'full', 'full' ). '<span class="rating-value">'. $said( 'de_DE', '4,8' ). '</span> <span class="rating-count">'. $votes( 'de_DE', 127, '127' ). '</span> <span class="rating-by"><a class="rating-link" href="https://example.com/x?a=1&amp;b=2">bei Google</a></span></div>' );
 $basis = (string) file_get_contents( dirname( $dir ). '/Basis/icons/star.svg' );
 preg_match( '/ d="([^"]+)"/', $basis, $basisStar );
 check( 'the star is the outline of this feature, not the one of an icon of Basis', ( $basisStar[1] ?? '' ) !== '' && str_contains( $get( 'full' ), $basisStar[1] ?? '' ) === false && str_contains( $get( 'full' ), 'd="'. $outline. '"' ) === true );
 check( 'each star is one class of its own and the stars are hidden from a screen reader as a whole', substr_count( $get( 'p25' ), 'class="rating-star rating-star--' ) === 5 && str_contains( $get( 'p25' ), '<span class="rating-stars" aria-hidden="true">' ) === true );
-check( 'a call among text is the div in its place, and nothing else of the page changes', $get( 'plus' ) === 'before <div class="rating">'. $stars( 'full', 'full', 'full', 'full', 'empty' ). '<span class="rating-value">4 von 5 Sternen</span> <span class="rating-count">2 Bewertungen</span></div> after' );
+check( 'a call among text is the div in its place, and nothing else of the page changes', $get( 'plus' ) === 'before <div class="rating">'. $stars( 'full', 'full', 'full', 'full', 'empty' ). '<span class="rating-value">'. $said( 'de_DE', '4' ). '</span> <span class="rating-count">'. $votes( 'de_DE', 2, '2' ). '</span></div> after' );
 check( 'no call of the suite writes a style attribute', array_filter( array_keys( $pages ), static fn( string $word ): bool => str_contains( $get( $word ), 'style=' ) === true ) === [] );
 
 echo "\nC. The sentence and the votes in the language of the page\n";
 
 check( 'a score with blanks around it is the score: " 4.8 " is drawn as 4.8', $get( 'padded' ) === $get( 'p48' ) && $get( 'p48' ) !== '' );
-check( 'in German the number has a comma and the words are German: 4,8 von 5 Sternen', str_contains( $get( 'p48' ), '<span class="rating-value">4,8 von 5 Sternen</span>' ) === true );
-check( 'in English the number has a point and the words are English: 4.8 out of 5 stars', str_contains( $get( 'p48', $inEnglish ), '<span class="rating-value">4.8 out of 5 stars</span>' ) === true );
-check( '5.0 is said as 5 in both: 5 von 5 Sternen, 5 out of 5 stars', str_contains( $get( 'fivezero' ), '>5 von 5 Sternen<' ) === true && str_contains( $get( 'five', $inEnglish ), '>5 out of 5 stars<' ) === true );
-check( 'one vote is the singular, in both languages', str_contains( $get( 'one' ), '<span class="rating-count">1 Bewertung</span>' ) === true && str_contains( $get( 'one', $inEnglish ), '<span class="rating-count">1 rating</span>' ) === true );
-check( 'more than one vote is the plural with the thousands sign of the language: 1.234 Bewertungen, 1,234 ratings',
-	str_contains( $get( 'many' ), '<span class="rating-count">1.234 Bewertungen</span>' ) === true && str_contains( $get( 'many', $inEnglish ), '<span class="rating-count">1,234 ratings</span>' ) === true );
+check( 'the sentence of the score has the place of the score, and each count the place of the number, in both languages; one vote and many are two words',
+	array_filter( [ 'de_DE', 'en_US' ], static fn( string $locale ): bool => str_contains( $words[$locale]['[[/feature/rating/score/said]]'], '{score}' ) === false || str_contains( $words[$locale]['[[/feature/rating/count/one]]'], '{count}' ) === false
+		|| str_contains( $words[$locale]['[[/feature/rating/count/many]]'], '{count}' ) === false || $votes( $locale, 1, '1' ) === $votes( $locale, 2, '1' ) ) === [] );
+check( 'in German the number has a comma and the words are German: 4,8 and the German sentence', str_contains( $get( 'p48' ), '<span class="rating-value">'. $said( 'de_DE', '4,8' ). '</span>' ) === true );
+check( 'in English the number has a point and the words are English: 4.8 and the English sentence', str_contains( $get( 'p48', $inEnglish ), '<span class="rating-value">'. $said( 'en_US', '4.8' ). '</span>' ) === true );
+check( '5.0 is said as 5 in both', str_contains( $get( 'fivezero' ), '>'. $said( 'de_DE', '5' ). '<' ) === true && str_contains( $get( 'five', $inEnglish ), '>'. $said( 'en_US', '5' ). '<' ) === true );
+check( 'one vote is the singular, in both languages', str_contains( $get( 'one' ), '<span class="rating-count">'. $votes( 'de_DE', 1, '1' ). '</span>' ) === true && str_contains( $get( 'one', $inEnglish ), '<span class="rating-count">'. $votes( 'en_US', 1, '1' ). '</span>' ) === true );
+check( 'more than one vote is the plural with the thousands sign of the language: 1.234 in German, 1,234 in English',
+	str_contains( $get( 'many' ), '<span class="rating-count">'. $votes( 'de_DE', 1234, '1.234' ). '</span>' ) === true && str_contains( $get( 'many', $inEnglish ), '<span class="rating-count">'. $votes( 'en_US', 1234, '1,234' ). '</span>' ) === true );
 check( 'no votes - 0, below zero, no number - show no count and leave no space of it behind',
-	$get( 'nocount' ) === '<div class="rating">'. $stars( 'full', 'full', 'full', 'full', 'empty' ). '<span class="rating-value">4 von 5 Sternen</span></div>' && $get( 'negative' ) === $get( 'nocount' ) && $get( 'wordy' ) === $get( 'nocount' ) );
-$words = [ 'de_DE' => require $dir. '/install/text/de_DE.php', 'en_US' => require $dir. '/install/text/en_US.php' ];
+	$get( 'nocount' ) === '<div class="rating">'. $stars( 'full', 'full', 'full', 'full', 'empty' ). '<span class="rating-value">'. $said( 'de_DE', '4' ). '</span></div>' && $get( 'negative' ) === $get( 'nocount' ) && $get( 'wordy' ) === $get( 'nocount' ) );
 check( 'the words are the same keys in both languages, each word of the page a text of its own language, and at most 400 bytes',
 	array_keys( $words['de_DE'] ) === array_keys( $words['en_US'] ) && count( $words['de_DE'] ) === 15 && array_filter( array_merge( $words['de_DE'], $words['en_US'] ), static fn( string $w ): bool => $w === '' || strlen( $w ) > 400 || preg_match( '/[<>&]/', $w ) === 1 ) === []
 	&& array_filter( array_keys( $words['de_DE'] ), static fn( string $key ): bool => str_starts_with( $key, '[[/feature/' ) === true && $words['de_DE'][$key] === $words['en_US'][$key] ) === [] );
@@ -293,19 +299,19 @@ check( 'the words are the same keys in both languages, each word of the page a t
 echo "\nD. What is shown: stars, both, value\n";
 
 check( 'show="stars" draws the stars, and the sentence stays on the page for a screen reader, out of the eye\'s way, with the votes and the source beside it',
-	$get( 'stars' ) === '<div class="rating">'. $stars( 'full', 'full', 'full', 'half', 'empty' ). '<span class="rating-said">3,5 von 5 Sternen</span> <span class="rating-count">9 Bewertungen</span> <span class="rating-by">Quelle</span></div>' );
-check( 'show="value" draws the sentence and no star', $get( 'value' ) === '<div class="rating"><span class="rating-value">3,5 von 5 Sternen</span> <span class="rating-count">9 Bewertungen</span> <span class="rating-by">Quelle</span></div>' );
+	$get( 'stars' ) === '<div class="rating">'. $stars( 'full', 'full', 'full', 'half', 'empty' ). '<span class="rating-said">'. $said( 'de_DE', '3,5' ). '</span> <span class="rating-count">'. $votes( 'de_DE', 9, '9' ). '</span> <span class="rating-by">Quelle</span></div>' );
+check( 'show="value" draws the sentence and no star', $get( 'value' ) === '<div class="rating"><span class="rating-value">'. $said( 'de_DE', '3,5' ). '</span> <span class="rating-count">'. $votes( 'de_DE', 9, '9' ). '</span> <span class="rating-by">Quelle</span></div>' );
 check( 'show="both" is the standard: the call without it and a word that is no choice draw the same', $get( 'both' ) === $get( 'odd' ) && str_contains( $get( 'both' ), 'class="rating-stars"' ) === true && str_contains( $get( 'both' ), 'class="rating-value"' ) === true );
-check( 'in every way of showing the sentence of the score is on the page', array_filter( [ 'stars', 'value', 'both' ], static fn( string $word ): bool => str_contains( $get( $word ), '3,5 von 5 Sternen' ) === false ) === [] );
+check( 'in every way of showing the sentence of the score is on the page', array_filter( [ 'stars', 'value', 'both' ], static fn( string $word ): bool => str_contains( $get( $word ), $said( 'de_DE', '3,5' ) ) === false ) === [] );
 
 echo "\nE. The source and what its words may spell\n";
 
-check( 'a source without an address is a word, not a link', $get( 'plain' ) === '<div class="rating">'. $stars( 'full', 'full', 'full', 'full', 'empty' ). '<span class="rating-value">4 von 5 Sternen</span> <span class="rating-by">bei Google</span></div>' );
+check( 'a source without an address is a word, not a link', $get( 'plain' ) === '<div class="rating">'. $stars( 'full', 'full', 'full', 'full', 'empty' ). '<span class="rating-value">'. $said( 'de_DE', '4' ). '</span> <span class="rating-by">bei Google</span></div>' );
 check( 'a source with an address is a link to it', str_contains( $get( 'linked' ), '<span class="rating-by"><a class="rating-link" href="/kontakt">bei Google</a></span>' ) === true );
-check( 'an address without a source is no link, and no empty one: nothing of it is on the page', $get( 'nolabel' ) === '<div class="rating">'. $stars( 'full', 'full', 'full', 'full', 'empty' ). '<span class="rating-value">4 von 5 Sternen</span></div>' );
+check( 'an address without a source is no link, and no empty one: nothing of it is on the page', $get( 'nolabel' ) === '<div class="rating">'. $stars( 'full', 'full', 'full', 'full', 'empty' ). '<span class="rating-value">'. $said( 'de_DE', '4' ). '</span></div>' );
 $wildHtml = htmlspecialchars( $wild, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8' );
 check( 'a source that spells a tag and a script is text, once escaped, in the link and without it: no tag of it is on the page, no second attribute of the link',
-	$get( 'wildlabel' ) === '<div class="rating">'. $stars( 'full', 'full', 'full', 'full', 'empty' ). '<span class="rating-value">4 von 5 Sternen</span> <span class="rating-by"><a class="rating-link" href="https://example.com">'. $wildHtml. '</a></span></div>'
+	$get( 'wildlabel' ) === '<div class="rating">'. $stars( 'full', 'full', 'full', 'full', 'empty' ). '<span class="rating-value">'. $said( 'de_DE', '4' ). '</span> <span class="rating-by"><a class="rating-link" href="https://example.com">'. $wildHtml. '</a></span></div>'
 	&& str_contains( $get( 'wildplain' ), '<span class="rating-by">'. $wildHtml. '</span>' ) === true && str_contains( $get( 'wildlabel' ). $get( 'wildplain' ), '<script' ) === false );
 $wildLink = (string) strstr( $get( 'wildhref' ), '<span class="rating-by">' );
 check( 'an address that spells a tag and a script stays inside the attribute, escaped: it opens no tag and no second attribute', str_contains( $wildLink, '<script' ) === false && $wildLink === '<span class="rating-by"><a class="rating-link" href="'. $wildHtml. '">Quelle</a></span></div>' );

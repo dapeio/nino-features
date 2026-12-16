@@ -45,6 +45,9 @@ const relative = path.relative( root, path.join( featureDir, 'assets/admin.js' )
 // The words of the workbench (the buttons and the file field) and the sentences of the codes of the panel Elements, which are in the words of every panel: the preview and the report say them
 const words = Object.assign( fills( '_admin/text/en_US.php' ), fills( '_admin/Nino/Modules/Elements/text/en_US.php' ), fills( path.relative( root, path.join( featureDir, 'text/en_US.php' ) ) ) );
 const reader = require( path.join( featureDir, 'assets/reader.js' ) );
+// A sentence of the words with its places filled in order, as Nino.adminUi.format() fills them, and the part of a name before its place
+const say = function( key, ...values ) { return values.reduce( function( sentence, value ) { return sentence.replace( /%[sdn]/, String( value ) ) }, words[key] ?? '' ) };
+const before = function( key ) { return ( words[key] ?? '' ).split('%s')[0] };
 
 // What the browser's parser makes of the text of a textarea: the named entities the cells can hold and every number
 const decode = function( text ) {
@@ -150,7 +153,7 @@ const exported = function( columns, rows, type ) {
 
 	w.panel.init();
 	w.requests[0].done( 200, { types : [ { type : type ?? 'probe', title : 'Probe', count : rows.length } ] } );
-	fire( findAll( w.mount, function( el ) { return el.tagName === 'BUTTON' && ( el.attributes['aria-label'] ?? '' ).startsWith( 'Export' ) } )[0], 'click' );
+	fire( findAll( w.mount, function( el ) { return el.tagName === 'BUTTON' && ( el.attributes['aria-label'] ?? '' ).startsWith( before('/_admin/transfer/label/export-of') ) } )[0], 'click' );
 	w.requests[1].done( 200, { type : type ?? 'probe', columns : columns, rows : rows } );
 
 	return w;
@@ -211,15 +214,16 @@ const exported = function( columns, rows, type ) {
 	check( 'the panel asks the server for the types', view.requests.length === 1 && view.requests[0].action === 'transfer/types' );
 	view.requests[0].done( 200, { types : [ { type : 'probe', title : 'Probe', count : 2 }, { type : 'empty', title : 'Empty', count : 0 } ] } );
 
-	const buttons = findAll( view.mount, function( el ) { return el.tagName === 'BUTTON' && ( el.attributes['aria-label'] ?? '' ).startsWith( 'Export' ) } );
+	const buttons = findAll( view.mount, function( el ) { return el.tagName === 'BUTTON' && ( el.attributes['aria-label'] ?? '' ).startsWith( before('/_admin/transfer/label/export-of') ) } );
 
-	check( 'the table has one "Export" button for each type, named by it for a screen reader', buttons.length === 2 && buttons[0].attributes['aria-label'] === 'Export "Probe"' && buttons[1].attributes['aria-label'] === 'Export "Empty"' );
+	check( 'the table has one "Export" button for each type, named by it for a screen reader', buttons.length === 2 && buttons[0].attributes['aria-label'] === say( '/_admin/transfer/label/export-of', 'Probe' ) && buttons[1].attributes['aria-label'] === say( '/_admin/transfer/label/export-of', 'Empty' )
+		&& before('/_admin/transfer/label/export-of') !== '' && before('/_admin/transfer/label/export-of') !== before('/_admin/transfer/label/import-of') );
 
 	fire( buttons[0], 'click' );
 	check( 'it asks for the type, and the button waits for the answer', view.requests.length === 2 && view.requests[1].action === 'transfer/export' && view.requests[1].payload.type === 'probe' && buttons[0].disabled === true );
 	view.requests[1].done( 200, { type : 'probe', columns : [ 'uri', 'title' ], rows : [ [ 'one', 'R&amp;D' ] ] } );
 	check( 'the answer is written as probe.csv, said once with the name of the file, and the button is free',
-		view.files.length === 1 && view.files[0].name === 'probe.csv' && ( await lastFile( view ) ).split( '\r\n' )[1] === 'one,R&amp;D' && view.said.length === 1 && view.said[0] === 'The file probe.csv is downloading.' && buttons[0].disabled === false );
+		view.files.length === 1 && view.files[0].name === 'probe.csv' && ( await lastFile( view ) ).split( '\r\n' )[1] === 'one,R&amp;D' && view.said.length === 1 && view.said[0] === say( '/_admin/transfer/msg/exported', 'probe.csv' ) && words['/_admin/transfer/msg/exported'].includes('%s') && buttons[0].disabled === false );
 
 	fire( buttons[1], 'click' );
 	view.requests[2].done( 404, { code : 'transfer_type', error : 'unknown type' } );
@@ -236,7 +240,7 @@ const exported = function( columns, rows, type ) {
 	bare.panel.init();
 	bare.requests[0].done( 200, { types : [] } );
 	check( 'no element types: the sentence says what is missing and where to add one, and no button is drawn', JSON.stringify( findAll( bare.mount, function() { return true } ).map( function( el ) { return el.textContent } ) ).includes( words['/_admin/transfer/empty/types'] ) === true
-		&& findAll( bare.mount, function( el ) { return el.tagName === 'BUTTON' && ( el.attributes['aria-label'] ?? '' ).startsWith( 'Export' ) } ).length === 0 );
+		&& findAll( bare.mount, function( el ) { return el.tagName === 'BUTTON' && ( el.attributes['aria-label'] ?? '' ).startsWith( before('/_admin/transfer/label/export-of') ) } ).length === 0 );
 
 	// --- E: the reader of a file ---------------------------------------------------------------------------------------------------
 	const encode = function( text ) { return new TextEncoder().encode( text ) };
@@ -414,20 +418,20 @@ const exported = function( columns, rows, type ) {
 	imp.requests[0].answered = true;
 	imp.requests[0].done( 200, { batch : 10, types : [ { type : 'probe', title : 'Probe', count : 2, importable : true }, { type : 'locked', title : 'Locked', count : 5, importable : false } ] } );
 
-	const importButtons = findAll( imp.mount, function( node ) { return node.tagName === 'BUTTON' && ( node.attributes['aria-label'] ?? '' ).startsWith( 'Import' ) } );
+	const importButtons = findAll( imp.mount, function( node ) { return node.tagName === 'BUTTON' && ( node.attributes['aria-label'] ?? '' ).startsWith( before('/_admin/transfer/label/import-of') ) } );
 
 	check( 'the list offers an import for the type that the account may import into and for no other: one "Import" button, named by its type, next to the two "Export" buttons',
-		importButtons.length === 1 && importButtons[0].attributes['aria-label'] === 'Import "Probe"' && importButtons[0].textContent === 'Import'
-		&& findAll( imp.mount, function( node ) { return node.tagName === 'BUTTON' && ( node.attributes['aria-label'] ?? '' ).startsWith( 'Export' ) } ).length === 2 );
+		importButtons.length === 1 && importButtons[0].attributes['aria-label'] === say( '/_admin/transfer/label/import-of', 'Probe' ) && importButtons[0].textContent === words['/_admin/transfer/label/import'] && before('/_admin/transfer/label/import-of') !== ''
+		&& findAll( imp.mount, function( node ) { return node.tagName === 'BUTTON' && ( node.attributes['aria-label'] ?? '' ).startsWith( before('/_admin/transfer/label/export-of') ) } ).length === 2 );
 
 	fire( importButtons[0], 'click' );
 
 	check( 'the import opens as a view of its own that asks nothing of the server: its name is the type, the way back is the one back link, and the address says it',
 		imp.requests.length === 1 && imp.importing.classList.contains('admin-hidden') === false && imp.mount.classList.contains('admin-hidden') === true
-		&& findAll( imp.importing, function( node ) { return node.tagName === 'H3' } )[0].textContent === 'Import "Probe"' && imp.h.hash().includes('@import') === true && imp.h.hash().includes('probe') === true
+		&& findAll( imp.importing, function( node ) { return node.tagName === 'H3' } )[0].textContent === say( '/_admin/transfer/label/import-of', 'Probe' ) && imp.h.hash().includes('@import') === true && imp.h.hash().includes('probe') === true
 		&& findAll( imp.importing, function( node ) { return node.tagName === 'A' && node.className === 'nino-admin-back-link' } ).length === 1 );
 
-	const checkButton = function() { return buttonsOf( imp.importing, 'Check' )[0] };
+	const checkButton = function() { return buttonsOf( imp.importing, words['/_admin/transfer/import/button-check'] )[0] };
 
 	check( 'nothing can be checked before a file is read: "Check" is the one main button and is disabled', checkButton().disabled === true && findAll( imp.importing, function( node ) { return node.className.includes('nino-admin-btn-primary') } ).length === 1 );
 
@@ -436,7 +440,7 @@ const exported = function( columns, rows, type ) {
 		&& checkButton().disabled === true && imp.requests.length === 1 );
 
 	await choose( imp, 'big.csv', encode( many( 2001 ) ) );
-	check( 'a file of 2 001 rows is refused whole, with the sentence and the number', textOf( imp.importing ).includes( 'The file has more than 2000 rows.' ) === true && checkButton().disabled === true );
+	check( 'a file of 2 001 rows is refused whole, with the sentence and the number', textOf( imp.importing ).includes( say( '/_admin/transfer/read/error-rows', 2000 ) ) === true && checkButton().disabled === true );
 
 	await choose( imp, 'quote.csv', encode( 'uri,title\n"a,b\n' ) );
 	await choose( imp, 'noname.csv', encode( 'name,title\na,b\n' ) );
@@ -446,7 +450,7 @@ const exported = function( columns, rows, type ) {
 	check( 'the input of the file field is emptied once the file is read, so that the same path chosen once more - the file corrected in the spreadsheet - is a change the browser tells of, and the file field still shows the name',
 		findAll( imp.importing, function( node ) { return node.tagName === 'INPUT' && node.type === 'file' } )[0].value === '' && textOf( imp.importing ).includes( 'rows.csv' ) === true );
 	check( 'the file is read in the browser: the number of rows and columns and the separator are said, the empty line is said, and "Check" is free; nothing is sent',
-		textOf( imp.importing ).includes( 'The file has 24 rows and 4 columns. Separator: comma.' ) === true && textOf( imp.importing ).includes( 'Empty lines are skipped: 1.' ) === true
+		textOf( imp.importing ).includes( say( '/_admin/transfer/read/summary', say( '/_admin/transfer/read/rows-many', 24 ), say( '/_admin/transfer/read/columns-many', 4 ), words['/_admin/transfer/read/delimiter-comma'] ) ) === true && textOf( imp.importing ).includes( say( '/_admin/transfer/read/blank', 1 ) ) === true
 		&& checkButton().disabled === false && imp.requests.length === 1 );
 
 	// The check
@@ -459,12 +463,12 @@ const exported = function( columns, rows, type ) {
 		imp.requests.length === 2 && first.action === 'transfer/check' && first.payload.type === 'probe' && JSON.stringify( first.payload.columns ) === JSON.stringify( fileHead.split(',') ) && first.payload.rows.length === 10
 		&& JSON.stringify( Object.keys( first.payload.rows[0] ) ) === '["line","cells"]' && first.payload.rows[0].line === 2 && first.payload.rows[1].line === 3 && JSON.stringify( first.payload.rows[1].cells ) === '["two","Zwei!","","x"]' );
 	check( 'while it runs the progress block says how many rows are checked of how many and the line of the bar says nothing of it, the file cannot be changed and "Cancel" stands beside the main button',
-		textOf( progressOf( imp.importing ) ).includes( '0 of 22' ) === true && barLine( imp.importing ).includes( '0 of 22' ) === false && findAll( imp.importing, function( node ) { return node.tagName === 'INPUT' && node.type === 'file' } ).length === 1
-		&& buttonsOf( imp.importing, 'Choose file' ).concat( buttonsOf( imp.importing, words['/_admin/transfer/import/button-new'] ) ).every( function( node ) { return node.disabled === true } ) && buttonsOf( imp.importing, 'Cancel' ).length === 1 && checkButton().disabled === true );
+		textOf( progressOf( imp.importing ) ).includes( say( '/_admin/common/progress/of', 0, 22 ) ) === true && barLine( imp.importing ).includes( say( '/_admin/common/progress/of', 0, 22 ) ) === false && findAll( imp.importing, function( node ) { return node.tagName === 'INPUT' && node.type === 'file' } ).length === 1
+		&& buttonsOf( imp.importing, words['/_admin/common/label/file-choose'] ).concat( buttonsOf( imp.importing, words['/_admin/transfer/import/button-new'] ) ).every( function( node ) { return node.disabled === true } ) && buttonsOf( imp.importing, words['/_admin/common/label/cancel'] ).length === 1 && checkButton().disabled === true );
 
 	first.answered = true;
 	first.done( 200, handle( first.action, first.payload ) );
-	check( 'the next bundle goes out when the answer is in, and the progress block counts, not the line of the bar', imp.requests.length === 3 && imp.requests[2].payload.rows.length === 10 && textOf( progressOf( imp.importing ) ).includes( '10 of 22' ) === true && barLine( imp.importing ).includes( '10 of 22' ) === false );
+	check( 'the next bundle goes out when the answer is in, and the progress block counts, not the line of the bar', imp.requests.length === 3 && imp.requests[2].payload.rows.length === 10 && textOf( progressOf( imp.importing ) ).includes( say( '/_admin/common/progress/of', 10, 22 ) ) === true && barLine( imp.importing ).includes( say( '/_admin/common/progress/of', 10, 22 ) ) === false );
 
 	pump( imp );
 	check( 'the last bundle holds what is left: 22 rows were sent in three requests of 10, 10 and 2', imp.requests.filter( function( request ) { return request.action === 'transfer/check' } ).map( function( request ) { return request.payload.rows.length } ).join() === '10,10,2' );
@@ -474,8 +478,8 @@ const exported = function( columns, rows, type ) {
 
 	check( 'the preview says the four numbers: 18 new, 2 changed, 1 equal, 3 rejected - the two rows the reader refused among them', [ said( 'preview/n-new', 18 ), said( 'preview/n-changed', 2 ), said( 'preview/n-same', 1 ), said( 'preview/n-refused', 3 ) ].every( function( word ) { return previewText.includes( word ) } ) );
 	check( 'the columns that are skipped are said, each with its reason, the one of an image on its own, and a column without a name has a word',
-		previewText.includes( 'These columns aren\'t a field of the type and are skipped: junk, (no name).' ) && previewText.includes( 'An image can only be uploaded and is never changed by a file, the columns are skipped: pic.' )
-		&& previewText.includes( 'The website doesn\'t have these languages, the columns are skipped: title[xx_XX].' ) );
+		previewText.includes( say( '/_admin/transfer/ignored/field', 'junk, '+ words['/_admin/transfer/ignored/unnamed'] ) ) && previewText.includes( say( '/_admin/transfer/ignored/image', 'pic' ) )
+		&& previewText.includes( say( '/_admin/transfer/ignored/locale', 'title[xx_XX]' ) ) && new Set( [ 'field', 'image', 'locale' ].map( function( reason ) { return words['/_admin/transfer/ignored/'+ reason] } ) ).size === 3 );
 
 	const tableRows = function() { return findAll( imp.importing, function( node ) { return node.tagName === 'TR' && node.dataset.row !== undefined } ) };
 
@@ -484,14 +488,14 @@ const exported = function( columns, rows, type ) {
 	const rowText = function( line ) { return textOf( tableRows().find( function( row ) { return row.dataset.row === String( line ) } ) ) };
 
 	check( 'a row that changes a field shows the field with the old text and the new, a new row shows the new one with an empty old, one that is equal shows nothing',
-		rowText( lineOf( 'two,Zwei!,,x' ) ).includes( 'title[de_DE]: Zwei → Zwei!' ) && rowText( lineOf( 'n05,Neu 5,,x' ) ).includes( 'title[de_DE]: (empty) → Neu 5' ) && rowText( 2 ).includes( 'title[de_DE]' ) === false && rowText( 2 ).includes( words['/_admin/transfer/state/same'] ) );
+		rowText( lineOf( 'two,Zwei!,,x' ) ).includes( say( '/_admin/transfer/preview/change', 'title[de_DE]', 'Zwei', 'Zwei!' ) ) && rowText( lineOf( 'n05,Neu 5,,x' ) ).includes( say( '/_admin/transfer/preview/change', 'title[de_DE]', words['/_admin/transfer/preview/empty-value'], 'Neu 5' ) ) && rowText( 2 ).includes( 'title[de_DE]' ) === false && rowText( 2 ).includes( words['/_admin/transfer/state/same'] ) );
 	check( 'a row the server refuses shows the column and the sentence of its code, a row the reader refused shows its own sentence with the numbers and the line of the first row of a name',
-		rowText( lineOf( 'bad,bad,,x' ) ).includes( 'title[de_DE]: The value in "title[de_DE]" isn\'t valid: expected e.g. not "bad".' ) && rowText( lineOf( 'short,Oops' ) ).includes( 'The row has 2 cells, the head has 4.' )
-		&& rowText( lineOf( 'n01,Dup,,x' ) ).includes( 'The name "n01" is already in row 4.' ) && rowText( lineOf( 'n01,Dup,,x' ) ).includes( 'Rejected' ) );
+		rowText( lineOf( 'bad,bad,,x' ) ).includes( say( '/_admin/transfer/preview/field-reason', 'title[de_DE]', say( '/_admin/error/transfer_value', 'title[de_DE]', 'not "bad"' ) ) ) && rowText( lineOf( 'short,Oops' ) ).includes( say( '/_admin/transfer/problem/cells', 2, 4 ) )
+		&& rowText( lineOf( 'n01,Dup,,x' ) ).includes( say( '/_admin/transfer/problem/duplicate', 'n01', 4 ) ) && rowText( lineOf( 'n01,Dup,,x' ) ).includes( words['/_admin/transfer/state/refused'] ) );
 
 	const select = findAll( imp.importing, function( node ) { return node.tagName === 'SELECT' } )[0];
 
-	check( 'the table has a filter by state with the number of each state: all, new, changed, equal, rejected', select !== undefined && findAll( select, function( node ) { return node.tagName === 'OPTION' } ).map( function( node ) { return node.textContent } ).join('|') === [ 'All (24)', 'New (18)', 'Changed (2)', words['/_admin/transfer/state/same']+ ' (1)', 'Rejected (3)' ].join('|') );
+	check( 'the table has a filter by state with the number of each state: all, new, changed, equal, rejected', select !== undefined && findAll( select, function( node ) { return node.tagName === 'OPTION' } ).map( function( node ) { return node.textContent } ).join('|') === [ say( '/_admin/transfer/preview/all', 24 ), words['/_admin/transfer/state/new']+ ' (18)', words['/_admin/transfer/state/changed']+ ' (2)', words['/_admin/transfer/state/same']+ ' (1)', words['/_admin/transfer/state/refused']+ ' (3)' ].join('|') );
 
 	select.value = 'refused';
 	fire( select, 'change' );
@@ -502,9 +506,9 @@ const exported = function( columns, rows, type ) {
 	check( 'the preview carries no advice of its own: the advice and its link are in the question', findAll( imp.importing, function( node ) { return node.tagName === 'A' && node.textContent === words['/_admin/transfer/import/backup-link'] } ).length === 0 && textOf( imp.importing ).includes( words['/_admin/transfer/import/backup'] ) === false );
 
 	// The question, and what it does
-	const importButton = function() { return buttonsOf( imp.importing, 'Import' )[0] };
+	const importButton = function() { return buttonsOf( imp.importing, words['/_admin/transfer/import/button-import'] )[0] };
 
-	check( 'the main button is "Import" after the check, free because rows are new or changed, and the check has been said', importButton().disabled === false && importButton().className.includes('nino-admin-btn-primary') === true && buttonsOf( imp.importing, 'Check' ).length === 0 && textOf( imp.importing ).includes( 'Done: 22 of 22.' ) === true && findAll( imp.importing, function( node ) { return node.className === 'nino-admin-progress' } )[0]?.dataset.state === 'done' );
+	check( 'the main button is "Import" after the check, free because rows are new or changed, and the check has been said', importButton().disabled === false && importButton().className.includes('nino-admin-btn-primary') === true && buttonsOf( imp.importing, words['/_admin/transfer/import/button-check'] ).length === 0 && textOf( imp.importing ).includes( say( '/_admin/common/progress/done', 22, 22 ) ) === true && findAll( imp.importing, function( node ) { return node.className === 'nino-admin-progress' } )[0]?.dataset.state === 'done' );
 
 	const sentBefore = imp.requests.length;
 
@@ -513,7 +517,7 @@ const exported = function( columns, rows, type ) {
 	const question = imp.h.dialogs[imp.h.dialogs.length - 1];
 
 	check( 'the question names the type and the number of elements that are made and the number that are changed, and that it cannot be undone; nothing is sent before it is answered',
-		question !== undefined && question.open === true && textOf( question ).includes( 'Import "Probe"? 18 elements will be created. 2 elements will be changed. This can\'t be undone. Make a backup first.' ) === true && imp.requests.length === sentBefore );
+		question !== undefined && question.open === true && textOf( question ).includes( [ say( '/_admin/transfer/confirm/question', 'Probe' ), say( '/_admin/transfer/confirm/new-many', 18 ), say( '/_admin/transfer/confirm/changed-many', 2 ), words['/_admin/transfer/import/backup'] ].join(' ') ) === true && imp.requests.length === sentBefore );
 
 	const advice = findAll( question, function( node ) { return node.tagName === 'A' && node.textContent === words['/_admin/transfer/import/backup-link'] } );
 
@@ -523,22 +527,22 @@ const exported = function( columns, rows, type ) {
 	check( 'a click on the link answers No: the question is closed and nothing is sent', question.open === false && imp.requests.length === sentBefore && importButton().disabled === false );
 
 	fire( importButton(), 'click' );
-	fire( buttonsOf( imp.h.dialogs[imp.h.dialogs.length - 1], 'Cancel' )[0], 'click' );
+	fire( buttonsOf( imp.h.dialogs[imp.h.dialogs.length - 1], words['/_admin/common/label/cancel'] )[0], 'click' );
 	check( 'Cancel sends nothing and leaves the preview where it is', imp.requests.length === sentBefore && importButton().disabled === false && tableRows().length === 24 );
 
 	fire( importButton(), 'click' );
-	fire( buttonsOf( imp.h.dialogs[imp.h.dialogs.length - 1], 'Import elements' )[0], 'click' );
+	fire( buttonsOf( imp.h.dialogs[imp.h.dialogs.length - 1], words['/_admin/transfer/confirm/title'] )[0], 'click' );
 
 	const apply = imp.requests[imp.requests.length - 1];
 
 	check( 'the import sends the rows that are new or changed - not the one that is equal, not the ones refused - in bundles of ten, each with the values the check read for it', apply.action === 'transfer/apply' && apply.payload.rows.length === 10
 		&& apply.payload.rows.map( function( row ) { return row.cells[0] } ).join() === 'two,n01,n02,n03,n04,n05,n06,n07,n08,n09'
 		&& JSON.stringify( apply.payload.rows[0].was ) === '{"global":{},"locales":{"de_DE":{"title":"Zwei"}}}' && JSON.stringify( apply.payload.rows[1].was ) === '{"global":{},"locales":{}}' );
-	check( 'while the import runs the main button is disabled: a second import cannot be started from the same view', buttonsOf( imp.importing, 'Import' )[0]?.disabled === true );
-	check( 'the progress block says how many rows are imported of how many, the line of the bar nothing of it, and the file is held while it runs', textOf( progressOf( imp.importing ) ).includes( '0 of 20' ) === true && barLine( imp.importing ).includes( '0 of 20' ) === false && buttonsOf( imp.importing, 'Cancel' ).length === 1 );
+	check( 'while the import runs the main button is disabled: a second import cannot be started from the same view', buttonsOf( imp.importing, words['/_admin/transfer/import/button-import'] )[0]?.disabled === true );
+	check( 'the progress block says how many rows are imported of how many, the line of the bar nothing of it, and the file is held while it runs', textOf( progressOf( imp.importing ) ).includes( say( '/_admin/common/progress/of', 0, 20 ) ) === true && barLine( imp.importing ).includes( say( '/_admin/common/progress/of', 0, 20 ) ) === false && buttonsOf( imp.importing, words['/_admin/common/label/cancel'] ).length === 1 );
 
 	// A stop between two bundles
-	fire( buttonsOf( imp.importing, 'Cancel' )[0], 'click' );
+	fire( buttonsOf( imp.importing, words['/_admin/common/label/cancel'] )[0], 'click' );
 	apply.answered = true;
 	apply.done( 200, handle( apply.action, apply.payload ) );
 
@@ -546,18 +550,18 @@ const exported = function( columns, rows, type ) {
 
 	const reportText = textOf( imp.importing );
 
-	check( 'the report says it was stopped and how many rows were not processed, and the second run with the same file imports the rest', reportText.includes( 'The import was stopped. 10 rows weren\'t processed.' ) === true && reportText.includes( 'imports only the rest' ) === true );
-	check( 'a stopped import ends its progress as stopped, with the rows that were done', reportText.includes( 'Stopped at 10 of 20.' ) === true );
-	check( 'a stopped import is said as stopped, with the type and its numbers', String( imp.said[imp.said.length - 1] ).startsWith( 'The import of "Probe" was stopped: ' ) === true );
+	check( 'the report says it was stopped and how many rows were not processed, and the second run with the same file imports the rest', reportText.includes( say( '/_admin/transfer/report/stopped-many', 10 ) ) === true && words['/_admin/transfer/report/stopped-many'].includes('%s') );
+	check( 'a stopped import ends its progress as stopped, with the rows that were done', reportText.includes( say( '/_admin/common/progress/stopped', 10, 20 ) ) === true );
+	check( 'a stopped import is said as stopped, with the type and its numbers', String( imp.said[imp.said.length - 1] ).startsWith( say( '/_admin/transfer/report/ended-stopped', 'Probe' ).split('%s')[0] ) === true && say( '/_admin/transfer/report/ended-stopped', 'Probe' ).split('%s')[0].includes('Probe') );
 	check( 'the report has the numbers: created, changed, equal, changed since the check, rejected, partly saved',
 		[ said( 'report/created', 9 ), said( 'report/updated', 1 ), said( 'report/same', 1 ), said( 'report/changed-since', 0 ), said( 'report/refused', 3 ), said( 'report/partial', 0 ) ].every( function( word ) { return reportText.includes( word ) } ) );
-	check( 'the rows that were not saved are listed with the reason - the ones rejected by the check and by the reader, with the sentences they had', reportText.includes( 'Rows that weren\'t saved' ) === true && tableRows().length === 3
-		&& rowText( lineOf( 'bad,bad,,x' ) ).includes( 'not "bad"' ) && rowText( lineOf( 'short,Oops' ) ).includes( 'The row has 2 cells' ) );
+	check( 'the rows that were not saved are listed with the reason - the ones rejected by the check and by the reader, with the sentences they had', reportText.includes( words['/_admin/transfer/report/unsaved'] ) === true && tableRows().length === 3
+		&& rowText( lineOf( 'bad,bad,,x' ) ).includes( 'not "bad"' ) && rowText( lineOf( 'short,Oops' ) ).includes( say( '/_admin/transfer/problem/cells', 2, 4 ) ) );
 
 	// The rejected rows as a file
 	const filesBefore = imp.files.length;
 
-	fire( buttonsOf( imp.importing, 'Download rejected rows' )[0], 'click' );
+	fire( buttonsOf( imp.importing, words['/_admin/transfer/import/button-rejected'] )[0], 'click' );
 
 	const rejected = await lastFile( imp );
 
@@ -569,8 +573,8 @@ const exported = function( columns, rows, type ) {
 	} )() );
 
 	// A new file: the second run of the same file imports the rest
-	fire( buttonsOf( imp.importing, 'New file' )[0], 'click' );
-	check( 'a new file starts the view from its first step: no report, no preview, "Check" disabled', tableRows().length === 0 && checkButton().disabled === true && textOf( imp.importing ).includes( 'Report' ) === false );
+	fire( buttonsOf( imp.importing, words['/_admin/transfer/import/button-new'] )[0], 'click' );
+	check( 'a new file starts the view from its first step: no report, no preview, "Check" disabled', tableRows().length === 0 && checkButton().disabled === true && textOf( imp.importing ).includes( words['/_admin/transfer/report/title'] ) === false );
 
 	await choose( imp, 'rows.csv', encode( csv ) );
 	fire( checkButton(), 'click' );
@@ -578,11 +582,11 @@ const exported = function( columns, rows, type ) {
 	check( 'the second check finds what the first run wrote: the rows of the first bundle are equal to the file and only the rest is new', [ said( 'preview/n-new', 9 ), said( 'preview/n-changed', 1 ), said( 'preview/n-same', 11 ), said( 'preview/n-refused', 3 ) ].every( function( word ) { return textOf( imp.importing ).includes( word ) } ) );
 
 	fire( importButton(), 'click' );
-	fire( buttonsOf( imp.h.dialogs[imp.h.dialogs.length - 1], 'Import elements' )[0], 'click' );
+	fire( buttonsOf( imp.h.dialogs[imp.h.dialogs.length - 1], words['/_admin/transfer/confirm/title'] )[0], 'click' );
 
 	const second = imp.requests[imp.requests.length - 1];
 
-	check( 'its question names 9 elements that are made and 1 that is changed', textOf( imp.h.dialogs[imp.h.dialogs.length - 1] ).includes( '9 elements will be created. 1 element will be changed.' ) === true
+	check( 'its question names 9 elements that are made and 1 that is changed', textOf( imp.h.dialogs[imp.h.dialogs.length - 1] ).includes( say( '/_admin/transfer/confirm/new-many', 9 )+ ' '+ words['/_admin/transfer/confirm/changed-one'] ) === true
 		&& second.payload.rows.map( function( row ) { return row.cells[0] } ).join() === 'n10,n11,n12,n13,n14,n15,n16,n17,n18,late' );
 
 	pump( imp );
@@ -591,8 +595,8 @@ const exported = function( columns, rows, type ) {
 
 	check( 'the report of the second run: 9 created, 1 held back because somebody changed it since the check - with the sentence of the server, the field in it - and the rows rejected before are listed once more',
 		[ said( 'report/created', 9 ), said( 'report/updated', 0 ), said( 'report/same', 11 ), said( 'report/changed-since', 1 ), said( 'report/refused', 3 ) ].every( function( word ) { return finished.includes( word ) } ) && tableRows().length === 4
-		&& rowText( lineOf( 'late,Später,,x' ) ).includes( 'Changed in another tab or by someone else since you opened it: title.' ) && finished.includes( 'The import is finished.' ) === false
-		&& imp.said[imp.said.length - 1] === 'The import of "Probe" is finished: 9 created, 0 changed, 3 rejected.' );
+		&& rowText( lineOf( 'late,Später,,x' ) ).includes( say( '/_admin/error/elements_changed', 'title' ) ) && finished.includes( 'The import is finished.' ) === false
+		&& imp.said[imp.said.length - 1] === say( '/_admin/transfer/report/done', 'Probe', 9, 0, 3 ) );
 
 	// The way back: the list is asked for once more, with the numbers of the elements after the import
 	fire( findAll( imp.importing, function( node ) { return node.tagName === 'A' && node.className === 'nino-admin-back-link' } )[0], 'click' );
@@ -612,26 +616,26 @@ const exported = function( columns, rows, type ) {
 	stop.panel.init();
 	stop.requests[0].answered = true;
 	stop.requests[0].done( 200, { batch : 10, types : [ { type : 'probe', title : 'Probe', count : 2, importable : true } ] } );
-	fire( findAll( stop.mount, function( node ) { return node.tagName === 'BUTTON' && ( node.attributes['aria-label'] ?? '' ).startsWith( 'Import' ) } )[0], 'click' );
+	fire( findAll( stop.mount, function( node ) { return node.tagName === 'BUTTON' && ( node.attributes['aria-label'] ?? '' ).startsWith( before('/_admin/transfer/label/import-of') ) } )[0], 'click' );
 	await choose( stop, 'rows.csv', encode( csv ) );
-	fire( buttonsOf( stop.importing, 'Check' )[0], 'click' );
-	fire( buttonsOf( stop.importing, 'Cancel' )[0], 'click' );
+	fire( buttonsOf( stop.importing, words['/_admin/transfer/import/button-check'] )[0], 'click' );
+	fire( buttonsOf( stop.importing, words['/_admin/common/label/cancel'] )[0], 'click' );
 	stop.requests[1].answered = true;
 	stop.requests[1].done( 200, handle( stop.requests[1].action, stop.requests[1].payload ) );
-	check( 'a check that is cancelled stops after the running bundle, says so, and can be run a second time; no preview is drawn from half of the rows', stop.requests.length === 2 && textOf( stop.importing ).includes( 'The check was stopped.' ) === true
-		&& buttonsOf( stop.importing, 'Check' )[0]?.disabled === false && textOf( stop.importing ).includes( 'Preview' ) === false );
+	check( 'a check that is cancelled stops after the running bundle, says so, and can be run a second time; no preview is drawn from half of the rows', stop.requests.length === 2 && textOf( stop.importing ).includes( words['/_admin/transfer/check/cancelled'] ) === true
+		&& buttonsOf( stop.importing, words['/_admin/transfer/import/button-check'] )[0]?.disabled === false && textOf( stop.importing ).includes( words['/_admin/transfer/preview/title'] ) === false );
 
-	fire( buttonsOf( stop.importing, 'Check' )[0], 'click' );
+	fire( buttonsOf( stop.importing, words['/_admin/transfer/import/button-check'] )[0], 'click' );
 	stop.requests[2].answered = true;
 	stop.requests[2].done( 500, { error : 'boom' } );
 	check( 'a check whose request fails says it in the line of the bar and in the progress block, with the sentence of the panel, and can be pressed a second time',
-		barLine( stop.importing ).includes( '(500) boom' ) === true && textOf( progressOf( stop.importing ) ).includes( '(500) boom' ) === true && progressOf( stop.importing ).dataset.state === 'error' && buttonsOf( stop.importing, 'Check' )[0]?.disabled === false
-		&& textOf( stop.importing ).includes( 'Preview' ) === false );
+		barLine( stop.importing ).includes( '(500) boom' ) === true && textOf( progressOf( stop.importing ) ).includes( '(500) boom' ) === true && progressOf( stop.importing ).dataset.state === 'error' && buttonsOf( stop.importing, words['/_admin/transfer/import/button-check'] )[0]?.disabled === false
+		&& textOf( stop.importing ).includes( words['/_admin/transfer/preview/title'] ) === false );
 
-	fire( buttonsOf( stop.importing, 'Check' )[0], 'click' );
+	fire( buttonsOf( stop.importing, words['/_admin/transfer/import/button-check'] )[0], 'click' );
 	pump( stop );
-	fire( buttonsOf( stop.importing, 'Import' )[0], 'click' );
-	fire( buttonsOf( stop.h.dialogs[stop.h.dialogs.length - 1], 'Import elements' )[0], 'click' );
+	fire( buttonsOf( stop.importing, words['/_admin/transfer/import/button-import'] )[0], 'click' );
+	fire( buttonsOf( stop.h.dialogs[stop.h.dialogs.length - 1], words['/_admin/transfer/confirm/title'] )[0], 'click' );
 
 	const failed = stop.requests[stop.requests.length - 1];
 
@@ -644,7 +648,7 @@ const exported = function( columns, rows, type ) {
 		barLine( stop.importing ).includes( '(503) down' ) === true && textOf( progressOf( stop.importing ) ).includes( '(503) down' ) === true && progressOf( stop.importing ).dataset.state === 'error' );
 
 	check( 'an import whose request fails stops at once and the report says from which row on it is unclear whether anything was saved; the rows that no request reached are not in the numbers of rejected rows',
-		stop.requests.filter( function( request ) { return request.action === 'transfer/apply' } ).length === 1 && interrupted.includes( 'From row 3 on it is unclear whether anything was saved.' ) === true && interrupted.includes( '(503) down' ) === true && interrupted.includes( '3 rejected' ) === true );
+		stop.requests.filter( function( request ) { return request.action === 'transfer/apply' } ).length === 1 && interrupted.includes( say( '/_admin/transfer/report/interrupted', 3 ) ) === true && interrupted.includes( '(503) down' ) === true && interrupted.includes( say( '/_admin/transfer/report/refused', 3 ) ) === true );
 
 	// What a type's own rules do at the write, a row without a name, and a file with nothing to import
 	const rules = world();
@@ -652,14 +656,14 @@ const exported = function( columns, rows, type ) {
 	rules.panel.init();
 	rules.requests[0].answered = true;
 	rules.requests[0].done( 200, { batch : 10, types : [ { type : 'probe', title : 'Probe', count : 2, importable : true } ] } );
-	fire( findAll( rules.mount, function( node ) { return node.tagName === 'BUTTON' && ( node.attributes['aria-label'] ?? '' ).startsWith( 'Import' ) } )[0], 'click' );
+	fire( findAll( rules.mount, function( node ) { return node.tagName === 'BUTTON' && ( node.attributes['aria-label'] ?? '' ).startsWith( before('/_admin/transfer/label/import-of') ) } )[0], 'click' );
 	await choose( rules, 'rules.csv', encode( 'uri,title\nveto,Veto\nhalf,Half\n,Nameless\n' ) );
-	fire( buttonsOf( rules.importing, 'Check' )[0], 'click' );
+	fire( buttonsOf( rules.importing, words['/_admin/transfer/import/button-check'] )[0], 'click' );
 	pump( rules );
 	check( 'a row without a name is new, and the preview names it by a word and not by nothing; the rules of a type are said to be asked only at the write',
 		[ 'veto', 'half', words['/_admin/transfer/preview/unnamed'] ].every( function( name ) { return textOf( rules.importing ).includes( name ) } ) && textOf( rules.importing ).includes( words['/_admin/transfer/preview/rules'] ) === true );
-	fire( buttonsOf( rules.importing, 'Import' )[0], 'click' );
-	fire( buttonsOf( rules.h.dialogs[rules.h.dialogs.length - 1], 'Import elements' )[0], 'click' );
+	fire( buttonsOf( rules.importing, words['/_admin/transfer/import/button-import'] )[0], 'click' );
+	fire( buttonsOf( rules.h.dialogs[rules.h.dialogs.length - 1], words['/_admin/transfer/confirm/title'] )[0], 'click' );
 	pump( rules );
 
 	const ruled = textOf( rules.importing );
@@ -667,10 +671,10 @@ const exported = function( columns, rows, type ) {
 
 	check( 'the report says what a callback refused with the sentence of the callback - the sentence of the code would only say that the change was rejected - and for a row whose second language failed which language was saved and which field was not',
 		[ said( 'report/created', 1 ), said( 'report/refused', 1 ), said( 'report/partial', 1 ) ].every( function( word ) { return ruled.includes( word ) } ) && unsavedRows.length === 2
-		&& unsavedRows[0].includes( 'title[de_DE]: The title "Veto" is not allowed here.' ) === true && unsavedRows[0].includes( words['/_admin/error/elements_vetoed'] ) === false
-		&& unsavedRows[1].includes( 'Saved in: de_DE.' ) === true && unsavedRows[1].includes( 'title[en_US]: '+ words['/_admin/error/elements_missing_key'].replace( '%s', 'title' ) ) === true );
+		&& unsavedRows[0].includes( say( '/_admin/transfer/preview/field-reason', 'title[de_DE]', 'The title "Veto" is not allowed here.' ) ) === true && unsavedRows[0].includes( words['/_admin/error/elements_vetoed'] ) === false
+		&& unsavedRows[1].includes( say( '/_admin/transfer/report/partial-saved', 'de_DE' ) ) === true && unsavedRows[1].includes( say( '/_admin/transfer/preview/field-reason', 'title[en_US]', say( '/_admin/error/elements_missing_key', 'title' ) ) ) === true );
 
-	fire( buttonsOf( rules.importing, 'Download rejected rows' )[0], 'click' );
+	fire( buttonsOf( rules.importing, words['/_admin/transfer/import/button-rejected'] )[0], 'click' );
 	check( 'only the row that was refused is in the file of rejected rows: a row that was saved in part is not to be corrected, and the file imported a second time writes the rest', rules.files.length === 1 && await lastFile( rules ) === '﻿uri,title\r\nveto,Veto' );
 
 	const nothing = world();
@@ -678,17 +682,17 @@ const exported = function( columns, rows, type ) {
 	nothing.panel.init();
 	nothing.requests[0].answered = true;
 	nothing.requests[0].done( 200, { batch : 10, types : [ { type : 'probe', title : 'Probe', count : 2, importable : true } ] } );
-	fire( findAll( nothing.mount, function( node ) { return node.tagName === 'BUTTON' && ( node.attributes['aria-label'] ?? '' ).startsWith( 'Import' ) } )[0], 'click' );
+	fire( findAll( nothing.mount, function( node ) { return node.tagName === 'BUTTON' && ( node.attributes['aria-label'] ?? '' ).startsWith( before('/_admin/transfer/label/import-of') ) } )[0], 'click' );
 	await choose( nothing, 'nothing.csv', encode( 'uri,title\none,Eins\n' ) );
-	fire( buttonsOf( nothing.importing, 'Check' )[0], 'click' );
+	fire( buttonsOf( nothing.importing, words['/_admin/transfer/import/button-check'] )[0], 'click' );
 	pump( nothing );
 	check( 'a file with nothing new or changed says so, gives no advice to make a backup and has no import to press: the main button is disabled', textOf( nothing.importing ).includes( words['/_admin/transfer/preview/nothing'] ) === true
-		&& textOf( nothing.importing ).includes( words['/_admin/transfer/import/backup'] ) === false && buttonsOf( nothing.importing, 'Import' )[0]?.disabled === true );
+		&& textOf( nothing.importing ).includes( words['/_admin/transfer/import/backup'] ) === false && buttonsOf( nothing.importing, words['/_admin/transfer/import/button-import'] )[0]?.disabled === true );
 
 	// The view is left while the run is out: the run goes on to its end, says so, and the view shows it when it is opened once more
 	const types = { batch : 10, types : [ { type : 'probe', title : 'Probe', count : 2, importable : true }, { type : 'other', title : 'Other', count : 1, importable : true }, { type : 'locked', title : 'Locked', count : 5, importable : false } ] };
 	const away = world();
-	const importOf = function( w, title ) { return findAll( w.mount, function( node ) { return node.tagName === 'BUTTON' && node.attributes['aria-label'] === 'Import "'+ title+ '"' } )[0] };
+	const importOf = function( w, title ) { return findAll( w.mount, function( node ) { return node.tagName === 'BUTTON' && node.attributes['aria-label'] === say( '/_admin/transfer/label/import-of', title ) } )[0] };
 	const rowsOf25 = Array.from( { length : 25 }, function( _, at ) { return 'l'+ String( at + 1 ).padStart( 2, '0' )+ ',Title '+ ( at + 1 ) } ).join('\n');
 
 	away.types = types;
@@ -697,10 +701,10 @@ const exported = function( columns, rows, type ) {
 	away.requests[0].done( 200, types );
 	fire( importOf( away, 'Probe' ), 'click' );
 	await choose( away, 'long.csv', encode( 'uri,title\n'+ rowsOf25+ '\n' ) );
-	fire( buttonsOf( away.importing, 'Check' )[0], 'click' );
+	fire( buttonsOf( away.importing, words['/_admin/transfer/import/button-check'] )[0], 'click' );
 	pump( away );
-	fire( buttonsOf( away.importing, 'Import' )[0], 'click' );
-	fire( buttonsOf( away.h.dialogs[away.h.dialogs.length - 1], 'Import elements' )[0], 'click' );
+	fire( buttonsOf( away.importing, words['/_admin/transfer/import/button-import'] )[0], 'click' );
+	fire( buttonsOf( away.h.dialogs[away.h.dialogs.length - 1], words['/_admin/transfer/confirm/title'] )[0], 'click' );
 
 	const logged = server.log.length;
 	const unload = function() {
@@ -716,7 +720,7 @@ const exported = function( columns, rows, type ) {
 
 	firstApply.answered = true;
 	firstApply.done( 200, handle( firstApply.action, firstApply.payload ) );
-	check( 'an import that runs counts its rows in the progress block and the line of the bar says nothing of it', textOf( progressOf( away.importing ) ).includes( '10 of 25' ) === true && barLine( away.importing ).includes( '10 of 25' ) === false );
+	check( 'an import that runs counts its rows in the progress block and the line of the bar says nothing of it', textOf( progressOf( away.importing ) ).includes( say( '/_admin/common/progress/of', 10, 25 ) ) === true && barLine( away.importing ).includes( say( '/_admin/common/progress/of', 10, 25 ) ) === false );
 
 	// The second bundle is out; the person goes back to the list through the way back of the view
 	fire( findAll( away.importing, function( node ) { return node.tagName === 'A' && node.className === 'nino-admin-back-link' } )[0], 'click' );
@@ -727,7 +731,7 @@ const exported = function( columns, rows, type ) {
 	pump( away );
 	check( 'the run goes on to its end although its view is gone: all three bundles were sent and every row is written', away.requests.filter( function( request ) { return request.action === 'transfer/apply' } ).map( function( request ) { return request.payload.rows.length } ).join() === '10,10,5'
 		&& server.log.length === logged + 25 );
-	check( 'its end is said wherever the person is, with the numbers, the list is asked for once more and the question of the tab is gone', away.said[away.said.length - 1] === 'The import of "Probe" is finished: 25 created, 0 changed, 0 rejected.'
+	check( 'its end is said wherever the person is, with the numbers, the list is asked for once more and the question of the tab is gone', away.said[away.said.length - 1] === say( '/_admin/transfer/report/done', 'Probe', 25, 0, 0 )
 		&& unload() === false && importOf( away, 'Other' ).disabled === false );
 
 	const asks = away.requests.length;
@@ -744,11 +748,11 @@ const exported = function( columns, rows, type ) {
 	solo.requests[0].done( 200, types );
 	fire( importOf( solo, 'Probe' ), 'click' );
 	await choose( solo, 'long.csv', encode( 'uri,title\n'+ rowsOf25+ '\n' ) );
-	fire( buttonsOf( solo.importing, 'Check' )[0], 'click' );
+	fire( buttonsOf( solo.importing, words['/_admin/transfer/import/button-check'] )[0], 'click' );
 	solo.requests[solo.requests.length - 1].answered = true;
 	solo.h.admin.router.go( 'transfer', [ solo.h.admin.router.word('import'), 'other' ] );
 	solo.panel.follow();
-	check( 'the address of the import of another type, while a run is out, does not open it: the list is shown', textOf( solo.importing ).includes( 'Import "Other"' ) === false && solo.mount.classList.contains('admin-hidden') === false );
+	check( 'the address of the import of another type, while a run is out, does not open it: the list is shown', textOf( solo.importing ).includes( say( '/_admin/transfer/label/import-of', 'Other' ) ) === false && solo.mount.classList.contains('admin-hidden') === false );
 
 	// By the address: only a type the account may import into
 	const deep = world();
@@ -761,11 +765,11 @@ const exported = function( columns, rows, type ) {
 	check( 'the address of the import into a type the account may not import into shows the list', deep.importing.classList.contains('admin-hidden') === true && deep.mount.classList.contains('admin-hidden') === false );
 	deep.h.admin.router.go( 'transfer', [ deep.h.admin.router.word('import'), 'probe' ] );
 	deep.panel.follow();
-	check( 'and the address of one it may opens the import', deep.importing.classList.contains('admin-hidden') === false && textOf( deep.importing ).includes( 'Import "Probe"' ) === true );
+	check( 'and the address of one it may opens the import', deep.importing.classList.contains('admin-hidden') === false && textOf( deep.importing ).includes( say( '/_admin/transfer/label/import-of', 'Probe' ) ) === true );
 
 	// A file in which no row can be read has nothing to check
 	await choose( nothing, 'short.csv', encode( 'uri,title\nx\ny\n' ) );
-	check( 'a file whose rows all have the wrong number of cells has nothing to check: "Check" is disabled and nothing is sent', buttonsOf( nothing.importing, 'Check' )[0]?.disabled === true && nothing.requests.filter( function( request ) { return request.action === 'transfer/check' } ).length === 1 );
+	check( 'a file whose rows all have the wrong number of cells has nothing to check: "Check" is disabled and nothing is sent', buttonsOf( nothing.importing, words['/_admin/transfer/import/button-check'] )[0]?.disabled === true && nothing.requests.filter( function( request ) { return request.action === 'transfer/check' } ).length === 1 );
 
 	// The head of a file with columns without a name is written as it stood
 	const named = world();
@@ -775,12 +779,12 @@ const exported = function( columns, rows, type ) {
 	named.requests[0].done( 200, types );
 	fire( importOf( named, 'Probe' ), 'click' );
 	await choose( named, 'blank.csv', encode( 'uri,title,,\nveto,Veto,x,y\nbad2,bad,&amp;,&lt;b&gt;\nbad3,bad,"<p>a &amp; b</p>","l1\r\nl2"\nbad4,bad,"l1\rl2","q""t"\n' ) );
-	fire( buttonsOf( named.importing, 'Check' )[0], 'click' );
+	fire( buttonsOf( named.importing, words['/_admin/transfer/import/button-check'] )[0], 'click' );
 	pump( named );
-	fire( buttonsOf( named.importing, 'Import' )[0], 'click' );
-	fire( buttonsOf( named.h.dialogs[named.h.dialogs.length - 1], 'Import elements' )[0], 'click' );
+	fire( buttonsOf( named.importing, words['/_admin/transfer/import/button-import'] )[0], 'click' );
+	fire( buttonsOf( named.h.dialogs[named.h.dialogs.length - 1], words['/_admin/transfer/confirm/title'] )[0], 'click' );
 	pump( named );
-	fire( buttonsOf( named.importing, 'Download rejected rows' )[0], 'click' );
+	fire( buttonsOf( named.importing, words['/_admin/transfer/import/button-rejected'] )[0], 'click' );
 	check( 'the file of rejected rows keeps the columns without a name of the head, and the cells of the rows as they stood: entities and html source as stored, a line break as a line feed, quotes doubled', await lastFile( named ) === '\uFEFFuri,title,,\r\nveto,Veto,x,y\r\nbad2,bad,&amp;,&lt;b&gt;\r\nbad3,bad,<p>a &amp; b</p>,"l1\nl2"\r\nbad4,bad,"l1\nl2","q""t"' );
 
 	done();

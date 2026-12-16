@@ -15,6 +15,11 @@ declare(strict_types=1);
 $root = getenv( 'NINO_ROOT' ) ?: dirname( __DIR__, 3 );
 $catalogue = dirname( __DIR__, 2 );
 
+// The words of the feature as its text file has them: a mail of a finished sign-up is found by the start of its subject, the part before the title of the event
+$words = include __DIR__. '/../install/text/de_DE.php';
+$wordsEn = include __DIR__. '/../install/text/en_US.php';
+$inSubject = explode( '{title}', (string) $words['[[/feature/crm-workshops/mail/confirmed-subject]]'] )[0];
+
 /**
  *	Copy a folder with what is in it
  *
@@ -658,8 +663,8 @@ $client = \Nino\Modules\Crm\Clients::get( $a, (int) $row['client_id'] );
 check( 'the client a sign-up makes has no division, whatever the form posted: the division of a client is the owner\'s', is_array( $client ) === true && $client['division'] === '' && \Nino\Modules\Crm\Divisions::known( $a, 'alpha' ) === true );
 check( 'the client has the name as it was typed and the line of the logbook says signed-up', is_array( $client ) === true && $client['name'] === $typed['name'] && \Nino\Modules\Crm\Logbook::find( $a, 'crm-workshops', 'signed-up', [ 'ref' => (string) $row['uid'] ] ) !== [] );
 $sent = wsMailsSince( $where, $mails - 0 );
-$confirmed = array_values( array_filter( $sent, static fn( array $m ): bool => str_contains( (string) $m['subject'], 'dabei' ) === true ) );
-check( 'one mail of the sign-up went out, with the link to the state and the name as text: the tag is escaped, the bracket is a letter of a finished mail', count( $confirmed ) === 1 && wsTokenOf( $confirmed[0] ) !== '' && str_contains( $confirmed[0]['body'], '&lt;i&gt;' ) === true && str_contains( $confirmed[0]['body'], '<i>' ) === false );
+$confirmed = array_values( array_filter( $sent, static fn( array $m ): bool => str_starts_with( (string) $m['subject'], $inSubject ) === true ) );
+check( 'one mail of the sign-up went out, with the link to the state and the name as text: the tag is escaped, the bracket is a letter of a finished mail', trim( $inSubject ) !== '' && str_contains( (string) $words['[[/feature/crm-workshops/mail/confirmed-subject]]'], '{title}' ) && count( $confirmed ) === 1 && wsTokenOf( $confirmed[0] ) !== '' && str_contains( $confirmed[0]['body'], '&lt;i&gt;' ) === true && str_contains( $confirmed[0]['body'], '<i>' ) === false );
 
 // The same link finished a second time: nothing new
 $registrations = count( wsRows( $where, 'SELECT id FROM workshop_registrations' ) );
@@ -792,7 +797,7 @@ for( $round = 0; $round < 4; $round++ ) {
 	$a = wsRequest( $where );
 	$records = count( \Nino\Modules\Crm\Records::of( $a, (int) ( $row[0]['client_id'] ?? 0 ), 'privacy' ) );
 	\Nino\Modules\Crm\Db::close( $a );
-	$told = array_filter( wsMailsSince( $where, $mails ), static fn( array $m ): bool => $m['to'] === $address && str_contains( (string) $m['subject'], 'dabei' ) === true );
+	$told = array_filter( wsMailsSince( $where, $mails ), static fn( array $m ): bool => $m['to'] === $address && str_starts_with( (string) $m['subject'], $inSubject ) === true );
 	$once[] = count( $row ) === 1 && $row[0]['state'] === 'confirmed' && count( wsRows( $where, 'SELECT id FROM clients WHERE email = :email', [ 'email' => $address ] ) ) === 1 && $records === 1 && count( $told ) === 1;
 }
 
@@ -1026,8 +1031,10 @@ function wsAsksToCancel( array $mail, string $sentence, array $typed = [] ): boo
 	return $sentence !== '' && substr_count( $body, $sentence ) === 1 && str_contains( $rest, '{' ) === false && str_contains( $rest, '[[' ) === false;
 }
 
-$askDe = static fn( string $day ): string => 'Wenn Du nicht kommen kannst, sag bitte bis '. $day. ' ab, damit jemand anderes den Platz bekommt.';
-$askEn = static fn( string $day ): string => 'If you can\'t come, please cancel by '. $day. ' so someone else can have the place.';
+// The sentence of a mail of a place (confirmed) or of a move up (promoted) that asks to cancel, as the text file of the language has it, with the day filled in
+$askDe = static fn( string $day, string $kind = 'confirmed' ): string => str_replace( '{deadline}', $day, (string) $words['[[/feature/crm-workshops/mail/'. $kind. '-cancel]]'] );
+$askEn = static fn( string $day, string $kind = 'confirmed' ): string => str_replace( '{deadline}', $day, (string) $wordsEn['[[/feature/crm-workshops/mail/'. $kind. '-cancel]]'] );
+$asksWithDay = array_filter( [ 'confirmed', 'promoted' ], static fn( string $kind ): bool => str_contains( $askDe( '{deadline}', $kind ), '{deadline}' ) && str_contains( $askEn( '{deadline}', $kind ), '{deadline}' ) && $askDe( '', $kind ) !== $askEn( '', $kind ) ) === [ 'confirmed', 'promoted' ];
 $dayOf = static fn( string $local, string $locale ): string => \Nino\Components::escape( \Nino\Modules\CrmWorkshops\Display::moment( $local, 'UTC', $locale ) );
 $reach = [];
 
@@ -1044,7 +1051,7 @@ foreach( [ 'de_DE' => $askDe, 'en_US' => $askEn ] as $locale => $sentence ) {
 	$from = count( $GLOBALS['wsMails'] );
 	wsVisit( $where, 'POST', '/events/'. $mailUid. '/r/'. wsTokenOf( $confirmedMail ), [ 'do' => 'cancel' ], $waitSet + [ 'session' => $seatSession ] );
 	$promoted = array_values( array_filter( wsMailsSince( $where, $from ), static fn( array $mail ): bool => $mail['to'] === 'wait-'. $locale. '@example.org' ) );
-	$reach[$locale. '-promoted'] = ( $waitRow['state'] ?? '' ) === 'waiting' && count( $promoted ) === 1 && wsAsksToCancel( $promoted[0], $sentence( $dayOf( wsOn( 13, '12:00' ), $locale ) ) );
+	$reach[$locale. '-promoted'] = ( $waitRow['state'] ?? '' ) === 'waiting' && count( $promoted ) === 1 && wsAsksToCancel( $promoted[0], $sentence( $dayOf( wsOn( 13, '12:00' ), $locale ), 'promoted' ) );
 
 	// An event with no last day to cancel: the start of the event is the last day, and the sentence says it
 	$openUid = wsMake( $where, [ 'title' => 'Ohne Frist '. $locale, 'cancel_until' => null, 'capacity' => 5 ] );
@@ -1052,7 +1059,7 @@ foreach( [ 'de_DE' => $askDe, 'en_US' => $askEn ] as $locale => $sentence ) {
 	$reach[$locale. '-start'] = wsAsksToCancel( $openMail, $sentence( $dayOf( wsOn( 15, '18:30' ), $locale ) ) );
 }
 
-check( 'the mail of a place won at once says by which day to cancel, with the day in it, and holds no brace - in German and in English', ( $reach['de_DE-confirmed'] ?? false ) === true && ( $reach['en_US-confirmed'] ?? false ) === true );
+check( 'the mail of a place won at once says by which day to cancel, with the day in it, and holds no brace - in German and in English', $asksWithDay === true && ( $reach['de_DE-confirmed'] ?? false ) === true && ( $reach['en_US-confirmed'] ?? false ) === true );
 check( 'the mail to the person who moves up says by which day to cancel, with the day in it, and holds no brace - in German and in English', ( $reach['de_DE-promoted'] ?? false ) === true && ( $reach['en_US-promoted'] ?? false ) === true );
 check( 'an event with no last day to cancel names its start as the day, in both mails', ( $reach['de_DE-start'] ?? false ) === true && ( $reach['en_US-start'] ?? false ) === true );
 
@@ -1060,7 +1067,7 @@ check( 'an event with no last day to cancel names its start as the day, in both 
 $bareUid = wsMake( $where, [ 'title' => 'Ohne Tag', 'starts_at' => null, 'ends_at' => null, 'cancel_until' => null, 'signup_until' => null, 'capacity' => 5 ] );
 [ , $bareMail ] = wsWay( $where, $bareUid, 'noday@example.org', '10.12.9.1', 'de_DE' );
 $bareBody = (string) ( $bareMail['body'] ?? '' );
-check( 'a mail of a place for an event with no day at all has no sentence, no brace, and the button follows the facts with no empty line between', str_contains( $bareBody, 'Ohne Tag' ) === true && str_contains( $bareBody, 'sag bitte' ) === false && str_contains( $bareBody, '{' ) === false && str_contains( $bareBody, "</div>\n\t<p style=\"margin:0 0 1rem; text-align:center;\">" ) === true );
+check( 'a mail of a place for an event with no day at all has no sentence, no brace, and the button follows the facts with no empty line between', str_contains( $bareBody, 'Ohne Tag' ) === true && str_contains( $bareBody, explode( '{deadline}', $askDe( '{deadline}' ) )[0] ) === false && str_contains( $bareBody, '{' ) === false && str_contains( $bareBody, "</div>\n\t<p style=\"margin:0 0 1rem; text-align:center;\">" ) === true );
 
 // What a person typed is text: the title and the place of the event and the name of the visitor hold the places of the template and tags, and the mail has them as they are, escaped, beside one sentence
 $trap = '{cancel} {deadline} {facts} {greeting} {detail} <b>x</b>';

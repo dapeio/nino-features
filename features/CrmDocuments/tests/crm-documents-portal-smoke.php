@@ -53,6 +53,16 @@ use Nino\Modules\CrmDocuments\Notify;
 use Nino\Modules\CrmDocuments\Orders;
 use Nino\Modules\CrmDocuments\Release;
 
+// The words of the package, as its text files have them: what a page or a mail says is held against them, and no wording is spelled out here. $piece() is the longest run of a
+// text between its placeholders - what a page or a mail shows of it whatever is put in
+$texts = [ 'de_DE' => include dirname( __DIR__ ). '/install/text/de_DE.php', 'en_US' => include dirname( __DIR__ ). '/install/text/en_US.php' ];
+$text = static fn( string $key, string $locale = 'de_DE' ): string => (string) $texts[$locale]['[['. $key. ']]'];
+$piece = static function( string $key, string $locale = 'de_DE' ) use ( $text ): string {
+	$parts = preg_split( '~\{[a-z-]+\}|%[sd]~', $text( $key, $locale ) ) ?: [ '' ];
+	usort( $parts, static fn( string $a, string $b ): int => strlen( $b ) <=> strlen( $a ) );
+	return trim( $parts[0] );
+};
+
 /**
  *	One act of a customer, as a process of the race makes it: made, the word of the refusal, or busy where the database is held
  */
@@ -252,8 +262,8 @@ $toOwner = array_values( array_filter( $told, static fn( array $mail ): bool => 
 $toAccount = array_values( array_filter( $told, static fn( array $mail ): bool => $mail['to'] === 'ann@example.org' ) )[0] ?? [ 'subject' => '', 'body' => '', 'replyTo' => '' ];
 
 check( 'the mail to the owner says offer, client, sum, account and the consent, and is answered to the account', count( $told ) === 2 && str_contains( $toOwner['subject'], $offer['number'] ) && str_contains( $toOwner['subject'], 'Ann' ) && str_contains( $toOwner['body'], 'K-' ) && str_contains( $toOwner['body'], '100,00' )
-	&& str_contains( $toOwner['body'], 'Ann &lt;ann@example.org&gt;' ) && str_contains( $toOwner['body'], 'Social-Media' ) && $toOwner['replyTo'] === 'ann@example.org' );
-check( 'the confirmation says the day, the consent and the way to the file, and is answered to the owner', str_contains( $toAccount['body'], date( 'd.m.Y' ) ) && str_contains( $toAccount['body'], 'Social-Media' ) && str_contains( $toAccount['body'], '/.crm/documents/pdf/'. $offer['id']. '?download=1' ) && $toAccount['replyTo'] === 'owner@example.org' );
+	&& str_contains( $toOwner['body'], 'Ann &lt;ann@example.org&gt;' ) && str_contains( $toOwner['body'], $text( '/feature/crm-documents/mail-order/consent-social' ) ) && $text( '/feature/crm-documents/mail-order/consent-social' ) !== '' && $toOwner['replyTo'] === 'ann@example.org' );
+check( 'the confirmation says the day, the consent and the way to the file, and is answered to the owner', str_contains( $toAccount['body'], date( 'd.m.Y' ) ) && str_contains( $toAccount['body'], $text( '/feature/crm-documents/mail-order/consent-social' ) ) && str_contains( $toAccount['body'], '/.crm/documents/pdf/'. $offer['id']. '?download=1' ) && $toAccount['replyTo'] === 'owner@example.org' );
 
 check( 'a second order of the same offer is refused: one record, no second mail', Orders::order( $web, $ada, $annMember, (int) $offer['id'], $sentence, $offered, $given, $source ) === 'state' && count( dpRows( $web, 'SELECT id FROM records WHERE kind = \'order\'' ) ) === 1 && count( dpRows( $web, 'SELECT id FROM records WHERE kind = \'consent\'' ) ) === 1 && dpQueue( $web ) === [] );
 
@@ -363,9 +373,10 @@ check( 'the client reads its released documents: the offer, the invoice and the 
 	&& array_intersect( $shown, [ (int) $foreign['id'], (int) $foreignBill['id'], (int) $taken['id'], (int) $kept['id'], (int) $lost['id'] ] ) === [] );
 check( 'the other client reads its own and none of the first\'s', ( $bo = $docs( (string) $get( 'bob', '/portal/documents' )[2] ) ) !== [] && in_array( (int) $foreign['id'], $bo, true ) && array_intersect( $bo, [ (int) $mine['id'], (int) $bill['id'], (int) $bare['id'] ] ) === [] );
 check( 'a title, a line, a unit and a project that read like markup are written as text (f): the bracket, the angle brackets and the quotes are entities and {{ stays as it is', substr_count( (string) $html, $ESCAPED ) >= 5 && str_contains( (string) $html, '<b>"q"' ) === false && str_contains( (string) $html, '&lt;b&gt;' ) === true );
-check( 'the page is the page of the portal: its head, its list that unfolds, the way to pay of the invoice, the box of the order and the way to decline', str_contains( (string) $html, 'class="crm-head__title">Belege<' ) && str_contains( (string) $html, 'action="/.crm/documents/order"' ) && str_contains( (string) $html, 'action="/.crm/documents/decline"' )
+check( 'the page is the page of the portal: its head, its list that unfolds, the way to pay of the invoice, the box of the order and the way to decline', str_contains( (string) $html, 'class="crm-head__title">'. $text( '/_nino/webpage/portal/documents/title' ). '<' ) && $text( '/_nino/webpage/portal/documents/title' ) !== '' && str_contains( (string) $html, 'action="/.crm/documents/order"' ) && str_contains( (string) $html, 'action="/.crm/documents/decline"' )
 	&& str_contains( (string) $html, 'action="/.crm/documents/payment"' ) && str_contains( (string) $html, '/.crm/documents/pdf/'. $mine['id']. '?download=1' ) );
-check( 'in English the page is English, with the same documents', str_contains( (string) ( $en = $get( 'ann', '/portal/documents', [ 'locale' => 'en_US' ] )[2] ), 'Place order' ) && $docs( (string) $en ) === $shown );
+check( 'in English the page is English, with the same documents', str_contains( (string) ( $en = $get( 'ann', '/portal/documents', [ 'locale' => 'en_US' ] )[2] ), $text( '/feature/crm-documents/portal-order/button', 'en_US' ) ) && $docs( (string) $en ) === $shown
+	&& $text( '/feature/crm-documents/portal-order/button', 'en_US' ) !== $text( '/feature/crm-documents/portal-order/button' ) && $text( '/feature/crm-documents/portal-order/button', 'en_US' ) !== '' );
 
 foreach( [ 'a document of the client' => [ $mine, 200 ], 'a document of another client' => [ $foreign, 404 ], 'a withdrawn one' => [ $taken, 404 ], 'one that was never released' => [ $kept, 404 ], 'a draft' => [ $lost, 404 ] ] as $what => [ $doc, $code ] )
 	check( 'the page that names '. $what. ' is '. $code, $get( 'ann', '/portal/documents?document='. $doc['id'] )[0] === $code );
@@ -580,9 +591,12 @@ echo "The language of the account and the language of the session (e)\n";
 // The address of the company is another one in each language, as it is on a site with two languages - the hash covers it
 $words = [ 'en_US' => [ '[[/project/company/contact/address]]' => 'Street 1, 12345 City' ], 'de_DE' => [ '[[/project/company/contact/address]]' => 'Straße 1, 12345 Stadt' ],
 	'en_GB' => [ '[[/project/company/contact/address]]' => '1 Street, City 12345', '[[/feature/crm-documents/portal-order/sentence]]' => 'I order from {company}, in British wording, offer {number}.' ] ];
-$tongues = [ 'eve' => [ 'en_US', 'de_DE', 'binding order', 'Your order: offer' ], 'gus' => [ 'de_DE', 'en_US', 'verbindlich', 'Dein Auftrag: Angebot' ], 'ivy' => [ 'en_US', 'en_US', 'binding order', 'Your order: offer' ],
+// Each account: its language, the language of the session, a piece of the sentence of the order it reads, a piece of the subject of the mail it is sent
+$sentencePiece = [ 'de_DE' => $piece( '/feature/crm-documents/portal-order/sentence' ), 'en_US' => $piece( '/feature/crm-documents/portal-order/sentence', 'en_US' ) ];
+$subjectPiece = [ 'de_DE' => $piece( '/feature/crm-documents/mail-order/confirm-subject' ), 'en_US' => $piece( '/feature/crm-documents/mail-order/confirm-subject', 'en_US' ) ];
+$tongues = [ 'eve' => [ 'en_US', 'de_DE', $sentencePiece['en_US'], $subjectPiece['en_US'] ], 'gus' => [ 'de_DE', 'en_US', $sentencePiece['de_DE'], $subjectPiece['de_DE'] ], 'ivy' => [ 'en_US', 'en_US', $sentencePiece['en_US'], $subjectPiece['en_US'] ],
 	// A mail is written in a language the project has words of: the site has none for en_GB, so the mail to such an account is in the native language
-	'hal' => [ 'en_GB', 'de_DE', 'British wording', 'Dein Auftrag: Angebot' ], 'jon' => [ 'en_GB', 'en_US', 'British wording', 'Dein Auftrag: Angebot' ] ];
+	'hal' => [ 'en_GB', 'de_DE', 'British wording', $subjectPiece['de_DE'] ], 'jon' => [ 'en_GB', 'en_US', 'British wording', $subjectPiece['de_DE'] ] ];
 $tongued = [];
 
 foreach( $tongues as $name => [ $account, $session ] ) {
@@ -639,7 +653,8 @@ foreach( $tongues as $name => [ $account, $session ] ) {
 
 foreach( $tongued as $name => $got )
 	check( 'the account '. $name. ' ('. $tongues[$name][0]. ', the session '. $tongues[$name][1]. ') orders and declines: one record each, the answers say ordered, declined and paid, the session of the account is the same after the three posts, what was kept is the sentence and the address it read, the mail to the account is in its language, and an offer that changed after the page, to order or to decline, is answered changed and stays open',
-		$got === [ 'saved' => true, 'read' => true, 'ordered' => true, 'declined' => true, 'paid' => true, 'session' => true, 'records' => [ 1, 1 ], 'kept' => true, 'mail' => true, 'late' => true ] );
+		$got === [ 'saved' => true, 'read' => true, 'ordered' => true, 'declined' => true, 'paid' => true, 'session' => true, 'records' => [ 1, 1 ], 'kept' => true, 'mail' => true, 'late' => true ]
+		&& $sentencePiece['de_DE'] !== $sentencePiece['en_US'] && $subjectPiece['de_DE'] !== $subjectPiece['en_US'] && in_array( '', [ ...$sentencePiece, ...$subjectPiece ], true ) === false );
 
 check( 'the posts of the accounts said nothing to the log of PHP', ninoWarnings() === [] );
 

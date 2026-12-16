@@ -18,7 +18,7 @@ declare(strict_types=1);
  *										E. what must never be read: a text, a field, an alt text, a caption and the title of a menu that spell a call,
  *										   a fill, a quote, a null byte, a megabyte; an address that is none
  *										F. the fixture page - all twenty-five components, cards, header and footer - drawn in both languages and compared
- *										   byte for byte with tests/fixtures/basis/page.<locale>.html
+ *										   byte for byte with tests/fixtures/basis/page.<locale>.html, but for the words of the feature (wording.php)
  *										G. the words of the feature, the activation, the sizes, the cost of a page of seven sections
  *
  *									Runs against an isolated sandbox directory; the kernel is the checkout's own, and the feature is the folder features/Basis of the
@@ -40,6 +40,7 @@ register_shutdown_function( static function(): void {
 
 require $root. '/tests/harness.php';
 require __DIR__. '/support.php';
+require __DIR__. '/wording.php';
 
 $notes			= [];
 $basisDir = basisUnderTest();
@@ -808,29 +809,31 @@ check( 'the logo of the footer is an image in a span, with the alt text of the c
 
 // menus
 $menuSite = basisSite();
+// The names of the menus for a screen reader are the words of the feature, as its install/text has them
+$basisWord = static fn( string $name, string $language = 'de_DE' ): string => (string) ( ( include $basisDir. '/install/text/'. $language. '.php' )['[['. $textRoot. $name. ']]'] ?? '' );
 $menu = basisDraw( $menuSite, '[header-nav]' );
 check( 'the menu of the header is a details with a button that opens and closes it, no script and no popover, the entries of the pages in the menu in their order, the page that is shown marked, a route that is no page left out',
-	str_contains( $menu, '<nav class="header-nav" aria-label="Hauptnavigation"><details class="header-nav-details"><summary class="header-nav-toggle" aria-label="Menü"><span aria-hidden="true"></span></summary><ul class="header-nav-list">' )
+	str_contains( $menu, '<nav class="header-nav" aria-label="'. $basisWord( 'navigation/primary' ). '"><details class="header-nav-details"><summary class="header-nav-toggle" aria-label="'. $basisWord( 'navigation/menu' ). '"><span aria-hidden="true"></span></summary><ul class="header-nav-list">' )
 	&& str_contains( $menu, '<ul class="header-nav-list"><li><a href="/" aria-current="page">Start</a></li><li><a href="/contact">Kontakt</a></li><li><a href="/about">Über uns</a></li></ul></details></nav>' ) && str_contains( $menu, 'popover' ) === false && str_contains( $menu, 'script' ) === false && str_contains( $menu, 'id=' ) === false );
-check( 'a menu that is never collapsed is a details that is open, one that collapses always or on a small screen is closed - the classes say which', str_contains( basisDraw( $menuSite, '[header-nav collapse="never"]' ), 'header-nav--collapse-never" aria-label="Hauptnavigation"><details class="header-nav-details" open>' )
-	&& str_contains( basisDraw( $menuSite, '[header-nav collapse="always"]' ), 'header-nav--collapse-always" aria-label="Hauptnavigation"><details class="header-nav-details">' ) && str_contains( $menu, '<details class="header-nav-details">' ) );
+check( 'a menu that is never collapsed is a details that is open, one that collapses always or on a small screen is closed - the classes say which', str_contains( basisDraw( $menuSite, '[header-nav collapse="never"]' ), 'header-nav--collapse-never" aria-label="'. $basisWord( 'navigation/primary' ). '"><details class="header-nav-details" open>' )
+	&& str_contains( basisDraw( $menuSite, '[header-nav collapse="always"]' ), 'header-nav--collapse-always" aria-label="'. $basisWord( 'navigation/primary' ). '"><details class="header-nav-details">' ) && str_contains( $menu, '<details class="header-nav-details">' ) );
 check( 'a menu with no entry draws nothing - no list, no button - in the header and in the footer', $draw( '[header-nav menu="empty"][footer-nav menu="empty"]' ) === '' );
-check( 'the menu of the footer is a list named by the word of the feature, or by the label the call gives it - a key, ~name or a text - so that two of them have two names', $draw( '[footer-nav menu="footer"]' ) === '<nav class="footer-nav" aria-label="'. ( include $basisDir. '/install/text/de_DE.php' )['[['. $textRoot. 'navigation/footer]]']. '"><ul class="footer-nav-list"><li><a href="/contact">Kontakt</a></li><li><a href="/about">Über uns</a></li></ul></nav>'
+check( 'the menu of the footer is a list named by the word of the feature, or by the label the call gives it - a key, ~name or a text - so that two of them have two names', $draw( '[footer-nav menu="footer"]' ) === '<nav class="footer-nav" aria-label="'. $basisWord( 'navigation/footer' ). '"><ul class="footer-nav-list"><li><a href="/contact">Kontakt</a></li><li><a href="/about">Über uns</a></li></ul></nav>'
 	&& str_contains( $draw( '[footer-nav menu="main" label="Seiten &quot;x&quot;"]' ), '<nav class="footer-nav" aria-label="Seiten &quot;x&quot;">' ) && str_contains( $draw( '[footer-nav label="/template/page-basis/top/signin"]' ), 'aria-label="Anmelden"' )
-	&& str_contains( $draw( '[header-nav label="Haupt"]' ), 'aria-label="Haupt"' ) && str_contains( $draw( '[header-nav]' ), 'aria-label="Hauptnavigation"' ) );
+	&& str_contains( $draw( '[header-nav label="Haupt"]' ), 'aria-label="Haupt"' ) && str_contains( $draw( '[header-nav]' ), 'aria-label="'. $basisWord( 'navigation/primary' ). '"' ) );
 check( 'the foot of the page: the year and the company, the legal pages, the languages with the current one marked and each one in its own', $draw( '[footer-legal]' )
 	=== '<div class="footer-legal"><p class="footer-legal-copyright">&copy; 2026 Muster &amp; Söhne</p><ul class="footer-legal-pages"><li><a href="/imprint">Impressum</a></li><li><a href="/privacy">Datenschutz</a></li></ul><ul class="footer-legal-locales"><li><a href="?/_nino/localepicker/current=de_DE" lang="de-DE" hreflang="de-DE" aria-current="true">Deutsch</a></li><li><a href="?/_nino/localepicker/current=en_US" lang="en-US" hreflang="en-US">English</a></li></ul></div>' );
 
 // The markup stored before the wraps took rows - the parts of a header directly in the header, the columns of the footer - is drawn byte for byte as it was: each source with the output the kernel before the rows gave it
 $stored = [
 	'header' => [ "[header-wrap id=\"header\" sticky]\n\t[header-logo]\n\t[header-nav menu=\"main\"]\n\t[header-actions]\n\t\t[button text=\"Kontakt\" href=\"page:/contact\" size=\"s\"]\n\t[/header-actions]\n[/header-wrap]",
-		"<header id=\"header\" class=\"header-wrap header-wrap--sticky\"><div class=\"header-wrap-inner\"><a class=\"header-logo\" href=\"/\"><img class=\"header-logo-light\" src=\"/public/images/logo.png\" width=\"160\" height=\"48\" alt=\"\"><img class=\"header-logo-dark\" src=\"/public/images/logo-dark.png\" width=\"160\" height=\"48\" alt=\"\"><span class=\"header-logo-name\">Muster &amp; Söhne</span></a><nav class=\"header-nav\" aria-label=\"Hauptnavigation\"><details class=\"header-nav-details\"><summary class=\"header-nav-toggle\" aria-label=\"Menü\"><span aria-hidden=\"true\"></span></summary><ul class=\"header-nav-list\"><li><a href=\"/\" aria-current=\"page\">Start</a></li><li><a href=\"/contact\">Kontakt</a></li><li><a href=\"/about\">Über uns</a></li></ul></details></nav><div class=\"header-actions\">\n\t\t<a class=\"button button--size-s\" href=\"/contact\">Kontakt</a>\n\t</div>\n\t\n\t\n\t\n</div></header>" ],
+		"<header id=\"header\" class=\"header-wrap header-wrap--sticky\"><div class=\"header-wrap-inner\"><a class=\"header-logo\" href=\"/\"><img class=\"header-logo-light\" src=\"/public/images/logo.png\" width=\"160\" height=\"48\" alt=\"\"><img class=\"header-logo-dark\" src=\"/public/images/logo-dark.png\" width=\"160\" height=\"48\" alt=\"\"><span class=\"header-logo-name\">Muster &amp; Söhne</span></a><nav class=\"header-nav\" aria-label=\"". $basisWord( 'navigation/primary' ). "\"><details class=\"header-nav-details\"><summary class=\"header-nav-toggle\" aria-label=\"". $basisWord( 'navigation/menu' ). "\"><span aria-hidden=\"true\"></span></summary><ul class=\"header-nav-list\"><li><a href=\"/\" aria-current=\"page\">Start</a></li><li><a href=\"/contact\">Kontakt</a></li><li><a href=\"/about\">Über uns</a></li></ul></details></nav><div class=\"header-actions\">\n\t\t<a class=\"button button--size-s\" href=\"/contact\">Kontakt</a>\n\t</div>\n\t\n\t\n\t\n</div></header>" ],
 	'header-nav-never' => [ "[header-wrap][header-logo light=\"/empty\" dark=\"/empty\" href=\"/start\"][header-nav collapse=\"never\" label=\"Haupt\"][/header-wrap]",
-		"<header class=\"header-wrap\"><div class=\"header-wrap-inner\"><a class=\"header-logo\" href=\"/start\"><span class=\"header-logo-name\">Muster &amp; Söhne</span></a><nav class=\"header-nav header-nav--collapse-never\" aria-label=\"Haupt\"><details class=\"header-nav-details\" open><summary class=\"header-nav-toggle\" aria-label=\"Menü\"><span aria-hidden=\"true\"></span></summary><ul class=\"header-nav-list\"><li><a href=\"/\" aria-current=\"page\">Start</a></li><li><a href=\"/contact\">Kontakt</a></li><li><a href=\"/about\">Über uns</a></li></ul></details></nav></div></header>" ],
+		"<header class=\"header-wrap\"><div class=\"header-wrap-inner\"><a class=\"header-logo\" href=\"/start\"><span class=\"header-logo-name\">Muster &amp; Söhne</span></a><nav class=\"header-nav header-nav--collapse-never\" aria-label=\"Haupt\"><details class=\"header-nav-details\" open><summary class=\"header-nav-toggle\" aria-label=\"". $basisWord( 'navigation/menu' ). "\"><span aria-hidden=\"true\"></span></summary><ul class=\"header-nav-list\"><li><a href=\"/\" aria-current=\"page\">Start</a></li><li><a href=\"/contact\">Kontakt</a></li><li><a href=\"/about\">Über uns</a></li></ul></details></nav></div></header>" ],
 	'header-empty' => [ "[header-wrap][/header-wrap]",
 		"<header class=\"header-wrap\"><div class=\"header-wrap-inner\"></div></header>" ],
 	'footer' => [ "[footer-wrap id=\"footer\"]\n\t[footer-col size=\"100 m:50\"]\n\t\t[footer-logo /logo alt=\"L\"]\n\t\t[text text=\"Hallo\" format=\"inline\" size=\"s\"]\n\t[/footer-col]\n\t[footer-col size=\"100 m:50\"]\n\t\t[footer-nav menu=\"footer\"]\n\t[/footer-col]\n\t[footer-legal]\n[/footer-wrap]",
-		"<footer id=\"footer\" class=\"footer-wrap\"><div class=\"footer-wrap-inner\">\n\t<div class=\"footer-col footer-col--m-size-50\">\n\t\t<span class=\"footer-logo\"><img src=\"/public/images/logo.png\" width=\"160\" height=\"48\" alt=\"L\" loading=\"lazy\" decoding=\"async\"></span>\n\t\t<div class=\"text text--size-s\">Hallo</div>\n\t</div>\n\t<div class=\"footer-col footer-col--m-size-50\">\n\t\t<nav class=\"footer-nav\" aria-label=\"Navigation im Fußbereich\"><ul class=\"footer-nav-list\"><li><a href=\"/contact\">Kontakt</a></li><li><a href=\"/about\">Über uns</a></li></ul></nav>\n\t</div>\n\t\n</div><div class=\"footer-legal\"><p class=\"footer-legal-copyright\">&copy; 2026 Muster &amp; Söhne</p><ul class=\"footer-legal-pages\"><li><a href=\"/imprint\">Impressum</a></li><li><a href=\"/privacy\">Datenschutz</a></li></ul><ul class=\"footer-legal-locales\"><li><a href=\"?/_nino/localepicker/current=de_DE\" lang=\"de-DE\" hreflang=\"de-DE\" aria-current=\"true\">Deutsch</a></li><li><a href=\"?/_nino/localepicker/current=en_US\" lang=\"en-US\" hreflang=\"en-US\">English</a></li></ul></div></footer>" ],
+		"<footer id=\"footer\" class=\"footer-wrap\"><div class=\"footer-wrap-inner\">\n\t<div class=\"footer-col footer-col--m-size-50\">\n\t\t<span class=\"footer-logo\"><img src=\"/public/images/logo.png\" width=\"160\" height=\"48\" alt=\"L\" loading=\"lazy\" decoding=\"async\"></span>\n\t\t<div class=\"text text--size-s\">Hallo</div>\n\t</div>\n\t<div class=\"footer-col footer-col--m-size-50\">\n\t\t<nav class=\"footer-nav\" aria-label=\"". $basisWord( 'navigation/footer' ). "\"><ul class=\"footer-nav-list\"><li><a href=\"/contact\">Kontakt</a></li><li><a href=\"/about\">Über uns</a></li></ul></nav>\n\t</div>\n\t\n</div><div class=\"footer-legal\"><p class=\"footer-legal-copyright\">&copy; 2026 Muster &amp; Söhne</p><ul class=\"footer-legal-pages\"><li><a href=\"/imprint\">Impressum</a></li><li><a href=\"/privacy\">Datenschutz</a></li></ul><ul class=\"footer-legal-locales\"><li><a href=\"?/_nino/localepicker/current=de_DE\" lang=\"de-DE\" hreflang=\"de-DE\" aria-current=\"true\">Deutsch</a></li><li><a href=\"?/_nino/localepicker/current=en_US\" lang=\"en-US\" hreflang=\"en-US\">English</a></li></ul></div></footer>" ],
 	'footer-empty' => [ "[footer-wrap][/footer-wrap]",
 		"<footer class=\"footer-wrap\"><div class=\"footer-wrap-inner\"></div></footer>" ],
 	'footer-legal-only' => [ "[footer-wrap][footer-legal][/footer-wrap]",
@@ -2018,8 +2021,9 @@ if( is_string( $record ) === true ) {
 
 foreach( $pages as $locale => $page ) {
 
+	// The names of the menus are the words of the feature, which the page shows as its install/text has them
 	$expected = (string) @file_get_contents( $fixtureDir. '/page.'. $locale. '.html' );
-	check( 'the page of '. $locale. ' is drawn byte for byte as tests/fixtures/basis/page.'. $locale. '.html has it ('. strlen( $page ). ' bytes)', $expected !== '' && $page === $expected );
+	check( 'the page of '. $locale. ' is drawn byte for byte as tests/fixtures/basis/page.'. $locale. '.html has it ('. strlen( $page ). ' bytes)', $expected !== '' && basisDrawnAs( $page, $expected, array_values( include $basisDir. '/install/text/'. $locale. '.php' ) ) === true );
 }
 
 $allCalled = [];
@@ -2167,7 +2171,8 @@ $config = (array) \Nino\Filesystem::getFileContent( $project, '/config.php', [] 
 $de = (array) \Nino\Filesystem::getFileContent( $project, '/text/de_DE.php', [] );
 $en = (array) \Nino\Filesystem::getFileContent( $project, '/text/en_US.php', [] );
 check( 'it is switched on in the Features panel: the class is listed, the version recorded, the three words are in the Text of both languages', $result === true && in_array( '\\Nino\\Modules\\Basis', (array) ( $config['/nino/modules'] ?? [] ), true ) === true
-	&& ( $config['/nino/features']['basis']['version'] ?? '' ) === '1.2.0' && ( $de['[['. $textRoot. 'navigation/primary]]'] ?? '' ) === 'Hauptnavigation' && ( $en['[['. $textRoot. 'navigation/menu]]'] ?? '' ) === 'Menu' && count( $de ) === 3 && count( $en ) === 3 );
+	&& ( $config['/nino/features']['basis']['version'] ?? '' ) === '1.2.0' && $de === ( include $basisDir. '/install/text/de_DE.php' ) && $en === ( include $basisDir. '/install/text/en_US.php' ) && count( $de ) === 3 && count( $en ) === 3
+	&& array_filter( array_merge( array_values( $de ), array_values( $en ) ), static fn( mixed $word ): bool => trim( (string) $word ) === '' ) === [] && $de !== $en );
 unset( $project['./nino/features/all'] );
 check( 'switching it off lists it off again', \Nino\Features::deactivate( $project, 'basis' ) === true
 	&& in_array( '\\Nino\\Modules\\Basis', (array) \Nino\Filesystem::getFileContent( $project, '/config.php', [] )['/nino/modules'], true ) === false );

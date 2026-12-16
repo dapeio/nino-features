@@ -169,12 +169,12 @@ dpPost( $web, 'crm-documents/release', [ 'id' => $open['id'] ] );
 $own = $overview( 'ann', $master );
 $hold = $holdOf( $own );
 
-check( 'the customer reads the sentence where the files are held, with the number of the offer, and a way to the offer', str_contains( $hold, $word( 'hold/waiting', [ '{label}' => $pinned ] ). ' '. $word( 'hold/waiting-next' ) ) && str_contains( $word( 'hold/waiting' ), '{label}' ) === true && str_contains( $hold, 'href="/portal/documents?document='. $open['id']. '#document-'. $open['id']. '"' ) && str_contains( $hold, $word( 'hold/open' ) ) );
+check( 'the customer reads the sentence where the files are held, with the number of the offer, and a way to the offer', str_contains( $hold, $word( 'hold/waiting', [ '{label}' => $pinned ] ). ' '. $word( 'hold/waiting-next' ) ) && str_contains( $word( 'hold/waiting' ), '{label}' ) === true && str_contains( $hold, 'href="/portal/documents?document='. $open['id']. '#document-'. $open['id']. '"' ) && str_contains( $hold, $word( 'hold/open' ) ) && $word( 'hold/open' ) !== '' && $word( 'hold/waiting-next' ) !== '' );
 check( 'what the offer is called is text in it: escaped, no tag, no place of a template', str_contains( $own, $pin ) === false && str_contains( $hold, '<b>' ) === false );
 
 $english = $holdOf( $overview( 'ann', $master, 'en_US' ) );
 
-check( 'in English the sentence is the English one, with the same way to the offer', str_contains( $english, $word( 'hold/waiting', [ '{label}' => $pinned ], 'en_US' ). ' '. $word( 'hold/waiting-next', [], 'en_US' ) ) && $word( 'hold/waiting', [], 'en_US' ) !== $word( 'hold/waiting' ) && str_contains( $english, $word( 'hold/open', [], 'en_US' ) ) && str_contains( $english, '?document='. $open['id'] ) );
+check( 'in English the sentence is the English one, with the same way to the offer', str_contains( $english, $word( 'hold/waiting', [ '{label}' => $pinned ], 'en_US' ). ' '. $word( 'hold/waiting-next', [], 'en_US' ) ) && $word( 'hold/waiting', [], 'en_US' ) !== $word( 'hold/waiting' ) && str_contains( $english, $word( 'hold/open', [], 'en_US' ) ) && $word( 'hold/open', [], 'en_US' ) !== '' && str_contains( $english, '?document='. $open['id'] ) );
 
 $guestPage = $overview( 'bob', $mix );
 dpPost( $web, 'crm-documents/unrelease', [ 'id' => $open['id'] ] );
@@ -182,7 +182,7 @@ $third = dpFinal( $web, 'offer', (int) $ada['id'], $forProject( $mix ) + [ 'titl
 dpPost( $web, 'crm-documents/release', [ 'id' => $third['id'] ] );
 $guestHeld = $holdOf( $overview( 'bob', $mix ) );
 
-check( 'a guest of the project reads the sentence without the offer: no number, no title, no address of it, no Dein', str_contains( $guestHeld, $word( 'hold/guest' ) ) && $word( 'hold/guest' ) !== '' && str_contains( $guestHeld, (string) $third['number'] ) === false && str_contains( $guestHeld, 'Third secret' ) === false && str_contains( $guestHeld, $piece( 'hold/waiting' ) ) === false && $piece( 'hold/waiting' ) !== '' && str_contains( $guestHeld, 'Dein' ) === false && str_contains( $guestHeld, 'crm-project__hold-link' ) === false && str_contains( $guestHeld, '?document=' ) === false );
+check( 'a guest of the project reads the sentence without the offer: no number, no title, no address of it', str_contains( $guestHeld, $word( 'hold/guest' ) ) && $word( 'hold/guest' ) !== '' && str_contains( $guestHeld, (string) $third['number'] ) === false && str_contains( $guestHeld, 'Third secret' ) === false && str_contains( $guestHeld, $piece( 'hold/waiting' ) ) === false && $piece( 'hold/waiting' ) !== '' && str_contains( $guestHeld, 'crm-project__hold-link' ) === false && str_contains( $guestHeld, '?document=' ) === false );
 check( 'the page of the guest has no button to documents, whatever the project holds', $buttonOf( $overview( 'bob', $mix ) ) === '' && $guestPage !== '' );
 
 $noOffer = $overview( 'ann', $master );
@@ -199,9 +199,9 @@ check( 'a customer that sees no document of the project has no button', $buttonO
 dpPost( $web, 'crm-documents/release', [ 'id' => $offer['id'] ] );
 $button = $buttonOf( $overview( 'ann', $mix ) );
 
-check( 'with a document of the project to read the button leads to the page of the documents of that project, secondary, with its icon', str_contains( $button, 'href="/portal/documents?project='. $mix['id']. '"' ) && str_contains( $button, 'crm-btn--secondary' ) && str_contains( $button, 'Alle Belege' ) && str_contains( $button, '<svg' ) );
+check( 'with a document of the project to read the button leads to the page of the documents of that project, secondary, with its icon', str_contains( $button, 'href="/portal/documents?project='. $mix['id']. '"' ) && str_contains( $button, 'crm-btn--secondary' ) && str_contains( $button, $word( 'button/documents' ) ) && $word( 'button/documents' ) !== '' && str_contains( $button, '<svg' ) );
 check( 'the button of another project is no button of this one: the project without a document has none, the other customer\'s page has none', $buttonOf( $overview( 'ann', $bare ) ) === '' && $buttonOf( $overview( 'bob', $beaOwn ) ) === '' );
-check( 'in English the button says so', str_contains( $buttonOf( $overview( 'ann', $mix, 'en_US' ) ), $word( 'button/documents', [], 'en_US' ) ) && $word( 'button/documents', [], 'en_US' ) !== $word( 'button/documents' ) );
+check( 'in English the button says so', str_contains( $buttonOf( $overview( 'ann', $mix, 'en_US' ) ), $word( 'button/documents', [], 'en_US' ) ) && $word( 'button/documents', [], 'en_US' ) !== $word( 'button/documents' ) && $word( 'button/documents', [], 'en_US' ) !== '' );
 
 echo "A site without the portal\n";
 

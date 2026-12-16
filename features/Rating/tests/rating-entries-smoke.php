@@ -19,6 +19,10 @@ require $root. '/tests/harness.php';
 
 $dir = dirname( __DIR__ );
 $type = require $dir. '/install/rating.php';
+// The words the unit delivers, and the sentence and the count of votes a page draws from them
+$unit = [ 'de_DE' => require $dir. '/install/text/de_DE.php', 'en_US' => require $dir. '/install/text/en_US.php' ];
+$said = static fn( string $locale, string $score ): string => htmlspecialchars( str_replace( '{score}', $score, $unit[$locale]['[[/feature/rating/score/said]]'] ), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8' );
+$votes = static fn( string $locale, int $count, string $number ): string => htmlspecialchars( str_replace( '{count}', $number, $unit[$locale][$count === 1 ? '[[/feature/rating/count/one]]' : '[[/feature/rating/count/many]]'] ), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8' );
 
 /**
  *	A project with Basis and the feature on and a page of its own for every call the suite draws
@@ -265,18 +269,19 @@ $star = static function( string $fill ): string {
 	return '<svg class="rating-star rating-star--'. $fill. '" viewBox="0 0 24 24" focusable="false"><path class="rating-star-fill" d="'. $d. '"/><path d="'. $d. '"/></svg>';
 };
 $stars = static fn( string ...$fills ): string => '<span class="rating-stars" aria-hidden="true">'. implode( '', array_map( $star, $fills ) ). '</span>';
-$anna = '<div class="rating">'. $stars( 'full', 'full', 'full', 'full', 'full' ). '<span class="rating-value">4,8 von 5 Sternen</span><span class="rating-text">Sehr gut.'."\n".'Zweite Zeile.</span> <span class="rating-name">Anna</span> <span class="rating-count">127 Bewertungen</span> <span class="rating-by"><a class="rating-link" href="https://example.com/a?x=1&amp;y=2">bei Google</a></span></div>';
+$anna = '<div class="rating">'. $stars( 'full', 'full', 'full', 'full', 'full' ). '<span class="rating-value">'. $said( 'de_DE', '4,8' ). '</span><span class="rating-text">Sehr gut.'."\n".'Zweite Zeile.</span> <span class="rating-name">Anna</span> <span class="rating-count">'. $votes( 'de_DE', 127, '127' ). '</span> <span class="rating-by"><a class="rating-link" href="https://example.com/a?x=1&amp;y=2">bei Google</a></span></div>';
 check( 'an entry is drawn whole: the stars and the score, then the text with its line break, the name, the votes and the source with its link, each escaped once', $get( 'anna' ) === $anna );
 check( 'a look of the single rating keeps its class beside the class rating, so that the rules of the list and those of the look both apply',
 	str_starts_with( \Nino\Modules\Rating::componentRatingEntry( $appData, [ 'class' => 'rating-entry rating-entry--look-card', 'entry' => 'anna', 'show' => 'both' ], '', [] ), '<div class="rating rating-entry--look-card">' ) === true );
-check( 'in English the sentence, the votes and the text are English, and the number has a point', str_contains( $get( 'anna', $inEnglish ), '<span class="rating-value">4.8 out of 5 stars</span><span class="rating-text">Very good.</span>' ) === true && str_contains( $get( 'anna', $inEnglish ), '127 ratings' ) === true );
+check( 'in English the sentence, the votes and the text are English, and the number has a point', str_contains( $get( 'anna', $inEnglish ), '<span class="rating-value">'. $said( 'en_US', '4.8' ). '</span><span class="rating-text">Very good.</span>' ) === true && str_contains( $get( 'anna', $inEnglish ), $votes( 'en_US', 127, '127' ) ) === true
+	&& $unit['en_US']['[[/feature/rating/score/said]]'] !== $unit['de_DE']['[[/feature/rating/score/said]]'] && $unit['en_US']['[[/feature/rating/count/many]]'] !== $unit['de_DE']['[[/feature/rating/count/many]]'] );
 check( 'a text that only another language has is drawn in that one, and the tag of its language stands on it', str_contains( $get( 'ben' ), '<span class="rating-text" lang="en-US">Only in English.</span>' ) === true && str_contains( $get( 'ben', $inEnglish ), '<span class="rating-text">Only in English.</span>' ) === true );
 check( 'empty fields leave no shell: an entry with a score and a name only is the stars, the sentence and the name - no text, no votes, no source, no empty tag',
-	$get( 'cora' ) === '<div class="rating">'. $stars( 'full', 'full', 'full', 'full', 'full' ). '<span class="rating-value">4,8 von 5 Sternen</span> <span class="rating-name">Cora</span></div>' );
-check( 'one vote is the singular', str_contains( $get( 'ben' ), '<span class="rating-count">1 Bewertung</span>' ) === true );
+	$get( 'cora' ) === '<div class="rating">'. $stars( 'full', 'full', 'full', 'full', 'full' ). '<span class="rating-value">'. $said( 'de_DE', '4,8' ). '</span> <span class="rating-name">Cora</span></div>' );
+check( 'one vote is the singular', str_contains( $get( 'ben' ), '<span class="rating-count">'. $votes( 'de_DE', 1, '1' ). '</span>' ) === true && $votes( 'de_DE', 1, '1' ) !== $votes( 'de_DE', 2, '1' ) );
 check( 'show works on an entry: stars hide the sentence for the eye and keep it for a screen reader, value draws no star',
-	str_contains( $get( 'stars' ), '<span class="rating-said">4,8 von 5 Sternen</span>' ) === true && str_contains( $get( 'stars' ), 'class="rating-stars"' ) === true
-	&& str_contains( $get( 'value' ), 'class="rating-stars"' ) === false && str_contains( $get( 'value' ), '<span class="rating-value">4,8 von 5 Sternen</span>' ) === true );
+	str_contains( $get( 'stars' ), '<span class="rating-said">'. $said( 'de_DE', '4,8' ). '</span>' ) === true && str_contains( $get( 'stars' ), 'class="rating-stars"' ) === true
+	&& str_contains( $get( 'value' ), 'class="rating-stars"' ) === false && str_contains( $get( 'value' ), '<span class="rating-value">'. $said( 'de_DE', '4,8' ). '</span>' ) === true );
 check( 'with an entry the fixed attributes do not apply: score, votes, source and link of the call are not drawn', $get( 'fixedwins' ) === $anna );
 check( 'an entry that is hidden, one whose score is none (9, 4.85, -1), one that does not exist and the entry named random as an id draw nothing on the website',
 	array_filter( [ 'eli', 'fritz', 'nan', 'minus', 'ghost' ], static fn( string $word ): bool => $get( $word ) !== '' ) === [] );
@@ -377,9 +382,9 @@ echo "\nE. What stays as it was\n";
 
 $fixed = $get( 'fixed' );
 $bare = entriesSite( 'rating-entries-bare', $pages );
-check( 'a call with fixed values is the same bytes with the type full of entries, with none and with no type: the entries change nothing of it', $fixed === entriesGet( ninoSandboxDir( $bare ), '/fixed' ) && str_contains( $fixed, '<span class="rating-value">4,8 von 5 Sternen</span> <span class="rating-count">127 Bewertungen</span>' ) === true && str_contains( $fixed, 'rating-text' ) === false && str_contains( $fixed, 'rating-name' ) === false );
+check( 'a call with fixed values is the same bytes with the type full of entries, with none and with no type: the entries change nothing of it', $fixed === entriesGet( ninoSandboxDir( $bare ), '/fixed' ) && str_contains( $fixed, '<span class="rating-value">'. $said( 'de_DE', '4,8' ). '</span> <span class="rating-count">'. $votes( 'de_DE', 127, '127' ). '</span>' ) === true && str_contains( $fixed, 'rating-text' ) === false && str_contains( $fixed, 'rating-name' ) === false );
 check( 'in a loop over the entries of the type a call with the score of the entry in its fixed attributes draws as a call with fixed values: the stars and the sentence, no name and no text - and the address of a field, .score, is no score',
-	$get( 'loop' ) === '<div class="rating">'. $stars( 'full', 'full', 'full', 'full', 'full' ). '<span class="rating-value">4,8 von 5 Sternen</span></div>' && $get( 'loopdot' ) === '' );
+	$get( 'loop' ) === '<div class="rating">'. $stars( 'full', 'full', 'full', 'full', 'full' ). '<span class="rating-value">'. $said( 'de_DE', '4,8' ). '</span></div>' && $get( 'loopdot' ) === '' );
 check( 'a call among text is the div in its place, and the rest of the page is the same', str_starts_with( $get( 'among' ), 'vor <div class="rating">' ) === true && str_ends_with( $get( 'among' ), '</div> nach' ) === true );
 $words = (array) \Nino\Filesystem::getFileContent( $site, '/text/de_DE.php', [] );
 \Nino\Filesystem::putFileContent( $site, '/text/de_DE.php', [ '[[/feature/rating/score/said]]' => 'Note &amp; <b>{score}</b> &lt;5&gt;' ] + $words );

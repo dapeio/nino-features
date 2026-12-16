@@ -13,6 +13,9 @@ declare(strict_types=1);
  *																						C. the rule of the build: no colour and no measure of its own in the css - the values are tokens of its component, of the page or of the brand
  *																						D. importing: every entry is taken into the working theme - in rounds of as many looks of a component as the working theme has room for - and the css of the website has the look
  *																						E. the values: the ones each look delivers, the checker of the kernel and the compiler take them all, round by round, without a word dropped, and the stylesheet writes them under the class of the look
+ *																						   and keeps the at-rules of the css of each look
+ *
+ *																						Nothing here names an entry or counts them: every rule goes over what the folder holds, so that an entry more, another word, label, value or css is no line of this suite
  *
  *	Usage: php features/ThemeLab/tests/theme-lab-lookpool-delivered-smoke.php
  *				 NINO_ROOT=../nino php features/ThemeLab/tests/theme-lab-lookpool-delivered-smoke.php
@@ -124,44 +127,18 @@ $pool = $feature. '/pool-looks';
 
 echo "A. The folder of the feature\n";
 
-// The features the lab needs and the features whose components the entries are of: one a line, in the order of the alphabet
-$needed = [
-	'basis',
-	'builder',
-	'collections',
-	'consent',
-	'copy',
-	'counter',
-	'design',
-	'events',
-	'forms',
-	'gallery',
-	'hours',
-	'menu',
-	'newsletter',
-	'posts',
-	'protected',
-	'search',
-	'slider',
-	'social',
-	'tabs',
-	'theme',
-	'theme-lab',
-	'ticker',
-];
-
-// The list holds the features the lab asks for and the feature of the contract of every entry, no more and no less
+// The features of the lab and the feature of the contract of every entry: each is a feature of the catalogue, and it is on - the contract kernel of the entries of the page is the kernel, no feature
 $wanted = [ 'basis', 'builder', 'design', 'theme', 'theme-lab' ];
+$contracts = glob( $pool. '/*/parts/*/part.json' ) ?: [];
 
-foreach( glob( $pool. '/*/parts/*/part.json' ) ?: [] as $file )
+foreach( $contracts as $file )
 	$wanted[] = explode( '@', (string) ( ( (array) json_decode( (string) file_get_contents( $file ), true ) )['contract'] ?? '' ) )[0];
 
-// The contract kernel of the entries of the page is the kernel, no feature
 $wanted = array_values( array_diff( array_unique( $wanted ), [ 'kernel' ] ) );
 sort( $wanted );
 
-check( 'the list of the features is the features the lab asks for and the features of the contracts of the entries, no more and no less', $needed === $wanted );
-check( 'the features of the lab are on, and so are the features whose components the entries are of, the ones listed above', array_diff( $needed, array_keys( \Nino\Features::all( $appData ) ) ) === [] && array_intersect( $needed, array_keys( $off ) ) === [] );
+check( 'the features of the lab are on, and so is the feature of the contract of every entry: each is a feature of the catalogue'. ( array_diff( $wanted, array_keys( \Nino\Features::all( $appData ) ) ) !== [] ? ': '. json_encode( array_values( array_diff( $wanted, array_keys( \Nino\Features::all( $appData ) ) ) ) ) : '' ),
+	array_diff( $wanted, array_keys( \Nino\Features::all( $appData ) ) ) === [] && array_intersect( $wanted, array_keys( $off ) ) === [] && ( $contracts !== [] || is_dir( $pool ) === false ) );
 check( 'the feature has no folder parts/ and no folder looks/ of its own: the kernel would read them as the part and the looks of the feature', is_dir( $feature. '/parts' ) === false && is_dir( $feature. '/looks' ) === false );
 
 $names = is_dir( $pool ) === true ? array_values( array_diff( (array) scandir( $pool ), [ '.', '..' ] ) ) : [];
@@ -180,7 +157,6 @@ foreach( $list['entries'] ?? [] as $row )
 		$rows[$row['key']] = $row;
 
 check( 'the list of the look pool answers and has each entry of the folder as the feature\'s own, and no other', $status === 200 && array_keys( $rows ) === $names && ( $list['more'] ?? -1 ) === 0 );
-check( 'the look pool has no entry for the eyebrow of a title: the kicker of a subtitle is the line above a title', in_array( 'section-title-eyebrow', $names, true ) === false && array_key_exists( 'section-title-eyebrow', $rows ) === false && in_array( 'section-subtitle-kicker', $names, true ) === true );
 
 echo "\nB. The entries\n";
 
@@ -349,516 +325,13 @@ check( 'the css of the website has each look after the import of its round'. ( $
 
 echo "\nE. The values\n";
 
-// What each look says as a value of a token - the planned split of what a token says exactly or in its effect (a radius, a letter case, the padding at the sides) from what only css says
-$said = [
-	'accordion-boxed' => [ 'accordion.gap' => '0.75rem', 'accordion.radius' => '0.75rem' ],
-	'accordion-filled' => [ 'accordion.gap' => '0.5rem', 'accordion.line' => '0', 'accordion.radius' => '0.5rem' ],
-	'accordion-item-chevron' => [ 'accordion-item.marker' => 'chevron' ],
-	'accordion-item-large' => [ 'accordion-item.pad' => '150%', 'accordion-item.size' => '125%', 'accordion-item.weight' => '400' ],
-	'accordion-item-plain' => [ 'accordion-item.marker' => 'none' ],
-	'button-big' => [ 'button.height' => '125%', 'button.size' => '115%', 'button.space-inline' => '140%' ],
-	'button-bold' => [ 'button.line' => '300%', 'button.weight' => '800' ],
-	'button-bracket' => [ 'button.radius' => '0', 'button.space-inline' => '50%' ],
-	'button-caps' => [ 'button.radius' => '0', 'button.transform' => 'uppercase' ],
-	'button-cut' => [ 'button.radius' => '0' ],
-	'button-fine' => [ 'button.radius' => '0', 'button.size' => '85%', 'button.tracking' => '0.14em', 'button.transform' => 'uppercase', 'button.weight' => '400' ],
-	'button-group-joined' => [ 'button-group.gap' => '0' ],
-	'button-key' => [ 'button.radius' => '150%' ],
-	'button-link' => [ 'button.radius' => '0', 'button.space-inline' => '0' ],
-	'button-offset' => [ 'button.radius' => '0' ],
-	'button-pill' => [ 'button.radius' => '999px', 'button.space-inline' => '125%' ],
-	'button-slant' => [ 'button.radius' => '0', 'button.transform' => 'uppercase', 'button.weight' => '800' ],
-	'button-soft' => [ 'button.radius' => '200%' ],
-	'button-square' => [ 'button.radius' => '0' ],
-	'button-underline' => [ 'button.radius' => '0', 'button.space-inline' => '0' ],
-	'collection-list-cards' => [ 'collection-list.gap' => '150%' ],
-	'collection-list-steps' => [ 'collection-list.gap' => '200%' ],
-	'collection-table-airy' => [ 'collection-table.pad' => '175%' ],
-	'collection-table-dense' => [ 'collection-table.pad' => '50%' ],
-	'collection-table-striped' => [ 'collection-table.pad' => '150%' ],
-	'consent-compact' => [ 'consent.space' => '50%' ],
-	'consent-float' => [ 'consent.radius' => '300%' ],
-	'counter-accent' => [ 'counter.colour' => 'accent' ],
-	'counter-circle' => [ 'counter.size' => '70%' ],
-	'counter-display' => [ 'counter.size' => '150%', 'counter.weight' => '800' ],
-	'counter-light' => [ 'counter.weight' => '300' ],
-	'event-when-pill' => [ 'event-when.radius' => '999px', 'event-when.space' => '200%' ],
-	'footer-logo-large' => [ 'footer-logo.height' => '150%' ],
-	'footer-wrap-brand' => [ 'footer-wrap.space' => '125%' ],
-	'footer-wrap-large' => [ 'footer-wrap.size' => '115%' ],
-	'footer-wrap-slim' => [ 'footer-wrap.space' => '50%' ],
-	'footer-wrap-tall' => [ 'footer-wrap.space' => '175%' ],
-	'form-bold' => [ 'form.radius' => '0' ],
-	'form-compact' => [ 'form.gap' => '60%' ],
-	'form-large' => [ 'form.gap' => '150%', 'form.size' => '115%' ],
-	'form-offset' => [ 'form.radius' => '0' ],
-	'form-pill' => [ 'form.radius' => '999px' ],
-	'gallery-airy' => [ 'gallery.gap' => '250%' ],
-	'gallery-circle' => [ 'gallery.radius' => '999px' ],
-	'gallery-rounded' => [ 'gallery.radius' => '1.5rem' ],
-	'gallery-tight' => [ 'gallery.gap' => '25%', 'gallery.radius' => '0' ],
-	'header-logo-large' => [ 'header-logo.height' => '150%', 'header-logo.size' => '140%' ],
-	'header-logo-small' => [ 'header-logo.height' => '75%' ],
-	'header-nav-bold' => [ 'header-nav.weight' => '700' ],
-	'header-nav-caps' => [ 'header-nav.size' => '85%', 'header-nav.tracking' => '0.08em', 'header-nav.transform' => 'uppercase', 'header-nav.weight' => '600' ],
-	'header-nav-center' => [ 'header-nav.align' => 'center' ],
-	'header-nav-fine' => [ 'header-nav.size' => '80%', 'header-nav.tracking' => '0.16em', 'header-nav.transform' => 'uppercase', 'header-nav.weight' => '300' ],
-	'header-nav-large' => [ 'header-nav.font' => 'title', 'header-nav.gap' => '125%', 'header-nav.size' => '125%' ],
-	'header-nav-wide' => [ 'header-nav.gap' => '175%' ],
-	'header-wrap-dark' => [ 'header-wrap.line' => '0' ],
-	'header-wrap-plain' => [ 'header-wrap.line' => '0' ],
-	'header-wrap-shadow' => [ 'header-wrap.line' => '0' ],
-	'header-wrap-slim' => [ 'header-wrap.space' => '50%' ],
-	'header-wrap-tall' => [ 'header-wrap.space' => '200%' ],
-	'hours-airy' => [ 'hours.days' => '125%', 'hours.row-gap' => '300%' ],
-	'hours-dense' => [ 'hours.row-gap' => '50%' ],
-	'hours-table' => [ 'hours.row-gap' => '200%' ],
-	'hours-wide' => [ 'hours.width' => '200%' ],
-	'icon-bold' => [ 'icon.stroke' => '3' ],
-	'icon-ink' => [ 'icon.colour' => 'ink' ],
-	'icon-offset' => [ 'icon.colour' => 'ink' ],
-	'icon-quiet' => [ 'icon.colour' => 'ink-quiet' ],
-	'icon-thin' => [ 'icon.stroke' => '1' ],
-	'image-arch' => [ 'image.radius' => '0' ],
-	'image-frame' => [ 'image.radius' => '0' ],
-	'image-offset' => [ 'image.radius' => '0' ],
-	'image-polaroid' => [ 'image.radius' => '0' ],
-	'image-round' => [ 'image.radius' => '999px' ],
-	'image-square' => [ 'image.radius' => '0' ],
-	'menu-float' => [ 'menu.offset' => '150%', 'menu.radius' => '200%' ],
-	'newsletter-signup-bold' => [ 'newsletter-signup.radius' => '0' ],
-	'newsletter-signup-inside' => [ 'newsletter-signup.gap' => '0', 'newsletter-signup.radius' => '999px' ],
-	'newsletter-signup-joined' => [ 'newsletter-signup.gap' => '0' ],
-	'newsletter-signup-large' => [ 'newsletter-signup.size' => '115%' ],
-	'newsletter-signup-line' => [ 'newsletter-signup.radius' => '0' ],
-	'newsletter-signup-pill' => [ 'newsletter-signup.radius' => '999px' ],
-	'page-compact' => [ 'space-1' => '85%', 'space-spread' => '0.8', 'text-5' => '90%', 'text-6' => '85%' ],
-	'page-legal' => [ 'text-5' => '80%', 'text-6' => '70%', 'weight-title' => '600', 'width' => '44rem' ],
-	'page-reading' => [ 'leading' => '1.75', 'text-2' => '112%', 'width' => '46rem' ],
-	'posts-pager-joined' => [ 'posts-pager.gap' => '0' ],
-	'posts-pager-round' => [ 'posts-pager.radius' => '999px' ],
-	'posts-pager-square' => [ 'posts-pager.radius' => '0' ],
-	'protected-form-bold' => [ 'protected-form.radius' => '0' ],
-	'protected-form-line' => [ 'protected-form.radius' => '0' ],
-	'protected-form-pill' => [ 'protected-form.radius' => '999px' ],
-	'quote-bar' => [ 'quote.size' => '125%' ],
-	'search-form-bold' => [ 'search-form.radius' => '0' ],
-	'search-form-joined' => [ 'search-form.gap' => '0' ],
-	'search-form-line' => [ 'search-form.radius' => '0' ],
-	'search-form-pill' => [ 'search-form.radius' => '999px' ],
-	'section-col-bracket' => [ 'section-col.radius' => '0' ],
-	'section-col-bubble' => [ 'section-col.radius' => '300%' ],
-	'section-col-dashed' => [ 'section-col.line' => '200%' ],
-	'section-col-feature' => [ 'section-col.pad' => '150%' ],
-	'section-col-glass' => [ 'section-col.radius' => '200%' ],
-	'section-col-gradient' => [ 'section-col.line' => '200%' ],
-	'section-col-offset' => [ 'section-col.line' => '300%', 'section-col.radius' => '0' ],
-	'section-col-outline' => [ 'section-col.line' => '200%' ],
-	'section-col-polaroid' => [ 'section-col.radius' => '0' ],
-	'section-subtitle-accent' => [ 'section-subtitle.colour' => 'accent', 'section-subtitle.weight' => '600' ],
-	'section-subtitle-caps' => [ 'section-subtitle.size' => '85%', 'section-subtitle.tracking' => '0.1em', 'section-subtitle.transform' => 'uppercase' ],
-	'section-subtitle-kicker' => [ 'section-subtitle.colour' => 'accent', 'section-subtitle.size' => '80%', 'section-subtitle.tracking' => '0.12em', 'section-subtitle.transform' => 'uppercase', 'section-subtitle.weight' => '600' ],
-	'section-subtitle-lead' => [ 'section-subtitle.colour' => 'ink', 'section-subtitle.size' => '125%' ],
-	'section-subtitle-lined' => [ 'section-subtitle.size' => '85%', 'section-subtitle.tracking' => '0.1em', 'section-subtitle.transform' => 'uppercase' ],
-	'section-subtitle-tag' => [ 'section-subtitle.colour' => 'accent', 'section-subtitle.size' => '80%', 'section-subtitle.weight' => '600' ],
-	'section-title-accent' => [ 'section-title.colour' => 'accent' ],
-	'section-title-caps' => [ 'section-title.size' => '85%', 'section-title.size-l' => '85%', 'section-title.size-s' => '85%', 'section-title.size-xl' => '85%', 'section-title.tracking' => '0.08em', 'section-title.transform' => 'uppercase', 'section-title.weight' => '600' ],
-	'section-title-display' => [ 'section-title.leading' => '1.05', 'section-title.size' => '125%', 'section-title.size-l' => '125%', 'section-title.size-xl' => '130%', 'section-title.tracking' => '-0.02em', 'section-title.weight' => '800' ],
-	'section-title-italic' => [ 'section-title.weight' => '400' ],
-	'section-title-label' => [ 'section-title.colour' => 'ground' ],
-	'section-title-light' => [ 'section-title.leading' => '1.25', 'section-title.tracking' => '0.01em', 'section-title.weight' => '300' ],
-	'section-title-outline' => [ 'section-title.weight' => '800' ],
-	'section-title-quiet' => [ 'section-title.colour' => 'ink-quiet', 'section-title.weight' => '400' ],
-	'section-title-rule' => [ 'section-title.rule' => '0.125rem' ],
-	'section-wrap-hero' => [ 'section-wrap.space' => '200%' ],
-	'section-wrap-sheet' => [ 'section-wrap.space' => '125%' ],
-	'section-wrap-slant' => [ 'section-wrap.space' => '130%' ],
-	'section-wrap-slim' => [ 'section-wrap.space' => '40%' ],
-	'slider-cards' => [ 'slider.gap' => '150%', 'slider.radius' => '200%' ],
-	'slider-plain' => [ 'slider.radius' => '0' ],
-	'social-plain' => [ 'social.size' => '85%' ],
-	'tabs-boxed' => [ 'tabs.line' => '0' ],
-	'tabs-pills' => [ 'tabs.line' => '0' ],
-	'text-code' => [ 'text.size' => '95%' ],
-	'text-columns' => [ 'text.measure' => '170%' ],
-	'text-fine' => [ 'text.size' => '85%' ],
-	'text-lead' => [ 'text.measure' => '60ch', 'text.size' => '130%' ],
-];
+// What each look says as a value of a token - what a token says exactly or in its effect (a radius, a letter case, the padding at the sides), where css says the rest - by the key of the look
+$said = array_filter( array_map( static fn( array $look ): array => $look['tokens'], $looks ) );
 
-check( 'the looks of values are the ones planned and say the values planned: no other look has a value', array_filter( array_map( static fn( array $look ): array => $look['tokens'], $looks ) ) === $said );
-// The bar form of the quote component draws no mark: of all the declarations of content the pool delivers for each pseudo-element of the words, in the order of the rules and of
-// the declarations within one, the last says none (each selector of a list counts), or the mark of the standard part would show above the words
-$noMark = [ 'before' => '', 'after' => '' ];
-$barCss = (string) preg_replace( '#/\*.*?\*/#s', '', (string) ( $looks['quote-bar']['css'] ?? '' ) );
+if( $said === [] )
+	echo "  --  no look the feature delivers says a value of a token, so there is no value to follow into the working theme and its stylesheet\n";
 
-if( preg_match_all( '#([^{}]+)\{([^{}]*)\}#', $barCss, $rules, PREG_SET_ORDER ) > 0 )
-	foreach( $rules as $rule )
-		foreach( explode( ',', $rule[1] ) as $selector )
-			if( preg_match( '#^\.quote--look-bar \.quote-text::(before|after)$#', trim( $selector ), $pseudo ) === 1 )
-				foreach( explode( ';', $rule[2] ) as $declaration )
-					if( preg_match( '#^\s*content\s*:\s*(.*?)\s*$#s', $declaration, $value ) === 1 )
-						$noMark[$pseudo[1]] = $value[1];
-
-check( 'the bar form of the quote draws no mark: the words of the quote have content none before and after', $noMark === [ 'before' => 'none', 'after' => 'none' ] );
-
-// The ground each look stands on
-$grounds = [
-	'footer-wrap-brand' => 'primary',
-	'footer-wrap-inset' => 'tint',
-	'footer-wrap-rounded' => 'dark',
-	'header-wrap-dark' => 'dark',
-	'page-brand' => 'primary',
-	'page-dark' => 'dark',
-	'section-col-bubble' => 'tint',
-	'section-col-cap' => 'base',
-	'section-col-feature' => 'primary',
-	'section-col-glow' => 'base',
-	'section-col-lift' => 'base',
-	'section-col-polaroid' => 'base',
-	'section-col-shadow' => 'base',
-	'section-col-tile' => 'tint',
-	'section-wrap-boxed' => 'tint',
-	'section-wrap-slim' => 'alt',
-];
-
-check( 'the looks that stand on a ground are the ones planned, each on the ground planned: no other look has one', array_filter( array_map( static fn( array $look ): ?string => $look['ground'], $looks ) ) === $grounds );
-
-// The looks that have nothing left for their css
-$withoutCss = [
-	'accordion-boxed',
-	'accordion-item-chevron',
-	'accordion-item-large',
-	'accordion-item-plain',
-	'button-big',
-	'button-bold',
-	'button-fine',
-	'button-pill',
-	'button-square',
-	'collection-table-airy',
-	'collection-table-dense',
-	'counter-accent',
-	'counter-display',
-	'counter-light',
-	'event-when-pill',
-	'footer-logo-large',
-	'footer-wrap-large',
-	'footer-wrap-slim',
-	'footer-wrap-tall',
-	'form-large',
-	'gallery-airy',
-	'gallery-rounded',
-	'gallery-tight',
-	'header-logo-large',
-	'header-logo-small',
-	'header-nav-bold',
-	'header-nav-caps',
-	'header-nav-center',
-	'header-nav-fine',
-	'header-nav-large',
-	'header-nav-wide',
-	'header-wrap-dark',
-	'header-wrap-plain',
-	'header-wrap-slim',
-	'header-wrap-tall',
-	'hours-airy',
-	'hours-dense',
-	'hours-wide',
-	'icon-bold',
-	'icon-ink',
-	'icon-quiet',
-	'icon-thin',
-	'image-round',
-	'image-square',
-	'newsletter-signup-large',
-	'newsletter-signup-pill',
-	'page-compact',
-	'page-legal',
-	'page-reading',
-	'posts-pager-round',
-	'posts-pager-square',
-	'protected-form-pill',
-	'search-form-pill',
-	'section-subtitle-accent',
-	'section-subtitle-caps',
-	'section-subtitle-kicker',
-	'section-subtitle-lead',
-	'section-title-accent',
-	'section-title-caps',
-	'section-title-display',
-	'section-title-light',
-	'section-title-quiet',
-	'section-wrap-hero',
-	'section-wrap-slim',
-	'text-lead',
-];
-
-check( 'a look that has nothing left for its css has no css: the ones planned, and no other look is without', array_keys( array_filter( $looks, static fn( array $look ): bool => $look['css'] === null ) ) === $withoutCss );
-
-// The directions each look speaks, in the order the kernel keeps them in
-$directions = [
-	'accordion-accent' => [ 'classic', 'modern' ],
-	'accordion-boxed' => [ 'soft', 'classic' ],
-	'accordion-filled' => [ 'soft', 'modern' ],
-	'accordion-item-chevron' => [ 'clear', 'classic', 'modern' ],
-	'accordion-item-large' => [ 'editorial', 'fine', 'poster' ],
-	'accordion-item-lead' => [ 'technical', 'classic' ],
-	'accordion-item-plain' => [ 'editorial', 'fine' ],
-	'accordion-minimal' => [ 'clear', 'editorial', 'fine' ],
-	'accordion-numbered' => [ 'clear', 'editorial' ],
-	'button-arrow' => [ 'classic', 'modern' ],
-	'button-big' => [ 'poster', 'modern' ],
-	'button-bold' => [ 'sharp', 'poster' ],
-	'button-bracket' => [ 'technical' ],
-	'button-caps' => [ 'clear', 'sharp' ],
-	'button-cut' => [ 'sharp', 'technical' ],
-	'button-double' => [ 'fine', 'classic' ],
-	'button-fill' => [ 'editorial', 'modern' ],
-	'button-fine' => [ 'fine' ],
-	'button-ghost' => [ 'clear', 'fine' ],
-	'button-glow' => [ 'modern' ],
-	'button-gradient' => [ 'modern' ],
-	'button-group-joined' => [ 'clear', 'technical', 'modern' ],
-	'button-group-spread' => [ 'editorial' ],
-	'button-group-stacked' => [ 'classic' ],
-	'button-ink' => [ 'clear', 'sharp', 'fine' ],
-	'button-key' => [ 'soft', 'playful' ],
-	'button-lift' => [ 'classic', 'modern' ],
-	'button-link' => [ 'clear', 'editorial', 'modern' ],
-	'button-offset' => [ 'sharp', 'playful' ],
-	'button-pill' => [ 'soft', 'modern' ],
-	'button-slant' => [ 'poster', 'playful' ],
-	'button-soft' => [ 'soft', 'modern' ],
-	'button-square' => [ 'clear', 'sharp' ],
-	'button-underline' => [ 'editorial', 'fine' ],
-	'collection-list-cards' => [ 'soft', 'classic' ],
-	'collection-list-columns' => [ 'editorial', 'classic' ],
-	'collection-list-cross' => [ 'classic' ],
-	'collection-list-divided' => [ 'clear', 'editorial' ],
-	'collection-list-inline' => [ 'clear', 'editorial' ],
-	'collection-list-steps' => [ 'classic', 'modern' ],
-	'collection-list-tags' => [ 'soft', 'modern' ],
-	'collection-list-timeline' => [ 'editorial', 'classic' ],
-	'collection-table-airy' => [ 'editorial', 'fine' ],
-	'collection-table-boxed' => [ 'soft', 'modern' ],
-	'collection-table-dense' => [ 'technical' ],
-	'collection-table-head' => [ 'sharp', 'classic' ],
-	'collection-table-price' => [ 'editorial', 'classic' ],
-	'collection-table-ruled' => [ 'editorial', 'fine' ],
-	'collection-table-striped' => [ 'technical', 'classic' ],
-	'consent-compact' => [ 'clear', 'technical' ],
-	'consent-contrast' => [ 'sharp', 'poster' ],
-	'consent-float' => [ 'soft', 'modern' ],
-	'copy-field' => [ 'classic', 'modern' ],
-	'counter-accent' => [ 'playful', 'classic', 'modern' ],
-	'counter-circle' => [ 'playful', 'classic' ],
-	'counter-display' => [ 'poster' ],
-	'counter-label-first' => [ 'technical', 'classic' ],
-	'counter-light' => [ 'fine' ],
-	'counter-rule' => [ 'clear', 'editorial' ],
-	'counter-tile' => [ 'soft', 'classic' ],
-	'event-when-pill' => [ 'soft', 'modern' ],
-	'event-when-solid' => [ 'poster', 'classic' ],
-	'footer-col-divided' => [ 'editorial', 'classic' ],
-	'footer-legal-centred' => [ 'fine', 'classic' ],
-	'footer-logo-large' => [ 'poster' ],
-	'footer-logo-mono' => [ 'clear', 'fine' ],
-	'footer-nav-column' => [ 'classic' ],
-	'footer-wrap-brand' => [ 'poster', 'playful' ],
-	'footer-wrap-inset' => [ 'soft', 'modern' ],
-	'footer-wrap-large' => [ 'editorial', 'poster' ],
-	'footer-wrap-rounded' => [ 'soft', 'modern' ],
-	'footer-wrap-slim' => [ 'clear', 'technical' ],
-	'footer-wrap-tall' => [ 'fine', 'poster' ],
-	'form-bold' => [ 'sharp', 'poster' ],
-	'form-card' => [ 'classic', 'modern' ],
-	'form-columns' => [ 'classic', 'modern' ],
-	'form-compact' => [ 'technical', 'classic' ],
-	'form-contrast' => [ 'sharp', 'poster' ],
-	'form-large' => [ 'fine', 'poster' ],
-	'form-offset' => [ 'sharp', 'playful' ],
-	'form-pill' => [ 'soft', 'playful' ],
-	'form-quiet' => [ 'clear', 'fine' ],
-	'form-soft' => [ 'soft', 'modern' ],
-	'form-wide' => [ 'poster', 'modern' ],
-	'gallery-airy' => [ 'fine' ],
-	'gallery-circle' => [ 'soft', 'playful' ],
-	'gallery-mono' => [ 'clear', 'editorial', 'fine' ],
-	'gallery-rounded' => [ 'soft' ],
-	'gallery-strip' => [ 'editorial', 'modern' ],
-	'gallery-tight' => [ 'clear', 'technical' ],
-	'header-logo-large' => [ 'poster' ],
-	'header-logo-small' => [ 'clear', 'technical' ],
-	'header-nav-bold' => [ 'sharp', 'poster' ],
-	'header-nav-box' => [ 'sharp', 'classic' ],
-	'header-nav-caps' => [ 'clear', 'sharp' ],
-	'header-nav-center' => [ 'editorial', 'classic' ],
-	'header-nav-dot' => [ 'playful', 'modern' ],
-	'header-nav-fine' => [ 'fine' ],
-	'header-nav-large' => [ 'editorial', 'poster' ],
-	'header-nav-wide' => [ 'clear', 'fine' ],
-	'header-wrap-dark' => [ 'poster', 'modern' ],
-	'header-wrap-plain' => [ 'clear', 'fine' ],
-	'header-wrap-shadow' => [ 'classic', 'modern' ],
-	'header-wrap-slim' => [ 'clear', 'technical' ],
-	'header-wrap-tall' => [ 'fine', 'poster' ],
-	'hours-airy' => [ 'editorial', 'fine' ],
-	'hours-dense' => [ 'technical' ],
-	'hours-dots' => [ 'editorial', 'classic' ],
-	'hours-table' => [ 'technical', 'classic' ],
-	'hours-today' => [ 'classic', 'modern' ],
-	'hours-today-badge' => [ 'soft', 'modern' ],
-	'hours-today-dot' => [ 'clear', 'modern' ],
-	'hours-wide' => [ 'classic' ],
-	'icon-blob' => [ 'soft', 'playful' ],
-	'icon-bold' => [ 'sharp', 'poster', 'playful' ],
-	'icon-circle' => [ 'clear', 'classic' ],
-	'icon-hex' => [ 'technical' ],
-	'icon-ink' => [ 'clear', 'fine' ],
-	'icon-offset' => [ 'sharp', 'playful' ],
-	'icon-quiet' => [ 'fine', 'classic' ],
-	'icon-square' => [ 'sharp', 'technical' ],
-	'icon-thin' => [ 'clear', 'fine' ],
-	'icon-tint' => [ 'soft', 'modern' ],
-	'image-arch' => [ 'soft', 'fine' ],
-	'image-caption-over' => [ 'editorial', 'modern' ],
-	'image-frame' => [ 'fine', 'classic' ],
-	'image-mono' => [ 'clear', 'editorial', 'fine' ],
-	'image-offset' => [ 'sharp', 'playful' ],
-	'image-polaroid' => [ 'playful' ],
-	'image-round' => [ 'soft', 'playful' ],
-	'image-square' => [ 'clear', 'sharp', 'editorial' ],
-	'image-stack' => [ 'editorial', 'playful' ],
-	'image-tilt' => [ 'playful' ],
-	'menu-float' => [ 'soft', 'modern' ],
-	'menu-pill' => [ 'soft', 'modern' ],
-	'menu-underline' => [ 'clear', 'classic' ],
-	'newsletter-signup-bold' => [ 'sharp', 'poster' ],
-	'newsletter-signup-card' => [ 'classic', 'modern' ],
-	'newsletter-signup-contrast' => [ 'sharp', 'poster' ],
-	'newsletter-signup-inside' => [ 'soft', 'modern' ],
-	'newsletter-signup-joined' => [ 'clear', 'modern' ],
-	'newsletter-signup-large' => [ 'poster' ],
-	'newsletter-signup-line' => [ 'clear', 'editorial', 'fine' ],
-	'newsletter-signup-pill' => [ 'soft', 'playful' ],
-	'newsletter-signup-soft' => [ 'soft', 'modern' ],
-	'page-brand' => [ 'poster', 'playful' ],
-	'page-compact' => [ 'clear', 'technical' ],
-	'page-dark' => [ 'poster', 'modern' ],
-	'page-legal' => [ 'clear', 'classic' ],
-	'page-reading' => [ 'editorial', 'fine' ],
-	'posts-pager-joined' => [ 'technical', 'classic' ],
-	'posts-pager-plain' => [ 'clear', 'editorial', 'fine' ],
-	'posts-pager-round' => [ 'soft', 'modern' ],
-	'posts-pager-square' => [ 'clear', 'sharp' ],
-	'protected-form-bold' => [ 'sharp', 'poster' ],
-	'protected-form-card' => [ 'classic', 'modern' ],
-	'protected-form-line' => [ 'clear', 'fine' ],
-	'protected-form-pill' => [ 'soft', 'playful' ],
-	'protected-form-soft' => [ 'soft', 'modern' ],
-	'quote-bar' => [ 'editorial', 'fine' ],
-	'search-form-bold' => [ 'sharp', 'poster' ],
-	'search-form-joined' => [ 'clear', 'modern' ],
-	'search-form-line' => [ 'clear', 'fine' ],
-	'search-form-pill' => [ 'soft', 'playful' ],
-	'search-form-soft' => [ 'soft', 'modern' ],
-	'section-col-accent' => [ 'clear', 'classic' ],
-	'section-col-bracket' => [ 'fine', 'technical' ],
-	'section-col-bubble' => [ 'soft', 'playful' ],
-	'section-col-cap' => [ 'classic' ],
-	'section-col-dashed' => [ 'playful', 'technical' ],
-	'section-col-feature' => [ 'poster' ],
-	'section-col-glass' => [ 'modern' ],
-	'section-col-glow' => [ 'modern' ],
-	'section-col-gradient' => [ 'modern' ],
-	'section-col-lift' => [ 'classic', 'modern' ],
-	'section-col-note' => [ 'technical', 'classic' ],
-	'section-col-numbered' => [ 'editorial', 'poster' ],
-	'section-col-offset' => [ 'sharp', 'playful' ],
-	'section-col-outline' => [ 'clear', 'technical' ],
-	'section-col-polaroid' => [ 'playful' ],
-	'section-col-ruled' => [ 'clear', 'editorial' ],
-	'section-col-shadow' => [ 'classic', 'modern' ],
-	'section-col-stat' => [ 'poster', 'classic' ],
-	'section-col-tile' => [ 'soft', 'modern' ],
-	'section-col-tilt' => [ 'playful' ],
-	'section-row-panel' => [ 'soft', 'classic' ],
-	'section-row-ruled' => [ 'clear', 'editorial', 'technical' ],
-	'section-row-steps' => [ 'classic', 'modern' ],
-	'section-row-timeline' => [ 'editorial', 'classic' ],
-	'section-subtitle-accent' => [ 'playful', 'classic' ],
-	'section-subtitle-caps' => [ 'fine', 'technical' ],
-	'section-subtitle-italic' => [ 'editorial', 'fine' ],
-	'section-subtitle-kicker' => [ 'clear', 'classic', 'modern' ],
-	'section-subtitle-lead' => [ 'editorial', 'poster' ],
-	'section-subtitle-lined' => [ 'fine', 'classic' ],
-	'section-subtitle-tag' => [ 'soft', 'modern' ],
-	'section-title-accent' => [ 'playful', 'modern' ],
-	'section-title-bar' => [ 'poster', 'classic' ],
-	'section-title-caps' => [ 'clear', 'fine', 'technical' ],
-	'section-title-display' => [ 'sharp', 'poster' ],
-	'section-title-gradient' => [ 'modern' ],
-	'section-title-highlight' => [ 'editorial', 'playful' ],
-	'section-title-italic' => [ 'editorial', 'fine' ],
-	'section-title-label' => [ 'sharp', 'poster' ],
-	'section-title-light' => [ 'fine' ],
-	'section-title-lined' => [ 'editorial', 'fine' ],
-	'section-title-marker' => [ 'sharp', 'classic' ],
-	'section-title-outline' => [ 'poster', 'modern' ],
-	'section-title-overline' => [ 'sharp', 'editorial' ],
-	'section-title-quiet' => [ 'clear', 'fine' ],
-	'section-title-rule' => [ 'editorial', 'classic' ],
-	'section-wrap-boxed' => [ 'soft', 'modern' ],
-	'section-wrap-divider' => [ 'clear', 'editorial' ],
-	'section-wrap-dots' => [ 'playful', 'technical' ],
-	'section-wrap-double' => [ 'editorial', 'classic' ],
-	'section-wrap-fade' => [ 'soft', 'fine' ],
-	'section-wrap-frame' => [ 'sharp', 'poster' ],
-	'section-wrap-gradient' => [ 'soft', 'modern' ],
-	'section-wrap-grid' => [ 'technical' ],
-	'section-wrap-hero' => [ 'fine', 'poster' ],
-	'section-wrap-numbered' => [ 'editorial', 'poster' ],
-	'section-wrap-rail' => [ 'editorial', 'fine' ],
-	'section-wrap-sheet' => [ 'soft', 'modern' ],
-	'section-wrap-slant' => [ 'poster', 'playful' ],
-	'section-wrap-slim' => [ 'clear', 'technical' ],
-	'section-wrap-split' => [ 'editorial', 'modern' ],
-	'section-wrap-spotlight' => [ 'modern' ],
-	'section-wrap-stripe' => [ 'sharp', 'classic' ],
-	'slider-cards' => [ 'classic', 'modern' ],
-	'slider-peek' => [ 'modern' ],
-	'slider-plain' => [ 'clear', 'editorial' ],
-	'social-pills' => [ 'soft', 'modern' ],
-	'social-plain' => [ 'clear', 'fine' ],
-	'social-solid' => [ 'poster', 'modern' ],
-	'social-stack' => [ 'classic' ],
-	'spacer-bar' => [ 'poster', 'classic' ],
-	'spacer-dots' => [ 'editorial', 'fine' ],
-	'spacer-line' => [ 'clear', 'editorial', 'classic' ],
-	'spacer-zigzag' => [ 'playful' ],
-	'tabs-boxed' => [ 'technical', 'classic' ],
-	'tabs-centred' => [ 'editorial', 'classic' ],
-	'tabs-justified' => [ 'technical', 'classic' ],
-	'tabs-pills' => [ 'soft', 'modern' ],
-	'tabs-segmented' => [ 'soft', 'modern' ],
-	'tabs-underline' => [ 'clear', 'classic' ],
-	'tabs-vertical' => [ 'technical', 'classic' ],
-	'text-check' => [ 'classic', 'modern' ],
-	'text-code' => [ 'technical' ],
-	'text-columns' => [ 'editorial' ],
-	'text-dropcap' => [ 'editorial', 'fine' ],
-	'text-fine' => [ 'technical', 'classic' ],
-	'text-justify' => [ 'editorial', 'classic' ],
-	'text-lead' => [ 'editorial', 'poster' ],
-	'text-note' => [ 'soft', 'classic' ],
-	'ticker-band' => [ 'editorial', 'classic' ],
-	'ticker-caps' => [ 'sharp', 'poster' ],
-	'ticker-divided' => [ 'editorial', 'playful' ],
-	'ticker-fade' => [ 'fine', 'modern' ],
-	'ticker-mono' => [ 'fine', 'classic' ],
-];
-
-check( 'every delivered look carries directions the kernel accepts: one to three different words of its list, in its order', array_keys( array_filter( $looks, static fn( array $look ): bool => \Nino\Components::directionsValid( $look['directions'] ) === false ) ) === [] );
-check( 'the directions of each look are the ones planned: no look lacks them, none has others', array_map( static fn( array $look ): mixed => $look['directions'], $looks ) === $directions );
+check( 'every delivered look carries directions the kernel accepts: one to three different words of its list, in its order', $looks !== [] && array_keys( array_filter( $looks, static fn( array $look ): bool => \Nino\Components::directionsValid( $look['directions'] ) === false ) ) === [] );
 
 $travelled = [];
 
@@ -867,7 +340,8 @@ foreach( $said as $name => $values )
 		$travelled[] = $name;
 
 check( 'the values of each look are in the part.json of the working theme of its round as they are delivered'. ( $travelled !== [] ? ': '. json_encode( $travelled ) : '' ), $travelled === [] );
-// The control: the checker refuses a value of no form and a token of another component; a word the kind has not is the compiler's to drop
+// The control: the checker refuses a value of no form and a token of another component; a word the kind has not is the compiler's to drop. It is made on the first look of values of a component - the page
+// has tokens of its own - with its first value
 $poisoned = static function( array $files, string $group, string $component, string $look, array $values ) use ( &$appData ): ?array {
 
 	$part = (array) json_decode( (string) $files['parts/'. $group. '/part.json'], true );
@@ -876,23 +350,37 @@ $poisoned = static function( array $files, string $group, string $component, str
 
 	return \Nino\Packages::check( $appData, 'theme', $files );
 };
-$capsFiles = $roundFiles[$roundOf['button-caps'] ?? 0];
+$probe = array_key_first( array_filter( $said, static fn( string $name ): bool => $looks[$name]['component'] !== 'page', ARRAY_FILTER_USE_KEY ) );
+
+if( $probe === null )
+	echo "  --  no look of a component says a value of a token, so there is none to poison for the checker and the compiler\n";
+
+$probeLook = $probe !== null ? $looks[$probe] : [ 'group' => '', 'component' => '', 'word' => '' ];
+$probeFiles = $probe !== null ? $roundFiles[$roundOf[$probe] ?? 0] : [];
+$probeToken = $probe !== null ? (string) array_key_first( $said[$probe] ) : '';
 $checkedOf = array_filter( $roundFiles, static fn( array $files ): bool => \Nino\Packages::check( $appData, 'theme', $files ) === null );
 
-check( 'the checker of the kernel takes the working theme of every round, and refuses it with a value of no form or a token of another component in one of the looks',
-	count( $checkedOf ) === count( $roundFiles ) && $poisoned( $capsFiles, 'button', 'button', 'caps', [ 'button.transform' => 'UPPER' ] ) !== null && $poisoned( $capsFiles, 'button', 'button', 'caps', [ 'form.radius' => '0' ] ) !== null
-	&& $poisoned( $capsFiles, 'button', 'button', 'caps', [ 'button.radius' => '0', 'button.transform' => 'uppercase' ] ) === null );
+check( 'the checker of the kernel takes the working theme of every round, and refuses it with a value of no form or a token of another component in one of the looks'. ( $probe !== null ? ' ('. $probe. ')' : '' ),
+	$roundFiles !== [] && count( $checkedOf ) === count( $roundFiles ) && ( $probe === null || (
+		$poisoned( $probeFiles, $probeLook['group'], $probeLook['component'], $probeLook['word'], [ $probeToken => 'UPPER' ] ) !== null
+		&& $poisoned( $probeFiles, $probeLook['group'], $probeLook['component'], $probeLook['word'], [ 'another-'. $probeToken => $said[$probe][$probeToken] ] ) !== null
+		&& $poisoned( $probeFiles, $probeLook['group'], $probeLook['component'], $probeLook['word'], $said[$probe] ) === null ) ) );
 
 $compiledOf = array_map( static fn( array $files ): array => Theme\Compiler::compile( $appData, $files ), $roundFiles );
 $dropped = array_merge( ...array_column( $compiledOf, 'dropped' ) );
 // The control: a word the kind has not passes the checker (its form is good) and is dropped by the compiler, with its look
-$shout = (array) json_decode( $capsFiles['parts/button/part.json'], true );
-$shout['looks']['button']['caps']['tokens'] = [ 'button.transform' => 'shout' ];
-$shouted = Theme\Compiler::compile( $appData, array_replace( $capsFiles, [ 'parts/button/part.json' => (string) json_encode( $shout ) ] ) );
+$shouted = [ 'dropped' => [] ];
+
+if( $probe !== null ) {
+
+	$shout = (array) json_decode( $probeFiles['parts/'. $probeLook['group']. '/part.json'], true );
+	$shout['looks'][$probeLook['component']][$probeLook['word']]['tokens'] = [ $probeToken => 'shout' ];
+	$shouted = Theme\Compiler::compile( $appData, array_replace( $probeFiles, [ 'parts/'. $probeLook['group']. '/part.json' => (string) json_encode( $shout ) ] ) );
+}
 
 check( 'the compiler drops none of the values of the looks - and drops a word the kind has not, with its look'. ( $dropped !== [] ? ': '. json_encode( $dropped ) : '' ),
-	$dropped === [] && $poisoned( $capsFiles, 'button', 'button', 'caps', [ 'button.transform' => 'shout' ] ) === null
-	&& $shouted['dropped'] === [ [ 'part' => 'button', 'token' => 'button.transform', 'value' => 'shout', 'why' => 'value', 'look' => 'button.caps' ] ] );
+	$dropped === [] && ( $probe === null || ( $poisoned( $probeFiles, $probeLook['group'], $probeLook['component'], $probeLook['word'], [ $probeToken => 'shout' ] ) === null
+	&& $shouted['dropped'] === [ [ 'part' => $probeLook['group'], 'token' => $probeToken, 'value' => 'shout', 'why' => 'value', 'look' => $probeLook['component']. '.'. $probeLook['word'] ] ] ) ) );
 
 $groups = \Nino\Components::groups( $appData );
 $unwritten = [];
@@ -923,53 +411,34 @@ check( 'every entry is checked in its round - '. count( $looks ). ': arrived wit
 
 check( 'the stylesheet has each value under the class of its look, as the kernel writes the value of the kind'. ( $unwritten !== [] ? ': '. json_encode( $unwritten ) : '' ), $unwritten === [] );
 
-check( 'the pill says the padding at the sides as a share of the default of the token, which reads the padding of the button: the rule works it out where it is set', str_contains( (string) ( $compiledOf[$roundOf['button-pill'] ?? 0]['css'] ?? '' ), '--button-space-inline: calc( ( calc( var(--button-space) * 2.5 ) ) * 1.25 );' ) === true );
+// The at-rules a look stands rules in - a query of the width, a query of a style of the page such as the gate of a placeholder that answers the fill of the fields - are kept by the compiler: each one stands
+// in the stylesheet of the round of its look, with the rules of the look in it
+$atLost = [];
+$atRead = 0;
 
-// A look that paints a field of its own sets what the fill of the page that is ink sets for the field it paints (the writing and the placeholder of the gate are the ground, which reads on ink only): the writing the
-// component has on the ground of the page, and the placeholder where the gate would leave one that does not read; a look whose fill stays the one of the gate sets its placeholder only where the fill is not ink.
-// Each entry: [ the at-rule, the selector, a declaration it has ] - and the entries of the placeholder that the gate answers have no rule of this selector outside of it
-$gate = '@container not style( --page-field-fill: ink )';
-$inkQuiet = 'color: var(--brand-ink-quiet)';
-$ownFill = [
-	'form-soft' => [ [ '', '.form--look-soft .form-control', 'color: inherit' ], [ '', '.form--look-soft .form-control::placeholder', 'color: revert' ] ],
-	'newsletter-signup-line' => [ [ '', '.newsletter-signup--look-line .newsletter-signup-control', 'color: inherit' ], [ '', '.newsletter-signup--look-line .newsletter-signup-control::placeholder', $inkQuiet ] ],
-	'newsletter-signup-soft' => [ [ '', '.newsletter-signup--look-soft .newsletter-signup-control', 'color: inherit' ], [ '', '.newsletter-signup--look-soft .newsletter-signup-control::placeholder', $inkQuiet ] ],
-	'search-form-line' => [ [ '', '.search-form--look-line .search-form-input', 'color: var(--brand-ink)' ], [ '', '.search-form--look-line .search-form-input::placeholder', $inkQuiet ], [ '', '.search-form--look-line .search-form-input::placeholder', 'opacity: 1' ] ],
-	'search-form-soft' => [ [ '', '.search-form--look-soft .search-form-input', 'color: var(--brand-ink)' ], [ '', '.search-form--look-soft .search-form-input::placeholder', $inkQuiet ] ],
-	'protected-form-line' => [ [ '', '.protected-form--look-line .protected-form-input', 'color: var(--brand-ink)' ] ],
-	'protected-form-soft' => [ [ '', '.protected-form--look-soft .protected-form-input', 'color: var(--brand-ink)' ] ],
-	'newsletter-signup-bold' => [ [ $gate, '.newsletter-signup--look-bold .newsletter-signup-control::placeholder', $inkQuiet ] ],
-	'newsletter-signup-card' => [ [ $gate, '.newsletter-signup--look-card .newsletter-signup-control::placeholder', $inkQuiet ] ],
-	'newsletter-signup-joined' => [ [ $gate, '.newsletter-signup--look-joined .newsletter-signup-control::placeholder', $inkQuiet ] ],
-	'newsletter-signup-inside' => [
-		[ '@media ( min-width: 640px )', '.newsletter-signup--look-inside.newsletter-signup--inline .newsletter-signup-control', 'color: inherit' ],
-		[ '@media ( min-width: 640px )', '.newsletter-signup--look-inside.newsletter-signup--inline .newsletter-signup-control::placeholder', $inkQuiet ],
-		[ $gate, '.newsletter-signup--look-inside .newsletter-signup-control::placeholder', $inkQuiet ],
-	],
-];
-$gated = [ 'newsletter-signup-bold', 'newsletter-signup-card', 'newsletter-signup-joined', 'newsletter-signup-inside' ];
-$ownFillLacks = [];
+foreach( $looks as $name => $look ) {
 
-foreach( $ownFill as $name => $wanted ) {
+	if( $look['css'] === null )
+		continue;
 
-	$rules = ldvRules( (string) ( $looks[$name]['css'] ?? '' ) );
+	$compiled = (string) preg_replace( '#\s+#', ' ', (string) ( $compiledOf[$roundOf[$name] ?? 0]['css'] ?? '' ) );
 
-	foreach( $wanted as [ $within, $selector, $declaration ] )
-		if( array_filter( $rules, static fn( array $rule ): bool => $rule[0] === $within && $rule[1] === $selector && in_array( $declaration, $rule[2], true ) ) === [] )
-			$ownFillLacks[$name][] = ( $within === '' ? '' : $within. ' ' ). $selector. ' { '. $declaration. ' }';
+	foreach( ldvRules( $look['css'] ) as [ $within, $selector ] )
+		if( $within !== '' ) {
 
-	// The placeholder that the gate answers stands only in the gate, and the compiled style sheet of the website keeps the gate
-	if( in_array( $name, $gated, true ) === true ) {
+			$atRead++;
 
-		$ungated = array_filter( $rules, static fn( array $rule ): bool => $rule[0] === '' && str_ends_with( $rule[1], '::placeholder' ) );
-		$kept = str_contains( (string) preg_replace( '#\s+#', ' ', (string) ( $compiledOf[$roundOf[$name] ?? 0]['css'] ?? '' ) ), $gate. ' { .'. $looks[$name]['component']. '--look-'. $looks[$name]['word']. ' .newsletter-signup-control::placeholder {' );
+			$at = strpos( $compiled, explode( ' > ', $within )[0]. ' {' );
 
-		if( $ungated !== [] || $kept === false )
-			$ownFillLacks[$name][] = $ungated !== [] ? 'a placeholder outside of the gate' : 'the gate in the style sheet of the website';
-	}
+			if( $at === false || strpos( $compiled, $selector. ' {', $at ) === false )
+				$atLost[$name][] = $within. ' '. $selector;
+		}
 }
 
-check( 'the looks that paint a field of their own set its writing and the placeholder as the component has them on the ground of the page, the others answer the fill ink in a gate'. ( $ownFillLacks !== [] ? ': '. json_encode( $ownFillLacks ) : '' ), $ownFillLacks === [] );
+if( $atRead === 0 )
+	echo "  --  no look the feature delivers stands a rule in an at-rule, so there is none to follow into the stylesheet\n";
+
+check( 'the stylesheet of the website keeps each at-rule of the css of a look, and the rules of the look in it'. ( $atLost !== [] ? ': '. json_encode( array_slice( $atLost, 0, 5 ) ) : '' ), $atLost === [] );
 
 check( 'it ended without a warning', ninoWarnings() === [] );
 

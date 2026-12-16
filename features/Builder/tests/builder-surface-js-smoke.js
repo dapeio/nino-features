@@ -319,6 +319,13 @@ const rowOf = function( w, id ) { return rowsOf( w ).find( function( el ) { retu
 const buttonsOf = function( row ) { return findAll( row, function( el ) { return el.tagName === 'BUTTON' && el.dataset.key !== undefined } ) };
 
 
+// The words the checks below compare with are there and say something: an empty word would be found in every text
+check( 'the words of the panel and of the workbench the checks compare with are there in both languages of the panel, none of them empty',
+	[ 'kind/section-wrap', 'label/pages', 'label/remove', 'rows/tablet', 'rows/desktop', 'rows/reset-tablet', 'rows/reset-desktop', 'look/regular', 'frames/look-standard', 'variant/unknown',
+		'source/area-page', 'source/area-module', 'source/tab-page', 'source/tab-address', 'source/tab-pick', 'source/tab-new', 'field/gone', 'field/outside' ].every( function( key ) {
+		return [ words.en, words.de ].every( function( text ) { return String( text['/_admin/builder/'+ key] ?? '' ).trim() !== '' } );
+	} ) && [ 'label/back-to', 'preview/mobile', 'preview/tablet', 'preview/desktop' ].every( function( key ) { return String( workbench['/_admin/common/'+ key] ?? '' ).trim() !== '' } ) );
+
 // --- A. the surface ---------------------------------------------------------------------------------------------
 
 {
@@ -328,7 +335,7 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 
 	check( 'A. a page that is worked on is three blocks of the workbench - the context bar, the split view that fills the height, the bar at the foot - and nothing of the panel\'s own over or under them',
 		bars( w ).join() === 'nino-admin-contextbar,nino-admin-split,nino-admin-actionbar' && split.classList.contains('nino-admin-split--fill') === true );
-	check( 'A. the context bar has the name of the panel small over the way back, the name of the page with its file quietly behind it, and the tools of the preview', bar.dataset.panel === 'Builder' && bar.querySelector('.nino-admin-back-link') !== null && textOf( bar.querySelector('.nino-admin-back-link') ) === 'Back to '+ W('label/pages')
+	check( 'A. the context bar has the name of the panel small over the way back, the name of the page with its file quietly behind it, and the tools of the preview', bar.dataset.panel === 'Builder' && bar.querySelector('.nino-admin-back-link') !== null && workbench['/_admin/common/label/back-to'].includes('%s') === true && textOf( bar.querySelector('.nino-admin-back-link') ) === workbench['/_admin/common/label/back-to'].replace( '%s', W('label/pages') )
 		&& textOf( bar.querySelector('.nino-admin-contextbar-title') ) === 'Home' && textOf( bar.querySelector('.nino-admin-contextbar-code') ) === 'page-home.tpl' && bar.querySelector('.nino-admin-previewtools') !== null && bar.querySelector('.nino-admin-previewtools select') === null );
 	check( 'A. the split view has the outline at its left and no column of settings: two columns, the preview takes the rest', split.querySelector('.nino-admin-split-aside') !== null && split.querySelector('.nino-admin-split-settings') === null && split.dataset.bare === 'true' && split.querySelector('iframe') !== null );
 	check( 'A. the title, the tools and the way back are the context bar\'s and the preview tools\' of the workbench, and the frame of the page has no height of its own', /Nino\.adminUi\.contextBar\(/.test( script ) === true && /Nino\.adminUi\.previewTools\(/.test( script ) === true && /clamp\(\s*28rem/.test( sheet ) === false );
@@ -377,7 +384,7 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 	} )() );
 	check( 'B. the word of the kind is not in a row - the id stands for the block, and the whole name is its hint', ( function() {
 		const row = rowOf( w, 'hero' );
-		return textOf( row.querySelector('.nino-admin-tree-label') ) === 'hero' && textOf( row ).indexOf( W('kind/section-wrap') ) === -1 && row.querySelector('.nino-admin-tree-row').title === 'Section · Hallo';
+		return textOf( row.querySelector('.nino-admin-tree-label') ) === 'hero' && textOf( row ).indexOf( W('kind/section-wrap') ) === -1 && row.querySelector('.nino-admin-tree-row').title === W('kind/section-wrap')+ ' · Hallo';
 	} )() );
 	check( 'B. what can be done to a block is at the end of its row - put one in behind it, up, down, duplicate, delete in red -, what cannot be done is shut, and the rows of the frames can have a block put in behind them and - for the one who designs, where the server told of a place for the forms - the form opened there', ( function() {
 		const keys = function( id ) { return buttonsOf( rowOf( w, id ) ).map( function( button ) { return button.dataset.key } ).join() };
@@ -392,7 +399,7 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 		w.panel.model.paintOutline();
 
 		return keys( 'hero' ) === 'insert,up,down,copy,remove' && shut( 'hero' ) === 'up' && shut( 'team' ) === 'down' && shut( 'cards' ) === '' && without === 'insert|' && place === 'insert,frame-edit|frame-edit'
-			&& remove.classList.contains('nino-admin-tree-action--danger') === true && remove.attributes['aria-label'] === W('label/remove')+ ': Section \u00B7 Karten';
+			&& remove.classList.contains('nino-admin-tree-action--danger') === true && remove.attributes['aria-label'] === W('label/remove')+ ': '+ W('kind/section-wrap')+ ' \u00B7 Karten';
 	} )() );
 	check( 'B. the outline folds to a strip with the icon of each row, and a press on one chooses the block', ( function() {
 		const strip = findAll( w.view, function( el ) { return el.tagName === 'BUTTON' && el.className.indexOf('builder-rail-button') !== -1 } );
@@ -761,9 +768,10 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 	check( 'I. 7: the width of the preview is chosen by the devices - the phone, the tablet, the desktop - each a picture with its word for the tooltip and for a screen reader', ( function() {
 		const x = make( 4 );
 		const steps = findAll( x.w.view, function( el ) { return el.tagName === 'BUTTON' && String( el.className ).indexOf('nino-admin-steps-step') !== -1 && el.attributes.role === 'radio' } );
-		const widths = steps.filter( function( step ) { return [ 'Mobile', 'Tablet', 'Desktop' ].indexOf( textOf( step ).trim() ) !== -1 } );
+		const devices = [ 'mobile', 'tablet', 'desktop' ].map( function( name ) { return workbench['/_admin/common/preview/'+ name] } );
+		const widths = steps.filter( function( step ) { return devices.indexOf( textOf( step ).trim() ) !== -1 } );
 
-		return widths.length === 3 && widths.every( function( step ) { return picture( step ) === 1 && step.title === textOf( step ).trim() && withClass( step, 'nino-admin-sr-only' ).length === 1 } );
+		return new Set( devices ).size === 3 && devices.every( function( word ) { return String( word ?? '' ).trim() !== '' } ) && widths.length === 3 && widths.every( function( step ) { return picture( step ) === 1 && step.title === textOf( step ).trim() && withClass( step, 'nino-admin-sr-only' ).length === 1 } );
 	} )() );
 
 	check( 'I. 12: a strip whose values the builder has a picture for - the alignments, the direction - is a strip of pictures, each named by its word; a value or an attribute it has none for stays a word; the table is ONE place, by the name of the attribute and the value', ( function() {
@@ -858,7 +866,7 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 		fire( hide(), 'change' );
 
 		const written = x.S.top[2].c[3].c[1].a.hide === 'off m:on' && withClass( col.dialog, 'builder-width-inherited' ).length === 1 && withClass( withClass( col.dialog, 'builder-switch-row' )[0], 'builder-device-dot' ).length === 1;
-		const names = resets().length === 2 && resets()[0].attributes['aria-label'] === W( 'rows/reset-tablet', 'Hide (Tablet and up)' ) && resets()[1].attributes['aria-label'] === W( 'rows/reset-desktop', 'Hide (Desktop and up)' ) && resets()[0].title === resets()[0].attributes['aria-label'];
+		const names = resets().length === 2 && resets()[0].attributes['aria-label'] === W( 'rows/reset-tablet', 'Hide ('+ W('rows/tablet')+ ')' ) && resets()[1].attributes['aria-label'] === W( 'rows/reset-desktop', 'Hide ('+ W('rows/desktop')+ ')' ) && resets()[0].title === resets()[0].attributes['aria-label'];
 		const open = resets().length === 2 && resets()[0].disabled === false && resets()[1].disabled === true;
 
 		if( resets().length === 2 )
@@ -948,7 +956,7 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 		const address = tabs( 'https://example.org' );
 		const key = tabs( '~title' );
 
-		return none.order === [ W('source/tab-page'), W('source/tab-address'), W('source/tab-pick'), W('source/tab-new') ].join('|') && new Set( none.order.split('|') ).size === 4 && none.open === W('source/tab-page') && address.open === W('source/tab-address') && key.open === W('source/tab-pick');
+		return none.order === [ W('source/tab-page'), W('source/tab-address'), W('source/tab-pick'), W('source/tab-new') ].join('|') && new Set( none.order.split('|') ).size === 4 && none.order.split('|').every( function( word ) { return word.trim() !== '' } ) && none.open === W('source/tab-page') && address.open === W('source/tab-address') && key.open === W('source/tab-pick');
 	} )() );
 
 	check( 'F326 c. the dialog of the source lists each text with its words, where it is from and - quietly, in monospace, on a line of its own - the key it is saved under; the same key twice is ONE row, two keys with the same words are two rows each with its own key; no row says "Page Page ..." or "Another place"; the search finds a key as it finds words', ( function() {
@@ -993,7 +1001,7 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 		fire( dialog, 'close' );
 
 		return rows.length === 4 && draft === true && uris.filter( function( uri ) { return uri === '/_nino/webpage/404/title' } ).length === 1 && uris.indexOf('/_nino/webpage/404/name') !== -1 && uris.indexOf('/_nino/locale/de_DE/name') !== -1
-			&& /Page · Not found/.test( text ) === true && /Page Not found/.test( text ) === false && /Another place/.test( text ) === false && /Module · locale/.test( text ) === true
+			&& text.indexOf( W( 'source/area-page', 'Not found' ) ) !== -1 && /Page Not found/.test( text ) === false && /Another place/.test( text ) === false && text.indexOf( W( 'source/area-module', 'locale' ) ) !== -1
 			&& byKey.indexOf('/template/page-home/team/title') !== -1 && byKey.indexOf('/_nino/') === -1 && none.indexOf('/template/') === -1
 			&& /\.builder-source-uri \{[^}]*flex: 0 0 100%;/.test( sheet ) === true && /\.builder-source-code \{[^}]*font-family: var\(--nino-admin-mono\);/.test( sheet ) === true;
 	} )() );
@@ -1945,7 +1953,7 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 		( function() {
 			const shown = appearance( looks );
 
-			return shown.groups.join() === 'look,header,footer' && shown.values('look').join() === '-,narrow,wide' && shown.names('look').join() === W('frames/look-standard', 'Regular')+ ',Narrow,Wide' && shown.checked('look').join() === '-'
+			return shown.groups.join() === 'look,header,footer' && shown.values('look').join() === '-,narrow,wide' && shown.names('look').join() === W( 'frames/look-standard', W('look/regular') )+ ',Narrow,Wide' && shown.checked('look').join() === '-'
 				&& shown.hints('look').join('|') === '|narrow|wide' && textOf( shown.group('look') ).indexOf( W('frames/look') ) !== -1 && shown.x.w.requests.filter( function( request ) { return request.action === 'builder/pageframetile' && request.payload.side === 'look' } ).length === 0;
 		} )() );
 
@@ -2574,7 +2582,7 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 		return strip.length === 4 && strip[3].disabled === true && strip[0].disabled !== true && textOf( strip[3] ).indexOf( W('variant/off') ) !== -1
 			&& pick.length === 6 && pick[3].disabled === true && pick[0].disabled !== true && inTile.length === 4 && inTile[3].disabled === true && inTile[1].disabled !== true && textOf( inTile[3] ).indexOf( W('variant/off') ) !== -1
 			&& x.w.requests.filter( function( request ) { return request.action === 'builder/variant' } ).length === 0
-			&& /Picture and text · unknown variant/.test( outlineOf( odd ).detail ) === true && textOf( odd.model.blockVariantField( 2 ) ).indexOf( W('variant/unknown') ) !== -1 && textOf( odd.model.blockVariantField( 2 ) ).indexOf( 'nonsense' ) === -1;
+			&& outlineOf( odd ).detail.indexOf( 'Picture and text · '+ W('variant/unknown') ) !== -1 && textOf( odd.model.blockVariantField( 2 ) ).indexOf( W('variant/unknown') ) !== -1 && textOf( odd.model.blockVariantField( 2 ) ).indexOf( 'nonsense' ) === -1;
 	} )() );
 	check( 'J. what the server marks as hidden - a block that is unlisted, a form that is hidden - says so where it is offered: the tile has the mark of the block as a badge and the pick of its forms names the hidden one; a tile and a pick the server does not mark have neither', ( function() {
 		const listed = [ [ 'bee', labelled( 'Bee', 'Bee' ), [] ], [ '', labelled( 'Base', 'Base' ), [], true ], [ 'cee', labelled( 'Cee', 'Cee' ), [] ] ];
@@ -3044,9 +3052,14 @@ const buttonsOf = function( row ) { return findAll( row, function( el ) { return
 	const en = shown( 'en-US' );
 	const de = shown( 'de-DE' );
 	const of = function( list, name ) { return list.find( function( one ) { return one.key === '1:'+ name } ) };
+	/** A sentence of the panel with its value in a language: null where the sentence has no place for the value or is the same in both languages */
+	const said = function( lang, key, value ) {
+		const sentence = { en : String( words.en['/_admin/builder/'+ key] ?? '' ), de : String( words.de['/_admin/builder/'+ key] ?? '' ) };
+		return sentence.en.includes('%s') === true && sentence.de.includes('%s') === true && sentence.en !== sentence.de ? sentence[lang].replace( '%s', value ) : null;
+	};
 
-	check( 'N. a listed choice whose value is gone says that the thing is missing, by the name of the field in the language of the screen - not by the id', of( en, 'file' ) !== undefined && of( en, 'file' ).labels.indexOf( 'File missing' ) !== -1 && of( de, 'file' ).labels.indexOf( 'Datei fehlt' ) !== -1 && of( en, 'file' ).labels.join().indexOf( 'ffffffffffff' ) === -1 );
-	check( 'N. a choice with a fixed list keeps saying that its value is not valid, with the value', of( en, 'ratio' ) !== undefined && of( en, 'ratio' ).labels.indexOf( '21-9 (not a valid value)' ) !== -1 && of( de, 'ratio' ).labels.indexOf( '21-9 (kein gültiger Wert)' ) !== -1 );
+	check( 'N. a listed choice whose value is gone says that the thing is missing, by the name of the field in the language of the screen - not by the id', of( en, 'file' ) !== undefined && of( en, 'file' ).labels.indexOf( said( 'en', 'field/gone', 'File' ) ) !== -1 && of( de, 'file' ).labels.indexOf( said( 'de', 'field/gone', 'Datei' ) ) !== -1 && of( en, 'file' ).labels.join().indexOf( 'ffffffffffff' ) === -1 );
+	check( 'N. a choice with a fixed list keeps saying that its value is not valid, with the value', of( en, 'ratio' ) !== undefined && of( en, 'ratio' ).labels.indexOf( said( 'en', 'field/outside', '21-9' ) ) !== -1 && of( de, 'ratio' ).labels.indexOf( said( 'de', 'field/outside', '21-9' ) ) !== -1 );
 	check( 'N. the value of both stays the value that was given, until somebody chooses', of( en, 'file' ).value === 'ffffffffffff' && of( en, 'ratio' ).value === '21-9' );
 }
 

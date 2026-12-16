@@ -130,6 +130,45 @@ if( $worker === false ) {
 defined( 'NINO_FEATURES_DIR' ) === false || exit( "crm-portal-smoke.php names its own features directory: NINO_FEATURES_DIR is defined already\n" );
 define( 'NINO_FEATURES_DIR', $features );
 require $root. '/tests/harness.php';
+
+/**	The words that ship - of the feature, of the features beside it and of the kernel - as the text files have them: what a page says is held against them, and no wording is spelled out in this suite.
+	shippedWord() is the text of a key with its placeholders filled - a key without a text ends the run -, shippedPiece() the longest run of it between
+	its placeholders and the characters a page writes as entities: what a page shows of it whatever is put in	*/
+function shippedWord( string $key, array $with = [], string $locale = 'de_DE' ): string {
+
+	static $words = [];
+
+	if( isset( $words[$locale] ) === false ) {
+
+		// The files of the feature itself first, then those of the features beside it and of the kernel: a key the feature has is never read from another
+		$root = getenv( 'NINO_ROOT' ) ?: dirname( __DIR__, 3 );
+		$words[$locale] = [];
+
+		foreach( [ dirname( __DIR__ ). '/', dirname( __DIR__, 2 ). '/*/', $root. '/_admin/', $root. '/_admin/Nino/Modules/*/', $root. '/_nino/Nino/Modules/*/' ] as $base )
+			foreach( [ 'install/text', 'text', 'Surface/text' ] as $dir )
+				foreach( glob( $base. $dir. '/'. $locale. '.php' ) ?: [] as $file )
+					$words[$locale] += (array) include $file;
+	}
+
+	$said = $words[$locale]['[['. $key. ']]'] ?? $words[$locale][$key] ?? null;
+
+	if( is_string( $said ) === false || trim( $said ) === '' )
+		throw new \RuntimeException( 'no text for '. $key. ' in '. $locale );
+
+	return strtr( $said, $with );
+}
+
+function shippedPiece( string $key, string $locale = 'de_DE' ): string {
+
+	// A page writes & < > " and ' as entities: a run of the text ends at them as it ends at a placeholder
+	$parts = preg_split( '~\{[a-z-]+\}|%[sdn]|[&<>"\']~', shippedWord( $key, [], $locale ) ) ?: [ '' ];
+	usort( $parts, static fn( string $a, string $b ): int => strlen( $b ) <=> strlen( $a ) );
+
+	if( trim( $parts[0] ) === '' )
+		throw new \RuntimeException( 'no run of text in '. $key. ' in '. $locale );
+
+	return trim( $parts[0] );
+}
 require_once $root. '/tests/fixtures/faultfs.php';
 
 date_default_timezone_set( 'UTC' );
@@ -1043,8 +1082,8 @@ check( 'a form that is whole is saved: the client has the data - and where it wa
 	$location( $saved ) === '/portal/projects' && $now['street'] === 'Side 2' && $now['zip'] === '80331' && $now['city'] === 'Muenchen' && $now['company'] === 'Bob GmbH' && $now['email'] === '' && $get( $bobSes, '/portal/projects' )[0] === 200 );
 $mail = $ownerMails()[0] ?? [];
 check( 'the owner is told by mail what changed: to the contact address of the company, the reply to the account, the client and the fields as they were and as they are, escaped, and the band of the mails above it',
-	count( $ownerMails() ) === 1 && $mail['replyTo'] === 'bob@client.example' && str_contains( (string) $mail['subject'], 'K-0002' ) === true && str_contains( (string) $mail['body'], 'Side 2' ) === true && str_contains( (string) $mail['body'], 'Straße' ) === true
-	&& str_contains( (string) $mail['body'], 'Bob GmbH' ) === true && str_contains( (string) $mail['body'], '(leer)' ) === true && str_contains( (string) $mail['body'], '[[' ) === false && str_contains( (string) $mail['body'], '[mail-head]' ) === false );
+	count( $ownerMails() ) === 1 && $mail['replyTo'] === 'bob@client.example' && str_contains( (string) $mail['subject'], 'K-0002' ) === true && str_contains( (string) $mail['body'], 'Side 2' ) === true && str_contains( (string) $mail['body'], shippedWord( '/feature/crm-portal/mail-data/field-street' ) ) === true
+	&& str_contains( (string) $mail['body'], 'Bob GmbH' ) === true && str_contains( (string) $mail['body'], shippedWord( '/feature/crm-portal/mail-data/empty' ) ) === true && str_contains( (string) $mail['body'], '[[' ) === false && str_contains( (string) $mail['body'], '[mail-head]' ) === false );
 check( '...and a form that changes nothing mails nobody', ( function() use ( $dataPost, &$bobSes, $bobData, $ownerMails ): bool {
 	$before = count( $ownerMails() );
 	$dataPost( $bobSes, [ 'street' => 'Side 2' ] + $bobData );
@@ -1090,7 +1129,7 @@ check( '...a wrong code is the state wrong in the second step, a code that is ri
 	$location( $addressPost( $bobSes, '/code', [ 'code' => $code === '000000' ? '111111' : '000000' ] ) ) === '/portal/my-data?state=wrong&login=code'
 	&& $location( $addressPost( $bobSes, '/code', [ 'code' => $code ] ) ) === '/portal/my-data?state=login-changed' && ptAsk( $gate, static fn( array &$a ): string => (string) \Nino\Modules\Members::account( $a, $bobAcc['id'] )['email'] ) === 'robert@client.example' );
 $loginMail = array_values( array_filter( $ownerMails(), static fn( array $mail ): bool => str_contains( (string) $mail['body'], 'bob@client.example' ) === true && str_contains( (string) $mail['body'], 'robert@client.example' ) === true ) );
-check( '...the mail to the owner names the address that was and the one that is, in the line of the sign-in address, and its reply goes to the account at its new address', count( $loginMail ) === 1 && $loginMail[0]['replyTo'] === 'robert@client.example' && str_contains( (string) $loginMail[0]['body'], 'Anmeldeadresse' ) === true );
+check( '...the mail to the owner names the address that was and the one that is, in the line of the sign-in address, and its reply goes to the account at its new address', count( $loginMail ) === 1 && $loginMail[0]['replyTo'] === 'robert@client.example' && str_contains( (string) $loginMail[0]['body'], shippedWord( '/feature/crm-portal/mail-data/field-login' ) ) === true );
 check( 'the sessions of an account end at the button of the devices, except the one that asks: the answer is the state devices, another session of the account reads signed out',
 	( function() use ( $gate, $bobAcc, &$bobSes, $location ): bool {
 		$other = $bobSes;
@@ -1151,7 +1190,7 @@ $taken = $revoke( $adaSes, [ 'id' => (string) $given['id'] ] );
 $revocation = $records( 'revocation' );
 check( 'a consent is taken back: the record of the revocation names it and holds what it held - the purpose, the project and the sentence -, with the account that took it back, the owner is mailed - once, to the contact address, with the reply to the account - and the answer is the state revoked',
 	$location( $taken ) === '/portal/my-data?state=revoked&consent=1#crm-consents' && count( $revocation ) === 1 && (int) $revocation[0]['parent'] === $given['id'] && $revocation[0]['purpose'] === 'social' && $revocation[0]['project'] === $project && $revocation[0]['shown'] === $given['shown']
-	&& $revocation[0]['member_id'] === $adaAcc['id'] && $revocation[0]['origin'] === 'crm-portal' && count( $ownerMails() ) === 1 && $ownerMails()[0]['replyTo'] === 'ada@client.example' && str_contains( (string) $ownerMails()[0]['body'], 'Referenznutzung' ) === true
+	&& $revocation[0]['member_id'] === $adaAcc['id'] && $revocation[0]['origin'] === 'crm-portal' && count( $ownerMails() ) === 1 && $ownerMails()[0]['replyTo'] === 'ada@client.example' && str_contains( (string) $ownerMails()[0]['body'], shippedWord( '/feature/crm-portal/mail-consent/purpose-social' ) ) === true
 	&& ptAsk( $gate, static fn( array &$a ): string => \Nino\Mail::state( $a, 'crm-portal/revocation-'. $revocation[0]['id'] ) ) === \Nino\Mail::STATE_SENT );
 check( '...a second press takes nothing back again, the consent no longer holds, and a revocation deletes nothing - the consent is still there beside it',
 	$location( $revoke( $adaSes, [ 'id' => (string) $given['id'] ] ) ) === '/portal/my-data?state=invalid&consent=1#crm-consents' && count( $records( 'revocation' ) ) === 1 && count( $records( 'consent' ) ) === 1
@@ -2209,7 +2248,7 @@ ptAsk( $pw, static fn( array &$a ): array => \Nino\Features::saveSettings( $a, '
 $statusRows = static fn( array $session ): array => ptBody( $pw, $session, 'crm/status' )['lines'] ?? [];
 $fixLine = static fn( array $session ): array => array_values( array_filter( $statusRows( $session ), static fn( array $line ): bool => ( $line['key'] ?? '' ) === 'portal-members' ) )[0] ?? [];
 check( 'the line portal-members is red for everybody and offers its fix to an account that may manage Members only: the account of the CRM alone has no button, and the sentence of its line says that the right is the reason',
-	( $fixLine( $pwSes['crm@example.org'] )['state'] ?? '' ) === 'missing' && ( $fixLine( $pwSes['crm@example.org'] )['fixable'] ?? true ) === false && str_contains( (string) json_encode( $fixLine( $pwSes['crm@example.org'] ), JSON_UNESCAPED_UNICODE ), 'fehlt Deinem Konto die Berechtigung' ) === true
+	( $fixLine( $pwSes['crm@example.org'] )['state'] ?? '' ) === 'missing' && ( $fixLine( $pwSes['crm@example.org'] )['fixable'] ?? true ) === false && ( $fixLine( $pwSes['crm@example.org'] )['detail'] ?? '' ) === shippedWord( 'portal.status-members-perm' ) && shippedWord( 'portal.status-members-perm' ) !== shippedWord( 'portal.status-members-missing' )
 	&& ( $fixLine( $pwAdmin )['state'] ?? '' ) === 'missing' && ( $fixLine( $pwAdmin )['fixable'] ?? false ) === true );
 check( '...and the press that is made all the same is the refusal the core gives for a fix that lacks a right (403 crm_setup_denied): nothing is written to the settings of Members',
 	ptAnswer( $pw, $pwSes['crm@example.org'], 'crm/setup', [ 'key' => 'portal-members' ] ) === '403 crm_setup_denied' && ptAsk( $pw, static fn( array &$a ): mixed => \Nino\Features::setting( $a, 'members', 'paths', [] ) ) === [] );

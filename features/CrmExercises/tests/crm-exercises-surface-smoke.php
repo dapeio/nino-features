@@ -206,6 +206,9 @@ check( 'the script of the settings, the style sheet and the two scripts of the p
 	&& array_filter( $scripts, static fn( array $one ): bool => str_starts_with( (string) realpath( $one['file'] ), (string) realpath( $one['folder'] ) ) === false ) === [] );
 $data = \Nino\Modules\Crm\Register::all( $a, './crm/surface/data' )['crm-exercises'] ?? [];
 check( 'the data of the page are the package\'s: its key, its own method', ( $data['package'] ?? '' ) === 'crm-exercises' && ( $data['source'] ?? null ) === [ \Nino\Modules\CrmExercises\Surface::class, 'data' ] );
+// The words of the package as its text files have them: what the page is given is held against them
+$wordsDe = (array) require $features. '/CrmExercises/Surface/text/de_DE.php';
+$wordsEn = (array) require $features. '/CrmExercises/Surface/text/en_US.php';
 check( 'the words of the package are in both languages with the same keys and the same places for a value, none empty, and the page has them in the language of the request', ( static function() use ( $features ): bool {
 
 	$de = (array) require $features. '/CrmExercises/Surface/text/de_DE.php';
@@ -216,7 +219,8 @@ check( 'the words of the package are in both languages with the same keys and th
 			return false;
 
 	return array_keys( $de ) === array_keys( $en ) && isset( $de['exercises.title'], $de['nav.exercises'] );
-} )() === true && \Nino\Modules\Crm\Surface\Texts::word( $a, 'exercises.title' ) === 'Übungen' && \Nino\Modules\Crm\Surface\Texts::word( $a, 'nav.exercises' ) === 'Übungen' );
+} )() === true && \Nino\Modules\Crm\Surface\Texts::word( $a, 'exercises.title' ) === $wordsDe['exercises.title'] && \Nino\Modules\Crm\Surface\Texts::word( $a, 'nav.exercises' ) === $wordsDe['nav.exercises']
+	&& $wordsDe['exercises.title'] !== $wordsEn['exercises.title'] && $wordsDe['nav.exercises'] !== $wordsEn['nav.exercises'] );
 check( 'no warning or notice of PHP was raised by the package that enters its page', ninoWarnings() === [] );
 
 $expect = [
@@ -237,7 +241,7 @@ foreach( $expect as $mail => [ $elements, $files ] ) {
 
 $page = sxGet( $where, '/crm', $s['crm@example.org'] );
 $block = sxBlock( $page[1] );
-check( 'the words of the package are in the page: the title, the sentences of the permissions that are missing, and the refusals of Files that say where to change what', ( $block['texts']['exercises.title'] ?? '' ) === 'Übungen' && ( $block['texts']['exercises.denied-elements'] ?? '' ) !== '' && ( $block['texts']['exercises.denied-files'] ?? '' ) !== ''
+check( 'the words of the package are in the page: the title, the sentences of the permissions that are missing, and the refusals of Files that say where to change what', ( $block['texts']['exercises.title'] ?? '' ) === $wordsDe['exercises.title'] && ( $block['texts']['exercises.denied-elements'] ?? '' ) !== '' && ( $block['texts']['exercises.denied-files'] ?? '' ) !== ''
 	&& ( $block['texts']['error.crm_exercises_files_quota'] ?? '' ) !== '' && ( $block['texts']['error.crm_exercises_files_type'] ?? '' ) !== '' && ( $block['texts']['error.crm_exercises_files_size'] ?? '' ) !== '' );
 preg_match_all( '~/crm/assets/([0-9a-f]+-crm-exercises(?:-plan|-settings)?\.(?:js|css))~', (string) $page[1], $assets );
 check( 'the page links the style sheet and the three scripts of the package, the settings, the library and the tab of the card of a client, by the hash of their content, and the files are served: the bytes of the files of the feature', count( $assets[1] ) === 4 && ( static function() use ( $where, $s, $assets, $features ): bool {

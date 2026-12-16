@@ -614,8 +614,15 @@ function pinUses( array &$appData, callable $post, callable $sentence ): void {
 
 	\Nino\Runtime::setSessionValue( $appData, './admin/locale', '' );
 	ninoWarnings();
-	check( 'a listener that is a closure is named by a word of the texts of the feature in the language of the session - "a function", "eine Funktion" - in the failed list and in the params of the refusal, and never by an English word of the code',
-		$words['en_US'] === [ 'a function' ] && $words['de_DE'] === [ 'eine Funktion' ] && $words['en_US refused'] === [ 'a function' ] && $words['de_DE refused'] === [ 'eine Funktion' ] );
+	// The word of each language as the feature's own text file holds it
+	$function = [];
+
+	foreach( [ 'en_US', 'de_DE' ] as $locale )
+		$function[$locale] = ( include __DIR__. '/../text/'. $locale. '.php' )['[[/_admin/pdf/label/function]]'] ?? '';
+
+	check( 'a listener that is a closure is named by a word of the texts of the feature in the language of the session in the failed list and in the params of the refusal, and never by an English word of the code',
+		$words['en_US'] === [ $function['en_US'] ] && $words['de_DE'] === [ $function['de_DE'] ] && $words['en_US refused'] === [ $function['en_US'] ] && $words['de_DE refused'] === [ $function['de_DE'] ]
+		&& trim( $function['en_US'] ) !== '' && $function['en_US'] !== $function['de_DE'] && in_array( 'function', $function, true ) === false );
 
 	// A listener that throws
 	foreach( [ 'a RuntimeException' => static fn() => throw new \RuntimeException( 'database away' ), 'a TypeError' => static fn() => ( static fn( int $x ): int => $x )( 'x' ), 'an Error' => static fn() => throw new \Error( 'boom' ) ] as $what => $reply ) {

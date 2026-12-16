@@ -229,6 +229,31 @@ function world() {
 const Nino_cancel = function( w ) { return w.h.Nino.content.getText('/_admin/common/label/cancel') };
 const text = function( root ) { return findAll( root, function( node ) { return true } ).map( function( node ) { return node.textContent } ).join('\n') };
 const T = function( key ) { return own.en['/_admin/theme-lab/'+ key] };
+// The words of the workbench the question of a conflict and the other dialogs answer with
+const RELOAD = workbench['/_admin/common/conflict/reload'];
+const OVERWRITE = workbench['/_admin/common/conflict/overwrite'];
+const CANCEL = workbench['/_admin/common/label/cancel'];
+const CLOSE = workbench['/_admin/common/label/close'];
+// The keys of the panel whose words the checks below compare with: each a fill of both languages, none of them empty
+const COMPARED = [ 'take/rests/feature', 'blocks/category/intro', 'blocks/category/content', 'blocks/category/trust', 'pool/form/base', 'page/ground/base', 'page/ground/alt', 'page/ground/tint', 'page/ground/primary', 'page/ground/dark', 'lookpool/category/all', 'pool/category/all', 'components/page', 'components/col/name', 'components/col/looks', 'components/col/tokens', 'components/looks', 'components/looks/one', 'components/looks/groups', 'components/looks/standard', 'token/more', 'token/less', 'token/default/page', 'token/default/space', 'token/default/calculated', 'font/title', 'font/text', 'font/button', 'font/mono', 'component/tab/tokens', 'component/tab/css', 'component/tab/details', 'area/looks', 'area/blocks', 'area/frames', 'area/details', 'page/section/size', 'page/section/space', 'page/section/text', 'page/section/shape', 'page/section/other', 'tokens/only' ];
+
+check( 'the workbench has the words Reload, Overwrite, Cancel and Close, none of them empty and no two the same', [ RELOAD, OVERWRITE, CANCEL, CLOSE ].every( function( word ) { return typeof word === 'string' && word !== '' } ) && new Set( [ RELOAD, OVERWRITE, CANCEL, CLOSE ] ).size === 4 );
+// The labels of the buttons - and + of a token: the sentence with the name of the token in it
+const MORE = function( label ) { return T('token/more').replace( '%s', label ) };
+const LESS = function( label ) { return T('token/less').replace( '%s', label ) };
+// The label of Default of a token, a sentence of the workbench with the name of the token in it, and the switch that counts the tokens that are set
+const RESET = function( label ) { return workbench['/_admin/common/label/reset-default'].replace( '%s', label ) };
+const ONLY = function( count ) { return T('tokens/only').replace( '%d', count ) };
+// A sentence of the panel with its numbers and names in the places of %d and %s, in their order
+const SAY = function( key, ...params ) { let at = 0; return T( key ).replace( /%[sd]/g, function() { return String( params[at++] ) } ) };
+// The hint of a default that is a token of the page, and the name of a space of the page that is no token of the list
+const PAGE = function( name ) { return T('token/default/page').replace( '%s', name ) };
+const SPACE = function( number ) { return T('token/default/space').replace( '%s', number ) };
+
+check( 'the label of Default of a token takes the name of the token, and the switch of the set tokens their number', workbench['/_admin/common/label/reset-default'].includes( '%s' ) === true && T('tokens/only').includes( '%d' ) === true
+	&& T('token/default/page').includes( '%s' ) === true && T('token/default/space').includes( '%s' ) === true );
+check( 'the labels of - and + of a token are two sentences that take the name of the token', T('token/more').includes( '%s' ) === true && T('token/less').includes( '%s' ) === true && T('token/more') !== T('token/less') );
+check( 'the words the checks compare with are fills of both languages, none of them empty', COMPARED.every( function( key ) { return [ 'en', 'de' ].every( function( language ) { return typeof own[language]['/_admin/theme-lab/'+ key] === 'string' && own[language]['/_admin/theme-lab/'+ key].trim() !== '' } ) } ) );
 
 console.log( 'Theme lab - the frame, the draft and the preview\n' );
 
@@ -248,7 +273,7 @@ console.log( 'Theme lab - the frame, the draft and the preview\n' );
 	const strip = findAll( w.head, function( n ) { return n.getAttribute && n.getAttribute('role') === 'tab' && String( n.id ).indexOf('theme-lab-areas-') === 0 } );
 
 	check( 'the areas are tabs: styles, blocks, header and footer, and details, each with its renderer, the header and footer between the blocks and the details', strip.length === 4 && lab.areas.length === 4 && lab.areas.map( function( area ) { return area.key } ).join() === 'looks,blocks,frames,details' && lab.areas.every( function( area ) { return typeof area.render === 'function' } ) );
-	check( 'the tabs are the words of the areas', strip.map( function( tab ) { return tab.textContent.trim() } ).join() === [ 'Looks', 'Blocks', 'Header & footer', 'Details' ].join() );
+	check( 'the tabs are the words of the areas', strip.map( function( tab ) { return tab.textContent.trim() } ).join() === [ T('area/looks'), T('area/blocks'), T('area/frames'), T('area/details') ].join() && new Set( [ T('area/looks'), T('area/blocks'), T('area/frames'), T('area/details') ] ).size === 4 );
 
 	// The strip of the areas stands in the head of the pane, beside the title - not in the column of the settings
 	const level = model.state.view.level;
@@ -458,13 +483,13 @@ console.log( 'Theme lab - the frame, the draft and the preview\n' );
 	w.answer( 409, { code : 'theme-lab_changed' } );
 
 	check( 'a working theme that moved asks the question of a conflict, with the sentence of the lab, and reads nothing yet', w.dialog() !== null && text( w.dialog() ).indexOf( T('changed') ) !== -1 && w.requests.length === 0 );
-	check( '...Reload, Cancel and Overwrite are the answers', [ 'Reload', 'Cancel', 'Overwrite' ].every( function( label ) { return findAll( w.dialog(), function( node ) { return node.tagName === 'BUTTON' && node.textContent.trim() === label } ).length === 1 } ) );
-	w.press( 'Cancel' );
+	check( '...Reload, Cancel and Overwrite are the answers', [ RELOAD, CANCEL, OVERWRITE ].every( function( label ) { return findAll( w.dialog(), function( node ) { return node.tagName === 'BUTTON' && node.textContent.trim() === label } ).length === 1 } ) );
+	w.press( CANCEL );
 	check( 'Cancel leaves everything as it is: the draft stays and nothing is read', w.dialog() === null && w.h.admin['theme-lab'].model.isDirty() === true && w.requests.length === 0 );
 
 	w.h.admin['theme-lab'].model.state.loop.flush();
 	w.answer( 409, { code : 'theme-lab_changed' } );
-	w.press( 'Reload' );
+	w.press( RELOAD );
 	check( 'Reload reads the theme anew', w.requests.length === 1 && w.requests[0].action === 'theme-lab/list' );
 	w.answer( 200, ANSWER( { stamp : 'stamp-2' } ) );
 	check( '...with the stamp it read, and the draft is gone', w.h.admin['theme-lab'].model.state.stamp === 'stamp-2' && w.h.admin['theme-lab'].model.isDirty() === false );
@@ -478,7 +503,7 @@ console.log( 'Theme lab - the frame, the draft and the preview\n' );
 	const said = [];
 
 	o.h.ui.say = function( words ) { said.push( words ) };
-	o.press( 'Overwrite' );
+	o.press( OVERWRITE );
 	check( 'Overwrite asks the theme for its stamp', o.requests.length === 1 && o.requests[0].action === 'theme-lab/list' );
 	o.answer( 200, ANSWER( { stamp : 'stamp-3' } ) );
 	check( '...and says that the draft lies over the theme as it is', said.length === 1 && said[0] === T('adopted') );
@@ -700,7 +725,7 @@ console.log( 'Theme lab - the frame, the draft and the preview\n' );
 	const only = byId('theme-lab-page-only');
 	const none = findAll( area, function( n ) { return n.textContent === T('tokens/nomatch') } )[0];
 
-	check( 'the page has its tokens in an area of its own, under the headings Sizes, Spacing, Text and Shape and motion, which are the heads of one accordion; Other stays out where every token has a heading', holders().length === 8 && headings() === [ 'Sizes', 'Spacing', 'Text', 'Shape and motion' ].join() && boxes() === 'size,space,text,shape'
+	check( 'the page has its tokens in an area of its own, under the headings Sizes, Spacing, Text and Shape and motion, which are the heads of one accordion; Other stays out where every token has a heading', holders().length === 8 && headings() === [ T('page/section/size'), T('page/section/space'), T('page/section/text'), T('page/section/shape') ].join() && new Set( [ T('page/section/size'), T('page/section/space'), T('page/section/text'), T('page/section/shape'), T('page/section/other') ] ).size === 5 && boxes() === 'size,space,text,shape'
 		&& findAll( area, function( n ) { return String( n.className ).split(' ').indexOf('nino-admin-accordion') !== -1 } ).length === 1 && findAll( area, function( n ) { return String( n.className ).split(' ').indexOf('theme-lab-component-title') !== -1 } ).length === 0 );
 	check( '...the first section is open at the start and the others are closed, and the fields of a closed section are in the page all the same: the field of a token is found by its id whichever section it is in', opened() === 'size' && headButton('shape')?.getAttribute('aria-expanded') === 'false' && inputOf('page/radius') !== undefined && visible() === 8 );
 	check( '...the tokens of a heading stand under it, in the order of the list: size and gutter; space; text and weight; radius', findAll( area, function( n ) { return n.dataset !== undefined && n.dataset.section !== undefined } ).map( function( box ) { return box.dataset.section+ ':'+ findAll( box, function( n ) { return n.dataset !== undefined && n.dataset.key !== undefined && n.tagName === 'INPUT' } ).map( function( n ) { return n.dataset.key.replace( 'page/', '' ) } ).join('+') } ).join(' ') === 'size:size+gutter space:space-1+space-spread+scroll-pad text:weight-title+text-5 shape:radius' );
@@ -716,9 +741,9 @@ console.log( 'Theme lab - the frame, the draft and the preview\n' );
 		const others = findAll( o.mount, function( n ) { return n.dataset !== undefined && n.dataset.section === 'other' } );
 		const labels = findAll( o.mount, function( n ) { return String( n.className ).split(' ').indexOf('nino-admin-accordion-label') !== -1 } ).map( function( n ) { return n.textContent } );
 
-		return others.length === 1 && labels[labels.length - 1] === 'Other' && findAll( others[0], function( n ) { return n.dataset !== undefined && n.dataset.key === 'page/odd' } ).length === 1;
+		return others.length === 1 && labels[labels.length - 1] === T('page/section/other') && findAll( others[0], function( n ) { return n.dataset !== undefined && n.dataset.key === 'page/odd' } ).length === 1;
 	} )() );
-	check( 'the switch says how many tokens of the page are set: none, and a search over the fields is there', only.textContent === 'Only set (0)' && search !== undefined && only.getAttribute('aria-pressed') === 'false' && visible() === 8 && none.hidden === true );
+	check( 'the switch says how many tokens of the page are set: none, and a search over the fields is there', only.textContent === ONLY( 0 ) && search !== undefined && only.getAttribute('aria-pressed') === 'false' && visible() === 8 && none.hidden === true );
 
 	// The search reads the name and the custom property
 	search.value = 'RADIUS';
@@ -752,8 +777,8 @@ console.log( 'Theme lab - the frame, the draft and the preview\n' );
 	check( 'a press on an open head closes its section: space and text are open', opened() === 'space,text' );
 
 	// "Only set" counts the draft, narrows the fields to the set ones, and is applied where it changes - never while a field is typed in
-	buttonOf( 'More: Corner radius' ).click();
-	check( 'a value in the draft is counted at once, and nothing is narrowed by it', only.textContent === 'Only set (1)' && visible() === 8 );
+	buttonOf( MORE( 'Corner radius' ) ).click();
+	check( 'a value in the draft is counted at once, and nothing is narrowed by it', only.textContent === ONLY( 1 ) && visible() === 8 );
 	fire( only, 'click' );
 	check( 'the switch narrows the fields to the ones that are set', only.getAttribute('aria-pressed') === 'true' && visible() === 1 && boxes() === 'shape' );
 	check( '...and opens the section that has the field that is left', opened() === 'shape' );
@@ -765,12 +790,12 @@ console.log( 'Theme lab - the frame, the draft and the preview\n' );
 
 	radius.focus();
 	typeText( radius, '' );
-	check( 'a value taken away by the hand that types in the field is no reason to take the field away: it stays where it is, with its focus, and only the count follows', model.state.files['parts/page/part.json'] === undefined && only.textContent === 'Only set (0)' && visible() === 1 && radius.hidden !== true && findAll( area, function( n ) { return n === radius } ).length === 1 && radius.focused === true );
+	check( 'a value taken away by the hand that types in the field is no reason to take the field away: it stays where it is, with its focus, and only the count follows', model.state.files['parts/page/part.json'] === undefined && only.textContent === ONLY( 0 ) && visible() === 1 && radius.hidden !== true && findAll( area, function( n ) { return n === radius } ).length === 1 && radius.focused === true );
 	typeText( radius, '3rem' );
-	check( '...and a value typed a second time counts, in the same field', only.textContent === 'Only set (1)' && visible() === 1 && JSON.parse( model.state.files['parts/page/part.json'] ).tokens.radius === '3rem' );
+	check( '...and a value typed a second time counts, in the same field', only.textContent === ONLY( 1 ) && visible() === 1 && JSON.parse( model.state.files['parts/page/part.json'] ).tokens.radius === '3rem' );
 	typeText( radius, '' );
 	model.discard();
-	check( 'a draft that is given up applies the narrowing: nothing is set, nothing is shown', only.textContent === 'Only set (0)' && visible() === 0 && none.hidden === false );
+	check( 'a draft that is given up applies the narrowing: nothing is set, nothing is shown', only.textContent === ONLY( 0 ) && visible() === 0 && none.hidden === false );
 
 	fire( only, 'click' );
 	check( 'the switch off shows them all', visible() === 8 && only.getAttribute('aria-pressed') === 'false' );
@@ -781,17 +806,17 @@ console.log( 'Theme lab - the frame, the draft and the preview\n' );
 	check( 'with the switch on, a field that is set is the only one shown', visible() === 1 );
 	typeText( inputOf('page/radius'), '' );
 	typeText( inputOf('page/space-1'), '1rem' );
-	check( 'a value set in another field while the switch is on does not bring the field in: nothing is applied under the hand', visible() === 1 && inputOf('page/space-1').value === '1rem' && only.textContent === 'Only set (1)' );
+	check( 'a value set in another field while the switch is on does not bring the field in: nothing is applied under the hand', visible() === 1 && inputOf('page/space-1').value === '1rem' && only.textContent === ONLY( 1 ) );
 	model.state.view.bar.save.click();
 	w.answer( 200, { stamp : 'stamp-2', parts : { page : JSON.stringify( { contract : 'kernel@^2.0', tokens : { 'space-1' : '1rem' } } ) } } );
-	check( 'a save applies the narrowing: the field that is stored is shown, the one that was cleared is not', visible() === 1 && text( holders().filter( function( n ) { return n.hidden !== true } )[0] ).indexOf( 'Space 1' ) !== -1 && only.textContent === 'Only set (1)' );
+	check( 'a save applies the narrowing: the field that is stored is shown, the one that was cleared is not', visible() === 1 && text( holders().filter( function( n ) { return n.hidden !== true } )[0] ).indexOf( 'Space 1' ) !== -1 && only.textContent === ONLY( 1 ) );
 
 	// What the hand opened and closed stays where the fields are drawn anew: a value, Default, a discard and a save do not set the sections
 	fire( only, 'click' );
 	check( 'with the switch off after a save the sections are the hand\'s: space and text', opened() === 'space,text' );
 	typeText( inputOf('page/size'), '110%' );
 	check( 'a value typed in a field of a closed section does not open or close a section', opened() === 'space,text' );
-	buttonOf( 'Reset Size of the page to the default' ).click();
+	buttonOf( RESET( 'Size of the page' ) ).click();
 	check( 'Default does not either', inputOf('page/size').value === '' && opened() === 'space,text' );
 	typeText( inputOf('page/size'), '120%' );
 	model.discard();
@@ -833,13 +858,13 @@ console.log( 'Theme lab - the frame, the draft and the preview\n' );
 	const hint = function( key ) { return findAll( w.mount, function( n ) { return n.dataset !== undefined && n.dataset.key === key } )[0].placeholder };
 
 	check( 'a default that is a var() of another token of the page is that token\'s name, at the page itself: "Size of the page"', hint('page/gutter') === 'Size of the page' );
-	check( '...at a component it is "Page:" and the name: "Page: Space 2"', hint('section/section-title.regular/section-title.space') === w.h.ui.format( T('token/default/page'), 'Space 2' ) && hint('section/section-title.regular/section-title.space') === 'Page: Space 2' );
-	check( '...space 2 to 6 are no tokens of the list, so that their name is the text of the lab with the number: "Page: Space 4" and "Page: Space 6" at a component, "Space 3" at the page itself', hint('section/section-title.regular/section-title.gap') === 'Page: Space 4' && hint('section/section-title.regular/section-title.after') === 'Page: Space 6' && hint('page/inset') === 'Space 3' && T('token/default/space') === 'Space %s' );
-	check( '...space 1 is a token of the list and has its name from it: "Page: Space 1"', hint('section/section-title.regular/section-title.lead') === 'Page: Space 1' );
+	check( '...at a component it is "Page:" and the name: "Page: Space 2"', hint('section/section-title.regular/section-title.space') === PAGE( SPACE( 2 ) ) );
+	check( '...space 2 to 6 are no tokens of the list, so that their name is the text of the lab with the number: "Page: Space 4" and "Page: Space 6" at a component, "Space 3" at the page itself', hint('section/section-title.regular/section-title.gap') === PAGE( SPACE( 4 ) ) && hint('section/section-title.regular/section-title.after') === PAGE( SPACE( 6 ) ) && hint('page/inset') === SPACE( 3 ) );
+	check( '...space 1 is a token of the list and has its name from it: "Page: Space 1"', hint('section/section-title.regular/section-title.lead') === PAGE( 'Space 1' ) );
 	check( '...a token of the component\'s own group is its name without "Page:"', hint('section/section-title.regular/section-title.same') === 'Size of the title' );
-	check( 'what is calculated - clamp(), calc() - is one word: Calculated', hint('page/text-5') === T('token/default/calculated') && hint('section/section-title.regular/section-title.size-s') === T('token/default/calculated') && T('token/default/calculated') === 'Calculated' );
+	check( 'what is calculated - clamp(), calc() - is one word: Calculated', hint('page/text-5') === T('token/default/calculated') && hint('section/section-title.regular/section-title.size-s') === T('token/default/calculated') );
 	check( 'a plain default is the value, and a number has it as the hint too', hint('page/space-1') === '.25rem' && hint('page/space-spread') === '1' && hint('page/weight-title') === '700' && hint('page/radius') === '.375rem' );
-	check( 'the empty number field names its default as well: "Page: Weight of titles"', hint('section/section-title.regular/section-title.weight') === 'Page: Weight of titles' );
+	check( 'the empty number field names its default as well: "Page: Weight of titles"', hint('section/section-title.regular/section-title.weight') === PAGE( 'Weight of titles' ) );
 	check( 'a custom property that no token of the list has - the brand\'s - stays as the group wrote it', hint('section/section-title.regular/section-title.mark') === 'var(--brand-mark)' );
 }
 
@@ -865,10 +890,10 @@ console.log( 'Theme lab - the frame, the draft and the preview\n' );
 	check( '...nor is 2.05, beyond 2', draftOf('page') === null );
 	type( inputOf('page/space-spread'), '1.25' );
 	check( '...and 1.25 is: it is in the draft of the page as written', draftOf('page') !== null && draftOf('page').tokens['space-spread'] === '1.25' );
-	buttonOf( 'More: Multiplier' ).click();
+	buttonOf( MORE( 'Multiplier' ) ).click();
 	check( 'a press on + goes by its step of .05: 1.3', inputOf('page/space-spread').value === '1.3' );
-	buttonOf( 'Less: Multiplier' ).click();
-	buttonOf( 'Less: Multiplier' ).click();
+	buttonOf( LESS( 'Multiplier' ) ).click();
+	buttonOf( LESS( 'Multiplier' ) ).click();
 	check( '...a press on - goes back by it: 1.2', inputOf('page/space-spread').value === '1.2' );
 }
 
@@ -934,7 +959,7 @@ console.log( 'Theme lab - the frame, the draft and the preview\n' );
 	const nav = open( 'header-nav', REAL['header-nav'][0] );
 	const fields = function( view ) { return findAll( view.area, function( n ) { return n.dataset !== undefined && n.dataset.key !== undefined && ( n.tagName === 'INPUT' || n.tagName === 'SELECT' ) } ).length };
 
-	check( 'a component with its tokens under several headings has them as the heads of an accordion, the headings in the order of the page - Sizes, Spacing, Text, Shape and motion, Other - and a heading with no token is left out: Title has no Sizes, Navigation has all five', labels( title ) === 'Spacing,Text,Shape and motion' && labels( nav ) === 'Sizes,Spacing,Text,Shape and motion,Other' );
+	check( 'a component with its tokens under several headings has them as the heads of an accordion, the headings in the order of the page - Sizes, Spacing, Text, Shape and motion, Other - and a heading with no token is left out: Title has no Sizes, Navigation has all five', labels( title ) === [ 'space', 'text', 'shape' ].map( function( key ) { return T('page/section/'+ key) } ).join() && labels( nav ) === [ 'size', 'space', 'text', 'shape', 'other' ].map( function( key ) { return T('page/section/'+ key) } ).join() );
 	check( '...the first head is open and the others are closed, and every token of the component is a field in the page: none falls out', expanded( title ) === 'true,false,false' && expanded( nav ) === 'true,false,false,false,false' && fields( title ) === REAL['section-title'][0].length && fields( nav ) === REAL['header-nav'][0].length );
 	check( 'the heads of the sections are headings of the fourth level, under the third-level title of the editor: the title of the editor is an h3, the heading of each head an h4 and none is another level', findAll( title.w.mount, function( n ) { return n.tagName === 'H3' } ).length === 1 && findAll( title.area, function( n ) { return /^H[1-6]$/.test( n.tagName ) && classes( n ).indexOf('nino-admin-accordion-head') !== -1 } ).map( function( n ) { return n.tagName } ).join() === 'H4,H4,H4' && findAll( title.area, function( n ) { return /^H[1-6]$/.test( n.tagName ) && classes( n ).indexOf('nino-admin-accordion-head') === -1 } ).length === 0 );
 	check( '...the boxes of the sections have no heading of their own: the head says it', findAll( title.area, function( n ) { return classes( n ).indexOf('theme-lab-component-title') !== -1 } ).length === 0 );
@@ -942,7 +967,7 @@ console.log( 'Theme lab - the frame, the draft and the preview\n' );
 	const fontSelect = findAll( nav.area, function( n ) { return n.tagName === 'SELECT' && n.dataset !== undefined && n.dataset.key !== undefined && n.dataset.key.split('/').pop() === 'header-nav.font' } )[0];
 
 	check( 'a token of the kind font lists the words of the fonts of the brand - titles, text, buttons and mono - each with the name the panel says it by', fontSelect !== undefined
-		&& findAll( fontSelect, function( n ) { return n.tagName === 'OPTION' } ).map( function( n ) { return n.textContent } ).join() === [ T('font/title'), T('font/text'), T('font/button'), T('font/mono') ].join() && T('font/mono') === 'Mono font' );
+		&& findAll( fontSelect, function( n ) { return n.tagName === 'OPTION' } ).map( function( n ) { return n.textContent } ).join() === [ T('font/title'), T('font/text'), T('font/button'), T('font/mono') ].join() && new Set( [ T('font/title'), T('font/text'), T('font/button'), T('font/mono') ] ).size === 4 );
 
 	const one = open( 'footer-logo', [ [ 'height', 'length' ] ] );
 	const flat = open( 'button-group', [ [ 'gap', 'space' ] ] );
@@ -956,7 +981,7 @@ console.log( 'Theme lab - the frame, the draft and the preview\n' );
 	search.value = 'tracking';
 	fire( search, 'input' );
 	check( 'the search of a component opens the section that has a hit and closes the one that was open: tracking is in Text', findAll( nav.area, function( n ) { return classes( n ).indexOf('nino-admin-accordion-head') !== -1 && n.hidden !== true } ).length === 1 && expanded( nav ).split(',').filter( function( on ) { return on === 'true' } ).length === 1
-		&& findAll( nav.area, function( n ) { return n.tagName === 'BUTTON' && n.getAttribute('aria-expanded') === 'true' } ).map( text ).join().indexOf( 'Text' ) !== -1 );
+		&& findAll( nav.area, function( n ) { return n.tagName === 'BUTTON' && n.getAttribute('aria-expanded') === 'true' } ).map( text ).join().indexOf( T('page/section/text') ) !== -1 );
 	search.value = '';
 	fire( search, 'input' );
 	check( '...and with the search empty the first head is the one that is open, as it was at the start', expanded( nav ) === 'true,false,false,false,false' && findAll( nav.area, function( n ) { return classes( n ).indexOf('nino-admin-accordion-head') !== -1 && n.hidden !== true } ).length === 5 );
@@ -1010,19 +1035,19 @@ console.log( 'Theme lab - the frame, the draft and the preview\n' );
 		&& inputOf('section/section-title.regular/section-title.tracking').placeholder === '0em' && inputOf('page/radius').value === '' && inputOf('page/radius').placeholder === '.375rem' );
 	check( 'a choice and a colour are lists: the choice shows its default, the words of a colour are those of the brand', inputOf('section/section-title.regular/section-title.transform').tagName === 'SELECT' && inputOf('section/section-title.regular/section-title.transform').value === 'none' && inputOf('section/section-title.regular/section-title.colour').value === 'ink'
 		&& text( w.mount ).indexOf( T('colour/accent') ) !== -1 && text( w.mount ).indexOf( 'Capitals' ) !== -1 );
-	check( 'a field of a number or a length has - and + and Default, each with its name; a list has Default only', buttonOf( 'Less: Size of the title' ) !== undefined && buttonOf( 'More: Size of the title' ) !== undefined && buttonOf( 'Less: Size of the title' ).textContent === '−' && buttonOf( 'More: Size of the title' ).textContent === '+'
-		&& buttonOf( 'Less: Case' ) === undefined && buttonOf( 'Less: Colour' ) === undefined && buttonOf( 'Reset Case to the default' ) !== undefined );
-	check( 'Default is for a value that is set: it is off for the token that has none and on for the one that has', buttonOf( 'Reset Letter spacing to the default' ).disabled === true && buttonOf( 'Reset Size of the title to the default' ).disabled === false );
+	check( 'a field of a number or a length has - and + and Default, each with its name; a list has Default only', buttonOf( LESS( 'Size of the title' ) ) !== undefined && buttonOf( MORE( 'Size of the title' ) ) !== undefined && buttonOf( LESS( 'Size of the title' ) ).textContent === '−' && buttonOf( MORE( 'Size of the title' ) ).textContent === '+'
+		&& buttonOf( LESS( 'Case' ) ) === undefined && buttonOf( LESS( 'Colour' ) ) === undefined && buttonOf( RESET( 'Case' ) ) !== undefined );
+	check( 'Default is for a value that is set: it is off for the token that has none and on for the one that has', buttonOf( RESET( 'Letter spacing' ) ).disabled === true && buttonOf( RESET( 'Size of the title' ) ).disabled === false );
 	check( 'nothing is changed by looking at the fields', model.isDirty() === false && Object.keys( model.state.files ).length === 0 );
 
 	// The line of the label: the name, the measured value and the reset button, in the label before the field
 	{
-		const reset = buttonOf( 'Reset Size of the title to the default' );
+		const reset = buttonOf( RESET( 'Size of the title' ) );
 		const field = inputOf('section/section-title.regular/section-title.size');
 		const line = reset.parentNode;
 		const labelled = findAll( w.mount, function( n ) { return n.id === field.getAttribute('aria-labelledby') } )[0];
 
-		check( 'Default is an icon button in the line of the label, with its name as the tooltip and no word of its own', reset.className.indexOf('nino-admin-reset') !== -1 && reset.className.indexOf('theme-lab-reset') === -1 && reset.className.indexOf('nino-admin-btn-icon') !== -1 && reset.textContent === '' && reset.title === 'Reset Size of the title to the default' && reset.getAttribute('aria-label') === w.h.ui.format( workbench['/_admin/common/label/reset-default'], 'Size of the title' ) );
+		check( 'Default is an icon button in the line of the label, with its name as the tooltip and no word of its own', reset.className.indexOf('nino-admin-reset') !== -1 && reset.className.indexOf('theme-lab-reset') === -1 && reset.className.indexOf('nino-admin-btn-icon') !== -1 && reset.textContent === '' && reset.title === RESET( 'Size of the title' ) && reset.getAttribute('aria-label') === w.h.ui.format( workbench['/_admin/common/label/reset-default'], 'Size of the title' ) );
 		check( '...the line is the first thing of the token, above the field with its - and +, the width of the whole row: the name, the measured value, then the button', line.parentNode.children[0] === line && line.parentNode.children[1].children.indexOf( field.parentNode ) !== -1 && line.children.length === 3 && line.children[1].className.indexOf('theme-lab-measure') !== -1 && line.children[2] === reset );
 		check( '...the field is named by the words of the line alone - not by the value or the button', labelled !== undefined && labelled === line.children[0] && text( labelled ) === 'Size of the title' && field.id !== '' && text( field.parentNode ) === '' );
 		// The tokens of a box stand as the fields of the workbench's .nino-admin-fieldgrid: the box is the grid, a token a .nino-admin-field of it, and the line of the name its first child, which the
@@ -1054,35 +1079,35 @@ console.log( 'Theme lab - the frame, the draft and the preview\n' );
 		}
 		reset.focus();
 		fire( labelled, 'click' );
-		check( '...a press on the words gives the focus to the field and does not press the button', field.focused === true && reset.focused !== true && buttonOf( 'Reset Size of the title to the default' ).disabled === false );
+		check( '...a press on the words gives the focus to the field and does not press the button', field.focused === true && reset.focused !== true && buttonOf( RESET( 'Size of the title' ) ).disabled === false );
 	}
 
 	// A press
-	buttonOf( 'More: Size of the title' ).click();
+	buttonOf( MORE( 'Size of the title' ) ).click();
 	check( 'a press on + moves a share by five points: the field says 125% and the draft is the part.json of the section, the working theme\'s with the token changed', inputOf('section/section-title.regular/section-title.size').value === '125%' && model.isDirty() === true
 		&& JSON.stringify( draftOf('section') ) === JSON.stringify( Object.assign( {}, WORKING, { tokens : { 'section-title.size' : '125%' } } ) ) );
 	const first = sent();
 	check( 'it goes to the preview as a file of the draft, on the stamp', first !== null && first.stamp === 'stamp-1' && Object.keys( first.files ).join() === 'parts/section/part.json' && JSON.parse( first.files['parts/section/part.json'] ).tokens['section-title.size'] === '125%' );
 	answered();
-	buttonOf( 'Less: Size of the title' ).click();
+	buttonOf( LESS( 'Size of the title' ) ).click();
 	check( 'and - takes them back: a draft that is the working theme\'s own tokens leaves the draft', inputOf('section/section-title.regular/section-title.size').value === '120%' && model.isDirty() === false && Object.keys( model.state.files ).length === 0 );
 	settle();
 
 	// Nothing stored: a signed length begins at its default, which is zero
-	buttonOf( 'Less: Letter spacing' ).click();
+	buttonOf( LESS( 'Letter spacing' ) ).click();
 	check( 'a field with no value starts from the default: a tracking of 0em goes to -0.05em with -, and the Default of the field is on', inputOf('section/section-title.regular/section-title.tracking').value === '-0.05em' && draftOf('section').tokens['section-title.tracking'] === '-0.05em' && draftOf('section').tokens['section-title.size'] === '120%'
-		&& buttonOf( 'Reset Letter spacing to the default' ).disabled === false );
-	buttonOf( 'More: Corner radius' ).click();
+		&& buttonOf( RESET( 'Letter spacing' ) ).disabled === false );
+	buttonOf( MORE( 'Corner radius' ) ).click();
 	check( 'a field with a default that is a length starts from 100% of it: + is 105%', inputOf('page/radius').value === '105%' );
 	check( 'the page has no part in the working theme: its part is new, with the contract the list says, in the draft with its tokens only', JSON.stringify( draftOf('page') ) === JSON.stringify( { contract : 'kernel@^2.0', tokens : { radius : '105%' } } ) );
 
 	// Default
-	buttonOf( 'Reset Corner radius to the default' ).click();
+	buttonOf( RESET( 'Corner radius' ) ).click();
 	check( 'Default takes the value away: the field is empty, and the part that was new is no change any more', inputOf('page/radius').value === '' && draftOf('page') === null && Object.keys( model.state.files ).join() === 'parts/section/part.json' );
-	check( 'a press on Default has nothing left to set back: the button is off, and the focus is in the field of the value rather than lost', buttonOf( 'Reset Corner radius to the default' ).disabled === true && inputOf('page/radius').focused === true );
-	buttonOf( 'Reset Size of the title to the default' ).click();
+	check( 'a press on Default has nothing left to set back: the button is off, and the focus is in the field of the value rather than lost', buttonOf( RESET( 'Corner radius' ) ).disabled === true && inputOf('page/radius').focused === true );
+	buttonOf( RESET( 'Size of the title' ) ).click();
 	check( 'Default on a value the working theme has: the token is gone from the draft of the part, the rest of the part is kept', draftOf('section').tokens['section-title.size'] === undefined && draftOf('section').contract === 'basis@^1.0' && draftOf('section').looks['section-wrap'].band.label.en_US === 'Band' );
-	buttonOf( 'Reset Letter spacing to the default' ).click();
+	buttonOf( RESET( 'Letter spacing' ) ).click();
 	check( 'a part that lost its last token has no key tokens in the draft, whatever the working part had: the form of a part with none is the form it began with', draftOf('section').tokens === undefined && draftOf('section').contract === 'basis@^1.0' && model.isDirty() === true );
 	inputOf('section/section-title.regular/section-title.size').value = '';
 
@@ -1105,7 +1130,7 @@ console.log( 'Theme lab - the frame, the draft and the preview\n' );
 	check( 'an empty field is the default: the value is taken away and nothing is blocked', draftOf('page') === null && text( w.mount ).indexOf( T('token/blocked') ) === -1 );
 	type( inputOf('page/weight-title'), '650' );
 	check( 'a number off its grid is not taken, one on it is', draftOf('page') === null && ( type( inputOf('page/weight-title'), '600' ), draftOf('page').tokens['weight-title'] === '600' ) );
-	buttonOf( 'More: Weight of titles' ).click();
+	buttonOf( MORE( 'Weight of titles' ) ).click();
 	check( 'a press on a number goes by its step', inputOf('page/weight-title').value === '700' );
 
 	// A list
@@ -1128,7 +1153,7 @@ console.log( 'Theme lab - the frame, the draft and the preview\n' );
 	settle();
 
 	// What the saved values are the working theme's: a press from here is a change against them
-	buttonOf( 'Reset Weight of titles to the default' ).click();
+	buttonOf( RESET( 'Weight of titles' ) ).click();
 	check( 'what was saved is what the draft is held against: Default on a saved value is a change, and the part of the page that was new, with its last token away, is the contract alone: the key tokens is not sent empty', draftOf('page') !== null && draftOf('page').tokens === undefined && JSON.stringify( Object.keys( draftOf('page') ) ) === JSON.stringify( [ 'contract' ] ) );
 	settle();
 	type( inputOf('page/weight-title'), '700' );
@@ -1136,7 +1161,7 @@ console.log( 'Theme lab - the frame, the draft and the preview\n' );
 	settle();
 
 	// Discard
-	buttonOf( 'More: Size of the title' ).click();
+	buttonOf( MORE( 'Size of the title' ) ).click();
 	check( 'a change is a draft', model.isDirty() === true );
 	settle();
 	model.discard();
@@ -1153,7 +1178,7 @@ console.log( 'Theme lab - the frame, the draft and the preview\n' );
 	w.answer( 200, { token : 'tok1', query : 'nino-preview=tok1', ttl : 900 } );
 
 	const model = w.h.admin['theme-lab'].model;
-	const press = function() { findAll( w.mount, function( n ) { return n.tagName === 'BUTTON' && n.getAttribute('aria-label') === 'More: Corner radius' } )[0].click() };
+	const press = function() { findAll( w.mount, function( n ) { return n.tagName === 'BUTTON' && n.getAttribute('aria-label') === MORE( 'Corner radius' ) } )[0].click() };
 
 	press();
 	w.rest();
@@ -1277,8 +1302,8 @@ console.log( 'Theme lab - the frame, the draft and the preview\n' );
 	const buttonOf = function( label ) { return findAll( w.mount, function( n ) { return n.tagName === 'BUTTON' && n.getAttribute('aria-label') === label } )[0] };
 	const draftOf = function( group ) { return model.state.files['parts/'+ group+ '/part.json'] === undefined ? null : JSON.parse( model.state.files['parts/'+ group+ '/part.json'] ) };
 
-	buttonOf( 'Reset Size of the title to the default' ).click();
-	buttonOf( 'Less: Letter spacing' ).click();
+	buttonOf( RESET( 'Size of the title' ) ).click();
+	buttonOf( LESS( 'Letter spacing' ) ).click();
 	check( 'a draft of the section part, made on the part as it was read: the size taken away, the letter spacing set', draftOf('section').tokens['section-title.size'] === undefined && draftOf('section').tokens['section-title.tracking'] === '-0.05em' );
 
 	// Another hand writes the part: a token more, a look more, and the size the screen changed too
@@ -1287,7 +1312,7 @@ console.log( 'Theme lab - the frame, the draft and the preview\n' );
 	moved.looks['section-wrap'].dark = { label : { en_US : 'Dark' } };
 	w.rest();
 	w.answer( 409, { code : 'theme-lab_changed' } );
-	w.press( 'Overwrite' );
+	w.press( OVERWRITE );
 	w.answer( 200, ANSWER( { stamp : 'stamp-9', tokens : ( function() { const list = TOKENS(); list[1].part = JSON.stringify( moved ); return list } )() } ) );
 
 	const laid = draftOf('section');
@@ -1297,7 +1322,7 @@ console.log( 'Theme lab - the frame, the draft and the preview\n' );
 	check( '...and the fields say what the draft says, on the new stamp', inputOf('section/section-title.regular/section-title.size').value === '' && inputOf('section/section-title.regular/section-title.tracking').value === '-0.05em' && model.state.stamp === 'stamp-9' && model.isDirty() === true );
 
 	// A token the screen took away stays away over the new part
-	buttonOf( 'Reset Letter spacing to the default' ).click();
+	buttonOf( RESET( 'Letter spacing' ) ).click();
 	check( 'a token the screen took away is gone from the draft, the one that was not touched is the other hand\'s', draftOf('section').tokens['section-title.tracking'] === undefined && draftOf('section').tokens['section-title.weight'] === '600' );
 }
 
@@ -1604,7 +1629,7 @@ const buttonOf = function( root, label ) { return findAll( root, function( n ) {
 	typeInto( findAll( w.mount, function( n ) { return n.tagName === 'INPUT' && n.value === 'MIT' } )[0], 'X2' );
 	w.rest();
 	w.reply( 'theme-lab/preview', 409, { code : 'theme-lab_changed' } );
-	w.press( 'Overwrite' );
+	w.press( OVERWRITE );
 
 	const address = 'data:image/webp;base64,BBBB';
 
@@ -1703,7 +1728,7 @@ const buttonOf = function( root, label ) { return findAll( root, function( n ) {
 	typeInto( version, '2.0.0' );
 	w.rest();
 	w.reply( 'theme-lab/preview', 409, { code : 'theme-lab_changed' } );
-	w.press( 'Overwrite' );
+	w.press( OVERWRITE );
 
 	const other = JSON.stringify( Object.assign( JSON.parse( INFO ), { version : '9.9.9', license : 'GPL-3.0-only' } ), null, '\t' )+ '\n';
 
@@ -1913,7 +1938,7 @@ const styleActions = function( row ) {
 const editDialog = function( w, component, look ) {
 
 	fire( styleButton( w, 'edit', component, look ), 'click' );
-	findAll( w.mount, function( n ) { return n.getAttribute && n.getAttribute('role') === 'tab' && String( n.id ).indexOf( 'theme-lab-editor-section-'+ component+ '-'+ look+ '-' ) === 0 && n.textContent.trim() === 'Details' } )[0].click();
+	findAll( w.mount, function( n ) { return n.getAttribute && n.getAttribute('role') === 'tab' && String( n.id ).indexOf( 'theme-lab-editor-section-'+ component+ '-'+ look+ '-' ) === 0 && n.textContent.trim() === T('component/tab/details') } )[0].click();
 };
 // The details pane of the editor that is open: the label fields and the ground
 const detailsOf = function( w ) {
@@ -2135,7 +2160,7 @@ const detailsOf = function( w ) {
 	x.open( STYLES( { looks : looks } ), [ 'looks', 'section' ] );
 	fire( styleItem( styleRow( x, 'section-wrap', 'band' ), T('looks/duplicate') ), 'click' );
 	check( 'the word offered is the first that the component does not have: band-3 where band-2 is there', fieldsOf( x.dialog() ).inputs[0].value === 'band-3' );
-	x.press( 'Cancel' );
+	x.press( CANCEL );
 	fire( styleItem( styleRow( x, 'section-wrap', 'x'.repeat( 39 ) ), T('looks/duplicate') ), 'click' );
 	check( '...and none where the word and the number would be longer than a word is allowed to be', fieldsOf( x.dialog() ).inputs[0].value === '' );
 }
@@ -2219,7 +2244,7 @@ const detailsOf = function( w ) {
 	check( '...which is the plus icon button with the name Create look ghost, as Add is in a row', String( styleButton( w, 'make', 'section-wrap', 'ghost' ).className ).indexOf('nino-admin-btn-icon') !== -1 && styleButton( w, 'make', 'section-wrap', 'ghost' ).getAttribute('aria-label') === w.h.ui.format( T('looks/make/of'), 'ghost' ) );
 	fire( styleButton( w, 'make', 'section-wrap', 'ghost' ), 'click' );
 	check( 'Create opens the dialog that adds a style with the word of the missing one', w.dialog() !== null && fieldsOf( w.dialog() ).inputs[0].value === 'ghost' );
-	w.press( 'Cancel' );
+	w.press( CANCEL );
 	fire( styleRow( w, 'section-wrap', 'ghost' ), 'click' );
 	check( 'a press on the row of a missing style is Create as well', w.dialog() !== null && fieldsOf( w.dialog() ).inputs[0].value === 'ghost' );
 
@@ -2239,7 +2264,7 @@ const detailsOf = function( w ) {
 	const tabs = function( one, group ) { return findAll( one.mount, function( n ) { return n.getAttribute && n.getAttribute('role') === 'tab' && String( n.id ).indexOf( 'theme-lab-editor-'+ group+ '-' ) === 0 } ) };
 	const bar = function( one ) { return findAll( one.mount, function( n ) { return String( n.className ).split(' ').indexOf('nino-admin-contextbar') !== -1 } )[0] };
 
-	check( 'the address of the editor of a style opens it: the address stays, the tabs are Tokens, CSS and Details', w.h.router.current().parts.join() === 'looks,section,section-wrap,band' && tabs( w, 'section-section-wrap-band' ).map( function( n ) { return n.textContent.trim() } ).join() === 'Tokens,CSS,Details' );
+	check( 'the address of the editor of a style opens it: the address stays, the tabs are Tokens, CSS and Details', w.h.router.current().parts.join() === 'looks,section,section-wrap,band' && tabs( w, 'section-section-wrap-band' ).map( function( n ) { return n.textContent.trim() } ).join() === [ T('component/tab/tokens'), T('component/tab/css'), T('component/tab/details') ].join() );
 	check( 'the context bar of the editor is Back to the group, the component with the style, and the key of the group', text( bar( w ) ).indexOf( 'Section' ) !== -1 && text( bar( w ) ).indexOf( 'Wrap · Band' ) !== -1 && text( bar( w ) ).indexOf( 'section' ) !== -1 );
 	check( 'the list of the group is not in view: its level is the editor\'s', ( function() {
 		const view = findAll( w.mount, function( n ) { return n.dataset !== undefined && n.dataset.group === 'section' && String( n.className ).indexOf('theme-lab-component-view') !== -1 } )[0];
@@ -2267,7 +2292,7 @@ const detailsOf = function( w ) {
 	const base = world();
 
 	base.open( STYLES(), [ 'looks', 'section', 'section-wrap', 'regular', 'css' ] );
-	check( 'the editor of the base style has the tokens and the css and no details; the address names the tab css and it is the one that is open', base.h.router.current().parts.join() === 'looks,section,section-wrap,regular,css' && tabs( base, 'section-section-wrap-regular' ).map( function( n ) { return n.textContent.trim() } ).join() === 'Tokens,CSS' && tabs( base, 'section-section-wrap-regular' )[1].getAttribute('aria-selected') === 'true' && text( bar( base ) ).indexOf( 'Wrap · '+ T('looks/base') ) !== -1 );
+	check( 'the editor of the base style has the tokens and the css and no details; the address names the tab css and it is the one that is open', base.h.router.current().parts.join() === 'looks,section,section-wrap,regular,css' && tabs( base, 'section-section-wrap-regular' ).map( function( n ) { return n.textContent.trim() } ).join() === [ T('component/tab/tokens'), T('component/tab/css') ].join() && tabs( base, 'section-section-wrap-regular' )[1].getAttribute('aria-selected') === 'true' && text( bar( base ) ).indexOf( 'Wrap · '+ T('looks/base') ) !== -1 );
 
 	// A built-in style the theme has no entry for: the details say what to do
 	const card = world();
@@ -2727,7 +2752,7 @@ const detailsOf = function( w ) {
 
 	movedTokens.find( function( one ) { return one.group === 'section' } ).part = moved[0].part;
 	other.answer( 409, { code : 'theme-lab_changed' } );
-	other.press( 'Overwrite' );
+	other.press( OVERWRITE );
 	other.answer( 200, ANSWER( { stamp : 'stamp-9', tokens : movedTokens, looks : moved } ) );
 
 	const laid = entryOf( other );
@@ -2764,7 +2789,7 @@ const detailsOf = function( w ) {
 	list.find( function( one ) { return one.group === 'section' } ).part = moved[0].part;
 	w.rest();
 	w.answer( 409, { code : 'theme-lab_changed' } );
-	w.press( 'Overwrite' );
+	w.press( OVERWRITE );
 	w.answer( 200, ANSWER( { stamp : 'stamp-9', tokens : list, looks : moved } ) );
 
 	const model = w.h.admin['theme-lab'].model;
@@ -3278,7 +3303,7 @@ const partSaid = function( w, group ) {
 
 	const said = text( w.dialog() );
 
-	w.press( 'Close' );
+	w.press( CLOSE );
 
 	return said;
 };
@@ -3333,16 +3358,16 @@ const tabsOf = function( w, group ) {
 
 	check( 'the table has the whole width: the level is marked, and no strip of a component and no view of a group is shown', view.level.dataset.whole === 'true' && tabsOf( w, 'section' ).length === 0 );
 	check( 'the row Page is the first row, then a row for each group of the answer: the groups of the tokens, then those that only the looks or the parts have', rowsOf( w ).map( function( row ) { return row.dataset.row } ).join() === 'page,section,button,countdown,footer,header' );
-	check( 'a row has the name of the group - its label, else its key - and the row Page is called Page', rowsOf( w ).map( function( row ) { return findAll( row, function( n ) { return n.tagName === 'STRONG' } )[0].textContent } ).join() === 'Page,Section,Buttons,countdown,Footer,Header' );
+	check( 'a row has the name of the group - its label, else its key - and the row Page is called Page', rowsOf( w ).map( function( row ) { return findAll( row, function( n ) { return n.tagName === 'STRONG' } )[0].textContent } ).join() === [ T('components/page'), 'Section', 'Buttons', 'countdown', 'Footer', 'Header' ].join() );
 	check( 'the heads of the columns are Name, Styles and Tokens, and no head is a button: no column sorts', ( function() {
 		const heads = findAll( rowsOf( w )[0].parentNode.parentNode, function( n ) { return n.tagName === 'TH' && n.textContent.trim() !== '' } );
-		return heads.map( function( n ) { return n.textContent.trim() } ).join() === 'Name,Looks,Tokens' && heads.every( function( n ) { return findAll( n, function( one ) { return one.tagName === 'BUTTON' } ).length === 0 } );
+		return heads.map( function( n ) { return n.textContent.trim() } ).join() === [ T('components/col/name'), T('components/col/looks'), T('components/col/tokens') ].join() && heads.every( function( n ) { return findAll( n, function( one ) { return one.tagName === 'BUTTON' } ).length === 0 } );
 	} )() );
 	check( 'the only mark a row has is Inactive, where its part does not apply, with the reason beside it - no Customised and no Standard', rowsOf( w ).map( function( row ) { return rowText( row, 'badge' ) } ).join() === [ null, T('components/state/inactive'), null, T('components/state/inactive'), null, T('components/state/inactive') ].join()
 		&& text( rowsOf( w )[3] ).indexOf( T('components/why/absent') ) !== -1 && text( rowsOf( w )[5] ).indexOf( w.h.ui.format( T('components/why/version'), 'basis@^9.0' ) ) !== -1 && text( rowsOf( w )[1] ).indexOf( w.h.ui.format( T('components/why/feature'), 'nothing@^1.0' ) ) !== -1
 		&& text( w.mount ).indexOf( 'Customised' ) === -1 );
-	check( 'the table has no column of the number of components: the groups of a row say it in the Styles column, and the key of the column is no text of the lab', tableCells( rowsOf( w )[1] ).length === 3 && tableCells( rowsOf( w )[1] )[1] === '2 groups, 4 looks' && own.en['/_admin/theme-lab/components/col/components'] === undefined && own.en['/_admin/theme-lab/components/count'] === undefined && own.de['/_admin/theme-lab/components/col/components'] === undefined );
-	check( 'the Styles column says how many groups - the components, each a table in the list of the group - and how many styles a group of several components has, the built-in style, those of the schema and the own ones: Section has two components, the built-in style and the card of its columns, the built-in one and the band of its wraps', tableCells( rowsOf( w )[1] )[1] === w.h.ui.format( T('components/looks/groups'), 2, 4 ) && tableCells( rowsOf( w )[1] )[1] === '2 groups, 4 looks' && tableCells( rowsOf( w )[0] )[1] === '1 look' && tableCells( rowsOf( w )[2] )[1] === '' );
+	check( 'the table has no column of the number of components: the groups of a row say it in the Styles column, and the key of the column is no text of the lab', tableCells( rowsOf( w )[1] ).length === 3 && tableCells( rowsOf( w )[1] )[1] === SAY( 'components/looks/groups', 2, 4 ) && own.en['/_admin/theme-lab/components/col/components'] === undefined && own.en['/_admin/theme-lab/components/count'] === undefined && own.de['/_admin/theme-lab/components/col/components'] === undefined );
+	check( 'the Styles column says how many groups - the components, each a table in the list of the group - and how many styles a group of several components has, the built-in style, those of the schema and the own ones: Section has two components, the built-in style and the card of its columns, the built-in one and the band of its wraps', tableCells( rowsOf( w )[1] )[1] === SAY( 'components/looks/groups', 2, 4 ) && tableCells( rowsOf( w )[0] )[1] === T('components/looks/one') && T('components/looks/one') !== SAY( 'components/looks', 1 ) && tableCells( rowsOf( w )[2] )[1] === '' );
 	check( 'the Tokens column says how many tokens are set, and that the part has css of its own', tableCells( rowsOf( w )[1] )[2] === w.h.ui.format( T('token/summary'), 1 ) && tableCells( rowsOf( w )[5] )[2] === T('components/summary/css') && tableCells( rowsOf( w )[0] )[2] === '' && tableCells( rowsOf( w )[4] )[2] === '' );
 
 	// Every head that could be pressed is pressed: the row Page stays first
@@ -3374,7 +3399,7 @@ const tabsOf = function( w, group ) {
 
 	looked.looks[0].components[0].standard = 'band';
 	other.open( looked, [ 'looks' ] );
-	check( 'the Styles column names the standard style where it is not the built-in one: with its component where the group has several', tableCells( rowsOf( other )[1] )[1] === '2 groups, 4 looks · Default: section-wrap.band' );
+	check( 'the Styles column names the standard style where it is not the built-in one: with its component where the group has several', tableCells( rowsOf( other )[1] )[1] === SAY( 'components/looks/groups', 2, 4 )+ ' · '+ SAY( 'components/looks/standard', 'section-wrap.band' ) );
 
 	// A group of three components says three groups, whatever the number of its styles, and a group of one says its styles alone
 	const three = world();
@@ -3382,8 +3407,8 @@ const tabsOf = function( w, group ) {
 
 	triple.looks[0].components.push( { component : 'section-title', label : 'Title', standard : 'regular', grounds : [], schema : [ { look : 'regular', label : '' } ], own : [] } );
 	three.open( triple, [ 'looks' ] );
-	check( 'the German text of the Styles column of a group of several components is groups and styles: "3 Gruppen, 5 Stile"', w.h.ui.format( own.de['/_admin/theme-lab/components/looks/groups'], 3, 5 ) === '3 Gruppen, 5 Stile' && w.h.ui.format( own.de['/_admin/theme-lab/looks/col/slug'] ) === 'Slug' );
-	check( 'the Styles column of a group of three components says 3 groups with all their styles: the built-in style of each, the card, the band', tableCells( rowsOf( three )[1] )[1] === '3 groups, 5 looks' && tableCells( rowsOf( three )[0] )[1] === '1 look' );
+	check( 'the German text of the Styles column of a group of several components takes both numbers, the groups and the styles, and is not the English one', ( own.de['/_admin/theme-lab/components/looks/groups'].match( /%d/g ) ?? [] ).length === 2 && own.de['/_admin/theme-lab/components/looks/groups'] !== T('components/looks/groups') );
+	check( 'the Styles column of a group of three components says 3 groups with all their styles: the built-in style of each, the card, the band', tableCells( rowsOf( three )[1] )[1] === SAY( 'components/looks/groups', 3, 5 ) && tableCells( rowsOf( three )[0] )[1] === T('components/looks/one') );
 
 	const single = world();
 	const one = LISTED();
@@ -3392,7 +3417,7 @@ const tabsOf = function( w, group ) {
 	one.looks[0].components[0].standard = 'band';
 	one.tokens.splice( 1, 1 );
 	single.open( one, [ 'looks' ] );
-	check( '...and with the word alone where the group has one component, and no count of components', tableCells( rowsOf( single )[1] )[1] === '2 looks · Default: band' );
+	check( '...and with the word alone where the group has one component, and no count of components', tableCells( rowsOf( single )[1] )[1] === SAY( 'components/looks', 2 )+ ' · '+ SAY( 'components/looks/standard', 'band' ) );
 
 	// The keyboard opens a row as a press does: a row with no control in it is a stop of the Tab key, and Enter on it opens its group
 	check( 'a row is a stop of the Tab key', rowOpen( w, 'footer' ).tabIndex === 0 );
@@ -3414,7 +3439,7 @@ const tabsOf = function( w, group ) {
 
 	rowOpen( w, 'button' ).click();
 	check( 'a press on a row opens the group: the address is #theme-lab/looks/button, and the list of its styles has the whole width, with no preview', w.h.router.current().parts.join() === 'looks,button' && view.level.dataset.whole === 'true' );
-	check( 'the context bar is the one of the group: Back to the styles, its name and its key', text( bar() ).indexOf( 'Looks' ) !== -1 && text( bar() ).indexOf( 'Buttons' ) !== -1 && text( bar() ).indexOf( 'button' ) !== -1 && text( bar() ).indexOf( 'Nino' ) === -1 );
+	check( 'the context bar is the one of the group: Back to the styles, its name and its key', text( bar() ).indexOf( T('area/looks') ) !== -1 && text( bar() ).indexOf( 'Buttons' ) !== -1 && text( bar() ).indexOf( 'button' ) !== -1 && text( bar() ).indexOf( 'Nino' ) === -1 );
 	check( 'the list of the styles of a group has no row of tabs and the menu Part beside its name: the level is the context bar, the surface and the bar of the draft - and the head keeps the tabs of the areas', tabsOf( w, 'button' ).length === 0 && findAll( w.mount, function( n ) { return n.id === 'theme-lab-part-menu-button' } ).length === 1 && view.row === null
 		&& findAll( w.head, function( n ) { return n.getAttribute && n.getAttribute('role') === 'tab' && String( n.id ).indexOf('theme-lab-areas-') === 0 } ).length === 4 && view.level.children.map( function( child ) { return String( child.className ).split(' ')[0] } ).join() === 'nino-admin-contextbar,nino-admin-split,nino-admin-actionbar' );
 	check( 'in the level the head stays: its title and its strip of the areas are there, and the context bar of the level does not name the panel, which would take the head away (a bar with a panel name hides the head)', bar().dataset.panel === undefined && String( bar().getAttribute('data-panel') ?? '' ) === '' && findAll( w.head, function( n ) { return n.className === 'admin-panel-title' } ).length === 1 && findAll( w.head, function( n ) { return n.getAttribute && n.getAttribute('role') === 'tab' } ).length === 4 );
@@ -3422,7 +3447,7 @@ const tabsOf = function( w, group ) {
 
 
 	// Back to the styles: the table is back with the whole width, the bar and the strip of the areas as they were
-	const back = findAll( bar(), function( n ) { return n.tagName === 'A' || ( n.tagName === 'BUTTON' && n.textContent.indexOf( 'Looks' ) !== -1 ) } ).find( function( n ) { return n.textContent.indexOf( 'Looks' ) !== -1 } );
+	const back = findAll( bar(), function( n ) { return n.tagName === 'A' || ( n.tagName === 'BUTTON' && n.textContent.indexOf( T('area/looks') ) !== -1 ) } ).find( function( n ) { return n.textContent.indexOf( T('area/looks') ) !== -1 } );
 
 	check( 'the bar has Back to the styles', back !== undefined );
 	back.click();
@@ -3497,11 +3522,11 @@ const tabsOf = function( w, group ) {
 	const where = function() { return w.h.router.current().parts.join() };
 	const go = function( parts ) { w.h.router.go( 'theme-lab', parts ); w.h.admin['theme-lab'].showCurrent() };
 
-	check( 'the list of the styles of the page has the way back to the styles, the name Page and its key, the button that adds a style and no menu Part', text( bar() ).indexOf( 'Looks' ) !== -1 && text( bar() ).indexOf( 'Page' ) !== -1 && findAll( w.mount, function( n ) { return String( n.id ).indexOf('theme-lab-part-menu-') === 0 } ).length === 0 && findAll( w.mount, function( n ) { return n.id === 'theme-lab-look-create-page-page' } ).length === 1 && tabKeys() === '' );
+	check( 'the list of the styles of the page has the way back to the styles, the name Page and its key, the button that adds a style and no menu Part', text( bar() ).indexOf( T('area/looks') ) !== -1 && text( bar() ).indexOf( T('components/page') ) !== -1 && findAll( w.mount, function( n ) { return String( n.id ).indexOf('theme-lab-part-menu-') === 0 } ).length === 0 && findAll( w.mount, function( n ) { return n.id === 'theme-lab-look-create-page-page' } ).length === 1 && tabKeys() === '' );
 	check( '...and the preview keeps the page it had', model.state.page === 'page:/' );
 
 	fire( findAll( w.mount, function( n ) { return n.id === 'theme-lab-look-edit-page-page-regular' } )[0], 'click' );
-	check( 'Edit opens the editor of the base style: the head is Page and Base look, the way back is the list of the styles of the page, and the address names it', text( bar() ).indexOf( 'Page \u00b7 '+ T('looks/base') ) !== -1 && where() === 'looks,page,page,regular' && bar().textContent.indexOf( 'Looks' ) === -1 );
+	check( 'Edit opens the editor of the base style: the head is Page and Base look, the way back is the list of the styles of the page, and the address names it', text( bar() ).indexOf( T('components/page')+ ' \u00b7 '+ T('looks/base') ) !== -1 && where() === 'looks,page,page,regular' && bar().textContent.indexOf( T('area/looks') ) === -1 );
 	check( '...it has the tabs Tokens and CSS and no tab Details', tabKeys() === 'tokens,css' );
 	check( '...and the preview still shows the page the hand chose - no demo', model.state.page === 'page:/' );
 
@@ -3817,7 +3842,7 @@ const tabsOf = function( w, group ) {
 	check( 'one setting that is left out, and one template that names a look, are said in the singular', said.indexOf( w.h.ui.format( T('parts/dropped/one'), 'footer-col.gap = wide' ) ) !== -1 && said.indexOf( T('parts/looks/named/one') ) !== -1 && said.indexOf( w.h.ui.format( T('parts/looks/named'), 1 ) ) === -1 );
 	fire( partItem( w, 'footer', T('parts/info') ), 'click' );
 	check( 'the look of a part and the number of templates that name it are apart in the text of its line, not run into each other: a space stands between them', text( w.dialog() ).indexOf( 'footer-wrap.dark\n \n'+ T('parts/looks/named/one') ) !== -1 );
-	w.press( 'Close' );
+	w.press( CLOSE );
 	fire( partItem( w, 'footer', T('parts/remove') ), 'click' );
 	check( 'the dialog of a part says that one template names the looks that go with it', text( w.dialog() ).indexOf( T('parts/remove/named/one') ) !== -1 );
 }
@@ -4011,7 +4036,7 @@ const tabsOf = function( w, group ) {
 	w.rest();
 	w.reply( 'theme-lab/css', 200, { findings : [] } );
 	w.reply( 'theme-lab/preview', 409, { code : 'theme-lab_changed' } );
-	w.press( 'Overwrite' );
+	w.press( OVERWRITE );
 
 	const moved = PART_LIST();
 
@@ -4338,7 +4363,7 @@ const takeOf = function( w, group ) { return partItem( w, group === 'parts' || g
 	choose( selectOf( w, 'what' ), 'look:footer-wrap.mine' );
 	w.press( T('take/submit') );
 	w.reply( 'theme-lab/take', 200, { stamp : 'stamp-3', hard : false, state : '', maintenance : null, taken : { group : 'footer', component : 'footer-wrap', look : 'mine', source : { key : 'stock', name : 'Stock', version : '1.1.0' } }, part : { group : 'footer', word : 'rests', why : 'feature', have : '', contract : 'nothing@^1.0', dropped : [] }, parts : {}, looks : LOOKS(), uses : USES(), partList : PART_LIST(), mode : { on : false, may : true } } );
-	check( 'the sentence of a look taken into a part that rests says that the part is inactive', told.length === 2 && told[1] === w.h.ui.format( T('take/taken/look'), 'footer-wrap.mine', 'Stock' )+ ' '+ T('take/rests/feature') && T('take/rests/feature').indexOf( 'The part is inactive' ) === 0 );
+	check( 'the sentence of a look taken into a part that rests says that the part is inactive', told.length === 2 && told[1] === w.h.ui.format( T('take/taken/look'), 'footer-wrap.mine', 'Stock' )+ ' '+ T('take/rests/feature') );
 
 	// A refusal after the change began: the mode is told - the screen learns it from the answer - and the theme is read anew
 	takeOf( w, 'parts' ).click();
@@ -5404,7 +5429,7 @@ const SITE = function( frames, extra, uses ) {
 	check( '...the standard form has Set as standard and no mark of the website: it takes the header over', cellsOf( rowOf( w, 'top-bar' ) )[1] === T('blocks/forms/standard/set') && pressStandard( w, 'top-bar', '' ) === true );
 	check( '...the press asks first and sends nothing: the question names the replacement and the backup, the button the act', w.requests.every( function( r ) { return r.action !== 'theme-lab/variant-standard' } ) && w.dialog() !== null && text( w.dialog() ).indexOf( w.h.ui.format( T('blocks/frames/take/message/header'), 'Name of top-bar · Full' ) ) !== -1 );
 	check( '...it has no tick for the maintenance mode: a backup that is made in the mode would hold the mode', fieldsOf( w.dialog() ).ticks.length === 0 );
-	w.press( 'Cancel' );
+	w.press( CANCEL );
 	check( 'Cancel sends nothing', w.requests.every( function( r ) { return r.action !== 'theme-lab/variant-standard' } ) );
 	pressStandard( w, 'top-bar', '' );
 	w.press( T('blocks/frames/take/title/header') );
@@ -7026,13 +7051,13 @@ for( const place of [ 'footer', 'header' ] ) {
 	const tiles = function() { return findAll( poolIn( w ), function( n ) { return n.tagName === 'LI' && n.dataset !== undefined && n.dataset.poolRow !== undefined } ) };
 	const fmt = w.h.ui.format;
 
-	check( 'the categories are listed with how many blocks each has, all of them first, the categories of the lab in its order and then what else there is', labels('theme-lab-pool-category').join() === [ fmt( T('pool/category/all'), 6 ), fmt( T('pool/category/choice'), 'Intro', 3 ), fmt( T('pool/category/choice'), 'Content', 2 ), fmt( T('pool/category/choice'), 'Trust', 1 ) ].join() );
+	check( 'the categories are listed with how many blocks each has, all of them first, the categories of the lab in its order and then what else there is', labels('theme-lab-pool-category').join() === [ fmt( T('pool/category/all'), 6 ), fmt( T('pool/category/choice'), T('blocks/category/intro'), 3 ), fmt( T('pool/category/choice'), T('blocks/category/content'), 2 ), fmt( T('pool/category/choice'), T('blocks/category/trust'), 1 ) ].join() );
 	check( '...the sources are listed with the name and the number of their blocks: all of them, the pool, the themes together and each theme by its name', labels('theme-lab-pool-source').join() === [ fmt( T('pool/source/all'), 6 ), fmt( T('pool/source/choice'), 'Block pool', 2 ), fmt( T('pool/source/themes'), 4 ), fmt( T('pool/source/choice'), 'Stock', 3 ), fmt( T('pool/source/choice'), 'Nino', 1 ) ].join() && tiles().length === 6 );
 
 	choose( select('theme-lab-pool-source'), 'own|stock' );
 	w.rest();
 
-	check( 'a source that is chosen narrows the tiles to its blocks and gives the categories the counts of that source', tiles().length === 3 && labels('theme-lab-pool-category').join() === [ fmt( T('pool/category/all'), 3 ), fmt( T('pool/category/choice'), 'Intro', 1 ), fmt( T('pool/category/choice'), 'Content', 1 ), fmt( T('pool/category/choice'), 'Trust', 1 ) ].join() );
+	check( 'a source that is chosen narrows the tiles to its blocks and gives the categories the counts of that source', tiles().length === 3 && labels('theme-lab-pool-category').join() === [ fmt( T('pool/category/all'), 3 ), fmt( T('pool/category/choice'), T('blocks/category/intro'), 1 ), fmt( T('pool/category/choice'), T('blocks/category/content'), 1 ), fmt( T('pool/category/choice'), T('blocks/category/trust'), 1 ) ].join() );
 
 	choose( select('theme-lab-pool-category'), 'trust' );
 	check( 'a category narrows the tiles of the source', tiles().length === 1 && tiles()[0].dataset.poolRow === 'own|stock|top-bar|' );
@@ -7113,14 +7138,14 @@ for( const place of [ 'footer', 'header' ] ) {
 	const labels = function( id ) { return Array.from( findAll( select( id ), function( n ) { return n.tagName === 'OPTION' } ) ).map( function( n ) { return n.textContent } ) };
 	const fmt = w.h.ui.format;
 
-	check( 'in the shape of tiles the categories count tiles, and a tile is a block: a block with three forms is one in its category and in all of them', labels('theme-lab-pool-category').join() === [ fmt( T('pool/category/all'), 6 ), fmt( T('pool/category/choice'), 'Intro', 3 ), fmt( T('pool/category/choice'), 'Content', 2 ), fmt( T('pool/category/choice'), 'Trust', 1 ) ].join() );
+	check( 'in the shape of tiles the categories count tiles, and a tile is a block: a block with three forms is one in its category and in all of them', labels('theme-lab-pool-category').join() === [ fmt( T('pool/category/all'), 6 ), fmt( T('pool/category/choice'), T('blocks/category/intro'), 3 ), fmt( T('pool/category/choice'), T('blocks/category/content'), 2 ), fmt( T('pool/category/choice'), T('blocks/category/trust'), 1 ) ].join() );
 	check( '...and the sources count tiles: the blocks of a source, the themes together have the blocks of all of them', labels('theme-lab-pool-source').join() === [ fmt( T('pool/source/all'), 6 ), fmt( T('pool/source/choice'), 'Block pool', 2 ), fmt( T('pool/source/themes'), 4 ), fmt( T('pool/source/choice'), 'Stock', 3 ), fmt( T('pool/source/choice'), 'Nino', 1 ) ].join() );
 
 	const shapes = findAll( poolIn( w ), function( n ) { return n.tagName === 'BUTTON' && String( n.className ).split(' ').indexOf('nino-admin-views-button') !== -1 } );
 
 	fire( shapes[2], 'click' );
 	w.rest();
-	check( 'in the table both count blocks: a row for each, whatever forms it has', labels('theme-lab-pool-category').join() === [ fmt( T('pool/category/all'), 6 ), fmt( T('pool/category/choice'), 'Intro', 3 ), fmt( T('pool/category/choice'), 'Content', 2 ), fmt( T('pool/category/choice'), 'Trust', 1 ) ].join()
+	check( 'in the table both count blocks: a row for each, whatever forms it has', labels('theme-lab-pool-category').join() === [ fmt( T('pool/category/all'), 6 ), fmt( T('pool/category/choice'), T('blocks/category/intro'), 3 ), fmt( T('pool/category/choice'), T('blocks/category/content'), 2 ), fmt( T('pool/category/choice'), T('blocks/category/trust'), 1 ) ].join()
 		&& labels('theme-lab-pool-source').join() === [ fmt( T('pool/source/all'), 6 ), fmt( T('pool/source/choice'), 'Block pool', 2 ), fmt( T('pool/source/themes'), 4 ), fmt( T('pool/source/choice'), 'Stock', 3 ), fmt( T('pool/source/choice'), 'Nino', 1 ) ].join() );
 }
 
@@ -7408,7 +7433,7 @@ const listed = function( w ) { return w.requests.filter( function( r ) { return 
 	tickBox( pickIn( v, 'own|stock', 'hero-a', 'wide' ) );
 	importOf( v ).click();
 	v.reply( 'theme-lab/pool-take', 200, TAKE_ANSWER( { joined : true, forms : [ { form : '', as : 'hero-a-2' }, { form : 'wide', as : 'wide-2' } ] } ) );
-	check( 'a joined block says the block, the source and the forms - with the key where it is not the one of the form, and always for the base form', told[0] === v.h.ui.format( T('take/block/joined'), 'hero-a', 'Stock', 'Base form (hero-a-2), Wide (wide-2)' ) );
+	check( 'a joined block says the block, the source and the forms - with the key where it is not the one of the form, and always for the base form', told[0] === v.h.ui.format( T('take/block/joined'), 'hero-a', 'Stock', T('pool/form/base')+ ' (hero-a-2), Wide (wide-2)' ) );
 
 	// The table: the row of a block has the button that opens its forms
 	const shapes = findAll( poolIn( w ), function( n ) { return n.tagName === 'BUTTON' && String( n.className ).split(' ').indexOf('nino-admin-views-button') !== -1 } );
@@ -8848,7 +8873,7 @@ const pagePart = function( w ) { const files = w.h.admin['theme-lab'].model.stat
 
 	check( 'the style is in the draft: the part.json of the page has it with its label alone - no tokens, no ground, hidden not written - next to the one the theme has, and there is no css file', made !== null && Object.keys( made.looks.page.wide ).join() === 'label' && made.looks.page.wide.label.de_DE === 'Weit' && made.looks.page.wide.label.en_US === 'Wide'
 		&& made.looks.page.narrow !== undefined && model.state.files['parts/page/looks/page.wide.css'] === undefined && made.standard === undefined );
-	check( 'its editor opens at the address of the page, its component and the word, with the tabs Tokens, CSS and Details', w.h.router.current().parts.join() === 'looks,page,page,wide' && pageTabs( w, 'wide' ).map( function( n ) { return n.textContent.trim() } ).join() === 'Tokens,CSS,Details' );
+	check( 'its editor opens at the address of the page, its component and the word, with the tabs Tokens, CSS and Details', w.h.router.current().parts.join() === 'looks,page,page,wide' && pageTabs( w, 'wide' ).map( function( n ) { return n.textContent.trim() } ).join() === [ T('component/tab/tokens'), T('component/tab/css'), T('component/tab/details') ].join() );
 
 	// The ninth style
 	const full = world();
@@ -8983,7 +9008,7 @@ const pagePart = function( w ) { const files = w.h.admin['theme-lab'].model.stat
 	const hidden = findAll( pane, function( n ) { return n.tagName === 'INPUT' && n.type === 'checkbox' } )[0];
 
 	check( 'the details have the label, the ground with the words of the lab for the grounds of the kernel but none, and the switch Hidden, off', select !== undefined && hidden !== undefined && hidden.checked === false
-		&& Array.from( select.options ?? select.children ).map( function( o ) { return o.textContent.trim() } ).join() === [ T('looks/ground/none'), 'Default (base)', 'Offset (alt)', 'Tinted (tint)', 'Brand color (primary)', 'Dark (dark)' ].join()
+		&& Array.from( select.options ?? select.children ).map( function( o ) { return o.textContent.trim() } ).join() === [ T('looks/ground/none') ].concat( [ 'base', 'alt', 'tint', 'primary', 'dark' ].map( function( ground ) { return T('page/ground/'+ ground)+ ' ('+ ground+ ')' } ) ).join()
 		&& text( pane ).indexOf( T('page/ground/help') ) !== -1 && text( pane ).indexOf( T('looks/hidden/help') ) !== -1 );
 	hidden.checked = true;
 	fire( hidden, 'change' );
@@ -9251,7 +9276,7 @@ const pagePart = function( w ) { const files = w.h.admin['theme-lab'].model.stat
 
 	check( 'the choice has the page in front of the components, named by the word of the page, with its count - and All counts every look, the looks of the page too',
 		findAll( category(), function( n ) { return n.tagName === 'OPTION' } ).map( function( o ) { return o.textContent } ).join('|') === [ f( T('lookpool/category/all'), 7 ), f( T('lookpool/category/choice'), T('components/page'), 2 ), f( T('lookpool/category/choice'), 'Section', 1 ), f( T('lookpool/category/choice'), 'Button', 3 ) ].join('|') );
-	check( 'All is named for the looks and not for the components: the page is no component', f( T('lookpool/category/all'), 7 ) === 'All looks (7)' && f( T('lookpool/category/all'), 7 ).indexOf('omponent') === -1 );
+	check( 'All of the looks is a sentence of its own with the count, not the one of the categories of the blocks', T('lookpool/category/all').includes( '%d' ) === true && T('lookpool/category/all') !== T('pool/category/all') );
 	check( 'every look of the page is a tile, with the page as its component', looksTile( w, 'page-reading' ) !== undefined && looksTile( w, 'page-brand' ) !== undefined && text( looksTile( w, 'page-reading' ) ).indexOf('Page') !== -1 );
 
 	choose( category(), 'page' );
@@ -9528,7 +9553,7 @@ const picture = ( async function() {
 
 		await s.press();
 		await s.load( function() { return s.w.dialog() !== null } );
-		s.w.press( 'Cancel' );
+		s.w.press( CANCEL );
 		check( 'Cancel closes the dialog and sends nothing', s.w.dialog() === null && s.pictures().length === 0 );
 
 		await s.press();
@@ -9831,7 +9856,7 @@ const MODDED_ANSWER = function( looks ) {
 	moved[0].components[0].mods = [ { mod : 'large', axis : 'size', tokens : { 'section-title.size' : '3rem' } }, { mod : 'round', axis : 'corner', tokens : { 'section-title.tracking' : '0.5em' } }, { mod : 'caps', axis : 'type', tokens : { 'section-title.transform' : 'none' } } ];
 	m.rest();
 	m.answer( 409, { code : 'theme-lab_changed' } );
-	m.press( 'Overwrite' );
+	m.press( OVERWRITE );
 	m.answer( 200, MODDED_ANSWER( moved ) );
 
 	const laidMods = partOf( m ).mods['section-title'];

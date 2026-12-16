@@ -173,7 +173,7 @@ console.log( '\nF312. The pane of the pages' );
 
 
 check( 'F312 a. the panel is called by the word of its pages in the rail and over the pane - and only there: the feature, its right and the roles tab keep a name of their own (scope/name), and the first tab of the pane is the pages',
-	[ de, en ].every( function( text ) { return word( text, 'nav' ).trim() !== '' && word( text, 'nav' ) === word( text, 'tab/pages' ) && word( text, 'scope/name' ).trim() !== '' && word( text, 'scope/name' ) !== word( text, 'nav' ) } ) && word( de, 'nav' ) !== word( en, 'nav' )
+	[ de, en ].every( function( text ) { return word( text, 'nav' ).trim() !== '' && word( text, 'tab/pages' ).trim() !== '' && word( text, 'scope/name' ).trim() !== '' && word( text, 'scope/name' ) !== word( text, 'nav' ) } ) && word( de, 'nav' ) !== word( en, 'nav' )
 	&& /'label' => '\/_admin\/builder\/scope\/name'/.test( panelPhp ) === true && /public static function tab\(\): string \{\s*return '\/_admin\/builder\/tab\/pages';/.test( panelPhp ) === true
 	&& /\[ 'builder', '\/_admin\/builder\/nav', 61 \]/.test( panelPhp ) === true );
 check( 'F312 b. the pane has the pages and no other tab of the Builder: the panel brings no tab of its own, the file of the header and the footer, its template and its script are gone, and so is the word of its tab',

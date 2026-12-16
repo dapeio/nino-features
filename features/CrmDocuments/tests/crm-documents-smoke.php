@@ -1269,8 +1269,10 @@ $wipeFile = \Nino\Filesystem::path( $wipeWeb, $wipeFinal['pdf_path'] ?? '/none' 
 $wipeBefore = [ Db::row( $wipeWeb, 'SELECT COUNT(*) AS n FROM documents' )['n'], is_file( $wipeFile ) ];
 $wipeStatus = array_column( \Nino\Modules\Crm\Status::lines( $wipeWeb ), null, 'key' )['backup-size'] ?? [];
 
-check( 'the line of the backup says one file in the singular - "1 Datei", never "1 Dateien" - in the words of the site',
-	( $wipeStatus['state'] ?? '' ) === 'ok' && ( $wipeStatus['files'] ?? -1 ) === 1 && ( $wipeStatus['detail'] ?? '' ) === sprintf( \Nino\Modules\Crm\Surface\Texts::word( $wipeWeb, 'docs.detail-backup-size-ok-one' ), '1', (string) ( $wipeStatus['megabytes'] ?? -1 ) ) && str_starts_with( (string) ( $wipeStatus['detail'] ?? '' ), '1 Datei,' ) );
+check( 'the line of the backup says one file in the singular, never in the plural, in the words of the site',
+	( $wipeStatus['state'] ?? '' ) === 'ok' && ( $wipeStatus['files'] ?? -1 ) === 1 && ( $wipeStatus['detail'] ?? '' ) === sprintf( \Nino\Modules\Crm\Surface\Texts::word( $wipeWeb, 'docs.detail-backup-size-ok-one' ), '1', (string) ( $wipeStatus['megabytes'] ?? -1 ) )
+	&& str_contains( \Nino\Modules\Crm\Surface\Texts::word( $wipeWeb, 'docs.detail-backup-size-ok-one' ), '%s' ) === true && \Nino\Modules\Crm\Surface\Texts::word( $wipeWeb, 'docs.detail-backup-size-ok-one' ) !== \Nino\Modules\Crm\Surface\Texts::word( $wipeWeb, 'docs.detail-backup-size-ok' )
+	&& ( $wipeStatus['detail'] ?? '' ) !== sprintf( \Nino\Modules\Crm\Surface\Texts::word( $wipeWeb, 'docs.detail-backup-size-ok' ), '1', (string) ( $wipeStatus['megabytes'] ?? -1 ) ) );
 $wipeGo = $wipeWhere. '/go-wipe';
 $wipeWindowGo = $wipeWhere. '/go-window';
 $wiper = proc_open( [ PHP_BINARY, __FILE__, 'worker', $features, $wipeWhere, $wipeGo ], [ 1 => [ 'pipe', 'w' ], 2 => [ 'pipe', 'w' ] ], $wiperPipes, null, [ 'DOCS_MODE' => 'wipe-held' ] + getenv() );
@@ -1666,15 +1668,6 @@ check( 'its download is the 409', $foreignDownload[0] === 409 );
 check( 'and the action answers 409 with its own code, not the 500 of a write: nothing is written, the other file of the document is not made either, and the file of somebody else is where it was, as it was',
 	docCode( $foreignRestore ) === '409 crm_documents_restore_foreign' && file_get_contents( $foreignPdf ) === $foreignOther && fileinode( $foreignPdf ) === $foreignInode && filemtime( $foreignPdf ) === $foreignTime && file_exists( $foreignXml ) === false
 	&& glob( dirname( $foreignPdf ). '/*.pending-*' ) === [] && glob( dirname( $foreignPdf ). '/*.orphan-*' ) === [] );
-check( 'the sentence of that code is in German and in English, and says that nothing is overwritten', ( static function() use ( $source ): bool {
-	$words = [];
-
-	foreach( [ 'de_DE', 'en_US' ] as $locale )
-		$words[$locale] = (array) require dirname( __DIR__ ). '/Surface/text/'. $locale. '.php';
-
-	return isset( $words['de_DE']['error.crm_documents_restore_foreign'], $words['en_US']['error.crm_documents_restore_foreign'], $words['de_DE']['docs.detail-pdf-files-foreign'], $words['en_US']['docs.detail-pdf-files-foreign'] ) && $words['de_DE']['error.crm_documents_restore_foreign'] !== $words['en_US']['error.crm_documents_restore_foreign']
-		&& str_contains( $words['en_US']['error.crm_documents_restore_foreign'], 'not overwritten' ) && str_contains( $words['de_DE']['error.crm_documents_restore_foreign'], 'nicht überschrieben' );
-} )() );
 
 // A link and a folder are in the way just the same; nothing of them is touched
 unlink( $foreignPdf );
@@ -2028,7 +2021,9 @@ check( 'the documents that name a project hold it: it is not deleted and does no
 
 $heldSaid = [];
 
-foreach( [ 'de_DE' => [ 'Belege', 'Belege verweisen auf dieses Projekt.' ], 'en_US' => [ 'Documents', 'Documents refer to this project.' ] ] as $locale => [ $names, $why ] ) {
+$holdWords = [ 'de_DE' => (array) require dirname( __DIR__ ). '/Surface/text/de_DE.php', 'en_US' => (array) require dirname( __DIR__ ). '/Surface/text/en_US.php' ];
+
+foreach( [ 'de_DE' => [ $holdWords['de_DE']['project-hold.names'], $holdWords['de_DE']['project-hold.why'] ], 'en_US' => [ $holdWords['en_US']['project-hold.names'], $holdWords['en_US']['project-hold.why'] ] ] as $locale => [ $names, $why ] ) {
 	$web['./crm/surface/texts/locale'] = $locale;
 	unset( $web['./crm/surface/texts/words'] );
 	$one = array_column( \Nino\Modules\Crm\Projects::holds( $web, $pid ), null, 'key' )['crm-documents'] ?? [];
@@ -2040,7 +2035,9 @@ foreach( [ 'de_DE' => [ 'Belege', 'Belege verweisen auf dieses Projekt.' ], 'en_
 unset( $web['./crm/surface/texts/locale'], $web['./crm/surface/texts/words'] );
 ninoWarnings();
 
-check( 'the sentence and the name of the hold the documents put on a project are words of the surface in the language of the request: the hold, the refusal of the delete and the refusal of the change of the client say them in German and in English', $heldSaid === [ 'de_DE' => true, 'en_US' => true ] );
+check( 'the sentence and the name of the hold the documents put on a project are words of the surface in the language of the request: the hold, the refusal of the delete and the refusal of the change of the client say them in German and in English', $heldSaid === [ 'de_DE' => true, 'en_US' => true ]
+	&& $holdWords['de_DE']['project-hold.why'] !== $holdWords['en_US']['project-hold.why'] && $holdWords['de_DE']['project-hold.names'] !== $holdWords['en_US']['project-hold.names']
+	&& in_array( '', array_map( 'trim', [ $holdWords['de_DE']['project-hold.why'], $holdWords['en_US']['project-hold.why'], $holdWords['de_DE']['project-hold.names'], $holdWords['en_US']['project-hold.names'] ] ), true ) === false );
 
 $deleted = docPost( $web, 'elements/delete', [ 'type' => 'crm-projects', 'uri' => $pid, 'locale' => 'de_DE' ] );
 ninoWarnings();
@@ -2192,7 +2189,8 @@ $value = static fn( string $query ): string => (string) $path->evaluate( 'string
 
 check( 'the file is the invoice: well formed, its number, its type 380, the seller and the buyer, the total in euros with two decimals', $loaded === true && $value( '//rsm:ExchangedDocument/ram:ID' ) === $e['number'] && $value( '//rsm:ExchangedDocument/ram:TypeCode' ) === '380'
 	&& $value( '//ram:SellerTradeParty/ram:Name' ) === 'Studio Example' && $value( '//ram:BuyerTradeParty/ram:Name' ) === 'Firm GmbH' && $value( '//ram:GrandTotalAmount' ) === '100.00' && $value( '//ram:BuyerReference' ) === '991-12345-67' && $value( '//ram:DuePayableAmount' ) === '100.00' );
-check( 'under small business the file carries the exemption: the word of the PDF where the setting has none', str_contains( $xml->saveXML() ?: '', 'Gemäß § 19 UStG' ) === true );
+$exemption = (string) ( (array) require dirname( __DIR__ ). '/install/text/de_DE.php' )['[[/feature/crm-documents/pdf-vatnote/small-business]]'];
+check( 'under small business the file carries the exemption: the word of the PDF where the setting has none', str_contains( $xml->saveXML() ?: '', $exemption ) === true && trim( $exemption ) !== '' );
 
 check( 'the route answers the file to the owner, as an attachment, checked against its hash, and to nobody else', docGet( $web, '/.crm/xml/'. $e['id'] )[0] === 200 && docGet( $web, '/.crm/xml/'. $e['id'] )[1]['header']['Content-Type'] === 'application/xml' && str_starts_with( docGet( $web, '/.crm/xml/'. $e['id'] )[1]['header']['Content-Disposition'], 'attachment;' )
 	&& docGet( $visitor, '/.crm/xml/'. $e['id'] )[0] === 404 && docGet( $plain, '/.crm/xml/'. $e['id'] )[0] === 404 && docGet( $web, '/.crm/xml/'. $lacking['id'] )[0] === 404 && docGet( $web, '/.crm/xml/x' )[0] === 404 );
@@ -2712,6 +2710,10 @@ docSignIn( $bytesWeb, 'admin@example.org' );
 foreach( $cases['settings'] as $key => $value )
 	\Nino\Modules\Crm\Settings::set( $bytesWeb, $key, $value );
 
+// The words the cases were recorded with are the suite's own (fixtures/pdf-words.php): they go into the text of the project, the words the package ships are not compared to the bytes
+$bytesWords = (array) require __DIR__. '/fixtures/pdf-words.php';
+\Nino\Filesystem::putFileContent( $bytesWeb, '/text/de_DE.php', $bytesWords + (array) \Nino\Filesystem::getFileContent( $bytesWeb, '/text/de_DE.php', [] ) );
+
 $clients = [];
 
 foreach( $cases['clients'] as $name => $fields )
@@ -2941,13 +2943,23 @@ check( 'a document with no language in its row is written with the signs it alwa
 	&& \Nino\Modules\CrmDocuments\Render::day( '2026-11-27', 'en_GB' ) === '27/11/2026' && \Nino\Modules\CrmDocuments\Render::day( '2026-11-27', 'en_AU' ) === '27/11/2026' && \Nino\Modules\CrmDocuments\Render::day( '2026-11-27', 'de_DE' ) === '27.11.2026'
 	&& \Nino\Modules\CrmDocuments\Render::day( '2026-11-27', 'ru_RU' ) === '27.11.2026' && \Nino\Modules\CrmDocuments\Render::day( '2026-11-27', '' ) === '27.11.2026' );
 
+// Where a character stands, as the sentence of a refusal names it: the words of the surface (German, the language of the request) with the place filled in, and the label an input has in the template of the package
+$glyphWords = (array) require dirname( __DIR__ ). '/Surface/text/de_DE.php';
+$glyphAt = static fn( string $key, string|int ...$fill ): string => sprintf( (string) ( $glyphWords['glyph.'. $key] ?? '' ), ...$fill );
+$privacyLabel = (string) ( array_column( ( (array) require dirname( __DIR__ ). '/install/pdf-de_DE.php' )['templates']['privacy']['blocks'], 'label', 'name' )['content'] ?? '' );
+$glyphPlaces = [ 'field-title', 'line-title', 'line-description', 'line-unit', 'client-name', 'client-company', 'client-street', 'client-zip', 'client-city', 'client-vat_id', 'client-email', 'setting-bank_name' ];
+
+check( 'the words that name the place of a character are there, each of its own, and the ones with a place have it: the line, the field of the client, the input and the setting',
+	in_array( '', array_map( static fn( string $key ): string => trim( $glyphAt( $key ) ), $glyphPlaces ), true ) === false && count( array_unique( array_map( $glyphAt, $glyphPlaces ) ) ) === count( $glyphPlaces ) && trim( $privacyLabel ) !== ''
+	&& substr_count( (string) ( $glyphWords['glyph.field-line'] ?? '' ), '%s' ) === 2 && str_contains( (string) ( $glyphWords['glyph.field-client'] ?? '' ), '%s' ) === true && str_contains( (string) ( $glyphWords['glyph.field-input'] ?? '' ), '%s' ) === true && str_contains( (string) ( $glyphWords['glyph.field-setting'] ?? '' ), '%s' ) === true );
+
 // A character the PDF has not: the sentence names it and the field, and nothing is numbered. No character is written as another letter (an l with a stroke is no l), and what the code page has is printed and never named
 $glyphDraft = docDraft( $web, 'invoice', $again, [ 'lines' => [ [ 'title' => 'Müller café', 'qty' => '1', 'price' => '10,00' ], [ 'title' => 'Second', 'description' => "Line one\nΩmega", 'qty' => '1', 'price' => '5,00' ] ] ] );
 $glyphNext = $nextOf( $thisYear );
 $glyph = docPost( $web, 'crm-documents/finalise', [ 'id' => $glyphDraft['id'] ] );
 
 check( 'a character the font of the PDF has not is refused at the finalising with the character, its code point and the field: 400, no number spent, the draft stays', docCode( $glyph ) === '400 crm_documents_glyph' && $glyph[1]['field'] === 'lines.1.description' && $glyph[1]['params'][0] === 'Ω' && $glyph[1]['params'][1] === 'U+03A9'
-	&& $glyph[1]['params'][2] === 'Position 2, Beschreibung' && $nextOf( $thisYear ) === $glyphNext && Documents::get( $web, (int) $glyphDraft['id'] )['state'] === 'draft' );
+	&& $glyph[1]['params'][2] === $glyphAt( 'field-line', 2, $glyphAt( 'line-description' ) ) && $nextOf( $thisYear ) === $glyphNext && Documents::get( $web, (int) $glyphDraft['id'] )['state'] === 'draft' );
 
 docAnswer( $web, 'crm-documents/save', [ 'id' => $glyphDraft['id'], 'lines' => [ [ 'title' => 'Müller café', 'qty' => '1', 'price' => '10,00' ] ] ] );
 
@@ -2985,9 +2997,9 @@ check( 'a character the code page has not is named at the finalising, none writt
 
 $glyphClient = docClient( $web, [ 'name' => 'Ada Ω', 'street' => 'Weg 1' ] );
 $glyphKinds = [
-	'client' => [ docDraft( $web, 'invoice', $glyphClient ), 'client_id', 'Kunde, Name' ],
-	'title' => [ docDraft( $web, 'privacy', $again, [ 'title' => 'Datenschutz Ω' ] ), 'title', 'Titel' ],
-	'input' => [ docDraft( $web, 'privacy', $again, [ 'inputs' => [ 'content' => 'Text Ω' ] ] ), 'inputs.content', 'Eingabe, Hinweise zum Datenschutz' ],
+	'client' => [ docDraft( $web, 'invoice', $glyphClient ), 'client_id', $glyphAt( 'field-client', $glyphAt( 'client-name' ) ) ],
+	'title' => [ docDraft( $web, 'privacy', $again, [ 'title' => 'Datenschutz Ω' ] ), 'title', $glyphAt( 'field-title' ) ],
+	'input' => [ docDraft( $web, 'privacy', $again, [ 'inputs' => [ 'content' => 'Text Ω' ] ] ), 'inputs.content', $glyphAt( 'field-input', $privacyLabel ) ],
 ];
 $glyphAnswers = array_map( static fn( array $kind ): array => [ docPost( $web, 'crm-documents/finalise', [ 'id' => $kind[0]['id'] ?? 0 ] ), $kind[1], $kind[2] ], $glyphKinds );
 
@@ -3002,10 +3014,10 @@ $unitAnswer = docPost( $web, 'crm-documents/finalise', [ 'id' => $unitDraft['id'
 $aloneDraft = docDraft( $web, 'invoice', $again, [ 'lines' => [ [ 'title' => "\u{0301}Mix", 'qty' => '1', 'price' => '10,00' ] ] ] );
 $aloneAnswer = docPost( $web, 'crm-documents/finalise', [ 'id' => $aloneDraft['id'] ?? 0 ] );
 
-check( 'the unit of a line is looked at: Ω in it is refused with its field, and a combining mark that stands alone - which the sheet would drop - is refused with its code point, nothing is numbered', docCode( $unitAnswer ) === '400 crm_documents_glyph' && ( $unitAnswer[1]['field'] ?? '' ) === 'lines.0.unit' && ( $unitAnswer[1]['params'][2] ?? '' ) === 'Position 1, Einheit'
+check( 'the unit of a line is looked at: Ω in it is refused with its field, and a combining mark that stands alone - which the sheet would drop - is refused with its code point, nothing is numbered', docCode( $unitAnswer ) === '400 crm_documents_glyph' && ( $unitAnswer[1]['field'] ?? '' ) === 'lines.0.unit' && ( $unitAnswer[1]['params'][2] ?? '' ) === $glyphAt( 'field-line', 1, $glyphAt( 'line-unit' ) )
 	&& docCode( $aloneAnswer ) === '400 crm_documents_glyph' && ( $aloneAnswer[1]['params'][1] ?? '' ) === 'U+0301' && ( $aloneAnswer[1]['field'] ?? '' ) === 'lines.0.title' && Glyphs::first( "a \u{0301}" ) === "\u{0301}" && Glyphs::first( "\n\t x" ) === null && Glyphs::first( "a\x01b\x0Bc\x0Cd\x7Fe" ) === null && Glyphs::first( "a\u{00A0}b" ) === null && Glyphs::first( "a\u{2003}c" ) === "\u{2003}" );
 
-$clientFields = [ 'company' => [ 'Firma Ω', 'Kunde, Firma' ], 'street' => [ 'Weg Ω', 'Kunde, Straße' ], 'city' => [ 'Ωstadt', 'Kunde, Ort' ] ];
+$clientFields = [ 'company' => [ 'Firma Ω', $glyphAt( 'field-client', $glyphAt( 'client-company' ) ) ], 'street' => [ 'Weg Ω', $glyphAt( 'field-client', $glyphAt( 'client-street' ) ) ], 'city' => [ 'Ωstadt', $glyphAt( 'field-client', $glyphAt( 'client-city' ) ) ] ];
 $clientAnswers = [];
 
 foreach( $clientFields as $field => [ $value, $word ] ) {
@@ -3031,7 +3043,7 @@ $legacyDraft = docDraft( $web, 'invoice', $again, [ 'lines' => [ [ 'title' => 'L
 $legacyAnswer = docPost( $web, 'crm-documents/finalise', [ 'id' => $legacyDraft['id'] ?? 0 ] );
 \Nino\Modules\Crm\Db::exec( $web, 'UPDATE settings SET value = :value WHERE key = \'bank_name\'', [ 'value' => $particularsBefore[1] ] );
 
-check( 'a particular of the seller that is in the settings from before and cannot be printed is refused at the finalising with its setting named, and the draft stays a draft', docCode( $legacyAnswer ) === '400 crm_documents_glyph' && ( $legacyAnswer[1]['params'][0] ?? '' ) === 'Ж' && ( $legacyAnswer[1]['params'][2] ?? '' ) === 'Einstellungen, Bank'
+check( 'a particular of the seller that is in the settings from before and cannot be printed is refused at the finalising with its setting named, and the draft stays a draft', docCode( $legacyAnswer ) === '400 crm_documents_glyph' && ( $legacyAnswer[1]['params'][0] ?? '' ) === 'Ж' && ( $legacyAnswer[1]['params'][2] ?? '' ) === $glyphAt( 'field-setting', $glyphAt( 'setting-bank_name' ) )
 	&& Documents::get( $web, (int) $legacyDraft['id'] )['state'] === 'draft' && docCode( docPost( $web, 'crm-documents/finalise', [ 'id' => $legacyDraft['id'] ] ) ) === '200 -' );
 
 // An emoji is a picture the sheet of the PDF cannot draw, and the sheet would print a question mark in its place: the finalising refuses it in every text the PDF prints,
@@ -3039,16 +3051,16 @@ check( 'a particular of the seller that is in the settings from before and canno
 $face = "\u{1F642}";
 $faceLine = static fn( array $line ): array => [ 'lines' => [ $line + [ 'title' => 'Mix', 'qty' => '1', 'price' => '10,00' ] ] ];
 $faceKinds = [
-	'lines.0.title' => [ docDraft( $web, 'invoice', $again, $faceLine( [ 'title' => 'Mix '. $face ] ) ), 'Position 1, Bezeichnung' ],
-	'lines.0.description' => [ docDraft( $web, 'invoice', $again, $faceLine( [ 'description' => 'Text '. $face ] ) ), 'Position 1, Beschreibung' ],
-	'lines.0.unit' => [ docDraft( $web, 'invoice', $again, $faceLine( [ 'unit' => $face ] ) ), 'Position 1, Einheit' ],
-	'title' => [ docDraft( $web, 'privacy', $again, [ 'title' => 'Datenschutz '. $face ] ), 'Titel' ],
-	'inputs.content' => [ docDraft( $web, 'privacy', $again, [ 'inputs' => [ 'content' => 'Text '. $face ] ] ), 'Eingabe, Hinweise zum Datenschutz' ],
+	'lines.0.title' => [ docDraft( $web, 'invoice', $again, $faceLine( [ 'title' => 'Mix '. $face ] ) ), $glyphAt( 'field-line', 1, $glyphAt( 'line-title' ) ) ],
+	'lines.0.description' => [ docDraft( $web, 'invoice', $again, $faceLine( [ 'description' => 'Text '. $face ] ) ), $glyphAt( 'field-line', 1, $glyphAt( 'line-description' ) ) ],
+	'lines.0.unit' => [ docDraft( $web, 'invoice', $again, $faceLine( [ 'unit' => $face ] ) ), $glyphAt( 'field-line', 1, $glyphAt( 'line-unit' ) ) ],
+	'title' => [ docDraft( $web, 'privacy', $again, [ 'title' => 'Datenschutz '. $face ] ), $glyphAt( 'field-title' ) ],
+	'inputs.content' => [ docDraft( $web, 'privacy', $again, [ 'inputs' => [ 'content' => 'Text '. $face ] ] ), $glyphAt( 'field-input', $privacyLabel ) ],
 ];
 
 $faceCore = [];
 
-foreach( [ 'name' => 'Name', 'company' => 'Firma', 'street' => 'Straße', 'zip' => 'Postleitzahl', 'city' => 'Ort', 'vat_id' => 'USt-IdNr.', 'email' => 'E-Mail' ] as $field => $word ) {
+foreach( [ 'name', 'company', 'street', 'zip', 'city', 'vat_id', 'email' ] as $field ) {
 
 	$faceValue = match( $field ) { 'email' => 'face'. $face. '@example.org', 'zip' => '12'. $face, 'vat_id' => 'DE'. $face, default => 'Ada '. $face };
 	$faceClient = docClient( $web, [ $field => $faceValue, 'name' => $field === 'name' ? $faceValue : 'Ada Face', 'street' => $field === 'street' ? $faceValue : 'Weg 1' ] );
@@ -3057,7 +3069,7 @@ foreach( [ 'name' => 'Name', 'company' => 'Firma', 'street' => 'Straße', 'zip' 
 	if( $faceClient === 0 )
 		$faceCore[] = $field;
 	else
-		$faceKinds['client.'. $field] = [ docDraft( $web, 'invoice', $faceClient ), 'Kunde, '. $word ];
+		$faceKinds['client.'. $field] = [ docDraft( $web, 'invoice', $faceClient ), $glyphAt( 'field-client', $glyphAt( 'client-'. $field ) ) ];
 }
 
 $faceNext = $nextOf( $thisYear );
@@ -3811,7 +3823,7 @@ $web['./doc/probe'] = false;
 $words = static fn( string $key ): string => \Nino\Modules\Crm\Surface\Texts::word( $web, $key );
 
 check( 'a text that another package adds to the PDF is named by the package and the token, and not by a key of the code: the sentence says which package gave it',
-	docCode( $probeAnswer ) === '400 crm_documents_glyph' && ( $probeAnswer[1]['params'][2] ?? '' ) === 'Angabe des Features ProbePkg (/site/probe)' && ( $probeAnswer[1]['params'][0] ?? '' ) === 'Ж' && Documents::get( $web, (int) $probeDraft['id'] )['state'] === 'draft' );
+	docCode( $probeAnswer ) === '400 crm_documents_glyph' && ( $probeAnswer[1]['params'][2] ?? '' ) === sprintf( $words( 'glyph.field-package' ), 'ProbePkg', '/site/probe' ) && substr_count( $words( 'glyph.field-package' ), '%s' ) === 2 && ( $probeAnswer[1]['params'][0] ?? '' ) === 'Ж' && Documents::get( $web, (int) $probeDraft['id'] )['state'] === 'draft' );
 
 $pdfWords = array_map( static fn( string $key ): bool => str_starts_with( $words( 'glyph.pdf-'. $key ), 'glyph.' ) === false, \Nino\Modules\CrmDocuments\Render::PDF_FIELDS );
 

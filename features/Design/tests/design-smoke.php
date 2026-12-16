@@ -148,7 +148,7 @@ foreach( [ 'light', 'dark' ] as $mode ) {
 $worked = Palette::pairs( $palette, Brand::DEFAULTS['color-1'], Brand::DEFAULTS['color-2'] );
 $off = array_keys( array_filter( $named, static fn( array $pair, string $name ): bool => abs( ( $worked[$name] ?? 0.0 ) - Palette::contrast( $pair[0], $pair[1] ) ) > 1e-9, ARRAY_FILTER_USE_BOTH ) );
 check( 'the pairs of the palette of the standard of the brand are every pair a part reads and no other, each the contrast of the two colours it names'. ( $off === [] ? '' : ' - NOT: '. implode( ', ', $off ) ),
-	$off === [] && array_diff_key( $worked, $named ) === [] && count( $worked ) === count( $named ) && array_filter( $palette['light'] + $palette['dark'], static fn( string $colour ): bool => Palette::color( $colour ) === null ) === [] );
+	$off === [] && array_diff_key( $worked, $named ) === [] && count( $worked ) === count( $named ) && array_filter( array_merge( array_values( $palette['light'] ), array_values( $palette['dark'] ) ), static fn( string $colour ): bool => Palette::color( $colour ) === null ) === [] );
 mt_srand( 20261116 );
 $colours = [ '#ffffff', '#000000', '#777777', '#00ff00', '#ffd400', '#00c8ff', '#ff6a00', '#1c5db8' ];
 
@@ -158,6 +158,16 @@ for( $i = 0; $i < 150; $i++ )
 $lowest = [];
 $made = 0;
 $accents = [ 'kept' => 0, 'moved' => 0, 'wrong' => [] ];
+$tones = [ 'warm' => 0, 'cool' => 0, 'wrong' => [] ];
+
+/** The channels of a colour: red, green, blue */
+$channels = static fn( string $colour ): array => [ (int) hexdec( substr( $colour, 1, 2 ) ), (int) hexdec( substr( $colour, 3, 2 ) ), (int) hexdec( substr( $colour, 5, 2 ) ) ];
+
+/** The channel a colour has the most of: its hue, as far as a colour of some chroma (a spread of 40 of 255) has one, else null */
+$leading = static function( string $colour ) use ( $channels ): ?int {
+	$rgb = $channels( $colour );
+	return max( $rgb ) - min( $rgb ) < 40 ? null : (int) array_search( max( $rgb ), $rgb, true );
+};
 
 foreach( $colours as $colour )
 	foreach( array_keys( Palette::TONES ) as $tone ) {
@@ -175,13 +185,30 @@ foreach( $colours as $colour )
 			$accent	= $palette[$mode]['accent'];
 			$accents[$reads === true ? 'kept' : 'moved']++;
 
-			if( $reads === true ? $accent !== $colour : $accent === $colour || ( Palette::contrast( $accent, '#000000' ) > Palette::contrast( $colour, '#000000' ) ) !== ( $mode === 'dark' ) )
+			if( $reads === true ? $accent !== $colour : $accent === $colour || ( Palette::contrast( $accent, '#000000' ) > Palette::contrast( $colour, '#000000' ) ) !== ( $mode === 'dark' )
+				|| ( $leading( $colour ) !== null && $leading( $accent ) !== null && $leading( $accent ) !== $leading( $colour ) ) )
 				$accents['wrong'][] = $colour. ' '. $tone. ' '. $mode;
+
+			// The grey of a tone: the warm one leans to red, the cool one to blue, on the grounds and the line of both modes - the base of the light mode is white in each
+			if( $tone !== 'neutral' )
+				foreach( [ 'base', 'alt', 'line' ] as $role ) {
+
+					if( $mode === 'light' && $role === 'base' )
+						continue;
+
+					[ $red, , $blue ] = $channels( $palette[$mode][$role] );
+					$tones[$tone]++;
+
+					if( ( $tone === 'warm' ? $red <= $blue : $blue <= $red ) === true )
+						$tones['wrong'][] = $colour. ' '. $tone. ' '. $mode. ' '. $role;
+				}
 		}
 	}
 
-check( 'the accent is the colour where it holds on every ground of the mode, and where it does not its hue in the lightness that reads - darker in the light mode, lighter in the dark one: '. $accents['kept']. ' kept, '. $accents['moved']. ' moved'. ( $accents['wrong'] === [] ? '' : ' - NOT: '. implode( ', ', array_slice( $accents['wrong'], 0, 6 ) ) ),
+check( 'the accent is the colour where it holds on every ground of the mode, and where it does not its hue - the channel it has the most of - in the lightness that reads, darker in the light mode, lighter in the dark one: '. $accents['kept']. ' kept, '. $accents['moved']. ' moved'. ( $accents['wrong'] === [] ? '' : ' - NOT: '. implode( ', ', array_slice( $accents['wrong'], 0, 6 ) ) ),
 	$accents['wrong'] === [] && $accents['kept'] > 0 && $accents['moved'] > 0 );
+check( 'the tone is the grey of the grounds and the line: more red than blue where it is warm, more blue than red where it is cool, '. ( $tones['warm'] + $tones['cool'] ). ' of them'. ( $tones['wrong'] === [] ? '' : ' - NOT: '. implode( ', ', array_slice( $tones['wrong'], 0, 6 ) ) ),
+	$tones['wrong'] === [] && $tones['warm'] > 0 && $tones['cool'] > 0 );
 check( 'over '. $made. ' palettes - '. count( $colours ). ' colours, three tones - the ink holds 7 : 1 on every ground, the quiet ink and the accent 4.5 : 1, in both modes and in the dark one on the picture under the veil',
 	$made === 3 * count( $colours ) && count( $lowest ) === 25 && array_filter( $lowest, static fn( float $ratio, string $pair ): bool => $ratio < ( str_contains( $pair, ' ink/' ) === true ? 7.0 : 4.5 ) && $pair !== 'primary' && $pair !== 'second', ARRAY_FILTER_USE_BOTH ) === [] );
 check( 'the colour written on a colour is the better of white and black, and never under the square root of 21', $lowest['primary'] >= 4.58 && $lowest['second'] >= 4.58 && $lowest['light button'] >= 4.5 && Palette::on( '#ffffff' ) === '#000000' && Palette::on( '#000000' ) === '#ffffff' && Palette::on( '#777777' ) === '#000000' );

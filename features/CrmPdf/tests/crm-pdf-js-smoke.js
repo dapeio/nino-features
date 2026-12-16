@@ -530,7 +530,7 @@ function server( over ) {
 		await settle();
 		const mark = all( refused.main, '.block' );
 		check( 'a refusal that names a block - by the number in its params - is said inside that block\'s card, which is marked and scrolled to, and nowhere else', mark.filter( function( card ) { return card.className.indexOf( 'err' ) !== -1 } ).map( function( card ) { return card.dataset.i } ).join() === '4'
-			&& textOf( all( mark[4], '.berr' )[0] ).indexOf( 'Block 5' ) !== -1 && textOf( one( refused, '#tpl-note' ) ) === '' && refused.scrolled.some( function( entry ) { return entry[2].dataset !== undefined && entry[2].dataset.i === '4' } ) );
+			&& texts.de_DE['error.pdf_signature_box'].indexOf( '%s' ) !== -1 && textOf( all( mark[4], '.berr' )[0] ) === texts.de_DE['error.pdf_signature_box'].replace( '%s', '5' ) && textOf( one( refused, '#tpl-note' ) ) === '' && refused.scrolled.some( function( entry ) { return entry[2].dataset !== undefined && entry[2].dataset.i === '4' } ) );
 
 		const named = world( { hash : '#pdf-template-offer-one', answers : server( { 'crm-pdf/template-save' : function() { return [ 400, { error : 'x', code : 'pdf_title', params : [ 120 ], field : 'name' } ] } } ) } );
 		await settle();
@@ -663,7 +663,7 @@ function server( over ) {
 		const name = all( dialogOf( dup ), 'input' )[0];
 		click( all( dialogOf( dup ), 'button' ).find( function( b ) { return textOf( b ).trim() === texts.de_DE['pdf.duplicate'] } ) );
 		await settle();
-		check( 'a copy asks for a name, proposed in the language of the page, and goes to the copy', name.value === 'Offer one (Kopie)' && dup.last( 'crm-pdf/template-duplicate' ).data.key === 'offer-one' && dup.last( 'crm-pdf/template-duplicate' ).data.name === 'Offer one (Kopie)' && dup.location.hash === '#pdf-template-offer-one-copy' );
+		check( 'a copy asks for a name, proposed in the language of the page, and goes to the copy', texts.de_DE['pdf.copy-of'].indexOf( '%s' ) !== -1 && texts.de_DE['pdf.copy-of'] !== texts.en_US['pdf.copy-of'] && name.value === texts.de_DE['pdf.copy-of'].replace( '%s', 'Offer one' ) && dup.last( 'crm-pdf/template-duplicate' ).data.key === 'offer-one' && dup.last( 'crm-pdf/template-duplicate' ).data.name === texts.de_DE['pdf.copy-of'].replace( '%s', 'Offer one' ) && dup.location.hash === '#pdf-template-offer-one-copy' );
 
 		const missing = world( { hash : '#pdf-template-nothing-here', answers : server() } );
 		await settle();
@@ -723,7 +723,7 @@ function server( over ) {
 		const fonts = all( one( w, '#f-font' ), 'option' ).map( function( option ) { return option.value+ ':'+ textOf( option ) } );
 
 		check( 'the layout draws the paper, the font, the size, the four margins, the header and the footer; the fonts are the three of the feature and the owner\'s, and the files left out are said', one( w, '#f-format' ).value === 'a4' && one( w, '#f-size' ).value === '10' && all( w.main, 'input.mm' ).map( function( input ) { return input.value } ).join() === '20,22,18,24'
-			&& one( w, '#f-header' ).value === '<p>Head</p>' && fonts.join() === 'helvetica:Helvetica,times:Times,courier:Courier,fixture:Fixture' && textOf( one( w, '#layout-form' ) ).indexOf( 'Junk-Regular.ttf' ) !== -1 );
+			&& one( w, '#f-header' ).value === '<p>Head</p>' && [ 'helvetica', 'times', 'courier' ].every( function( font ) { return texts.de_DE['pdf.font-'+ font] !== '' } ) && fonts.join() === [ 'helvetica:'+ texts.de_DE['pdf.font-helvetica'], 'times:'+ texts.de_DE['pdf.font-times'], 'courier:'+ texts.de_DE['pdf.font-courier'], 'fixture:Fixture' ].join() && textOf( one( w, '#layout-form' ) ).indexOf( 'Junk-Regular.ttf' ) !== -1 );
 		check( '...the picture of the signature is shown as the data address of the answer, the logo is none, and the buttons say upload and replace', all( one( w, '#pic-signature' ), 'img' )[0].src === 'data:image/png;base64,AAAA' && all( one( w, '#pic-logo' ), 'img' ).length === 0 && one( w, '#drop-logo' ) === undefined && one( w, '#drop-signature' ) !== undefined );
 
 		type( one( w, '#f-size' ), '12' );

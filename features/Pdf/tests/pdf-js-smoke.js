@@ -743,7 +743,7 @@ const head = function( root, at ) { return heads( root )[at] };
 	check( 'E. a template that was just opened is not dirty', entry.isDirty() === false );
 
 	head( edit, 2 ).click();
-	named( edit, 'Move block 3. '+ W('type/signature') +' up' )[0].click();
+	named( edit, W('label/move-up').replace( '%s', '3. '+ W('type/signature') ) )[0].click();
 
 	check( 'E. a move of a block is unsaved input', entry.isDirty() === true );
 
@@ -766,7 +766,7 @@ const head = function( root, at ) { return heads( root )[at] };
 	const edit = w.mounts['pdf-templates-edit'];
 
 	head( edit, 1 ).click();
-	named( edit, 'Remove block 2. '+ W('type/html') )[0].click();
+	named( edit, W('label/block-remove').replace( '%s', '2. '+ W('type/html') ) )[0].click();
 
 	check( 'E. a block is taken out of the draft with no question, and the others are numbered again', heads( edit ).length === 2 && text( heads( edit )[1] ).indexOf( '2. '+ W('type/signature') ) !== -1 && w.dirty.entries['pdf-templates'].isDirty() === true && w.requests.length === 0 );
 
@@ -827,7 +827,7 @@ const toggled = function( root, at ) { return heads( root )[at].getAttribute('ar
 
 	// A move: the moved block alone is open, the one that was open before is closed
 	head( edit, 2 ).click();
-	named( edit, 'Move block 3. '+ W('type/signature') +' up' )[0].click();
+	named( edit, W('label/move-up').replace( '%s', '3. '+ W('type/signature') ) )[0].click();
 	check( 'E3. after a move the moved block alone is open, at its new place', openBlocks( edit ) === '1' );
 
 	head( edit, 0 ).click();

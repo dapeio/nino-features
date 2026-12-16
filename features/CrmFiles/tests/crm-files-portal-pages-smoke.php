@@ -234,7 +234,7 @@ check( 'the style and the script of the package are linked in the page, and the 
 
 echo "The page of the uploads\n";
 
-check( 'the page is the page of the member: the form of Files, put into the upload folder of the group, with the token of the session, and the sentence of an empty folder', $page[0] === 200 && $has( $page, 'crm-head__title">Dateien senden' ) && $has( $page, 'id="crm-up-heading">'. shippedWord( '/feature/crm-files/upload/heading' ). '</h2>' ) && $has( $page, 'class="files-upload crm-upload"' ) && $has( $page, 'name="folder" value="'. $uf. '"' ) && $has( $page, 'name="_csrf"' ) && $has( $page, 'crm-up__none' ) );
+check( 'the page is the page of the member: the form of Files, put into the upload folder of the group, with the token of the session, and the sentence of an empty folder', $page[0] === 200 && $has( $page, 'crm-head__title">'. shippedWord( '/_nino/webpage/portal/upload/title' ) ) && $has( $page, 'id="crm-up-heading">'. shippedWord( '/feature/crm-files/upload/heading' ). '</h2>' ) && $has( $page, 'class="files-upload crm-upload"' ) && $has( $page, 'name="folder" value="'. $uf. '"' ) && $has( $page, 'name="_csrf"' ) && $has( $page, 'crm-up__none' ) );
 $mark( 'ann', '2000-06-01T00:00:00Z' );
 $uploaded = $put( 'ann', $uf, 'Ann Notes.txt', 'ANN-BYTES' );
 check( 'a member of the client sends a file through the route of Files: the answer is the 200 of the route, and the file is in the folder, by the member', $uploaded[0] === 200 && count( $files( $uf ) ) === 1 && ( $files( $uf )[0]['by']['id'] ?? '' ) === $ann['id'] );
@@ -245,7 +245,7 @@ $other = cfFile( $web, $uf, 'Back.pdf', 'PDF-BYTES', [ 'kind' => 'owner', 'id' =
 $page = $get( 'ann', '/portal/upload' );
 check( 'a file of the owner in the folder is listed with the mark that it is new, and the newest stands first', $has( $page, 'Back.pdf' ) && strpos( (string) $page[2], 'Ann Notes.txt' ) < strpos( (string) $page[2], 'Back.pdf' ) && $has( $page, 'crm-up__new' ) );
 $en = $get( 'ann', '/portal/upload', [ 'locale' => 'en_US' ] );
-check( 'in English the page speaks English: the head, the form and the list have no key and no German in them', $en[0] === 200 && $has( $en, 'id="crm-up-form-heading">'. shippedWord( '/feature/crm-files/upload/send', [], 'en_US' ). '</h2>' ) && $has( $en, 'id="crm-up-heading">'. shippedWord( '/feature/crm-files/upload/heading', [], 'en_US' ). '</h2>' ) && preg_match( '~\[\[/feature/|Dateien senden~', (string) $en[2] ) === 0 && $has( $en, 'Back.pdf' ) );
+check( 'in English the page speaks English: the head, the form and the list have no key and no German in them', $en[0] === 200 && $has( $en, 'id="crm-up-form-heading">'. shippedWord( '/feature/crm-files/upload/send', [], 'en_US' ). '</h2>' ) && $has( $en, 'id="crm-up-heading">'. shippedWord( '/feature/crm-files/upload/heading', [], 'en_US' ). '</h2>' ) && preg_match( '~\[\[/feature/~', (string) $en[2] ) === 0 && $has( $en, shippedWord( '/_nino/webpage/portal/upload/title' ) ) === false && $has( $en, shippedWord( '/_nino/webpage/portal/upload/title', [], 'en_US' ) ) && $has( $en, 'Back.pdf' ) );
 [ $madeY, $madeM, $madeD ] = explode( '-', substr( (string) $files( $uf )[0]['created'], 0, 10 ) );
 $madeDe = $get( 'ann', '/portal/upload', [ 'locale' => 'de_DE' ] );
 check( 'the day of a file is written in the order of the language of the page: d.m.Y in German, m/d/Y in American English', $has( $madeDe, '>'. $madeD. '.'. $madeM. '.'. $madeY. '<' ) && $has( $en, '>'. $madeM. '/'. $madeD. '/'. $madeY. '<' ) && $has( $en, $madeD. '.'. $madeM. '.'. $madeY ) === false );
@@ -270,7 +270,7 @@ check( 'the account of another client has its own page: its form carries its own
 \Nino\Modules\Crm\Db::exec( $web, 'INSERT INTO files_closing ( grp, since ) VALUES ( :g, :s )', [ 'g' => cfGroup( $ada ), 's' => '2026-01-01T00:00:00Z' ] );
 $closing = $get( 'ann', '/portal/upload' );
 \Nino\Modules\Crm\Db::exec( $web, 'DELETE FROM files_closing WHERE grp = :g', [ 'g' => cfGroup( $ada ) ] );
-check( 'the folder is Files\' to give: for a group that is being closed the page says the upload cannot be reached - no form, no file - and the entry of the navigation is not there', $closing[0] === 200 && $has( $closing, 'crm-up__empty' ) && $has( $closing, shippedPiece( '/feature/crm-files/upload/off' ) ) && $has( $closing, 'eingerichtet' ) === false && $has( $closing, 'files-upload' ) === false && $has( $closing, 'Back.pdf' ) === false && $has( $closing, 'href="/portal/upload"' ) === false );
+check( 'the folder is Files\' to give: for a group that is being closed the page says the upload cannot be reached - no form, no file - and the entry of the navigation is not there', $closing[0] === 200 && $has( $closing, 'crm-up__empty' ) && $has( $closing, shippedPiece( '/feature/crm-files/upload/off' ) ) && $has( $closing, shippedPiece( '/feature/crm-files/upload/preparing' ) ) === false && $has( $closing, 'files-upload' ) === false && $has( $closing, 'Back.pdf' ) === false && $has( $closing, 'href="/portal/upload"' ) === false );
 // A client the owner made no upload folder for: the area is being set up, which is not what a folder that Files withholds says
 $fay = cfClient( $web, [ 'name' => 'Fay Example' ] );
 $fayMember = cfMember( $web, $mails, 'fay', cfGroup( $fay ) );
@@ -278,7 +278,7 @@ cfSignIn( $web, 'admin@example.org' );
 \Nino\Modules\CrmPortal\Accounts::link( $web, (int) $fay['id'], $fayMember['id'] );
 $S['fay'] = (array) ( $web['./cf/members']['fay'] ?? [] );
 $fayPage = $get( 'fay', '/portal/upload' );
-check( 'where the client has no folder for uploads yet the page says the area is being set up - no form, no file - and not that the upload cannot be reached', $fayPage[0] === 200 && $has( $fayPage, 'crm-up__empty' ) && $has( $fayPage, 'eingerichtet' ) && $has( $fayPage, shippedPiece( '/feature/crm-files/upload/off' ) ) === false && $has( $fayPage, 'files-upload' ) === false );
+check( 'where the client has no folder for uploads yet the page says the area is being set up - no form, no file - and not that the upload cannot be reached', $fayPage[0] === 200 && $has( $fayPage, 'crm-up__empty' ) && $has( $fayPage, shippedPiece( '/feature/crm-files/upload/preparing' ) ) && $has( $fayPage, shippedPiece( '/feature/crm-files/upload/off' ) ) === false && $has( $fayPage, 'files-upload' ) === false );
 \Nino\Modules\Crm\Settings::set( $web, 'privacy_text', 'Privacy text' );
 $held = $get( 'ann', '/portal/upload' );
 check( 'while a step of the gate is pending the portal leads to the step - a 303 to the page of the privacy policy, with the page asked for to come back to - and draws no form and no file', $held[0] === 303 && str_starts_with( (string) ( $held[1]['Location'] ?? '' ), '/portal/datenschutz' ) && $has( $held, 'files-upload' ) === false && $has( $held, 'Back.pdf' ) === false );
@@ -297,10 +297,10 @@ echo "The start page and the list of the projects\n";
 
 $mark( 'ann', '2000-06-01T00:00:00Z' );
 $start = $get( 'ann', '/portal' );
-check( 'the start page has the key figure of the new files, the row of the files in the card with the project and the count, and what is new in the line of the news', $has( $start, 'data-kpi="files"' ) && $has( $start, 'data-card="files"' ) && $has( $start, '1 neue Datei' ) && $has( $start, 'P-0001 Mix' ) === true );
-check( 'what is new since the visit before this one is a line of its own: the files of both projects count, and the way leads to the list of the projects where more than one has some', preg_match( '~data-card="fresh".*?href="/portal/projekte">.*?2 neue Dateien~s', (string) $start[2] ) === 1 );
+check( 'the start page has the key figure of the new files, the row of the files in the card with the project and the count, and what is new in the line of the news', $has( $start, 'data-kpi="files"' ) && $has( $start, 'data-card="files"' ) && $has( $start, shippedWord( '/feature/crm-files/card/new-one', [ '{count}' => '1' ] ) ) && $has( $start, 'P-0001 Mix' ) === true );
+check( 'what is new since the visit before this one is a line of its own: the files of both projects count, and the way leads to the list of the projects where more than one has some', preg_match( '~data-card="fresh".*?href="/portal/projekte">.*?'. preg_quote( shippedWord( '/feature/crm-files/fresh/files-many', [ '{count}' => '2' ] ), '~' ). '~s', (string) $start[2] ) === 1 );
 $list = $get( 'ann', '/portal/projects', [ 'locale' => 'en_US' ] );
-check( 'the list of the projects has the count of the files beside the project', $has( $list, 'data-package="files"' ) && $has( $list, '</span> file</span>' ) );
+check( 'the list of the projects has the count of the files beside the project', $has( $list, 'data-package="files"' ) && $has( $list, '</span> '. shippedWord( '/feature/crm-files/pill/file-one', [], 'en_US' ). '</span>' ) );
 $mark( 'ann', '2999-01-01T00:00:00Z' );
 check( 'with the visit before this one in the future nothing is new: no key figure and no card of the files', $has( $get( 'ann', '/portal' ), 'data-kpi="files"' ) === false && $has( $get( 'ann', '/portal' ), 'data-card="files"' ) === false );
 $mark( 'ann', '2000-06-01T00:00:00Z' );

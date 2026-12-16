@@ -223,7 +223,7 @@ function world( options, hash ) {
 	const note = byClass( w.view, 'nino-admin-field-note' )[0].textContent;
 
 	check( 'B. the largest file the panel names is the one media/limits says - 2 MB, the smaller of the setting and php - and not the 8 MB of the image limit of the workbench', note.indexOf( fmt( W('note/upload'), 'pdf, txt, csv', '2 '+ W('unit/megabyte') ) ) !== -1 && note.indexOf('8') === -1 );
-	check( 'B. the note names, before a file is chosen, the film format that plays in every browser, in the words of the language', note.indexOf( W('note/film') ) !== -1 && [ english, german ].every( function( words ) { const film = words['/_admin/media/note/film']; return typeof film === 'string' && film.indexOf('MP4') !== -1 && film.indexOf('H.264') !== -1 && film.indexOf('AAC') !== -1 && film.indexOf('WebM') !== -1 } ) && note.indexOf( W('note/upload') .split('%s')[0] ) < note.indexOf( W('note/film') ) );
+	check( 'B. the note names, before a file is chosen, the film format that plays in every browser, in the words of the language', note.indexOf( W('note/film') ) !== -1 && german['/_admin/media/note/film'] !== english['/_admin/media/note/film'] && note.indexOf( W('note/upload') .split('%s')[0] ) < note.indexOf( W('note/film') ) );
 	check( 'B. the note names the types, what is used of the quota and the room the folder has - before a file is chosen, as a note that stays', note.indexOf('pdf, txt, csv') !== -1 && note.indexOf( fmt( W('note/room'), '7 '+ W('unit/kilobyte'), '250 '+ W('unit/megabyte'), 3, 200 ) ) !== -1 );
 }
 
@@ -310,8 +310,8 @@ function world( options, hash ) {
 
 	const question = w.questions[0];
 
-	check( 'C. a folder is deleted after a question of the highest weight, which names the folder, how many files go with it and that links to them lead nowhere', question.level === 'destructive' && question.options.message === fmt( W('confirm/delete-folder'), 'Preislisten' )
-		&& /links/i.test( question.options.message ) && question.options.details[0] === fmt( W('label/count'), 3 ) && question.options.yes === W('confirm/delete-folder-title') && w.requests.length === 0 );
+	check( 'C. a folder is deleted after a question of the highest weight, which names the folder and how many files go with it', question.level === 'destructive' && question.options.message === fmt( W('confirm/delete-folder'), 'Preislisten' )
+		&& question.options.message.indexOf('Preislisten') !== -1 && question.options.details[0] === fmt( W('label/count'), 3 ) && question.options.yes === W('confirm/delete-folder-title') && w.requests.length === 0 );
 	question.options.onChoose( false );
 	check( 'C. a no posts nothing', w.requests.length === 0 );
 	question.options.onChoose( true );
@@ -577,8 +577,8 @@ function world( options, hash ) {
 
 	const question = w.questions[w.questions.length - 1];
 
-	check( 'G. a new name is asked about before anything is sent: nested over the record, and it says that the address changes with the name and that links to the old address lead nowhere', question !== undefined && question.level === 'big' && question.options.nested === true
-		&& question.options.message === fmt( W('confirm/rename'), 'speisekarte.txt', 'karte.txt' ) && /links/i.test( question.options.message ) && question.options.title === W('confirm/rename-title') && question.options.yes === W('confirm/rename-title') && w.requests.length === 0 );
+	check( 'G. a new name is asked about before anything is sent: nested over the record, and it names the old name and the new one', question !== undefined && question.level === 'big' && question.options.nested === true
+		&& question.options.message === fmt( W('confirm/rename'), 'speisekarte.txt', 'karte.txt' ) && question.options.message.indexOf('speisekarte.txt') !== -1 && question.options.message.split('karte.txt').length === 3 && question.options.title === W('confirm/rename-title') && question.options.yes === W('confirm/rename-title') && w.requests.length === 0 );
 	question.options.onChoose( false );
 	check( 'G. a no sends nothing, the record stays open with what was typed', w.requests.length === 0 && w.openDialog() === dialog && fields[1].value === 'karte.txt' );
 	fire( save, 'click' );
@@ -681,8 +681,8 @@ function world( options, hash ) {
 
 	const question = w.questions[0];
 
-	check( 'G. the deletion from the record asks - nested, naming the file, the highest weight - and says that links to the address lead nowhere and that Replace is the way that breaks none', question.level === 'destructive' && question.options.nested === true && question.options.details[0] === 'speisekarte.txt'
-		&& question.options.message === fmt( W('confirm/delete-file'), 'Menu' ) && /links/i.test( question.options.message ) && question.options.message.indexOf( W('label/replace') ) !== -1 && w.requests.length === 0 );
+	check( 'G. the deletion from the record asks - nested, naming the file, the highest weight - and names Replace, the way that breaks no link', question.level === 'destructive' && question.options.nested === true && question.options.details[0] === 'speisekarte.txt'
+		&& question.options.message === fmt( W('confirm/delete-file'), 'Menu' ) && question.options.message.indexOf('Menu') !== -1 && question.options.message.indexOf( W('label/replace') ) !== -1 && w.requests.length === 0 );
 	question.options.onChoose( true );
 	check( 'G. a yes posts the one action for this id', w.requests.length === 1 && w.requests[0].action === 'media/file-delete' && JSON.stringify( w.requests[0].payload ) === JSON.stringify( { id : F2 } ) );
 

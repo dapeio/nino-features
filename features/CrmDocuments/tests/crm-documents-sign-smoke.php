@@ -52,14 +52,9 @@ use Nino\Modules\Crm\Db;
 use Nino\Modules\CrmDocuments\Signing;
 
 // The words of the feature, as its text files have them: what a page says is held against them, and no wording is spelled out here. $word() is the text of a key with its
-// placeholders filled, $piece() the longest run of it between its placeholders - what a page shows of it whatever is put in
+// placeholders filled
 $words = [ 'de_DE' => include dirname( __DIR__ ). '/install/text/de_DE.php', 'en_US' => include dirname( __DIR__ ). '/install/text/en_US.php' ];
 $word = static fn( string $name, array $with = [], string $locale = 'de_DE' ): string => strtr( (string) $words[$locale]['[[/feature/crm-documents/'. $name. ']]'], $with );
-$piece = static function( string $name, string $locale = 'de_DE' ) use ( $words ): string {
-	$parts = preg_split( '~\{[a-z-]+\}|%[sdn]~', (string) $words[$locale]['[[/feature/crm-documents/'. $name. ']]'] ) ?: [ '' ];
-	usort( $parts, static fn( string $a, string $b ): int => strlen( $b ) <=> strlen( $a ) );
-	return trim( $parts[0] );
-};
 
 /**
  *	The id a request that is made says, or why not: the answer of an ask for a signature as the process of a race has it

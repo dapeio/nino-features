@@ -586,10 +586,21 @@ sort( $entryParts );
 sort( $entryBlocks );
 sort( $ownParts );
 sort( $ownBlocks );
+sort( $entryNeeds );
 
-check( 'the catalogue reads it as an entry: no problem, the version of its theme.json, the parts and the blocks its folders hold, and features of this repository as what it requires',
+// What a theme requires: the feature Theme, and the feature that brings the group of each part but the one of the page, as the register of the components says
+$ownNeeds = [ 'theme' ];
+
+foreach( $exampleParts as $name )
+	if( $name !== 'page' )
+		$ownNeeds[] = (string) ( \Nino\Components::groups( $register )[$name]['feature'] ?? '?' );
+
+$ownNeeds = array_values( array_unique( $ownNeeds ) );
+sort( $ownNeeds );
+
+check( 'the catalogue reads it as an entry: no problem, the version of its theme.json, the parts and the blocks its folders hold, and as what it requires the feature Theme and the features of the groups of its parts',
 	$lines === [] && ( $entry['version'] ?? '' ) === $exampleVersion && $entryParts === $ownParts && $entryBlocks === $ownBlocks
-	&& $entryNeeds !== [] && array_diff( $entryNeeds, array_keys( $features ) ) === [] );
+	&& $entryNeeds === $ownNeeds && count( $ownNeeds ) > 1 && array_diff( $entryNeeds, array_keys( $features ) ) === [] );
 
 // The same theme as the working theme of a project: Basis, Design and Theme on, as theme-smoke has them
 $app = ninoSandbox( 'docs' );
@@ -636,13 +647,32 @@ foreach( $exampleParts as $name ) {
 check( 'the example has a part that sets a token and declares a look with a file of css: what the checks of the checker and of the build change', $probe['path'] !== '' && $probe['file'] !== '' );
 
 // What the guide says of the values of a look: the build writes them as a rule of the class of the look, in front of its css, and a share is a share of the default of the token,
-// not of the value the part gives it. Held for every value a look of the example sets
-$sheet = (string) file_get_contents( ninoSandboxDir( $app ). '/private/assets/theme.css' );
-$unwritten = [];
+// not of the value the part gives it. Held for every value a look of the example sets; where it is a share, the part is given a share of this suite's own for the same token,
+// another than the look's, so that a rule written of the value of the part would show whatever the example sets
+$overlaid = $files;
+$looked = [ 'values' => 0, 'shares' => 0 ];
 
 foreach( $exampleParts as $name ) {
 
 	$data = (array) json_decode( $files['parts/'. $name. '/part.json'], true );
+
+	foreach( (array) ( $data['looks'] ?? [] ) as $looks )
+		foreach( (array) $looks as $look )
+			foreach( (array) ( $look['tokens'] ?? [] ) as $tokenKey => $value )
+				if( preg_match( '/^\d+%$/', (string) $value ) === 1 )
+					$data['tokens'][$tokenKey] = (string) $value === '120%' ? '130%' : '120%';
+
+	$overlaid['parts/'. $name. '/part.json'] = (string) json_encode( $data );
+}
+
+$laid = Theme::write( $app, $overlaid, Theme::stamp( $app ) );
+docsStart( $app );
+$sheet = (string) file_get_contents( ninoSandboxDir( $app ). '/private/assets/theme.css' );
+$unwritten = $laid['problem'] === null ? [] : [ 'the build: '. (string) ( $laid['problem']['code'] ?? '?' ) ];
+
+foreach( $exampleParts as $name ) {
+
+	$data = (array) json_decode( $overlaid['parts/'. $name. '/part.json'], true );
 
 	foreach( (array) ( $data['looks'] ?? [] ) as $component => $looks ) {
 		foreach( (array) $looks as $word => $look ) {
@@ -653,6 +683,8 @@ foreach( $exampleParts as $name ) {
 				$css		= trim( (string) ( $files['parts/'. $name. '/looks/'. $component. '.'. $word. '.css'] ?? '' ) );
 				$own		= $css === '' ? '' : substr( $css, 0, (int) strpos( $css, ':' ) + 1 );
 				$ofPart	= isset( $data['tokens'][$tokenKey] ) === true ? $token['token']. ': '. \Nino\Components::written( $token, (string) $data['tokens'][$tokenKey] ). ';' : '';
+				$looked['values']++;
+				$looked['shares'] += $ofPart !== '' && preg_match( '/^\d+%$/', (string) $value ) === 1 ? 1 : 0;
 
 				if( $token === [] || str_contains( $sheet, $rule ) === false || ( $ofPart !== '' && str_contains( $sheet, $ofPart ) === false )
 					|| ( $own !== '' && ( str_contains( $sheet, $own ) === false || strpos( $sheet, $rule ) > strpos( $sheet, $own ) ) )
@@ -663,8 +695,11 @@ foreach( $exampleParts as $name ) {
 	}
 }
 
-check( 'the build writes each value of a look of the example as a rule of its class, a share of the default of the token and not of the value of the part, in front of the css of the look'. ( $unwritten === [] ? '' : ' - NOT: '. implode( ', ', $unwritten ) ),
-	$unwritten === [] );
+Theme::write( $app, $files, Theme::stamp( $app ) );
+docsStart( $app );
+
+check( 'the build writes each value of a look of the example as a rule of its class, a share of the default of the token and not of the value of the part, in front of the css of the look - values: '. $looked['values']. ', shares over a share of the part: '. $looked['shares']. ( $unwritten === [] ? '' : ' - NOT: '. implode( ', ', $unwritten ) ),
+	$unwritten === [] && $looked['values'] > 0 );
 
 // What the guide says the build does with a value the kind of a token does not take: the checker lets it pass, the build leaves it out
 $other = $files;
@@ -783,7 +818,9 @@ foreach( $quoted as $code => $sentence ) {
 		$drifted[] = $code. ( $problem === null ? ' (taken)' : ' ('. (string) $problem['code']. ': '. \Nino\Packages::why( $problem ). ')' );
 }
 
-check( 'every row of the table names a code this suite has a change of the example for, and the table has rows'. ( $unknown === [] ? '' : ' - NOT: '. implode( ', ', $unknown ) ), $unknown === [] && $quoted !== [] && $foreign !== '' );
+$unquoted = array_values( array_diff( array_keys( $changes ), array_keys( $quoted ) ) );
+
+check( 'the table of the guide has a row for each code this suite has a change of the example for, and no other'. ( $unknown === [] && $unquoted === [] ? '' : ' - NOT: '. implode( ', ', array_merge( $unknown, $unquoted ) ) ), $unknown === [] && $unquoted === [] && $foreign !== '' );
 check( 'the English guide quotes for each code the sentence the checker gives for the example with the change of the row, under that code'. ( $drifted === [] ? '' : ' - NOT: '. implode( '; ', $drifted ) ), $drifted === [] );
 check( 'the German guide quotes the same codes with the same sentences, in the same order', $quotedIn( $german ) === $quoted && count( docsTables( $german )['refusals'] ?? [] ) === count( $quoted ) && count( docsTables( $english )['refusals'] ?? [] ) === count( $quoted ) );
 
@@ -887,10 +924,11 @@ foreach( [ 'English' => [ $english, 'en_US' ], 'German' => [ $german, 'de_DE' ] 
 	check( 'every word in bold in the '. $language. ' guide is a text of the workbench, '. $count. ' of them'. ( $unsaid === [] ? '' : ' - NOT: '. implode( ' | ', $unsaid ) ), $unsaid === [] && $count > 0 );
 }
 
-// The detector: a word that no text has, and a word that has one
-[ $found ] = docsBold( "A **Convert this website** and a **Wholly invented word**.\n**Language:** English\n```\n**Hidden**\n```\n", docsWords( 'en_US' ) );
+// The detector: a word that no text has, and a word that has one - the first text of the workbench that a line in bold can hold, read from its files
+$said = (string) array_key_first( array_filter( docsWords( 'en_US' ), static fn( bool $yes, string|int $text ): bool => preg_match( '/^[^*\n]*[^*\s][^*\n]*$/', (string) $text ) === 1, ARRAY_FILTER_USE_BOTH ) );
+[ $found ] = docsBold( "A **". $said. "** and a **Wholly invented word**.\n**Language:** English\n```\n**Hidden**\n```\n", docsWords( 'en_US' ) );
 
-check( 'a bold word that is no text of the workbench is found, a text of it is not, the line of the language is no word and a block of code holds none', $found === [ 'Wholly invented word' ] );
+check( 'a bold word that is no text of the workbench is found, a text of it is not, the line of the language is no word and a block of code holds none', $said !== '' && $found === [ 'Wholly invented word' ] );
 
 echo "\n";
 

@@ -63,18 +63,25 @@ const rows = function( language, status ) {
 	} );
 };
 
+// A word of the panel in a language, as its file holds it
+const say = function( language, key ) { return words[language]['/_admin/sysadmin/'+ key] ?? '' };
+
 const statusOf = function( language, status ) {
-	return ( rows( language, status ).find( function( row ) { return row[0] === 'Status' } ) ?? [] )[1];
+	return ( rows( language, status ).find( function( row ) { return row[0] === say( language, 'label/status' ) } ) ?? [] )[1];
 };
+// The status of a key that is set or not, with the time it was last read
+const said = function( language, key, asked ) { return say( language, key )+ ' \u00b7 '+ say( language, 'label/status-asked' ).replace( '%s', asked ) };
 
 const set = { key : true, asked : null };
 const read = { key : true, asked : '14.12.2026, 09:30' };
 const off = { key : false, asked : null };
 
-check( 'a key that is set is said so, and a status that was never read says no time', statusOf( 'en', set ) === 'Key set' && statusOf( 'de', set ) === 'Schlüssel gesetzt' );
-check( 'no key says that the status is off', statusOf( 'en', off ) === 'No key – the status is off' && statusOf( 'de', off ) === 'Kein Schlüssel – der Status ist aus' );
-check( 'a status that was read says when, beside the key', statusOf( 'en', read ) === 'Key set · Last request: 14.12.2026, 09:30' && statusOf( 'de', read ) === 'Schlüssel gesetzt · Letzter Abruf: 14.12.2026, 09:30' );
-check( '...also where the key has been taken away since', statusOf( 'en', { key : false, asked : '14.12.2026, 09:30' } ) === 'No key – the status is off · Last request: 14.12.2026, 09:30' );
-check( 'the status is one row among the clocks', rows( 'en', set ).filter( function( row ) { return row[0] === 'Status' } ).length === 1 && rows( 'en', set ).length >= 7 );
+check( 'a key that is set is said so, and a status that was never read says no time', statusOf( 'en', set ) === say( 'en', 'status/set' ) && statusOf( 'de', set ) === say( 'de', 'status/set' )
+	&& [ 'en', 'de' ].every( function( language ) { return [ 'label/status', 'status/set', 'status/off' ].every( function( key ) { return say( language, key ) !== '' } ) && say( language, 'status/set' ) !== say( language, 'status/off' ) && say( language, 'label/status-asked' ).includes('%s') } )
+	&& say( 'en', 'status/set' ) !== say( 'de', 'status/set' ) );
+check( 'no key says that the status is off', statusOf( 'en', off ) === say( 'en', 'status/off' ) && statusOf( 'de', off ) === say( 'de', 'status/off' ) );
+check( 'a status that was read says when, beside the key', statusOf( 'en', read ) === said( 'en', 'status/set', '14.12.2026, 09:30' ) && statusOf( 'de', read ) === said( 'de', 'status/set', '14.12.2026, 09:30' ) );
+check( '...also where the key has been taken away since', statusOf( 'en', { key : false, asked : '14.12.2026, 09:30' } ) === said( 'en', 'status/off', '14.12.2026, 09:30' ) );
+check( 'the status is one row among the clocks', rows( 'en', set ).filter( function( row ) { return row[0] === say( 'en', 'label/status' ) } ).length === 1 && rows( 'en', set ).length >= 7 );
 
 done();

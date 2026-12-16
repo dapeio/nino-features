@@ -393,7 +393,10 @@ function world( options ) {
 	check( 'B. every field has its help behind a (?) at its name and no text under the field: the section, the name, the address, the menus and the block', ( function() {
 		const helps = findAll( form, function( el ) { return el.className === 'nino-admin-help' } );
 		const under = findAll( form, function( el ) { return el.className.indexOf('nino-admin-hint') !== -1 } );
-		return helps.length === 5 && under.length === 0 && findAll( form, function( el ) { return el.className.indexOf('nino-admin-help-button') !== -1 && /^Help for /.test( String( el.attributes['aria-label'] ?? el.title ?? '' ) ) } ).length === 5;
+		// The name of a button of help is the sentence of help of the workbench, around the place of a name
+		const around = String( workbench['/_admin/common/label/help-for'] ?? '' ).split('%s');
+		const named = function( label ) { return label.startsWith( around[0] ) === true && label.endsWith( around[1] ) === true };
+		return helps.length === 5 && under.length === 0 && around.length === 2 && around.join('').trim() !== '' && findAll( form, function( el ) { return el.className.indexOf('nino-admin-help-button') !== -1 && named( String( el.attributes['aria-label'] ?? el.title ?? '' ) ) } ).length === 5;
 	} )() );
 	check( 'B. the menus are boxes, one for each menu of the site, the block is a choice that begins with none and offers the blocks that are offered', ( function() {
 		const boxes = findAll( form, function( el ) { return el.type === 'checkbox' } );

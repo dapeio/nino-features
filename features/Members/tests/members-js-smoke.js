@@ -151,9 +151,10 @@ const titleOf = function( dialog ) { return byClass( dialog, 'nino-admin-dialog-
 			byClass( rows[0], 'nino-admin-badge' )[0].textContent === '✓ '+ W('state/active') && byClass( rows[0], 'nino-admin-badge' )[0].dataset.state === 'ok' && byClass( rows[2], 'nino-admin-badge' )[0].textContent === '● '+ W('state/inactive') && byClass( rows[2], 'nino-admin-badge' )[0].dataset.state === 'muted'
 			&& text( rows[0] ).indexOf('2026') !== -1 && text( rows[1] ).indexOf('2026') === -1 );
 		check( 'A. a row has three buttons - open, a link, delete, the last in red - each named by the account; the link is not drawn for an account that is not active (it would do nothing)',
-			buttons( rows[0] ).filter( function( b ) { return b.attributes['aria-label'] !== undefined && b.attributes['aria-label'].indexOf('Open') === 0 } ).length === 1 && buttons( rows[0] ).some( function( b ) { return b.attributes['aria-label'] === 'Send a link to Ada Lovelace' } ) === true
-			&& buttons( rows[0] ).some( function( b ) { return b.attributes['aria-label'] === 'Delete Ada Lovelace' && hasClass( b, 'danger' ) || ( b.attributes['aria-label'] === 'Delete Ada Lovelace' && String( b.className ).indexOf('danger') !== -1 ) } ) === true
-			&& buttons( rows[2] ).filter( function( b ) { return String( b.attributes['aria-label'] ).indexOf('Send a link') === 0 } ).length === 0 );
+			[ 'row/open', 'row/link', 'row/delete' ].every( function( key ) { return ( W( key ) ?? '' ).indexOf('%s') > 0 } ) && new Set( [ W('row/open'), W('row/link'), W('row/delete') ] ).size === 3
+			&& buttons( rows[0] ).filter( function( b ) { return b.attributes['aria-label'] === W('row/open').replace( '%s', 'Ada Lovelace' ) } ).length === 1 && buttons( rows[0] ).some( function( b ) { return b.attributes['aria-label'] === W('row/link').replace( '%s', 'Ada Lovelace' ) } ) === true
+			&& buttons( rows[0] ).some( function( b ) { return b.attributes['aria-label'] === W('row/delete').replace( '%s', 'Ada Lovelace' ) && hasClass( b, 'danger' ) || ( b.attributes['aria-label'] === W('row/delete').replace( '%s', 'Ada Lovelace' ) && String( b.className ).indexOf('danger') !== -1 ) } ) === true
+			&& buttons( rows[2] ).filter( function( b ) { return String( b.attributes['aria-label'] ).indexOf( W('row/link').split('%s')[0] ) === 0 } ).length === 0 );
 		check( 'A. the group is the first select and the state the second, each with "all" first; the box of the head and of every row choose rows', tag( w.mount, 'select' ).filter( function( s ) { return s.id.indexOf('members-') === 0 } ).length === 2 && tag( w.mount, 'select' )[0].id === 'members-group' && tag( w.mount, 'select' )[1].id === 'members-state'
 			&& tag( w.mount, 'select' )[0].children.map( function( option ) { return option.value } ).join() === ',premium,staff,-' && tag( w.mount, 'select' )[1].children.map( function( option ) { return option.value } ).join() === ',active,inactive'
 			&& tag( w.mount, 'input' ).filter( function( input ) { return input.type === 'checkbox' } ).length === 4 );
@@ -372,7 +373,7 @@ const titleOf = function( dialog ) { return byClass( dialog, 'nino-admin-dialog-
 		w.answer( 500, { error : 'x', code : 'members_mail' } );
 		check( 'C. an invitation that failed leaves the form, reads the list again and says the failure over the directory: the account is there', made.said.closed === 1 && w.requests.length === 1 && w.requests[0].action === 'members/list' );
 		w.answer( 200, clone( LIST ) );
-		check( 'C. ...in the words of the code', byClass( w.mount, 'nino-admin-notice' ).length === 1 && byClass( w.mount, 'nino-admin-notice' )[0].textContent.indexOf('mail') !== -1 );
+		check( 'C. ...in the words of the code', byClass( w.mount, 'nino-admin-notice' ).length === 1 && byClass( w.mount, 'nino-admin-notice' )[0].textContent === words['/_admin/error/members_mail'] && ( words['/_admin/error/members_mail'] ?? '' ) !== '' );
 	}
 
 	// --- D. what is chosen -------------------------------------------------------------------------------------------------------
@@ -423,7 +424,7 @@ const titleOf = function( dialog ) { return byClass( dialog, 'nino-admin-dialog-
 		const w = world();
 
 		w.open();
-		click( buttons( w.rows()[0] ).filter( function( b ) { return b.attributes['aria-label'] === 'Delete Ada Lovelace' } )[0] );
+		click( buttons( w.rows()[0] ).filter( function( b ) { return b.attributes['aria-label'] === W('row/delete').replace( '%s', 'Ada Lovelace' ) } )[0] );
 		check( 'D. the deletion of a row asks with the name and sends nothing before the answer', w.requests.length === 0 && text( w.dialog() ).indexOf('Ada Lovelace') !== -1 );
 		click( buttons( w.dialog() )[1] );
 		w.answer( 200, {} );

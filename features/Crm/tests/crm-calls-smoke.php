@@ -17,6 +17,9 @@ declare(strict_types=1);
 $root = getenv( 'NINO_ROOT' ) ?: dirname( __DIR__, 3 );
 $source = dirname( __DIR__ );
 
+// The word the test phase asks for, as the text file of the core has it in German, the language of the accounts of the suite
+define( 'CW_WIPE_WORD', (string) ( ( include __DIR__. '/../text/de_DE.php' )['[[/_admin/crm/wipe/word]]'] ?? '' ) );
+
 /**
  *	Copy a folder with what is in it
  *
@@ -957,14 +960,14 @@ check( 'the test phase begins the numbers of the clients anew and leaves their i
 	cwSignIn( $e, 'admin@example.org' );
 	cwClient( $e, [ 'name' => 'W1' ] );
 	$old = cwClient( $e, [ 'name' => 'W2' ] );
-	$wiped = cwAnswer( $e, 'crm/wipe', [ 'confirm' => 'LÖSCHEN' ] );
+	$wiped = cwAnswer( $e, 'crm/wipe', [ 'confirm' => CW_WIPE_WORD ] );
 	$kept = (int) ( \Nino\Modules\Crm\Db::row( $e, 'SELECT next FROM sequences WHERE category = \'client\' AND year = -1' )['next'] ?? 0 );
 	$next = cwBody( $e, 'crm-clients/save', [ 'name' => 'After the wipe' ] )['client'] ?? [];
 	$signal = $home. '/after-wipe';
 	$late = cwStart( 'log-worker', $home, [ $signal, (string) $old ] );
 	$answered = cwEnd( $late );
 
-	return $wiped === '200 -' && $kept === $old + 1 && ( $next['id'] ?? 0 ) === $old + 1 && ( $next['number'] ?? '' ) === 'K-0001' && cwCount( $e, 'sequences' ) === 1 && $answered === 'client'
+	return trim( CW_WIPE_WORD ) !== '' && $wiped === '200 -' && $kept === $old + 1 && ( $next['id'] ?? 0 ) === $old + 1 && ( $next['number'] ?? '' ) === 'K-0001' && cwCount( $e, 'sequences' ) === 1 && $answered === 'client'
 		&& cwCount( $e, 'logbook', 'client_id = '. $old ) === 0 && cwCount( $e, 'logbook', 'client_id = '. ( $old + 1 ) ) === 1;
 } )() );
 check( 'a listener of a hook that throws is caught with one warning and has no answer - null stands in its place, the answers of the others are there - and the name of a hook that is no path of lower case words asks nobody and is an exception', ( static function() use ( &$c ): bool {
@@ -1468,7 +1471,7 @@ check( 'the refusal of a deletion and of the test phase names the package whose 
 
 		cwSignIn( $h, $who );
 		[ $status, $body ] = cwPost( $h, 'crm-clients/delete', [ 'id' => $lone, 'confirm' => 'K-0001' ] );
-		[ $wiped, $wipeBody ] = cwPost( $h, 'crm/wipe', [ 'confirm' => 'LÖSCHEN' ] );
+		[ $wiped, $wipeBody ] = cwPost( $h, 'crm/wipe', [ 'confirm' => CW_WIPE_WORD ] );
 		$out[] = [ $status, $body['code'] ?? '', $body['params'] ?? [], $wiped, $wipeBody['code'] ?? '', $wipeBody['params'] ?? [] ] === [ 403, 'crm_clients_delete_perm', [ $named ], 403, 'crm_wipe_perm', [ $named ] ];
 	}
 
