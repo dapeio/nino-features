@@ -61,7 +61,7 @@ return [
 		'install' => [],
 	],
 	'category'		=> 'system',				// one of \Nino\Features::CATEGORIES
-	'version'			=> '1.0.0',
+	'version'			=> '1.1.0',
 	'nino'				=> '^2.0',					// the kernel whose vocabulary it uses
 	'requires'		=> [],
 	'settings'		=> [],

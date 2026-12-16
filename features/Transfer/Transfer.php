@@ -350,7 +350,7 @@ namespace Nino\Modules {
 					foreach( $names as $name ) {
 
 						// The file holds the name of an element in the type the field points into, as cell() writes it. '*' is the bucket of the defaults, which read() answers as an element
-						if( self::_refusesName( $name ) === true )
+						if( \Nino\Elements::refusesName( $name ) === true )
 							return $bad( 'name' );
 
 						// A target is looked for among the elements that are stored: the elements of the same file are no target before they are saved
@@ -416,13 +416,13 @@ namespace Nino\Modules {
 			$plan['uri'] = $name;
 			$numbered = ( $type['autoincrement'] ?? false ) === true;
 			// '*' is the bucket of the defaults, which read() answers as an element: a name that no element can have is not looked for
-			$read = $name === '' || self::_refusesName( $name ) === true ? null : \Nino\Elements::read( $appData, (string) $type['type'], $name );
+			$read = $name === '' || \Nino\Elements::refusesName( $name ) === true ? null : \Nino\Elements::read( $appData, (string) $type['type'], $name );
 			$read = is_array( $read ) === true && $read['ok'] === true ? $read : null;
 			$exists = $read !== null;
 
 			// Without a name the element is new and the type numbers it; with one that is not there it is new where the type
 			// names its elements, and a type with numbers hands them out itself, so a number nobody has is a mistake of the file
-			if( $exists === false && ( $numbered === true ? $name !== '' : ( preg_match( '/^[A-Za-z0-9][A-Za-z0-9_-]*$/', $name ) !== 1 || self::_refusesName( $name, true ) === true ) ) )
+			if( $exists === false && ( $numbered === true ? $name !== '' : ( preg_match( '/^[A-Za-z0-9][A-Za-z0-9_-]*$/', $name ) !== 1 || \Nino\Elements::refusesName( $name, true ) === true ) ) )
 				return $refuse( $plan, 'transfer_uri' );
 
 			$plan['exists'] = $exists;
@@ -530,21 +530,6 @@ namespace Nino\Modules {
 			$plan['state'] = $plan['errors'] !== [] ? 'refused' : ( $exists === false ? 'new' : ( $plan['changes'] !== [] ? 'changed' : 'same' ) );
 
 			return $plan;
-		}
-
-		/**
-		 *	Whether a name cannot be the name of an element: none, '*' (the row of the defaults, which read() answers as an element) and one
-		 *	with a '/'; for the name of a new element also '.' and '..', a control character, U+0085, U+202E and bytes that are no UTF-8.
-		 *	Twin of \Nino\Elements::refusesName() of the kernel, whose rule this is word for word
-		 *
-		 *	@param		string		$slug					The name within the type
-		 *	@param		bool			$forNew				The name of a new element
-		 *
-		 *	@return 	bool										true where the name is refused
-		 */
-		private static function _refusesName( string $slug, bool $forNew = false ): bool {
-			return $slug === '' || $slug === '*' || str_contains( $slug, '/' ) === true
-				|| ( $forNew === true && ( $slug === '.' || $slug === '..' || preg_match( '/^[^\x00-\x1f\x7f\x{85}\x{202e}]+$/u', $slug ) !== 1 ) );
 		}
 
 		/**

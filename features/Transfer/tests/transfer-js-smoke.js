@@ -3,9 +3,8 @@
  *	transfer-js-smoke.js	What the script of the panel Import & export does, over the kernel's stand-in of a page, the real
  *												Nino.adminUi and the real csvCell() and exportCsv() of the workbench, a few pins:
  *
- *												A. a cell goes through csvCell() as the text it is: an '&' of the value is written as '&amp;', which
- *												   csvCell() decodes to the value, so 'R&amp;D' and '<p>a &amp; b &lt;c&gt;</p>' stand in the file as they are
- *												   stored; without that csvCell() writes another text (the control that shows why the script does it)
+ *												A. a cell is written with decode : false: 'R&amp;D' and '<p>a &amp; b &lt;c&gt;</p>' stand in the file as they are
+ *												   stored; with the default csvCell() would decode them to another text (the control)
  *												B. a text that a spreadsheet takes for a formula gets csvCell()'s apostrophe and nothing else is changed
  *												C. a type without elements downloads its head, with the same bytes as the head of a file that has rows
  *												D. the table lists the types, "Export" asks the server for the type, writes the file and says so once;
@@ -15,13 +14,15 @@
  *												   empty lines, a row with too many or too few cells, bytes that are no UTF-8, 2 000 and 2 001 rows, a
  *												   name twice - and the file the export writes read back as the cells it was written from
  *												F. the view of an import over a server that answers as the real one does: "Import" only for a type the
- *												   account may import into, the file chosen and read, the check in bundles with its progress, the
+ *												   account may import into, the file chosen and read, the check in bundles with its progress block, the
  *												   preview (four numbers, a table with its filter, the columns that are skipped), the question with the
  *												   numbers, the import in bundles with the values of the check, a stop between two bundles, the report,
  *												   the rejected rows as a file with the head of the file they came from, a second file, the way back
  *
+ *												G. the bytes of the file are those the export wrote before the workbench wrote it
+ *
  *												csvCell() asks the browser to decode the entities (a textarea): the stand-in of the page decodes the
- *												same ones, the way the browser's parser does for the text of a textarea. The helpers - check(), done(),
+ *												same ones and reads line breaks the way the browser's parser does for the text of a textarea. The helpers - check(), done(),
  *												fills(), load(), element(), findAll(), fire() and adminPage() - are those of tests/harness.js of the
  *												checkout, three levels up or the one NINO_ROOT names. transfer-smoke.php runs this where node is on the path.
  *
@@ -50,7 +51,7 @@ const decode = function( text ) {
 
 	const named = { amp : '&', lt : '<', gt : '>', quot : '"', apos : "'", nbsp : ' ' };
 
-	return text.replace( /&(?:#(\d+)|#[xX]([0-9a-fA-F]+)|([a-zA-Z]+));/g, function( whole, dec, hex, name ) {
+	return text.replace( /\r\n?/g, '\n' ).replace( /\u0000/g, '' ).replace( /&(?:#(\d+)|#[xX]([0-9a-fA-F]+)|([a-zA-Z]+));/g, function( whole, dec, hex, name ) {
 		if( dec !== undefined )
 			return String.fromCodePoint( Number( dec ) );
 		if( hex !== undefined )
@@ -139,10 +140,25 @@ function world() {
 /** The text of the file that was downloaded last */
 const lastFile = async function( w ) { return new TextDecoder( 'utf-8', { ignoreBOM : true } ).decode( await w.files[w.files.length - 1].blob.arrayBuffer() ) };
 
+/**
+ *	The file the export writes for one answer of the server: the panel is asked for the export of a type and the server is made to answer
+ *	with the head and the rows. Returns the world, with the file in files[0]
+ */
+const exported = function( columns, rows, type ) {
+
+	const w = world();
+
+	w.panel.init();
+	w.requests[0].done( 200, { types : [ { type : type ?? 'probe', title : 'Probe', count : rows.length } ] } );
+	fire( findAll( w.mount, function( el ) { return el.tagName === 'BUTTON' && ( el.attributes['aria-label'] ?? '' ).startsWith( 'Export' ) } )[0], 'click' );
+	w.requests[1].done( 200, { type : type ?? 'probe', columns : columns, rows : rows } );
+
+	return w;
+};
+
 ( async function() {
 
 	// A, B: the cells the server sends, through the script and the real csvCell() and exportCsv()
-	const w = world();
 	const columns = [ 'uri', 'title[de_DE]', 'body[de_DE]', 'note' ];
 	const rows = [
 		[ 'one', 'R&amp;D', '<p>a &amp; b &lt;c&gt;</p>', '+49 30 1' ],
@@ -151,7 +167,7 @@ const lastFile = async function( w ) { return new TextDecoder( 'utf-8', { ignore
 		[ 'four', '', '&#39;', '@name' ],
 	];
 
-	w.panel.download( 'probe.csv', columns, rows );
+	const w = exported( columns, rows );
 
 	const text = await lastFile( w );
 	const cells = parse( text );
@@ -163,17 +179,31 @@ const lastFile = async function( w ) { return new TextDecoder( 'utf-8', { ignore
 	check( 'a cell is the stored text, with its line break and its quotes', cells[3][2] === 'Zeile 1\nZeile 2' && cells[3][3] === 'a,"b"' );
 	check( 'a cell a spreadsheet takes for a formula gets the apostrophe of csvCell() and nothing else is changed: "+49 30 1", "=1+1", "@name" - and a text with an apostrophe has no second',
 		cells[1][3] === "'+49 30 1" && cells[2][3] === "'=1+1" && cells[4][3] === "'@name" && cells[3][1] === "'Zitat" && cells[4][1] === '' );
-	check( 'the control: csvCell() alone decodes the entities, so without the script "R&amp;D" would be written as "R&D" and the html as another text',
-		w.h.admin.csvCell( 'R&amp;D' ) === 'R&D' && w.h.admin.csvCell( '<p>a &amp; b &lt;c&gt;</p>' ) === '<p>a & b <c></p>' && w.h.admin.csvCell( literalOf( 'R&amp;D' ) ) === 'R&amp;D' );
+	check( 'the control: csvCell() with its default decodes the entities, so "R&amp;D" would be written as "R&D" and the html as another text; the export asks for decode : false',
+		w.h.admin.csvCell( 'R&amp;D' ) === 'R&D' && w.h.admin.csvCell( '<p>a &amp; b &lt;c&gt;</p>' ) === '<p>a & b <c></p>' && w.h.admin.csvCell( 'R&amp;D', { decode : false } ) === 'R&amp;D' );
 
 	// C: a type without elements
-	w.panel.download( 'empty.csv', [ 'uri', 'title', 'note[de_DE]', 'note[en_US]' ], [] );
+	const emptied = exported( [ 'uri', 'title', 'note[de_DE]', 'note[en_US]' ], [], 'empty' );
+	const head = await lastFile( emptied );
 
-	const head = await lastFile( w );
+	check( 'a type without elements downloads its head: the byte order mark, the names through csvCell(), no row', head === '\uFEFFuri,title,note[de_DE],note[en_US]' && emptied.files.length === 1 && emptied.files[0].name === 'empty.csv' );
+	check( 'that head has the bytes of the head of a file that has rows', ( await lastFile( exported( [ 'uri', 'title', 'note[de_DE]', 'note[en_US]' ], [ [ 'a', 'b', 'c', 'd' ] ] ) ) ).split( '\r\n' )[0] === head );
 
-	check( 'a type without elements downloads its head: the byte order mark, the names through csvCell(), no row', head === '\uFEFFuri,title,note[de_DE],note[en_US]' && w.files.length === 2 && w.files[1].name === 'empty.csv' );
-	w.panel.download( 'full.csv', [ 'uri', 'title', 'note[de_DE]', 'note[en_US]' ], [ [ 'a', 'b', 'c', 'd' ] ] );
-	check( 'that head has the bytes of the head of a file that has rows', ( await lastFile( w ) ).split( '\r\n' )[0] === head );
+	// The bytes of a file are the bytes the export wrote when the script of the panel had its own writer: recorded with that script
+	// and the workbench of that time, for cells that are stored as they are and for heads and rows of odd shapes (two columns with
+	// no name, a name twice, a row with more and one with fewer cells than the head, no cell at all). A line break in a cell is
+	// a line feed: the browser's parser reads CRLF and CR as one, and a NUL is dropped
+	const pinned = exported( [ 'uri', 'a&amp;b', '', '', 't[de_DE]', 't[de_DE]', '=h', 'q"t', 'c,d' ], [
+		[ 'amp', '&', '&amp;', '<p>a &amp; b</p>', 'say "hi"', 'x,y', '=1', "'=x", '+49' ],
+		[ 'crlf', 'l1\r\nl2', 'l1\nl2', 'l1\rl2', 'x\u0000y', ' =x', '-5', '@n', '' ],
+		[ 'null', null, '&#39;', '&lt;', '&unknown;', 'a & b &', 'ä ö €', "''", '' ],
+		[ 'more', 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j' ],
+		[ 'fewer', 'a' ],
+		[],
+	] );
+
+	check( 'the bytes of the file are the bytes of the export that had its own writer: "&" and entities as stored, quotes, commas, line breaks, formulas, null, a head with two empty names and a name twice, rows with more and with fewer cells than the head, an empty row',
+		await lastFile( pinned ) === "\uFEFFuri,a&amp;b,,,t[de_DE],t[de_DE],'=h,\"q\"\"t\",\"c,d\"\r\namp,&,&amp;,<p>a &amp; b</p>,\"say \"\"hi\"\"\",\"x,y\",'=1,'=x,'+49\r\ncrlf,\"l1\nl2\",\"l1\nl2\",\"l1\nl2\",xy,' =x,'-5,'@n,\r\nnull,,&#39;,&lt;,&unknown;,a & b &,ä ö €,'',\r\nmore,a,b,c,d,e,f,g,h,i,j\r\nfewer,a\r\n" );
 
 	// D: the panel
 	const view = world();
@@ -272,8 +302,7 @@ const lastFile = async function( w ) { return new TextDecoder( 'utf-8', { ignore
 	// The file the export writes, read back: the cells the server sent, as the file holds them
 	const risky = [ 'R&amp;D', '<p>a &amp; b &lt;c&gt;</p>', 'a & b', '"quoted" and, comma', 'Zeile 1\nZeile 2', "'Zitat", "it's", 'ä ö ü ß €', '00123', '1,5', 'ends with "', '', ' padded ', '&#39;' ];
 	const formulas = [ '+49 30 1', '-5', '=1+1', '@name', ' =x' ];
-	const back = world();
-	back.panel.download( 'risky.csv', [ 'uri', 'c' ], risky.concat( formulas ).map( function( cell, at ) { return [ 'r'+ at, cell ] } ) );
+	const back = exported( [ 'uri', 'c' ], risky.concat( formulas ).map( function( cell, at ) { return [ 'r'+ at, cell ] } ) );
 
 	const written = reader.read( encode( await lastFile( back ) ) );
 	const asWritten = function( cell ) { return /^[\t\r\n ]*[=+\-@]/.test( cell ) === true ? "'"+ cell : cell };
@@ -337,6 +366,9 @@ const lastFile = async function( w ) { return new TextDecoder( 'utf-8', { ignore
 	const said = function( key, n ) { return words['/_admin/transfer/'+ key].replace( '%s', n ) };
 	const tick = function() { return new Promise( function( resolve ) { setImmediate( resolve ) } ) };
 	const textOf = function( root ) { return findAll( root, function() { return true } ).map( function( node ) { return node.textContent } ).join('\n') };
+	/** The line of the action bar (its status), and the block of the progress, each on its own */
+	const barLine = function( root ) { return findAll( root, function( node ) { return String( node.className ).split(' ').includes('nino-admin-status') } ).map( function( node ) { return node.textContent } ).join('\n') };
+	const progressOf = function( root ) { return findAll( root, function( node ) { return node.className === 'nino-admin-progress' } )[0] };
 	const buttonsOf = function( root, label ) { return findAll( root, function( node ) { return node.tagName === 'BUTTON' && node.textContent === label } ) };
 
 	/** Answer every request that is out and every one that the answer brings out, until none is: the browser's loop over a server that answers at once	*/
@@ -426,13 +458,13 @@ const lastFile = async function( w ) { return new TextDecoder( 'utf-8', { ignore
 	check( 'the check goes out in bundles of the size the server named, one request at a time, with the head and each row as { line, cells } - the line of the file - and nothing else; the rows the reader refused are not sent',
 		imp.requests.length === 2 && first.action === 'transfer/check' && first.payload.type === 'probe' && JSON.stringify( first.payload.columns ) === JSON.stringify( fileHead.split(',') ) && first.payload.rows.length === 10
 		&& JSON.stringify( Object.keys( first.payload.rows[0] ) ) === '["line","cells"]' && first.payload.rows[0].line === 2 && first.payload.rows[1].line === 3 && JSON.stringify( first.payload.rows[1].cells ) === '["two","Zwei!","","x"]' );
-	check( 'while it runs the line of the bar says how many rows are checked of how many, the file cannot be changed and "Cancel" stands beside the main button',
-		textOf( imp.importing ).includes( '0 of 22 rows checked' ) === true && findAll( imp.importing, function( node ) { return node.tagName === 'INPUT' && node.type === 'file' } ).length === 1
+	check( 'while it runs the progress block says how many rows are checked of how many and the line of the bar says nothing of it, the file cannot be changed and "Cancel" stands beside the main button',
+		textOf( progressOf( imp.importing ) ).includes( '0 of 22' ) === true && barLine( imp.importing ).includes( '0 of 22' ) === false && findAll( imp.importing, function( node ) { return node.tagName === 'INPUT' && node.type === 'file' } ).length === 1
 		&& buttonsOf( imp.importing, 'Choose file' ).concat( buttonsOf( imp.importing, words['/_admin/transfer/import/button-new'] ) ).every( function( node ) { return node.disabled === true } ) && buttonsOf( imp.importing, 'Cancel' ).length === 1 && checkButton().disabled === true );
 
 	first.answered = true;
 	first.done( 200, handle( first.action, first.payload ) );
-	check( 'the next bundle goes out when the answer is in, and the line counts', imp.requests.length === 3 && imp.requests[2].payload.rows.length === 10 && textOf( imp.importing ).includes( '10 of 22 rows checked' ) === true );
+	check( 'the next bundle goes out when the answer is in, and the progress block counts, not the line of the bar', imp.requests.length === 3 && imp.requests[2].payload.rows.length === 10 && textOf( progressOf( imp.importing ) ).includes( '10 of 22' ) === true && barLine( imp.importing ).includes( '10 of 22' ) === false );
 
 	pump( imp );
 	check( 'the last bundle holds what is left: 22 rows were sent in three requests of 10, 10 and 2', imp.requests.filter( function( request ) { return request.action === 'transfer/check' } ).map( function( request ) { return request.payload.rows.length } ).join() === '10,10,2' );
@@ -467,14 +499,12 @@ const lastFile = async function( w ) { return new TextDecoder( 'utf-8', { ignore
 	select.value = '';
 	fire( select, 'change' );
 
-	const links = findAll( imp.importing, function( node ) { return node.tagName === 'A' && node.textContent === words['/_admin/transfer/import/backup-link'] } );
-
-	check( 'before the import stands the advice to make a backup, with the link to the Backups panel', links.length === 1 && links[0].href.startsWith('#backups') === true && textOf( imp.importing ).includes( words['/_admin/transfer/import/backup'] ) === true );
+	check( 'the preview carries no advice of its own: the advice and its link are in the question', findAll( imp.importing, function( node ) { return node.tagName === 'A' && node.textContent === words['/_admin/transfer/import/backup-link'] } ).length === 0 && textOf( imp.importing ).includes( words['/_admin/transfer/import/backup'] ) === false );
 
 	// The question, and what it does
 	const importButton = function() { return buttonsOf( imp.importing, 'Import' )[0] };
 
-	check( 'the main button is "Import" after the check, free because rows are new or changed, and the check has been said', importButton().disabled === false && importButton().className.includes('nino-admin-btn-primary') === true && buttonsOf( imp.importing, 'Check' ).length === 0 && textOf( imp.importing ).includes( 'The file has been checked.' ) === true );
+	check( 'the main button is "Import" after the check, free because rows are new or changed, and the check has been said', importButton().disabled === false && importButton().className.includes('nino-admin-btn-primary') === true && buttonsOf( imp.importing, 'Check' ).length === 0 && textOf( imp.importing ).includes( 'Done: 22 of 22.' ) === true && findAll( imp.importing, function( node ) { return node.className === 'nino-admin-progress' } )[0]?.dataset.state === 'done' );
 
 	const sentBefore = imp.requests.length;
 
@@ -485,7 +515,15 @@ const lastFile = async function( w ) { return new TextDecoder( 'utf-8', { ignore
 	check( 'the question names the type and the number of elements that are made and the number that are changed, and that it cannot be undone; nothing is sent before it is answered',
 		question !== undefined && question.open === true && textOf( question ).includes( 'Import "Probe"? 18 elements will be created. 2 elements will be changed. This can\'t be undone. Make a backup first.' ) === true && imp.requests.length === sentBefore );
 
-	fire( buttonsOf( question, 'Cancel' )[0], 'click' );
+	const advice = findAll( question, function( node ) { return node.tagName === 'A' && node.textContent === words['/_admin/transfer/import/backup-link'] } );
+
+	check( 'the question has the advice in its message and one link to the Backups panel', advice.length === 1 && advice[0].href.startsWith('#backups') === true && textOf( question ).includes( words['/_admin/transfer/import/backup'] ) === true );
+
+	fire( advice[0], 'click' );
+	check( 'a click on the link answers No: the question is closed and nothing is sent', question.open === false && imp.requests.length === sentBefore && importButton().disabled === false );
+
+	fire( importButton(), 'click' );
+	fire( buttonsOf( imp.h.dialogs[imp.h.dialogs.length - 1], 'Cancel' )[0], 'click' );
 	check( 'Cancel sends nothing and leaves the preview where it is', imp.requests.length === sentBefore && importButton().disabled === false && tableRows().length === 24 );
 
 	fire( importButton(), 'click' );
@@ -497,7 +535,7 @@ const lastFile = async function( w ) { return new TextDecoder( 'utf-8', { ignore
 		&& apply.payload.rows.map( function( row ) { return row.cells[0] } ).join() === 'two,n01,n02,n03,n04,n05,n06,n07,n08,n09'
 		&& JSON.stringify( apply.payload.rows[0].was ) === '{"global":{},"locales":{"de_DE":{"title":"Zwei"}}}' && JSON.stringify( apply.payload.rows[1].was ) === '{"global":{},"locales":{}}' );
 	check( 'while the import runs the main button is disabled: a second import cannot be started from the same view', buttonsOf( imp.importing, 'Import' )[0]?.disabled === true );
-	check( 'the line says how many rows are imported of how many, and the file is held while it runs', textOf( imp.importing ).includes( '0 of 20 rows imported' ) === true && buttonsOf( imp.importing, 'Cancel' ).length === 1 );
+	check( 'the progress block says how many rows are imported of how many, the line of the bar nothing of it, and the file is held while it runs', textOf( progressOf( imp.importing ) ).includes( '0 of 20' ) === true && barLine( imp.importing ).includes( '0 of 20' ) === false && buttonsOf( imp.importing, 'Cancel' ).length === 1 );
 
 	// A stop between two bundles
 	fire( buttonsOf( imp.importing, 'Cancel' )[0], 'click' );
@@ -509,6 +547,7 @@ const lastFile = async function( w ) { return new TextDecoder( 'utf-8', { ignore
 	const reportText = textOf( imp.importing );
 
 	check( 'the report says it was stopped and how many rows were not processed, and the second run with the same file imports the rest', reportText.includes( 'The import was stopped. 10 rows weren\'t processed.' ) === true && reportText.includes( 'imports only the rest' ) === true );
+	check( 'a stopped import ends its progress as stopped, with the rows that were done', reportText.includes( 'Stopped at 10 of 20.' ) === true );
 	check( 'a stopped import is said as stopped, with the type and its numbers', String( imp.said[imp.said.length - 1] ).startsWith( 'The import of "Probe" was stopped: ' ) === true );
 	check( 'the report has the numbers: created, changed, equal, changed since the check, rejected, partly saved',
 		[ said( 'report/created', 9 ), said( 'report/updated', 1 ), said( 'report/same', 1 ), said( 'report/changed-since', 0 ), said( 'report/refused', 3 ), said( 'report/partial', 0 ) ].every( function( word ) { return reportText.includes( word ) } ) );
@@ -585,7 +624,8 @@ const lastFile = async function( w ) { return new TextDecoder( 'utf-8', { ignore
 	fire( buttonsOf( stop.importing, 'Check' )[0], 'click' );
 	stop.requests[2].answered = true;
 	stop.requests[2].done( 500, { error : 'boom' } );
-	check( 'a check whose request fails says it in the line of the bar, with the sentence of the panel, and can be pressed a second time', textOf( stop.importing ).includes( '(500) boom' ) === true && buttonsOf( stop.importing, 'Check' )[0]?.disabled === false
+	check( 'a check whose request fails says it in the line of the bar and in the progress block, with the sentence of the panel, and can be pressed a second time',
+		barLine( stop.importing ).includes( '(500) boom' ) === true && textOf( progressOf( stop.importing ) ).includes( '(500) boom' ) === true && progressOf( stop.importing ).dataset.state === 'error' && buttonsOf( stop.importing, 'Check' )[0]?.disabled === false
 		&& textOf( stop.importing ).includes( 'Preview' ) === false );
 
 	fire( buttonsOf( stop.importing, 'Check' )[0], 'click' );
@@ -599,6 +639,9 @@ const lastFile = async function( w ) { return new TextDecoder( 'utf-8', { ignore
 	failed.done( 503, { error : 'down' } );
 
 	const interrupted = textOf( stop.importing );
+
+	check( 'an import whose request fails says it in the line of the bar and in the progress block, with the sentence of the panel',
+		barLine( stop.importing ).includes( '(503) down' ) === true && textOf( progressOf( stop.importing ) ).includes( '(503) down' ) === true && progressOf( stop.importing ).dataset.state === 'error' );
 
 	check( 'an import whose request fails stops at once and the report says from which row on it is unclear whether anything was saved; the rows that no request reached are not in the numbers of rejected rows',
 		stop.requests.filter( function( request ) { return request.action === 'transfer/apply' } ).length === 1 && interrupted.includes( 'From row 3 on it is unclear whether anything was saved.' ) === true && interrupted.includes( '(503) down' ) === true && interrupted.includes( '3 rejected' ) === true );
@@ -668,7 +711,14 @@ const lastFile = async function( w ) { return new TextDecoder( 'utf-8', { ignore
 
 	check( 'while the run is out, closing or reloading the tab asks the browser\'s question', unload() === true );
 
-	// The first bundle is out; the person goes back to the list through the way back of the view
+	// The first bundle is answered: the import counts in the progress block, never in the line of the bar
+	const firstApply = away.requests.filter( function( request ) { return request.action === 'transfer/apply' } )[0];
+
+	firstApply.answered = true;
+	firstApply.done( 200, handle( firstApply.action, firstApply.payload ) );
+	check( 'an import that runs counts its rows in the progress block and the line of the bar says nothing of it', textOf( progressOf( away.importing ) ).includes( '10 of 25' ) === true && barLine( away.importing ).includes( '10 of 25' ) === false );
+
+	// The second bundle is out; the person goes back to the list through the way back of the view
 	fire( findAll( away.importing, function( node ) { return node.tagName === 'A' && node.className === 'nino-admin-back-link' } )[0], 'click' );
 	away.requests.filter( function( request ) { return request.action === 'transfer/types' && request.answered !== true } ).forEach( function( request ) { request.answered = true; request.done( 200, types ) } );
 	check( 'the view can be left while a run is out: the list shows, the import of another type says why it is not offered, and the type of the run can be opened',
@@ -724,17 +774,14 @@ const lastFile = async function( w ) { return new TextDecoder( 'utf-8', { ignore
 	named.requests[0].answered = true;
 	named.requests[0].done( 200, types );
 	fire( importOf( named, 'Probe' ), 'click' );
-	await choose( named, 'blank.csv', encode( 'uri,title,,\nveto,Veto,x,y\n' ) );
+	await choose( named, 'blank.csv', encode( 'uri,title,,\nveto,Veto,x,y\nbad2,bad,&amp;,&lt;b&gt;\nbad3,bad,"<p>a &amp; b</p>","l1\r\nl2"\nbad4,bad,"l1\rl2","q""t"\n' ) );
 	fire( buttonsOf( named.importing, 'Check' )[0], 'click' );
 	pump( named );
 	fire( buttonsOf( named.importing, 'Import' )[0], 'click' );
 	fire( buttonsOf( named.h.dialogs[named.h.dialogs.length - 1], 'Import elements' )[0], 'click' );
 	pump( named );
 	fire( buttonsOf( named.importing, 'Download rejected rows' )[0], 'click' );
-	check( 'the file of rejected rows keeps the columns without a name of the head, and the cells of the row', await lastFile( named ) === '﻿uri,title,,\r\nveto,Veto,x,y' );
+	check( 'the file of rejected rows keeps the columns without a name of the head, and the cells of the rows as they stood: entities and html source as stored, a line break as a line feed, quotes doubled', await lastFile( named ) === '\uFEFFuri,title,,\r\nveto,Veto,x,y\r\nbad2,bad,&amp;,&lt;b&gt;\r\nbad3,bad,<p>a &amp; b</p>,"l1\nl2"\r\nbad4,bad,"l1\nl2","q""t"' );
 
 	done();
-
-	// What the script does to a cell, written once more here as the control's input
-	function literalOf( cell ) { return cell.replace( /&/g, '&amp;' ) }
 } )();

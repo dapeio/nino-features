@@ -12,9 +12,10 @@
  *							file they came from. Nothing is deleted anywhere and no row is guessed: a row with another number of cells than the
  *							head is refused here, before it is sent
  *
- *							Built from the blocks of the workbench: panel(), directory(), contextBar(), fileField(), actionBar(), confirm(),
- *							notice(), button(), showError(), say(). The workbench has no block for a progress, so the line of the bar
- *							(a live region) says "n of m rows"
+ *							Built from the blocks of the workbench: panel(), directory(), contextBar(), fileField(), actionBar(), progress(),
+ *							confirm() with its link, notice(), button(), showError(), say(), and exportCsv() for every file that is written.
+ *							The check and the import show their progress in the content of the view; the line of the bar says only what
+ *							stopped a run
  */
 
 ( function( wn, dc ) {
@@ -23,62 +24,6 @@
 
 	const t = function( key ) { return Nino.content.getText( key ) };
 	const el = function( tag, className, text ) { return Nino.adminUi.el( tag, className, text ) };
-
-	/**
-	 *	A cell as the file must hold it. Nino.admin.csvCell() decodes the entities of every cell before it writes it
-	 *	(measured in Chromium: '<p>a &amp; b &lt;c&gt;</p>' came out as '<p>a & b <c></p>' and 'R&amp;D' as 'R&D'), so
-	 *	a value that holds an '&' - the source of a html field, a text with an entity in it - would be written as
-	 *	another text than the one the element has. The '&' of the value is written as '&amp;', which csvCell()
-	 *	decodes to the value itself: the cell is the stored text
-	 *
-	 *	@param		{*}				text
-	 *
-	 *	@return		{string}
-	 */
-	const literal = function( text ) {
-		return String( text ).replace( /&/g, '&amp;' );
-	};
-
-	/**
-	 *	Hand a file to the browser as a download: the blob of the text, a link that is clicked once and then taken away
-	 *
-	 *	@param		{string}		filename
-	 *	@param		{string}		text
-	 *
-	 *	@return		void
-	 */
-	const save = function( filename, text ) {
-
-		const url = URL.createObjectURL( new Blob( [ text ], { type : 'text/csv;charset=utf-8;' } ) );
-		const link = dc.createElement('a');
-
-		link.href = url;
-		link.download = filename;
-		dc.body.appendChild( link );
-		link.click();
-		link.remove();
-		URL.revokeObjectURL( url );
-	};
-
-	/**
-	 *	Write a file the way the export of the workbench writes one - the byte order mark, a comma, CRLF between the lines, every
-	 *	cell through csvCell() - and hand it to the browser. The lines are written here and not by Nino.admin.exportCsv(), which
-	 *	downloads nothing for no rows (a type without elements has its head written, the form to fill in for a first load) and keeps
-	 *	one column for each name of an object: a head that has two columns without a name, or a row with more cells than the head,
-	 *	would lose cells. The rows of a file that was read stand as they were in it, whatever number of cells they have
-	 *
-	 *	@param		{string}		filename
-	 *	@param		{string[]}	columns			The head: 'uri', then the fields
-	 *	@param		{string[][]}	rows			One list of strings for each line, in the order of the columns
-	 *
-	 *	@return		void
-	 */
-	const download = function( filename, columns, rows ) {
-
-		const line = function( cells ) { return cells.map( function( cell ) { return Nino.admin.csvCell( literal( cell ?? '' ) ) } ).join(',') };
-
-		save( filename, '﻿'+ [ line( columns ) ].concat( rows.map( line ) ).join('\r\n') );
-	};
 
 	// Where the failure of the last export stands: above the table, in the place the person is looking at
 	let failure = null;
@@ -117,7 +62,8 @@
 
 			const filename = type.type+ '.csv';
 
-			download( filename, response.columns, response.rows );
+			// The cells are the stored text: decode : false writes them as they are, and the rows are lists, so that a head with two columns of one name, or none, and a row with more or fewer cells than the head lose nothing
+			Nino.admin.exportCsv( filename, response.rows, { columns : response.columns, decode : false } );
 			Nino.adminUi.say( Nino.adminUi.format( t('/_admin/transfer/msg/exported'), filename ) );
 		} );
 	};
@@ -234,8 +180,8 @@
 		const mount = dc.getElementById('transfer-import');
 		const reader = Nino.admin.transferReader;
 		const view = el( 'div' );
-		const run = { type : type, phase : 'file', file : null, read : null, items : [], ignored : [], cancel : false, busy : false, failed : null, stopped : false, line : '', fail : '' };
-		const sections = { read : el( 'div' ), preview : el( 'div' ), report : el( 'div' ), bar : el( 'div' ) };
+		const run = { type : type, phase : 'file', file : null, read : null, items : [], ignored : [], cancel : false, busy : false, failed : null, stopped : false, fail : '', progress : null };
+		const sections = { read : el( 'div' ), work : el( 'div' ), preview : el( 'div' ), report : el( 'div' ), bar : el( 'div' ) };
 		let picker = null;
 		let bar = null;
 
@@ -250,25 +196,40 @@
 		// --- the bar -----------------------------------------------------------------------------------------------------------------
 
 		/**
-		 *	The line of the bar, which a screen reader reads out where it changes: progress, and what stopped a run
+		 *	The line of the bar, which a screen reader reads out where it changes: what stopped a run. Without a failure it is emptied
 		 *
-		 *	@param		{string}		text
 		 *	@param		{Object}		[failed]		{ status, response, key } for a request that failed
 		 *
 		 *	@return		void
 		 */
-		const say = function( text, failed ) {
+		const say = function( failed ) {
 
-			run.line = text;
 			run.fail = failed === undefined ? '' : Nino.adminUi.api.errorText( failed.status, failed.response, failed.key );
 
 			if( bar === null )
 				return;
 
 			if( failed === undefined )
-				bar.line.idle( text );
+				bar.line.idle( '' );
 			else
 				bar.line.fail( run.fail );
+		};
+
+		/**
+		 *	The progress of a run, in the content of the view above the preview: a new block for every run, which the next run or a new
+		 *	file takes away
+		 *
+		 *	@param		{number}		total			The rows the run sends
+		 *
+		 *	@return		{Object}
+		 */
+		const begin = function( total ) {
+
+			run.progress = Nino.adminUi.progress( { total : total } );
+			sections.work.innerHTML = '';
+			sections.work.appendChild( run.progress.el );
+
+			return run.progress;
 		};
 
 		/** Where the file field and its buttons stand while a request is out: a file is chosen between runs, never during one	*/
@@ -291,7 +252,7 @@
 
 		/**
 		 *	The bar at the foot of the view, drawn anew for every step: one main button at the right and what goes beside it, the
-		 *	line with the progress or the failure above it. There is no badge of changes - nothing here is a form that is saved
+		 *	line with the failure above it. There is no badge of changes - nothing here is a form that is saved
 		 *
 		 *	@return		void
 		 */
@@ -332,8 +293,6 @@
 
 			if( run.fail !== '' )
 				bar.line.fail( run.fail );
-			else if( run.line !== '' )
-				bar.line.idle( run.line );
 		};
 
 		/** A section of the view: a fieldset with its title, which the focus goes to when its content is new	*/
@@ -488,7 +447,9 @@
 			sections.read.innerHTML = '';
 			sections.preview.innerHTML = '';
 			sections.report.innerHTML = '';
-			say( '' );
+			sections.work.innerHTML = '';
+			run.progress = null;
+			say();
 		};
 
 		/** One row of the file as the view keeps it: the row of the reader, what the check said of it and what the import did of it	*/
@@ -643,7 +604,8 @@
 			run.items.forEach( function( item ) { item.check = null } );
 			hold( true );
 			sections.preview.innerHTML = '';
-			say( Nino.adminUi.format( t('/_admin/transfer/check/progress'), 0, items.length ) );
+			say();
+			begin( items.length );
 			drawBar();
 
 			send( 'check', items, function( item ) { return { line : item.row.line, cells : item.row.cells } }, function( response ) {
@@ -659,14 +621,14 @@
 						item.check = row;
 				} );
 			}, function( done ) {
-				say( Nino.adminUi.format( t('/_admin/transfer/check/progress'), done, items.length ) );
+				run.progress.set( done );
 			}, function( outcome ) {
 
 				hold( false );
 
 				if( outcome === 'done' ) {
 					run.phase = 'checked';
-					say( t('/_admin/transfer/check/done') );
+					run.progress.end();
 					drawBar();
 					showPreview();
 					return;
@@ -676,9 +638,11 @@
 				run.items.forEach( function( item ) { item.check = null } );
 
 				if( outcome === 'cancelled' )
-					say( t('/_admin/transfer/check/cancelled') );
-				else
-					say( '', { status : outcome.status, response : outcome.response, key : '/_admin/transfer/error/check' } );
+					run.progress.fail( t('/_admin/transfer/check/cancelled') );
+				else {
+					say( { status : outcome.status, response : outcome.response, key : '/_admin/transfer/error/check' } );
+					run.progress.fail( run.fail );
+				}
 
 				drawBar();
 			} );
@@ -718,7 +682,6 @@
 
 			if( n.new + n.changed > 0 ) {
 
-				set.el.appendChild( Nino.adminUi.notice( t('/_admin/transfer/import/backup'), { href : Nino.admin.router.href( 'backups', [] ), label : t('/_admin/transfer/import/backup-link') } ) );
 				// A rule that a type has of its own is asked when the element is saved, not before: the check cannot say it
 				set.el.appendChild( Nino.adminUi.hint( t('/_admin/transfer/preview/rules') ) );
 			}
@@ -749,13 +712,14 @@
 			if( n.changed > 0 )
 				parts.push( counted( n.changed, t('/_admin/transfer/confirm/changed-one'), t('/_admin/transfer/confirm/changed-many') ) );
 
-			parts.push( t('/_admin/transfer/confirm/tail') );
+			parts.push( t('/_admin/transfer/import/backup') );
 
 			Nino.adminUi.confirm( 'destructive', {
 				title		: t('/_admin/transfer/confirm/title'),
 				message	: parts.join(' '),
 				yes			: t('/_admin/transfer/confirm/title'),
 				no			: t('/_admin/common/label/cancel'),
+				link		: { href : Nino.admin.router.href( 'backups', [] ), label : t('/_admin/transfer/import/backup-link') },
 				onChoose	: function( ok ) {
 					if( ok === true && alive() === true )
 						apply();
@@ -772,7 +736,8 @@
 			run.failed = null;
 			run.stopped = false;
 			hold( true );
-			say( Nino.adminUi.format( t('/_admin/transfer/import/progress'), 0, items.length ) );
+			say();
+			begin( items.length );
 			drawBar();
 
 			send( 'apply', items, function( item ) { return { line : item.row.line, cells : item.row.cells, was : item.check.was } }, function( response ) {
@@ -785,7 +750,7 @@
 						item.result = row;
 				} );
 			}, function( done ) {
-				say( Nino.adminUi.format( t('/_admin/transfer/import/progress'), done, items.length ) );
+				run.progress.set( done );
 			}, function( outcome ) {
 
 				hold( false );
@@ -795,7 +760,15 @@
 				if( outcome !== 'done' && outcome !== 'cancelled' )
 					run.failed = outcome;
 
-				say( '', run.failed === null ? undefined : { status : run.failed.status, response : run.failed.response, key : '/_admin/transfer/error/import' } );
+				say( run.failed === null ? undefined : { status : run.failed.status, response : run.failed.response, key : '/_admin/transfer/error/import' } );
+
+				if( run.failed !== null )
+					run.progress.fail( run.fail );
+				else if( run.stopped === true )
+					run.progress.fail();
+				else
+					run.progress.end();
+
 				drawBar();
 
 				const n = showReport( items );
@@ -820,7 +793,7 @@
 			const rows = run.items.filter( function( item ) { return outcome( item ) === 'refused' } ).map( function( item ) { return item.row.cells } );
 			const filename = Nino.adminUi.format( t('/_admin/transfer/report/filename'), type.type );
 
-			download( filename, run.read.columns, rows );
+			Nino.admin.exportCsv( filename, rows, { columns : run.read.columns, decode : false } );
 			Nino.adminUi.say( Nino.adminUi.format( t('/_admin/transfer/msg/exported'), filename ) );
 		}
 
@@ -906,6 +879,7 @@
 		file.el.appendChild( picker.el );
 		file.el.appendChild( sections.read );
 		view.appendChild( file.el );
+		view.appendChild( sections.work );
 		view.appendChild( sections.preview );
 		view.appendChild( sections.report );
 		view.appendChild( sections.bar );
@@ -1015,8 +989,5 @@
 			Nino.admin.router.set( 'transfer', [] );
 		},
 	} );
-
-	// What a test of the script reads
-	Nino.admin.transfer.download = download;
 
 } )( window, document );
