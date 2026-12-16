@@ -9930,6 +9930,17 @@
 		return tag;
 	};
 
+	// A text of the format lines is shown in its field with a line where the value has a <br>, <br/> or <br />, and written back with a <br> for each line of the field: the
+	// server makes a <br> of a newline and drops a break at either end, so what is saved for the same lines is what it was for the same <br>. Tabs and every other character
+	// stay as they are - a text of a table is pasted with tabs, and "&amp;", "&lt;" and the tags are the value's, not the field's
+	const linesShown = function( value ) {
+		return String( value ).replace( /<br\s*\/?>/gi, '\n' );
+	};
+
+	const linesSaved = function( typed ) {
+		return String( typed ).replace( /\r\n?|\n/g, '<br>' );
+	};
+
 	// The text a call reads and this page writes: one field, in the language of the view - a fixed text for every language -, whose change is one step of the undo
 	const textRow = function( rel, step ) {
 
@@ -9939,12 +9950,13 @@
 		const format = first === true ? read.source.format : 'plain';
 		const rich = first === true && read.kind === 'text' && format !== 'plain' && format !== 'inline';
 		const now = function() { return fixed === true ? String( ( relNode( rel ).a ?? {} ).text ?? '' ) : textOf( step.key ) };
+		const lines = first === true && read.kind === 'text' && format === 'lines';
 		const value = now();
-		const options = { key : rel+ ':'+ ( read.attr === '' ? 'content' : read.attr ), label : read.label, value : value };
+		const options = { key : rel+ ':'+ ( read.attr === '' ? 'content' : read.attr ), label : read.label, value : lines === true ? linesShown( value ) : value };
 
 		// A text the language of the view has none of is shown as the page shows it - the text of the next language - and says so: the field begins empty
 		if( fixed === false && value.trim() === '' && fallbackText( step.key ) !== '' ) {
-			options.placeholder = fallbackText( step.key );
+			options.placeholder = lines === true ? linesShown( fallbackText( step.key ) ) : fallbackText( step.key );
 			options.note = word( 'hint/missing', Nino.adminUi.localeName( S.locale ) );
 		}
 
@@ -9955,7 +9967,12 @@
 
 		field.querySelector('span').appendChild( languageTag( fixed ) );
 		field.querySelector( rich === true ? 'textarea' : 'input' ).addEventListener( 'change', function( event ) {
-			settle( { kind : fixed === true ? 'fixed' : 'text', key : step.key, format : format }, absOf( rel ), event.target.value, now(), true );
+
+			// What the field shows of the value is no change; the value, which may spell a break otherwise, stays as it is until the lines are changed
+			if( lines === true && event.target.value === linesShown( now() ) )
+				return;
+
+			settle( { kind : fixed === true ? 'fixed' : 'text', key : step.key, format : format }, absOf( rel ), lines === true ? linesSaved( event.target.value ) : event.target.value, now(), true );
 		} );
 
 		return field;
