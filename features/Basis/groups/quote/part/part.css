@@ -1,0 +1,15 @@
+/*	quote: a bar and a mark in the accent; the mark is open-quote, no-close-quote keeps the depth at one, and a German mark sits low, so it has a line of its own	*/
+:root {
+	--quote-size: var(--page-text-3);
+	--quote-line: calc( var(--page-line) * 3 );
+	--quote-gap: var(--page-space-3);
+}
+.quote { display: flex; flex-direction: column; gap: var(--quote-gap); padding-block: calc( var(--page-space-4) / 2 ); padding-inline-start: var(--page-space-4); border-inline-start: var(--quote-line) solid var(--brand-accent); }
+.quote-text { quotes: auto; font-size: var(--quote-size); font-style: italic; }
+.quote-text::before { content: open-quote; display: block; margin-block-end: .1em; font-size: var(--page-text-6); font-style: normal; line-height: 1; color: var(--brand-accent); }
+.quote-text::after { content: no-close-quote; }
+.quote-by { display: flex; flex-wrap: wrap; align-items: center; gap: var(--page-space-2); font-size: var(--page-text-1); }
+.quote-by-image { flex: none; width: 3rem; height: 3rem; border-radius: 50%; object-fit: cover; }
+.quote-by-name a { color: inherit; }
+.quote-by-name a:hover { text-decoration-thickness: 2px; }
+.quote-by-role { color: var(--brand-ink-quiet); }

@@ -18,7 +18,7 @@ namespace Nino\Modules {
 	 *										with a standard look. A feature of the catalogue, switched off until a project switches it on
 	 *
 	 *										What this class holds is what the schemas of components/ cannot say: the renderers
-	 *										of the fifteen components that compute (a picture looked up, the entries of a menu, a link
+	 *										of the sixteen components that compute (a picture looked up, the entries of a menu, a link
 	 *										that is none, a text that is cleaned, the name that ties the entries of an accordion together, an icon read from a file) and the options of the attributes
 	 *										that name a menu and an icon. The kernel reads the folders, registers the components and puts the standard
 	 *										part of each group into the style bundle (\Nino\Features::registerComponents(),
@@ -63,6 +63,9 @@ namespace Nino\Modules {
 			'locales'			=> '<ul class="footer-legal-locales">[[entries]]</ul>',
 			'locale'			=> '<li><a href="[[href]]" lang="[[lang]]" hreflang="[[lang]]"[[current]]>[[name]]</a></li>',
 			'figcaption'	=> '<figcaption class="image-caption">[[caption]]</figcaption>',
+			'by'					=> '<figcaption class="quote-by">[[image]]<span class="quote-by-name">[[name]]</span>[[role]]</figcaption>',
+			'by-image'		=> '<img class="quote-by-image" src="[[src]]"[[size]] alt="" loading="lazy" decoding="async">',
+			'by-role'			=> '<span class="quote-by-role">[[role]]</span>',
 		];
 
 		// Where the log has been told that a picture is a link with no name: once for each picture of the request
@@ -634,6 +637,38 @@ namespace Nino\Modules {
 			$clean = \Nino\Components::clean( \Nino\Html::sanitizeHtml( $content, 'blocks', true ) );
 
 			return $clean === '' ? '' : \Nino\Components::fill( $appData, 'html', $args, $clean, [] );
+		}
+
+		/**
+		 *	Replace quote: the words in a blockquote and, where the call names an author, the name under them - in a link where the
+		 *	call has an address - with the portrait before it and the role after it. No name, no line under the words: the portrait,
+		 *	the role and the address belong to the name and are left out with it. The portrait has no alt text, since the name
+		 *	beside it is the one a screen reader reads. The lang of a text of the fallback language stands on the figure: quotes: auto reads it there, and not on the blockquote
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array			$args					The arguments made ready by the register
+		 *	@param		string		$content			What the children drew
+		 *	@param		array			$context			The place the call stands in
+		 *
+		 *	@return 	string
+		 */
+		public static function componentQuote( array &$appData, array $args, string $content, array $context ): string {
+
+			$by = '';
+
+			if( $args['name'] !== '' ) {
+
+				$picture = $args['image'] === '' ? null : self::_picture( $appData, $args['image'], $context );
+				[ $open, $close ] = self::_link( $args['href'] );
+
+				$by = strtr( self::$html['by'], [
+					'[[image]]'	=> $picture === null ? '' : strtr( self::$html['by-image'], [ '[[src]]' => $picture['src'], '[[size]]' => $picture['size'] ] ),
+					'[[role]]'	=> $args['role'] === '' ? '' : str_replace( '[[role]]', $args['role'], self::$html['by-role'] ),
+					'[[name]]'	=> $open. $args['name']. $close,
+				] );
+			}
+
+			return \Nino\Components::fill( $appData, 'quote', $args, $content, [ '[[by]]' => $by ] );
 		}
 
 		/**

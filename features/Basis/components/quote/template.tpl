@@ -1,0 +1,1 @@
+<figure class="[[class]]"[[lang]]><blockquote class="quote-text">[[value]]</blockquote>[[by]]</figure>

@@ -103,6 +103,10 @@ return [
 				'en_US' => 'The picture of a slot or of an image field with alt, decorative, caption and href; ratio and fit shape it, height 1 to 4 sets a fixed height, and focus says which part stays when it is cropped.',
 				'de_DE' => 'Das Bild eines Platzes oder eines Bildfelds mit alt, decorative, caption und href; ratio und fit formen es, height 1 bis 4 setzt eine feste Höhe, und focus sagt, welcher Teil beim Beschneiden bleibt.',
 			],
+			'[quote]' => [
+				'en_US' => 'A quotation with its author: the text, name, role, image for the portrait and href for the source, which makes the name a link; the mark before the words is the one of the language of the text.',
+				'de_DE' => 'Ein Zitat mit Urheber: der Text, name, role, image für das Porträt und href für die Quelle, die den Namen zum Link macht; das Zeichen vor dem Text ist das der Sprache des Textes.',
+			],
 			'[text]' => [
 				'en_US' => 'A text with paragraphs and lists: size s, m or l, format inline, lines or blocks, and the room between its paragraphs set by the token text.gap.',
 				'de_DE' => 'Ein Text mit Absätzen und Listen: size s, m oder l, format inline, lines oder blocks, und der Raum zwischen den Absätzen durch das Token text.gap.',
@@ -138,12 +142,8 @@ return [
 				'de_DE' => 'Die Tokens, die die Standard-Teile lesen, gesetzt in Nino.css; ein Projekt dreht sie in assets/style.css.',
 			],
 			'Tokens: button' => [
-				'en_US' => 'The tokens of button: space, space-inline, radius, size, size-s, size-l, height, height-s, height-l, line, weight, transform, tracking (signed: may be negative).',
-				'de_DE' => 'Die Tokens von button: space, space-inline, radius, size, size-s, size-l, height, height-s, height-l, line, weight, transform, tracking (signed: darf negativ sein).',
-			],
-			'Tokens: button-group' => [
-				'en_US' => 'The tokens of button-group: gap.',
-				'de_DE' => 'Die Tokens von button-group: gap.',
+				'en_US' => 'The tokens of button: space, space-inline, radius, size, size-s, size-l, height, height-s, height-l, line, weight, transform, tracking (signed: may be negative); of button-group: gap.',
+				'de_DE' => 'Die Tokens von button: space, space-inline, radius, size, size-s, size-l, height, height-s, height-l, line, weight, transform, tracking (signed: darf negativ sein); von button-group: gap.',
 			],
 			'Tokens: footer-wrap' => [
 				'en_US' => 'The tokens of footer-wrap: space, size.',
@@ -225,6 +225,10 @@ return [
 				'en_US' => 'The tokens of text: size, size-s, size-l, gap, measure.',
 				'de_DE' => 'Die Tokens von text: size, size-s, size-l, gap, measure.',
 			],
+			'Tokens: quote' => [
+				'en_US' => 'The tokens of quote: size, line, gap.',
+				'de_DE' => 'Die Tokens von quote: size, line, gap.',
+			],
 			'Tokens: accordion' => [
 				'en_US' => 'The tokens of accordion: gap, line, radius.',
 				'de_DE' => 'Die Tokens von accordion: gap, line, radius.',
@@ -295,8 +299,8 @@ return [
 		'panel' => [],
 		'callbacks' => [
 			'/nino/components/parts' => [
-				'en_US' => 'Asked for the standard part of each of its eight groups before it goes into the style bundle; a theme answers another css file, or an empty one for none.',
-				'de_DE' => 'Wird für den Standard-Teil jeder seiner acht Gruppen gefragt, bevor er ins Stil-Bündel kommt; ein Theme antwortet eine andere css-Datei oder eine leere für keine.',
+				'en_US' => 'Asked for the standard part of each of its nine groups before it goes into the style bundle; a theme answers another css file, or an empty one for none.',
+				'de_DE' => 'Wird für den Standard-Teil jeder seiner neun Gruppen gefragt, bevor er ins Stil-Bündel kommt; ein Theme antwortet eine andere css-Datei oder eine leere für keine.',
 			],
 		],
 		'install' => [
