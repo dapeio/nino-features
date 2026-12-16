@@ -4,7 +4,7 @@ declare(strict_types=1);
 return [
 	'group'      => 'media',
 	'label'      => [ 'de_DE' => 'Audio', 'en_US' => 'Audio' ],
-	'icon'       => 'play',
+	'icon'       => 'music',
 	'in'         => [ 'flow' ],
 	'source'     => 'none',
 	'preview'    => 'block',

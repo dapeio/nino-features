@@ -4,7 +4,7 @@ declare(strict_types=1);
 return [
 	'group'      => 'media',
 	'label'      => [ 'de_DE' => 'Video', 'en_US' => 'Video' ],
-	'icon'       => 'play',
+	'icon'       => 'film',
 	'in'         => [ 'flow' ],
 	'source'     => 'none',
 	'preview'    => 'block',

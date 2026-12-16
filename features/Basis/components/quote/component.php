@@ -4,7 +4,7 @@ declare(strict_types=1);
 return [
 	'group'      => 'quote',
 	'label'      => [ 'de_DE' => 'Zitat', 'en_US' => 'Quote' ],
-	'icon'       => 'text',
+	'icon'       => 'quote',
 	'in'         => [ 'flow' ],
 	'source'     => 'text',
 	'format'     => 'lines',

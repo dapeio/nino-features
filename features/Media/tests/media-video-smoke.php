@@ -198,7 +198,7 @@ foreach( $schema['attributes'] ?? [] as $name => $attribute )
 		$unlabelled[] = $name;
 
 check( 'the component is in the group media, labelled in both languages, with an icon of the table, draws no source and may stand in the flow of a column and nowhere else',
-	( $schema['group'] ?? '' ) === 'media' && ( $schema['label'] ?? [] ) === [ 'de_DE' => 'Video', 'en_US' => 'Video' ] && ( $schema['icon'] ?? '' ) === 'play' && in_array( 'play', \Nino\Components::ICONS, true ) === true
+	( $schema['group'] ?? '' ) === 'media' && ( $schema['label'] ?? [] ) === [ 'de_DE' => 'Video', 'en_US' => 'Video' ] && ( $schema['icon'] ?? '' ) === 'film' && in_array( 'film', \Nino\Components::ICONS, true ) === true
 	&& $schema['in'] === [ 'flow' ] && ( $schema['source'] ?? '' ) === 'none' && in_array( 'video', \Nino\Components::allowed( $appData, 'section-col' ), true ) === true && in_array( 'video', \Nino\Components::allowed( $appData, 'section-wrap' ), true ) === false );
 check( 'it has five attributes, file, poster, captions, title and ratio, each labelled and explained in both languages; there is none for autoplay, loop, muted, controls or playsinline, and no look but the regular one',
 	array_keys( $schema['attributes'] ?? [] ) === [ 'file', 'poster', 'captions', 'title', 'ratio' ] && $unlabelled === [] && ( $schema['looks'] ?? [] ) === [ 'regular' ] );
