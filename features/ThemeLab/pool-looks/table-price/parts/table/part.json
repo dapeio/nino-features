@@ -1,0 +1,17 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"table": {
+			"price": {
+				"label": {
+					"de_DE": "Preisliste",
+					"en_US": "Price list"
+				},
+				"directions": [
+					"editorial",
+					"classic"
+				]
+			}
+		}
+	}
+}

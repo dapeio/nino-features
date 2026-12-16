@@ -530,7 +530,7 @@ namespace Nino\Modules\ThemeLab {
 		}
 
 		/**
-		 *	What a block is, as a source of blocks lists it (the form Theme::sourceBlocks() has for a block): the names, the category, the side and the number of variants, with the reason where
+		 *	What a block is, as a source of blocks lists it (the form Theme::sourceBlocks() has for a block): the names, the category, the rank, the side and the number of variants, with the reason where
 		 *	the kernel refuses the block. Words only
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
@@ -538,7 +538,7 @@ namespace Nino\Modules\ThemeLab {
 		 *	@param		array			$folder				path below the folder of the block => bytes
 		 *	@param		string		$locale				The language of the labels of the forms
 		 *
-		 *	@return 	array											[ 'key', 'names' => locale => text, 'category', 'side', 'variants' => how many, 'unlisted' => whether block.json leaves the block out of the choice of the pages, 'forms', 'reason' ]
+		 *	@return 	array											[ 'key', 'names' => locale => text, 'category', 'rank' => 0 to 999 as the kernel reads it from block.json, 999 for a block it refuses, 'side', 'variants' => how many, 'unlisted' => whether block.json leaves the block out of the choice of the pages, 'forms', 'reason' ]
 		 */
 		private static function _row( array &$appData, string $key, array $folder, string $locale ): array {
 
@@ -553,6 +553,7 @@ namespace Nino\Modules\ThemeLab {
 				'key'				=> $key,
 				'names'			=> $names,
 				'category'	=> Take::shown( $category, 20 ),
+				'rank'			=> is_array( $read ) === true && is_int( $read['rank'] ?? null ) === true && $read['rank'] >= 0 && $read['rank'] <= 999 ? $read['rank'] : 999,
 				'side'			=> is_array( $read ) === true && in_array( $read['side'] ?? '', [ 'page', 'header', 'footer' ], true ) === true ? (string) $read['side'] : ( in_array( $category, [ 'header', 'footer' ], true ) === true ? $category : 'page' ),
 				'variants'	=> is_array( $json['variants'] ?? null ) === true ? count( $json['variants'] ) : 0,
 				'unlisted'	=> ( $json['unlisted'] ?? false ) === true,
@@ -817,7 +818,7 @@ namespace Nino\Modules\ThemeLab {
 		}
 
 		/**
-		 *	The sources and the blocks of every source, in one answer: the pool first, then each theme there is to take from, each block with the source it is of. Looking changes nothing. A source
+		 *	The sources and the blocks of every source, in one answer: the pool first, then each theme there is to take from, each block with the source it is of and its rank (the blocks of a theme have 999). Looking changes nothing. A source
 		 *	that cannot be read is listed with failed and no blocks; the others are listed as they are
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
@@ -866,6 +867,8 @@ namespace Nino\Modules\ThemeLab {
 						'key'				=> $block['key'],
 						'names'			=> $names,
 						'category'	=> Take::shown( $block['category'], 20 ),
+						// Theme::sourceBlocks() does not tell the rank of a block, so the blocks of a theme have the last one and the lab orders them by category and key
+						'rank'			=> 999,
 						'side'			=> $block['side'],
 						'variants'	=> count( $block['variants'] ),
 						'unlisted'	=> self::_unlistedIn( (string) $theme['dir'], $block['key'] ),

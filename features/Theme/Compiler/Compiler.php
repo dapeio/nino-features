@@ -28,7 +28,10 @@ namespace Nino\Modules\Theme {
 	 *											7. the css of each look of the page, by the name of the look, each under a comment that names it - after the theme.css, so that it wins where both say the same
 	 *
 	 *										A token is written only where the theme sets it: a theme that sets nothing has no line of a token. A value is written as
-	 *										\Nino\Components::written() says it, after \Nino\Components::validValue() has taken it; a token the group of the part does not have, and a
+	 *										\Nino\Components::written() says it, after \Nino\Components::validValue() has taken it, and the custom properties that belong to it
+	 *										(\Nino\Components::siblings(): the writing on a token of the kind gradient, --<token>-on, which is initial for none) stand on the same selector right behind it. A token of the page
+	 *										whose entry says 'token' is set at that property and not at its key - the switch of a gradient, page.gradient-<n>, is --page-gradient-<n>-off.
+	 *										A token the group of the part does not have, and a
 	 *										value its kind refuses, are left out and named in the report - the rest of the part stands. A part of a group the project has not (the
 	 *										feature is off) is passed over and stays in the folder; a part whose contract is not met rests: nothing of it is written, and the report
 	 *										names it. The folder is checked as a theme (\Nino\Packages::check()) before anything is made of it: a folder that is no theme leaves
@@ -121,6 +124,7 @@ namespace Nino\Modules\Theme {
 			$schemas = \Nino\Components::components( $appData );
 			$answer = [ 'absent' => [], 'resting' => [], 'dropped' => [], 'brand' => null, 'suggestion' => [] ];
 			$page = [];
+			$pageBeside = [];
 			$tokens = [];
 			$sheets = [];
 			$lookParts = [];
@@ -160,10 +164,13 @@ namespace Nino\Modules\Theme {
 						$answer['dropped'][] = [ 'part' => (string) $group, 'token' => $key, 'value' => (string) $value, 'why' => 'token' ];
 					else if( \Nino\Components::validValue( $spec, $value ) === false )
 						$answer['dropped'][] = [ 'part' => (string) $group, 'token' => $key, 'value' => (string) $value, 'why' => 'value' ];
-					else if( $group === 'page' )
+					else if( $group === 'page' ) {
+
 						$page[$spec['token']] = \Nino\Components::written( $spec, $value );
+						$pageBeside[$spec['token']] = \Nino\Components::siblings( $spec, $value );
+					}
 					else
-						$tokens[$group][$key] = [ $spec['token'], \Nino\Components::written( $spec, $value ), $spec['kind'] === 'colour' ];
+						$tokens[$group][$key] = [ $spec['token'], \Nino\Components::written( $spec, $value ), $spec['kind'] === 'colour', \Nino\Components::siblings( $spec, $value ) ];
 				}
 
 				if( $part['css'] !== '' )
@@ -288,12 +295,13 @@ namespace Nino\Modules\Theme {
 
 			$blocks = [];
 
-			// The tokens of the page in the order of the list of the kernel
+			// The tokens of the page in the order of the list of the kernel. An entry that says 'token' is set at that property and not at its key: the switch of a gradient
+			// is the entry --page-gradient-<n> and is written as --page-gradient-<n>-off, never as the gradient that Nino.css works out
 			$lines = [];
 
-			foreach( array_keys( \Nino\Components::PAGE ) as $token )
-				if( isset( $page[$token] ) === true )
-					$lines[$token] = $page[$token];
+			foreach( \Nino\Components::PAGE as $key => $entry )
+				if( isset( $page[$entry['token'] ?? $key] ) === true )
+					$lines = array_merge( $lines, [ $entry['token'] ?? $key => $page[$entry['token'] ?? $key] ], $pageBeside[$entry['token'] ?? $key] );
 
 			if( $lines !== [] )
 				$blocks[] = self::_root( $lines );
@@ -305,6 +313,7 @@ namespace Nino\Modules\Theme {
 			foreach( $pageLooks as $look => [ , $values ] ) {
 
 				$rule = [];
+				$ruleBeside = [];
 
 				foreach( (array) $values as $key => $value ) {
 
@@ -312,8 +321,11 @@ namespace Nino\Modules\Theme {
 					$spec = isset( \Nino\Components::PAGE['--page-'. $key] ) === true ? \Nino\Components::PAGE['--page-'. $key] : null;
 					$why = is_array( $spec ) === false ? 'token' : ( is_scalar( $value ) === true && \Nino\Components::validValue( $spec, $value ) === true ? null : 'value' );
 
-					if( $why === null )
-						$rule['--page-'. $key] = \Nino\Components::written( $spec, $value );
+					if( $why === null ) {
+
+						$rule[$spec['token'] ?? '--page-'. $key] = \Nino\Components::written( $spec, $value );
+						$ruleBeside[$spec['token'] ?? '--page-'. $key] = \Nino\Components::siblings( $spec, $value );
+					}
 					else
 						$answer['dropped'][] = [ 'part' => 'page', 'token' => $key, 'value' => is_scalar( $value ) === true ? (string) $value : '', 'why' => $why, 'look' => 'page.'. $look ];
 				}
@@ -321,9 +333,9 @@ namespace Nino\Modules\Theme {
 				// In the order of the list of the kernel, as the tokens of the page are
 				$ordered = [];
 
-				foreach( array_keys( \Nino\Components::PAGE ) as $token )
-					if( isset( $rule[$token] ) === true )
-						$ordered[$token] = $rule[$token];
+				foreach( \Nino\Components::PAGE as $key => $entry )
+					if( isset( $rule[$entry['token'] ?? $key] ) === true )
+						$ordered = array_merge( $ordered, [ $entry['token'] ?? $key => $rule[$entry['token'] ?? $key] ], $ruleBeside[$entry['token'] ?? $key] );
 
 				if( $ordered !== [] )
 					$blocks[] = self::_root( $ordered, ':root.page--look-'. $look );
@@ -336,11 +348,12 @@ namespace Nino\Modules\Theme {
 
 				ksort( $set );
 
-				foreach( $set as [ $token, $value, $colour ] )
+				foreach( $set as [ $token, $value, $colour, $beside ] )
 					if( $colour === true )
 						$colours[$token] = $value;
 					else
-						$lines[$token] = $value;
+						// The custom properties that belong to the value, the writing on a gradient, stand on the same selector right behind the token
+						$lines = array_merge( $lines, [ $token => $value ], $beside );
 			}
 
 			if( $lines !== [] )
@@ -618,7 +631,7 @@ namespace Nino\Modules\Theme {
 		 *	No :where() stands before the selector: the rule has to win against the rule of the grounds and against the colour tokens on :root
 		 *
 		 *	@param		array			$group				The declared group, as \Nino\Components::groups() has it
-		 *	@param		array			$set					The tokens the theme writes for the group: key => [ token, written, colour ]
+		 *	@param		array			$set					The tokens the theme writes for the group: key => [ token, written, colour, the custom properties written beside it ]
 		 *	@param		string		$part					The group of the part
 		 *	@param		string		$component		The component of the look
 		 *	@param		string		$look					The look
@@ -631,6 +644,7 @@ namespace Nino\Modules\Theme {
 		private static function _lookRule( array $group, array $set, string $part, string $component, string $look, array $values, array &$dropped, string $kind = 'look' ): string {
 
 			$own = [];
+			$beside = [];
 
 			foreach( $values as $key => $value ) {
 
@@ -642,8 +656,11 @@ namespace Nino\Modules\Theme {
 				if( is_array( $spec ) === true && explode( '.', $key, 2 )[0] === $component )
 					$why = \Nino\Components::validValue( $spec, $value ) === true ? null : 'value';
 
-				if( $why === null )
+				if( $why === null ) {
+
 					$own[$key] = \Nino\Components::written( $spec, $value );
+					$beside[$key] = \Nino\Components::siblings( $spec, $value );
+				}
 				else
 					$dropped[] = [ 'part' => $part, 'token' => $key, 'value' => $value, 'why' => $why, $kind => $component. '.'. $look ];
 			}
@@ -661,6 +678,10 @@ namespace Nino\Modules\Theme {
 
 				$lines[$group['tokens'][$key]['token']] = $value;
 				$reading[$group['tokens'][$key]['token']] = true;
+
+				// What belongs to the value is set where the token is: a look that sets a gradient to none must set the writing on it as well, which the page would inherit from :root otherwise
+				foreach( $beside[$key] as $property => $text )
+					$lines[$property] = $text;
 			}
 
 			foreach( (array) $group['tokens'] as $key => $spec )

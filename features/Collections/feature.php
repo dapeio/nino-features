@@ -4,8 +4,8 @@ return [
 	'key'					=> 'collections',
 	'name'				=> [ 'en_US' => 'Collections', 'de_DE' => 'Sammlungen' ],
 	'description'	=> [
-		'en_US' => 'Collections draws a list over the elements of a type, as components: a list, a table and a filter, beside the loop of Basis. Cards in a row, a table of prices or the rows of a team page are written as a call, with the fields of each element in it. A row of logos is a block over a type of your own.',
-		'de_DE' => 'Sammlungen zeichnet eine Liste über die Elemente eines Typs als Komponenten: eine Liste, eine Tabelle und einen Filter, neben der Schleife von Basis. Karten in einer Zeile, eine Preistabelle oder die Zeilen einer Teamseite schreibst Du als Aufruf, mit den Feldern jedes Elements darin. Eine Reihe von Logos ist ein Block über einen Typ Deiner Wahl.',
+		'en_US' => 'Collections draws a list over the elements of a type, as components: a list and a filter, beside the loop and the table of Basis. Cards in a row, a table of prices or the rows of a team page are written as a call, with the fields of each element in it. A row of logos is a block over a type of your own.',
+		'de_DE' => 'Sammlungen zeichnet eine Liste über die Elemente eines Typs als Komponenten: eine Liste und einen Filter, neben der Schleife und der Tabelle von Basis. Karten in einer Zeile, eine Preistabelle oder die Zeilen einer Teamseite schreibst Du als Aufruf, mit den Feldern jedes Elements darin. Eine Reihe von Logos ist ein Block über einen Typ Deiner Wahl.',
 	],
 	// What the Description tab shows: all six sections, the empty ones too
 	'manual'			=> [
@@ -14,17 +14,9 @@ return [
 				'en_US' => 'A list with one row for each element, drawn from what it holds; the looks are check, numbered and plain.',
 				'de_DE' => 'Eine Liste mit einer Zeile je Element, gezeichnet aus dem, was darin steht; die Stile sind check, numbered und plain.',
 			],
-			'[collection-table /services caption="Prices"]' => [
-				'en_US' => 'A table with one row for each element and one cell in it for each collection-col; the box round it scrolls where the page is narrow.',
-				'de_DE' => 'Eine Tabelle mit einer Zeile je Element und darin einer Zelle je collection-col; der Rahmen um sie scrollt, wo die Seite schmal ist.',
-			],
-			'[collection-col .price title="~price" align="end"]' => [
-				'en_US' => 'A column of the table: the field of the cell, the heading from a key or a text, the alignment and rowhead for cells that name the row.',
-				'de_DE' => 'Eine Spalte der Tabelle: das Feld der Zelle, der Kopf aus einem Schlüssel oder einem Text, die Ausrichtung und rowhead für Zellen, die die Zeile benennen.',
-			],
 			'[collection-filter by=".category"]' => [
-				'en_US' => 'Holds a collection, a list or a table and shows a button for each value of the field, which hides the rows of the others in the browser; all="…" labels the first one.',
-				'de_DE' => 'Umschließt eine Sammlung, eine Liste oder eine Tabelle und zeigt für jeden Wert des Felds einen Knopf, der die Zeilen der anderen im Browser ausblendet; all="…" beschriftet den ersten.',
+				'en_US' => 'Holds a collection, a list or a table of Basis and shows a button for each value of the field, which hides the rows of the others in the browser; all="…" labels the first one.',
+				'de_DE' => 'Umschließt eine Sammlung, eine Liste oder eine Tabelle von Basis und zeigt für jeden Wert des Felds einen Knopf, der die Zeilen der anderen im Browser ausblendet; all="…" beschriftet den ersten.',
 			],
 		],
 		'markup' => [
@@ -48,10 +40,6 @@ return [
 				'en_US' => 'The tokens of collection-list: gap.',
 				'de_DE' => 'Die Tokens von collection-list: gap.',
 			],
-			'Tokens: collection-table' => [
-				'en_US' => 'The tokens of collection-table: pad.',
-				'de_DE' => 'Die Tokens von collection-table: pad.',
-			],
 			'Tokens: collection-filter' => [
 				'en_US' => 'The tokens of collection-filter: gap, radius.',
 				'de_DE' => 'Die Tokens von collection-filter: gap, radius.',
@@ -70,8 +58,8 @@ return [
 				'de_DE' => 'Die Reihe von Logos zeichnet ein Bild je Element; lege für den Typ unter Elemente die Felder Bild, Name und optional Adresse an, wähle ihn in Seiten und die Felder für den Aufruf.',
 			],
 			'text/<locale>.php' => [
-				'en_US' => 'Puts the four words of the filter and the table - All, Filter, Showing, Table - into the Text panel, for the buttons and the names a screen reader reads.',
-				'de_DE' => 'Bringt die vier Worte von Filter und Tabelle - Alle, Filter, Angezeigt, Tabelle - ins Panel Texte, für die Knöpfe und die Namen, die ein Screenreader liest.',
+				'en_US' => 'Puts the three words of the filter - All, Filter, Showing - into the Text panel, for the buttons and the names a screen reader reads.',
+				'de_DE' => 'Bringt die drei Worte des Filters - Alle, Filter, Angezeigt - ins Panel Texte, für die Knöpfe und die Namen, die ein Screenreader liest.',
 			],
 		],
 	],

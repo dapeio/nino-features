@@ -115,7 +115,7 @@ echo "A. The list\n";
 $group = $pageGroup();
 check( 'the list has the page as a group of its own with one component, page, that has no look of a schema, no look of the theme and the regular standard', ( $group['components'][0]['component'] ?? '' ) === 'page' && count( $group['components'] ?? [] ) === 1
 	&& ( $group['components'][0]['schema'] ?? null ) === [] && ( $group['components'][0]['own'] ?? null ) === [] && ( $group['components'][0]['standard'] ?? '' ) === 'regular' && ( $group['contract'] ?? '' ) === $contract );
-check( 'its grounds are the words of the kernel but none', array_column( $group['components'][0]['grounds'] ?? [], 'word' ) === [ 'base', 'alt', 'tint', 'primary', 'dark' ] );
+check( 'its grounds are the words of the kernel but none', array_column( $group['components'][0]['grounds'] ?? [], 'word' ) === [ 'base', 'alt', 'tint', 'primary', 'dark', 'gradient-1', 'gradient-2' ] );
 check( 'the groups of the register have no look called page: the page is the last group of the list', array_column( $list()['looks'], 'group' )[count( $list()['looks'] ) - 1] === 'page' && count( array_filter( array_column( $list()['looks'], 'group' ), static fn( string $name ): bool => $name === 'page' ) ) === 1 );
 
 echo "\nB. Saving the looks of the page\n";

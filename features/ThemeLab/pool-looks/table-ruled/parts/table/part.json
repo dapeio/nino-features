@@ -1,0 +1,17 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"table": {
+			"ruled": {
+				"label": {
+					"de_DE": "Buchsatz",
+					"en_US": "Book rules"
+				},
+				"directions": [
+					"editorial",
+					"fine"
+				]
+			}
+		}
+	}
+}

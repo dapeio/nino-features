@@ -3063,4 +3063,110 @@ check( 'the words of the panel and of the workbench the checks compare with are 
 	check( 'N. the value of both stays the value that was given, until somebody chooses', of( en, 'file' ).value === 'ffffffffffff' && of( en, 'ratio' ).value === '21-9' );
 }
 
+// --- O. a text of separate lines is written in its field one line to a line ----------------------------------------------------------------------------------
+
+{
+	const schemas = {
+		rows : schema( 'Rows', 'list', 'text', { format : 'lines' } ),
+		words : schema( 'Words', 'text', 'text', { format : 'blocks' } ),
+		'section-title' : schema( 'Title', 'heading', 'text' ),
+	};
+	const tree = [
+		{ n : 'template', s : '/templates/html-header', a : {}, c : null }, { t : '\n' },
+		{ n : 'section-wrap', s : '', a : { id : 'x' }, c : [ { t : '\n' }, { n : 'rows', s : '~rows', a : {}, c : null }, { t : '\n' }, { n : 'words', s : '~words', a : {}, c : null }, { t : '\n' }, { n : 'section-title', s : '~title', a : {}, c : null }, { t : '\n' } ] }, { t : '\n' },
+		{ n : 'template', s : '/templates/html-footer', a : {}, c : null }, { t : '\n' },
+	];
+	const put = function( rows ) {
+		return { '/template/page-home/x/rows' : { de_DE : rows }, '/template/page-home/x/words' : { de_DE : '<p>a<br>b</p>' }, '/template/page-home/x/title' : { de_DE : 'a<br>b' } };
+	};
+	const lightbox = function( rows ) {
+
+		const w = opened( { page : pageAnswer( { tree : tree, level : 4, texts : put( rows ), schemas : Object.assign( {}, pageAnswer().schemas, schemas ) } ) } );
+		const S = w.panel.model.state;
+
+		S.hot = '';
+		S.box = null;
+		w.panel.model.openProperties( 2, '1', element('button'), function() {} );
+
+		const dialog = w.dialogs[w.dialogs.length - 1];
+		const field = findAll( dialog, function( el ) { return el.tagName === 'TEXTAREA' && el.dataset.key === '1:content' } )[0];
+
+		return { w : w, S : S, model : w.panel.model, dialog : dialog, field : field, close : function() { fire( dialog, 'close' ) } };
+	};
+	const typed = function( x, value ) {
+		x.field.value = value;
+		fire( x.field, 'change' );
+	};
+	const stored = function( x ) { return x.S.texts['/template/page-home/x/rows'].de_DE };
+
+	check( 'O. the field of a text of lines shows each <br>, <br/> and <br /> of the value as a line and leaves a tab, an entity and a tag where they are', ( function() {
+		const x = lightbox( 'A\tB<br>C &amp; D<br/><strong>E</strong><br />F<br><br>G' );
+		const shown = x.field.value;
+
+		x.close();
+
+		return shown === 'A\tB\nC &amp; D\n<strong>E</strong>\nF\n\nG';
+	} )() );
+
+	check( 'O. opening the field and closing it, and a change event with nothing changed, change nothing of the draft, whichever way the value spells its breaks', ( function() {
+		const x = lightbox( 'A<br/>B<br />C<br><br>D' );
+		const steps = x.S.undo.length;
+		const before = JSON.stringify( x.S.texts );
+
+		fire( x.field, 'change' );
+		typed( x, x.field.value );
+		x.close();
+
+		return JSON.stringify( x.S.texts ) === before && x.S.undo.length === steps && x.model.isDirty() === false;
+	} )() );
+
+	check( 'O. a line that is changed is saved with a <br> between the lines - the value a <br> typed in the field gives - and a tab stays', ( function() {
+		const x = lightbox( 'A\tB<br>C\tD' );
+		const steps = x.S.undo.length;
+
+		typed( x, 'A\tB\nC\tX\nE\tF' );
+
+		const written = stored( x );
+		const again = x.field.value;
+
+		x.close();
+
+		return written === 'A\tB<br>C\tX<br>E\tF' && x.S.undo.length === steps + 1 && again === 'A\tB\nC\tX\nE\tF' && x.model.isDirty() === true;
+	} )() );
+
+	check( 'O. an empty line and a line at the end are kept as the field has them - the server drops a break at either end', ( function() {
+		const x = lightbox( 'A<br>B' );
+
+		typed( x, 'A\n\nB\n' );
+
+		const written = stored( x );
+
+		x.close();
+
+		return written === 'A<br><br>B<br>';
+	} )() );
+
+	check( 'O. the field of a text of another format shows the value as it is: blocks, and a title of one line', ( function() {
+		const x = lightbox( 'A<br>B' );
+
+		x.close();
+		x.S.box = null;
+		x.model.openProperties( 2, '3', element('button'), function() {} );
+
+		const blocks = findAll( x.w.dialogs[x.w.dialogs.length - 1], function( el ) { return el.tagName === 'TEXTAREA' && el.dataset.key === '3:content' } )[0];
+		const blocksShown = blocks.value;
+
+		fire( x.w.dialogs[x.w.dialogs.length - 1], 'close' );
+		x.S.box = null;
+		x.model.openProperties( 2, '5', element('button'), function() {} );
+
+		const title = findAll( x.w.dialogs[x.w.dialogs.length - 1], function( el ) { return el.tagName === 'INPUT' && el.dataset.key === '5:content' } )[0];
+		const titleShown = title.value;
+
+		fire( x.w.dialogs[x.w.dialogs.length - 1], 'close' );
+
+		return blocksShown === '<p>a<br>b</p>' && titleShown === 'a<br>b';
+	} )() );
+}
+
 done();

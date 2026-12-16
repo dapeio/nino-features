@@ -259,6 +259,31 @@ check( 'the search of a source in a language the request does not name, or the s
 
 check( 'a loop shows a type of elements the project has: its types are listed with their titles - the example type of the kernel is none of them - a type it has is taken and a type it has not is refused', $shows( '/services' ) === 200 && $shows( '/nope' ) === 403 && $shows( '/../x' ) === 403 && array_column( $types['types'], 'type' ) === [ '/services' ] );
 
+// A table is a call that holds nodes and has a text for its first word: its ~name is a text and no type of elements. The page builder gives each new table the text ~table, and a table
+// of rows, of a loop of rows or of nothing but its text is saved as it was sent - a loop is the call that has no source of its own, and its first word is its type
+$column = sourceAt( $loop['tree'], 'section-col' );
+$cell = static fn( string $field ): array => [ 'n' => 'table-cell', 's' => $field, 'a' => [], 'c' => null ];
+$row = static fn( array $cells ): array => [ 'n' => 'table-row', 's' => '', 'a' => [], 'c' => $cells ];
+$tables = [
+	'a table of a text' => [ [ 'n' => 'table', 's' => '~table', 'a' => [], 'c' => [] ], '[table ~table][/table]' ],
+	'a table of rows' => [ [ 'n' => 'table', 's' => '', 'a' => [], 'c' => [ $row( [ $cell( '' ), $cell( '' ) ] ) ] ], '[table-row][table-cell][table-cell][/table-row]' ],
+	'a table of a loop of rows' => [ [ 'n' => 'table', 's' => '~table', 'a' => [], 'c' => [ [ 'n' => 'collection', 's' => '/_placeholder', 'a' => [], 'c' => [ $row( [ $cell( '.title' ), $cell( '.text' ) ] ) ] ] ] ], '[collection /_placeholder][table-row][table-cell .title][table-cell .text][/table-row][/collection][/table]' ],
+];
+$saved = [];
+
+foreach( $tables as $label => [ $table, $written ] ) {
+
+	$withTable = sourceEdit( $loop['tree'], $column, static function( array $node ) use ( $table ): array { $node['c'][] = $table; return $node; } );
+	[ $status ] = sourceCall( $site, 'builder/preview', [ 'template' => 'page-loop', 'tree' => $withTable, 'texts' => [], 'base' => $loop['stamp'] ] );
+	[ $saveStatus, $answer ] = sourceCall( $site, 'builder/save', [ 'template' => 'page-loop', 'tree' => $withTable, 'texts' => [ '/template/page-loop/list/table' => [ 'de_DE' => 'A | B' ] ], 'base' => $loop['stamp'] ] );
+	$stored = (string) file_get_contents( $sandbox. '/private/templates/page-loop.tpl' );
+	$saved[$label] = [ $status, $saveStatus, str_contains( $stored, $written ) === true && str_contains( $stored, '[/table]' ) === true ];
+	[ , $loop ] = sourceCall( $site, 'builder/open', [ 'template' => 'page-loop' ] );
+}
+
+check( 'a table with a text, with rows and with a loop of rows is previewed and saved as it was sent, 200 each - a call that holds nodes is a loop only where it has no source of its own'. ( $saved === array_fill_keys( array_keys( $tables ), [ 200, 200, true ] ) ? '' : ' - '. json_encode( $saved ) ),
+	$saved === array_fill_keys( array_keys( $tables ), [ 200, 200, true ] ) );
+
 // the one who designs chooses every source without the development, and a source that is chosen gives no right to write markup in the same request; the one who may only write the
 // content chooses none, whatever the source: the type of a loop, the field of an element and a text are refused for it - and nothing is written
 $choose = static fn( array $tree, string $type, array $more = [] ): array => sourceEdit( sourceEdit( $tree, $collection, static fn( array $node ): array => sourceWith( $node, $type ) ), $field, static fn( array $node ): array => sourceWith( $node, '.title' ) ) + $more;
@@ -275,12 +300,12 @@ ninoUser( $site, 'content@example.com', [ '/_admin/builder/manage', '/_admin/bui
 $beforeContent = sourceSnapshot( $site );
 $content = [ $ask( $choose( $loop['tree'], '/services' ) ), $ask( sourceEdit( $loop['tree'], $field, static fn( array $node ): array => sourceWith( $node, '.date' ) ) ), $ask( sourceEdit( $loop['tree'], $field, static fn( array $node ): array => sourceWith( $node, '~other' ) ) ) ];
 $registryNow = \Nino\Components::components( $site );
-$flags = array_map( static fn( array $schema ): bool => $schema['loop'], \Nino\Modules\Builder\Tree::schemas( $site, [], $registryNow, [ 'collection', 'collection-list', 'collection-table', 'collection-filter' ] ) );
+$flags = array_map( static fn( array $schema ): bool => $schema['loop'], \Nino\Modules\Builder\Tree::schemas( $site, [], $registryNow, [ 'collection', 'collection-list', 'table', 'collection-filter' ] ) );
 
 check( 'the design chooses the type of a loop and a field of its elements without the development - and a request that chooses a source and writes markup is a 403 - while the content step is refused each source, and nothing is written for it',
 	$designs === [ 200, 403 ] && $content === [ 403, 403, 403 ] && sourceSnapshot( $site ) === $beforeContent );
-check( 'a loop is a component that holds nodes and says which elements by its sort, its window and its query: the collection, the list and the table are loops and the filter, which holds one, is none',
-	$flags === [ 'collection' => true, 'collection-list' => true, 'collection-table' => true, 'collection-filter' => false ] );
+check( 'a loop is a component that holds nodes and says which elements by its sort, its window and its query: the collection and the list are loops, and the filter and the table, which hold one, are none',
+	$flags === [ 'collection' => true, 'collection-list' => true, 'table' => false, 'collection-filter' => false ] );
 
 ninoUser( $site, 'designer@example.com', [ '/_admin/builder/manage', '/_admin/builder/design/*', '/_admin/routes/manage' ] );
 $snapshot = sourceSnapshot( $site );

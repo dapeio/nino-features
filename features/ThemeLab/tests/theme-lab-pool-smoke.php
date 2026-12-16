@@ -159,6 +159,7 @@ $heroFull = poolFilesOf( $features. '/Basis/blocks/hero-full' );
 $heroJson = (array) json_decode( $heroFull['block.json'], true );
 $heroJson['standard'] = 'image-compact';
 $heroJson['hidden'] = true;
+$heroJson['rank'] = 42;
 $heroJson['variants']['plain']['hidden'] = true;
 $heroFull['block.json'] = (string) json_encode( $heroJson, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ). "\n";
 $headerLine = poolFilesOf( $features. '/Basis/blocks/header-line' );
@@ -223,6 +224,8 @@ check( 'the blocks of the pool are the own ones and the delivered ones by key, e
 	&& $sources['pool']['count'] === 5 && $sources['pool']['more'] === 0 && $sources['pool']['failed'] === false );
 check( 'a block has its names in every language, its category, its side and the number of its variants', $rows['pool']['mine-hero']['names'] === [ 'de_DE' => 'Hero mit Vollbild', 'en_US' => 'Hero, full screen' ] && $rows['pool']['mine-hero']['category'] === 'intro' && $rows['pool']['mine-hero']['side'] === 'page'
 	&& $rows['pool']['mine-hero']['variants'] === 2 && $rows['pool']['del-header']['side'] === 'header' && $rows['pool']['del-header']['variants'] === 0 );
+check( 'a block of the pool has the rank block.json gives it, 0 to 999, and a block the kernel does not read has 999; the same block in a theme has 999, as Theme::sourceBlocks() does not tell the rank', $rows['pool']['mine-hero']['rank'] === 42 && $rows['pool']['del-header']['rank'] === 10
+	&& $rows['pool']['bad-one']['rank'] === 999 && $rows['second']['mine-hero']['rank'] === 999 && $rows['third']['mine-hero']['rank'] === 999 );
 check( 'a block the kernel does not read has its reason and no other one has', $rows['pool']['bad-one']['reason'] !== '' && count( array_filter( $rows['pool'], static fn( array $row ): bool => $row['reason'] !== '' ) ) === 1 );
 check( 'the same key in the pool and in two themes is three rows of three sources, each with its source', $rows['pool']['mine-hero']['source'] === [ 'kind' => 'pool', 'key' => 'pool' ] && $rows['second']['mine-hero']['source'] === [ 'kind' => 'own', 'key' => 'second' ]
 	&& $rows['third']['mine-hero']['source'] === [ 'kind' => 'own', 'key' => 'third' ] && $rows['second']['mine-hero']['own'] === false );

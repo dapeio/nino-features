@@ -1121,7 +1121,9 @@ check( 'the list has the addition bold of the button and the look bold of the bu
 	&& ( $bold['kind'] ?? '' ) === 'mod' && ( $bold['axis'] ?? '' ) === 'type' && ( $bold['word'] ?? '' ) === 'bold' && ( $bold['look'] ?? 'x' ) === '' && ( $bold['labels'] ?? 'x' ) === [] && ( $bold['own'] ?? null ) === true && ( $bold['covers'] ?? null ) === false
 	&& ( $bold['reason'] ?? 'x' ) === '' && ( $bold['has'] ?? null ) === false && ( $bold['same'] ?? null ) === false && ( $bold['group'] ?? '' ) === 'button' && ( $bold['component'] ?? '' ) === 'button' && ( $bold['componentLabel'] ?? '' ) !== '' );
 check( '...and the look bold keeps its key, its kind and its delivery: it is not covered, it covers nothing', ( $boldLook['kind'] ?? '' ) === 'look' && ( $boldLook['look'] ?? '' ) === 'bold' && ( $boldLook['word'] ?? 'x' ) === '' && ( $boldLook['own'] ?? null ) === false && ( $boldLook['covers'] ?? null ) === false && ( $boldLook['reason'] ?? 'x' ) === '' );
-check( 'a look has no key that begins with mod-: every delivered key the checkout brings is free of it, so that no addition ever covers a delivered look', array_filter( array_map( 'basename', glob( dirname( __DIR__ ). '/pool-looks/*', GLOB_ONLYDIR ) ?: [] ), static fn( string $name ): bool => str_starts_with( $name, LookPool::MOD_KEY ) === true ) === [] );
+check( 'a look has no key that begins with mod-: every delivered key the checkout brings that begins with it holds an addition and no look, so that no addition ever covers a delivered look',
+	array_filter( array_map( 'basename', glob( dirname( __DIR__ ). '/pool-looks/*', GLOB_ONLYDIR ) ?: [] ), static fn( string $name ): bool => str_starts_with( $name, LookPool::MOD_KEY ) === true
+		&& array_filter( glob( dirname( __DIR__ ). '/pool-looks/'. $name. '/parts/*/part.json' ) ?: [], static fn( string $file ): bool => isset( ( (array) json_decode( (string) file_get_contents( $file ), true ) )['mods'] ) === false || isset( ( (array) json_decode( (string) file_get_contents( $file ), true ) )['looks'] ) === true ) !== [] ) === [] );
 
 // What is refused as an entry of an addition, each with the reason in the list
 $refusedMods = [

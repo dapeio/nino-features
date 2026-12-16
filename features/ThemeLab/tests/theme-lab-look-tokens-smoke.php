@@ -645,7 +645,6 @@ $expected = [
 	'section-row'			=> [ 'dense' => 'gap', 'airy' => 'gap', 'center' => 'halign', 'spread' => 'halign' ],
 	'slider'					=> [ 'dense' => 'gap', 'airy' => 'gap' ],
 	'button-group'		=> [ 'center' => 'align' ],
-	'collection-col'	=> [ 'center' => 'align' ],
 	'gallery'					=> [ 'columns' => 'columns' ],
 ];
 check( 'the list of the words an attribute says is these entries and no other: one component, one word, one attribute each', ThemeLab::ATTRIBUTE_MODS === $expected );

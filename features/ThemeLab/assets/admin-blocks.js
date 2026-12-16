@@ -22,7 +22,7 @@
  *												(theme-lab/block-order). It is a level under the area with an address of its own, #theme-lab/frames/<place>.
  *
  *												Import in the bar, at its left, opens in Blocks the block pool (admin-pool.js) as a window over the lab: the blocks of the pages of every source there is to import from, a tile for each
- *												block and, one level down, a tile for each of its forms to tick; in the list of a place it opens the window for the blocks of that place alone, and in the list of the forms of a block for the forms of that key. The window has no address; the step back of the browser closes it. An address that ends in a word behind blocks/ - the pool had one - shows the table.
+ *												form of each block, with a box to tick, and a bar that imports the forms that are ticked; in the list of a place it opens the window for the blocks of that place alone, and in the list of the forms of a block for the forms of that key. The window has no address; the step back of the browser closes it. An address that ends in a word behind blocks/ - the pool had one - shows the table.
  *
  *												A block is made from a name (which makes the key) and a kind - a category of a page; the header and the footer are made in the list of their place, where the kind is the place - and is written soft, on the stamp. A key that only a
  *												block of a feature holds is made over it only after the dialog says that the feature's block is hidden. The editor of the Builder (Nino.admin.builder.editor) works on the

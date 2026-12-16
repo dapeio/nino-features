@@ -3,16 +3,16 @@ declare(strict_types=1);
 
 /**
  *	Nino features
- *	collections-smoke.php	Contract test for the feature Collections - a loop, a list, a table with its columns and a filter, as
+ *	collections-smoke.php	Contract test for the feature Collections - a loop, a list and a filter, and the table of Basis over a loop, as
  *												components of the register that draw over the elements of a type:
  *
- *													A. the folders: four schemas read and accepted, each as clean as validate() makes it, the places they offer,
+ *													A. the folders: two schemas read and accepted, each as clean as validate() makes it, the places they offer,
  *													   the group, its standard part, the renderers, the manifest; where a loop stands decides what it holds
- *													B. the loop: three elements as cards in a row, as a list and as a table; the loop in a page, a flow and a
+ *													B. the loop: three elements as cards in a row, as a list and as a table of Basis; the loop in a page, a flow and a
  *													   row; sort, limit, offset and query against [elements] - the same elements in the same order -; loops in
  *													   loops, where the inner element wins; a list with nothing in it and the text for it
  *													C. what every component draws: the classes of each look and option, computed from the schema; the
- *													   table - heading, scope, alignment, caption, the box that scrolls -; the filter, what it marks and the
+ *													   table of Basis over a loop - heading, scope, caption, the box that scrolls -; the filter, what it marks and the
  *													   order of its buttons
  *													D. the contract of group, part and token, and the rule of mixing (T3) for the part
  *													E. what must never be read: a field, a text, a title and a value that spell a call, a fill, a quote, a null
@@ -42,9 +42,11 @@ $sandboxes	= [];
 // The words of the feature, read from its own files: what a page draws is compared with them (G holds that none is empty)
 $shippedDe	= (array) include __DIR__. '/../install/text/de_DE.php';
 $shippedEn	= (array) include __DIR__. '/../install/text/en_US.php';
+// The table is a part of Basis: the word that names one without a caption is the one Basis delivers
+$basisDe		= (array) include __DIR__. '/../../Basis/install/text/de_DE.php';
 
 // What the feature is made of, in the order of its manifest - the loop, the component collection, is the feature Basis's
-const COLLECTIONS_COMPONENTS = [ 'collection-list', 'collection-table', 'collection-col', 'collection-filter' ];
+const COLLECTIONS_COMPONENTS = [ 'collection-list', 'collection-filter' ];
 
 // A hostile text: a call, a template and a fill that mean something to the site, a tag that would run, a quote, a null byte
 const COLLECTIONS_HOSTILE = "[template /templates/evil] [[/project/company/general/name]] [[title]] \"><script>alert(1)</script> '\" onload=\"x \0 [csrf] [/collection]";
@@ -139,7 +141,8 @@ function collectionsSite( string $locale = 'de_DE', array $extra = [] ): array {
 
 		$fills = [ '/template/page-x/hero/price' => $language === 'de_DE' ? 'Preis' : 'Price', '/template/page-x/hero/name' => $language === 'de_DE' ? 'Name' : 'Name', '/template/page-x/hero/all' => $language === 'de_DE' ? 'Alles zeigen' : 'Show everything' ];
 
-		foreach( (array) include $featureDir. '/install/text/'. $language. '.php' as $key => $text )
+		// The words of the feature, and the one of Basis a table is named by where it has no caption
+		foreach( array_merge( (array) include $featureDir. '/install/text/'. $language. '.php', (array) include dirname( $featureDir ). '/Basis/install/text/'. $language. '.php' ) as $key => $text )
 			$fills[trim( (string) $key, '[]' )] = $text;
 
 		\Nino\Html::addFills( $appData, $fills, $language );
@@ -300,7 +303,7 @@ $have = array_keys( $read['components'] );
 sort( $have );
 $names = COLLECTIONS_COMPONENTS;
 sort( $names );
-check( 'four components in one group, collection, and every one names it', $have === $names && array_unique( array_column( $read['components'], 'group' ) ) === [ 'collection' ] );
+check( 'two components in one group, collection, and every one names it', $have === $names && array_unique( array_column( $read['components'], 'group' ) ) === [ 'collection' ] );
 
 $unstable = [];
 foreach( $read['components'] as $name => $clean )
@@ -310,10 +313,12 @@ check( 'validate() accepts every clean schema as it is, unchanged'. ( $unstable 
 
 $appData = collectionsSite();
 $schemas = \Nino\Components::components( $appData );
-check( 'switched on, the register holds the four - and the twenty-five of Basis beside them, the loop collection among them -, and the group', count( $schemas ) === 29 && array_diff( COLLECTIONS_COMPONENTS, array_keys( $schemas ) ) === []
-	&& array_diff( array_keys( \Nino\Components::groups( $appData ) ), [ 'accordion', 'button', 'footer', 'header', 'icon', 'image', 'loop', 'quote', 'section', 'text', 'collection' ] ) === [] && count( \Nino\Components::groups( $appData ) ) === 11 );
+check( 'switched on, the register holds the two - and the twenty-eight of Basis beside them, the loop collection among them -, and the group', count( $schemas ) === 30 && array_diff( COLLECTIONS_COMPONENTS, array_keys( $schemas ) ) === []
+	&& array_diff( array_keys( \Nino\Components::groups( $appData ) ), [ 'accordion', 'button', 'footer', 'header', 'icon', 'image', 'loop', 'quote', 'section', 'table', 'text', 'collection' ] ) === [] && count( \Nino\Components::groups( $appData ) ) === 12 );
 
-check( 'each of the four names an icon of the workbench for the tree of a tool, and they are told apart', ( static function() use ( $schemas ): bool {
+check( 'the table of the collections is gone: collection-table and collection-col are registered nowhere, and the table, its row and its cell are the ones of Basis', array_intersect( [ 'collection-table', 'collection-col' ], array_keys( $schemas ) ) === []
+	&& array_intersect( [ 'table', 'table-row', 'table-cell' ], array_keys( $schemas ) ) === [ 'table', 'table-row', 'table-cell' ] && ( $appData[\Nino\Components::OWNERS]['names']['table-cell'] ?? '' ) === 'basis' );
+check( 'each of the two names an icon of the workbench for the tree of a tool, and they are told apart', ( static function() use ( $schemas ): bool {
 
 	$icons = array_map( static fn( string $name ): string => (string) ( $schemas[$name]['icon'] ?? '' ), COLLECTIONS_COMPONENTS );
 
@@ -327,14 +332,12 @@ $allowed = static function( string $parent ) use ( &$appData ): array {
 
 	return $list;
 };
-check( 'allowed(): the table holds its columns and nothing else, a column holds nothing, the filter holds the three loops', $allowed( 'collection-table' ) === [ 'collection-col' ] && $allowed( 'collection-col' ) === []
-	&& $allowed( 'collection-filter' ) === [ 'collection', 'collection-list', 'collection-table' ] );
+check( 'allowed(): the filter holds the two loops and the table of Basis', $allowed( 'collection-filter' ) === [ 'collection', 'collection-list', 'table' ] );
 
 // Where a loop may stand, and what it offers its children: where it stands decides what they are - columns in a row, a flow in a column, sections in a page
-check( 'collection stands in the page, a flow, a row and a filter; the list and the table in a flow and a filter; the filter in the page, a flow and a row',
+check( 'collection stands in the page, a flow, a row and a filter; the list in a flow and a filter; the filter in the page, a flow and a row',
 	$schemas['collection']['in'] === [ 'page', 'flow', 'section-row', 'loop', 'collection-filter' ] && $schemas['collection-list']['in'] === [ 'flow', 'collection-filter' ]
-	&& $schemas['collection-table']['in'] === [ 'flow', 'collection-filter' ] && $schemas['collection-filter']['in'] === [ 'page', 'flow', 'section-row' ]
-	&& $schemas['collection-col']['in'] === [ 'collection-table' ] );
+	&& $schemas['collection-filter']['in'] === [ 'page', 'flow', 'section-row' ] );
 check( 'asked with no place to stand in, a collection offers what its places say: columns, the components of a flow and sections', in_array( 'section-col', \Nino\Components::allowed( $appData, 'collection' ), true ) === true
 	&& in_array( 'text', \Nino\Components::allowed( $appData, 'collection' ), true ) === true && in_array( 'section-wrap', \Nino\Components::allowed( $appData, 'collection' ), true ) === true );
 
@@ -346,16 +349,15 @@ $through = static function( string $parent, string $container ) use ( &$appData 
 
 	return $list;
 };
-check( 'what puts no box round what it holds is through: the loop and the filter say so, and the list, the table and the column - each draws a ul, a table, a cell - do not',
+check( 'what puts no box round what it holds is through: the loop and the filter say so, and the list - which draws a ul - does not',
 	( $schemas['collection']['through'] ?? false ) === true && ( $schemas['collection-filter']['through'] ?? false ) === true
-	&& array_filter( [ 'collection-list', 'collection-table', 'collection-col' ], static fn( string $name ): bool => ( $schemas[$name]['through'] ?? false ) !== false ) === [] );
+	&& array_filter( [ 'collection-list' ], static fn( string $name ): bool => ( $schemas[$name]['through'] ?? false ) !== false ) === [] );
 check( 'a collection in a row holds what a row holds, in a flow what a flow holds and in the page what the page holds - and not what its places say together',
 	$through( 'collection', 'section-row' ) === $allowed( 'section-row' ) && $through( 'collection', 'flow' ) === $allowed( 'flow' ) && $through( 'collection', 'page' ) === $allowed( 'page' ) && $through( 'collection', '' ) === $allowed( 'collection' )
 	&& in_array( 'section-col', $through( 'collection', 'section-row' ), true ) === true && in_array( 'text', $through( 'collection', 'section-row' ), true ) === false && in_array( 'section-wrap', $through( 'collection', 'section-row' ), true ) === false
 	&& in_array( 'text', $through( 'collection', 'flow' ), true ) === true && in_array( 'section-col', $through( 'collection', 'flow' ), true ) === false
 	&& in_array( 'section-wrap', $through( 'collection', 'page' ), true ) === true && in_array( 'text', $through( 'collection', 'page' ), true ) === false );
-check( 'the list and the table take no notice of where they stand: what they hold is their own', $through( 'collection-list', 'section-row' ) === $allowed( 'collection-list' ) && $through( 'collection-table', 'flow' ) === [ 'collection-col' ]
-	&& $through( 'collection-col', 'flow' ) === [] );
+check( 'the list takes no notice of where it stands: what it holds is its own', $through( 'collection-list', 'section-row' ) === $allowed( 'collection-list' ) );
 
 // The filter is through and offers no place of its own: what the register offers in it is a loop that names it and that could stand where the filter stands - the
 // loop in a row, the three of them in a column - and the columns of a row stand in the loop below it, which checks without a finding
@@ -369,20 +371,20 @@ $offered = static function( array $path ) use ( &$appData ): array {
 $filtered = \Nino\Markup::parse( '[section-wrap][section-row][collection-filter by=".title"][collection /_placeholder][section-col][text .title][/section-col][/collection][/collection-filter][/section-row][/section-wrap]', \Nino\Components::containers( $appData ) );
 check( 'in a filter stands a loop that names it and nothing else, by the place the filter stands at: the loop in a row, the loop, the list and the table in a column; a loop in it holds the columns of the row, and a filter stands in no filter',
 	$offered( [ 'section-wrap', 'section-row', 'collection-filter' ] ) === [ 'collection' ]
-	&& $offered( [ 'section-wrap', 'section-row', 'section-col', 'collection-filter' ] ) === [ 'collection', 'collection-list', 'collection-table' ]
+	&& $offered( [ 'section-wrap', 'section-row', 'section-col', 'collection-filter' ] ) === [ 'collection', 'collection-list', 'table' ]
 	&& in_array( 'section-col', $offered( [ 'section-wrap', 'section-row', 'collection-filter', 'collection' ] ), true ) === true
 	&& in_array( 'collection-filter', $offered( [ 'section-wrap', 'section-row', 'collection-filter', 'collection' ] ), true ) === false
 	&& \Nino\Components::check( $appData, $filtered ) === [] );
 
 $containers = array_values( array_intersect( array_keys( array_filter( \Nino\Components::containers( $appData ) ) ), array_merge( [ 'collection' ], COLLECTIONS_COMPONENTS ) ) );
 sort( $containers );
-check( 'the containers of the feature are the four loops, and the column is a leaf', $containers === [ 'collection', 'collection-filter', 'collection-list', 'collection-table' ] );
+check( 'the containers of the feature are the loops: the collection, its filter and the list', $containers === [ 'collection', 'collection-filter', 'collection-list' ] );
 
 $renderers = array_keys( (array) $appData[\Nino\Components::RENDERERS] );
-check( 'every one of the four has a renderer, and each of them is a method of the class - and the loop collection has none here, its renderer is the one of Basis', array_values( array_intersect( $renderers, COLLECTIONS_COMPONENTS ) ) !== [] && count( array_intersect( $renderers, COLLECTIONS_COMPONENTS ) ) === 4
+check( 'every one of the two has a renderer, and each of them is a method of the class - and the loop collection has none here, its renderer is the one of Basis', array_values( array_intersect( $renderers, COLLECTIONS_COMPONENTS ) ) !== [] && count( array_intersect( $renderers, COLLECTIONS_COMPONENTS ) ) === 2
 	&& in_array( 'collection', $renderers, true ) === true && is_callable( [ '\\Nino\\Modules\\Collections', 'componentCollection' ] ) === false
 	&& array_filter( COLLECTIONS_COMPONENTS, static fn( string $name ): bool => is_callable( [ '\\Nino\\Modules\\Collections', 'component'. str_replace( ' ', '', ucwords( str_replace( '-', ' ', $name ) ) ) ] ) === false ) === [] );
-check( 'a loop has its children as nodes: the register draws nothing of them', array_values( array_filter( array_merge( [ 'collection' ], COLLECTIONS_COMPONENTS ), static fn( string $name ): bool => ( $schemas[$name]['children'] ?? '' ) === 'nodes' ) ) === [ 'collection', 'collection-list', 'collection-table', 'collection-filter' ] && ( $schemas['collection-col']['children'] ?? '' ) === '' );
+check( 'a loop has its children as nodes: the register draws nothing of them', array_values( array_filter( array_merge( [ 'collection' ], COLLECTIONS_COMPONENTS ), static fn( string $name ): bool => ( $schemas[$name]['children'] ?? '' ) === 'nodes' ) ) === [ 'collection', 'collection-list', 'collection-filter' ] );
 
 $manifestWarnings = ninoWarnings();
 $manifest = \Nino\Features::manifest( $featureDir );
@@ -447,21 +449,24 @@ check( 'in a flow - in a column - it draws the components of a flow, one after t
 // the same elements, drawn as a list and as a table
 $list = collectionsDraw( $appData, '[collection-list /services sort="title" limit="3"][text .title][/collection-list]' );
 check( 'three elements as a list: a ul, one li for each, the children of the call in it, in the order of the sort', $list === '<ul class="collection-list"><li class="collection-list-row"><div class="text">Farbe</div></li><li class="collection-list-row"><div class="text">Glas</div></li><li class="collection-list-row"><div class="text">Holz</div></li></ul>' );
-$table = collectionsDraw( $appData, '[collection-table /services sort="title" limit="3" caption="Dienste"][collection-col .title title="Name" rowhead][collection-col .price title="Preis" align="end"][/collection-table]' );
+$table = collectionsDraw( $appData, '[table caption="Dienste" rowhead][table-row][table-cell text="Name"][table-cell text="Preis"][/table-row][collection /services sort="title" limit="3"][table-row][table-cell .title][table-cell .price][/table-row][/collection][/table]' );
 check( 'three elements as a table: a caption, one heading row, a row for each, the first cell of each a row heading and the price cell at the end', $table
-	=== '<div class="collection-table-wrap" role="region" aria-labelledby="collection-table-1" tabindex="0"><table class="collection-table"><caption id="collection-table-1">Dienste</caption>'
-	. '<thead><tr><th class="collection-col" scope="col">Name</th><th class="collection-col collection-col--align-end" scope="col">Preis</th></tr></thead><tbody>'
-	. '<tr class="collection-table-row"><th class="collection-col" scope="row">Farbe</th><td class="collection-col collection-col--align-end">5</td></tr>'
-	. '<tr class="collection-table-row"><th class="collection-col" scope="row">Glas</th><td class="collection-col collection-col--align-end">20</td></tr>'
-	. '<tr class="collection-table-row"><th class="collection-col" scope="row">Holz</th><td class="collection-col collection-col--align-end">30</td></tr></tbody></table></div>' );
-foreach( [ 'collection-list', 'collection-table' ] as $loop ) {
+	=== '<div class="table-wrap" role="region" aria-labelledby="table-1" tabindex="0"><table class="table"><caption class="table-caption" id="table-1">Dienste</caption>'
+	. '<thead><tr class="table-row"><th class="table-cell" scope="col">Name</th><th class="table-cell" scope="col">Preis</th></tr></thead><tbody>'
+	. '<tr class="table-row"><th class="table-cell" scope="row">Farbe</th><td class="table-cell table-cell--number">5</td></tr>'
+	. '<tr class="table-row"><th class="table-cell" scope="row">Glas</th><td class="table-cell table-cell--number">20</td></tr>'
+	. '<tr class="table-row"><th class="table-cell" scope="row">Holz</th><td class="table-cell table-cell--number">30</td></tr></tbody></table></div>' );
+foreach( [ 'collection-list', 'table' ] as $loop ) {
 
-	$body = $loop === 'collection-list' ? '[text .slug]' : '[collection-col .slug]';
 	$same = [];
 
-	foreach( [ 'sort="-price,title" limit="3"', 'query="category=Bau" sort="date"', 'sort="title" offset="3" limit="2"' ] as $one )
-		if( preg_match_all( '/(?:class="text">|<td class="collection-col">)([^<]*)</', collectionsDraw( $appData, '['. $loop. ' /services '. $one. ']'. $body. '[/'. $loop. ']' ), $drawn ) === 0 || $drawn[1] !== collectionsBoth( $appData, $one )[0] )
+	foreach( [ 'sort="-price,title" limit="3"', 'query="category=Bau" sort="date"', 'sort="title" offset="3" limit="2"' ] as $one ) {
+
+		$source = $loop === 'table' ? '[table head="off"][collection /services '. $one. '][table-row][table-cell .slug][/table-row][/collection][/table]' : '[collection-list /services '. $one. '][text .slug][/collection-list]';
+
+		if( preg_match_all( '/(?:class="text">|<td class="table-cell">)([^<]*)</', collectionsDraw( $appData, $source ), $drawn ) === 0 || $drawn[1] !== collectionsBoth( $appData, $one )[0] )
 			$same[] = $one;
+	}
 
 	check( $loop. ': the same elements in the same order as [elements] for sort, limit, offset and query'. ( $same === [] ? '' : ' - '. implode( ' | ', $same ) ), $same === [] );
 }
@@ -476,13 +481,13 @@ preg_match_all( '/class="text">([^<]*)</', $nested, $found );
 check( 'the same with the loops the other way round: the inner title wins, the outer one is the one drawn after it, and nothing is drawn around the loops', $found[1] === [ 'Beliebt', 'Farbe', 'Beliebt', 'Neu', 'Farbe', 'Neu' ] && str_contains( $nested, 'collection' ) === false );
 
 // a loop with no element: nothing, or the text of the call
-check( 'a list with no element draws nothing - no ul, no table, no cell - and the text of the call where it has one, as a paragraph, in a list and in a table too',
+check( 'a list with no element draws nothing - no ul, no table, no cell - and the text of the call where it has one, as a paragraph, in a collection and in a list; in a table it is no paragraph, since a tbody holds rows',
 	collectionsDraw( $appData, '[collection /services query="category=Gibtsnicht"][text .title][/collection]' ) === ''
 	&& collectionsDraw( $appData, '[collection-list /services query="category=Gibtsnicht"][text .title][/collection-list]' ) === ''
-	&& collectionsDraw( $appData, '[collection-table /services query="category=Gibtsnicht"][collection-col .title][/collection-table]' ) === ''
+	&& collectionsDraw( $appData, '[table head="off"][collection /services query="category=Gibtsnicht"][table-row][table-cell .title][/table-row][/collection][/table]' ) === ''
 	&& collectionsDraw( $appData, '[collection /services query="category=Gibtsnicht" empty="Nichts da"][text .title][/collection]' ) === '<p class="collection-empty">Nichts da</p>'
 	&& collectionsDraw( $appData, '[collection-list /services query="category=Gibtsnicht" empty="Nichts da"][text .title][/collection-list]' ) === '<p class="collection-empty">Nichts da</p>'
-	&& collectionsDraw( $appData, '[collection-table /services query="category=Gibtsnicht" empty="Nichts da"][collection-col .title][/collection-table]' ) === '<p class="collection-empty">Nichts da</p>'
+	&& collectionsDraw( $appData, '[table head="off"][collection /services query="category=Gibtsnicht" empty="Nichts da"][table-row][table-cell .title][/table-row][/collection][/table]' ) === ''
 	&& str_contains( collectionsDraw( $appData, '[collection /services query="category=Bau" empty="Nichts da"][text .title][/collection]' ), 'Nichts da' ) === false );
 \Nino\Html::addFills( $appData, [ '/template/page-x/hero/none' => 'Keine Dienste' ], 'de_DE' );
 check( 'the text of an empty list is a text like any other: a key, a ~name of the section and a plain text', collectionsDraw( $appData, '[collection /nothing empty="/template/page-x/hero/none"][text .title][/collection]' ) === '<p class="collection-empty">Keine Dienste</p>'
@@ -491,7 +496,7 @@ $ignored = ninoWarnings();
 
 // a collection that holds nothing, and one that has no type
 check( 'a collection with nothing in it draws nothing, and so does one with no type', collectionsDraw( $appData, '[collection /services][/collection]' ) === '' && collectionsDraw( $appData, '[collection][text .title][/collection]' ) === '' );
-check( 'a column outside a table is nothing', collectionsDraw( $appData, '[collection-col .title title="Name"]' ) === '' && collectionsDraw( $appData, '[collection-list /services][collection-col .title][/collection-list]' ) === '<ul class="collection-list">'. str_repeat( '<li class="collection-list-row"></li>', 8 ). '</ul>' );
+check( 'a cell outside a table is nothing', collectionsDraw( $appData, '[table-cell .title]' ) === '' && collectionsDraw( $appData, '[collection-list /services][table-cell .title][/collection-list]' ) === '<ul class="collection-list">'. str_repeat( '<li class="collection-list-row"></li>', 8 ). '</ul>' );
 
 // --- C. What every component draws ---------------------------------------------------------------------------
 
@@ -511,30 +516,20 @@ check( 'a numbered list is an ol and every other one a ul', str_starts_with( col
 	&& str_ends_with( collectionsDraw( $appData, '[collection-list /services limit="1" look="numbered"][text .title][/collection-list]' ), '</ol>' ) === true
 	&& str_starts_with( collectionsDraw( $appData, '[collection-list /services limit="1" look="check"][text .title][/collection-list]' ), '<ul ' ) === true );
 
-$wrong = [];
-foreach( $schemas['collection-col']['attributes']['align']['options'] as $align ) {
-
-	$drawn = collectionsDraw( $appData, '[collection-table /services limit="1"][collection-col .title align="'. $align. '"][/collection-table]' );
-
-	if( preg_match( '/<td class="([^"]*)"/', $drawn, $found ) !== 1 || $found[1] !== collectionsClasses( 'collection-col', $schemas['collection-col'], [ 'align' => $align ] ) )
-		$wrong[] = $align;
-}
-check( 'a column writes the class of each alignment, worked out of the schema, and the start has none'. ( $wrong === [] ? '' : ' - '. implode( ', ', $wrong ) ), $wrong === [] && $schemas['collection-col']['attributes']['align']['options'] === [ 'start', 'center', 'end' ] );
-
 // the table
-$notitles = collectionsDraw( $appData, '[collection-table /services limit="1"][collection-col .title][collection-col .price][/collection-table]' );
-check( 'a table with no title in its columns has no heading row and no caption, and its box is a region a keyboard can reach, named by the word of the feature', str_contains( $notitles, '<thead' ) === false && str_contains( $notitles, '<caption' ) === false
-	&& str_starts_with( $notitles, '<div class="collection-table-wrap" role="region" aria-label="'. $shippedDe['[[/feature/collections/table/label]]']. '" tabindex="0"><table class="collection-table"><tbody>' ) === true );
-$cells = collectionsDraw( $appData, '[collection-table /services limit="2" sort="title"][collection-col .title title="Name"][collection-col .nofield title="Leer"][collection-col .category title="Kategorie"][/collection-table]' );
-check( 'a column of a field the type has none of is an empty cell, so that every row has as many cells as the table has columns', substr_count( $cells, '<tr class="collection-table-row">' ) === 2
-	&& substr_count( $cells, '<td class="collection-col"></td>' ) === 2 && preg_match_all( '/<tr class="collection-table-row">((?:<t[dh][^>]*>[^<]*<\/t[dh]>){3})<\/tr>/', $cells ) === 2 );
-$in = collectionsDraw( $appData, '[collection-table /services limit="1" sort="title"]text between[collection-col .id title="Nr"] [text .title][collection-col .slug title="Name"][collection-col .uri][/collection-table]' );
-check( 'the columns are the calls of collection-col and nothing else: what stands between them is not drawn, and .id, .slug and .uri are cells too', str_contains( $in, 'between' ) === false && str_contains( $in, 'class="text"' ) === false
-	&& str_contains( $in, '<td class="collection-col">0</td><td class="collection-col">s5</td><td class="collection-col">/services/s5</td>' ) === true );
-$heads = collectionsDraw( $appData, '[collection-table /services limit="1"][collection-col .title title="~name"][collection-col .price title="/template/page-x/hero/price"][collection-col .date title="Datum"][/collection-table]', [ 'scope' => 'hero' ] );
-check( 'the heading of a column is a ~name of the section, a key or a fixed text', str_contains( $heads, '<thead><tr><th class="collection-col" scope="col">Name</th><th class="collection-col" scope="col">Preis</th><th class="collection-col" scope="col">Datum</th></tr></thead>' ) === true );
-$cells = collectionsDraw( $appData, '[collection-table /services limit="1" sort="title"][collection-col .featured][collection-col .price][collection-col .title][/collection-table]' );
-check( 'a cell is the field as [elements] writes it by its type: a boolean, a number and a text', str_contains( $cells, '<td class="collection-col"></td><td class="collection-col">5</td><td class="collection-col">Farbe</td>' ) === true );
+$notitles = collectionsDraw( $appData, '[table head="off"][collection /services limit="1"][table-row][table-cell .title][table-cell .price][/table-row][/collection][/table]' );
+check( 'a table with no head row and no caption, and its box is a region a keyboard can reach, named by the word of the feature', str_contains( $notitles, '<thead' ) === false && str_contains( $notitles, '<caption' ) === false
+	&& str_starts_with( $notitles, '<div class="table-wrap" role="region" aria-label="'. $basisDe['[[/feature/basis/table/label]]']. '" tabindex="0"><table class="table"><tbody>' ) === true && trim( (string) ( $basisDe['[[/feature/basis/table/label]]'] ?? '' ) ) !== '' );
+$cells = collectionsDraw( $appData, '[table][table-row][table-cell text="Name"][table-cell text="Leer"][table-cell text="Kategorie"][/table-row][collection /services limit="2" sort="title"][table-row][table-cell .title][table-cell .nofield][table-cell .category][/table-row][/collection][/table]' );
+check( 'a cell of a field the type has none of is an empty cell, so that every row has as many cells as the head has', substr_count( $cells, '<tr class="table-row">' ) === 3
+	&& substr_count( $cells, '<td class="table-cell"></td>' ) === 2 && preg_match_all( '/<tr class="table-row">((?:<t[dh][^>]*>[^<]*<\/t[dh]>){3})<\/tr>/', $cells ) === 3 );
+$in = collectionsDraw( $appData, '[table head="off"][collection /services limit="1" sort="title"][table-row]text between[table-cell .id] [text .title][table-cell .slug][table-cell .uri][/table-row][/collection][/table]' );
+check( 'the cells are the calls of table-cell and nothing else: what stands between them is not drawn, and .id, .slug and .uri are cells too', str_contains( $in, 'between' ) === false && str_contains( $in, 'class="text"' ) === false
+	&& str_contains( $in, '<td class="table-cell table-cell--number">0</td><td class="table-cell">s5</td><td class="table-cell">/services/s5</td>' ) === true );
+$heads = collectionsDraw( $appData, '[table][table-row][table-cell ~name][table-cell /template/page-x/hero/price][table-cell text="Datum"][/table-row][collection /services limit="1"][table-row][table-cell .title][table-cell .price][table-cell .date][/table-row][/collection][/table]', [ 'scope' => 'hero' ] );
+check( 'the head of a table is cells of a ~name of the section, a key or a fixed text', str_contains( $heads, '<thead><tr class="table-row"><th class="table-cell" scope="col">Name</th><th class="table-cell" scope="col">Preis</th><th class="table-cell" scope="col">Datum</th></tr></thead>' ) === true );
+$cells = collectionsDraw( $appData, '[table head="off"][collection /services limit="1" sort="title"][table-row][table-cell .featured][table-cell .price][table-cell .title][/table-row][/collection][/table]' );
+check( 'a cell is the field as [elements] writes it by its type: a boolean, a number and a text', str_contains( $cells, '<td class="table-cell"></td><td class="table-cell table-cell--number">5</td><td class="table-cell">Farbe</td>' ) === true );
 
 // the loop is a column of the cell too: a text with a token of the element
 $tokens = collectionsDraw( $appData, '[collection-list /services limit="1" sort="title"][html]<b>[[title]]</b> [[category]] [[.id]][/html][/collection-list]' );
@@ -562,7 +557,7 @@ check( 'cards in a row are filtered too: each card is in a box that carries its 
 	preg_match_all( '/<div class="collection-item" data-collection-value="([^"]*)"><div class="section-col section-col--look-card">/', $cardsFiltered, $found ) === 2 && $found[1] === [ 'Maler', 'Fenster' ]
 	&& str_starts_with( $cardsFiltered, '<section class="section-wrap"><div class="section-row"><div class="collection-filter" data-collection-filter ' ) === true );
 check( 'a collection no filter asks for is drawn bare, and a table is filtered by its rows', str_contains( collectionsDraw( $appData, '[collection /services limit="1"][text .title][/collection]' ), 'collection-item' ) === false
-	&& substr_count( collectionsDraw( $appData, '[collection-filter by=".category"][collection-table /services limit="3"][collection-col .title][/collection-table][/collection-filter]' ), '<tr class="collection-table-row" data-collection-value="' ) === 3 );
+	&& substr_count( collectionsDraw( $appData, '[collection-filter by=".category"][table head="off"][collection /services limit="3"][table-row][table-cell .title][/table-row][/collection][/table][/collection-filter]' ), '<tr data-collection-value="' ) === 3 );
 
 $nested = collectionsDraw( $appData, '[collection-filter by=".category"][collection-list /services limit="1" sort="title"][text .title][collection-list /tags][text .title][/collection-list][/collection-list][/collection-filter]' );
 check( 'only the loops a filter holds directly are marked: a loop in one of their rows is the rows of its own type, and has no category', substr_count( $nested, 'data-collection-value=' ) === 1 );
@@ -590,7 +585,7 @@ else {
 }
 
 check( 'two numbers are compared as numbers: 9 before 10, whatever the rows say', collectionsOrder( collectionsDraw( $ordered, '[collection-filter by=".price"][collection-list /services sort="-title"][text .title][/collection-list][/collection-filter]' ) ) === [ '5', '9', '10', '12', '15', '20', '30', '50' ] );
-check( 'a filter that holds a table and a collection of cards says one order for both', collectionsOrder( collectionsDraw( $ordered, '[section-wrap][section-row][collection-filter by=".category"][collection /services sort="-title" limit="3"][section-col][text .title][/section-col][/collection][collection-table /services sort="title"][collection-col .title][/collection-table][/collection-filter][/section-row][/section-wrap]' ) ) === $kernel );
+check( 'a filter that holds a table and a collection of cards says one order for both', collectionsOrder( collectionsDraw( $ordered, '[section-wrap][section-row][collection-filter by=".category"][collection /services sort="-title" limit="3"][section-col][text .title][/section-col][/collection][table head="off"][collection /services sort="title"][table-row][table-cell .title][/table-row][/collection][/table][/collection-filter][/section-row][/section-wrap]' ) ) === $kernel );
 check( 'a filter that holds only a collection says the order of the values of its rounds: the list the filter reads is the one the loop of Basis marked', collectionsOrder( collectionsDraw( $ordered, '[collection-filter by=".category"][collection /services sort="-title"][text .title][/collection][/collection-filter]' ) ) === $kernel && $kernel !== [] );
 $inner = collectionsDraw( $ordered, '[collection-filter by=".category"][collection-list /services sort="title"][text .slug][/collection-list][collection-filter by=".price"][collection-list /services sort="-title"][text .slug][/collection-list][/collection-filter][collection-list /tags][text .slug][/collection-list][/collection-filter]' );
 preg_match_all( '/data-order="([^"]*)"/', $inner, $found );
@@ -675,7 +670,7 @@ if( array_diff( $sets[1], $groupTokens ) !== [] || array_diff( $groupTokens, $se
 	$problems[] = 'the tokens of :root and the tokens of the group are not the same list';
 
 check( 'the group: a name in both languages, tokens of its components with their custom property, a kind and a label in both, the default the kernel reports set in the part, at most the limit for a component, a part that keeps the rule of mixing and reads only what Nino.css sets'
-	. ( $problems === [] ? '' : ' - '. implode( '; ', array_slice( $problems, 0, 4 ) ) ), $problems === [] && count( $declared['tokens'] ) === 4 );
+	. ( $problems === [] ? '' : ' - '. implode( '; ', array_slice( $problems, 0, 4 ) ) ), $problems === [] && count( $declared['tokens'] ) === 3 );
 
 // Mutations of the rule, in the suite: the check has to see a foreign class, a foreign token and an important - and an unknown key of a token, a component with more tokens than the limit
 check( 'T3 sees a class that is no component of the group\'s, one of another feature\'s, a token that is none of the brand, the page or the group\'s - read or set -, an important, an @import and a url()',
@@ -715,14 +710,13 @@ check( 'a theme is asked for the part - the group, the feature and the file - an
 
 // the stylesheet's own rules: widths the catalogue answers to, and what a hidden row stays
 check( 'the part asks for no width of the page but the print: no media query on a width, so that no threshold of the catalogue is missed', preg_match_all( '/@media\s*([^{]*)\{/', $css, $queries ) === 1 && $queries[1] === [ 'print ' ] );
-check( 'a row the filter hides stays hidden: the row of a list and the row of a table set no display of their own, and the box of a loop is the part of the loop in Basis (basis-smoke.php)', preg_match( '/\.collection-item/', $css ) === 0 && preg_match( '/\.collection-empty/', $css ) === 0
-	&& preg_match( '/\.collection-list-row\s*\{[^}]*display\s*:/', $css ) === 0 && preg_match( '/\.collection-table-row\s*\{[^}]*display\s*:/', $css ) === 0 );
+check( 'a row the filter hides stays hidden: the row of a list sets no display of its own, and the box of a loop is the part of the loop in Basis (basis-smoke.php), the row of a table the part of the table (basis-table-smoke.php)', preg_match( '/\.collection-item/', $css ) === 0 && preg_match( '/\.collection-empty/', $css ) === 0
+	&& preg_match( '/\.collection-list-row\s*\{[^}]*display\s*:/', $css ) === 0 && preg_match( '/table/', $css ) === 0 );
 // A ring of the focus is 2 CSS px at least (WCAG 2.2 SC 2.4.13) and a target 24 px at least (SC 2.5.8), each read from what the rule says: the width of an outline of a style that draws, and a length of px or rem
 $ruleOf = static fn( string $selector ): string => preg_match( '/(?:^|\})\s*'. preg_quote( $selector, '/' ). '\s*\{([^}]*)\}/', $css, $found ) === 1 ? $found[1] : '';
 $lengthOf = static fn( string $value ): float => preg_match( '/^(\d*\.?\d+)(px|rem)$/', trim( $value ), $found ) === 1 ? (float) $found[1] * ( $found[2] === 'rem' ? 16 : 1 ) : 0.0;
 $ringOf = static fn( string $body ): float => preg_match( '/(?:^|[\s;])outline:\s*(\S+)\s+(?:solid|dashed|dotted|double|groove|ridge|inset|outset)\s/', $body, $found ) === 1 ? $lengthOf( $found[1] ) : 0.0;
-check( 'the table scrolls in its own box and a keyboard reaches it; the buttons have a ring for the keyboard and a size above 24 px', preg_match( '/\.collection-table-wrap\s*\{[^}]*overflow-x:\s*auto/', $css ) === 1
-	&& $ringOf( $ruleOf( '.collection-table-wrap:focus-visible' ) ) >= 2 && $ringOf( $ruleOf( '.collection-filter-button:focus-visible' ) ) >= 2
+check( 'the buttons have a ring for the keyboard and a size above 24 px', $ringOf( $ruleOf( '.collection-filter-button:focus-visible' ) ) >= 2
 	&& preg_match( '/(?:^|[\s;])min-height:\s*([^;]+);/', $ruleOf( '.collection-filter-button' ), $height ) === 1 && $lengthOf( $height[1] ) >= 24 );
 
 // --- E. What must never be read ------------------------------------------------------------------------------
@@ -741,12 +735,12 @@ $least = [ 'cards' => 1000000, 'list' => 2000000, 'table' => 1000000, 'filter' =
 foreach( [
 	'cards'	=> '[collection /services '. $one. '][section-col look="card"][section-title .title][text .summary][/section-col][/collection]',
 	'list'	=> '[collection-list /services '. $one. '][text .title][text .summary][html][[title]] [[category]] [[summary]][/html][/collection-list]',
-	'table'	=> '[collection-table /services '. $one. '][collection-col .title title="Titel"][collection-col .summary][collection-col .category][/collection-table]',
+	'table'	=> '[table][table-row][table-cell text="Titel"][table-cell][table-cell][/table-row][collection /services '. $one. '][table-row][table-cell .title][table-cell .summary][table-cell .category][/table-row][/collection][/table]',
 	'filter'	=> '[collection-filter by=".category"][collection-list /services][text .title][/collection-list][/collection-filter]',
 ] as $label => $source ) {
 
 	$drawn = collectionsDraw( $hostile, $source );
-	$text = str_replace( [ '&#91;', '&lt;', '&gt;', '&quot;', '&#039;' ], [ '[', '<', '>', '"', "'" ], $drawn );
+	$text = str_replace( [ '&#91;', '&#93;', '&lt;', '&gt;', '&quot;', '&#039;' ], [ '[', ']', '<', '>', '"', "'" ], $drawn );
 
 	check( $label. ': a field that spells a template, a fill, a token, a tag, a quote, a call, a null byte and a megabyte is text - nothing is read, nothing runs, the megabyte is there',
 		str_contains( $drawn, 'TEMPLATE-WAS-READ' ) === false && str_contains( $drawn, 'COMPANYNAME' ) === false && str_contains( $drawn, '<script' ) === false && str_contains( $drawn, "\0" ) === false
@@ -764,12 +758,12 @@ $longValue = collectionsSite( 'de_DE', [ 'h2' => [ 'global' => [ 'category' => s
 preg_match( '/data-collection-value="([^"]*)"/', collectionsDraw( $longValue, '[collection-filter by=".category"][collection-list /services query="date=2026-12-02"][text .title][/collection-list][/collection-filter]' ), $found );
 check( 'a value of the field that is long is cut at 120 characters', mb_strlen( html_entity_decode( $found[1], ENT_QUOTES | ENT_HTML5, 'UTF-8' ) ) === 120 && str_contains( $found[1], '<' ) === false );
 
-// what the call itself says: the text of an empty list, the caption of a table, the title of a column and the label of a filter
-$source = '[collection-table /nothing empty="'. addcslashes( COLLECTIONS_HOSTILE, '"\\' ). '"][collection-col .title][/collection-table]'
-	. '[collection-table /services '. $one. ' caption="'. addcslashes( COLLECTIONS_HOSTILE, '"\\' ). '"][collection-col .title title="'. addcslashes( COLLECTIONS_HOSTILE, '"\\' ). '"][/collection-table]'
+// what the call itself says: the text of an empty list, the caption of a table, the text of a cell of its head and the label of a filter
+$source = '[collection-list /nothing empty="'. addcslashes( COLLECTIONS_HOSTILE, '"\\' ). '"][text .title][/collection-list]'
+	. '[table caption="'. addcslashes( COLLECTIONS_HOSTILE, '"\\' ). '"][table-row][table-cell text="'. addcslashes( COLLECTIONS_HOSTILE, '"\\' ). '"][/table-row][collection /services '. $one. '][table-row][table-cell .title][/table-row][/collection][/table]'
 	. '[collection-filter by=".category" all="'. addcslashes( COLLECTIONS_HOSTILE, '"\\' ). '"][collection-list /services][text .title][/collection-list][/collection-filter]';
 $drawn = collectionsDraw( $hostile, $source );
-check( 'the text of an empty list, a caption, the title of a column and the label of a filter are text: no call of them is read, no tag or quote of them is one - the fill of the site in them is the site\'s own word, put in as in any attribute',
+check( 'the text of an empty list, a caption, a cell of the head of a table and the label of a filter are text: no call of them is read, no tag or quote of them is one - the fill of the site in them is the site\'s own word, put in as in any attribute',
 	str_contains( $drawn, 'TEMPLATE-WAS-READ' ) === false && str_contains( $drawn, '<script' ) === false && str_contains( $drawn, "\0" ) === false && str_contains( $drawn, '<input' ) === false
 	&& array_intersect( collectionsDom( $drawn )[0], [ 'script', 'input', 'img' ] ) === [] && in_array( 'onload', collectionsDom( $drawn )[1], true ) === false && substr_count( $drawn, '&lt;script&gt;alert(1)&lt;/script&gt;' ) >= 4 && substr_count( $drawn, 'COMPANYNAME' ) >= 4 );
 check( 'and the text of a key that holds them is text as well', str_contains( collectionsDraw( $hostile, '[collection /nothing empty="/template/page-x/hero/evil"][text .title][/collection]' ), '<script' ) === false );
@@ -797,8 +791,8 @@ check( 'a sort that holds a character a field has none of is no sort - not a fai
 $ignored = ninoWarnings();
 $none = [];
 foreach( [ '/../../private/config', '/services/../tags', '/services/..', '/..', '/services/', 'services', '/Services', '/services/s1', '//services', '/services%2f..', '/[[/x/y/z/w]]', '/'. str_repeat( 'a', 100 ), '/1services', '/.hidden', '\\services', "/services\0" ] as $uri )
-	foreach( [ 'collection' => '[text .slug]', 'collection-list' => '[text .slug]', 'collection-table' => '[collection-col .slug]' ] as $loop => $body )
-		if( preg_match( '/<(?:li|tr|td|p|div)\b/', collectionsDraw( $appData, '['. $loop. ' '. $uri. ']'. $body. '[/'. $loop. ']' ) ) === 1 )
+	foreach( [ 'collection' => '[collection '. $uri. '][text .slug][/collection]', 'collection-list' => '[collection-list '. $uri. '][text .slug][/collection-list]', 'table' => '[table head="off"][collection '. $uri. '][table-row][table-cell .slug][/table-row][/collection][/table]' ] as $loop => $source )
+		if( preg_match( '/<(?:li|tr|td|p|div)\b/', collectionsDraw( $appData, $source ) ) === 1 )
 			$none[] = $loop. ' '. $uri;
 check( 'a type of elements that is none - a way up, a way in, an element, no slash, a capital, a fill, a null byte - draws no element: where the call is no call, the page shows what is written'. ( $none === [] ? '' : ' - '. implode( ' | ', $none ) ), $none === [] );
 $late = ninoWarnings();
@@ -812,18 +806,18 @@ check( 'a limit and an offset that are no numbers, or are out of bounds, are the
 check( 'the fields of a loop are read where there is a loop and nowhere else: a .field outside draws nothing', collectionsDraw( $appData, '[text .title]' ) === '' && collectionsDraw( $appData, '[collection-list /services limit="1"][text .nofield][/collection-list]' ) === '<ul class="collection-list"><li class="collection-list-row"></li></ul>' );
 
 // a table in a loop: its headings are drawn with no element, and a column reads the field of its own type and not the one of the loop round it
-$inLoop = collectionsDraw( $appData, '[collection-list /services limit="1" sort="title"][collection-table /tags sort="title"][collection-col .title title="Name"][collection-col .category title="Kategorie"][/collection-table][/collection-list]' );
-check( 'a table inside a loop has its headings as headings, and a column of a field the inner type has none of is empty, whatever the outer element holds', str_contains( $inLoop, '<thead><tr><th class="collection-col" scope="col">Name</th><th class="collection-col" scope="col">Kategorie</th></tr></thead>' ) === true
-	&& str_contains( $inLoop, '<td class="collection-col">Beliebt</td><td class="collection-col"></td>' ) === true && str_contains( $inLoop, 'Maler' ) === false );
+$inLoop = collectionsDraw( $appData, '[collection-list /services limit="1" sort="title"][table][table-row][table-cell text="Name"][table-cell text="Kategorie"][/table-row][collection /tags sort="title"][table-row][table-cell .title][table-cell .category][/table-row][/collection][/table][/collection-list]' );
+check( 'a table inside a loop has its headings as headings, and a column of a field the inner type has none of is empty, whatever the outer element holds', str_contains( $inLoop, '<thead><tr class="table-row"><th class="table-cell" scope="col">Name</th><th class="table-cell" scope="col">Kategorie</th></tr></thead>' ) === true
+	&& str_contains( $inLoop, '<td class="table-cell">Beliebt</td><td class="table-cell"></td>' ) === true && str_contains( $inLoop, 'Maler' ) === false );
 $outer = collectionsDraw( $appData, '[collection-filter by=".category"][collection-filter by="../x"][collection-list /tags][text .slug][/collection-list][/collection-filter][/collection-filter]' );
 check( 'a filter that names no field takes the loops below it from the filter above it: they are marked by no one', str_contains( $outer, 'data-collection-value' ) === false && substr_count( $outer, 'data-collection-filter' ) === 1 );
 $limits = [ 'limit' => 10000, 'offset' => 1000000 ];
 $bounded = [];
-foreach( [ 'collection', 'collection-list', 'collection-table' ] as $name )
+foreach( [ 'collection', 'collection-list' ] as $name )
 	foreach( $limits as $attribute => $max )
 		if( $schemas[$name]['attributes'][$attribute]['min'] !== 0 || $schemas[$name]['attributes'][$attribute]['max'] !== $max )
 			$bounded[] = $name. ' '. $attribute;
-check( 'limit and offset are whole numbers from 0, a limit up to 10000 and an offset up to a million, on each of the three loops'. ( $bounded === [] ? '' : ' - '. implode( ', ', $bounded ) ), $bounded === [] );
+check( 'limit and offset are whole numbers from 0, a limit up to 10000 and an offset up to a million, on each of the two loops'. ( $bounded === [] ? '' : ' - '. implode( ', ', $bounded ) ), $bounded === [] );
 
 // an id in a loop: no component of a loop carries one - it would stand once for each element - and a ~name there reads the section round the loop
 \Nino\Html::addFills( $appData, [ '/template/page-x/card/title' => 'TITLE-OF-THE-CARD', '/template/page-x/outer/title' => 'TITLE-OUTSIDE', '/template/page-x/top/title' => 'TITLE-OUTSIDE' ], 'de_DE' );
@@ -840,16 +834,16 @@ check( 'what a filter tells the loops below it is read by no textfill: a page th
 
 // lang: only a field that is per language can be a text of another language, and only where the element took one
 $lang = collectionsSite( 'en_US', [ 'm1' => [ 'global' => [ 'category' => 'Mix', 'price' => 5, 'date' => '2026-09-01', 'featured' => false ], 'de_DE' => [ 'title' => 'Mix de', 'summary' => 'Zusammenfassung' ], 'en_US' => [ 'title' => 'Mix en' ] ] ] );
-$cells = collectionsDraw( $lang, '[collection-table /services query="category=Mix"][collection-col .category][collection-col .price][collection-col .summary][/collection-table]' );
-check( 'a cell has a lang where its field is per language and the element took text from another one - and the number and the category of the element have none', str_contains( $cells, '<td class="collection-col">Mix</td><td class="collection-col">5</td><td class="collection-col" lang="de-DE">Zusammenfassung</td>' ) === true );
-check( 'an element with all its text in the language of the page has no lang on any cell', str_contains( collectionsDraw( $lang, '[collection-table /services query="category=Metall"][collection-col .title][collection-col .price][/collection-table]' ), 'lang=' ) === false );
+$cells = collectionsDraw( $lang, '[table head="off"][collection /services query="category=Mix"][table-row][table-cell .category][table-cell .price][table-cell .summary][/table-row][/collection][/table]' );
+check( 'a cell has a lang where its field is per language and the element took text from another one - and the number and the category of the element have none', str_contains( $cells, '<td class="table-cell">Mix</td><td class="table-cell table-cell--number">5</td><td class="table-cell" lang="de-DE">Zusammenfassung</td>' ) === true );
+check( 'an element with all its text in the language of the page has no lang on any cell', str_contains( collectionsDraw( $lang, '[table head="off"][collection /services query="category=Metall"][table-row][table-cell .title][table-cell .price][/table-row][/collection][/table]' ), 'lang=' ) === false );
 
 // lang for each field: the title is English and the summary German on the page in English - the title has no lang, the summary has
-$mixed = collectionsDraw( $lang, '[collection-table /services query="category=Mix"][collection-col .title][collection-col .summary][collection-col .category][/collection-table]' );
-check( 'an English title and a German summary on the page in English: the title has no lang, the summary lang="de-DE", the category none', str_contains( $mixed, '<td class="collection-col">Mix en</td><td class="collection-col" lang="de-DE">Zusammenfassung</td><td class="collection-col">Mix</td>' ) === true
+$mixed = collectionsDraw( $lang, '[table head="off"][collection /services query="category=Mix"][table-row][table-cell .title][table-cell .summary][table-cell .category][/table-row][/collection][/table]' );
+check( 'an English title and a German summary on the page in English: the title has no lang, the summary lang="de-DE", the category none', str_contains( $mixed, '<td class="table-cell">Mix en</td><td class="table-cell" lang="de-DE">Zusammenfassung</td><td class="table-cell">Mix</td>' ) === true
 	&& substr_count( $mixed, 'lang=' ) === 1 );
-$only = collectionsDraw( $lang, '[collection-table /services query="category=Bau" sort="title"][collection-col .title][collection-col .summary][/collection-table]' );
-check( 'an element that exists in German only has the lang on both of its cells, and the elements beside it on none', str_contains( $only, '<td class="collection-col" lang="de-DE">Nur deutsch</td><td class="collection-col" lang="de-DE">Kein englischer Text</td>' ) === true && substr_count( $only, 'lang=' ) === 2 );
+$only = collectionsDraw( $lang, '[table head="off"][collection /services query="category=Bau" sort="title"][table-row][table-cell .title][table-cell .summary][/table-row][/collection][/table]' );
+check( 'an element that exists in German only has the lang on both of its cells, and the elements beside it on none', str_contains( $only, '<td class="table-cell" lang="de-DE">Nur deutsch</td><td class="table-cell" lang="de-DE">Kein englischer Text</td>' ) === true && substr_count( $only, 'lang=' ) === 2 );
 // lang of a row: the element as a whole - what is not the page's language in every text it has
 $rows = collectionsDraw( $lang, '[collection-list /services query="category=Bau" sort="title"][text .title][/collection-list]' );
 check( 'a row of a list has the lang of the element where all its text is from another language: the element in German only has it, the elements in the language of the page have none',
@@ -866,8 +860,8 @@ check( 'a row has a lang only where one language gave all the text: two language
 	$langOf->invoke( null, [ 'title' => 'a', 'summary' => 'b', '.langs' => [ 'title' => 'de-DE', 'summary' => 'fr-FR' ] ], $model ) === ''
 	&& $langOf->invoke( null, [ 'title' => 'a', 'summary' => '', '.langs' => [ 'title' => 'de-DE' ] ], $model ) === 'de-DE'
 	&& $langOf->invoke( null, [ 'title' => 'a', 'summary' => 'b', '.langs' => [] ], $model ) === '' );
-check( 'on the page in German the same elements have no lang at all', str_contains( collectionsDraw( $appData, '[collection-table /services query="category=Mix"][collection-col .title][collection-col .summary][/collection-table]' ), 'lang=' ) === false
-	&& str_contains( collectionsDraw( $appData, '[collection-table /services][collection-col .title][collection-col .summary][/collection-table]' ), 'lang=' ) === false );
+check( 'on the page in German the same elements have no lang at all', str_contains( collectionsDraw( $appData, '[table head="off"][collection /services query="category=Mix"][table-row][table-cell .title][table-cell .summary][/table-row][/collection][/table]' ), 'lang=' ) === false
+	&& str_contains( collectionsDraw( $appData, '[table head="off"][collection /services][table-row][table-cell .title][table-cell .summary][/table-row][/collection][/table]' ), 'lang=' ) === false );
 
 // what a user of the feature writes: the fields of the element in the attributes of what it holds, and the picture of an image field
 $buttons = collectionsDraw( $appData, '[collection /services sort="title" limit="2"][button href="/leistungen/[[.slug]]" text="Mehr zu [[title]]"][/collection]' );
@@ -891,21 +885,21 @@ check( 'an image of the field of each element in a collection: the file the fiel
 check( 'the same in a list, and with the title of the element as the alt text of the call', collectionsDraw( $pictures, '[collection-list /team sort="title" limit="1"][image .photo alt="[[title]]"][/collection-list]' )
 	=== '<ul class="collection-list"><li class="collection-list-row"><figure class="image"><img src="/public/images/elements/team/anna.jpg" alt="Anna" loading="lazy" decoding="async"></figure></li></ul>' );
 
-// a column writes a value as the formatters of the kernel do, in the language of the page
-$schemaAs = $schemas['collection-col']['attributes']['as'];
+// a cell writes a value as the formatters of the kernel do, in the language of the page
+$schemaAs = $schemas['table-cell']['attributes']['as'];
 check( 'the formatters of the kernel are the options of as: the empty word and each of them by name', $schemaAs['class'] === false && $schemaAs['default'] === '' && array_diff( [ '', 'number', 'currency', 'percent', 'date', 'date-long', 'datetime', 'time' ], $schemaAs['options'] ) === [] );
 $formats = [];
 foreach( [ 'de_DE', 'en_US' ] as $language ) {
 
 	$site = collectionsSite( $language );
 	$cell = static fn( string $source ): string => collectionsDraw( $site, $source );
-	$formats[$language] = [ $cell( '[collection-table /services query="category=Maler"][collection-col .price as="currency" align="end"][/collection-table]' ), \Nino\Format::currency( $site, 5 ), $cell( '[collection-table /services query="category=Maler"][collection-col .date as="date"][/collection-table]' ), \Nino\Format::date( $site, '2026-05-01' ) ];
+	$formats[$language] = [ $cell( '[table head="off"][collection /services query="category=Maler"][table-row][table-cell .price as="currency"][/table-row][/collection][/table]' ), \Nino\Format::currency( $site, 5 ), $cell( '[table head="off"][collection /services query="category=Maler"][table-row][table-cell .date as="date"][/table-row][/collection][/table]' ), \Nino\Format::date( $site, '2026-05-01' ) ];
 }
-check( 'a column with as writes the price and the date as the language of the page does - German and English differ - and the heading and the alignment are the column\'s', $formats['de_DE'][1] !== $formats['en_US'][1] && $formats['de_DE'][3] !== $formats['en_US'][3]
-	&& str_contains( $formats['de_DE'][0], '<td class="collection-col collection-col--align-end">'. htmlspecialchars( (string) $formats['de_DE'][1], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8' ). '</td>' ) === true
+check( 'a cell with as writes the price and the date as the language of the page does - German and English differ - and a price is a number, set to the right', $formats['de_DE'][1] !== $formats['en_US'][1] && $formats['de_DE'][3] !== $formats['en_US'][3]
+	&& str_contains( $formats['de_DE'][0], '<td class="table-cell table-cell--number">'. htmlspecialchars( (string) $formats['de_DE'][1], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8' ). '</td>' ) === true
 	&& str_contains( $formats['en_US'][0], '>'. htmlspecialchars( (string) $formats['en_US'][1], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8' ). '</td>' ) === true
 	&& str_contains( $formats['de_DE'][2], '>'. $formats['de_DE'][3]. '</td>' ) === true && str_contains( $formats['en_US'][2], '>'. $formats['en_US'][3]. '</td>' ) === true );
-check( 'a value the formatter cannot read, and a formatter nobody has, show the value as it is', str_contains( collectionsDraw( $appData, '[collection-table /services query="category=Maler"][collection-col .title as="number"][collection-col .price as="nonsense"][/collection-table]' ), '<td class="collection-col">Farbe</td><td class="collection-col">5</td>' ) === true );
+check( 'a value the formatter cannot read, and a formatter nobody has, show the value as it is', str_contains( collectionsDraw( $appData, '[table head="off"][collection /services query="category=Maler"][table-row][table-cell .title as="number"][table-cell .price as="nonsense"][/table-row][/collection][/table]' ), '<td class="table-cell">Farbe</td><td class="table-cell table-cell--number">5</td>' ) === true );
 
 // the budget of a request: the rounds of all the loops together
 $reflection = new \ReflectionClassConstant( '\\Nino\\Modules\\Elements', 'ROUNDS' );
@@ -939,7 +933,7 @@ $mixed = [];
 foreach( [
 	'a collection with a list in it' => [ '[collection /big][collection-list /big][text .slug][/collection-list][/collection]', '<li class="collection-list-row">' ],
 	'a list with a collection in it' => [ '[collection-list /big][collection /big][text .slug][/collection][/collection-list]', '<div class="text">' ],
-	'a collection with a table in it' => [ '[collection /big][collection-table /big][collection-col .slug][/collection-table][/collection]', '<tr class="collection-table-row">' ],
+	'a collection with a table in it' => [ '[collection /big][table head="off"][collection /big][table-row][table-cell .slug][/table-row][/collection][/table][/collection]', '<tr class="table-row">' ],
 ] as $what => [ $source, $inner ] ) {
 
 	$big = collectionsSite();
@@ -971,25 +965,25 @@ check( 'what a note shows of a value is printable and short', count( $said ) ===
 // a table without a caption is drawn and says nothing; with one the box is named by it
 $tables = collectionsSite();
 $ignored = ninoWarnings();
-$one = collectionsDraw( $tables, '[collection-table /services limit="1"][collection-col .title][/collection-table]' );
-collectionsDraw( $tables, '[collection-table /services limit="1"][collection-col .title][/collection-table]' );
+$one = collectionsDraw( $tables, '[table head="off"][collection /services limit="1"][table-row][table-cell .title][/table-row][/collection][/table]' );
+collectionsDraw( $tables, '[table head="off"][collection /services limit="1"][table-row][table-cell .title][/table-row][/collection][/table]' );
 $said = ninoWarnings();
-$two = collectionsDraw( $tables, '[collection-table /services limit="1" caption="A"][collection-col .title][/collection-table][collection-table /services limit="1" caption="B"][collection-col .title][/collection-table]' );
-preg_match_all( '/aria-labelledby="([^"]*)"[^>]*><table class="collection-table"><caption id="([^"]*)">/', $two, $found );
-check( 'a table with no caption has the word of the feature for a name and nothing is said; with a caption the box is named by it, and two tables have two ids', str_contains( $one, 'aria-label="'. $shippedDe['[[/feature/collections/table/label]]']. '"' ) === true && $said === []
+$two = collectionsDraw( $tables, '[table caption="A" head="off"][collection /services limit="1"][table-row][table-cell .title][/table-row][/collection][/table][table caption="B" head="off"][collection /services limit="1"][table-row][table-cell .title][/table-row][/collection][/table]' );
+preg_match_all( '/aria-labelledby="([^"]*)"[^>]*><table class="table"><caption class="table-caption" id="([^"]*)">/', $two, $found );
+check( 'a table with no caption has the word of the feature for a name and nothing is said; with a caption the box is named by it, and two tables have two ids', str_contains( $one, 'aria-label="'. $basisDe['[[/feature/basis/table/label]]']. '"' ) === true && $said === []
 	&& count( $found[1] ) === 2 && $found[1] === $found[2] && $found[1][0] !== $found[1][1] );
 
 // the text of an empty list and the caption are what the register hands over: no bracket of them is changed
 check( 'a text with brackets in it is shown as it is written', collectionsDraw( $appData, '[collection /nothing empty="a [b] c"][text .slug][/collection]' ) === '<p class="collection-empty">a [b] c</p>'
-	&& str_contains( collectionsDraw( $appData, '[collection-table /services limit="1" caption="a [b] c"][collection-col .title][/collection-table]' ), '<caption id="collection-table-' ) === true );
+	&& str_contains( collectionsDraw( $appData, '[table caption="a [b] c" head="off"][collection /services limit="1"][table-row][table-cell .title][/table-row][/collection][/table]' ), '<caption class="table-caption" id="table-' ) === true );
 $ignored = ninoWarnings();
 
 // the part: a long value is a button that wraps and never wider than its row, a row keeps its marker where a reset takes it, and paper shows every row
 check( 'a button wraps a long word and is never wider than its row; a row of a list takes the marker of its list', preg_match( '/\.collection-filter-button\s*\{[^}]*max-width:\s*100%;[^}]*overflow-wrap:\s*anywhere;[^}]*text-align:\s*start/', $css ) === 1
 	&& preg_match( '/\.collection-list-row\s*\{[^}]*list-style:\s*inherit/', $css ) === 1 );
 preg_match( '/@media print\s*\{(.*)\}\s*$/s', $css, $print );
-check( 'on paper every row is shown - the row of a list and the row of a table that a filter hides too - and the buttons and the status are not', isset( $print[1] ) === true && preg_match( '/\.collection-item/', $print[1] ) === 0
-	&& preg_match( '/\.collection-list-row\[hidden\]\s*\{\s*display:\s*list-item/', $print[1] ) === 1 && preg_match( '/\.collection-table-row\[hidden\]\s*\{\s*display:\s*table-row/', $print[1] ) === 1
+check( 'on paper every row is shown - the row of a list that a filter hides too - and the buttons and the status are not', isset( $print[1] ) === true && preg_match( '/\.collection-item/', $print[1] ) === 0
+	&& preg_match( '/\.collection-list-row\[hidden\]\s*\{\s*display:\s*list-item/', $print[1] ) === 1
 	&& preg_match( '/\.collection-filter-nav,\s*\.collection-filter-status\s*\{\s*display:\s*none/', $print[1] ) === 1 );
 
 // --- F. The script of the filter ---------------------------------------------------------------------------------
@@ -1021,7 +1015,7 @@ echo "\nG. Words, activation, sizes and the cost of a loop\n";
 
 $wordsDe = (array) include $featureDir. '/install/text/de_DE.php';
 $wordsEn = (array) include $featureDir. '/install/text/en_US.php';
-check( 'the words of the feature are the same four keys in both languages, each of the form /feature/collections/<part>/<name>, and no key is empty', array_keys( $wordsDe ) === array_keys( $wordsEn ) && count( $wordsDe ) === 4
+check( 'the words of the feature are the same three keys in both languages, each of the form /feature/collections/<part>/<name>, and no key is empty', array_keys( $wordsDe ) === array_keys( $wordsEn ) && count( $wordsDe ) === 3
 	&& array_filter( array_keys( $wordsDe ), static fn( string $key ): bool => preg_match( '#^\[\[/feature/collections/[a-z]+/[a-z]+\]\]$#D', $key ) !== 1 ) === [] && array_filter( array_merge( $wordsDe, $wordsEn ), static fn( string $text ): bool => trim( $text ) === '' ) === []
 	&& $wordsDe !== $wordsEn && str_contains( $wordsDe['[[/feature/collections/filter/shown]]'], '{shown}' ) === true && str_contains( $wordsDe['[[/feature/collections/filter/shown]]'], '{total}' ) === true
 	&& str_contains( $wordsEn['[[/feature/collections/filter/shown]]'], '{shown}' ) === true && str_contains( $wordsEn['[[/feature/collections/filter/shown]]'], '{total}' ) === true );
@@ -1032,9 +1026,9 @@ $active['/nino/modules'] = [];
 \Nino\AppData::writeContentData( $active, [ '/nino/modules', '/nino/locales/available', '/nino/locales/native' ] );
 $activated = \Nino\Features::activate( $active, 'collections' );
 $de = \Nino\Filesystem::getFileContent( $active, '/text/de_DE.php', [] );
-check( 'activation lists the class, records the version, and puts the four words into the text of both languages', $activated === true && in_array( '\\Nino\\Modules\\Collections', $active['/nino/modules'], true ) === true
+check( 'activation lists the class, records the version, and puts its words into the text of both languages', $activated === true && in_array( '\\Nino\\Modules\\Collections', $active['/nino/modules'], true ) === true
 	&& \Nino\Features::get( $active, 'collections' )['installed'] === '1.1.0' && ( $de['[[/feature/collections/filter/all]]'] ?? '' ) === $shippedDe['[[/feature/collections/filter/all]]']
-	&& count( array_filter( array_keys( (array) $de ), static fn( mixed $key ): bool => str_starts_with( (string) $key, '[[/feature/collections/' ) ) ) === 4
+	&& count( array_filter( array_keys( (array) $de ), static fn( mixed $key ): bool => str_starts_with( (string) $key, '[[/feature/collections/' ) ) ) === count( $shippedDe ) && $shippedDe !== []
 	&& ( \Nino\Filesystem::getFileContent( $active, '/text/en_US.php', [] )['[[/feature/collections/filter/all]]'] ?? '' ) === $shippedEn['[[/feature/collections/filter/all]]'] );
 $ignored = ninoWarnings();
 
@@ -1142,16 +1136,16 @@ $demoWalk = static function( array $nodes ) use ( &$demoWalk, &$demoCalls ): voi
 };
 $demoWalk( $demoNodes );
 $demoLoops = array_values( array_filter( $demoCalls, static fn( array $call ): bool => $call['s'] === $demoType ) );
-check( '...it calls a table of the type first, so that the top of the picture shows it, and then two lists, the first with no look and so in the standard look, the table with at least three columns and at most four, and nothing of the project\'s',
-	array_column( $demoLoops, 'n' ) === [ 'collection-table', 'collection-list', 'collection-list' ] && count( array_filter( $demoCalls, static fn( array $call ): bool => $call['n'] === 'collection-col' ) ) >= 3
-	&& count( array_filter( $demoCalls, static fn( array $call ): bool => $call['n'] === 'collection-col' ) ) <= 4 && array_filter( $demoCalls, static fn( array $call ): bool => $call['s'] !== '' && $call['s'] !== $demoType && $call['s'][0] !== '.' ) === [] );
+$demoFields = array_values( array_filter( $demoCalls, static fn( array $call ): bool => $call['n'] === 'table-cell' && $call['s'] !== '' ) );
+check( '...it calls a table of Basis first, with a collection of the type, so that the top of the picture shows it, and then two lists, the first with no look and so in the standard look, the table with at least three columns and at most four, and nothing of the project\'s',
+	array_column( $demoLoops, 'n' ) === [ 'collection', 'collection-list', 'collection-list' ] && array_search( 'table', array_column( $demoCalls, 'n' ), true ) < array_search( 'collection-list', array_column( $demoCalls, 'n' ), true ) && count( $demoFields ) >= 3 && count( $demoFields ) <= 4
+	&& array_filter( $demoCalls, static fn( array $call ): bool => $call['s'] !== '' && $call['s'] !== $demoType && $call['s'][0] !== '.' ) === [] );
 
 $demoHtml = \Nino\Html::renderSource( $demoSite, $demoSource );
-check( 'drawn, it has one row of each of the two lists for each element of the type, the three first rows of the table, a heading for each column and no bracket left in the page',
-	substr_count( $demoHtml, '<li class="collection-list-row"' ) === 2 * $demoElements && substr_count( $demoHtml, '<tr class="collection-table-row"' ) === 3 && $demoElements === 6
-	&& substr_count( $demoHtml, '<th' ) >= count( array_filter( $demoCalls, static fn( array $call ): bool => $call['n'] === 'collection-col' ) ) && str_contains( $demoHtml, '[' ) === false && str_contains( $demoHtml, '[[' ) === false && ninoWarnings() === [] );
-$demoCols = array_values( array_filter( $demoCalls, static fn( array $call ): bool => $call['n'] === 'collection-col' ) );
-check( '...the price is the last column of the table, which is the one the look of the price list sets at the end of the row', $demoCols !== [] && end( $demoCols )['s'] === '.price' );
+check( 'drawn, it has one row of each of the two lists for each element of the type, the head and the three first rows of the table, a heading for each column and no bracket left in the page',
+	substr_count( $demoHtml, '<li class="collection-list-row"' ) === 2 * $demoElements && substr_count( $demoHtml, '<tr class="table-row"' ) === 4 && $demoElements === 6
+	&& substr_count( $demoHtml, '<th' ) >= count( $demoFields ) && str_contains( $demoHtml, '[' ) === false && str_contains( $demoHtml, '[[' ) === false && ninoWarnings() === [] );
+check( '...the price is the last column of the table, which is the one the look of the price list sets at the end of the row', $demoFields !== [] && end( $demoFields )['s'] === '.price' );
 check( '...whatever types the project has: with none of its own the demo is drawn the same',
 	( static function() use ( $demoSite, $demoSource, $demoHtml ): bool {
 
@@ -1161,7 +1155,7 @@ check( '...whatever types the project has: with none of its own the demo is draw
 		$demoSite['./nino/elements/cache'] = [];
 
 		// The id of a caption counts the tables of the request
-		$plain = static fn( string $html ): string => (string) preg_replace( '/collection-table-\d+/', 'collection-table-N', $html );
+		$plain = static fn( string $html ): string => (string) preg_replace( '/table-\d+/', 'table-N', $html );
 
 		return $plain( \Nino\Html::renderSource( $demoSite, $demoSource ) ) === $plain( $demoHtml );
 	} )() );
@@ -1204,9 +1198,9 @@ foreach( $blockKeys as $blockKey ) {
 		$block !== null && $block['wrap'] === 'section-wrap' && ( $blockWalk( $block['tree'], $demoType )['s'] ?? '' ) === $demoType && \Nino\Components::check( $blockSite, $block['tree'] ) === [] );
 }
 
-check( 'drawn, the list has one row and the table one row for each element of the type and a heading for each of its four columns, and no bracket is left in either',
-	substr_count( $blockDrawn['list-over-elements'], '<li class="collection-list-row"' ) === $demoElements && substr_count( $blockDrawn['table-over-elements'], '<tr class="collection-table-row"' ) === $demoElements
-	&& preg_match_all( '#<th class="collection-col[^"]*" scope="col">[^<]+</th>#', $blockDrawn['table-over-elements'] ) === 4
+check( 'drawn, the list has one row and the table one row for each element of the type, and a head with one heading for each of its four columns, and no bracket is left in either',
+	substr_count( $blockDrawn['list-over-elements'], '<li class="collection-list-row"' ) === $demoElements && substr_count( $blockDrawn['table-over-elements'], '<tr class="table-row"' ) === $demoElements + 1
+	&& preg_match_all( '#<th class="table-cell[^"]*" scope="col">[^<]+</th>#', $blockDrawn['table-over-elements'] ) === 4
 	&& str_contains( $blockDrawn['list-over-elements']. $blockDrawn['table-over-elements'], '[' ) === false && ninoWarnings() === [] );
 
 // the row of logos: drawn over the example elements it has a picture and a link for each, and over a type of the project - the three fields a

@@ -7190,12 +7190,11 @@
 	// The templates the calls of the head and of the foot of a page name: the same as Tree::FRAME_CALLS
 	const FRAME_CALLS = [ '/templates/html-header', '/templates/html-footer' ];
 	// A loop that is put into a block of the library is complete at once: the placeholder type of the kernel and a pattern that shows its elements - what the blocks of the collections
-	// have as theirs: a list with the title of an element, a table with two columns, a collection with a card of a title and a text. The headings of the columns are words of the block.
-	// A collection in a slider, in tabs or in an accordion has the child of that container as its pattern (LOOP_CHILDREN): the register takes no card there, and the library
+	// have as theirs: a list with the title of an element, a collection with a card of a title and a text.
+	// A collection in a slider, in tabs, in an accordion or in a table has the child of that container as its pattern (LOOP_CHILDREN): the register takes no card there, and the library
 	// refuses a block that holds one - measured on the block sheet of the Theme lab: preview and save answer 403
 	const LOOP_PATTERNS = {
 		'collection-list'		: { a : { sort : 'title' }, c : [ { n : 'text', s : '.title', a : {}, c : null } ], words : {} },
-		'collection-table'	: { a : {}, c : [ { n : 'collection-col', s : '.title', a : { title : '~heading-title', rowhead : true }, c : null }, { n : 'collection-col', s : '.text', a : { title : '~heading-text' }, c : null } ], words : { 'heading-title' : 'Titel', 'heading-text' : 'Text' } },
 		'collection'				: { a : {}, c : [ { n : 'section-col', s : '', a : { size : '100 m:50', look : 'card' }, c : [ { n : 'section-title', s : '.title', a : { tag : 'h3', size : 's' }, c : null }, { n : 'text', s : '.text', a : {}, c : null } ] } ], words : {} },
 	};
 	// The pattern of a collection by the container it is put into: the one child that container takes, with the title and the text of the element
@@ -7203,6 +7202,7 @@
 		'slider'		: [ { n : 'slide', s : '', a : {}, c : [ { n : 'text', s : '.title', a : { format : 'inline', size : 'l' }, c : null }, { n : 'text', s : '.text', a : {}, c : null } ] } ],
 		'tabs'		: [ { n : 'tab', s : '', a : { title : '.title' }, c : [ { n : 'text', s : '.text', a : {}, c : null } ] } ],
 		'accordion'	: [ { n : 'accordion-item', s : '', a : { title : '.title' }, c : [ { n : 'text', s : '.text', a : {}, c : null } ] } ],
+		'table'		: [ { n : 'table-row', s : '', a : {}, c : [ { n : 'table-cell', s : '.title', a : {}, c : null }, { n : 'table-cell', s : '.text', a : {}, c : null } ] } ],
 	};
 	const LENGTHS = [ [ 'short', 3 ], [ 'line', 8 ], [ 'paragraph', 30 ], [ 'long', 80 ] ];
 	const LOREM = 'lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore et dolore magna aliqua enim ad minim veniam quis nostrud exercitation ullamco laboris nisi aliquip ex ea commodo consequat duis aute irure in reprehenderit voluptate velit esse cillum fugiat nulla pariatur excepteur sint occaecat cupidatat non proident sunt culpa qui officia deserunt mollit anim id est laborum'.split( ' ' );
@@ -9930,6 +9930,17 @@
 		return tag;
 	};
 
+	// A text of the format lines is shown in its field with a line where the value has a <br>, <br/> or <br />, and written back with a <br> for each line of the field: the
+	// server makes a <br> of a newline and drops a break at either end, so what is saved for the same lines is what it was for the same <br>. Tabs and every other character
+	// stay as they are - a text of a table is pasted with tabs, and "&amp;", "&lt;" and the tags are the value's, not the field's
+	const linesShown = function( value ) {
+		return String( value ).replace( /<br\s*\/?>/gi, '\n' );
+	};
+
+	const linesSaved = function( typed ) {
+		return String( typed ).replace( /\r\n?|\n/g, '<br>' );
+	};
+
 	// The text a call reads and this page writes: one field, in the language of the view - a fixed text for every language -, whose change is one step of the undo
 	const textRow = function( rel, step ) {
 
@@ -9939,12 +9950,13 @@
 		const format = first === true ? read.source.format : 'plain';
 		const rich = first === true && read.kind === 'text' && format !== 'plain' && format !== 'inline';
 		const now = function() { return fixed === true ? String( ( relNode( rel ).a ?? {} ).text ?? '' ) : textOf( step.key ) };
+		const lines = first === true && read.kind === 'text' && format === 'lines';
 		const value = now();
-		const options = { key : rel+ ':'+ ( read.attr === '' ? 'content' : read.attr ), label : read.label, value : value };
+		const options = { key : rel+ ':'+ ( read.attr === '' ? 'content' : read.attr ), label : read.label, value : lines === true ? linesShown( value ) : value };
 
 		// A text the language of the view has none of is shown as the page shows it - the text of the next language - and says so: the field begins empty
 		if( fixed === false && value.trim() === '' && fallbackText( step.key ) !== '' ) {
-			options.placeholder = fallbackText( step.key );
+			options.placeholder = lines === true ? linesShown( fallbackText( step.key ) ) : fallbackText( step.key );
 			options.note = word( 'hint/missing', Nino.adminUi.localeName( S.locale ) );
 		}
 
@@ -9955,7 +9967,12 @@
 
 		field.querySelector('span').appendChild( languageTag( fixed ) );
 		field.querySelector( rich === true ? 'textarea' : 'input' ).addEventListener( 'change', function( event ) {
-			settle( { kind : fixed === true ? 'fixed' : 'text', key : step.key, format : format }, absOf( rel ), event.target.value, now(), true );
+
+			// What the field shows of the value is no change; the value, which may spell a break otherwise, stays as it is until the lines are changed
+			if( lines === true && event.target.value === linesShown( now() ) )
+				return;
+
+			settle( { kind : fixed === true ? 'fixed' : 'text', key : step.key, format : format }, absOf( rel ), lines === true ? linesSaved( event.target.value ) : event.target.value, now(), true );
 		} );
 
 		return field;

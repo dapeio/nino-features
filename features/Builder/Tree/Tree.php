@@ -1631,8 +1631,11 @@ namespace Nino\Modules\Builder {
 				$inner = $idName !== '' && self::isId( $given[$idName] ?? null ) === true ? (string) $given[$idName] : $scope;
 				$source = (string) ( $schema['source'] ?? 'none' );
 
-				// What a loop shows is a type of elements, and a type the project has
-				if( ( $schema['children'] ?? '' ) === 'nodes' && is_string( $node['s'] ?? null ) === true && $node['s'] !== '' )
+				// What a loop shows is a type of elements, and a type the project has. A call that holds nodes and has a source of its own - the table, whose first word is a text - is no loop:
+				// the first word of a loop is its type because the loop has no source
+				$loops = ( $schema['children'] ?? '' ) === 'nodes' && $source === 'none';
+
+				if( $loops === true && is_string( $node['s'] ?? null ) === true && $node['s'] !== '' )
 					$out[] = [ $node['n'], '', $node['s'], 'type', $inner, $loop ];
 
 				// The text="..." of a call is its first word and no source: what it was before is not read
@@ -1644,7 +1647,7 @@ namespace Nino\Modules\Builder {
 						$out[] = [ $node['n'], (string) $attribute, $given[$attribute], (string) $declared['type'], $inner, $loop ];
 
 				// A loop is a call that holds calls and names a type of elements as its first word
-				$type = ( $schema['children'] ?? '' ) === 'nodes' && is_string( $node['s'] ?? null ) === true && ( preg_match( self::TYPE, $node['s'] ) === 1 || isset( \Nino\Elements::PLACEHOLDERS[$node['s']] ) === true ) ? $node['s'] : $loop;
+				$type = $loops === true && is_string( $node['s'] ?? null ) === true && ( preg_match( self::TYPE, $node['s'] ) === 1 || isset( \Nino\Elements::PLACEHOLDERS[$node['s']] ) === true ) ? $node['s'] : $loop;
 
 				if( is_array( $node['c'] ?? null ) === true )
 					self::_references( $node['c'], $registry, $inner, $type, $out );

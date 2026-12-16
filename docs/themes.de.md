@@ -254,15 +254,16 @@ Eine Gruppe von Komponenten bietet Tokens an: einen Namen `<component>.<name>`, 
 <!-- table: constants -->
 | Art | Konstante | Was ein Theme schreibt |
 | --- | --- | --- |
-| alle Arten | `Components::KINDS` | `space`, `text`, `length`, `number`, `time`, `choice`, `colour`, `font` |
+| alle Arten | `Components::KINDS` | `space`, `text`, `length`, `number`, `time`, `choice`, `colour`, `font`, `gradient` |
 | die Rollen einer Farbe | `Components::COLOURS` | `ink`, `ink-quiet`, `accent`, `second`, `line`, `ground` |
 | die Worte einer Schrift | `Components::FONTS` | `title`, `text`, `button`, `mono` |
-| die Gründe | `Components::GROUNDS` | `none`, `base`, `alt`, `tint`, `primary`, `dark` |
+| die Gründe | `Components::GROUNDS` | `none`, `base`, `alt`, `tint`, `primary`, `dark`, `gradient-1`, `gradient-2` |
 
 - `space`, `text`, `length` nehmen einen Anteil des Standards, `120%` (1% bis 1000%), oder eine Länge mit Einheit: `rem`, `px`, `em`, `ch`, `vw`, `vh` oder `0`. Ein Anteil verhält sich wie der Standard: ein fließender Standard bleibt fließend. Bei einem Token `space` oder `text` wächst eine Länge in `rem`, `px`, `ch`, `vw` oder `vh` mit den Größen des Projekts; `em` bleibt, wie geschrieben. Ein Token `length`, das als vorzeichenfähig gekennzeichnet ist, darf ein Minus nehmen, `-0.02em`. Nichts anderes ist ein Wert: kein `calc()`, kein `var()`.
 - `number` nimmt eine Zahl innerhalb der Grenzen des Tokens, auf seinen Schritten; `time` nimmt `0.3s` oder `150ms`; `choice` nimmt eines der Worte, die das Token aufführt.
 - `colour` nimmt eine Rolle der Marke, als Wort allein geschrieben (`accent`), nie eine Farbe; das Stylesheet schreibt `var(--brand-accent)`. Ein Farb-Token wird auch auf jedem Grund gesetzt, damit es mit der Schriftfarbe dieses Grundes ausgerechnet wird.
 - `font` nimmt `title`, `text`, `button` oder `mono`.
+- `gradient` nimmt `none`, `gradient-1` oder `gradient-2`; das Stylesheet schreibt `none` oder `var(--page-gradient-1)` und daneben `--<token>-on`, die Schrift, die auf diesem Verlauf lesbar ist (`initial` bei `none`, damit ein Stil oder ein Zusatz, der `none` setzt, die Schrift des Verlaufs von `:root` nicht behält).
 
 Die Tokens der Seite gehören dem Kernel. Der Teil der Seite nennt sie ohne `--page-`; die dritte Spalte ist der Standard:
 
@@ -291,6 +292,14 @@ Die Tokens der Seite gehören dem Kernel. Der Teil der Seite nennt sie ohne `--p
 | `field-fill` | `choice` | `ground` |
 | `motion` | `time` | `.15s` |
 | `scroll-pad` | `space` | `calc( 3rem + 2 * var(--page-space-3) )` |
+| `gradient-1` | `choice` | `initial` |
+| `gradient-1-angle` | `number` | `135` |
+| `gradient-1-start` | `number` | `0` |
+| `gradient-1-end` | `number` | `100` |
+| `gradient-2` | `choice` | `initial` |
+| `gradient-2-angle` | `number` | `135` |
+| `gradient-2-start` | `number` | `0` |
+| `gradient-2-end` | `number` | `100` |
 
 Die vier `field-`-Tokens sagen, wie jedes Feld der Website aussieht – das Kontaktformular, das Formular, die Newsletter-Anmeldung, die Suche und das Passwort eines geschützten Bereichs: `field-fill` ist `ground`, `tint`, `ink` oder `none` (nur eine Linie unter dem Feld), und eine Rundung, die eine Komponente für ihre eigenen Felder setzt, geht vor `field-radius`.
 
@@ -407,6 +416,17 @@ Eine `id` an einem Kind in einer Schleife entfällt, weil jede Runde sie trüge;
 [/tabs]
 ```
 
+Eine Tabelle nimmt Zeilen aus Elementen auf dieselbe Weise: `[collection /type]` steht unmittelbar in `[table]`, und jede Runde ergibt eine `[table-row]` aus `[table-cell]`. Eine Zelle hält einen festen Text, `[table-cell text="Preis"]`, oder liest ein Feld des Elements, `[table-cell .price as="currency"]`, und `as` schreibt das Feld in der Sprache der Seite als Zahl, Betrag, Prozentwert oder Datum. Die erste Zeile der Tabelle ist ihr Kopf: von Hand vor der Schleife geschrieben, wie unten, oder die erste Runde. `rowhead` macht die erste Zelle jeder Zeile zur Überschrift, und eine Zelle, die nur eine Zahl ist, steht rechts. Unter einem `[collection-filter]` wird die Schleife einer Tabelle gefiltert, und um eine Zeile kommt kein Kasten: die Zeile selbst wird verborgen. Die Zeilen und die Schleife stehen in einer Tabelle, die unmittelbar in einer Spalte steht; in einem Reiter, einem Akkordeon oder einem Slider wird nur die Tabelle aus einem Text, `[table text="..."]`, angeboten.
+
+```
+[table caption="Preise"]
+	[table-row][table-cell text="Leistung"][table-cell text="Preis"][/table-row]
+	[collection /_placeholder limit="3"]
+		[table-row][table-cell .title][table-cell .price as="currency"][/table-row]
+	[/collection]
+[/table]
+```
+
 ## Kopf- und Fußbereich aus dem Theme
 
 Der Kopf- und der Fußbereich der Website sind Blocks des Arbeits-Themes. `theme.json` nennt sie unter `frames`: `"frames": { "header": "<Block>", "footer": "<Block>" }` - der Schlüssel eines Blocks der Kategorie `header` oder `footer`, einer je Seite, beide freiwillig. Ein Block einer anderen Kategorie wird vom Prüfer abgewiesen (`frames-side`); ein Block, den das Theme nicht hat, ist kein Fehler der Datei, das Theme lässt sich auch ohne ihn übernehmen.
@@ -449,7 +469,7 @@ Im Blockpool, den **Aus Pool importieren** öffnet, pflegst Du auch eigene Block
 
 **Aus Pool importieren** in der Leiste, vor **Speichern**, öffnet den Blockpool als Fenster über die ganze Werkbank, überschrieben mit **Blocks importieren**; das Fenster hat keine eigene Adresse, und Escape, die Schaltfläche **Schließen** und die Zurück-Schaltfläche des Browsers schließen es. Es listet die Blocks aller Quellen in einer Ansicht: den Pool des Projekts und jedes Theme, aus dem Du importieren kannst. Es wird für eine Art von Aufruf geöffnet und listet nur die Blocks dieser Art: aus **Blocks** die Blocks der Seiten, aus der Liste eines Ortes in **Kopf & Fuß** die Kopfbereiche (**Kopfbereiche importieren**) oder die Fußbereiche (**Fußbereiche importieren**). Was Du darin gewählt hast - die Ansicht, die Quelle, die Kategorie und die Suche -, bleibt für jede Art von Aufruf erhalten.
 
-Das Fenster hat zwei Ebenen. Die erste hat eine Live-Kachel je Block, die Form `block.tpl` allein auf einer Seite der Website im Stylesheet des Arbeits-Themes, oder eine Tabelle mit einer Zeile je Block; darüber stehen die Kategorien mit ihrer Anzahl, eine Suche, die Wahl der Quelle und der Schalter der Ansicht (drei oder vier Kacheln je Zeile oder die Tabelle). Eine Kachel nennt ihre Quelle und ihren Schlüssel, denn derselbe Schlüssel kann in mehreren Quellen vorkommen. Ein Block, den der Kernel nicht liest oder der ein ausgeschaltetes Feature braucht, sagt das in seinem Bild und lässt sich nicht öffnen. Ein Klick auf einen Block öffnet die zweite Ebene, mit dem Titel „Formen von“ und dem Namen des Blocks, mit dem Weg zurück „Zurück zu den Blocks“: Jede Form - `block.tpl`, die **Grundform**, und jede Variante - hat eine eigene Kachel oder Zeile mit einem Kästchen zum Ankreuzen. Eine Form, die `block.json` aus der Auswahl einer Seite ausblendet, wird trotzdem aufgelistet, mit dem Kennzeichen **Ausgeblendet**. **Alle auswählen** kreuzt jede Form an, die sich importieren lässt, und **Importieren** bringt die angekreuzten Formen in das Arbeits-Theme und keine anderen. **Aus Pool importieren** in der Leiste der Formen eines Blocks öffnet das Fenster auf dieser Ebene, mit den Formen der Blocks dieses Schlüssels aus allen Quellen.
+Das Fenster hat eine Ebene. Es zeigt eine Live-Kachel je Form jedes Blocks, die Form auf einer Seite der Website im Stylesheet des Arbeits-Themes, oder eine Tabelle mit einer Zeile je Form (ihr Kästchen, ihr Name, ihre Kategorie und ihre Quelle); die Blocks stehen in der Folge einer Seite, nach Kategorie, dann `rank`, dann Schlüssel (die Köpfe und die Füße nach `rank`), und die Formen eines Blocks stehen beisammen, `block.tpl` - die **Grundform** - zuerst und danach die Varianten. Darüber stehen die Kategorien mit ihrer Anzahl, eine Suche, die Wahl der Quelle und der Schalter der Ansicht (drei oder vier Kacheln je Zeile oder die Tabelle); die Anzahlen zählen Formen. Eine Kachel nennt ihren Block, ihre Form, ihre Quelle und ihren Schlüssel, denn derselbe Schlüssel kann in mehreren Quellen vorkommen. Eine Form, die der Kernel nicht liest oder die ein ausgeschaltetes Feature braucht, sagt das in ihrem Bild und lässt sich nicht importieren. Eine Form, die `block.json` aus der Auswahl einer Seite ausblendet, wird trotzdem aufgelistet, mit dem Kennzeichen **Ausgeblendet**. Jede Form hat ein Kästchen zum Ankreuzen, und ein Klick auf ihr Bild kreuzt sie ebenfalls an. Die Leiste über den Kacheln sagt, wie viele Formen angekreuzt sind, **Auswahl aufheben** gibt die Auswahl auf, und **Importieren** bringt die angekreuzten Formen in das Arbeits-Theme und keine anderen. Die Auswahl bleibt, wenn sich die Suche, die Kategorie, die Quelle, die Seite oder die Ansicht ändert, und die Zahl enthält auch die Formen, die die Suche oder eine Auswahl verbirgt. Lehnt der Server eine Anfrage ab, hält der Import dort an: Die Formen, die fehlgeschlagen sind, und die danach bleiben angekreuzt. Duplizieren und Löschen gelten für den ganzen Block, darum hat nur die Grundform ihre Schaltflächen. **Aus Pool importieren** in der Leiste der Formen eines Blocks öffnet das Fenster für die Formen der Blocks dieses Schlüssels aus allen Quellen, und **Alle auswählen** kreuzt dort jede Form an, die sich importieren lässt.
 
 Hat das Arbeits-Theme keinen Block dieses Schlüssels, kommt der Block als neuer Block mit `block.tpl` und den angekreuzten Formen, mit den Texten und Bildplätzen, die diese Formen lesen. Hat es einen, kommen die Formen als Varianten dazu und es entsteht keine Kopie des Blocks; die Texte und Bildplätze, die die neuen Formen lesen und dem Block fehlen, werden ergänzt, die vorhandenen bleiben. Eine Form, deren Schlüssel der Block schon hat, kommt unter dem nächsten freien Schlüssel (`lite` als `lite-2`, mit der Bezeichnung „Lite 2“ in jeder Sprache), und ebenso `block.tpl` der Quelle, das ein Block nur einmal hat: Es kommt als Variante mit der Bezeichnung seiner Grundform und einer Zahl, wo diese Bezeichnung vergeben ist. Ein Block hat höchstens acht Varianten; Formen, die mehr daraus machen würden, werden mit einem Satz abgelehnt, und nichts wird geschrieben. Das Fenster bleibt offen: Eine importierte Form sagt auf ihrer Kachel **Importiert**, und Du kannst die nächste importieren; das Lab liest das Arbeits-Theme neu, wenn Du das Fenster schließt, und der Fokus liegt wieder auf **Aus Pool importieren**.
 

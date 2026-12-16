@@ -9,7 +9,8 @@ declare(strict_types=1);
  *																						of values alone has no css. The folder is not there while the maintainer has put no entry in it: the suite then says so and holds what it can
  *
  *																						A. the folder pool-looks/ of the feature: what is in it, and no folder parts/ or looks/ beside it that the kernel would read as a part or the looks of the feature
- *																						B. each entry: listed without a reason, not off, one part.json with one look and its css and no other file, the key <component>-<look>, the word, the labels, the contract
+ *																						B. each entry: listed without a reason, not off, one part.json with one look and its css and no other file, the key <component>-<look>, the word, the labels, the contract; an addition (mod-<component>-<word>)
+																						 is one part.json with the values of one word of an axis of the kernel for its own component, and no css, no label, no tile
  *																						C. the rule of the build: no colour and no measure of its own in the css - the values are tokens of its component, of the page or of the brand
  *																						D. importing: every entry is taken into the working theme - in rounds of as many looks of a component as the working theme has room for - and the css of the website has the look
  *																						E. the values: the ones each look delivers, the checker of the kernel and the compiler take them all, round by round, without a word dropped, and the stylesheet writes them under the class of the look
@@ -27,6 +28,7 @@ require $root. '/tests/harness.php';
 
 use Nino\Modules\Theme;
 use Nino\Modules\ThemeLab;
+use Nino\Modules\ThemeLab\LookPool;
 
 /** The next request: the register is read anew and the modules start */
 function ldvRestart( array &$appData ): void {
@@ -98,6 +100,42 @@ function ldvValuesProblem( array $values, string $component ): string {
 	return $keys === $sorted ? '' : 'the names are not in order';
 }
 
+/**
+ *	What is wrong with the part.json of an entry that holds an addition, '' for nothing: the contract and one word of one axis of the kernel for one component, nothing but values of tokens of that component
+ *
+ *	@param		array 		&$appData
+ *	@param		string		$name					The key of the entry
+ *	@param		array			$json					The part.json, decoded
+ *	@param		string		$group				The folder below parts/
+ *
+ *	@return 	array											[ the problem or '', the component, the word, the axis ]
+ */
+function ldvModProblem( array &$appData, string $name, array $json, string $group ): array {
+
+	$component = (string) array_key_first( (array) ( $json['mods'] ?? [] ) );
+	$words = array_keys( (array) ( $json['mods'][$component] ?? [] ) );
+	$word = (string) ( $words[0] ?? '' );
+	$entry = (array) ( $json['mods'][$component][$word] ?? [] );
+	$axis = '';
+
+	foreach( \Nino\Components::MODS as $key => $of )
+		if( in_array( $word, $of, true ) === true )
+			$axis = (string) $key;
+
+	if( array_keys( $json ) !== [ 'contract', 'mods' ] || count( (array) $json['mods'] ) !== 1 || count( $words ) !== 1 )
+		$problem = 'part.json is more than the contract and one addition of one component';
+	elseif( $name !== LookPool::MOD_KEY. $component. '-'. $word || $group !== ( $appData[\Nino\Components::REGISTRY][$component]['group'] ?? '' ) )
+		$problem = 'key or folder does not say mod-<component>-<word>, or the part is no part of the group of the component';
+	elseif( $axis === '' || in_array( $word, (array) ( $appData[\Nino\Components::REGISTRY][$component]['looks'] ?? [] ), true ) === true )
+		$problem = 'the word is no addition of the kernel, or it is a look of the schema of the component';
+	elseif( array_keys( $entry ) !== [ 'tokens' ] || $entry['tokens'] === [] || ldvValuesProblem( (array) $entry['tokens'], $component ) !== '' )
+		$problem = 'the addition says more than values of tokens of its own component'. ( ldvValuesProblem( (array) ( $entry['tokens'] ?? [] ), $component ) !== '' ? ': '. ldvValuesProblem( (array) $entry['tokens'], $component ) : '' );
+	else
+		$problem = '';
+
+	return [ $problem, $component, $word, $axis ];
+}
+
 /** One action of the panel of the lab, as the workbench sends it */
 function ldvCall( array &$appData, string $action, array $data = [] ): array {
 
@@ -162,6 +200,7 @@ echo "\nB. The entries\n";
 
 $problems = [];
 $looks = [];
+$mods = [];
 
 foreach( $names as $name ) {
 
@@ -182,6 +221,24 @@ foreach( $names as $name ) {
 	}
 
 	$json = (array) json_decode( $files[$parts[0]], true );
+
+	// An addition: the values of one word of one axis of the kernel for a component of the register, and nothing else - no css, no label, no ground, no directions
+	if( str_starts_with( $name, LookPool::MOD_KEY ) === true ) {
+
+		[ $problem, $component, $word, $axis ] = ldvModProblem( $appData, $name, $json, basename( dirname( $parts[0] ) ) );
+
+		if( $css !== [] )
+			$problems[$name] = 'the entry has css';
+		elseif( $problem !== '' )
+			$problems[$name] = $problem;
+		elseif( ( $row['kind'] ?? '' ) !== 'mod' || ( $row['component'] ?? '' ) !== $component || ( $row['word'] ?? '' ) !== $word || ( $row['axis'] ?? '' ) !== $axis || ( $row['labels'] ?? 'x' ) !== [] )
+			$problems[$name] = 'the list does not say what the entry says';
+		else
+			$mods[$name] = [ 'component' => $component, 'word' => $word, 'axis' => $axis, 'tokens' => (array) $json['mods'][$component][$word]['tokens'], 'group' => (string) $row['group'] ];
+
+		continue;
+	}
+
 	$component = (string) array_key_first( (array) ( $json['looks'] ?? [] ) );
 	$words = array_keys( (array) ( $json['looks'][$component] ?? [] ) );
 	$word = (string) ( $words[0] ?? '' );
@@ -203,10 +260,10 @@ foreach( $names as $name ) {
 		$looks[$name] = [ 'component' => $component, 'word' => $word, 'css' => $css === [] ? null : $files[$css[0]], 'tokens' => (array) ( $entry['tokens'] ?? [] ), 'ground' => $entry['ground'] ?? null, 'directions' => $entry['directions'] ?? null, 'group' => $row['group'] ?? '' ];
 }
 
-check( 'every look the feature delivers - '. count( $names ). ' - is an entry to the check of the look pool, one look of one component, with a word of its own, its key and its labels'. ( $problems !== [] ? ': '. json_encode( $problems ) : '' ), $problems === [] );
+check( 'every entry the feature delivers - '. count( $names ). ' - is an entry to the check of the look pool, one look of one component, with a word of its own, its key and its labels, or one addition of an axis of the kernel'. ( $problems !== [] ? ': '. json_encode( $problems ) : '' ), $problems === [] );
 
 // The page is no component of the register: its looks are the looks of the page
-check( 'the components the entries are of are all in the register of this project, and the page is the one that is not', array_diff( array_column( $looks, 'component' ), array_keys( $appData[\Nino\Components::REGISTRY] ), [ 'page' ] ) === [] && isset( $appData[\Nino\Components::REGISTRY]['page'] ) === false );
+check( 'the components the entries are of are all in the register of this project, and the page is the one that is not', array_diff( array_merge( array_column( $looks, 'component' ), array_column( $mods, 'component' ) ), array_keys( $appData[\Nino\Components::REGISTRY] ), [ 'page' ] ) === [] && isset( $appData[\Nino\Components::REGISTRY]['page'] ) === false );
 
 echo "\nC. The rule of the build\n";
 
@@ -315,6 +372,39 @@ foreach( $rounds as $round => $names ) {
 			$absent[] = $name;
 	}
 }
+
+// An addition is no look and takes no room of a component: each is imported once, into the working theme as the last round left it, and the compiler writes the rule of its class
+$modsTaken = [];
+$modsRefused = [];
+$modsLacking = [];
+$modsCompiled = [];
+
+foreach( $mods as $name => $mod ) {
+
+	[ $status, $body ] = ldvCall( $appData, 'lookpool-take', [ 'entry' => $name, 'stamp' => Theme::stamp( $appData ) ] );
+	$status === 200 ? $modsTaken[] = $name : $modsRefused[$name] = [ $status, $body['code'] ?? '' ];
+}
+
+$modFiles = Theme::current( $appData )['files'];
+$modCss = (string) ( Theme\Compiler::compile( $appData, $modFiles )['css'] ?? '' );
+$modGroups = \Nino\Components::groups( $appData );
+
+foreach( $mods as $name => $mod ) {
+
+	$part = (array) json_decode( (string) ( $modFiles['parts/'. $mod['group']. '/part.json'] ?? '' ), true );
+	$from = strpos( $modCss, '.'. $mod['component']. '--mod-'. $mod['word']. ' {' );
+	$rule = $from === false ? '' : (string) strstr( substr( $modCss, $from ), '}', true );
+
+	if( ( $part['mods'][$mod['component']][$mod['word']]['tokens'] ?? null ) !== $mod['tokens'] )
+		$modsLacking[$name][] = 'the part.json of the working theme';
+
+	foreach( $mod['tokens'] as $key => $value )
+		if( str_contains( $rule, $modGroups[$mod['group']]['tokens'][$key]['token']. ': '. \Nino\Components::written( $modGroups[$mod['group']]['tokens'][$key], $value ). ';' ) === false )
+			$modsLacking[$name][] = 'the rule of '. $key. ' in the stylesheet';
+}
+
+check( 'the working theme takes every addition, whatever its components hold of looks'. ( $modsRefused !== [] ? ': '. json_encode( $modsRefused ) : '' ), $modsRefused === [] && $modsTaken === array_keys( $mods ) );
+check( 'each addition is in the part.json of the working theme as it is delivered, and the stylesheet writes its values under the class of its word'. ( $modsLacking !== [] ? ': '. json_encode( $modsLacking ) : '' ), $modsLacking === [] );
 
 sort( $taken );
 

@@ -272,7 +272,7 @@ foreach( [ 'basis', 'design', 'probe', 'theme' ] as $key )
 
 $appData['/nino/modules'] = (array) ( \Nino\Filesystem::getFileContent( $appData, '/config.php', [] )['/nino/modules'] ?? [] );
 themeRestart( $appData );
-check( 'the project has the groups of Basis and the group of the fixture with a token of every kind, and starts without a warning', array_keys( \Nino\Components::groups( $appData ) ) === [ 'accordion', 'button', 'loop', 'footer', 'header', 'text', 'icon', 'image', 'quote', 'section', 'probe' ] && ninoWarnings() === [] );
+check( 'the project has the groups of Basis and the group of the fixture with a token of every kind, and starts without a warning', array_keys( \Nino\Components::groups( $appData ) ) === [ 'accordion', 'button', 'loop', 'footer', 'header', 'text', 'icon', 'image', 'quote', 'section', 'table', 'probe' ] && ninoWarnings() === [] );
 check( 'the paths: the working theme, the themes of the project, the output and the lock, below the data of the project', Theme::CURRENT === '/data/theme/current' && Theme::OWN === '/data/theme/own' && Theme::LOOKS === '/data/theme/live/looks.php'
 	&& Theme::REPORT === '/data/theme/live/report.php' && Theme::SHEET === '/assets/theme.css' && Theme::LOCK === '/data/theme/state.lock' && Store::dir( $appData ) === $current );
 check( 'there is no working theme before the first write: no theme website, nothing built, no source of the shipped kind', Theme::isTheme( $appData ) === false && Theme::build( $appData ) === [ 'problem' => null, 'built' => false, 'report' => null ]
@@ -593,8 +593,8 @@ check( 'the tokens of the components are written by their kinds, in the order of
 		'--probe-box-radius' => '999px', '--probe-box-size' => 'calc( 1.5rem * var(--brand-scale-text) )', '--probe-box-weight' => '600',
 		'--section-col-radius' => 'calc( ( var(--page-radius) ) * 1.5 )', '--section-title-transform' => 'uppercase', '--section-wrap-space' => 'calc( 3rem * var(--brand-scale-space) )',
 	] );
-check( 'each kind of token of the kernel is among them: space, text, length, number, time, choice, colour and font - the kinds Basis has no token of among them (time, colour)',
-	array_values( array_unique( array_column( array_map( static fn( string $key ): array => \Nino\Components::groups( $appData )['probe']['tokens'][$key], array_keys( \Nino\Components::groups( $appData )['probe']['tokens'] ) ), 'kind' ) ) ) === [ 'space', 'text', 'length', 'number', 'time', 'choice', 'colour', 'font' ] );
+check( 'each kind of token of the kernel is among them: space, text, length, number, time, choice, colour, font and gradient - the kinds Basis has no token of among them (time, colour, gradient)',
+	array_values( array_unique( array_column( array_map( static fn( string $key ): array => \Nino\Components::groups( $appData )['probe']['tokens'][$key], array_keys( \Nino\Components::groups( $appData )['probe']['tokens'] ) ), 'kind' ) ) ) === [ 'space', 'text', 'length', 'number', 'time', 'choice', 'colour', 'font', 'gradient' ] );
 
 $order = [ strpos( $css, '/* nino-theme ' ), strpos( $css, ':root {' ), strrpos( $css, ':root {' ), strpos( $css, '/* part probe */' ), strpos( $css, '/* part section */' ), strpos( $css, '/* look probe-box.calm */' ), strpos( $css, '/* look section-wrap.band */' ), strpos( $css, '/* theme.css */' ) ];
 check( 'the order of the file: the head, the tokens of the page, the tokens of the components, the css of each part, the css of each look, the theme.css of the theme - and no word of the brand',
@@ -799,6 +799,49 @@ check( 'a theme that sets a token of the kind colour writes it on :root and unde
 check( 'no other kind is written there, and a colour is not written on the rule of :root: a share, a number, a choice, a duration, a font, a length with a minus as it is',
 	array_diff_key( $plain, [ '--probe-box-case' => 1, '--probe-box-face' => 1, '--probe-box-fade' => 1, '--probe-box-gap' => 1, '--probe-box-radius' => 1, '--probe-box-size' => 1, '--probe-box-weight' => 1 ] ) === [ '--section-subtitle-tracking' => '-1px', '--section-title-tracking' => '-0.02em', '--section-title-transform' => 'uppercase' ]
 	&& isset( $plain['--probe-box-ink'] ) === false && isset( $plain['--section-title-colour'] ) === false && substr_count( $css, ':root {' ) === 2 );
+
+// The gradients: the switch of a page gradient is written as --page-gradient-<n>-off and never as the gradient itself, a token of the kind gradient has the writing on it beside it (initial where
+// it is none, since the property is inherited), in the tokens of the theme, in a look of a component, in an addition and in a look of the page
+$gradientFiles = themeFiles( 'probe-gradient' );
+$gradientPage = (array) json_decode( $gradientFiles['parts/page/part.json'], true );
+$gradientPage['tokens'] = [ 'gradient-1' => 'none', 'gradient-1-angle' => '90', 'gradient-1-start' => '10', 'gradient-2' => 'initial', 'gradient-2-end' => '80' ];
+$gradientPage['looks']['page'] = [ 'narrow' => [ 'label' => 'Narrow', 'tokens' => [ 'gradient-1' => 'initial', 'gradient-2' => 'none', 'gradient-2-angle' => '45' ] ] ];
+$gradientFiles['parts/page/part.json'] = $json( $gradientPage );
+$gradientProbe = (array) json_decode( $gradientFiles['parts/probe/part.json'], true );
+$gradientProbe['tokens']['probe-box.fill'] = 'gradient-1';
+$gradientProbe['looks']['probe-box']['flat'] = [ 'label' => 'Flat', 'tokens' => [ 'probe-box.fill' => 'none' ] ];
+$gradientProbe['looks']['probe-box']['second'] = [ 'label' => 'Second', 'tokens' => [ 'probe-box.fill' => 'gradient-2' ] ];
+$gradientProbe['mods'] = [ 'probe-box' => [ 'shadow' => [ 'tokens' => [ 'probe-box.fill' => 'none' ] ] ] ];
+$gradientFiles['parts/probe/part.json'] = $json( $gradientProbe );
+$put = Theme::write( $appData, $gradientFiles, Theme::stamp( $appData ) );
+$css = (string) file_get_contents( $sheet );
+$report = Theme::report( $appData );
+$gradientRoot = $root( $css, 0 );
+check( 'a theme that sets the gradients of the page is a theme and builds with nothing dropped',
+	\Nino\Packages::check( $appData, 'theme', $gradientFiles ) === null && $put['problem'] === null && $report['dropped'] === [] );
+check( 'the switch of a gradient of the page is written as --page-gradient-<n>-off - none, and initial where the theme says on - with the writing on the gradient behind it (--page-gradient-<n>-on: initial for none, the writing of the brand for on), in the order of the list, with the angle, the beginning and the end as numbers, and never as the gradient itself',
+	array_intersect_key( $gradientRoot, array_flip( [ '--page-gradient-1', '--page-gradient-2' ] ) ) === [] && $gradientRoot === [ '--page-gradient-1-off' => 'none', '--page-gradient-1-on' => 'initial', '--page-gradient-1-angle' => '90', '--page-gradient-1-start' => '10', '--page-gradient-2-off' => 'initial', '--page-gradient-2-on' => 'var(--brand-on-gradient-2)', '--page-gradient-2-end' => '80' ]
+	&& str_contains( $css, '--page-gradient-1:' ) === false && str_contains( $css, '--page-gradient-2:' ) === false );
+$gradientBlocks = $root( $css, 1 );
+check( 'a token of the kind gradient is written with the writing on it beside it, --probe-box-fill-on: var(--page-gradient-1-on) for a gradient, which is initial where the page switches the gradient off, in the tokens of the components',
+	( $gradientBlocks['--probe-box-fill'] ?? '' ) === 'var(--page-gradient-1)' && ( $gradientBlocks['--probe-box-fill-on'] ?? '' ) === 'var(--page-gradient-1-on)' && array_search( '--probe-box-fill-on', array_keys( $gradientBlocks ), true ) === array_search( '--probe-box-fill', array_keys( $gradientBlocks ), true ) + 1 );
+check( 'a look of a component that sets the token to none writes -on: initial beside it, and one that sets a gradient writes the writing of that gradient - without it the look would inherit the writing of the gradient of :root',
+	str_contains( $css, ".probe-box--look-flat {\n\t--probe-box-fill: none;\n\t--probe-box-fill-on: initial;\n}" ) === true && str_contains( $css, ".probe-box--look-second {\n\t--probe-box-fill: var(--page-gradient-2);\n\t--probe-box-fill-on: var(--page-gradient-2-on);\n}" ) === true );
+check( 'an addition that sets the token to none writes -on: initial as well',
+	str_contains( $css, ".probe-box--mod-shadow {\n\t--probe-box-fill: none;\n\t--probe-box-fill-on: initial;\n}" ) === true );
+check( 'the values of a look of the page are written under :root.page--look-<look> as the theme writes them: the switch as --page-gradient-<n>-off with the writing on the gradient behind it, and the angle, never the gradient itself',
+	str_contains( $css, ":root.page--look-narrow {\n\t--page-gradient-1-off: initial;\n\t--page-gradient-1-on: var(--brand-on-gradient-1);\n\t--page-gradient-2-off: none;\n\t--page-gradient-2-on: initial;\n\t--page-gradient-2-angle: 45;\n}" ) === true && str_contains( $css, '--page-gradient-1:' ) === false );
+$gradientPage['tokens'] = [ 'gradient-1-angle' => '90deg' ];
+$gradientFiles['parts/page/part.json'] = $json( $gradientPage );
+check( 'an angle with a unit is no theme: a number is a number and the unit is the kernel\'s', \Nino\Packages::check( $appData, 'theme', $gradientFiles ) !== null );
+$gradientPage['tokens'] = [ 'gradient-1' => 'inherit', 'gradient-1-angle' => '361', 'gradient-2-start' => '90%' ];
+$gradientFiles['parts/page/part.json'] = $json( $gradientPage );
+$gradientProbe['tokens']['probe-box.fill'] = 'gradient-3';
+$gradientFiles['parts/probe/part.json'] = $json( $gradientProbe );
+$gradientDraft = Compiler::draft( $appData, $gradientFiles );
+check( 'a switch that is no word of its choice, an angle outside 0 to 360, a percent where a number is asked and a gradient that is none of the two are no value: no line of them is written, and the page has no rule of :root',
+	\Nino\Packages::check( $appData, 'theme', $gradientFiles ) === null && $gradientDraft !== '' && array_filter( array_keys( $root( $gradientDraft, 0 ) ), static fn( string $name ): bool => str_starts_with( $name, '--page-gradient' ) === true || $name === '--probe-box-fill' || $name === '--probe-box-fill-on' ) === []
+	&& preg_match_all( '/^:root \{$/m', $gradientDraft ) === 1 );
 
 $files['parts/header/part.json'] = $json( [ 'contract' => 'basis@^1.0', 'tokens' => [ 'header-actions.display' => 'none' ] ] );
 $put = Theme::write( $appData, $files, Theme::stamp( $appData ) );

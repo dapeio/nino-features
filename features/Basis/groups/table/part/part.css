@@ -1,0 +1,15 @@
+/*	table: in a box that scrolls on its own where the page is narrower than the columns, and that a keyboard reaches. A column is as wide as its words and no narrower than six rem	*/
+:root {
+	--table-pad: var(--page-space-2);
+	--table-line: var(--page-line);
+}
+.table-wrap { flex: 0 0 auto; width: 100%; max-width: 100%; overflow-x: auto; }
+.table-wrap:focus-visible { outline: 2px solid var(--brand-accent); outline-offset: 2px; }
+.table { width: 100%; border-collapse: collapse; }
+.table-caption { padding: var(--table-pad); text-align: start; font-weight: 600; color: var(--brand-ink-quiet); }
+.table-cell { min-width: 6rem; padding: var(--table-pad); border-bottom: var(--table-line) solid var(--brand-line); text-align: start; vertical-align: top; }
+.table-cell[scope="col"] { border-bottom-width: calc( var(--table-line) * 2 ); font-weight: 600; white-space: nowrap; }
+.table-cell[scope="row"] { font-weight: 600; }
+.table-cell--number { text-align: end; font-variant-numeric: tabular-nums; }
+/*	On paper every row is printed, the ones a filter hides too, and the table does not scroll	*/
+@media print { .table-wrap { overflow: visible; } .table-row[hidden] { display: table-row; } }

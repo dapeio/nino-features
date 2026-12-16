@@ -908,26 +908,33 @@
 	outline-offset: 2px;
 }
 
-/* The second level of the block pool: the forms of one block (or of the blocks of one key) with a box each. The bar has the way back, the title, how many are ticked and the buttons that act on them; the box sits in the bar of a tile */
-.theme-lab-pool-lightbox .theme-lab-pool-second {
-	display: grid;
-	gap: var(--nino-admin-space-3);
-	min-width: 0;
+/* The bar over the tiles of the block pool: how many forms are ticked, the way to give the choice up and the button that imports them; the box sits in the bar of a tile. The bar stays at the top of the window while the
+   tiles scroll under it, so that Import is in reach from the last tile of a page of 96, and the focus of a control that the browser scrolls into view is not hidden behind it. On a narrow window it breaks */
+.theme-lab-pool-lightbox .nino-admin-dialog-content:has( .theme-lab-pool-picked-bar ) {
+	scroll-padding-top: 4rem;
 }
 
-.theme-lab-pool-lightbox .theme-lab-pool-second-bar {
+.theme-lab-pool-lightbox .theme-lab-pool-picked-bar {
+	position: sticky;
+	/* The window's content has 4px of room for the ring of a field at the edge of what scrolls (margin -4px, padding 4px): the bar covers it, or the tiles show above the bar */
+	top: -4px;
+	z-index: 3;
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
 	gap: var(--nino-admin-space-2);
+	margin-bottom: var(--nino-admin-space-3);
+	padding-block: var(--nino-admin-space-2);
+	background: var(--editor-bg-elevated);
 }
 
-.theme-lab-pool-lightbox .theme-lab-pool-second-title {
+.theme-lab-pool-lightbox .theme-lab-pool-picked-bar [hidden] {
+	display: none;
+}
+
+.theme-lab-pool-lightbox .theme-lab-pool-picked-count {
 	flex: 1 1 auto;
 	min-width: 0;
-}
-
-.theme-lab-pool-lightbox .theme-lab-pool-second-count {
 	color: var(--editor-text-secondary);
 	font-size: var(--nino-admin-text-sm);
 }
@@ -936,6 +943,60 @@
 	display: inline-flex;
 	flex: 0 0 auto;
 	align-items: center;
+}
+
+/* A wide tile of the block pool lays its bar out in two lines: the title with the badges beside it, then the line under the title with the buttons beside it. The text box gives
+   its title and its line to the grid of the bar; the badges take the columns after the title in the first line, and the buttons all of them in the second. The width is of the
+   tile, not of the window, as three and four to a row differ in the same window: at 24rem no title is cut that is whole in the bar of one line - measured in Chromium with
+   every tile carrying two badges and three buttons, the tiles of the pages, the header and the footer from 1100 to 1600 px (373 px cut two titles, 380 px none). The window
+   of the looks shares the class of the window: it keeps the bar of one line */
+.theme-lab-pool-lightbox:not( .theme-lab-looks-lightbox ) .theme-lab-pool-tile {
+	container-type: inline-size;
+}
+
+@container (min-width: 24rem) {
+
+	.theme-lab-pool-lightbox:not( .theme-lab-looks-lightbox ) .theme-lab-pool-bar {
+		display: grid;
+		grid-template-columns: minmax( 0, 1fr ) auto auto;
+		align-items: center;
+		column-gap: 0;
+		row-gap: var(--nino-admin-space-1);
+	}
+
+	.theme-lab-pool-lightbox:not( .theme-lab-looks-lightbox ) .theme-lab-pool-text {
+		display: contents;
+	}
+
+	.theme-lab-pool-lightbox:not( .theme-lab-looks-lightbox ) .theme-lab-pool-title {
+		grid-row: 1;
+		grid-column: 1;
+	}
+
+	.theme-lab-pool-lightbox:not( .theme-lab-looks-lightbox ) .theme-lab-pool-about {
+		grid-row: 2;
+		grid-column: 1;
+	}
+
+	.theme-lab-pool-lightbox:not( .theme-lab-looks-lightbox ) .theme-lab-pool-badge {
+		grid-row: 1;
+		justify-self: end;
+		margin-left: var(--nino-admin-space-2);
+	}
+
+	.theme-lab-pool-lightbox:not( .theme-lab-looks-lightbox ) .theme-lab-pool-buttons {
+		grid-row: 2;
+		grid-column: 2 / -1;
+		justify-self: end;
+		margin-left: var(--nino-admin-space-2);
+	}
+}
+
+/* A form of the block pool that cannot be imported - its feature is off, or the kernel refuses the block - is taken back a little: its title, its line and its badges. The
+   picture keeps its strength, as it says why in a sentence: faded with the tile it reads at 2.6 : 1 on its ground, whole at 5.9 : 1 (Chromium, 1280 px); the title at .7
+   reads at 6 : 1. Duplicate and Delete keep theirs, and so their ring of the focus */
+.theme-lab-pool-lightbox:not( .theme-lab-looks-lightbox ) .theme-lab-pool-tile--off :is( .theme-lab-pool-title, .theme-lab-pool-about, .theme-lab-pool-badge ) {
+	opacity: .7;
 }
 
 /* The sentence over the list of Styles that says its pictures are the saved theme */

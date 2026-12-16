@@ -254,15 +254,16 @@ A group of components offers tokens: a name `<component>.<name>`, such as `secti
 <!-- table: constants -->
 | Kind | Constant | What a theme writes |
 | --- | --- | --- |
-| all kinds | `Components::KINDS` | `space`, `text`, `length`, `number`, `time`, `choice`, `colour`, `font` |
+| all kinds | `Components::KINDS` | `space`, `text`, `length`, `number`, `time`, `choice`, `colour`, `font`, `gradient` |
 | the roles of a colour | `Components::COLOURS` | `ink`, `ink-quiet`, `accent`, `second`, `line`, `ground` |
 | the words of a font | `Components::FONTS` | `title`, `text`, `button`, `mono` |
-| the grounds | `Components::GROUNDS` | `none`, `base`, `alt`, `tint`, `primary`, `dark` |
+| the grounds | `Components::GROUNDS` | `none`, `base`, `alt`, `tint`, `primary`, `dark`, `gradient-1`, `gradient-2` |
 
 - `space`, `text`, `length` take a share of the default, `120%` (1% to 1000%), or a length with its unit: `rem`, `px`, `em`, `ch`, `vw`, `vh`, or `0`. A share behaves as the default does: a fluid default stays fluid. On a `space` or a `text` token a length in `rem`, `px`, `ch`, `vw` or `vh` grows with the sizes of the project; `em` stays as written. A `length` token that is marked signed may take a minus, `-0.02em`. Nothing else is a value: no `calc()`, no `var()`.
 - `number` takes a number within the limits of the token, on its steps; `time` takes `0.3s` or `150ms`; `choice` takes one of the words the token lists.
 - `colour` takes a role of the brand, written as the word alone (`accent`), never a colour; the stylesheet writes `var(--brand-accent)`. A colour token is set on every ground as well, so that it is worked out with the ink of that ground.
 - `font` takes `title`, `text`, `button` or `mono`.
+- `gradient` takes `none`, `gradient-1` or `gradient-2`; the stylesheet writes `none` or `var(--page-gradient-1)`, and beside it `--<token>-on`, the writing that is readable on that gradient (`initial` for `none`, so that a look or an addition that sets `none` does not keep the writing of the gradient from `:root`).
 
 The tokens of the page belong to the kernel. The part of the page names them without `--page-`; the third column is the default:
 
@@ -291,6 +292,14 @@ The tokens of the page belong to the kernel. The part of the page names them wit
 | `field-fill` | `choice` | `ground` |
 | `motion` | `time` | `.15s` |
 | `scroll-pad` | `space` | `calc( 3rem + 2 * var(--page-space-3) )` |
+| `gradient-1` | `choice` | `initial` |
+| `gradient-1-angle` | `number` | `135` |
+| `gradient-1-start` | `number` | `0` |
+| `gradient-1-end` | `number` | `100` |
+| `gradient-2` | `choice` | `initial` |
+| `gradient-2-angle` | `number` | `135` |
+| `gradient-2-start` | `number` | `0` |
+| `gradient-2-end` | `number` | `100` |
 
 The four `field-` tokens are how every field of the site looks - the contact form, the form, the newsletter signup, the search and the password of a protected area: `field-fill` is `ground`, `tint`, `ink` or `none` (a line under the field only), and a radius that a component sets for its own fields comes before `field-radius`.
 
@@ -407,6 +416,17 @@ An `id` on a child in a loop is dropped, because every round would carry it; eac
 [/tabs]
 ```
 
+A table takes rows of elements the same way: `[collection /type]` stands directly in `[table]`, and each round draws a `[table-row]` of `[table-cell]`s. A cell holds a fixed text, `[table-cell text="Price"]`, or reads a field of the element, `[table-cell .price as="currency"]`, and `as` writes the field in the language of the page as a number, an amount, a percentage or a date. The first row of the table is its head: written by hand before the loop, as below, or the first round. `rowhead` makes the first cell of each row a heading, and a cell that is only a number is set to the right. Under a `[collection-filter]` the loop of a table is filtered, and no box is put around a row: the row itself is hidden. The rows and the loop stand in a table that stands directly in a column; in a tab, an accordion or a slider only the table of one text, `[table text="..."]`, is offered.
+
+```
+[table caption="Prices"]
+	[table-row][table-cell text="Service"][table-cell text="Price"][/table-row]
+	[collection /_placeholder limit="3"]
+		[table-row][table-cell .title][table-cell .price as="currency"][/table-row]
+	[/collection]
+[/table]
+```
+
 ## Header and footer from the theme
 
 The header and the footer of the website are blocks of the working theme. `theme.json` names them under `frames`: `"frames": { "header": "<block>", "footer": "<block>" }` - the key of a block of the category `header` or `footer`, one for each side, both optional. A block of another category is refused by the checker (`frames-side`); a block the theme does not have is no fault of the file, the theme can be taken without it.
@@ -447,7 +467,7 @@ Open **Theme lab** in the rail of the workbench; the feature `theme-lab` must be
 
 The block pool, which **Import from pool** opens, is also where you keep blocks of your own for other websites. Your own pool is `private/data/theme-lab/pool/<block>/`, one folder for each block, in the form of `blocks/<block>/` of a theme; the feature delivers further blocks in `features/ThemeLab/pool/`. Where a key is in both, yours wins, and the tile says **Own** or **Delivered**. A block of the pool is a template and its files, and it may bring looks, in the form a theme has them, with their values: `parts/<group>/part.json` (the contract and the looks, no more) and `parts/<group>/looks/<component>.<look>.css`. The kernel checks the looks as it checks those of a theme; a block whose looks it refuses shows the reason, has no button and can't be downloaded. The tile draws the block with its looks, those the working theme lacks. When you import a block from the pool, a step in the window offers every look it brings: the ones its templates use are ticked, a look the working theme has already is shown and stays as it is. **Import from pool** in the bar, in front of **Save**, opens the block pool as a window over the whole workbench, titled **Import blocks**; the window has no address of its own, and Escape, the button **Close** and the Back button of the browser close it. It lists the blocks of every source in one view: the pool of the project and every theme there is to import from. It is opened for one kind of call and lists the blocks of that kind alone: from **Blocks** the blocks of the pages, from the list of a place in **Header & footer** the headers (**Import headers**) or the footers (**Import footers**). What you chose in it - the view, the source, the category and the search - is kept for each kind of call. The form `side-rail` of the header, the block `header-rail`, needs room beside the page; put this in the CSS of the project (`private/assets/style.css`, the tab **Custom CSS** of Design); the CSS of the theme refuses it, because it names the page by its id: `@media (min-width: 1024px) { #nino-main, .footer-wrap { margin-inline-start: clamp( 15rem, 20vw, 19rem ); } }`.
 
-The window has two levels. The first has one live tile for each block, the form `block.tpl` alone on a page of the website in the stylesheet of the working theme, or a table with one row for each block; over it stand the categories with their counts, a search, the choice of the source and the switch of the view (three or four tiles to a row, or the table). A tile names its source and its key, as the same key can be in several sources. A block that the kernel doesn't read, or that needs a feature that is turned off, says so in its picture and can't be opened. A click on a block opens the second level, the title "Forms of" and the name of the block, with the way back "Back to the blocks": each form - `block.tpl`, the **Base form**, and each variant - has a tile or a row of its own with a box to tick. A form that `block.json` hides from the choice of a page is listed all the same, with the mark **Hidden**. **Select all** ticks every form that can be imported, and **Import** takes the forms that are ticked and no others. **Import from pool** in the bar of the forms of a block opens the window on this level, with the forms of the blocks of that key from every source.
+The window has one level. It shows a live tile for each form of each block, the form on a page of the website in the stylesheet of the working theme, or a table with a row for each form (its box, its name, its category and its source); the blocks stand in the order of a page, by category, then `rank`, then key (the headers and the footers by `rank`), and the forms of a block stand together, `block.tpl` - the **Base form** - first and then the variants. Over it stand the categories with their counts, a search, the choice of the source and the switch of the view (three or four tiles to a row, or the table); the counts are numbers of forms. A tile names its block, its form, its source and its key, as the same key can be in several sources. A form that the kernel doesn't read, or that needs a feature that is turned off, says so in its picture and can't be imported. A form that `block.json` hides from the choice of a page is listed all the same, with the mark **Hidden**. Each form has a box to tick, and a click on its picture ticks it as well. The bar over the tiles says how many forms are ticked, **Clear selection** gives the choice up, and **Import** takes the forms that are ticked and no others. The choice stays when the search, the category, the source, the page or the view changes, and the count includes the forms that the search or a choice hides. If the server refuses a request, the import stops there: the forms that failed and the ones after them stay ticked. Duplicating and deleting are done for the whole block, so only the base form has their buttons. **Import from pool** in the bar of the forms of a block opens the window for the forms of the blocks of that key from every source, and **Select all** is there to tick every form that can be imported.
 
 Where the working theme has no block of that key, the block comes as a new block with `block.tpl` and the forms that were ticked, with the texts and picture places those forms read. Where it has one, the forms join it as variants and no copy of the block is made; the texts and picture places the new forms read and the block lacks are added, and the ones it has stay. A form whose key the block has comes under the next free key (`lite` as `lite-2`, with the label "Lite 2" in each language), and so does `block.tpl` of the source, which a block has once: it comes as a variant with the label of its base form, and a number where that label is taken. A block has at most eight variants; forms that would make more are refused with a sentence, and nothing is written. The window stays open: a form that was imported says **Imported** on its tile and you can import the next one, the lab reads the working theme anew when you close the window, and the focus is back on **Import from pool**.
 

@@ -14,17 +14,17 @@ namespace Nino\Modules {
 	/**
 	 *	Nino							A compact filesystembased php framework
 	 *	Modules						All optional modules
-	 *	Collections				Lists over the elements of a type, as components with a schema: a list, a table and a filter
+	 *	Collections				Lists over the elements of a type, as components with a schema: a list and a filter
 	 *										that hides rows in the browser, drawn over the loop of the kernel
 	 *
-	 *										The list and the table hold their children as nodes (the register does not draw them) and
-	 *										get one round of them for each element from \Nino\Modules\Elements::loop(), the service
-	 *										the component collection of Basis draws with as well: the type, the query, the sort, the
-	 *										budget of rounds for all the loops inside each other and the notes in the log are its.
-	 *										What this class adds is what a list and a table need: a row around each round,
-	 *										marked for the filter and with the lang of the element, and a table is drawn column by
-	 *										column. The kernel reads the folders, registers the components and puts the standard part
-	 *										into the style bundle, so there is no init() here.
+	 *										The list holds its children as nodes (the register does not draw them) and gets one round
+	 *										of them for each element from \Nino\Modules\Elements::loop(), the service the component
+	 *										collection of Basis draws with as well: the type, the query, the sort, the budget of rounds
+	 *										for all the loops inside each other and the notes in the log are its. What this class adds
+	 *										is what a list needs: a row around each round, marked for the filter and with the lang of
+	 *										the element. The kernel reads the folders, registers the components and puts the standard part
+	 *										into the style bundle, so there is no init() here. A table of elements is the table of Basis
+	 *										with a collection in it.
 	 *
 	 *										A filter is the container of what it filters, and says so to the loops below it by the mark
 	 *										of the context (\Nino\Modules\Elements::markContext()); the browser does the rest
@@ -37,19 +37,12 @@ namespace Nino\Modules {
 	class Collections {
 
 		/**
-		 *	What a renderer draws around the rows it was given, and the words of the filter: one line each, the tokens in
-		 *	double brackets
+		 *	What a renderer draws around the rows it was given: one line each, the tokens in double brackets
 		 */
 		public static array $html = [
 			'row'			=> '<li class="collection-list-row"[[lang]][[value]]>[[content]]</li>',
-			'line'		=> '<tr class="collection-table-row"[[value]]>[[content]]</tr>',
 			'value'		=> ' data-collection-value="[[value]]"',
 			'empty'		=> '<p class="collection-empty">[[text]]</p>',
-			'caption'	=> '<caption id="[[id]]">[[caption]]</caption>',
-			'labelled'	=> ' aria-labelledby="[[id]]"',
-			'label'		=> ' aria-label="[[label]]"',
-			'head'		=> '<thead><tr>[[cells]]</tr></thead>',
-			'scope'		=> ' scope="[[scope]]"',
 			'lang'		=> ' lang="[[lang]]"',
 		];
 
@@ -120,18 +113,6 @@ namespace Nino\Modules {
 		}
 
 		/**
-		 *	The options of the attribute as of a column: the formatters of the kernel, by name
-		 *
-		 *	@param		array 		&$appData			(reference) Array with current app data
-		 *	@param		string		$attribute
-		 *
-		 *	@return 	array										value => label
-		 */
-		public static function formats( array &$appData, string $attribute ): array {
-			return \Nino\Format::options( $appData, $attribute );
-		}
-
-		/**
 		 *	Replace collection-list: a list with one row for each element, the children of the call in it. The marker of the
 		 *	row is a look: a check, a number or none
 		 *
@@ -153,101 +134,6 @@ namespace Nino\Modules {
 				return self::_empty( $args );
 
 			return \Nino\Components::fill( $appData, 'collection-list', $args, $rows, [ '[[tag]]' => $args['look'] === 'numbered' ? 'ol' : 'ul' ] );
-		}
-
-		/**
-		 *	Replace collection-table: a table with a row for each element and a cell for each column the call holds. The
-		 *	columns are the calls of collection-col and nothing else; the heading row is there where one of them has a
-		 *	title, and the table is in a box that scrolls where the page is too narrow for it
-		 *
-		 *	@param		array 		&$appData			(reference) Array with current app data
-		 *	@param		array			$args					The arguments made ready by the register
-		 *	@param		string		$content			''
-		 *	@param		array			$context			The place the call stands in, with the children
-		 *
-		 *	@return 	string
-		 */
-		public static function componentCollectionTable( array &$appData, array $args, string $content, array $context ): string {
-
-			$columns = array_values( array_filter( (array) $context['children'], static fn( mixed $node ): bool => is_array( $node ) === true && ( $node['n'] ?? null ) === 'collection-col' ) );
-
-			if( $columns === [] )
-				return '';
-
-			$rows = '';
-
-			foreach( \Nino\Modules\Elements::loop( $appData, '', $args, $columns, $context ) as $round )
-				$rows .= strtr( self::$html['line'], [ '[[value]]' => self::_marked( $round['mark'] ), '[[content]]' => $round['html'] ] );
-
-			if( $rows === '' )
-				return self::_empty( $args );
-
-			// The headings are the columns drawn once more, with no element: the register reads the title of each as it reads any text
-			$head = '';
-
-			if( array_filter( $columns, static fn( array $node ): bool => is_string( $node['a']['title'] ?? null ) === true && $node['a']['title'] !== '' ) !== [] )
-				$head = str_replace( '[[cells]]', \Nino\Components::render( $appData, $columns, [ 'element' => null ] + $context ), self::$html['head'] );
-
-			// The box is a region a keyboard stops at, named by the caption; a table with none takes a word of the feature for its name
-			$caption = trim( (string) $args['caption'] );
-			$id = 'collection-table-'. (string) ( $appData['./nino/collections/tables'] = (int) ( $appData['./nino/collections/tables'] ?? 0 ) + 1 );
-
-
-			return \Nino\Components::fill( $appData, 'collection-table', $args, $rows, [
-				'[[caption]]'	=> $caption === '' ? '' : strtr( self::$html['caption'], [ '[[id]]' => $id, '[[caption]]' => $caption ] ),
-				'[[head]]'		=> $head,
-				'[[name]]'		=> $caption === '' ? str_replace( '[[label]]', self::_word( $appData, 'table/label' ), self::$html['label'] ) : str_replace( '[[id]]', $id, self::$html['labelled'] ),
-			] );
-		}
-
-		/**
-		 *	Replace collection-col: one cell of a row of its table - a th with a scope for the heading of the column, a td
-		 *	for the field of the element it is drawn for. The field is the first word, .title; a field the type has none of
-		 *	is an empty cell, so that the cells of a row keep their columns. Written as the fills of [elements] write it, by
-		 *	the type of the field, and with no control character in it, as the register writes a field. Anywhere but in a table
-		 *	it is nothing
-		 *
-		 *	@param		array 		&$appData			(reference) Array with current app data
-		 *	@param		array			$args					The arguments made ready by the register
-		 *	@param		string		$content			''
-		 *	@param		array			$context			The place the call stands in
-		 *
-		 *	@return 	string
-		 */
-		public static function componentCollectionCol( array &$appData, array $args, string $content, array $context ): string {
-
-			if( ( $context['place'] ?? '' ) !== 'collection-table' )
-				return '';
-
-			if( is_array( $context['element'] ?? null ) === false )
-				return \Nino\Components::fill( $appData, 'collection-col', $args, '', [ '[[tag]]' => 'th', '[[scope]]' => str_replace( '[[scope]]', 'col', self::$html['scope'] ), '[[value]]' => $args['title'], '[[lang]]' => '' ] );
-
-			$element = $context['element'];
-			$name = preg_match( '/^\.(id|uri|slug|[A-Za-z][A-Za-z0-9_-]*)$/D', $args['source'], $found ) === 1 ? $found[1] : '';
-			$token = in_array( $name, [ 'id', 'uri', 'slug' ], true ) === true ? '[[.'. $name. ']]' : '[['. $name. ']]';
-			$known = $name !== '' && ( $token[2] === '.' || isset( $element['model'][$name] ) === true );
-			$head = $args['rowhead'] === '1';
-			$value = $known === true ? \Nino\Components::clean( (string) ( $context['fills'][$token] ?? '' ) ) : '';
-
-			// A formatter reads the value as the element stores it and writes it in the language of the page; what it cannot read stays as it is
-			if( $value !== '' && $args['as'] !== '' && $token[2] !== '.' && is_scalar( $element['element'][$name] ?? null ) === true ) {
-
-				$formatted = \Nino\Format::apply( $appData, $args['as'], $element['element'][$name] );
-
-				if( $formatted !== null )
-					$value = str_replace( '[', '&#91;', \Nino\Components::escape( $formatted ) );
-			}
-
-			// The element says for each field which language its text is from: only that field is written with a lang
-			$tag = $known === true && $token[2] !== '.' && is_array( $element['element']['.langs'] ?? null ) === true ? $element['element']['.langs'][$name] ?? '' : '';
-			$lang = is_string( $tag ) === true && $tag !== '' ? ' lang="'. \Nino\Components::escape( $tag ). '"' : '';
-
-			return \Nino\Components::fill( $appData, 'collection-col', $args, '', [
-				'[[tag]]'		=> $head === true ? 'th' : 'td',
-				'[[scope]]'	=> $head === true ? str_replace( '[[scope]]', 'row', self::$html['scope'] ) : '',
-				'[[value]]'	=> $value,
-				'[[lang]]'	=> $lang,
-			] );
 		}
 
 		/**

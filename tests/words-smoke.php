@@ -31,7 +31,6 @@ $exceptions = [
 		'Rahmen um den Block'							=> 'the frame of the accent colour the pointer draws round a block of the page (Builder, hover)',
 		'wie der geladene Rahmen heißt'		=> 'the frame of a third-party page that the Embed component loads: an iframe',
 		'nachdem ein Rahmen freigegeben'	=> 'the same iframe, released after the consent',
-		'der Rahmen um sie scrollt'				=> 'the box that scrolls round the table of a collection: a wrapper, no head or foot',
 		'Der Mailrahmen'									=> 'the head and the foot of a mail, not of a page: the doubt is named in the report of the change that made this suite',
 	],
 	'en_US' => [

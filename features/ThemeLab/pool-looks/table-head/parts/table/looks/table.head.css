@@ -1,0 +1,2 @@
+/*	Table, head: the head row on a plain surface of the ink with the text of the ground, so that the head reads as a band over the rows. The cells of the head carry it by their scope; the rule under the head takes the colour of the band. Surface and text are both of the page colours, so the contrast holds on every ground	*/
+.table--look-head .table-cell[scope="col"] { border-bottom-color: var(--brand-ink); background-color: var(--brand-ink); color: var(--brand-ground); }

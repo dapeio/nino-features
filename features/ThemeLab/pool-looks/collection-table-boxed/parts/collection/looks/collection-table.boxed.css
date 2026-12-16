@@ -1,3 +1,0 @@
-/*	Table, boxed: one frame round the whole table with the corners of the page doubled. The borders of the cells are separate from the frame, so that the corners can be round; the last row has no rule of its own, because the frame closes it. The frame is of the ink mixed 60% with the ground so that the shape holds against every ground	*/
-.collection-table--look-boxed { border-collapse: separate; border-spacing: 0; border: calc( var(--page-line) * 2 ) solid color-mix( in srgb, var(--brand-ink) 60%, var(--brand-ground) ); border-radius: calc( var(--page-radius) * 2 ); }
-.collection-table--look-boxed .collection-table-row:last-child .collection-col { border-bottom-width: 0; }
