@@ -3,6 +3,14 @@
 	--typewriter-cursor-width: 2px;
 }
 .typewriter-line { display: block; }
+/* The sizes of a title: the measures of .section-title--size-s|l|xl of the section group (m is the one of the title itself), written with the page tokens because a part reads no token of another group. Without size the element keeps the size it inherits */
+.typewriter--size-s { font-size: var(--page-text-4); }
+.typewriter--size-m { font-size: var(--page-text-5); }
+.typewriter--size-l { font-size: calc( ( var(--page-text-5) + var(--page-text-6) ) / 2 ); }
+.typewriter--size-xl { font-size: var(--page-text-6); }
+/* A sized typewriter wraps long lines while the script types, and an inline-block cursor is a place to break the line: it splits the word it stands in, the line wraps differently than the full text does, and the container (as tall as its longest line) jumps between 3 and 4 lines in xl at 375px. The cursor of a sized one is an inline box without a break opportunity that draws its bar from ::before - the same bar, 1em tall at the bottom of the text, in the same place */
+:is( .typewriter--size-s, .typewriter--size-m, .typewriter--size-l, .typewriter--size-xl ) .typewriter-cursor { display: inline; position: relative; width: auto; height: auto; margin-right: 0; border-left: 0; vertical-align: baseline; }
+:is( .typewriter--size-s, .typewriter--size-m, .typewriter--size-l, .typewriter--size-xl ) .typewriter-cursor::before { content: ""; position: absolute; left: 0; bottom: 0; height: 1em; border-left: var(--typewriter-cursor-width) solid currentColor; }
 /* Only where the script has taken over: the lines share one grid cell, so the container is as tall as its longest line and the text below is never pushed */
 .typewriter.typewriter-is-running { display: grid; }
 .typewriter.typewriter-is-running > .typewriter-line { grid-area: 1 / 1; opacity: 0; transition: opacity 400ms ease; }

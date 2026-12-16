@@ -1,7 +1,7 @@
 [section-wrap id="typewriter-headline" ground="base"]
 	[section-row width="narrow"]
 		[section-col]
-			[typewriter ~lines tag="h2" loop]
+			[typewriter ~lines tag="h2" size="m" loop]
 		[/section-col]
 	[/section-row]
 [/section-wrap]

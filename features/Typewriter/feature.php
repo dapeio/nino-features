@@ -19,6 +19,10 @@ return [
 				'en_US' => 'Sets the element that holds the lines: p by default, or h1 to h4 or span, and nothing else.',
 				'de_DE' => 'Setzt das Element, das die Zeilen hält: vorgegeben p, oder h1 bis h4 oder span, und nichts sonst.',
 			],
+			'[typewriter ~lines size="xl"]' => [
+				'en_US' => 'Sets the size of the lines: like the text around it by default, or s, m, l or xl, the sizes of a section title; the font and weight follow the element.',
+				'de_DE' => 'Setzt die Größe der Zeilen: vorgegeben wie der Text ringsum, oder s, m, l oder xl, die Größen eines Titels; Schrift und Gewicht folgen dem Element.',
+			],
 			'[typewriter ~lines speed="45" hold="1600"]' => [
 				'en_US' => 'Sets the milliseconds per character, 45 by default, and the milliseconds a finished line stands, 1600 by default.',
 				'de_DE' => 'Setzt die Millisekunden je Zeichen, vorgegeben 45, und die Millisekunden, die eine fertige Zeile steht, vorgegeben 1600.',
@@ -69,7 +73,7 @@ return [
 	// label of the pause button - the Features panel files that with the
 	// sliders and the lightboxes
 	'category'		=> 'ui',
-	'version'			=> '2.0.0',
+	'version'			=> '2.0.1',
 	'nino'				=> '^2.0',
 	'requires'		=> [ 'basis' ],
 	// Nothing under data/: what is typed is the text of the call
