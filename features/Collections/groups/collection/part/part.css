@@ -1,18 +1,11 @@
-/*	collection - the standard part: the rows of a list, the cells of a table, the buttons of a filter and the text of a list with
-	nothing in it. A collection draws no element of its own - the cards in it are the cards of the feature that draws them -, and the
-	box it puts round a row for a filter takes itself out of the layout	*/
+/*	collection - the standard part: the rows of a list, the cells of a table and the buttons of a filter. The text of a list with
+	nothing in it and the box round a row for a filter are the standard part of the loop of Basis	*/
 :root {
 	--collection-list-gap: var(--page-space-2);
 	--collection-table-pad: var(--page-space-2);
 	--collection-filter-gap: var(--page-space-2);
 	--collection-filter-radius: var(--page-radius);
 }
-
-/*	The box round a row that a filter asks for stands in no layout: what is in it is a part of the row or column the collection stands in.
-	A row the filter hides is out of the layout whatever box it has	*/
-.collection-item { display: contents; }
-.collection-item[hidden] { display: none; }
-.collection-empty { flex: 0 0 auto; width: 100%; margin: 0; color: var(--brand-ink-quiet); }
 
 /*	The list: a bullet, as a list has it, or a check, a number or nothing	*/
 .collection-list { flex: 0 0 auto; display: flex; flex-direction: column; gap: var(--collection-list-gap); margin: 0; padding: 0 0 0 1.25em; list-style: disc; max-width: 100%; }
@@ -55,7 +48,6 @@
 
 /*	On paper there is nothing to press: the buttons and what they say are left out, every row is printed, the ones a filter hides too, and the table does not scroll	*/
 @media print {
-	.collection-item[hidden] { display: contents; }
 	.collection-list-row[hidden] { display: list-item; }
 	.collection-table-row[hidden] { display: table-row; }
 	.collection-filter-nav, .collection-filter-status { display: none; }

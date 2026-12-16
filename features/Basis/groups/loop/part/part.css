@@ -1,0 +1,9 @@
+/*	loop - the standard part of a loop: the box round a round that is marked for a field stands in no layout, a round it hides is out of it, and the text of a loop with nothing in it takes the whole line	*/
+.collection-item { display: contents; }
+.collection-item[hidden] { display: none; }
+.collection-empty { flex: 0 0 auto; width: 100%; margin: 0; color: var(--brand-ink-quiet); }
+
+/*	On paper every round is printed, the hidden ones too	*/
+@media print {
+	.collection-item[hidden] { display: contents; }
+}

@@ -90,6 +90,23 @@ foreach( $suites as [ $tool, $suite ] ) {
 	check( $suite. ': with the folder below features/ of the checkout it runs and passes', $status === 0 && str_contains( $last, ' 0 failed' ) === true );
 }
 
+echo "\nA loop with Basis alone\n";
+
+// The loop collection is a component of Basis: with no other feature in features/ it draws what it holds once for each element of the type, one after the other, and no box round a round
+$copy( $repo. '/features/Basis', $work. '/features/Basis' );
+
+$alone = ninoSandbox( 'basis-alone' );
+$alone['./nino/filesystem/path'] = $root;
+$alone['/nino/modules'] = [ '\\Nino\\Modules\\Basis', '\\Nino\\Modules\\Elements' ];
+\Nino\Features::registerComponents( $alone );
+$notes = [];
+$drawn = \Nino\Components::render( $alone, \Nino\Markup::parse( '[collection /_placeholder limit="2"][text text="[[title]]"][/collection]', \Nino\Components::containers( $alone ), $notes ), [ 'template' => 'page-x' ] );
+preg_match_all( '#<div class="text"><p>([^<]+)</p></div>#', $drawn, $texts );
+
+check( 'with Basis alone [collection] draws one element for each round and no box round it: two rounds, two texts of two elements, nothing of a filter', count( $texts[1] ) === 2 && count( array_unique( $texts[1] ) ) === 2
+	&& str_starts_with( $drawn, '<div class="text">' ) === true && str_ends_with( $drawn, '</div>' ) === true && str_contains( $drawn, 'collection-item' ) === false && str_contains( $drawn, '[' ) === false );
+\Nino\Filesystem::removeDir( ninoSandboxDir( $alone ) );
+
 echo "\nA kernel with a Basis of its own\n";
 
 mkdir( $work. '/own/_nino/Nino/Modules/Basis', 0755, true );

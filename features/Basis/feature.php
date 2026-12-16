@@ -131,6 +131,18 @@ return [
 				'en_US' => 'One entry of an accordion: title is the line that is always shown, tag div, h2, h3 or h4 names the element it is written in, and what stands in it is shown while it is open.',
 				'de_DE' => 'Ein Eintrag eines Akkordeons: title ist die Zeile, die immer zu sehen ist, tag div, h2, h3 oder h4 nennt ihr Element, und was im Eintrag steht, ist zu sehen, solange er offen ist.',
 			],
+			'[collection /services sort="title" limit="6"]' => [
+				'en_US' => 'Draws what it holds once for each element of the type, the fields read with .name; empty="…" is the text where there is none.',
+				'de_DE' => 'Zeichnet, was darin steht, einmal für jedes Element des Typs, die Felder mit .name gelesen; empty="…" ist der Text, wenn es keines gibt.',
+			],
+			'[collection /services][text .title][/collection]' => [
+				'en_US' => 'The fields of the element are read in what a collection holds too: the title in a text.',
+				'de_DE' => 'Die Felder des Elements werden auch in dem gelesen, was eine Sammlung umschließt: der Titel in einem Text.',
+			],
+			'[collection /team][image .photo][/collection]' => [
+				'en_US' => 'The image field of the element is drawn as a picture, with the alt text its model names.',
+				'de_DE' => 'Das Bildfeld des Elements wird als Bild gezeichnet, mit dem Alt-Text, den sein Modell nennt.',
+			],
 		],
 		'markup' => [
 			'<name>--ground-<word>' => [
@@ -299,8 +311,8 @@ return [
 		'panel' => [],
 		'callbacks' => [
 			'/nino/components/parts' => [
-				'en_US' => 'Asked for the standard part of each of its nine groups before it goes into the style bundle; a theme answers another css file, or an empty one for none.',
-				'de_DE' => 'Wird für den Standard-Teil jeder seiner neun Gruppen gefragt, bevor er ins Stil-Bündel kommt; ein Theme antwortet eine andere css-Datei oder eine leere für keine.',
+				'en_US' => 'Asked for the standard part of each of its ten groups before it goes into the style bundle; a theme answers another css file, or an empty one for none.',
+				'de_DE' => 'Wird für den Standard-Teil jeder seiner zehn Gruppen gefragt, bevor er ins Stil-Bündel kommt; ein Theme antwortet eine andere css-Datei oder eine leere für keine.',
 			],
 		],
 		'install' => [
@@ -312,6 +324,6 @@ return [
 	],
 	'assets'			=> [ '/features/Basis/assets/header-nav.js' ],
 	'category'		=> 'content',
-	'version'			=> '1.1.0',
+	'version'			=> '1.2.0',
 	'nino'				=> '^2.0',
 ];

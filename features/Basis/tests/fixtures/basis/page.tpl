@@ -83,6 +83,7 @@
 				[accordion single="0"]
 					[accordion-item title="~q3" tag="div"][text ~a3][/accordion-item]
 				[/accordion]
+				[collection /_placeholder limit="2"][text text="[[title]]" size="s"][/collection]
 			[/section-col]
 		[/section-row]
 	[/section-wrap]

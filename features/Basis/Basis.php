@@ -66,6 +66,8 @@ namespace Nino\Modules {
 			'by'					=> '<figcaption class="quote-by">[[image]]<span class="quote-by-name">[[name]]</span>[[role]]</figcaption>',
 			'by-image'		=> '<img class="quote-by-image" src="[[src]]"[[size]] alt="" loading="lazy" decoding="async">',
 			'by-role'			=> '<span class="quote-by-role">[[role]]</span>',
+			'item'				=> '<div class="collection-item" data-collection-value="[[value]]">[[content]]</div>',
+			'empty'				=> '<p class="collection-empty">[[text]]</p>',
 		];
 
 		// Where the log has been told that a picture is a link with no name: once for each picture of the request
@@ -731,6 +733,38 @@ namespace Nino\Modules {
 				'[[name]]'	=> $name === '' ? '' : str_replace( '[[name]]', $name, self::$html['name'] ),
 				'[[open]]'	=> ( $held['open'] ?? false ) === true ? self::$html['open'] : '',
 			] );
+		}
+
+		/**
+		 *	Replace collection: its children once for each element of the type, one after the other where the call stands. Nothing is
+		 *	drawn around them, so that a column stands in the row it was written in; where a component above marks a field, each
+		 *	round is in a box of its own that the style takes out of the layout. A call with no round is the text of its empty
+		 *	attribute, or nothing
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array			$args					The arguments made ready by the register
+		 *	@param		string		$content			''
+		 *	@param		array			$context			The place the call stands in, with the children
+		 *
+		 *	@return 	string
+		 */
+		public static function componentCollection( array &$appData, array $args, string $content, array $context ): string {
+
+			$rounds = \Nino\Modules\Elements::loop( $appData, '', $args, (array) $context['children'], $context );
+
+			if( $rounds === [] ) {
+
+				$text = trim( (string) $args['empty'] );
+
+				return $text === '' ? '' : str_replace( '[[text]]', $text, self::$html['empty'] );
+			}
+
+			$html = '';
+
+			foreach( $rounds as $round )
+				$html .= $round['mark'] === null ? $round['html'] : strtr( self::$html['item'], [ '[[value]]' => $round['mark'], '[[content]]' => $round['html'] ] );
+
+			return $html;
 		}
 	}
 }

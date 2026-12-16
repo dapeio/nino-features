@@ -2,10 +2,10 @@
 declare(strict_types=1);
 
 return [
-	'group'      => 'collection',
+	'group'      => 'loop',
 	'label'      => [ 'de_DE' => 'Sammlung', 'en_US' => 'Collection' ],
 	'icon'       => 'database',
-	'in'         => [ 'page', 'flow', 'section-row', 'collection-filter' ],
+	'in'         => [ 'page', 'flow', 'section-row', 'loop', 'collection-filter' ],
 	'offers'     => [ 'page', 'flow', 'section-row' ],
 	'through'    => true,
 	'children'   => 'nodes',

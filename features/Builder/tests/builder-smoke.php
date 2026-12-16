@@ -2244,9 +2244,12 @@ $row = builderFind( $tree, static fn( array $node ): bool => ( $node['n'] ?? '' 
 builderAccount( $site, 'developer@example.com', [ '/*' ] );
 [ , $withHtml ] = builderOffered( $site, $tree, $column );
 
+// The dialog puts the tiles it names first (DIALOG_ORDER of Admin) and the others behind them in the order of the register: the loop of Basis is not named, so it stands behind the column
+$inDialog = static fn( array $names ): array => array_merge( array_diff( $names, [ 'collection' ] ), array_intersect( $names, [ 'collection' ] ) );
+
 check( 'a place offers what the register says for it, and the call of html to nobody here - not to the account of the whole site either: the column offers the components of the flow - none of them a row or a column -, what the register would not have there is grey with its reason, a call that holds nothing offers nothing, and the blanks are those of the depth',
 	$status === 200 && ( static function( array $one, array $two ): bool { sort( $one ); sort( $two ); return $one === $two; } )( $names, array_keys( array_filter( $register, static fn( mixed $answer ): bool => $answer === true ) ) ) && in_array( 'section-col', $names, true ) === false && in_array( 'section-row', $names, true ) === false
-	&& array_column( array_filter( $rowOffer['offers'], static fn( array $entry ): bool => $entry['why'] !== 'place' ), 'name' ) === array_keys( \Nino\Components::offer( $site, Tree::route( $tree, $row ) ?? [], Tree::at( $tree, $row )['c'] ) ) && $nowhere === 400
+	&& array_column( array_filter( $rowOffer['offers'], static fn( array $entry ): bool => $entry['why'] !== 'place' ), 'name' ) === $inDialog( array_keys( \Nino\Components::offer( $site, Tree::route( $tree, $row ) ?? [], Tree::at( $tree, $row )['c'] ) ) ) && $nowhere === 400
 	&& in_array( 'html', array_column( $offer['offers'], 'name' ), true ) === false && in_array( 'html', array_column( $withHtml['offers'], 'name' ), true ) === false && $offer['blank'] === "\n". str_repeat( "\t", count( $route ) ) );
 
 // what stands only in the frames is no choice anywhere else: the dialog of a column of a page does not list a feature's component of the header and the footer - not grey either -, and that of a column of

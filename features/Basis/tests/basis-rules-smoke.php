@@ -89,6 +89,7 @@ $basis = rulesSite( false );
 echo "A. offer(): where a component may be put\n";
 
 // The way from the page to each container of basis: the first chain that allowed() gives - through a section: what a wrap with a 'deep' place adds to the rows below it is for offer() alone
+// The loop is left out of the chains: it holds what a row holds, offer() answers 'self' for the loop in a loop, and a chain through it would end where the chains of the flow below the page begin
 $chains = [ '' => [] ];
 $containers = \Nino\Components::containers( $basis );
 $queue = [ [] ];
@@ -98,7 +99,7 @@ while( $queue !== [] ) {
 	$path = array_shift( $queue );
 
 	foreach( \Nino\Components::allowed( $basis, $path === [] ? '' : $path[count( $path ) - 1] ) as $name )
-		if( isset( $chains[$name] ) === false && isset( $containers[$name] ) === true && $containers[$name] === true && ( $name !== 'section-row' || in_array( $path[count( $path ) - 1] ?? '', [ 'header-wrap', 'footer-wrap' ], true ) === false ) ) {
+		if( isset( $chains[$name] ) === false && $name !== 'collection' && isset( $containers[$name] ) === true && $containers[$name] === true && ( $name !== 'section-row' || in_array( $path[count( $path ) - 1] ?? '', [ 'header-wrap', 'footer-wrap' ], true ) === false ) ) {
 			$chains[$name] = array_merge( $path, [ $name ] );
 			$queue[] = $chains[$name];
 		}

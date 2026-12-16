@@ -184,7 +184,7 @@ echo "bin/build.php - two features into a catalogue of format 2\n";
 
 [ $status, $stdout, $stderr ] = buildTree( $tree, $out );
 
-$expected = [ 'catalogue.json', 'catalogue.json.sig', 'feature-basis-1.1.0.tar.gz', 'feature-collections-1.0.0.tar.gz' ];
+$expected = [ 'catalogue.json', 'catalogue.json.sig', 'feature-basis-1.2.0.tar.gz', 'feature-collections-1.1.0.tar.gz' ];
 
 check( 'the build of the tree succeeds, says nothing on stderr, and writes one archive per package, the index and its signature', $status === 0 && $stderr === '' && array_keys( filesOf( $out ) ) === $expected );
 
@@ -365,11 +365,11 @@ $appData['./nino/fetch/stub'] = static function( string $url, array $options ) u
 	return [ 'ok' => true, 'status' => 200, 'body' => (string) file_get_contents( $file ) ];
 };
 
-$installed	= \Nino\Catalogue::install( $appData, 'feature', 'collections', '1.0.0' );
+$installed	= \Nino\Catalogue::install( $appData, 'feature', 'collections', '1.1.0' );
 $placed			= array_map( static fn( array $one ): string => $one['kind']. ':'. $one['key']. '@'. $one['version'], (array) ( $appData['./nino/catalogue/placed'] ?? [] ) );
 
 check( 'the feature installs through the stub of the client, with nothing else to bring: Basis is in the project already',
-	$installed === true && $placed === [ 'feature:collections@1.0.0' ] && is_file( NINO_FEATURES_DIR. '/Collections/feature.php' ) === true );
+	$installed === true && $placed === [ 'feature:collections@1.1.0' ] && is_file( NINO_FEATURES_DIR. '/Collections/feature.php' ) === true );
 
 check( 'what lies in the project is the feature the build read: the files of the folder, without its tests',
 	filesOf( NINO_FEATURES_DIR. '/Collections' ) === array_filter( filesOf( $tree. '/features/Collections' ), static fn( string $path ): bool => explode( '/', $path )[0] !== 'tests', ARRAY_FILTER_USE_KEY ) );
