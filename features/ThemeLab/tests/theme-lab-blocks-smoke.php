@@ -279,6 +279,7 @@ $fix = $working()['blocks/studio-banner/block.json'];
 $meta = json_decode( $fix, true );
 $meta['label'] = [ 'de_DE' => 'Etikett', 'en_US' => 'Tag' ];
 $meta['rank'] = 77;
+$meta['requires'] = [ 'rating' ];
 $meta['source'] = [ 'theme' => 'other', 'name' => 'Other', 'version' => '2.0.0' ];
 $meta['variants'] = [ 'dark' => [ 'label' => [ 'de_DE' => 'Dunkel', 'en_US' => 'Dark' ] ] ];
 $put = Theme::write( $app, [ 'blocks/studio-banner/block.json' => json_encode( $meta, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ). "\n", 'blocks/studio-banner/variants/dark.tpl' => str_replace( 'ground="base"', 'ground="dark" look="band"', $working()['blocks/studio-banner/block.tpl'] ) ], Theme::stamp( $app ) );
@@ -332,6 +333,7 @@ check( 'the word force writes over it', $status === 200 && ( $body['saved'] ?? f
 [ $status, $body ] = blkCall( $app, 'block-save', [ 'key' => 'studio-banner', 'tree' => $tree, 'texts' => $words, 'base' => Theme::stamp( $app ) ] );
 $after = json_decode( $working()['blocks/studio-banner/block.json'] ?? '', true );
 check( 'a save that brings no details keeps the names, the category and the rank block.json has', $status === 200 && ( $after['rank'] ?? 0 ) === 77 && ( $after['category'] ?? '' ) === 'intro' && ( $after['name'] ?? [] ) === [ 'de_DE' => 'Studio Banner', 'en_US' => 'Studio Banner' ] );
+check( 'a save of the tree keeps the features block.json requires, with the label, the variants and the source', ( $after['requires'] ?? null ) === [ 'rating' ] && ( $after['label'] ?? null ) === $meta['label'] && ( $after['variants'] ?? null ) === $meta['variants'] && ( $after['source'] ?? null ) === $meta['source'] );
 
 // The details alone
 [ $status, $body ] = blkCall( $app, 'block-save', [ 'key' => 'studio-banner', 'base' => Theme::stamp( $app ), 'details' => [ 'names' => [ 'de_DE' => 'Neu', 'en_US' => 'New' ], 'descriptions' => [ 'de_DE' => 'Eine Beschreibung', 'en_US' => 'A description' ], 'category' => 'content', 'rank' => 12 ] ] );
@@ -692,7 +694,7 @@ echo "\nI. The words\n";
 $codes = array_values( array_unique( array_filter( $said ) ) );
 sort( $codes );
 $own = array_values( array_filter( $codes, static fn( string $code ): bool => str_starts_with( $code, 'theme-lab_block_' ) === true || $code === 'blocks_changed' ) );
-$more = [ 'theme-lab_block_invalid', 'theme-lab_block_shell', 'theme-lab_block_tree', 'theme-lab_block_refused', 'theme-lab_block_preview', 'theme-lab_block_description', 'theme-lab_block_picture_label', 'theme-lab_block_picture_place', 'theme-lab_block_picture_name', 'theme-lab_block_place_twice', 'theme-lab_block_place', 'theme-lab_block_forms' ];
+$more = [ 'theme-lab_block_invalid', 'theme-lab_block_shell', 'theme-lab_block_tree', 'theme-lab_block_refused', 'theme-lab_block_preview', 'theme-lab_block_description', 'theme-lab_block_picture_label', 'theme-lab_block_picture_place', 'theme-lab_block_picture_name', 'theme-lab_block_place_twice', 'theme-lab_block_place', 'theme-lab_block_forms', 'theme-lab_block_requires_most' ];
 $expected = $own;
 
 foreach( $more as $code )

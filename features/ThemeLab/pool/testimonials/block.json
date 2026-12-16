@@ -4,8 +4,8 @@
 		"en_US": "Testimonials"
 	},
 	"description": {
-		"de_DE": "Überschrift und darunter Zitate von Kundinnen und Kunden, zu dritt nebeneinander, einzeln auf eigenem Grund oder mit rundem Porträt.",
-		"en_US": "A headline with quotes from customers below it, three side by side, one on a ground of its own or one with a round portrait."
+		"de_DE": "Überschrift und darunter Zitate von Kundinnen und Kunden, zu dritt nebeneinander, einzeln auf eigenem Grund, mit rundem Porträt oder mit Sternen über jedem Zitat.",
+		"en_US": "A headline with quotes from customers below it, three side by side, one on a ground of its own, one with a round portrait or three with stars above each."
 	},
 	"category": "trust",
 	"rank": 70,
@@ -36,6 +36,13 @@
 				"de_DE": "Mit Porträt",
 				"en_US": "With portrait"
 			}
+		},
+		"rating": {
+			"label": {
+				"de_DE": "Mit Bewertung",
+				"en_US": "With rating"
+			}
 		}
-	}
+	},
+	"requires": [ "rating" ]
 }

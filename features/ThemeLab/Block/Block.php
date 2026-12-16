@@ -988,7 +988,7 @@ namespace Nino\Modules\ThemeLab {
 
 				// What the block names and the sheet does not touch stays as the file has it: the label of block.tpl, the variants, the standard form and the hidden block.tpl
 				// The key unlisted is the block's, as hidden is: no sheet of the tree says it, and a save that dropped it would show a block the person had hidden
-				foreach( [ 'label', 'variants', 'standard', 'hidden', 'unlisted', 'source' ] as $kept )
+				foreach( [ 'label', 'variants', 'standard', 'hidden', 'unlisted', 'source', 'requires' ] as $kept )
 					if( array_key_exists( $kept, $was ) === true )
 						$meta[$kept] = $was[$kept];
 

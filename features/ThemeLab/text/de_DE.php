@@ -621,6 +621,7 @@ return [
 	'[[/_admin/error/theme-lab_block_variant_key]]'	=> 'Aus der Bezeichnung lässt sich kein Kurzname bilden. Der Kurzname einer Variante beginnt mit einem Buchstaben und enthält Buchstaben, Ziffern und Bindestriche.',
 	'[[/_admin/error/theme-lab_block_variant_taken]]'	=> 'Der Block hat bereits eine Variante mit dem Kurznamen %s.',
 	'[[/_admin/error/theme-lab_block_variant_most]]'	=> 'Ein Block kann höchstens %s Varianten haben.',
+	'[[/_admin/error/theme-lab_block_requires_most]]'	=> 'Ein Block kann höchstens %s Features voraussetzen. Importiere weniger Formen.',
 	'[[/_admin/error/theme-lab_block_variant_order]]'	=> 'Die Reihenfolge muss jede Variante des Blocks genau einmal enthalten.',
 	'[[/_admin/error/theme-lab_block_forms]]'	=> 'Wähle mindestens eine Form des Blocks aus.',
 	'[[/_admin/error/theme-lab_block_order_most]]'	=> 'Ein Kopf- oder Fußbereich kann höchstens 99 Blöcke in einer Reihenfolge haben.',

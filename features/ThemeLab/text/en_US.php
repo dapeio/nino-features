@@ -621,6 +621,7 @@ return [
 	'[[/_admin/error/theme-lab_block_variant_key]]'	=> 'No short name can be made from the label. A short name of a variant starts with a letter and contains letters, digits and hyphens.',
 	'[[/_admin/error/theme-lab_block_variant_taken]]'	=> 'The block already has a variant with the short name %s.',
 	'[[/_admin/error/theme-lab_block_variant_most]]'	=> 'A block can have at most %s variants.',
+	'[[/_admin/error/theme-lab_block_requires_most]]'	=> 'A block can require at most %s features. Import fewer forms.',
 	'[[/_admin/error/theme-lab_block_variant_order]]'	=> 'The order must list each variant of the block exactly once.',
 	'[[/_admin/error/theme-lab_block_forms]]'	=> 'Choose at least one form of the block.',
 	'[[/_admin/error/theme-lab_block_order_most]]'	=> 'A header or footer can have at most 99 blocks in an order.',

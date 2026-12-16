@@ -18,7 +18,11 @@ declare(strict_types=1);
  */
 
 $root = getenv( 'NINO_ROOT' ) ?: dirname( __DIR__, 3 );
-defined( 'NINO_FEATURES_DIR' ) === true || define( 'NINO_FEATURES_DIR', dirname( __DIR__, 2 ) );
+$kernel = $root;
+
+// The run of the part "the folder features/Rating/ is not there" is a second process of this file: the features directory is a constant of a process, and the other run points it at a copy that has no Rating
+$withoutRating = (string) getenv( 'NINO_THEME_LAB_WITHOUT_RATING' );
+defined( 'NINO_FEATURES_DIR' ) === true || define( 'NINO_FEATURES_DIR', $withoutRating !== '' ? $withoutRating : dirname( __DIR__, 2 ) );
 require $root. '/tests/harness.php';
 
 use Nino\Modules\Theme;
@@ -34,6 +38,155 @@ function dlvRestart( array &$appData ): void {
 	\Nino\Features::registerComponents( $appData );
 	\Nino\Modules::callModules( $appData, 'init' );
 	\Nino\Features::registerParts( $appData );
+}
+
+/** One action of the panel, the body as an array */
+function dlvCall( array &$appData, string $action, array $data = [] ): array {
+
+	[ $status, $body ] = ninoCall( $appData, [ \Nino\Admin\Admin::class, 'handlePost' ], $data + [ 'locale' => 'en_US' ], 'theme-lab/'. $action );
+
+	return [ $status, (array) json_decode( (string) json_encode( $body ), true ) ];
+}
+
+/** The block.json of a block of the working theme, decoded */
+function dlvWorkingJson( array &$appData, string $block ): array {
+
+	return (array) json_decode( (string) ( Theme::current( $appData )['files']['blocks/'. $block. '/block.json'] ?? '' ), true );
+}
+
+/** Put a block of the pool into the working theme as a block of its own that has no key requires and only some of its forms, as a person who made it by hand has it */
+function dlvOwnBlock( array &$appData, string $pool, string $block, array $keep, array $requires = [] ): bool {
+
+	$files = dlvFilesOf( $pool. '/'. $block );
+	$json = (array) json_decode( (string) $files['block.json'], true );
+	$json['variants'] = array_intersect_key( (array) $json['variants'], array_flip( $keep ) );
+	unset( $json['requires'] );
+
+	// The kernel refuses a text or a picture slot that no template of the block reads: only what block.tpl and the forms that are kept read stays
+	$read = \Nino\Blocks::validate( $appData, $block, Theme::blockParts( $files ) );
+	$reads = [];
+
+	foreach( is_array( $read ) === true ? array_merge( [ $read ], array_intersect_key( $read['variants'], array_flip( $keep ) ) ) : [] as $one )
+		foreach( $one['slots'] as $slot )
+			$reads[(string) $slot['name']] = true;
+
+	$json['images'] = array_intersect_key( (array) $json['images'], $reads );
+
+	if( $requires !== [] )
+		$json['requires'] = $requires;
+
+	$put = [ 'blocks/'. $block. '/block.json' => (string) json_encode( $json, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ). "\n", 'blocks/'. $block. '/block.tpl' => $files['block.tpl'] ];
+
+	foreach( $keep as $form )
+		$put['blocks/'. $block. '/variants/'. $form. '.tpl'] = $files['variants/'. $form. '.tpl'];
+
+	foreach( $files as $path => $bytes )
+		if( str_starts_with( $path, 'text/' ) === true )
+			$put['blocks/'. $block. '/'. $path] = (string) json_encode( array_intersect_key( (array) json_decode( $bytes, true ), $reads ), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ). "\n";
+
+	$w = Theme::write( $appData, $put, Theme::stamp( $appData ) );
+	return $w['problem'] === null;
+}
+
+/** A fresh instance with the features of the keys on and a person who may use the lab */
+function dlvInstance( string $name, array $keys ): array {
+
+	$app = ninoSandbox( $name );
+
+	foreach( [ '/private/templates', '/private/text', '/private/assets' ] as $sub )
+		is_dir( ninoSandboxDir( $app ). $sub ) === true || mkdir( ninoSandboxDir( $app ). $sub, 0777, true );
+
+	foreach( $keys as $key )
+		\Nino\Features::activate( $app, $key );
+
+	dlvRestart( $app );
+	ninoUser( $app, 'maker@example.com', [ ThemeLab::PERM ] );
+
+	return $app;
+}
+
+/** Copy a folder with its files; a link is none */
+function dlvCopy( string $from, string $to ): void {
+
+	mkdir( $to, 0755, true );
+
+	foreach( (array) scandir( $from ) as $name )
+		if( $name !== '.' && $name !== '..' && is_link( $from. '/'. $name ) === false )
+			is_dir( $from. '/'. $name ) === true ? dlvCopy( $from. '/'. $name, $to. '/'. $name ) : copy( $from. '/'. $name, $to. '/'. $name );
+}
+
+/** Remove a folder this test made */
+function dlvRemove( string $dir ): void {
+
+	foreach( is_dir( $dir ) === true ? (array) scandir( $dir ) : [] as $name )
+		if( $name !== '.' && $name !== '..' )
+			is_dir( $dir. '/'. $name ) === true && is_link( $dir. '/'. $name ) === false ? dlvRemove( $dir. '/'. $name ) : unlink( $dir. '/'. $name );
+
+	@rmdir( $dir );
+}
+
+// The second process: a features directory that has no folder of Rating. The blocks that name Rating in requires are still listed and still drawn in their other forms, can be imported whole and form by form,
+// and only the form that calls the component rests - with a feature that is installed and off it is the same
+if( $withoutRating !== '' ) {
+
+	$gone = ninoSandbox( 'theme-lab-pool-delivered-gone' );
+	$goneDir = ninoSandboxDir( $gone );
+
+	foreach( [ '/private/templates', '/private/text', '/private/assets' ] as $sub )
+		is_dir( $goneDir. $sub ) === true || mkdir( $goneDir. $sub, 0777, true );
+
+	check( 'in this run the catalogue has no feature Rating', is_dir( NINO_FEATURES_DIR. '/Rating' ) === false && isset( \Nino\Features::all( $gone )['rating'] ) === false );
+
+	foreach( [ 'basis', 'design', 'theme', 'builder', 'theme-lab' ] as $key )
+		\Nino\Features::activate( $gone, $key );
+
+	dlvRestart( $gone );
+	ninoUser( $gone, 'maker@example.com', [ ThemeLab::PERM ] );
+	[ $status, $answer ] = ninoCall( $gone, [ \Nino\Admin\Admin::class, 'handlePost' ], [ 'locale' => 'en_US' ], 'theme-lab/pool-list' );
+	$rows = [];
+
+	foreach( json_decode( (string) json_encode( $answer ), true )['blocks'] ?? [] as $row )
+		if( $row['source']['key'] === 'pool' )
+			$rows[$row['key']] = $row;
+
+	foreach( [ 'hero-split' => [ 'image-left', 'image-full', 'trust-line' ], 'testimonials' => [ 'single', 'portrait' ] ] as $block => $older ) {
+
+		$forms = array_column( (array) ( $rows[$block]['forms'] ?? [] ), 'key' );
+		check( $block. ' is listed without a reason and has its older forms and the form rating', $status === 200 && ( $rows[$block]['reason'] ?? 'none' ) === '' && $forms === array_merge( [ '' ], $older, [ 'rating' ] ) );
+
+		foreach( array_merge( [ '' ], $older ) as $form ) {
+
+			[ $tileStatus, $tile ] = ninoCall( $gone, [ \Nino\Admin\Admin::class, 'handlePost' ], [ 'locale' => 'en_US', 'kind' => 'pool', 'key' => 'pool', 'block' => $block, 'variant' => $form, 'token' => '' ], 'theme-lab/pool-tile' );
+			$tile = json_decode( (string) json_encode( $tile ), true );
+			check( $block. ': the tile of the form "'. $form. '" is drawn', $tileStatus === 200 && ( $tile['state'] ?? '' ) === 'ok' );
+		}
+
+		[ $tileStatus, $tile ] = ninoCall( $gone, [ \Nino\Admin\Admin::class, 'handlePost' ], [ 'locale' => 'en_US', 'kind' => 'pool', 'key' => 'pool', 'block' => $block, 'variant' => 'rating', 'token' => '' ], 'theme-lab/pool-tile' );
+		$tile = json_decode( (string) json_encode( $tile ), true );
+		check( $block. ': only the tile of the form rating says off, with no sentence of the kernel', $tileStatus === 200 && ( $tile['state'] ?? '' ) === 'off' && isset( $tile['reason'] ) === false );
+
+		[ $takeStatus, $taken ] = ninoCall( $gone, [ \Nino\Admin\Admin::class, 'handlePost' ], [ 'locale' => 'en_US', 'kind' => 'pool', 'key' => 'pool', 'block' => $block, 'stamp' => Theme::stamp( $gone ) ], 'theme-lab/pool-take' );
+		check( $block. ' is imported whole, and the working theme has it with the key requires', $takeStatus === 200 && ( (array) json_decode( (string) ( Theme::current( $gone )['files']['blocks/'. $block. '/block.json'] ?? '' ), true ) )['requires'] === [ 'rating' ] );
+
+		[ $takeStatus ] = ninoCall( $gone, [ \Nino\Admin\Admin::class, 'handlePost' ], [ 'locale' => 'en_US', 'kind' => 'pool', 'key' => 'pool', 'block' => $block, 'forms' => [ $older[0] ], 'stamp' => Theme::stamp( $gone ) ], 'theme-lab/pool-take' );
+		check( $block. ': an older form is imported on its own', $takeStatus === 200 );
+	}
+
+	// A block of the working theme that has no requires and gets the form rating: the feature is joined to it, so that the block is read without the folder of Rating and only the form rests
+	$fresh = dlvInstance( 'theme-lab-pool-delivered-gone-own', [ 'basis', 'design', 'theme', 'builder', 'theme-lab' ] );
+
+	foreach( [ 'hero-split' => 'image-left', 'testimonials' => 'portrait' ] as $block => $older ) {
+
+		$made = dlvOwnBlock( $fresh, NINO_FEATURES_DIR. '/ThemeLab/pool', $block, [ $older ] );
+		[ $takeStatus ] = dlvCall( $fresh, 'pool-take', [ 'kind' => 'pool', 'key' => 'pool', 'block' => $block, 'forms' => [ 'rating' ], 'stamp' => Theme::stamp( $fresh ) ] );
+		$row = \Nino\Blocks::all( $fresh )[$block] ?? [];
+		check( $block. ': the form rating put to a block that has no requires brings the feature, and without the folder of Rating the block is read, its form '. $older. ' stays and only rating rests', $made === true && $takeStatus === 200 && dlvWorkingJson( $fresh, $block )['requires'] === [ 'rating' ] && ( $row['variants'][$older]['missing'] ?? null ) === [] && ( $row['variants']['rating']['missing'] ?? null ) === [ 'rating' ] );
+	}
+
+	\Nino\Filesystem::removeDir( ninoSandboxDir( $fresh ) );
+	\Nino\Filesystem::removeDir( $goneDir );
+	check( 'the second process ended without a warning', ninoWarnings() === [] );
+	ninoDone( $gone );
 }
 
 /** The files of a folder, path below it => bytes; a link is none */
@@ -268,11 +421,11 @@ $expect = [
 ];
 // The blocks of pages: key => [ category, the names of its variants in the order of block.json ]; the root of every form is a section wrap whose id is the key
 $pages = [
-	'hero-split' => [ 'intro', [ 'image-left', 'image-full', 'trust-line' ] ],
+	'hero-split' => [ 'intro', [ 'image-left', 'image-full', 'trust-line', 'rating' ] ],
 	'hero-form' => [ 'intro', [ 'on-image' ] ],
 	'cta-band' => [ 'action', [ 'split', 'on-image', 'card' ] ],
 	'services-cards' => [ 'offer', [ 'icons-3', 'icons-4', 'wide-2', 'list' ] ],
-	'testimonials' => [ 'trust', [ 'single', 'portrait' ] ],
+	'testimonials' => [ 'trust', [ 'single', 'portrait', 'rating' ] ],
 	'stats-row' => [ 'trust', [ 'beside-text' ] ],
 	'contact-split' => [ 'contact', [ 'form-left', 'map', 'details' ] ],
 	'feature-rows' => [ 'content', [ 'three-rows', 'checklist' ] ],
@@ -596,7 +749,7 @@ check( 'no template of the pool names the look eyebrow, and the folder of the lo
 
 // The blocks of testimonials draw each quotation with the quote component, with its name and role as places of the block and the portrait of the one-portrait form as the image of the quote; the looks that quoted a column or a text are not in the pool, nor in the part of a block
 $quoted = [];
-$asked = [ 'testimonials' => [ 'block.tpl' => 3, 'variants/single.tpl' => 1, 'variants/portrait.tpl' => 1 ], 'testimonial-slider' => [ 'block.tpl' => 6, 'variants/cards.tpl' => 6 ] ];
+$asked = [ 'testimonials' => [ 'block.tpl' => 3, 'variants/single.tpl' => 1, 'variants/portrait.tpl' => 1, 'variants/rating.tpl' => 3 ], 'testimonial-slider' => [ 'block.tpl' => 6, 'variants/cards.tpl' => 6 ] ];
 
 foreach( $asked as $name => $paths )
 	foreach( $paths as $path => $count ) {
@@ -617,6 +770,41 @@ foreach( [ 'testimonials', 'testimonial-slider' ] as $name )
 	foreach( $folders[$name] as $path => $bytes )
 		if( str_starts_with( $path, 'parts/' ) === true && str_contains( $bytes, '"quote"' ) === true )
 			$quoted[] = $name. '/'. $path. ': a look of quote';
+
+// The forms with a rating: the testimonials have a rating of five stars before each quote and none inside one, the hero has one rating after the button group in the column of the text, and neither says a number of votes
+$rated = [];
+$ratingsIn = static function( array $nodes ) use ( &$ratingsIn ): array {
+
+	$found = [];
+	$list = array_values( array_filter( $nodes, static fn( array $node ): bool => isset( $node['n'] ) === true ) );
+
+	foreach( $list as $at => $node ) {
+
+		if( $node['n'] === 'rating' )
+			$found[] = [ 'next' => $list[$at + 1]['n'] ?? '', 'previous' => $list[$at - 1]['n'] ?? '', 'inside' => false, 'attributes' => $node['a'] ?? [] ];
+
+		foreach( $ratingsIn( (array) ( $node['c'] ?? [] ) ) as $inner )
+			$found[] = [ 'inside' => $node['n'] === 'quote' ] + $inner;
+	}
+
+	return $found;
+};
+
+foreach( [ 'testimonials' => 'quote', 'hero-split' => 'button-group' ] as $name => $beside ) {
+
+	$ratings = $ratingsIn( $parse( $folders[$name]['variants/rating.tpl'] ?? '' ) );
+
+	if( count( $ratings ) !== ( $name === 'testimonials' ? 3 : 1 ) || count( $ratingsIn( $parse( $folders[$name]['block.tpl'] ?? '' ) ) ) !== 0 )
+		$rated[] = $name. ': '. count( $ratings ). ' ratings';
+
+	foreach( $ratings as $rating )
+		if( ( $name === 'testimonials' ? $rating['next'] : $rating['previous'] ) !== $beside || $rating['inside'] === true || isset( $rating['attributes']['count'] ) === true
+			|| ( $name === 'testimonials' && ( ( $rating['attributes']['score'] ?? '' ) !== '5' || ( $rating['attributes']['show'] ?? '' ) !== 'stars' ) )
+			|| ( $name === 'hero-split' && ( preg_match( '/^[0-4](\\.\\d)?$|^5$/D', (string) ( $rating['attributes']['score'] ?? '' ) ) !== 1 ) ) )
+			$rated[] = $name. ': a rating with '. json_encode( $rating );
+}
+
+check( 'the form rating of the testimonials has the stars before each quote and not inside it, the one of the hero has the rating below the button group, and none names a number of votes'. ( $rated !== [] ? ': '. json_encode( $rated ) : '' ), $rated === [] );
 
 // The looks of the pool of looks that name the word quote: only the form of the quote component, none of a column or a text
 $quoteLooks = [];
@@ -688,7 +876,7 @@ foreach( $answer['blocks'] ?? [] as $row )
 
 check( 'with only the features of the lab on, no block of the pool is refused'. ( $refused !== [] ? ': '. json_encode( $refused ) : '' ), $status === 200 && $refused === [] && $seen === count( $names ) );
 
-foreach( [ 'tabs-content' => [ 'Tabs', 'beside' ], 'slider-split' => [ 'Slider', 'top' ], 'compare-split' => [ 'Compare', 'wide' ], 'events-teaser' => [ 'Events', 'list' ], 'hero-slides' => [ 'Slider', 'beside' ] ] as $block => [ $feature, $variant ] ) {
+foreach( [ 'tabs-content' => [ 'Tabs', 'beside' ], 'slider-split' => [ 'Slider', 'top' ], 'compare-split' => [ 'Compare', 'wide' ], 'events-teaser' => [ 'Events', 'list' ], 'hero-slides' => [ 'Slider', 'beside' ], 'hero-split' => [ 'Rating', 'rating' ], 'testimonials' => [ 'Rating', 'rating' ] ] as $block => [ $feature, $variant ] ) {
 
 	[ $tileStatus, $tile ] = ninoCall( $quiet, [ \Nino\Admin\Admin::class, 'handlePost' ], [ 'locale' => 'en_US', 'kind' => 'pool', 'key' => 'pool', 'block' => $block, 'variant' => $variant, 'token' => '' ], 'theme-lab/pool-tile' );
 	$tile = json_decode( (string) json_encode( $tile ), true );
@@ -696,6 +884,50 @@ foreach( [ 'tabs-content' => [ 'Tabs', 'beside' ], 'slider-split' => [ 'Slider',
 }
 
 \Nino\Filesystem::removeDir( ninoSandboxDir( $quiet ) );
+
+// A form taken from the pool brings the features its block requires: into a theme that has no such block, into a block that has no requires, and not for a form that needs none
+$every = array_keys( \Nino\Features::all( $appData ) );
+$work = dlvInstance( 'theme-lab-pool-delivered-take', $every );
+[ $takeStatus ] = dlvCall( $work, 'pool-take', [ 'kind' => 'pool', 'key' => 'pool', 'block' => 'hero-split', 'forms' => [ 'rating' ], 'stamp' => Theme::stamp( $work ) ] );
+check( 'the form rating taken into a theme that has no hero-split makes the block with requires and the form', $takeStatus === 200 && dlvWorkingJson( $work, 'hero-split' )['requires'] === [ 'rating' ] && array_key_exists( 'rating', dlvWorkingJson( $work, 'hero-split' )['variants'] ) === true );
+
+$made = dlvOwnBlock( $work, $pool, 'testimonials', [ 'single' ] );
+[ $olderStatus ] = dlvCall( $work, 'pool-take', [ 'kind' => 'pool', 'key' => 'pool', 'block' => 'testimonials', 'forms' => [ 'portrait' ], 'stamp' => Theme::stamp( $work ) ] );
+check( 'a form that needs no feature put to a block that has no requires leaves it without', $made === true && $olderStatus === 200 && array_key_exists( 'requires', dlvWorkingJson( $work, 'testimonials' ) ) === false );
+[ $ratedStatus ] = dlvCall( $work, 'pool-take', [ 'kind' => 'pool', 'key' => 'pool', 'block' => 'testimonials', 'forms' => [ 'rating' ], 'stamp' => Theme::stamp( $work ) ] );
+check( 'the form rating put to it brings the feature: requires is rating, and the kernel reads the block with its three forms', $ratedStatus === 200 && dlvWorkingJson( $work, 'testimonials' )['requires'] === [ 'rating' ] && array_keys( \Nino\Blocks::all( $work )['testimonials']['variants'] ) === [ 'single', 'portrait', 'rating' ] );
+[ $twiceStatus ] = dlvCall( $work, 'pool-take', [ 'kind' => 'pool', 'key' => 'pool', 'block' => 'testimonials', 'forms' => [ 'rating' ], 'stamp' => Theme::stamp( $work ) ] );
+check( 'the form rating taken a second time names the feature once, as the kernel takes it', $twiceStatus === 200 && dlvWorkingJson( $work, 'testimonials' )['requires'] === [ 'rating' ] );
+
+[ $duplicateStatus, $duplicate ] = dlvCall( $work, 'pool-duplicate', [ 'kind' => 'pool', 'key' => 'pool', 'block' => 'testimonials', 'names' => [ 'en_US' => 'Quotes with stars', 'de_DE' => 'Zitate mit Sternen' ], 'stamp' => Theme::stamp( $work ) ] );
+$copied = (array) json_decode( (string) @file_get_contents( ninoSandboxDir( $work ). '/private/data/theme-lab/pool/'. ( $duplicate['key'] ?? 'none' ). '/block.json' ), true );
+check( 'a block of the pool duplicated into the own pool keeps requires', $duplicateStatus === 200 && ( $copied['requires'] ?? null ) === [ 'rating' ] && array_key_exists( 'rating', (array) ( $copied['variants'] ?? [] ) ) === true );
+\Nino\Filesystem::removeDir( ninoSandboxDir( $work ) );
+
+// A block that already names as many features as the kernel takes does not get a ninth from a form: nothing is written
+$full = dlvInstance( 'theme-lab-pool-delivered-most', $every );
+$eight = array_map( static fn( int $number ): string => 'absent-'. $number, range( 1, 8 ) );
+$made = dlvOwnBlock( $full, $pool, 'testimonials', [ 'single' ], $eight );
+$before = Theme::current( $full )['files'];
+[ $mostStatus, $most ] = dlvCall( $full, 'pool-take', [ 'kind' => 'pool', 'key' => 'pool', 'block' => 'testimonials', 'forms' => [ 'rating' ], 'stamp' => Theme::stamp( $full ) ] );
+check( 'a form that would bring a ninth feature to a block is refused with 409 theme-lab_block_requires_most and the most, and nothing is written', $made === true && $mostStatus === 409 && ( $most['code'] ?? '' ) === 'theme-lab_block_requires_most' && ( $most['params'] ?? [] ) === [ 8 ] && Theme::current( $full )['files'] === $before );
+\Nino\Filesystem::removeDir( ninoSandboxDir( $full ) );
+
+// The folder features/Rating/ is not there: a second process of this file runs on a copy of the features that has no Rating (the run above has the feature installed, on and off)
+$copy = sys_get_temp_dir(). '/nino-theme-lab-pool-delivered-'. bin2hex( random_bytes( 6 ) );
+register_shutdown_function( static fn() => dlvRemove( $copy ) );
+
+foreach( [ 'Basis', 'Design', 'Theme', 'Builder', 'ThemeLab' ] as $feature ) {
+
+	dlvCopy( NINO_FEATURES_DIR. '/'. $feature, $copy. '/'. $feature );
+	dlvRemove( $copy. '/'. $feature. '/tests' );
+}
+
+$child = proc_open( [ PHP_BINARY, __FILE__ ], [ 1 => [ 'pipe', 'w' ], 2 => [ 'pipe', 'w' ] ], $pipes, null, [ 'NINO_ROOT' => $kernel, 'NINO_THEME_LAB_WITHOUT_RATING' => $copy ] + getenv() );
+$output = is_resource( $child ) === true ? (string) stream_get_contents( $pipes[1] ). (string) stream_get_contents( $pipes[2] ) : '';
+$code = is_resource( $child ) === true ? proc_close( $child ) : -1;
+$failed = array_values( array_filter( explode( "\n", $output ), static fn( string $line ): bool => str_starts_with( $line, 'FAIL' ) === true ) );
+check( 'without the folder of the feature Rating the blocks that name it in requires are listed, drawn in their older forms and imported, and only their form rating rests'. ( $failed !== [] ? ': '. json_encode( $failed ) : '' ), $code === 0 && $failed === [] && preg_match( '/^(\d+) checks, 0 failed/m', $output, $found ) === 1 && (int) $found[1] >= 14 );
 
 check( 'it ended without a warning', ninoWarnings() === [] );
 

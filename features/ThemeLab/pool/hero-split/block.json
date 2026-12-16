@@ -4,8 +4,8 @@
 		"en_US": "Hero: text and picture"
 	},
 	"description": {
-		"de_DE": "Einstieg mit Überschrift, Text und einem Button neben einem Bild. Das Bild steht rechts, links, bis an den Rand oder über einer Zeile mit Partnern.",
-		"en_US": "Opening section with a headline, text and a button beside a picture. The picture stands on the right, on the left, to the edge of the window or above a line of partners."
+		"de_DE": "Einstieg mit Überschrift, Text und einem Button neben einem Bild. Das Bild steht rechts, links, bis an den Rand oder über einer Zeile mit Partnern. Eine Form zeigt eine Bewertung unter dem Button.",
+		"en_US": "Opening section with a headline, text and a button beside a picture. The picture stands on the right, on the left, to the edge of the window or above a line of partners. One form shows a rating below the button."
 	},
 	"category": "intro",
 	"rank": 40,
@@ -69,6 +69,13 @@
 				"de_DE": "Mit Vertrauenszeile",
 				"en_US": "With trust line"
 			}
+		},
+		"rating": {
+			"label": {
+				"de_DE": "Mit Bewertung",
+				"en_US": "With rating"
+			}
 		}
-	}
+	},
+	"requires": [ "rating" ]
 }

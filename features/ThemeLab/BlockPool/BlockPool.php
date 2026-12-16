@@ -83,6 +83,9 @@ namespace Nino\Modules\ThemeLab {
 		private const string OLD = '.old-';
 		private const string GONE = '.gone-';
 
+		// How many features block.json may name under requires, as the kernel takes them
+		private const int MAX_REQUIRES = 8;
+
 		// The most blocks of a folder of the pool that a list holds; the others are counted
 		public const int MOST = 200;
 
@@ -1335,6 +1338,52 @@ namespace Nino\Modules\ThemeLab {
 		}
 
 		/**
+		 *	The features of the requires of a block of a source that some of its forms need: a form needs one where it calls a component that feature brings - one of a feature that is on, by the owner the
+		 *	register has, or one the register has not (a feature that is off or not installed), which the kernel reads as the feature of the form in missing. A block the kernel refuses is not read to the end:
+		 *	every feature it requires is needed then
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array|string	$source			The answer of Blocks::validate() for the block of the source, or its sentence
+		 *	@param		array			$json					The block.json of the source, decoded
+		 *	@param		array			$forms				The forms, '' for block.tpl
+		 *
+		 *	@return 	array											The keys of features, in the order of requires of the source
+		 */
+		private static function _needs( array &$appData, array|string $source, array $json, array $forms ): array {
+
+			$requires = array_values( array_filter( is_array( $json['requires'] ?? null ) === true ? $json['requires'] : [], 'is_string' ) );
+
+			if( $requires === [] || is_array( $source ) === false )
+				return $requires;
+
+			$needed = [];
+
+			foreach( $forms as $form ) {
+
+				$one = $form === '' ? $source : ( $source['variants'][$form] ?? null );
+
+				if( $one === null )
+					return $requires;
+
+				$needed = array_merge( $needed, (array) ( $one['missing'] ?? [] ) );
+				$stack = \Nino\Markup::parse( (string) $one['source'], \Nino\Components::containers( $appData ) );
+
+				while( $stack !== [] ) {
+
+					$node = array_pop( $stack );
+
+					if( is_string( $name = $node['n'] ?? null ) === true && is_string( $owner = $appData[\Nino\Components::OWNERS]['names'][$name] ?? null ) === true )
+						$needed[] = $owner;
+
+					foreach( is_array( $node['c'] ?? null ) === true ? $node['c'] : [] as $child )
+						$stack[] = $child;
+				}
+			}
+
+			return array_values( array_intersect( $requires, $needed ) );
+		}
+
+		/**
 		 *	Put forms of a block of a source to the block of that key the working theme has: see takeForms(). Nothing is written where a form is refused
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
@@ -1425,6 +1474,19 @@ namespace Nino\Modules\ThemeLab {
 			foreach( is_array( $json['images'] ?? null ) === true ? $json['images'] : [] as $slot => $one )
 				if( ( is_array( $meta['images'] ?? null ) === false || array_key_exists( $slot, $meta['images'] ) === false ) && isset( $reads['image'][(string) $slot] ) === true )
 					$meta['images'][$slot] = $one;
+
+			// The block keeps the features the forms that were taken need: those of requires of the source, joined to the ones the block has, each once. The kernel takes at most eight
+			$needs = self::_needs( $appData, $source, $json, $asked );
+
+			if( $needs !== [] ) {
+
+				$meta['requires'] = array_values( array_unique( array_merge( array_values( array_filter( is_array( $meta['requires'] ?? null ) === true ? $meta['requires'] : [], 'is_string' ) ), $needs ) ) );
+
+				if( count( $meta['requires'] ) > self::MAX_REQUIRES ) {
+					\Nino\Http::fail( $request, 409, 'the block would require more features than it may', 'theme-lab_block_requires_most', [ self::MAX_REQUIRES ], 'forms' );
+					return null;
+				}
+			}
 
 			$flags = JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES;
 			$files['blocks/'. $block. '/block.json'] = (string) json_encode( $meta, $flags ). "\n";
