@@ -1304,6 +1304,31 @@ check( 'D. a field of the element is a source in a loop only: the loop is the ne
 	return inside === true && typeless === true && builder.loopOf( '1.1.1' ) === null;
 } )() );
 
+// The pattern a collection has once it is put into a container of a block of the library, as one line: its type, then each call with its source, attributes and children
+const loopPatternIn = function( container, sheet, name = 'collection' ) {
+
+	extended();
+	S.schemas = Object.assign( {}, schemas, { collection : Object.assign( {}, schemas['section-col'], { loop : true } ), 'collection-list' : Object.assign( {}, schemas['section-col'], { loop : true } ), slider : schemas['section-col'], tabs : schemas['section-col'], accordion : schemas['section-col'] } );
+	S.sheet = sheet;
+	S.top[3].c[1].n = container;
+	S.top[3].c[1].c = [ { t : '\n' } ];
+
+	builder.addComponent( '1', { name : name, node : { n : name, s : '', a : {}, c : null } }, '\n' );
+	S.sheet = 'page';
+
+	const made = S.top[3].c[1].c.find( function( node ) { return node.n === name } );
+	const shape = function( node ) { return node.n+ '['+ node.s+ ']'+ JSON.stringify( node.a )+ ( Array.isArray( node.c ) === true ? '('+ node.c.map( shape ).join() + ')' : '' ) };
+
+	return made.s+ ' '+ ( made.c ?? [] ).map( shape ).join();
+};
+
+check( 'D. a loop put into a slider of a block of the library has a slide as its pattern, with the title as an inline text and the text of the element', loopPatternIn( 'slider', 'block' ) === '/_placeholder slide[]{}(text[.title]{"format":"inline","size":"l"},text[.text]{})' );
+check( 'D. a loop put into tabs of a block of the library has a tab as its pattern, titled by the title of the element, with the text of the element', loopPatternIn( 'tabs', 'block' ) === '/_placeholder tab[]{"title":".title"}(text[.text]{})' );
+check( 'D. a loop put into an accordion of a block of the library has an entry as its pattern, titled by the title of the element, with the text of the element', loopPatternIn( 'accordion', 'block' ) === '/_placeholder accordion-item[]{"title":".title"}(text[.text]{})' );
+check( 'D. a loop put into a column of a block of the library has the card as its pattern, and into a slider of a page none', loopPatternIn( 'section-col', 'block' ) === '/_placeholder section-col[]{"size":"100 m:50","look":"card"}(section-title[.title]{"tag":"h3","size":"s"},text[.text]{})' && loopPatternIn( 'slider', 'page' ) === ' ' );
+
+check( 'D. a list put into a slider of a block of the library keeps the pattern of a list: only a collection takes the child of its container', loopPatternIn( 'slider', 'block', 'collection-list' ) === '/_placeholder text[.title]{}' );
+
 check( 'D. the key of a written source is the key of the scope for ~name and the key as it is for one with a slash - and none for a field of the element', ( function() {
 	extended();
 	return builder.keyOf( '1.1', '~claim' ) === '/template/page-home/hero-1/claim' && builder.keyOf( '1.1', '/project/company/general/name' ) === '/project/company/general/name' && builder.keyOf( '1.1', '.title' ) === '' && builder.keyOf( 'root', '~x' ) === '/template/page-home/hero/x';
