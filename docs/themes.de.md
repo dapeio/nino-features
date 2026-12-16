@@ -254,7 +254,7 @@ Eine Gruppe von Komponenten bietet Tokens an: einen Namen `<component>.<name>`, 
 <!-- table: constants -->
 | Art | Konstante | Was ein Theme schreibt |
 | --- | --- | --- |
-| alle Arten | `Components::KINDS` | `space`, `text`, `length`, `number`, `time`, `choice`, `colour`, `font` |
+| alle Arten | `Components::KINDS` | `space`, `text`, `length`, `number`, `time`, `choice`, `colour`, `font`, `gradient` |
 | die Rollen einer Farbe | `Components::COLOURS` | `ink`, `ink-quiet`, `accent`, `second`, `line`, `ground` |
 | die Worte einer Schrift | `Components::FONTS` | `title`, `text`, `button`, `mono` |
 | die Gründe | `Components::GROUNDS` | `none`, `base`, `alt`, `tint`, `primary`, `dark`, `gradient-1`, `gradient-2` |
@@ -263,6 +263,7 @@ Eine Gruppe von Komponenten bietet Tokens an: einen Namen `<component>.<name>`, 
 - `number` nimmt eine Zahl innerhalb der Grenzen des Tokens, auf seinen Schritten; `time` nimmt `0.3s` oder `150ms`; `choice` nimmt eines der Worte, die das Token aufführt.
 - `colour` nimmt eine Rolle der Marke, als Wort allein geschrieben (`accent`), nie eine Farbe; das Stylesheet schreibt `var(--brand-accent)`. Ein Farb-Token wird auch auf jedem Grund gesetzt, damit es mit der Schriftfarbe dieses Grundes ausgerechnet wird.
 - `font` nimmt `title`, `text`, `button` oder `mono`.
+- `gradient` nimmt `none`, `gradient-1` oder `gradient-2`; das Stylesheet schreibt `none` oder `var(--page-gradient-1)` und daneben `--<token>-on`, die Schrift, die auf diesem Verlauf lesbar ist (`initial` bei `none`, damit ein Stil oder ein Zusatz, der `none` setzt, die Schrift des Verlaufs von `:root` nicht behält).
 
 Die Tokens der Seite gehören dem Kernel. Der Teil der Seite nennt sie ohne `--page-`; die dritte Spalte ist der Standard:
 
@@ -291,6 +292,14 @@ Die Tokens der Seite gehören dem Kernel. Der Teil der Seite nennt sie ohne `--p
 | `field-fill` | `choice` | `ground` |
 | `motion` | `time` | `.15s` |
 | `scroll-pad` | `space` | `calc( 3rem + 2 * var(--page-space-3) )` |
+| `gradient-1` | `choice` | `initial` |
+| `gradient-1-angle` | `number` | `135` |
+| `gradient-1-start` | `number` | `0` |
+| `gradient-1-end` | `number` | `100` |
+| `gradient-2` | `choice` | `initial` |
+| `gradient-2-angle` | `number` | `135` |
+| `gradient-2-start` | `number` | `0` |
+| `gradient-2-end` | `number` | `100` |
 
 Die vier `field-`-Tokens sagen, wie jedes Feld der Website aussieht – das Kontaktformular, das Formular, die Newsletter-Anmeldung, die Suche und das Passwort eines geschützten Bereichs: `field-fill` ist `ground`, `tint`, `ink` oder `none` (nur eine Linie unter dem Feld), und eine Rundung, die eine Komponente für ihre eigenen Felder setzt, geht vor `field-radius`.
 

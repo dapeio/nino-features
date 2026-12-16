@@ -254,7 +254,7 @@ A group of components offers tokens: a name `<component>.<name>`, such as `secti
 <!-- table: constants -->
 | Kind | Constant | What a theme writes |
 | --- | --- | --- |
-| all kinds | `Components::KINDS` | `space`, `text`, `length`, `number`, `time`, `choice`, `colour`, `font` |
+| all kinds | `Components::KINDS` | `space`, `text`, `length`, `number`, `time`, `choice`, `colour`, `font`, `gradient` |
 | the roles of a colour | `Components::COLOURS` | `ink`, `ink-quiet`, `accent`, `second`, `line`, `ground` |
 | the words of a font | `Components::FONTS` | `title`, `text`, `button`, `mono` |
 | the grounds | `Components::GROUNDS` | `none`, `base`, `alt`, `tint`, `primary`, `dark`, `gradient-1`, `gradient-2` |
@@ -263,6 +263,7 @@ A group of components offers tokens: a name `<component>.<name>`, such as `secti
 - `number` takes a number within the limits of the token, on its steps; `time` takes `0.3s` or `150ms`; `choice` takes one of the words the token lists.
 - `colour` takes a role of the brand, written as the word alone (`accent`), never a colour; the stylesheet writes `var(--brand-accent)`. A colour token is set on every ground as well, so that it is worked out with the ink of that ground.
 - `font` takes `title`, `text`, `button` or `mono`.
+- `gradient` takes `none`, `gradient-1` or `gradient-2`; the stylesheet writes `none` or `var(--page-gradient-1)`, and beside it `--<token>-on`, the writing that is readable on that gradient (`initial` for `none`, so that a look or an addition that sets `none` does not keep the writing of the gradient from `:root`).
 
 The tokens of the page belong to the kernel. The part of the page names them without `--page-`; the third column is the default:
 
@@ -291,6 +292,14 @@ The tokens of the page belong to the kernel. The part of the page names them wit
 | `field-fill` | `choice` | `ground` |
 | `motion` | `time` | `.15s` |
 | `scroll-pad` | `space` | `calc( 3rem + 2 * var(--page-space-3) )` |
+| `gradient-1` | `choice` | `initial` |
+| `gradient-1-angle` | `number` | `135` |
+| `gradient-1-start` | `number` | `0` |
+| `gradient-1-end` | `number` | `100` |
+| `gradient-2` | `choice` | `initial` |
+| `gradient-2-angle` | `number` | `135` |
+| `gradient-2-start` | `number` | `0` |
+| `gradient-2-end` | `number` | `100` |
 
 The four `field-` tokens are how every field of the site looks - the contact form, the form, the newsletter signup, the search and the password of a protected area: `field-fill` is `ground`, `tint`, `ink` or `none` (a line under the field only), and a radius that a component sets for its own fields comes before `field-radius`.
 

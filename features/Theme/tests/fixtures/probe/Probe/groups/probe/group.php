@@ -12,5 +12,6 @@ return [
 		'probe-box.case' => [ 'token' => '--probe-box-case', 'kind' => 'choice', 'options' => [ 'none' => [ 'de_DE' => 'Wie geschrieben', 'en_US' => 'As written' ], 'uppercase' => [ 'de_DE' => 'Großbuchstaben', 'en_US' => 'Capital letters' ] ], 'label' => [ 'de_DE' => 'Schreibweise', 'en_US' => 'Letter case' ] ],
 		'probe-box.ink' => [ 'token' => '--probe-box-ink', 'kind' => 'colour', 'label' => [ 'de_DE' => 'Farbe', 'en_US' => 'Colour' ] ],
 		'probe-box.face' => [ 'token' => '--probe-box-face', 'kind' => 'font', 'label' => [ 'de_DE' => 'Schrift', 'en_US' => 'Font' ] ],
+		'probe-box.fill' => [ 'token' => '--probe-box-fill', 'kind' => 'gradient', 'label' => [ 'de_DE' => 'Verlauf', 'en_US' => 'Gradient' ] ],
 	],
 ];

@@ -8,5 +8,6 @@
 	--probe-box-case: none;
 	--probe-box-ink: var(--brand-ink);
 	--probe-box-face: var(--brand-font-text);
+	--probe-box-fill: none;
 }
-.probe-box { display: block; gap: var(--probe-box-gap); font-size: var(--probe-box-size); border-radius: var(--probe-box-radius); font-weight: var(--probe-box-weight); transition-duration: var(--probe-box-fade); text-transform: var(--probe-box-case); color: var(--probe-box-ink); font-family: var(--probe-box-face); }
+.probe-box { display: block; gap: var(--probe-box-gap); font-size: var(--probe-box-size); border-radius: var(--probe-box-radius); font-weight: var(--probe-box-weight); transition-duration: var(--probe-box-fade); text-transform: var(--probe-box-case); color: var(--probe-box-ink); font-family: var(--probe-box-face); background-image: var(--probe-box-fill); }
