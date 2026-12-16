@@ -2,14 +2,33 @@
 	The fields are read from the tokens of the page and the brand the way the part of the group form reads them, with tokens of their own: a theme that sets the tokens of both makes them look alike.
 	A signup carries .nino-form for the script of the kernel and nothing else of it	*/
 :root {
-	--newsletter-signup-gap: var(--page-space-3);
-	--newsletter-signup-radius: var(--page-radius);
+	--newsletter-signup-gap: var(--page-space-2);
+	--newsletter-signup-radius: calc( var(--page-radius) );
 	--newsletter-signup-size: var(--page-text-2);
 	--newsletter-result-gap: var(--page-space-3);
 }
 .newsletter-signup { display: grid; gap: var(--newsletter-signup-gap); width: 100%; max-width: 100%; font-size: var(--newsletter-signup-size); }
 .newsletter-signup-label { font-weight: 600; }
-.newsletter-signup-control { box-sizing: border-box; width: 100%; min-width: 0; min-height: 2.75rem; padding: var(--page-space-2) var(--page-space-3); border: var(--page-line) solid var(--brand-ink-quiet); border-radius: var(--newsletter-signup-radius); background: var(--brand-ground); color: inherit; font: inherit; }
+/*	The standard gap is the space of the fields of the page, 8px, which the signup shows with its .nino-form as well. The unsubscribe form is the same form without .nino-form and has a space step more where the token is the standard, which the query sees by its value; a gap a theme sets is the gap of both	*/
+@container style( --newsletter-signup-gap: var(--page-space-2) ) {
+	.newsletter-unsubscribe { gap: var(--page-space-3); }
+}
+.newsletter-signup-control { box-sizing: border-box; width: 100%; min-width: 0; min-height: max( 2.75rem, var(--page-field-height) ); padding: var(--page-space-2) var(--page-space-3); border: var(--page-field-line) solid var(--brand-ink-quiet); border-radius: var(--newsletter-signup-radius); background: var(--brand-ground); color: inherit; font: inherit; }
+/*	The radius of the field: a radius the theme sets is the one of field and button; where it is the standard, which the query sees by its value, the field reads the radius of the fields of the page. The standard is a token with a line in the first :root rule because Components::defaults() requires the line and written() builds a share of it (50%) from it; it is written calc( var(--page-radius) ) so that a radius a theme sets, even one equal to the radius of the page, is not taken for it	*/
+@container style( --newsletter-signup-radius: calc( var(--page-radius) ) ) {
+	.newsletter-signup-control { border-radius: var(--page-field-radius); }
+}
+/*	The fill of the field is read by style queries, as the form of the kernel reads it (form.css); ground is the rule above	*/
+@container style( --page-field-fill: tint ) {
+	.newsletter-signup-control { background: color-mix( in srgb, var(--brand-ink) 8%, var(--brand-ground) ); color: var(--brand-ink); }
+}
+@container style( --page-field-fill: ink ) {
+	.newsletter-signup-control { background: var(--brand-ink); color: var(--brand-ground); }
+	.newsletter-signup-control::placeholder { color: color-mix( in srgb, var(--brand-ground) 92%, var(--brand-ink) ); }
+}
+@container style( --page-field-fill: none ) {
+	.newsletter-signup-control { border-width: 0 0 var(--page-field-line); border-radius: 0; background: transparent; }
+}
 .newsletter-signup-control:focus-visible, .newsletter-signup-submit:focus-visible, .newsletter-result-button:focus-visible { outline: 2px solid var(--brand-accent); outline-offset: 2px; }
 .newsletter-signup-control[aria-invalid="true"] { outline: 2px solid var(--brand-ink); outline-offset: 1px; }
 .newsletter-signup-trap { position: absolute; left: -200vw; }

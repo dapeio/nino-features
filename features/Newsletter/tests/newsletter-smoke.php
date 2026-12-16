@@ -79,6 +79,43 @@ check( 'the group has its tokens and a demo, and the standard part keeps the rul
 	&& ( $group['demo'] ?? '' ) !== '' && \Nino\Components::partProblems( $part, $own ) === [] );
 check( 'the part is in the style bundle, and it keeps off the form group: no token of it is read', str_contains( \Nino\Modules\Assets::stylesheet( $appData, '/.cache/style.css' ), '.newsletter-signup-control' ) === true
 	&& preg_match( '/--form-|\.form\b|\.form-/', $part ) === 0 );
+$plain = (string) preg_replace( '~/\*.*?\*/~s', '', $part );
+$blockOf = static function( string $css, string $prelude ): array {
+	$at = strpos( $css, $prelude. ' {' );
+	if( $at === false )
+		return [ '', $css ];
+	$from = $at + strlen( $prelude ) + 2;
+	$depth = 1;
+	for( $to = $from; $to < strlen( $css ) && $depth > 0; $to++ )
+		$depth += $css[$to] === '{' ? 1 : ( $css[$to] === '}' ? -1 : 0 );
+	return [ trim( (string) preg_replace( '/\s+/', ' ', substr( $css, $from, $to - $from - 1 ) ) ), substr( $css, 0, $at ). substr( $css, $to ) ];
+};
+$ruleOf = static fn( string $css, string $selector ): string => preg_match( '/(?:^|\n)'. preg_quote( $selector, '/' ). ' \{([^}]*)\}/', $css, $found ) === 1 ? trim( (string) preg_replace( '/\s+/', ' ', $found[1] ) ) : '';
+[ $radiusGate, $rest ] = $blockOf( $plain, '@container style( --newsletter-signup-radius: calc( var(--page-radius) ) )' );
+[ $tintGate, $rest ] = $blockOf( $rest, '@container style( --page-field-fill: tint )' );
+[ $inkGate, $rest ] = $blockOf( $rest, '@container style( --page-field-fill: ink )' );
+[ $noneGate, $rest ] = $blockOf( $rest, '@container style( --page-field-fill: none )' );
+$control = $ruleOf( $rest, '.newsletter-signup-control' );
+$gateAt = static fn( string $prelude ): int|false => strpos( $plain, '@container style( '. $prelude. ' ) {' );
+check( 'the field reads the height and the line of the fields of the page, and the radius of its own token',
+	str_contains( $control, 'min-height: max( 2.75rem, var(--page-field-height) );' ) === true && str_contains( $control, 'border: var(--page-field-line) solid' ) === true
+	&& str_contains( $control, 'border-radius: var(--newsletter-signup-radius);' ) === true && str_contains( $control, 'var(--page-line)' ) === false );
+check( 'the field takes the radius of the fields of the page only inside the gate of the standard radius, which no other rule reads: the radius a theme sets for the newsletter-signup keeps the field and the button alike',
+	$radiusGate === '.newsletter-signup-control { border-radius: var(--page-field-radius); }' && substr_count( $plain, '--page-field-radius' ) === 1 && str_contains( $ruleOf( $rest, '.newsletter-signup-submit, .newsletter-result-button' ), 'border-radius: var(--newsletter-signup-radius);' ) === true
+	&& ( $group['tokens']['newsletter-signup.radius']['default'] ?? '' ) === 'calc( var(--page-radius) )' );
+check( 'the fill is read inside gates of the words of the token: tint, ink with a placeholder that reads on it, and none, a line at the bottom with no corner and no fill',
+	$tintGate === '.newsletter-signup-control { background: color-mix( in srgb, var(--brand-ink) 8%, var(--brand-ground) ); color: var(--brand-ink); }'
+	&& str_contains( $inkGate, '.newsletter-signup-control { background: var(--brand-ink); color: var(--brand-ground); }' ) === true && str_contains( $inkGate, '.newsletter-signup-control::placeholder { color: color-mix( in srgb, var(--brand-ground) 92%, var(--brand-ink) ); }' ) === true
+	&& $noneGate === '.newsletter-signup-control { border-width: 0 0 var(--page-field-line); border-radius: 0; background: transparent; }' && str_contains( $control, 'background: var(--brand-ground);' ) === true );
+check( 'the field has one rule of its own, and every gate that styles it stands after that rule, so that nothing the gates set is overridden by a rule of the field that comes later',
+	substr_count( $plain, "\n.newsletter-signup-control {" ) === 1 && min( array_map( static fn( string $gate ): int|false => $gateAt( $gate ), [ '--newsletter-signup-radius: calc( var(--page-radius) )', '--page-field-fill: tint', '--page-field-fill: ink', '--page-field-fill: none' ] ) ) > strpos( $plain, "\n.newsletter-signup-control {" ) );
+check( 'the gate of none stands after the gate of the radius, so that a field with a line at the bottom has no corner whatever the radius is',
+	$gateAt( '--newsletter-signup-radius: calc( var(--page-radius) )' ) !== false && $gateAt( '--page-field-fill: none' ) !== false && $gateAt( '--newsletter-signup-radius: calc( var(--page-radius) )' ) < $gateAt( '--page-field-fill: none' ) && $gateAt( '--page-field-fill: none' ) > strpos( $plain, '.newsletter-signup-control {' ) );
+[ $gapGate, $restGap ] = $blockOf( $plain, '@container style( --newsletter-signup-gap: var(--page-space-2) )' );
+check( 'the gap of the signup is the space of the fields of the page, as the group says it, and the unsubscribe form, which has no .nino-form, keeps the larger space of its standard: inside the gate of the standard gap only, after the rule of the form',
+	( $group['tokens']['newsletter-signup.gap']['default'] ?? '' ) === 'var(--page-space-2)' && $gapGate === '.newsletter-unsubscribe { gap: var(--page-space-3); }'
+	&& $ruleOf( $restGap, '.newsletter-signup' ) !== '' && str_contains( $ruleOf( $restGap, '.newsletter-signup' ), 'gap: var(--newsletter-signup-gap);' ) === true
+	&& $gateAt( '--newsletter-signup-gap: var(--page-space-2)' ) > strpos( $plain, '.newsletter-signup {' ) );
 check( 'a tool offers the signup in the flow of a column and of a footer column, and the feature depends on Basis alone', in_array( 'newsletter-signup', \Nino\Components::allowed( $appData, 'section-col' ), true ) === true
 	&& in_array( 'newsletter-signup', \Nino\Components::allowed( $appData, 'footer-col' ), true ) === true && $manifest['requires'] === [ 'basis' ] );
 

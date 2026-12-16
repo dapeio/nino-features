@@ -172,6 +172,47 @@ check( 'both components are in their group, labelled in both languages, with the
 		|| isset( $schemas[$name]['label']['de_DE'], $schemas[$name]['label']['en_US'] ) === false ) === []
 	&& in_array( 'lock', \Nino\Components::ICONS, true ) === true && ( \Nino\Components::groups( $appData )['protected']['part'] ?? false ) === true );
 check( 'the standard part keeps the rule of mixing', \Nino\Components::partProblems( (string) file_get_contents( $dir. '/groups/protected/part/part.css' ), [ 'protected-form', 'protected-logout' ] ) === [] );
+$part = (string) file_get_contents( $dir. '/groups/protected/part/part.css' );
+$group = \Nino\Components::groups( $appData )['protected'] ?? [];
+$plain = (string) preg_replace( '~/\*.*?\*/~s', '', $part );
+$blockOf = static function( string $css, string $prelude ): array {
+	$at = strpos( $css, $prelude. ' {' );
+	if( $at === false )
+		return [ '', $css ];
+	$from = $at + strlen( $prelude ) + 2;
+	$depth = 1;
+	for( $to = $from; $to < strlen( $css ) && $depth > 0; $to++ )
+		$depth += $css[$to] === '{' ? 1 : ( $css[$to] === '}' ? -1 : 0 );
+	return [ trim( (string) preg_replace( '/\s+/', ' ', substr( $css, $from, $to - $from - 1 ) ) ), substr( $css, 0, $at ). substr( $css, $to ) ];
+};
+$ruleOf = static fn( string $css, string $selector ): string => preg_match( '/(?:^|\n)'. preg_quote( $selector, '/' ). ' \{([^}]*)\}/', $css, $found ) === 1 ? trim( (string) preg_replace( '/\s+/', ' ', $found[1] ) ) : '';
+[ $radiusGate, $rest ] = $blockOf( $plain, '@container style( --protected-form-radius: calc( var(--page-radius) ) )' );
+[ $tintGate, $rest ] = $blockOf( $rest, '@container style( --page-field-fill: tint )' );
+[ $inkGate, $rest ] = $blockOf( $rest, '@container style( --page-field-fill: ink )' );
+[ $noneGate, $rest ] = $blockOf( $rest, '@container style( --page-field-fill: none )' );
+$control = $ruleOf( $rest, '.protected-form-input' );
+$gateAt = static fn( string $prelude ): int|false => strpos( $plain, '@container style( '. $prelude. ' ) {' );
+check( 'the field reads the height and the line of the fields of the page, and the radius of its own token',
+	str_contains( $control, 'min-height: max( 2.75rem, var(--page-field-height) );' ) === true && str_contains( $control, 'border: var(--page-field-line) solid' ) === true
+	&& str_contains( $control, 'border-radius: var(--protected-form-radius);' ) === true && str_contains( $control, 'var(--page-line)' ) === false );
+check( 'the field takes the radius of the fields of the page only inside the gate of the standard radius, which no other rule reads: the radius a theme sets for the protected-form keeps the field and the button alike',
+	$radiusGate === '.protected-form-input { border-radius: var(--page-field-radius); }' && substr_count( $plain, '--page-field-radius' ) === 1 && str_contains( $ruleOf( $rest, '.protected-form-button' ), 'border-radius: var(--protected-form-radius);' ) === true
+	&& ( $group['tokens']['protected-form.radius']['default'] ?? '' ) === 'calc( var(--page-radius) )' );
+check( 'the fill is read inside gates of the words of the token: tint, ink with a placeholder that reads on it, and none, a line at the bottom with no corner and no fill',
+	$tintGate === '.protected-form-input { background: color-mix( in srgb, var(--brand-ink) 8%, var(--brand-ground) ); color: var(--brand-ink); }'
+	&& str_contains( $inkGate, '.protected-form-input { background: var(--brand-ink); color: var(--brand-ground); }' ) === true && str_contains( $inkGate, '.protected-form-input::placeholder { color: color-mix( in srgb, var(--brand-ground) 92%, var(--brand-ink) ); }' ) === true
+	&& $noneGate === '.protected-form-input { border-width: 0 0 var(--page-field-line); border-radius: 0; background: transparent; }' && str_contains( $control, 'background: var(--brand-ground);' ) === true );
+check( 'the field has one rule of its own, and every gate that styles it stands after that rule, so that nothing the gates set is overridden by a rule of the field that comes later',
+	substr_count( $plain, "\n.protected-form-input {" ) === 1 && min( array_map( static fn( string $gate ): int|false => $gateAt( $gate ), [ '--protected-form-radius: calc( var(--page-radius) )', '--page-field-fill: tint', '--page-field-fill: ink', '--page-field-fill: none' ] ) ) > strpos( $plain, "\n.protected-form-input {" ) );
+check( 'the gate of none stands after the gate of the radius, so that a field with a line at the bottom has no corner whatever the radius is',
+	$gateAt( '--protected-form-radius: calc( var(--page-radius) )' ) !== false && $gateAt( '--page-field-fill: none' ) !== false && $gateAt( '--protected-form-radius: calc( var(--page-radius) )' ) < $gateAt( '--page-field-fill: none' ) && $gateAt( '--page-field-fill: none' ) > strpos( $plain, '.protected-form-input {' ) );
+check( 'the field and the button of the password form are as high as the fields of the page, 2.75rem, the least that a finger and a key reach: the field reads the token, the button states the height, and no 24px is left',
+	( \Nino\Components::PAGE['--page-field-height']['value'] ?? '' ) === '2.75rem' && str_contains( $control, 'min-height: max( 2.75rem, var(--page-field-height) );' ) === true
+	&& str_contains( $ruleOf( $rest, '.protected-form-button' ), 'min-height: 2.75rem;' ) === true && str_contains( $plain, '24px' ) === false );
+check( 'the gate of ink stands after the rule of a refused try, which it overrides',
+	strpos( $plain, "\n.protected-form-input[aria-invalid=\"true\"] {" ) !== false && $gateAt( '--page-field-fill: ink' ) > strpos( $plain, "\n.protected-form-input[aria-invalid=\"true\"] {" ) );
+check( 'a refused try shows on a field filled with ink by a line of the ground, as the line of ink is the fill',
+	str_contains( $ruleOf( $rest, '.protected-form-input[aria-invalid="true"]' ), 'border-color: var(--brand-ink);' ) === true && str_contains( $inkGate, '.protected-form-input[aria-invalid="true"] { border-color: var(--brand-ground); }' ) === true );
 check( 'a tool offers the form in a column, and the link in a column, the header actions and a footer column',
 	in_array( 'protected-form', \Nino\Components::allowed( $appData, 'section-col' ), true ) === true
 	&& array_filter( [ 'section-col', 'header-actions', 'footer-col' ], static fn( string $place ): bool => in_array( 'protected-logout', \Nino\Components::allowed( $appData, $place ), true ) === false ) === [] );

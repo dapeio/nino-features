@@ -83,6 +83,43 @@ foreach( $mine as $name => $schema )
 			$unlabelled[] = $name. '.'. $attribute;
 check( 'every attribute has a label in both languages', $unlabelled === [] );
 check( 'the standard part keeps the rule of mixing', \Nino\Components::partProblems( (string) file_get_contents( $dir. '/groups/search/part/part.css' ), [ 'search-form', 'search-results', 'search-count' ] ) === [] );
+$part = (string) file_get_contents( $dir. '/groups/search/part/part.css' );
+$group = \Nino\Components::groups( $appData )['search'] ?? [];
+$plain = (string) preg_replace( '~/\*.*?\*/~s', '', $part );
+$blockOf = static function( string $css, string $prelude ): array {
+	$at = strpos( $css, $prelude. ' {' );
+	if( $at === false )
+		return [ '', $css ];
+	$from = $at + strlen( $prelude ) + 2;
+	$depth = 1;
+	for( $to = $from; $to < strlen( $css ) && $depth > 0; $to++ )
+		$depth += $css[$to] === '{' ? 1 : ( $css[$to] === '}' ? -1 : 0 );
+	return [ trim( (string) preg_replace( '/\s+/', ' ', substr( $css, $from, $to - $from - 1 ) ) ), substr( $css, 0, $at ). substr( $css, $to ) ];
+};
+$ruleOf = static fn( string $css, string $selector ): string => preg_match( '/(?:^|\n)'. preg_quote( $selector, '/' ). ' \{([^}]*)\}/', $css, $found ) === 1 ? trim( (string) preg_replace( '/\s+/', ' ', $found[1] ) ) : '';
+[ $radiusGate, $rest ] = $blockOf( $plain, '@container style( --search-form-radius: calc( var(--page-radius) ) )' );
+[ $tintGate, $rest ] = $blockOf( $rest, '@container style( --page-field-fill: tint )' );
+[ $inkGate, $rest ] = $blockOf( $rest, '@container style( --page-field-fill: ink )' );
+[ $noneGate, $rest ] = $blockOf( $rest, '@container style( --page-field-fill: none )' );
+$control = $ruleOf( $rest, '.search-form-input' );
+$gateAt = static fn( string $prelude ): int|false => strpos( $plain, '@container style( '. $prelude. ' ) {' );
+check( 'the field reads the height and the line of the fields of the page, and the radius of its own token',
+	str_contains( $control, 'min-height: max( 2.75rem, var(--page-field-height) );' ) === true && str_contains( $control, 'border: var(--page-field-line) solid' ) === true
+	&& str_contains( $control, 'border-radius: var(--search-form-radius);' ) === true && str_contains( $control, 'var(--page-line)' ) === false );
+check( 'the field takes the radius of the fields of the page only inside the gate of the standard radius, which no other rule reads: the radius a theme sets for the search-form keeps the field and the button alike',
+	$radiusGate === '.search-form-input { border-radius: var(--page-field-radius); }' && substr_count( $plain, '--page-field-radius' ) === 1 && str_contains( $ruleOf( $rest, '.search-form-button' ), 'border-radius: var(--search-form-radius);' ) === true
+	&& ( $group['tokens']['search-form.radius']['default'] ?? '' ) === 'calc( var(--page-radius) )' );
+check( 'the fill is read inside gates of the words of the token: tint, ink with a placeholder that reads on it, and none, a line at the bottom with no corner and no fill',
+	$tintGate === '.search-form-input { background: color-mix( in srgb, var(--brand-ink) 8%, var(--brand-ground) ); color: var(--brand-ink); }'
+	&& str_contains( $inkGate, '.search-form-input { background: var(--brand-ink); color: var(--brand-ground); }' ) === true && str_contains( $inkGate, '.search-form-input::placeholder { color: color-mix( in srgb, var(--brand-ground) 92%, var(--brand-ink) ); }' ) === true
+	&& $noneGate === '.search-form-input { border-width: 0 0 var(--page-field-line); border-radius: 0; background: transparent; }' && str_contains( $control, 'background: var(--brand-ground);' ) === true );
+check( 'the field has one rule of its own, and every gate that styles it stands after that rule, so that nothing the gates set is overridden by a rule of the field that comes later',
+	substr_count( $plain, "\n.search-form-input {" ) === 1 && min( array_map( static fn( string $gate ): int|false => $gateAt( $gate ), [ '--search-form-radius: calc( var(--page-radius) )', '--page-field-fill: tint', '--page-field-fill: ink', '--page-field-fill: none' ] ) ) > strpos( $plain, "\n.search-form-input {" ) );
+check( 'the gate of none stands after the gate of the radius, so that a field with a line at the bottom has no corner whatever the radius is',
+	$gateAt( '--search-form-radius: calc( var(--page-radius) )' ) !== false && $gateAt( '--page-field-fill: none' ) !== false && $gateAt( '--search-form-radius: calc( var(--page-radius) )' ) < $gateAt( '--page-field-fill: none' ) && $gateAt( '--page-field-fill: none' ) > strpos( $plain, '.search-form-input {' ) );
+check( 'the field of the search keeps its padding and its placeholder: the room of the field is the field of a bar, and the height is the one of the fields of the page, 2.75rem',
+	str_contains( $control, 'padding: var(--page-space-1) var(--page-space-2);' ) === true && str_contains( $ruleOf( $rest, '.search-form-input::placeholder' ), 'color: var(--brand-ink-quiet);' ) === true
+	&& ( \Nino\Components::PAGE['--page-field-height']['value'] ?? '' ) === '2.75rem' && str_contains( $ruleOf( $rest, '.search-form-button' ), 'min-height: 2.75rem;' ) === true );
 check( 'a tool offers the field in a column and in the actions of the header, the list in a column and in a row, and the list is a loop that draws no element of its own',
 	in_array( 'search-form', \Nino\Components::allowed( $appData, 'section-col' ), true ) === true && in_array( 'search-form', \Nino\Components::allowed( $appData, 'header-actions' ), true ) === true
 	&& in_array( 'search-results', \Nino\Components::allowed( $appData, 'section-col' ), true ) === true && in_array( 'search-results', \Nino\Components::allowed( $appData, 'section-row' ), true ) === true
