@@ -616,6 +616,46 @@ check( 'the registry knows the form and the list, in their group, labelled in bo
 	&& array_filter( $schemas, static fn( array $schema ): bool => isset( $schema['label']['de_DE'], $schema['label']['en_US'] ) === false || in_array( $schema['icon'] ?? '', \Nino\Components::ICONS, true ) === false ) === []
 	&& ( \Nino\Components::groups( $appData )['sign']['part'] ?? false ) === true && trim( (string) ( \Nino\Components::groups( $appData )['sign']['demo'] ?? '' ) ) !== '' && array_map( static fn( array $token ): string => $token['kind'], \Nino\Components::groups( $appData )['sign']['tokens'] ) === [ 'sign-form.space' => 'space', 'sign-form.radius' => 'length' ] );
 check( 'the standard part keeps the rule of mixing', \Nino\Components::partProblems( (string) file_get_contents( $dir. '/groups/sign/part/part.css' ), [ 'sign-form', 'sign-list' ] ) === [] );
+$signPart = (string) preg_replace( '~/\*.*?\*/~s', '', (string) file_get_contents( $dir. '/groups/sign/part/part.css' ) );
+$blockOf = static function( string $css, string $prelude ): array {
+	$at = strpos( $css, $prelude. ' {' );
+	if( $at === false )
+		return [ '', $css ];
+	$from = $at + strlen( $prelude ) + 2;
+	$depth = 1;
+	for( $to = $from; $to < strlen( $css ) && $depth > 0; $to++ )
+		$depth += $css[$to] === '{' ? 1 : ( $css[$to] === '}' ? -1 : 0 );
+	return [ trim( (string) preg_replace( '/\s+/', ' ', substr( $css, $from, $to - $from - 1 ) ) ), substr( $css, 0, $at ). substr( $css, $to ) ];
+};
+$ruleOf = static fn( string $css, string $selector ): string => preg_match( '/(?:^|\n)'. preg_quote( $selector, '/' ). ' \{([^}]*)\}/', $css, $found ) === 1 ? trim( (string) preg_replace( '/\s+/', ' ', $found[1] ) ) : '';
+[ $radiusGate, $rest ] = $blockOf( $signPart, '@container style( --sign-form-radius: calc( var(--page-radius) ) )' );
+[ $tintGate, $rest ] = $blockOf( $rest, '@container style( --page-field-fill: tint )' );
+[ $inkGate, $rest ] = $blockOf( $rest, '@container style( --page-field-fill: ink )' );
+[ $noneGate, $rest ] = $blockOf( $rest, '@container style( --page-field-fill: none )' );
+$control = $ruleOf( $rest, '.sign-form-input' );
+$gateAt = static fn( string $prelude ): int|false => strpos( $signPart, '@container style( '. $prelude. ' ) {' );
+check( 'the field of the typed name reads the height and the line of the fields of the page, and the radius of its own token; no other rule reads the height or the line, only the gate of none',
+	str_contains( $control, 'min-height: max( 2.75rem, var(--page-field-height) );' ) === true && str_contains( $control, 'border: var(--page-field-line) solid' ) === true
+	&& str_contains( $control, 'border-radius: var(--sign-form-radius);' ) === true && str_contains( $control, 'var(--page-line)' ) === false
+	&& substr_count( $signPart, '--page-field-line' ) === 2 && substr_count( $signPart, '--page-field-height' ) === 1 );
+check( '...it takes the radius of the fields of the page only inside the gate of the standard radius, which no other rule reads: the radius a theme sets for the form keeps the field, the frame, the pad and the button alike',
+	$radiusGate === '.sign-form-input { border-radius: var(--page-field-radius); }' && substr_count( $signPart, '--page-field-radius' ) === 1
+	&& str_contains( $ruleOf( $rest, '.sign-form-button' ), 'border-radius: var(--sign-form-radius);' ) === true && str_contains( $ruleOf( $rest, '.sign-form-frame' ), 'border-radius: var(--sign-form-radius);' ) === true
+	&& str_contains( $ruleOf( $rest, '.sign-form-pad-canvas' ), 'border-radius: var(--sign-form-radius);' ) === true
+	&& ( \Nino\Components::groups( $appData )['sign']['tokens']['sign-form.radius']['default'] ?? '' ) === 'calc( var(--page-radius) )' );
+check( '...the fill is read inside gates of the words of the token: tint, ink with a placeholder that reads on it, and none, a line at the bottom with no corner and no fill',
+	$tintGate === '.sign-form-input { background: color-mix( in srgb, var(--brand-ink) 8%, var(--brand-ground) ); color: var(--brand-ink); }'
+	&& str_contains( $inkGate, '.sign-form-input { background: var(--brand-ink); color: var(--brand-ground); }' ) === true && str_contains( $inkGate, '.sign-form-input::placeholder { color: color-mix( in srgb, var(--brand-ground) 92%, var(--brand-ink) ); }' ) === true
+	&& $noneGate === '.sign-form-input { border-width: 0 0 var(--page-field-line); border-radius: 0; background: transparent; }' && str_contains( $control, 'background: var(--brand-ground);' ) === true );
+check( '...the field has one rule of its own, and every gate that styles it stands after that rule, so that nothing the gates set is overridden by a rule of the field that comes later',
+	substr_count( $signPart, "\n.sign-form-input {" ) === 1 && min( array_map( static fn( string $gate ): int|false => $gateAt( $gate ), [ '--sign-form-radius: calc( var(--page-radius) )', '--page-field-fill: tint', '--page-field-fill: ink', '--page-field-fill: none' ] ) ) > strpos( $signPart, "\n.sign-form-input {" ) );
+$afterGates = substr( $signPart, (int) strpos( $signPart, "\n}", (int) $gateAt( '--page-field-fill: none' ) ) + 2 );
+preg_match_all( '/(?:^|\n)([^{}@\n]+)\{([^}]*)\}/', $afterGates, $laterRules, PREG_SET_ORDER );
+$laterOfField = array_values( array_filter( $laterRules, static fn( array $rule ): bool => preg_match( '/\.sign-form-input(?![\w-])/', $rule[1] ) === 1 ) );
+check( '...a rule after the gates that reaches the field sets no fill, line, radius or colour, so that the gates are not overridden',
+	array_filter( $laterOfField, static fn( array $rule ): bool => preg_match( '/(?<![\w-])(?:background|border|color)[\w-]*\s*:/', $rule[2] ) === 1 ) === [] );
+check( '...the gate of none stands after the gate of the radius, so that a field with a line at the bottom has no corner whatever the radius is',
+	$gateAt( '--sign-form-radius: calc( var(--page-radius) )' ) !== false && $gateAt( '--page-field-fill: none' ) !== false && $gateAt( '--sign-form-radius: calc( var(--page-radius) )' ) < $gateAt( '--page-field-fill: none' ) );
 check( '...the form has the attribute sample, the list has open and sample, all of them bools: open on and sample off by default', array_keys( $schemas['sign-form']['attributes'] ) === [ 'sample' ] && array_keys( $schemas['sign-list']['attributes'] ) === [ 'open', 'sample' ]
 	&& $schemas['sign-list']['attributes']['open']['default'] === true && $schemas['sign-form']['attributes']['sample']['default'] === false );
 
@@ -942,7 +982,6 @@ check( 'a HEAD marks nothing: the same page answers, the request is as it was', 
 $page = signServe( $appData, '/.sign?t='. $token );
 $response = $page['/nino/http/response'];
 $form = \Nino\Html::renderHtml( $appData, '[sign-form]' );
-if( getenv("SIGN_DUMP") ) file_put_contents( "/tmp/claude-0/form.html", $form );
 check( 'the link answers the page in place: 200, the page template of the unit as the body, kept out of every cache, and no referrer - the address carries the token', $response['statusCode'] === 200 && $response['body'] === '[template /templates/page-sign]'
 	&& $response['header']['Cache-Control'] === 'no-store' && $response['header']['Referrer-Policy'] === 'no-referrer' && str_contains( (string) file_get_contents( \Nino\Filesystem::path( $appData, '/templates/page-sign.tpl' ) ), '[sign-form]' ) === true );
 $localeNow = $appData['./nino/locales/current'] ?? null;
@@ -1898,7 +1937,6 @@ check( '...a title is text and nothing else: markup, a fill and a shortcode in i
 
 $all = \Nino\Html::renderHtml( $appData, '[sign-list open="0"]' );
 $signedRow = signFind( $all, '//li[@data-sign-state="signed"]' );
-if( getenv("SIGN_DUMP") ) file_put_contents( "/tmp/claude-0/all.html", $all. "\n". json_encode( array_column( \Nino\Modules\Sign::requests( $appData, $ada["id"] ), "status", "id" ) ) );
 check( 'with open off the signed requests are listed too, each with the link to the signed document - by the id -', count( signFind( $all, '//div[contains(@class,"sign-list")]' ) ) === 1
 	&& count( signFind( $all, '//li[contains(@class,"sign-list-row")]' ) ) === count( \Nino\Modules\Sign::requests( $appData, $ada['id'] ) ) && $signedRow !== []
 	&& signFind( $all, '//li[@data-sign-id="'. $typedId. '"]' ) === [] && signAttr( signFind( $all, '//li[@data-sign-state="signed"]/a[@class="sign-list-signed"]' ), 'href' ) === '/.sign/pdf?r='. $signedRow[0]->getAttribute( 'data-sign-id' ). '&kind=signed' );
@@ -2913,7 +2951,7 @@ function signTouchChecks( string $form, string $sheet ): void {
 		&& count( signFind( $form, '//p[@id="'. signAttr( signFind( $form, '//canvas[@data-sign-pad]' ), 'aria-labelledby' ). '"]' ) ) === 1 );
 	check( 'the box is 1.5rem square, and the label that holds it is a flex line that shows a hand', preg_match( '/width:\s*1\.5rem;\s*height:\s*1\.5rem;/', $rule( '.sign-form-check' ) ) === 1 && preg_match( '/display:\s*flex;[^}]*cursor:\s*pointer;/', $rule( '.sign-form-consent label' ) ) === 1 );
 	check( '...the buttons of the form are 2.75rem high', preg_match( '/min-height:\s*2\.75rem;/', $rule( '.sign-form-button' ) ) === 1 );
-	check( '...the field of the typed name is 2.75rem high and 16px at the least, so that a phone does not zoom into it', preg_match( '/min-height:\s*2\.75rem;/', $rule( '.sign-form-input' ) ) === 1 && preg_match( '/font-size:\s*max\( 16px, 1em \);/', $rule( '.sign-form-input' ) ) === 1 );
+	check( '...the field of the typed name is 2.75rem high at the least, or as high as the fields of the page, and 16px at the least, so that a phone does not zoom into it', preg_match( '/min-height:\s*max\( 2\.75rem, var\(--page-field-height\) \);/', $rule( '.sign-form-input' ) ) === 1 && preg_match( '/font-size:\s*max\( 16px, 1em \);/', $rule( '.sign-form-input' ) ) === 1 );
 	check( '...the links of the form - the one that opens the document, the one to the signed document - are underlined and as high as a line a finger hits', preg_match( '/display:\s*inline-block;\s*min-height:\s*1\.75rem;[^}]*text-decoration:\s*underline;/', $rule( '.sign-form-open a, .sign-form-link a, .sign-list a' ) ) === 1 );
 	check( '...and the frame of the document, the field, the buttons and the pad have a ring of focus', preg_match( '/outline:\s*2px solid var\(--brand-accent\);/', $rule( '.sign-form-frame:focus-visible, .sign-form-input:focus-visible, .sign-form-button:focus-visible, .sign-form-check:focus-visible, .sign-form-pad-canvas:focus-visible, .sign-form-open a:focus-visible, .sign-list a:focus-visible, .sign-form-link a:focus-visible' ) ) === 1 );
 }
