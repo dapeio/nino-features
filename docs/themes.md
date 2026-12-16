@@ -391,6 +391,22 @@ The `category` of a block is one of the words in the last row of the table of ke
 
 A block of the working theme whose key is the key of a block of a feature hides the block of the feature.
 
+## Filling from elements
+
+A slider, tabs and an accordion take a loop of elements as their children: `[collection /type]` stands directly in `[slider]`, `[tabs]` or `[accordion]`, and the children of the loop are the container's own, `[slide]`, `[tab]` and `[accordion-item]`. Each round of the loop draws one of them, so a type of six elements gives six slides, six tabs or six entries. `[posts]` and `[events]` may stand there in place of `[collection]`, and draw one child for each post and each date.
+
+A tab or an entry takes its title from a field of the element with `title=".title"`. The example type `/_placeholder` has six elements with the fields `title`, `text`, `image`, `date`, `price` and `link`, and every field may be read in a child: `[text .text]`, `[image .image]`.
+
+An `id` on a child in a loop is dropped, because every round would carry it; each slide and each tab takes the id of its place in the container, `slider-1-3` for the third slide of the first slider. `limit` on the loop bounds the points of a slider and the tabs of a set. An accordion that has `open="first"` opens the first entry of the loop. Under a `[collection-filter]` the loop of an accordion is filtered; the loop of a slider or of tabs is not, because the filter would put a box around each round, which a slider and tabs cannot hold.
+
+```
+[tabs]
+	[collection /_placeholder limit="6"]
+		[tab title=".title"][text .text][/tab]
+	[/collection]
+[/tabs]
+```
+
 ## Header and footer from the theme
 
 The header and the footer of the website are blocks of the working theme. `theme.json` names them under `frames`: `"frames": { "header": "<block>", "footer": "<block>" }` - the key of a block of the category `header` or `footer`, one for each side, both optional. A block of another category is refused by the checker (`frames-side`); a block the theme does not have is no fault of the file, the theme can be taken without it.

@@ -391,6 +391,22 @@ Die `category` eines Blocks ist eines der Worte in der letzten Zeile der Tabelle
 
 Ein Block des Arbeits-Themes, dessen Schlüssel der Schlüssel eines Blocks eines Features ist, verdeckt den Block des Features.
 
+## Aus Elementen füllen
+
+Ein Slider, Reiter und ein Akkordeon nehmen eine Schleife über Elemente als ihre Kinder: `[collection /type]` steht unmittelbar in `[slider]`, `[tabs]` oder `[accordion]`, und die Kinder der Schleife sind die des Behälters selbst, `[slide]`, `[tab]` und `[accordion-item]`. Jede Runde der Schleife zeichnet eines davon; ein Typ mit sechs Elementen gibt also sechs Folien, sechs Reiter oder sechs Einträge. `[posts]` und `[events]` dürfen dort an der Stelle von `[collection]` stehen und zeichnen ein Kind je Beitrag und je Termin.
+
+Ein Reiter oder ein Eintrag nimmt seinen Titel aus einem Feld des Elements mit `title=".title"`. Der Beispieltyp `/_placeholder` hat sechs Elemente mit den Feldern `title`, `text`, `image`, `date`, `price` und `link`, und jedes Feld darf in einem Kind gelesen werden: `[text .text]`, `[image .image]`.
+
+Eine `id` an einem Kind in einer Schleife entfällt, weil jede Runde sie trüge; jede Folie und jeder Reiter nimmt die id seines Platzes im Behälter, `slider-1-3` für die dritte Folie des ersten Sliders. `limit` an der Schleife begrenzt die Punkte eines Sliders und die Reiter einer Gruppe. Ein Akkordeon mit `open="first"` öffnet den ersten Eintrag der Schleife. Unter einem `[collection-filter]` wird die Schleife eines Akkordeons gefiltert; die eines Sliders oder von Reitern nicht, weil der Filter um jede Runde einen Kasten legte, den ein Slider und Reiter nicht halten.
+
+```
+[tabs]
+	[collection /_placeholder limit="6"]
+		[tab title=".title"][text .text][/tab]
+	[/collection]
+[/tabs]
+```
+
 ## Kopf- und Fußbereich aus dem Theme
 
 Der Kopf- und der Fußbereich der Website sind Blocks des Arbeits-Themes. `theme.json` nennt sie unter `frames`: `"frames": { "header": "<Block>", "footer": "<Block>" }` - der Schlüssel eines Blocks der Kategorie `header` oder `footer`, einer je Seite, beide freiwillig. Ein Block einer anderen Kategorie wird vom Prüfer abgewiesen (`frames-side`); ein Block, den das Theme nicht hat, ist kein Fehler der Datei, das Theme lässt sich auch ohne ihn übernehmen.
