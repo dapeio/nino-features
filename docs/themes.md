@@ -285,8 +285,14 @@ The tokens of the page belong to the kernel. The part of the page names them wit
 | `weight-text` | `number` | `400` |
 | `radius` | `length` | `.375rem` |
 | `line` | `length` | `1px` |
+| `field-radius` | `length` | `var(--page-radius)` |
+| `field-line` | `length` | `var(--page-line)` |
+| `field-height` | `length` | `2.75rem` |
+| `field-fill` | `choice` | `ground` |
 | `motion` | `time` | `.15s` |
 | `scroll-pad` | `space` | `calc( 3rem + 2 * var(--page-space-3) )` |
+
+The four `field-` tokens are how every field of the site looks - the contact form, the form, the newsletter signup, the search and the password of a protected area: `field-fill` is `ground`, `tint`, `ink` or `none` (a line under the field only), and a radius that a component sets for its own fields comes before `field-radius`.
 
 `space-spread` is a number from .25 to 2 on steps of .05. Space 2 to 6 are no tokens: they follow from `space-1` and `space-spread`, in the ratios 2 · 4 · 6 · 10 · 16 to `space-1` at a multiplier of 1, so that a value for `space-2` to `space-6` in the part of the page or in a look of the page is dropped and named, and the rest of the part is built.
 
