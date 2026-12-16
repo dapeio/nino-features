@@ -31,6 +31,7 @@ require $root. '/tests/harness.php';
 const COMPONENTS_WITHOUT_BLOCK = [
 	'modeswitch' => 'the switch is put into a header or a footer block of the theme, which cannot name a feature of its own; its demo shows it',
 	'progress'   => 'a bar is no section: it stands in a page beside the sections, and its demo shows it',
+	'rating'     => 'a rating is one line of a section, not a section: it stands in a column beside a headline or a quote, and its demo shows it',
 ];
 
 $appData = ninoSandbox( 'components' );

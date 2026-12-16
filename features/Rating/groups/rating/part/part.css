@@ -1,0 +1,31 @@
+/*	rating: five stars in one colour, each an outline with a fill that is whole, cut in half or left out, so an empty star has the contrast of a full one	*/
+:root {
+	--rating-size: var(--page-text-3);
+	--rating-colour: var(--brand-accent);
+	--rating-gap: var(--page-space-2);
+}
+/*	Inline content: the line breaks and aligns as the text of the column does	*/
+.rating { position: relative; min-width: 0; }
+.rating-stars { display: inline-flex; vertical-align: -.2em; color: var(--rating-colour); font-size: var(--rating-size); }
+.rating-star { display: block; width: 1.2em; height: 1.2em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
+.rating-star-fill { fill: currentColor; stroke: none; }
+.rating-star--half .rating-star-fill { clip-path: inset( 0 50% 0 0 ); }
+.rating-star--empty .rating-star-fill { display: none; }
+.rating-value, .rating-count, .rating-by { display: inline-block; max-width: 100%; }
+.rating-stars, .rating-value:not( :last-child ), .rating-count:not( :last-child ), .rating-name:not( :last-child ) { margin-inline-end: var(--rating-gap); }
+/*	An entry: its text under the stars, then the name, the votes and the source; the line breaks of the text stay	*/
+.rating-text { display: block; white-space: pre-line; margin-block: var(--rating-gap); }
+.rating-name { display: inline-block; max-width: 100%; font-weight: var(--page-weight-title); }
+.rating-count { color: var(--brand-ink-quiet); }
+.rating-link { color: inherit; }
+/*	show="stars": the sentence stays for a screen reader	*/
+.rating-said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset( 50% ); white-space: nowrap; }
+/*	A list of entries: a grid that is one column where the line is narrow	*/
+.ratings { display: grid; grid-template-columns: repeat( auto-fit, minmax( min( 100%, 16rem ), 1fr ) ); gap: var(--page-space-3); margin: 0; padding: 0; list-style: none; }
+.ratings-item { min-width: 0; }
+/*	The preview of the Builder says what is missing	*/
+.rating-note { display: block; padding: var(--page-space-2); border: var(--page-line) dashed var(--brand-line); border-radius: var(--page-radius); font-size: var(--page-text-1); color: var(--brand-ink-quiet); }
+/*	Paper has no ground: the colour of the stars would be white on white where the ground is the brand	*/
+@media print {
+	.rating-stars, .rating-count { color: inherit; }
+}

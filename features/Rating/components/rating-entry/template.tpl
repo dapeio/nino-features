@@ -1,0 +1,1 @@
+<div class="[[class]]">[[stars]]<span class="[[said]]">[[sentence]]</span>[[quote]][[who]][[count-text]][[by]]</div>
