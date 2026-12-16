@@ -5,7 +5,7 @@ return [
 	'group'      => 'posts',
 	'label'      => [ 'de_DE' => 'Beiträge', 'en_US' => 'Posts' ],
 	'icon'       => 'newspaper',
-	'in'         => [ 'page', 'flow', 'section-row' ],
+	'in'         => [ 'page', 'flow', 'section-row', 'loop' ],
 	'offers'     => [ 'flow', 'section-row', 'section-col' ],
 	'through'    => true,
 	'children'   => 'nodes',

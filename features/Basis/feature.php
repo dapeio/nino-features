@@ -124,8 +124,8 @@ return [
 				'de_DE' => 'Ein Block Markup, der gesäubert wird, bevor er gezeichnet wird, in einer Seite oder im Fluss; wo Basis aus ist, zeichnet er nichts, und was darin steht, auch nicht.',
 			],
 			'[accordion]' => [
-				'en_US' => 'A list of entries that open and close with no script: single lets one entry stay open or several, open first opens the first one to begin with, and each entry is an [accordion-item].',
-				'de_DE' => 'Eine Liste von Einträgen, die sich ohne Skript öffnen und schließen: single lässt einen Eintrag offen oder mehrere, open first öffnet anfangs den ersten, und jeder Eintrag ist ein [accordion-item].',
+				'en_US' => 'Entries that open and close with no script, each an [accordion-item], written or from a [collection] loop (an id there is dropped): single keeps one open, open first opens the first drawn.',
+				'de_DE' => 'Einträge, die sich ohne Skript öffnen, je ein [accordion-item], geschrieben oder aus einer [collection]-Schleife (eine id dort entfällt): single hält einen offen, open first den ersten gezeichneten.',
 			],
 			'[accordion-item title="~question"]' => [
 				'en_US' => 'One entry of an accordion: title is the line that is always shown, tag div, h2, h3 or h4 names the element it is written in, and what stands in it is shown while it is open.',

@@ -66,8 +66,9 @@ namespace Nino\Modules\Theme {
 	 *																		the visitors see, whatever the folder holds at the moment
 	 *											'handed'	whether Design built its stylesheet of the brand with that suggestion. A build whose suggestion is not the one of the last report has Design build it, and so
 	 *																		has the first build of a site; where that did not succeed, this is false and the next check of the workbench builds and asks Design afresh
-	 *											'frames'	[ 'missing' => side => the block theme.json names for it that the theme has not (the website has no header or footer there: the standard frame is written empty where the build owns it),
-	 *																		'images' => the blocks of the sides that carry pictures and are not built, 'foreign' => the sides whose frame is the project's and stays ], see Frames
+	 *											'frames'	[ 'missing' => side => the block theme.json names for it whose standard form the theme has not or that rests on a feature that is off (the website has no header or footer
+	 *																		there where no other form stands for it: the standard frame is written empty where the build owns it), 'replaced' => side => [ 'block', 'variant' (its standard form, which
+	 *																		rests), 'instead' => [ 'block', 'variant' ] (the form the standard frame draws) ], 'images' => the blocks of the sides that carry pictures and are not built, 'foreign' => the sides whose frame is the project's and stays ], see Frames
 	 *
 	 *	@package					Dape/Nino
 	 *	@author						David Perchermeier <mail@dape.io>
@@ -582,7 +583,7 @@ namespace Nino\Modules\Theme {
 		 *	@return 	array
 		 */
 		private static function _empty(): array {
-			return [ 'built' => null, 'theme' => null, 'absent' => [], 'resting' => [], 'dropped' => [], 'foreign' => false, 'brand' => null, 'suggestion' => null, 'handed' => true, 'frames' => [ 'missing' => [], 'images' => [], 'foreign' => [] ] ];
+			return [ 'built' => null, 'theme' => null, 'absent' => [], 'resting' => [], 'dropped' => [], 'foreign' => false, 'brand' => null, 'suggestion' => null, 'handed' => true, 'frames' => [ 'missing' => [], 'replaced' => [], 'images' => [], 'foreign' => [] ] ];
 		}
 
 		/**

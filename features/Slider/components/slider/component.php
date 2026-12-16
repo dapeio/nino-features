@@ -6,7 +6,7 @@ return [
 	'label'      => [ 'de_DE' => 'Slider', 'en_US' => 'Slider' ],
 	'icon'       => 'columns-3',
 	'in'         => [ 'flow' ],
-	'offers'     => [ 'slider' ],
+	'offers'     => [ 'slider', 'loop' ],
 	'children'   => 'nodes',
 	'preview'    => 'block',
 	'attributes' => [

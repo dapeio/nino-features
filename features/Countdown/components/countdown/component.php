@@ -29,6 +29,6 @@ return [
 		'done'       => [ 'type' => 'text', 'default' => '', 'label' => [ 'de_DE' => 'Satz für danach', 'en_US' => 'Sentence for afterwards' ],
 			'hint' => [ 'de_DE' => 'Was dort steht, wenn der Zeitpunkt vorbei ist. Leer nimmt den Satz aus dem Panel Texte.', 'en_US' => 'What stands there once the moment has passed. Empty takes the sentence of the Text panel.' ] ],
 		'dateFormat' => [ 'type' => 'string', 'default' => '', 'label' => [ 'de_DE' => 'Datumsformat', 'en_US' => 'Date format' ],
-			'hint' => [ 'de_DE' => 'Wie das Datum unter dem Zähler geschrieben wird, in den Buchstaben von PHPs date(). Leer nimmt Y-m-d H:i. Monats- und Tagesnamen stehen in der Sprache der Seite.', 'en_US' => 'How the date under the counter is written, in the letters of PHP\'s date(). Empty takes Y-m-d H:i. Month and day names come in the language of the page.' ] ],
+			'hint' => [ 'de_DE' => 'Das Datum steht da, wenn kein Skript läuft und bevor der Zähler startet. Es wird in den Buchstaben von PHPs date() geschrieben. Leer nimmt Y-m-d H:i. Monats- und Tagesnamen stehen in der Sprache der Seite.', 'en_US' => 'The date is shown without a script and before the counter starts. It is written in the letters of PHP\'s date(). Empty takes Y-m-d H:i. Month and day names come in the language of the page.' ] ],
 	],
 ];

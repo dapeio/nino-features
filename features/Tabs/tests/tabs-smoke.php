@@ -8,13 +8,13 @@ require $root. '/tests/harness.php';
 
 $dir = dirname( __DIR__ );
 $manifest = \Nino\Features::manifest( $dir );
-check( 'the manifest validates and is written for this kernel: category ui, version 1.0.0, Basis required, no data, no setting and the one script', is_array( $manifest ) === true && $manifest['key'] === 'tabs' && \Nino\Features::satisfies( (string) $manifest['nino'] ) === true
-	&& isset( $manifest['components'] ) === false && $manifest['category'] === 'ui' && $manifest['version'] === '1.0.0' && $manifest['requires'] === [ 'basis' ] && $manifest['data'] === [] && $manifest['settings'] === []
+check( 'the manifest validates and is written for this kernel: category ui, version 1.1.0, Basis required, no data, no setting and the one script', is_array( $manifest ) === true && $manifest['key'] === 'tabs' && \Nino\Features::satisfies( (string) $manifest['nino'] ) === true
+	&& isset( $manifest['components'] ) === false && $manifest['category'] === 'ui' && $manifest['version'] === '1.1.0' && $manifest['requires'] === [ 'basis' ] && $manifest['data'] === [] && $manifest['settings'] === []
 	&& $manifest['assets'] === [ '/features/Tabs/assets/tabs.js' ] );
 
 $appData = ninoSandbox( 'tabs' );
 $appData['./nino/filesystem/path'] = $root;
-check( 'Basis and the feature are switched on', \Nino\Features::activate( $appData, 'basis' ) === true && \Nino\Features::activate( $appData, 'tabs' ) === true );
+check( 'Basis, Collections (the filter around a loop) and the feature are switched on', \Nino\Features::activate( $appData, 'basis' ) === true && \Nino\Features::activate( $appData, 'collections' ) === true && \Nino\Features::activate( $appData, 'tabs' ) === true );
 $appData['/nino/modules'] = (array) ( \Nino\Filesystem::getFileContent( $appData, '/config.php', [] )['/nino/modules'] ?? [] );
 \Nino\Html::init( $appData );
 \Nino\Features::registerComponents( $appData );
@@ -37,8 +37,8 @@ check( 'both components are in the group tabs, labelled in both languages, with 
 	&& in_array( $tabs['icon'] ?? '', \Nino\Components::ICONS, true ) === true && in_array( $tab['icon'] ?? '', \Nino\Components::ICONS, true ) === true );
 check( 'the two components have names that tell them apart in the tree of a page, in both languages: Reiter and Reiterfeld, Tabs and Tab', ( $tabs['label']['de_DE'] ?? '' ) === 'Reiter' && ( $tab['label']['de_DE'] ?? '' ) === 'Reiterfeld' && ( $tabs['label']['en_US'] ?? '' ) === 'Tabs' && ( $tab['label']['en_US'] ?? '' ) === 'Tab' );
 check( 'every attribute of both has a label in both languages', array_filter( array_merge( $tabs['attributes'] ?? [], $tab['attributes'] ?? [] ), static fn( array $a ): bool => isset( $a['label']['de_DE'], $a['label']['en_US'] ) === false ) === [] );
-check( 'tabs stands in the flow, offers tabs and takes its children as nodes; tab stands in tabs and offers the flow; tab has an id and a title of the kind text and tabs has an id',
-	( $tabs['in'] ?? [] ) === [ 'flow' ] && ( $tabs['offers'] ?? [] ) === [ 'tabs' ] && ( $tabs['children'] ?? '' ) === 'nodes' && array_keys( $tabs['attributes'] ?? [] ) === [ 'id' ]
+check( 'tabs stands in the flow, offers tabs and a loop and takes its children as nodes; tab stands in tabs and offers the flow; tab has an id and a title of the kind text and tabs has an id',
+	( $tabs['in'] ?? [] ) === [ 'flow' ] && ( $tabs['offers'] ?? [] ) === [ 'tabs', 'loop' ] && ( $tabs['children'] ?? '' ) === 'nodes' && array_keys( $tabs['attributes'] ?? [] ) === [ 'id' ]
 	&& ( $tab['in'] ?? [] ) === [ 'tabs' ] && ( $tab['offers'] ?? [] ) === [ 'flow' ] && array_keys( $tab['attributes'] ?? [] ) === [ 'id', 'title' ] && ( $tab['attributes']['title']['type'] ?? '' ) === 'text' );
 
 $group = \Nino\Components::groups( $appData )['tabs'] ?? [];
@@ -117,7 +117,7 @@ check( 'the line of the bar and the edge of the chosen label are not one colour:
 	// The share is what keeps the two apart: at 25 % the edge stands 3.8 : 1 against the line on the brand ground, at 100 % 1 : 1 (measured in Chromium)
 	&& (int) $share[1] <= 40
 	&& str_contains( $line. $chosen, '--brand-line' ) === false && str_contains( $line. $chosen, '--brand-accent' ) === false );
-check( 'a tool offers tabs in a column and a tab only in tabs', in_array( 'tabs', \Nino\Components::allowed( $appData, 'section-col' ), true ) === true && \Nino\Components::allowed( $appData, 'tabs' ) === [ 'tab' ]
+check( 'a tool offers tabs in a column, and a tab and a loop in tabs, and a tab only in tabs', in_array( 'tabs', \Nino\Components::allowed( $appData, 'section-col' ), true ) === true && \Nino\Components::allowed( $appData, 'tabs' ) === [ 'collection', 'tab' ]
 	&& in_array( 'tab', \Nino\Components::allowed( $appData, 'section-col' ), true ) === false );
 
 // The markup: the bar first, then the fields, each under its title
@@ -196,6 +196,72 @@ $texts = [];
 foreach( [ 'de_DE', 'en_US' ] as $locale )
 	$texts[$locale] = array_keys( (array) json_decode( (string) file_get_contents( $dir. '/blocks/tabs-simple/text/'. $locale. '.json' ), true ) );
 check( 'the block has the same four texts in both languages', $texts['de_DE'] === $texts['en_US'] && count( $texts['de_DE'] ) === 4 );
+
+// Tabs from a loop: every round is a tab that reports itself like a tab written by hand
+$loop = $draw( '[tabs][collection /_placeholder limit="6"][tab title=".title"][text .text][/tab][/collection][/tabs]' );
+preg_match_all( '/<a class="tabs-tab" href="#([^"]*)" id="[^"]*-tab">([^<]*)<\/a>/', $loop, $labels );
+check( 'a loop of six in tabs draws six fields with six distinct ids tabs-1-1 to tabs-1-6 in the panels, directly below them',
+	$ids( $loop ) === [ 'tabs-1-1', 'tabs-1-2', 'tabs-1-3', 'tabs-1-4', 'tabs-1-5', 'tabs-1-6' ] && substr_count( $loop, '<section ' ) === 6 && substr_count( $loop, 'class="tabs-panels"><section ' ) === 1
+	&& substr_count( $loop, '</section><section ' ) === 5 && str_ends_with( $loop, '</section></div></div>' ) === true && str_contains( $loop, 'collection-item' ) === false );
+check( 'the bar of a loop has six labels, in the order of the rounds, each pointing to its field and each with the title of its element', $labels[1] === $ids( $loop ) && substr_count( $loop, 'class="tabs-tab"' ) === 6
+	&& count( array_unique( $labels[2] ) ) === 6 && $labels[2][0] === 'Harbour Lights' && str_contains( $loop, '<h3 class="tab-title">'. $labels[2][5]. '</h3>' ) === true
+	&& preg_match_all( '/aria-labelledby="(tabs-1-\d)-tab"/', $loop, $named ) === 6 && $named[1] === $ids( $loop ) );
+check( 'an id on a tab in a loop is dropped by the loop: the tabs take their numbers', $ids( $draw( '[tabs][collection /_placeholder limit="2"][tab id="own" title=".title"][/tab][/collection][/tabs]' ) ) === [ 'tabs-1-1', 'tabs-1-2' ] );
+check( 'tabs written by hand, a loop and a last tab written by hand count on without a duplicate, and the bar names all of them in order',
+	( static function() use ( $draw, $ids ): bool {
+		$mixed = $draw( '[tabs][tab title="Erst"][/tab][collection /_placeholder limit="2"][tab title=".title"][/tab][/collection][tab title="Letzt"][/tab][/tabs]' );
+		preg_match_all( '/id="[^"]*-tab">([^<]*)</', $mixed, $titles );
+		return $ids( $mixed ) === [ 'tabs-1-1', 'tabs-1-2', 'tabs-1-3', 'tabs-1-4' ] && $titles[1] === [ 'Erst', 'Harbour Lights', 'Atlas of Quiet Places', 'Letzt' ];
+	} )() );
+$filtered = $draw( '[collection-filter by=".title"][tabs][collection /_placeholder limit="3"][tab title=".title"][/tab][/collection][/tabs][/collection-filter]' );
+preg_match( '/<div class="tabs-panels">(.*?)<\/div><\/div>/s', $filtered, $inside );
+check( 'the same set inside a filter draws its fields as direct children of the panels as without it, with their ids and all labels',
+	$ids( $filtered ) === [ 'tabs-1-1', 'tabs-1-2', 'tabs-1-3' ] && substr_count( $filtered, 'class="tabs-tab"' ) === 3 && str_contains( $filtered, 'collection-item' ) === false
+	&& substr_count( (string) ( $inside[1] ?? '' ), '</section><section ' ) === 2 && str_starts_with( (string) ( $inside[1] ?? '' ), '<section ' ) === true );
+check( 'an empty loop in a set writes its empty text in the panels and no label, as an empty set writes an empty bar',
+	str_contains( $draw( '[tabs][collection /_placeholder query="category=Gibtsnicht" empty="Nichts"][tab title=".title"][/tab][/collection][/tabs]' ), '<div class="tabs-bar"></div><div class="tabs-panels"><p class="collection-empty">Nichts</p></div>' ) === true );
+$deep = $draw( '[tabs][collection /_placeholder limit="2"][tab title=".title"][tabs][tab title="Innen"][/tab][/tabs][/tab][/collection][/tabs]' );
+check( 'a set in a field of a loop keeps the ids and the bar of both sets: the outer tabs are tabs-1-1 and tabs-1-2, each inner set has its own count',
+	$ids( $deep ) === [ 'tabs-1-1', 'tabs-2-1', 'tabs-1-2', 'tabs-3-1' ] && substr_count( $deep, 'class="tabs-bar"><a class="tabs-tab" href="#tabs-2-1"' ) === 1
+	&& str_contains( $deep, '<div class="tabs-bar"><a class="tabs-tab" href="#tabs-1-1" id="tabs-1-1-tab">Harbour Lights</a><a class="tabs-tab" href="#tabs-1-2" id="tabs-1-2-tab">Atlas of Quiet Places</a></div>' ) === true );
+check( 'it says nothing in the log', ninoWarnings() === [] );
+
+// Every drawing of tabs written by hand, as recorded before the loop: the bytes are the same
+$recorded = [
+	'[tabs][tab title="Eins"][text text="a"][/tab][tab title="Zwei"][text text="b"][/tab][/tabs]' => '380f27540b30e23f6780615016f9ffac40d6f4de84aa75a529d76ec777f2ec93',
+	'[tabs][tab title="a"][/tab][tab id="own" title="b"][/tab][tab title="c"][/tab][/tabs]' => 'db9eeac4e3b0a8b1aef30a7a139c0f430604427f78755ded4885a0f9085a1fe3',
+	'[tabs][tab title="a"][/tab][tab title="b"][/tab][/tabs][tabs][tab title="c"][/tab][/tabs]' => '23451b33d93398d67c35b871b8f699a77f2d353c4e90525aee9c10db919b308c',
+	'[tabs][tab title="Aussen"][tabs][tab title="Innen"][text text="i"][/tab][/tabs][/tab][tab title="Zweiter"][/tab][/tabs]' => 'a0a3362d3c22fc3eaa4460152f29cce5bb33fed60d7b6238f82f53eb143bf625',
+	'[tabs][tab title="&lt;b&gt;x&lt;/b&gt; &quot;q&quot; [csrf]"][text text="a"][/tab][/tabs]' => 'b6623dbc34fbe44df94486ca322020b0ccf2fad4bc43052b820d848a5906f419',
+	'[tabs][tab title="a<b \"c\" & d"][/tab][/tabs]' => '00ff00e30f5e035591da321d07bd3041549658a41de3ba70c1f3650093b246e0',
+	'[tabs][tab title="[[bar]] [[content]] [[panel]]"][text text="body"][/tab][/tabs]' => '9f53b564cac083ab9d0aa8cd9944081bc83e275382429074a8f65e7feddfb7a8',
+	"[tabs]\n\t[tab title=\"Eins\"]\n\t\t[text text=\"a\"]\n\t[/tab]\n\t[text text=\"lose\"]\n\t[tab title=\"Zwei\"][text text=\"b\"][/tab]\n[/tabs]" => '2f9b56f797873bffb014748fb93c4196498fe4bd6b5591ef1092e480d65c52ea',
+	'[tabs][/tabs]' => '9d149a7c20d9af2ccaad8678c446ca882f667752bd6501d28f7cdea8fb46c0ae',
+	'[tabs id="set-one"][tab title="a"][/tab][/tabs]' => 'd78dff45aef1d6fd68f5be87a991936a2b4da978c5669d83826017141ce4a5fe',
+	'[tab id="solo" title="Allein"][text text="a"][/tab]' => '16d2646f3f933546444b6136dd913a9d66a350a04253ca62b4de4e90143e01a7',
+	'[tab title="Allein"][/tab]' => '2068a87e210af77b2bd92c9b54bf334311ba7317d24c1d64735668cdbcc11445',
+	'[tabs][text text="vor"][tab title="A"][tabs][tab title="B"][tabs][tab title="C"][/tab][/tabs][/tab][/tabs][/tab][tab title="D"][/tab][/tabs]' => 'b3a6965b29a5e35434649455d8ddc0927cfdcc2fb3a87f7c68e374004237c5b4',
+	'[tabs][tab title="A"][/tab][tabs][tab title="X"][/tab][/tabs][tab title="B"][/tab][/tabs]' => 'e4437046ece32a7071231179012c9271adf2f25dd204475d76f5cbd38557eb1a',
+	$demo => '6978d975caa031a5bbfa831b91c641ef454291aa4613ec9e54d9c083dbaca708',
+];
+$moved = [];
+foreach( $recorded as $source => $hash )
+	if( hash( 'sha256', $draw( (string) $source ) ) !== $hash )
+		$moved[] = substr( (string) $source, 0, 40 );
+check( 'sixteen drawings of tabs written by hand, among them nested sets, loose text and a solo tab, have the same bytes as recorded: '. ( $moved === [] ? 'none moved' : implode( ' | ', $moved ) ), $moved === [] && count( $recorded ) === 15 );
+check( 'the drawing of the block is the same bytes as recorded', hash( 'sha256', $drawnBlock ) === '6e2595904b464261c31160c27ea92b9abbfafb4964a1ed6fb53d15ef89130c4e' );
+ninoWarnings();
+
+// The register: a loop of tabs stands in tabs, and only what tabs holds stands in that loop
+check( 'a loop of tabs inside tabs is fine in a column, beside tabs written by hand too', $checked( '[tabs][collection /_placeholder limit="3"][tab title=".title"][text .text][/tab][/collection][/tabs]' ) === []
+	&& $checked( '[tabs][tab title="a"][/tab][collection /_placeholder limit="3"][tab title=".title"][/tab][/collection][/tabs]' ) === [] );
+$refused = static function( string $source ) use ( &$appData ): array {
+	$found = \Nino\Components::check( $appData, \Nino\Html::tree( $appData, '[section-wrap][section-row][section-col]'. $source. '[/section-col][/section-row][/section-wrap]' ) );
+	return array_values( array_unique( array_column( array_merge( [], ...array_values( $found ) ), 'detail' ) ) );
+};
+check( 'text written directly in a loop in tabs is refused as out of place, and it is the text that is refused and not the loop; a tab in a loop outside tabs is refused too',
+	$checked( '[tabs][collection /_placeholder limit="3"][text .text][/collection][/tabs]' ) === [ 'place' ] && $refused( '[tabs][collection /_placeholder limit="3"][text .text][/collection][/tabs]' ) === [ 'text' ]
+	&& $checked( '[collection /_placeholder limit="3"][tab title=".title"][/tab][/collection]' ) === [ 'place' ] );
 
 // Where the feature is off the call draws nothing
 $off = ninoSandbox( 'tabs-off' );

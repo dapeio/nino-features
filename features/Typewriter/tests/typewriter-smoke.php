@@ -35,6 +35,11 @@ check( 'it is placed in the flow, so that a tool offers it in a column; its elem
 	( $schema['in'] ?? [] ) === [ 'flow' ] && in_array( 'typewriter', \Nino\Components::allowed( $appData, 'section-col' ), true ) === true
 	&& ( $schema['attributes']['tag']['options'] ?? [] ) === [ 'p', 'h1', 'h2', 'h3', 'h4', 'span' ] );
 
+$size = $schema['attributes']['size'] ?? [];
+check( 'the size is a choice of text, s, m, l and xl, text by default, and every word has a label in both languages',
+	( $size['type'] ?? '' ) === 'choice' && ( $size['options'] ?? [] ) === [ 'text', 's', 'm', 'l', 'xl' ] && ( $size['default'] ?? '' ) === 'text'
+	&& array_filter( (array) $size['options'], static fn( string $word ): bool => isset( $size['labels'][ $word ]['de_DE'], $size['labels'][ $word ]['en_US'] ) === false ) === [] );
+
 $html = $draw( '[typewriter tag="h2" text="One<br>Two"]' );
 check( 'it draws the container as the element asked for, with the defaults as data the script reads and the label of the pause button, and the lines in it',
 	str_starts_with( $html, '<h2 class="typewriter" data-typewriter-speed="45" data-typewriter-hold="1600" data-typewriter-loop="0" data-typewriter-label="' ) === true && str_ends_with( $html, '</h2>' ) === true
@@ -52,12 +57,31 @@ $hostile = $draw( '[typewriter tag="h2\"><script>alert(1)</script>" speed="[csrf
 check( 'what a call writes stays text: no tag, no call, and the label of the pause button, which is a word of the project, cannot leave its attribute',
 	str_contains( $hostile, '<script' ) === false && str_contains( $hostile, 'name="csrf"' ) === false && str_contains( $hostile, 'evil' ) === true && str_contains( $hostile, '&lt;script&gt;alert(2)' ) === true && substr_count( $hostile, '<p class="typewriter"' ) === 1
 	&& str_contains( $html, 'data-typewriter-label="Pause &quot;all&quot; &lt;b&gt;"' ) === true );
+check( 'a size other than the default writes the class typewriter--size-<word> after typewriter, and the default, a call without size and a word that is none write no class',
+	str_starts_with( $draw( '[typewriter text="a" size="xl"]' ), '<p class="typewriter typewriter--size-xl" data-typewriter-speed="45"' ) === true
+	&& str_starts_with( $draw( '[typewriter text="a" tag="h1" size="s"]' ), '<h1 class="typewriter typewriter--size-s" ' ) === true
+	&& str_starts_with( $draw( '[typewriter text="a" size="m"]' ), '<p class="typewriter typewriter--size-m" ' ) === true
+	&& str_starts_with( $draw( '[typewriter text="a" size="l"]' ), '<p class="typewriter typewriter--size-l" ' ) === true
+	&& str_starts_with( $draw( '[typewriter text="a" size="text"]' ), '<p class="typewriter" data-typewriter-speed="45"' ) === true
+	&& str_starts_with( $draw( '[typewriter text="a"]' ), '<p class="typewriter" data-typewriter-speed="45"' ) === true
+	&& str_starts_with( $draw( '[typewriter text="a" size="huge"]' ), '<p class="typewriter" ' ) === true && str_contains( $draw( '[typewriter text="a" tag="h2" loop]' ), '--size-' ) === false );
 check( 'a text without a line draws nothing', $draw( '[typewriter text=""]' ) === '' && $draw( '[typewriter ~nobody]' ) === '' && $draw( '[typewriter text="  "]' ) === '' );
 
 // Where the script does not run, and for a visitor who asked for less motion, the lines stand below one another, readable
 check( 'every rule that hides, stacks or fades a line is bound to the class the script writes, so that without it the lines stand below one another',
 	preg_match_all( '/^[^\n{]*opacity: 0;|grid-area/m', $part ) >= 1 && preg_match( '/^\.typewriter-line \{ display: block; \}$/m', $part ) === 1
 	&& preg_match_all( '/^\.typewriter[^{]*> \.typewriter-line[^{]*\{[^}]*(opacity|grid-area)/m', $part, $stacked ) >= 1 && array_filter( $stacked[0], static fn( string $rule ): bool => str_contains( $rule, '.typewriter-is-running' ) === false ) === [] );
+$twin = [ 's' => 'var(--page-text-4)', 'm' => 'var(--page-text-5)', 'l' => 'calc( ( var(--page-text-5) + var(--page-text-6) ) / 2 )', 'xl' => 'var(--page-text-6)' ];
+$sizeRules = true;
+foreach( $twin as $word => $value )
+	$sizeRules = $sizeRules && preg_match( '/^\.typewriter--size-'. $word. ' \{ font-size: '. preg_quote( $value, '/' ). '; \}$/m', $part ) === 1;
+check( 'the part gives the four sizes the measures of the section title, written with the page tokens and not read from the tokens of the section group, and a rule for the default size does not exist',
+	$sizeRules === true && str_contains( $part, '--section-title' ) === false && str_contains( $part, '.typewriter--size-text' ) === false
+	&& str_contains( \Nino\Modules\Assets::stylesheet( $appData, '/.cache/style.css' ), '.typewriter--size-xl { font-size: var(--page-text-6); }' ) === true );
+check( 'the cursor of a sized typewriter is an inline box that draws its bar from ::before, so that it is no place to break a line and the container keeps its height while the script types; the cursor of the default size is not touched',
+	preg_match( '/^:is\( \.typewriter--size-s, \.typewriter--size-m, \.typewriter--size-l, \.typewriter--size-xl \) \.typewriter-cursor \{[^}]*display: inline;[^}]*position: relative;[^}]*border-left: 0;[^}]*\}$/m', $part ) === 1
+	&& preg_match( '/^:is\( \.typewriter--size-s, \.typewriter--size-m, \.typewriter--size-l, \.typewriter--size-xl \) \.typewriter-cursor::before \{[^}]*position: absolute;[^}]*height: 1em;[^}]*border-left: var\(--typewriter-cursor-width\) solid currentColor;[^}]*\}$/m', $part ) === 1
+	&& preg_match( '/^\.typewriter-cursor \{[^}]*display: inline-block;/m', $part ) === 1 );
 check( 'the part stops the fade and the blink for a visitor who asked for less motion, keeps the cursor from taking room and the button a target of 24 pixels that says its state in more than a colour',
 	preg_match( '/@media \( prefers-reduced-motion: reduce \)\s*\{[^}]*transition: none;[^}]*\}\s*\.typewriter-cursor \{ animation: none; \}/', $part ) === 1
 	&& preg_match( '/\.typewriter-cursor \{[^}]*width: 0;[^}]*margin-right: calc\( var\(--typewriter-cursor-width\) \* -1 \)/', $part ) === 1
@@ -75,6 +99,9 @@ $groups = \Nino\Components::groups( $appData );
 $demo = $draw( $groups['typewriter']['demo'] ?? '' );
 check( 'the demo of the group is read without a note and draws the typewriter with two lines', ( $groups['typewriter']['demo'] ?? '' ) !== '' && substr_count( $demo, '<span class="typewriter-line">' ) === 2 && str_contains( $demo, 'data-typewriter-loop="1"' ) === true );
 $block = \Nino\Blocks::get( $appData, 'typewriter-headline' );
+check( 'the block asks for the medium size and draws it, and the demo of the group asks for none',
+	str_contains( (string) ( $block['source'] ?? '' ), 'size="m"' ) === true && str_contains( $draw( str_replace( '~lines', 'text="a"', (string) ( $block['source'] ?? '' ) ) ), '<h2 class="typewriter typewriter--size-m" ' ) === true
+	&& str_contains( $demo, '--size-' ) === false );
 check( 'the block is listed with the feature as its origin, valid and without a missing feature, and draws its three lines', is_array( $block ) === true && in_array( 'typewriter', $block['features'] ?? [], true ) === true && ( $block['missing'] ?? [] ) === [] && \Nino\Blocks::rejected( $appData ) === []
 	&& substr_count( $draw( str_replace( '~lines', 'text="'. str_replace( "\n", '&#10;', (string) ( $block['texts']['en_US']['lines'] ?? '' ) ). '"', (string) ( $block['source'] ?? '' ) ) ), '<span class="typewriter-line">' ) === 3 );
 

@@ -392,6 +392,46 @@ foreach( new \RecursiveIteratorIterator( new \RecursiveDirectoryIterator( $dir, 
 check( 'no file of the feature names the vocabulary of Nino 1', $oldWorld === [] );
 
 
+// --- The type the unit installs: what a post's text, its date and its fields' names are -------------------------------------------------
+
+echo "\nThe element type of the unit\n";
+// The way of the panel: Elements::save(), which sanitizes by the model of the type - insertElement() writes what it is given
+$saveNew = static function( string $slug, array $fields ) use ( &$appData ): array {
+	$saved = \Nino\Elements::save( $appData, 'posts', $slug, 'de_DE', $fields, [ 'new' => true ] );
+	unset( $appData['./nino/elements/cache'] );
+	return $saved;
+};
+$article = $saveNew( 'article-one', [ 'title' => 'Article', 'date' => $ago( 5 ), 'body' => '<p>Eins</p><p>Zwei</p><ul><li>Drei</li><li>Vier</li></ul>' ] );
+check( 'the text of a post saved the way the panel saves it keeps its paragraphs and its list',
+	( $article['ok'] ?? false ) === true && ( $article['element']['body'] ?? '' ) === '<p>Eins</p><p>Zwei</p><ul><li>Drei</li><li>Vier</li></ul>' );
+check( 'the text of a post that holds paragraphs and a list is drawn with them', ( function() use ( &$appData, $draw, $visit ): bool {
+	$visit( '/blog/article-one' );
+	$appData['./posts/current'] = '/posts/article-one';
+	$drawn = $draw( '[posts-entry][section-col][text .body][/section-col][/posts-entry]' );
+	return str_contains( $drawn, '<p>Eins</p><p>Zwei</p><ul><li>Drei</li><li>Vier</li></ul>' ) === true;
+} )() );
+
+$draft = $saveNew( 'a-draft', [ 'title' => 'A draft', 'body' => '<p>Not yet</p>' ] );
+$draftRequest = $post( 'a-draft' );
+check( 'a post saved without a date is accepted, and it is a draft: its page answers 404 and the list does not hold it',
+	( $draft['ok'] ?? false ) === true && ( $draftRequest['/nino/http/response']['statusCode'] ?? 200 ) === 404 && in_array( '/posts/a-draft', $listed(), true ) === false
+	&& in_array( '/posts/article-one', $listed(), true ) === true );
+
+$labels = [ 'title' => [ 'Titel', 'Title' ], 'summary' => [ 'Kurztext', 'Summary' ], 'date' => [ 'Datum', 'Date' ], 'author' => [ 'Autor', 'Author' ],
+	'image' => [ 'Bild', 'Image' ], 'imageAlt' => [ 'Bildbeschreibung', 'Image description' ], 'body' => [ 'Text', 'Text' ], 'tags' => [ 'Schlagworte', 'Tags' ] ];
+$wrong = [];
+foreach( [ 'de_DE' => 0, 'en_US' => 1 ] as $locale => $at ) {
+	$types = array_column( \Nino\Elements::readTypes( $appData, [ 'locale' => $locale ] )['types'] ?? [], null, 'type' );
+	$typeModel = $types['posts']['model'] ?? [];
+	foreach( $labels as $field => $names )
+		if( ( $typeModel[$field]['label'] ?? null ) !== $names[$at] )
+			$wrong[] = $locale. ' '. $field;
+}
+$installed = \Nino\Elements::getElementModel( $appData, '/posts' );
+check( 'the installed type names its eight fields in German and in English, and its text is blocks up to 20000 characters',
+	$wrong === [] && count( $labels ) === 8 && ( $installed['body']['blocks'] ?? false ) === true && ( $installed['body']['maxlength'] ?? 0 ) === 20000 && isset( $installed['date']['required'] ) === false );
+
+
 // --- The menu: what the unit offers the main menu of the project -------------------------------------------------------------------------
 
 echo "\nThe list page in the main menu\n";

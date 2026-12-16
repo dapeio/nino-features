@@ -7190,11 +7190,19 @@
 	// The templates the calls of the head and of the foot of a page name: the same as Tree::FRAME_CALLS
 	const FRAME_CALLS = [ '/templates/html-header', '/templates/html-footer' ];
 	// A loop that is put into a block of the library is complete at once: the placeholder type of the kernel and a pattern that shows its elements - what the blocks of the collections
-	// have as theirs: a list with the title of an element, a table with two columns, a collection with a card of a title and a text. The headings of the columns are words of the block
+	// have as theirs: a list with the title of an element, a table with two columns, a collection with a card of a title and a text. The headings of the columns are words of the block.
+	// A collection in a slider, in tabs or in an accordion has the child of that container as its pattern (LOOP_CHILDREN): the register takes no card there, and the library
+	// refuses a block that holds one - measured on the block sheet of the Theme lab: preview and save answer 403
 	const LOOP_PATTERNS = {
 		'collection-list'		: { a : { sort : 'title' }, c : [ { n : 'text', s : '.title', a : {}, c : null } ], words : {} },
 		'collection-table'	: { a : {}, c : [ { n : 'collection-col', s : '.title', a : { title : '~heading-title', rowhead : true }, c : null }, { n : 'collection-col', s : '.text', a : { title : '~heading-text' }, c : null } ], words : { 'heading-title' : 'Titel', 'heading-text' : 'Text' } },
 		'collection'				: { a : {}, c : [ { n : 'section-col', s : '', a : { size : '100 m:50', look : 'card' }, c : [ { n : 'section-title', s : '.title', a : { tag : 'h3', size : 's' }, c : null }, { n : 'text', s : '.text', a : {}, c : null } ] } ], words : {} },
+	};
+	// The pattern of a collection by the container it is put into: the one child that container takes, with the title and the text of the element
+	const LOOP_CHILDREN = {
+		'slider'		: [ { n : 'slide', s : '', a : {}, c : [ { n : 'text', s : '.title', a : { format : 'inline', size : 'l' }, c : null }, { n : 'text', s : '.text', a : {}, c : null } ] } ],
+		'tabs'		: [ { n : 'tab', s : '', a : { title : '.title' }, c : [ { n : 'text', s : '.text', a : {}, c : null } ] } ],
+		'accordion'	: [ { n : 'accordion-item', s : '', a : { title : '.title' }, c : [ { n : 'text', s : '.text', a : {}, c : null } ] } ],
 	};
 	const LENGTHS = [ [ 'short', 3 ], [ 'line', 8 ], [ 'paragraph', 30 ], [ 'long', 80 ] ];
 	const LOREM = 'lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore et dolore magna aliqua enim ad minim veniam quis nostrud exercitation ullamco laboris nisi aliquip ex ea commodo consequat duis aute irure in reprehenderit voluptate velit esse cillum fugiat nulla pariatur excepteur sint occaecat cupidatat non proident sunt culpa qui officia deserunt mollit anim id est laborum'.split( ' ' );
@@ -7399,7 +7407,7 @@
 
 			fresh.s = '/_placeholder';
 			fresh.a = clone( LOOP_PATTERNS[offer.name].a );
-			fresh.c = clone( LOOP_PATTERNS[offer.name].c );
+			fresh.c = clone( offer.name === 'collection' && LOOP_CHILDREN[container.n] !== undefined ? LOOP_CHILDREN[container.n] : LOOP_PATTERNS[offer.name].c );
 		}
 
 		change( function() {

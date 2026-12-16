@@ -228,4 +228,15 @@ check( 'an accordion with entries has nothing against it; an entry with no accor
 	rulesCodes( $appData, $ok ) === [] && rulesCodes( $appData, $alone ) === [ '0.0.0.0' => [ 'place' ] ] && rulesCodes( $appData, $text ) === [ '0.0.0.0.0' => [ 'place' ] ]
 	&& rulesCodes( $appData, $inside ) === [ '0.0.0.0.0.0.0' => [ 'self' ] ] );
 
+// ...the entries of an accordion may be the rounds of a loop in it: the loop of entries is where it may stand, a text in such a loop is not, and the tool offers the entry and the loop in the accordion and the entry in the loop
+$row = static fn( string $inner ): string => '[section-wrap][section-row][section-col]'. $inner. '[/section-col][/section-row][/section-wrap]';
+$looped = $row( '[accordion][collection /_placeholder][accordion-item title=".title"][text text="a"][/accordion-item][/collection][/accordion]' );
+$loopedText = $row( '[accordion][collection /_placeholder][text text="a"][/collection][/accordion]' );
+$offerIn = static fn( array $path ): array => \Nino\Components::offer( $basis, $path, [] );
+check( 'an accordion with a loop of entries has nothing against it; a text in a loop in an accordion is found at the place it stands; the accordion offers the entry and the loop, and the loop in it offers the entry and no loop',
+	rulesCodes( $appData, $looped ) === [] && rulesCodes( $appData, $loopedText ) === [ '0.0.0.0.0.0' => [ 'place' ] ]
+	&& ( $offerIn( [ 'section-wrap', 'section-row', 'section-col', 'accordion' ] )['accordion-item'] ?? null ) === true && ( $offerIn( [ 'section-wrap', 'section-row', 'section-col', 'accordion' ] )['collection'] ?? null ) === true
+	&& ( $offerIn( [ 'section-wrap', 'section-row', 'section-col', 'accordion', 'collection' ] )['accordion-item'] ?? null ) === true && ( $offerIn( [ 'section-wrap', 'section-row', 'section-col', 'accordion', 'collection' ] )['collection'] ?? null ) === 'self'
+	&& ( $offerIn( [ 'section-wrap', 'section-row', 'section-col', 'accordion', 'collection' ] )['text'] ?? 'none' ) === 'none' );
+
 ninoDone( $appData );

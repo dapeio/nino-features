@@ -391,13 +391,29 @@ The `category` of a block is one of the words in the last row of the table of ke
 
 A block of the working theme whose key is the key of a block of a feature hides the block of the feature.
 
+## Filling from elements
+
+A slider, tabs and an accordion take a loop of elements as their children: `[collection /type]` stands directly in `[slider]`, `[tabs]` or `[accordion]`, and the children of the loop are the container's own, `[slide]`, `[tab]` and `[accordion-item]`. Each round of the loop draws one of them, so a type of six elements gives six slides, six tabs or six entries. `[posts]` and `[events]` may stand there in place of `[collection]`, and draw one child for each post and each date.
+
+A tab or an entry takes its title from a field of the element with `title=".title"`. The example type `/_placeholder` has six elements with the fields `title`, `text`, `image`, `date`, `price` and `link`, and every field may be read in a child: `[text .text]`, `[image .image]`.
+
+An `id` on a child in a loop is dropped, because every round would carry it; each slide and each tab takes the id of its place in the container, `slider-1-3` for the third slide of the first slider. `limit` on the loop bounds the points of a slider and the tabs of a set. An accordion that has `open="first"` opens the first entry of the loop. Under a `[collection-filter]` the loop of an accordion is filtered; the loop of a slider or of tabs is not, because the filter would put a box around each round, which a slider and tabs cannot hold.
+
+```
+[tabs]
+	[collection /_placeholder limit="6"]
+		[tab title=".title"][text .text][/tab]
+	[/collection]
+[/tabs]
+```
+
 ## Header and footer from the theme
 
 The header and the footer of the website are blocks of the working theme. `theme.json` names them under `frames`: `"frames": { "header": "<block>", "footer": "<block>" }` - the key of a block of the category `header` or `footer`, one for each side, both optional. A block of another category is refused by the checker (`frames-side`); a block the theme does not have is no fault of the file, the theme can be taken without it.
 
 Each build writes the templates the kernel draws from them. `templates/frame-header.tpl` and `templates/frame-footer.tpl` are the standard form of the block that `frames` names, byte for byte the source of the form without the marks `block` and `variant`. For every form of every block of the category in the working theme, whether `frames` names the side or not, - the standard form, each variant, the hidden ones too - there is `templates/frame-<side>-<word>.tpl`, so that a page can choose it with `[frame /templates/frame-header-<word>]`. The word is the key of the block, and the name of the variant behind it, cut to 40 characters; where a template of the project already has the word, the form takes the next free one (`<word>-2`, `<word>-3`). `private/data/theme/live/frames.php` is the map of the build: the standard of each side, each word with its block, its variant and whether it is hidden, and the files the build owns. Theme answers the hook `/theme/frames` from it, with the name of each form as "Block · Form" in each language of the project; where no build wrote the map, the answer is empty. A page that chooses a word the map does not have draws the standard; the activation says it as `unmet`.
 
-The texts of a frame are the texts of its block, written to the project for the template of each form (`/template/frame-header/...`) for each language of the project on its own, when the form is new or its text in that language changed; a text a person changed in the Texte panel stays through every other build, a new language included. The conversion of a website keeps the texts the project has under those keys and writes the missing ones. What the build wrote and is out of date - the form was taken out, the theme was replaced - is removed with its texts. A file the build did not write is never touched: a `frame-header-<word>.tpl` of the project stays, and the word of the form gives way to it. A block that `frames` names and the theme does not have gives an empty `frame-<side>.tpl` that the build owns, and the report says it.
+The texts of a frame are the texts of its block, written to the project for the template of each form (`/template/frame-header/...`) for each language of the project on its own, when the form is new or its text in that language changed; a text a person changed in the Texte panel stays through every other build, a new language included. The conversion of a website keeps the texts the project has under those keys and writes the missing ones. What the build wrote and is out of date - the form was taken out, the theme was replaced - is removed with its texts. A file the build did not write is never touched: a `frame-header-<word>.tpl` of the project stays, and the word of the form gives way to it. A block that `frames` names and the theme does not have gives an empty `frame-<side>.tpl` that the build owns, and the report says it. Where the block is there and its standard form needs a feature that is off, the build draws the first form of the same place that is drawn and not hidden - the other forms of the block first, then those of the other blocks of the place -, the report names the block under `missing` and the form under `replaced`, and the texts a person changed in the Texte panel for the header or the footer come back with the form when the feature is switched on; where no such form is there, `frame-<side>.tpl` is empty.
 
 A website that has a `frame-header.tpl` or `frame-footer.tpl` of its own keeps it until `Theme::adoptFrames()` takes it over: activating or restoring a theme that names the side, and the conversion, call it. It makes a backup of the whole project first, as the conversion does, and the file belongs to the build from then on. The questions of the panel say so in one sentence. A state keeps the `frame-header.tpl` and `frame-footer.tpl` the website owned when it was saved; restoring it lays them back byte for byte as the website's own files, with the texts they had when it was saved, and does not take those sides over.
 

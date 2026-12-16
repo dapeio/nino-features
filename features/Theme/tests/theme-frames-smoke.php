@@ -18,6 +18,7 @@ declare(strict_types=1);
  *													I. the takeover by a restore, and the maintenance mode
  *													J. the way back brings the header of the project
  *													K. a state that holds no frame leaves the header and the footer of the project in place; a header of more than 16 KiB is held and laid
+ *													L. a footer whose standard form rests on a feature that is off: the first form of the side that draws stands for it, and its texts come back with the feature
  *
  *	Usage: php features/Theme/tests/theme-frames-smoke.php
  *				 NINO_ROOT=../nino php features/Theme/tests/theme-frames-smoke.php
@@ -49,7 +50,8 @@ $features = sys_get_temp_dir(). '/nino-theme-frames-'. bin2hex( random_bytes( 6 
 mkdir( $features, 0755, true );
 register_shutdown_function( static fn() => ftRemove( $features ) );
 
-foreach( [ 'Basis', 'Design', 'Theme' ] as $name )
+// Hello brings a component a footer calls, and the feature is switched off and on in L
+foreach( [ 'Basis', 'Design', 'Theme', 'Hello' ] as $name )
 	ftCopy( dirname( __DIR__, 2 ). '/'. $name, $features. '/'. $name );
 
 ftRemove( $features. '/Theme/tests' );
@@ -137,6 +139,76 @@ function ftRestart( array &$appData ): void {
 	\Nino\Modules::callModules( $appData, 'init' );
 }
 
+/** The next request from nothing, as ftVisit() starts it: the register of the components is read afresh, so a feature switched off or on counts (ftRestart() keeps the register it had) */
+function ftFresh( string $sandbox ): array {
+
+	$_SESSION = [];
+	$appData = [ './nino/uid' => $sandbox ];
+	\Nino\AppData::prepare( $appData );
+	$appData['./nino/filesystem/path']				= $sandbox;
+	$appData['./nino/filesystem/configpath']	= $sandbox. '/private';
+	$appData['./nino/filesystem/contentpath']	= $sandbox. '/private';
+	$appData['./nino/filesystem/publicpath']	= $sandbox. '/public';
+	$appData['./nino/test/sandbox']						= $sandbox;
+	\Nino\Filesystem::init( $appData );
+	\Nino\AppData::init( $appData );
+	$appData['/nino/dir'] = '';
+	\Nino\Locales::init( $appData );
+	\Nino\Html::init( $appData );
+	\Nino\Features::registerAssets( $appData );
+	\Nino\Features::registerComponents( $appData );
+	\Nino\Modules::callModules( $appData, 'init' );
+	\Nino\Features::registerParts( $appData );
+
+	return $appData;
+}
+
+/** A footer that shows the text title of its block and calls nothing of a feature */
+function ftPlain(): string {
+	return "[footer-wrap id=\"footer\"]\n\t[footer-col size=\"100\"]\n\t\t[text ~title]\n\t[/footer-col]\n\t[footer-legal]\n[/footer-wrap]\n";
+}
+
+/**
+ *	The files to write for a theme whose footer ft-foot has the standard form block.tpl, which calls [hello], a hidden form secret and - with $plain - a form plain that calls nothing of a feature;
+ *	with $alt a second footer ft-alt of a later rank, whose block.tpl shows its own text title and calls [hello] where $altRests, with a hidden form quiet that calls nothing
+ *
+ *	@param		bool			$plain
+ *	@param		bool			$alt
+ *	@param		bool			$altRests
+ *	@param		string		$title				The German text title of ft-foot, which block.tpl and plain show
+ *	@param		string		$named				The footer theme.json names
+ *
+ *	@return 	array
+ */
+function ftRest( bool $plain = true, bool $alt = true, bool $altRests = false, string $title = 'Titel des Blocks', string $named = 'ft-foot' ): array {
+
+	global $json, $words;
+
+	$hello = "[footer-wrap id=\"footer\"]\n\t[footer-col size=\"100\"]\n\t\t[hello]\n\t\t[text ~title]\n\t[/footer-col]\n\t[footer-legal]\n[/footer-wrap]\n";
+	$variants = [ 'secret' => [ 'label' => $words( 'Geheim', 'Secret' ), 'hidden' => true ] ] + ( $plain === true ? [ 'plain' => [ 'label' => $words( 'Schlicht', 'Plain' ) ] ] : [] );
+	$files = ftTheme( 'ft-rest', 's', [ 'header' => 'ft-head', 'footer' => $named ] );
+	$files['blocks/ft-foot/block.json'] = $json( [ 'name' => $words( 'Fuß', 'Foot' ), 'description' => $words( 'Ein Fuß.', 'A foot.' ), 'category' => 'footer', 'rank' => 10, 'images' => [], 'label' => $words( 'Gruß', 'Hello' ), 'variants' => $variants ] );
+	$files['blocks/ft-foot/block.tpl'] = $hello;
+	$files['blocks/ft-foot/variants/secret.tpl'] = ftFooter();
+	$files['blocks/ft-foot/text/de_DE.json'] = $json( [ 'title' => $title ] );
+	$files['blocks/ft-foot/text/en_US.json'] = $json( [ 'title' => 'Block title' ] );
+
+	// Without $plain the form goes from the working theme, where an earlier write put it
+	$files['blocks/ft-foot/variants/plain.tpl'] = $plain === true ? ftPlain() : null;
+
+	if( $alt === true )
+		$files += [
+			'blocks/ft-alt/block.json'	=> $json( [ 'name' => $words( 'Anderer Fuß', 'Other foot' ), 'description' => $words( 'Ein Fuß.', 'A foot.' ), 'category' => 'footer', 'rank' => 20, 'images' => [], 'label' => $words( 'Voll', 'Full' ),
+				'variants' => [ 'quiet' => [ 'label' => $words( 'Still', 'Quiet' ), 'hidden' => true ] ] ] ),
+			'blocks/ft-alt/block.tpl'	=> $altRests === true ? $hello : ftPlain(),
+			'blocks/ft-alt/variants/quiet.tpl'	=> ftFooter(),
+			'blocks/ft-alt/text/de_DE.json'	=> $json( [ 'title' => 'Anderer Titel' ] ),
+			'blocks/ft-alt/text/en_US.json'	=> $json( [ 'title' => 'Other title' ] ),
+		];
+
+	return $files;
+}
+
 /** The files below a folder, path => bytes */
 function ftTreeOf( string $dir, string $below = '' ): array {
 
@@ -197,7 +269,7 @@ $mapFile = $private. '/data/theme/live/frames.php';
 
 ninoUser( $appData, 'dev@example.com' );
 
-foreach( [ 'basis', 'design', 'theme' ] as $key )
+foreach( [ 'basis', 'design', 'theme', 'hello' ] as $key )
 	\Nino\Features::activate( $appData, $key );
 
 $appData['/nino/modules'] = (array) ( \Nino\Filesystem::getFileContent( $appData, '/config.php', [] )['/nino/modules'] ?? [] );
@@ -510,5 +582,90 @@ $stopped = Theme::restore( $appData, $half['state'], Theme::stamp( $appData ) );
 $map = (array) @include $mapFile;
 check( 'the state of a change that did not end is put back with the mark set and releases no side: kept is empty and the build still lists the header and the footer',
 	$built['problem'] === null && $half['problem'] === null && $stopped['problem'] === null && $stopped['unfinished'] === true && $stopped['kept'] === [] && in_array( 'frame-header.tpl', $map['files'], true ) === true && in_array( 'frame-footer.tpl', $map['files'], true ) === true );
+
+echo "\nL. A footer whose standard form rests on a feature that is off\n";
+
+// The case above left the mark of a change that did not end: this section starts from a working theme that builds
+unlink( \Nino\Filesystem::path( $appData, Theme::UNFINISHED ) );
+$footer = static fn(): string => (string) @file_get_contents( $templates. '/frame-footer.tpl' );
+$put = Theme::write( $appData, ftRest(), Theme::stamp( $appData ) );
+\Nino\Features::mergeText( $appData, '/text/de_DE.php', [ '[[/template/frame-footer/footer/title]]' => 'Von der Redaktion' ], true );
+check( 'with Hello on, the footer of the website is the standard form of ft-foot, which calls [hello], and the report replaces nothing', $put['problem'] === null && str_contains( $footer(), '[hello]' ) === true && ( Theme::report( $appData )['frames']['replaced'] ?? null ) === [] );
+
+// Hello goes off: a request from nothing reads the register without it, and the build that follows finds the standard form at rest (ftRestart() keeps the register, so the form would not rest)
+\Nino\Features::deactivate( $appData, 'hello' );
+$appData = ftFresh( $sandbox );
+$built = Theme::build( $appData );
+$report = Theme::report( $appData );
+$map = (array) @include $mapFile;
+$page = ftVisit( $sandbox, '/ft' );
+check( 'the standard form rests and another form of the same block draws: the footer is the form plain - not secret, which is hidden -, the report names the block as missing and the form that stands for it, and the page has its footer',
+	$built['problem'] === null && $footer() === ftPlain() && ( $report['frames']['missing'] ?? [] ) === [ 'footer' => 'ft-foot' ]
+	&& ( $report['frames']['replaced'] ?? [] ) === [ 'footer' => [ 'block' => 'ft-foot', 'variant' => '', 'instead' => [ 'block' => 'ft-foot', 'variant' => 'plain' ] ] ]
+	&& ( $map['footer']['standard'] ?? null ) === [ 'block' => 'ft-foot', 'variant' => 'plain', 'own' => true ] && str_contains( $page, '<footer' ) === true && str_contains( $page, 'FT-PAGE' ) === true );
+check( 'the map holds the text a person wrote for the standard frame while the form rests', ( $map['held']['footer']['texts']['de_DE']['/template/frame-footer/footer/title'] ?? null ) === 'Von der Redaktion' && ( $map['held']['footer']['block'] ?? null ) === 'ft-foot' );
+$textsBefore = [ ftText( $appData, 'de_DE' ), ftText( $appData, 'en_US' ) ];
+$second = Theme::build( $appData, true );
+check( 'a second build with nothing changed draws the same form, writes no text and keeps the map as it was', $second['problem'] === null && $footer() === ftPlain() && [ ftText( $appData, 'de_DE' ), ftText( $appData, 'en_US' ) ] === $textsBefore && (array) ( @include $mapFile ) === $map );
+
+// Hello on: the standard form draws, with the text the person wrote
+\Nino\Features::activate( $appData, 'hello' );
+$appData = ftFresh( $sandbox );
+$built = Theme::build( $appData );
+$map = (array) @include $mapFile;
+$report = Theme::report( $appData );
+check( 'with Hello back the standard form draws, with the text the person wrote before the form came to rest; the map holds nothing and the report replaces nothing', $built['problem'] === null && str_contains( $footer(), '[hello]' ) === true
+	&& ( ftText( $appData, 'de_DE' )['[[/template/frame-footer/footer/title]]'] ?? null ) === 'Von der Redaktion' && ( ftText( $appData, 'en_US' )['[[/template/frame-footer/footer/title]]'] ?? null ) === 'Block title'
+	&& ( $map['held'] ?? null ) === [] && ( $report['frames']['replaced'] ?? null ) === [] && ( $map['footer']['standard'] ?? null ) === [ 'block' => 'ft-foot', 'variant' => '', 'own' => true ] );
+Theme::build( $appData, true );
+check( 'and the next build keeps that text: it counts as the project\'s', ( ftText( $appData, 'de_DE' )['[[/template/frame-footer/footer/title]]'] ?? null ) === 'Von der Redaktion' && str_contains( ftVisit( $sandbox, '/ft' ), 'Von der Redaktion' ) === true );
+
+// The block loses its form plain; Hello off: ft-alt stands in and writes its own text under the key the person wrote to; the person changes it while ft-alt stands; Hello on
+$put = Theme::write( $appData, ftRest( false ), Theme::stamp( $appData ) );
+\Nino\Features::deactivate( $appData, 'hello' );
+$appData = ftFresh( $sandbox );
+$built = Theme::build( $appData );
+$shown = ftText( $appData, 'de_DE' )['[[/template/frame-footer/footer/title]]'] ?? null;
+\Nino\Features::mergeText( $appData, '/text/de_DE.php', [ '[[/template/frame-footer/footer/title]]' => 'Während des Ersatzes' ], true );
+\Nino\Features::activate( $appData, 'hello' );
+$appData = ftFresh( $sandbox );
+$back = Theme::build( $appData );
+check( 'a text a person changed while another form stood in stays when the standard form is back: the held text gives way to the newer one, and the texts the person did not change are laid',
+	$put['problem'] === null && $built['problem'] === null && $back['problem'] === null && $shown === 'Anderer Titel' && str_contains( $footer(), '[hello]' ) === true
+	&& ( ftText( $appData, 'de_DE' )['[[/template/frame-footer/footer/title]]'] ?? null ) === 'Während des Ersatzes' && ( ftText( $appData, 'en_US' )['[[/template/frame-footer/footer/title]]'] ?? null ) === 'Block title' );
+
+// Hello off, and the developer changes the text of the resting form in the Theme lab; Hello on: the form says something else than when it came to rest, so its texts are written
+\Nino\Features::deactivate( $appData, 'hello' );
+$appData = ftFresh( $sandbox );
+$built = Theme::build( $appData );
+$put = Theme::write( $appData, ftRest( false, true, false, 'Neuer Titel des Blocks' ), Theme::stamp( $appData ) );
+\Nino\Features::activate( $appData, 'hello' );
+$appData = ftFresh( $sandbox );
+$back = Theme::build( $appData );
+check( 'a text of the resting form that the theme changes while it rests: when the form is back it shows the text of the theme, not the held one',
+	$built['problem'] === null && $put['problem'] === null && $back['problem'] === null && str_contains( $footer(), '[hello]' ) === true && ( ftText( $appData, 'de_DE' )['[[/template/frame-footer/footer/title]]'] ?? null ) === 'Neuer Titel des Blocks' );
+
+// Hello off, the theme names ft-alt, which draws; then it names ft-foot, whose standard form rests: the build never drew that form, so there is nothing to hold
+\Nino\Features::deactivate( $appData, 'hello' );
+$appData = ftFresh( $sandbox );
+$alt = Theme::write( $appData, ftRest( true, true, false, 'Titel des Blocks', 'ft-alt' ), Theme::stamp( $appData ) );
+$altMap = (array) @include $mapFile;
+$put = Theme::write( $appData, ftRest(), Theme::stamp( $appData ) );
+$map = (array) @include $mapFile;
+check( 'a standard form that rests when the theme names its block, and that the build never drew: the form plain stands in and the map holds no text for it',
+	$alt['problem'] === null && $put['problem'] === null && ( $altMap['footer']['standard'] ?? null ) === [ 'block' => 'ft-alt', 'variant' => '', 'own' => true ]
+	&& ( Theme::report( $appData )['frames']['replaced']['footer']['instead'] ?? null ) === [ 'block' => 'ft-foot', 'variant' => 'plain' ] && ( $map['held'] ?? null ) === [] );
+
+// Hello stays off, and the block has no other form that draws and is not hidden: the next footer of the side stands for it
+$put = Theme::write( $appData, ftRest( false ), Theme::stamp( $appData ) );
+$report = Theme::report( $appData );
+check( 'where every form of the block rests or is hidden, the first form of another footer of the theme stands for it, and the report says so', $put['problem'] === null && $footer() === ftPlain()
+	&& ( $report['frames']['replaced']['footer']['instead'] ?? null ) === [ 'block' => 'ft-alt', 'variant' => '' ] && str_contains( ftVisit( $sandbox, '/ft' ), '<footer' ) === true );
+
+// Nothing of the side draws that is not hidden: the frame is empty, as for a block the theme has not
+$put = Theme::write( $appData, ftRest( false, true, true ), Theme::stamp( $appData ) );
+$report = Theme::report( $appData );
+check( 'where no form of the side draws that is not hidden - the standard forms rest, the others are hidden - the frame is empty, the report names the block as missing and replaces nothing', $put['problem'] === null && $footer() === ''
+	&& ( $report['frames']['missing'] ?? [] ) === [ 'footer' => 'ft-foot' ] && ( $report['frames']['replaced'] ?? null ) === [] && str_contains( ftVisit( $sandbox, '/ft' ), '<footer' ) === false );
 
 ninoDone( $appData );

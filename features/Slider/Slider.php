@@ -14,7 +14,8 @@ namespace Nino\Modules {
 		// The count of the request, shared with every component that numbers what it draws: one key of its own for the sliders
 		private const string COUNT = './nino/components/count';
 
-		// What a slider tells the slide it is drawing: the id the slide takes where its call gives none
+		// What a slider holds while it draws its children: its count of the request ('n') and how many slides have been drawn in it so far ('counter'). Each slide
+		// that is drawn - written there or one round of a loop - takes the next number from it
 		private const string HELD = './nino/slider/held';
 
 		// The markup the renderer writes besides the templates of the two components: the id of a slide,
@@ -26,10 +27,11 @@ namespace Nino\Modules {
 		];
 
 		/**
-		 *	Replace slider: its children drawn one by one, each told the id it takes where its call gives none - slider-<n>-<k>, n the count of the request and k
-		 *	the place among the slides of this slider, so that a page has the same ids on every request and the cache of a page is no harm - and the pictures
-		 *	of the two buttons drawn by the component icon. A child that is no slide is drawn as it is. Each child keeps its own position in the tree, which
-		 *	is what a preview follows
+		 *	Replace slider: its children drawn in one pass, with the count of the slider and a counter held where the slides find them. Each slide that is drawn,
+		 *	written there or as a round of a loop, counts itself and takes slider-<n>-<k> where its call gives no id, n the count of the request and k its place
+		 *	among all the slides drawn, so that a page has the same ids on every request and the cache of a page is no harm. The row is still when it has drawn
+		 *	at most one slide. The pictures of the two buttons are drawn by the component icon. A child that is no slide is drawn as it is and takes no number.
+		 *	Each child keeps its own position in the tree, which is what a preview follows
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		array			$args					The arguments made ready by the register
@@ -44,17 +46,19 @@ namespace Nino\Modules {
 			$children = (array) ( $context['children'] ?? [] );
 			unset( $context['children'] );
 
-			// A slider inside a slide of another one hands the outer state back when it is drawn
+			// A loop in the slider must not wrap its rounds: the slides have to be direct children of the row for the script. The mark of a filter above is
+			// taken off here (measured: a filter around such a slider then offers no buttons for this loop - the register refuses that nesting, it is written by hand only)
+			$context = \Nino\Modules\Elements::markContext( $context, '' );
+
+			// A slider inside a slide of another one hands the outer state, counter included, back when it is drawn: a slide draws after its children
 			$held = $appData[self::HELD] ?? null;
+			$appData[self::HELD] = [ 'n' => $count, 'counter' => 0 ];
 			$drawn = '';
-			$number = 0;
 
-			foreach( $children as $at => $node ) {
-
-				$number += is_array( $node ) === true && ( $node['n'] ?? null ) === 'slide' ? 1 : 0;
-				$appData[self::HELD] = [ 'fallback' => 'slider-'. (string) $count. '-'. (string) $number ];
+			foreach( $children as $at => $node )
 				$drawn .= \Nino\Components::render( $appData, [ $at => $node ], $context );
-			}
+
+			$number = (int) $appData[self::HELD]['counter'];
 
 			if( $held === null )
 				unset( $appData[self::HELD] );
@@ -76,7 +80,8 @@ namespace Nino\Modules {
 		}
 
 		/**
-		 *	Replace slide: one slide of the row. The id is the call's or the one its slider handed it
+		 *	Replace slide: one slide of the row. It counts itself in its slider, written there or drawn as a round of a loop, and its id is the call's or
+		 *	slider-<n>-<k> from the slider that holds it
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		array			$args					The arguments made ready by the register
@@ -87,7 +92,12 @@ namespace Nino\Modules {
 		 */
 		public static function componentSlide( array &$appData, array $args, string $content, array $context ): string {
 
-			$id = $args['id'] !== '' ? $args['id'] : (string) ( $appData[self::HELD]['fallback'] ?? '' );
+			$id = $args['id'];
+
+			if( isset( $appData[self::HELD] ) === true ) {
+				$appData[self::HELD]['counter']++;
+				$id = $id !== '' ? $id : 'slider-'. (string) $appData[self::HELD]['n']. '-'. (string) $appData[self::HELD]['counter'];
+			}
 
 			return \Nino\Components::fill( $appData, 'slide', $args, $content, [
 				'[[id]]' => $id === '' ? '' : str_replace( '[[slide]]', $id, self::$html['anchor'] ),

@@ -5,7 +5,7 @@ return [
 	'group'      => 'events',
 	'label'      => [ 'de_DE' => 'Termine', 'en_US' => 'Events' ],
 	'icon'       => 'calendar',
-	'in'         => [ 'page', 'flow', 'section-row' ],
+	'in'         => [ 'page', 'flow', 'section-row', 'loop' ],
 	'offers'     => [ 'flow', 'section-row', 'section-col' ],
 	'through'    => true,
 	'children'   => 'nodes',

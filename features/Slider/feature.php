@@ -15,6 +15,10 @@ return [
 				'en_US' => 'A row of slides: show is how many are in view at each width, gap the space between them, arrows, points and loop switch the buttons, points and the start over, label names the row.',
 				'de_DE' => 'Eine Reihe von Folien: show ist die Zahl der sichtbaren Folien je Breite, gap der Abstand, arrows, points und loop schalten Pfeile, Punkte und Neubeginn, label benennt die Reihe.',
 			],
+			'[slider][collection /type][slide]...[/slide][/collection][/slider]' => [
+				'en_US' => 'A row whose slides come from a loop, one for each element: an id on the slide is dropped there, and the limit of the loop bounds the points.',
+				'de_DE' => 'Eine Reihe, deren Folien aus einer Schleife kommen, eine je Element: eine id an der Folie entfällt dort, und das limit der Schleife begrenzt die Punkte.',
+			],
 			'[slide id="first"]...[/slide]' => [
 				'en_US' => 'One slide of a row, with whatever stands between its tags; without an id it takes slider-<n>-<k>, which stays the same on every request.',
 				'de_DE' => 'Eine Folie einer Reihe mit allem, was zwischen ihren Tags steht; ohne id bekommt sie slider-<n>-<k>, was bei jeder Anfrage gleich bleibt.',
@@ -59,7 +63,7 @@ return [
 	],
 	// It changes how what is already on the page behaves and manages no content of its own - the Features panel files that with the tabs and the lightboxes
 	'category'		=> 'ui',
-	'version'			=> '1.0.0',
+	'version'			=> '1.1.0',
 	'nino'				=> '^2.0',
 	'requires'		=> [ 'basis' ],
 	// Nothing under data/: what a slide holds is what stands between its tags

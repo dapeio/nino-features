@@ -359,7 +359,7 @@ $manifest = \Nino\Features::manifest( $dir );
 
 check( 'the manifest validates, key "events", for this kernel and without a warning', is_array( $manifest ) === true && $manifest['key'] === 'events' && ninoWarnings() === []
 	&& \Nino\Features::satisfies( (string) $manifest['nino'] ) === true);
-check( '...class, version and category: \Nino\Modules\Events, 2.0.0, content, no maturity, no extension needed', $manifest['module'] === '\\Nino\\Modules\\Events' && $manifest['version'] === '2.0.0'
+check( '...class, version and category: \Nino\Modules\Events, 2.0.1, content, no maturity, no extension needed', $manifest['module'] === '\\Nino\\Modules\\Events' && $manifest['version'] === '2.0.1'
 	&& $manifest['category'] === 'content' && $manifest['maturity'] === '' && $manifest['php'] === [ 'ext' => [] ] );
 check( '...it names itself in both interface languages', \Nino\Features::localized( $manifest['name'], 'de_DE' ) === 'Termine' && \Nino\Features::localized( $manifest['name'], 'en_US' ) === 'Events'
 	&& \Nino\Features::localized( $manifest['description'], 'de_DE' ) !== \Nino\Features::localized( $manifest['description'], 'en_US' ) );
@@ -382,7 +382,7 @@ $appData['./nino/filesystem/path'] = $root;
 $appData['/nino/dir'] = '';
 \Nino\Html::addFills( $appData, [ '[[/nino/dir]]' => '', '[[/project/website/general/url]]' => 'example.org/club', '[[/project/company/general/name]]' => 'The Club' ], '*' );
 check( 'the feature and Basis are switched on', \Nino\Features::activate( $appData, 'events' ) === true && ( \Nino\Features::get( $appData, 'basis' )['active'] ?? false ) === true );
-check( '...the version is recorded and the class listed', ( \Nino\Features::get( $appData, 'events' )['installed'] ?? '' ) === '2.0.0' && in_array( '\\Nino\\Modules\\Events', (array) ( \Nino\Filesystem::getFileContent( $appData, '/config.php', [] )['/nino/modules'] ?? [] ), true ) === true );
+check( '...the version is recorded and the class listed', ( \Nino\Features::get( $appData, 'events' )['installed'] ?? '' ) === '2.0.1' && in_array( '\\Nino\\Modules\\Events', (array) ( \Nino\Filesystem::getFileContent( $appData, '/config.php', [] )['/nino/modules'] ?? [] ), true ) === true );
 
 $model = \Nino\Elements::getElementModel( $appData, '/events' );
 check( '...the element type /events lands with the seven fields', \Nino\Filesystem::fileExists( $appData, '/elements/events.php' ) === true && array_keys( $model ) === [ 'title', 'start', 'end', 'place', 'text', 'link', 'group' ] );
@@ -437,6 +437,8 @@ check( '...event-ics has a text source and no attribute, event-feed has no sourc
 check( '...a tool offers the chip and the two links in a column of Basis, and a list in a row', array_diff( [ 'event-when', 'event-ics', 'event-feed' ], \Nino\Components::allowed( $appData, 'section-col' ) ) === [] && in_array( 'events', \Nino\Components::allowed( $appData, 'section-row' ), true ) === true );
 check( '...nothing else of the feature is a shortcode', array_keys( array_filter( \Nino\Features::shortcodes( $appData, 'events' ) ) ) === [] );
 check( '...the standard part keeps the rule of mixing', \Nino\Components::partProblems( (string) file_get_contents( $dir. '/groups/events/part/part.css' ), $mine ) === [] );
+$chip = (string) file_get_contents( $dir. '/groups/events/part/part.css' );
+check( '...the chip takes its fill from the roles of the ground it stands on, five per cent of the ink mixed into the ground, and no part of the group reads the fixed ground of the palette', preg_match( '/\.event-when\s*\{[^}]*background:\s*color-mix\(\s*in srgb,\s*var\(--brand-ink\)\s+5%,\s*var\(--brand-ground\)\s*\)\s*;/', $chip ) === 1 && str_contains( $chip, '--brand-ground-alt' ) === false );
 
 $demo = (string) ( $group['demo'] ?? '' );
 check( '...the demo of the group is read without a problem and draws the chip of three dates and a list that says it has nothing, while the project has no date', $demo !== '' && \Nino\Components::demoProblem( $demo, array_merge( array_keys( $components ) ) ) === null
@@ -1104,7 +1106,7 @@ $off['./nino/locales/current'] = 'de_DE';
 check( '...a call of its components is a name nobody registered: it draws nothing, nor what it holds, and the routes answer nothing', eventsRender( $off, '[events][event-when text="2026-12-24T18:30"][/events][event-when text="2026-12-24T18:30"][event-feed]' ) === ''
 	&& isset( $off['/nino/http/routes']['GET://.events.ics'] ) === false && ( \Nino\Components::groups( $off )['events'] ?? null ) === null && ninoWarnings() !== [] );
 \Nino\Filesystem::removeDir( ninoSandboxDir( $off ) );
-check( '...and the feature can be activated again, at the version it was', \Nino\Features::activate( $appData, 'events' ) === true && ( \Nino\Features::get( $appData, 'events' )['installed'] ?? '' ) === '2.0.0' );
+check( '...and the feature can be activated again, at the version it was', \Nino\Features::activate( $appData, 'events' ) === true && ( \Nino\Features::get( $appData, 'events' )['installed'] ?? '' ) === '2.0.1' );
 
 // --- The second half: Members beside it ----------------------------------------------------------------------------------------
 

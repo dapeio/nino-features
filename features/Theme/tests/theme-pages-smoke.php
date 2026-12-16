@@ -726,6 +726,18 @@ function wsProject( array &$app ): array {
 }
 
 /**
+ *	The version the manifest of the feature names - the one the catalogue of the suite is built at, so that an install asks for what is there
+ *
+ *	@return 	string
+ */
+function wsThemeVersion(): string {
+
+	$manifest = include dirname( __DIR__ ). '/feature.php';
+
+	return (string) ( is_array( $manifest ) === true ? ( $manifest['version'] ?? '' ) : '' );
+}
+
+/**
  *	Basis switched on as the Features panel does it, then a snapshot of the project, then the feature Theme installed and switched on - so that what is compared is what the feature did and what Basis brings is not
  *
  *	@param		array 		&$app
@@ -745,7 +757,7 @@ function wsSwitchOn( array &$app, string $dir, array $uris ): array {
 	foreach( $uris as $uri )
 		$visitsBefore[$uri] = wsVisit( $dir, 'de_DE', $uri );
 
-	\Nino\Catalogue::install( $app, \Nino\Packages::FEATURE, 'theme', '1.0.0' );
+	\Nino\Catalogue::install( $app, \Nino\Packages::FEATURE, 'theme', wsThemeVersion() );
 	$report = null;
 	$result = \Nino\Features::activate( $app, 'theme', [], $report );
 	unset( $app['./nino/features/all'] );
@@ -824,7 +836,7 @@ ninoCall( $app, [ \Nino\Install\Install::class, 'handlePost' ], [], 'application
 \Nino\Applications::place( $app, \Nino\Catalogue::fetch( $app ), 'basis' );
 \Nino\Applications::place( $app, \Nino\Catalogue::fetch( $app ), 'design' );
 unset( $app['./nino/features/all'] );
-\Nino\Catalogue::install( $app, \Nino\Packages::FEATURE, 'theme', '1.0.0' );
+\Nino\Catalogue::install( $app, \Nino\Packages::FEATURE, 'theme', wsThemeVersion() );
 $report = null;
 $result = \Nino\Features::activate( $app, 'theme', [], $report );
 unset( $app['./nino/features/all'] );
@@ -849,7 +861,7 @@ ninoCall( $app, [ \Nino\Install\Install::class, 'handlePost' ], [], 'application
 \Nino\Applications::place( $app, \Nino\Catalogue::fetch( $app ), 'basis' );
 \Nino\Applications::place( $app, \Nino\Catalogue::fetch( $app ), 'design' );
 unset( $app['./nino/features/all'] );
-\Nino\Catalogue::install( $app, \Nino\Packages::FEATURE, 'theme', '1.0.0' );
+\Nino\Catalogue::install( $app, \Nino\Packages::FEATURE, 'theme', wsThemeVersion() );
 $report = null;
 $result = \Nino\Features::activate( $app, 'theme', [], $report );
 unset( $app['./nino/features/all'] );
@@ -939,7 +951,7 @@ $wizardSite = static function( array $locales ) use ( $project ): array {
 	\Nino\Applications::place( $app, \Nino\Catalogue::fetch( $app ), 'basis' );
 	\Nino\Applications::place( $app, \Nino\Catalogue::fetch( $app ), 'design' );
 	unset( $app['./nino/features/all'] );
-	\Nino\Catalogue::install( $app, \Nino\Packages::FEATURE, 'theme', '1.0.0' );
+	\Nino\Catalogue::install( $app, \Nino\Packages::FEATURE, 'theme', wsThemeVersion() );
 	\Nino\Features::activate( $app, 'theme' );
 	unset( $app['./nino/features/all'] );
 

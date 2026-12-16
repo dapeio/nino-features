@@ -6,7 +6,7 @@ return [
 	'label'      => [ 'de_DE' => 'Akkordeon', 'en_US' => 'Accordion' ],
 	'icon'       => 'rows-2',
 	'in'         => [ 'flow' ],
-	'offers'     => [ 'accordion' ],
+	'offers'     => [ 'accordion', 'loop' ],
 	'children'   => 'nodes',
 	'preview'    => 'block',
 	'attributes' => [

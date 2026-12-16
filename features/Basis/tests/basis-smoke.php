@@ -507,7 +507,7 @@ check( 'the icons the register accepts are the icons the script of the workbench
 // what a tool offers where: the twelve that hold something
 $holds = [
 	''							=> [ 'collection', 'footer-wrap', 'header-wrap', 'html', 'section-wrap' ],
-	'accordion'			=> [ 'accordion-item' ],
+	'accordion'			=> [ 'accordion-item', 'collection' ],
 	'accordion-item'	=> [ 'accordion', 'button', 'button-group', 'collection', 'html', 'icon', 'image', 'quote', 'spacer', 'text' ],
 	'header-wrap'		=> [ 'header-actions', 'header-logo', 'header-nav', 'section-row' ],
 	'section-wrap'	=> [ 'section-row' ],
@@ -732,6 +732,68 @@ preg_match_all( '/<details class="accordion-item"( name="[^"]*")?( open)?>/', $n
 $nestedMarks = array_map( static fn( array $found ): array => [ $found[1] ?? '', ( $found[2] ?? '' ) === ' open' ], $nestedEntries );
 check( 'an accordion in an entry gives its own entries its own name and gives the state back: the entry of the outer one drawn after it has the name of the outer one and is not open, the first is open',
 	count( $nestedMarks ) === 3 && $nestedMarks[0][0] !== '' && $nestedMarks[1][0] !== '' && $nestedMarks[0][0] !== $nestedMarks[1][0] && $nestedMarks[2][0] === $nestedMarks[0][0] && array_column( $nestedMarks, 1 ) === [ true, true, false ] );
+
+// the entries of an accordion may come from a loop: the entry takes its number from the state its accordion holds, so the round of a loop counts like an entry that is written
+$loopSite = static function(): array {
+
+	$request = basisSite();
+	$request['/nino/modules'] = [ '\\Nino\\Modules\\Basis', '\\Nino\\Modules\\Collections' ];
+	\Nino\Features::registerComponents( $request );
+
+	foreach( [ 'de_DE', 'en_US' ] as $language ) {
+
+		$fills = [];
+
+		foreach( (array) include $GLOBALS['root']. '/features/Collections/install/text/'. $language. '.php' as $key => $text )
+			$fills[trim( (string) $key, '[]' )] = $text;
+
+		\Nino\Html::addFills( $request, $fills, $language );
+	}
+
+	\Nino\Modules\Elements::init( $request );
+
+	return $request;
+};
+$round = '[accordion-item title=".title"][text .text /][/accordion-item]';
+
+$request = $loopSite();
+$looped = basisDraw( $request, '[accordion open="first"][collection /_placeholder limit="6"]'. $round. '[/collection][/accordion]' );
+preg_match_all( '/<details class="accordion-item"( name="[^"]*")?( open)?>/', $looped, $loopedEntries, PREG_SET_ORDER );
+check( 'a loop of six in an accordion that opens the first entry draws six entries that share one name, and the first of them is the one that is open',
+	count( $loopedEntries ) === 6 && count( array_unique( array_column( $loopedEntries, 1 ) ) ) === 1 && $loopedEntries[0][1] === ' name="accordion-1"'
+	&& array_map( static fn( array $found ): bool => ( $found[2] ?? '' ) === ' open', $loopedEntries ) === [ true, false, false, false, false, false ] );
+
+$request = $loopSite();
+$plain = basisDraw( $request, '[collection-filter by=".title"][collection /_placeholder limit="6"][text .title /][/collection][/collection-filter]' );
+$request = $loopSite();
+$filtered = basisDraw( $request, '[collection-filter by=".title"][accordion open="first"][collection /_placeholder limit="6"]'. $round. '[/collection][/accordion][/collection-filter]' );
+preg_match( '/ data-order="([^"]*)"/', $plain, $plainOrder );
+preg_match( '/ data-order="([^"]*)"/', $filtered, $filteredOrder );
+check( 'a filter over an accordion of a loop is a filter still: the box of the filter and the order of its buttons are those over a plain list, and each round is in the box that the filter finds it by',
+	str_starts_with( $filtered, '<div class="collection-filter" data-collection-filter ' ) === true && isset( $plainOrder[1] ) === true && ( $filteredOrder[1] ?? '' ) === $plainOrder[1] && substr_count( $plainOrder[1], '&quot;' ) === 12
+	&& substr_count( $filtered, '<div class="collection-item" data-collection-value="' ) === 6 && substr_count( $plain, '<div class="collection-item" data-collection-value="' ) === 6
+	&& substr_count( $filtered, '<details class="accordion-item" name="accordion-1"' ) === 6 && substr_count( $filtered, ' open>' ) === 1 );
+
+// the entries that are written keep the bytes they had: the hash of what each source draws (loose text between them, an accordion in an entry, text before the first entry, six, none)
+$written = [
+	'loose'		=> [ "[accordion open=\"first\"]\n\t[accordion-item title=\"A?\"]a[/accordion-item]\n\tloose\n\t[accordion-item title=\"B?\"]b[/accordion-item]\n[/accordion]", 'c9e02094721034f3' ],
+	'nested'	=> [ '[accordion open="first"][accordion-item title="A?"][accordion open="first"][accordion-item title="B?"]b[/accordion-item][/accordion][/accordion-item][accordion-item title="C?"]c[/accordion-item][/accordion]', '8e8a924f41b25340' ],
+	'before'	=> [ '[accordion open="first"][text text="t" /][accordion-item title="A?"]a[/accordion-item][accordion-item title="B?"]b[/accordion-item][/accordion]', 'd07719cd8be401dc' ],
+	'six'			=> [ '[accordion open="first"]'. implode( '', array_map( static fn( string $letter ): string => '[accordion-item title="'. $letter. '?"]'. $letter. '[/accordion-item]', [ 'a', 'b', 'c', 'd', 'e', 'f' ] ) ). '[/accordion]', 'a477d7e6155b58f9' ],
+	'empty'		=> [ '[accordion][/accordion]', '07f6229a38169e47' ],
+];
+$moved = [];
+
+foreach( $written as $label => [ $source, $hash ] ) {
+
+	$request = basisSite();
+	$drawn = substr( hash( 'sha256', basisDraw( $request, $source ) ), 0, 16 );
+
+	if( $drawn !== $hash )
+		$moved[] = $label. ' '. $drawn;
+}
+
+check( 'the entries that are written draw the bytes they drew before the entries could come from a loop: five sources, five hashes'. ( $moved === [] ? '' : ' - '. implode( ', ', $moved ) ), $moved === [] );
 
 // pictures
 check( 'an image is the figure of the picture of a slot: its size, lazy, the alt text of the call before the one stored for the language - and none where the call says decorative - a caption, a link', $draw( '[image /template/page-basis/card-1/photo alt="Call" caption="Cap" ratio="4-3" href="/x"]' )

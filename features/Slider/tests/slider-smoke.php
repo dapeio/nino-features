@@ -10,8 +10,8 @@ $dir = dirname( __DIR__ );
 // The name of the region as the unit's own file holds it: what a page draws is compared with it
 $regionName = ( require __DIR__. '/../install/text/de_DE.php' )['[[/feature/slider/region/name]]'];
 $manifest = \Nino\Features::manifest( $dir );
-check( 'the manifest validates and is written for this kernel: category ui, version 1.0.0, Basis required, no data, no setting and the one script', is_array( $manifest ) === true && $manifest['key'] === 'slider' && \Nino\Features::satisfies( (string) $manifest['nino'] ) === true
-	&& isset( $manifest['components'] ) === false && $manifest['category'] === 'ui' && $manifest['version'] === '1.0.0' && $manifest['requires'] === [ 'basis' ] && $manifest['data'] === [] && $manifest['settings'] === []
+check( 'the manifest validates and is written for this kernel: category ui, version 1.1.0, Basis required, no data, no setting and the one script', is_array( $manifest ) === true && $manifest['key'] === 'slider' && \Nino\Features::satisfies( (string) $manifest['nino'] ) === true
+	&& isset( $manifest['components'] ) === false && $manifest['category'] === 'ui' && $manifest['version'] === '1.1.0' && $manifest['requires'] === [ 'basis' ] && $manifest['data'] === [] && $manifest['settings'] === []
 	&& $manifest['assets'] === [ '/features/Slider/assets/slider.js' ] );
 
 $appData = ninoSandbox( 'slider' );
@@ -40,7 +40,7 @@ check( 'both components are in the group slider, labelled in both languages, wit
 check( 'the two components have names that tell them apart in the tree of a page, in both languages: Slider and Folie, Slider and Slide', ( $slider['label']['de_DE'] ?? '' ) === 'Slider' && ( $slide['label']['de_DE'] ?? '' ) === 'Folie' && ( $slider['label']['en_US'] ?? '' ) === 'Slider' && ( $slide['label']['en_US'] ?? '' ) === 'Slide' );
 check( 'every attribute of both has a label in both languages', array_filter( array_merge( $slider['attributes'] ?? [], $slide['attributes'] ?? [] ), static fn( array $a ): bool => isset( $a['label']['de_DE'], $a['label']['en_US'] ) === false ) === [] );
 check( 'slider stands in the flow, offers slider and takes its children as nodes; slide stands in slider and offers the flow; slide has an id and slider has the seven attributes of the sheet',
-	( $slider['in'] ?? [] ) === [ 'flow' ] && ( $slider['offers'] ?? [] ) === [ 'slider' ] && ( $slider['children'] ?? '' ) === 'nodes' && array_keys( $slider['attributes'] ?? [] ) === [ 'id', 'show', 'gap', 'arrows', 'points', 'loop', 'label' ]
+	( $slider['in'] ?? [] ) === [ 'flow' ] && ( $slider['offers'] ?? [] ) === [ 'slider', 'loop' ] && ( $slider['children'] ?? '' ) === 'nodes' && array_keys( $slider['attributes'] ?? [] ) === [ 'id', 'show', 'gap', 'arrows', 'points', 'loop', 'label' ]
 	&& ( $slide['in'] ?? [] ) === [ 'slider' ] && ( $slide['offers'] ?? [] ) === [ 'flow' ] && array_keys( $slide['attributes'] ?? [] ) === [ 'id' ] );
 $attributes = $slider['attributes'] ?? [];
 check( 'show is a choice of one to four that the editor makes for every width, gap a choice of nought to four, arrows and points are on and loop is off, and the label is a text',
@@ -119,7 +119,7 @@ foreach( [ 1, 3, 4 ] as $n )
 check( 'every choice of how many slides are in view has its class for each width, and every gap its class: nought is no gap, the others are the space of the page of the same number, and the default is the one of the root',
 	$showOk === true && $gapOk === true && str_contains( $declared( '', '.slider--gap-0' ), '--slider-gap: 0px' ) === true && str_contains( $declared( '', ':root' ), '--slider-gap: var(--page-space-2)' ) === true && str_contains( $declared( '', ':root' ), '--slider-show: 1' ) === true
 	&& $declared( '', '.slider--gap-2' ) === '' && $declared( '(min-width: 768px)', '.slider--m-show-5' ) === '' );
-check( 'a tool offers a slider in a column and a slide only in a slider', in_array( 'slider', \Nino\Components::allowed( $appData, 'section-col' ), true ) === true && \Nino\Components::allowed( $appData, 'slider' ) === [ 'slide' ]
+check( 'a tool offers a slider in a column and a slide only in a slider', in_array( 'slider', \Nino\Components::allowed( $appData, 'section-col' ), true ) === true && \Nino\Components::allowed( $appData, 'slider' ) === [ 'collection', 'slide' ]
 	&& in_array( 'slide', \Nino\Components::allowed( $appData, 'section-col' ), true ) === false );
 
 // The room of the controls: kept from the first frame where a script is going to run, in nothing else
@@ -191,6 +191,77 @@ check( 'a request that has drawn other sliders before carries on counting', str_
 check( 'a call may carry an id of its own on the slider', str_contains( $draw( '[slider id="set-one"][slide][/slide][/slider]' ), '<div id="set-one" class="slider' ) === true );
 check( 'a slide that stands alone has the id of its call, if any, and none of its own', str_contains( $draw( '[slide id="solo"][/slide]' ), '<div id="solo" class="slide" role="listitem">' ) === true && str_contains( $draw( '[slide][/slide]' ), '<div class="slide" role="listitem">' ) === true );
 
+// Slides that come from a loop of the collection: every slide drawn takes its own id and counts for "still", the rounds are direct children of the row
+$trackKids = static function( string $html ): array {
+	$doc = new \DOMDocument();
+	@$doc->loadHTML( '<?xml encoding="utf-8"?>'. $html );
+	$kids = [];
+	foreach( ( new \DOMXPath( $doc ) )->query( '//div[contains(concat(" ",normalize-space(@class)," ")," slider-track ")]/*' ) as $kid )
+		$kids[] = [ $kid->getAttribute( 'class' ), $kid->getAttribute( 'id' ) ];
+	return $kids;
+};
+$six = $draw( '[slider][collection /_placeholder limit="6"][slide][text .title][/slide][/collection][/slider]' );
+check( 'a loop of six elements over the placeholder draws six slides that are direct children of the row, with the ids slider-1-1 to slider-1-6, and the row is not still',
+	$ids( $six ) === [ 'slider-1-1', 'slider-1-2', 'slider-1-3', 'slider-1-4', 'slider-1-5', 'slider-1-6' ] && count( $trackKids( $six ) ) === 6 && array_filter( $trackKids( $six ), static fn( array $k ): bool => $k[0] !== 'slide' ) === []
+	&& str_contains( $six, 'slider--still' ) === false );
+check( 'the slider draws its loop once: the six rounds are the six slides, none twice', substr_count( $six, 'class="slide"' ) === 6 && ninoWarnings() === [] );
+check( 'slides written before and after a loop of two count with it: one run of ids, none twice',
+	$ids( $draw( '[slider][slide][/slide][collection /_placeholder limit="2"][slide][/slide][/collection][slide][/slide][/slider]' ) ) === [ 'slider-1-1', 'slider-1-2', 'slider-1-3', 'slider-1-4' ] );
+check( 'an id on a slide in a loop is dropped by the loop and the slide takes its place number; one written in the row keeps its own',
+	$ids( $draw( '[slider][slide id="own"][/slide][collection /_placeholder limit="2"][slide id="lost"][/slide][/collection][/slider]' ) ) === [ 'own', 'slider-1-2', 'slider-1-3' ] );
+check( 'a loop of exactly one element is a slider that is still, a loop of two is not, and a loop with nothing in it keeps the empty row',
+	str_contains( $draw( '[slider][collection /_placeholder limit="1"][slide][/slide][/collection][/slider]' ), 'class="slider slider--still"' ) === true
+	&& str_contains( $draw( '[slider][collection /_placeholder limit="2"][slide][/slide][/collection][/slider]' ), 'slider--still' ) === false
+	&& str_contains( $draw( '[slider][collection /_placeholder limit="2"][slide][/slide][/collection][/slider]' ), 'class="slider"' ) === true
+	&& str_contains( $draw( '[slider][collection /_placeholder query="title=nothing" empty="None"][slide][/slide][/collection][/slider]' ), '<div class="slider-track" role="list" tabindex="0"><p class="collection-empty">None</p></div>' ) === true );
+check( 'a slider written inside slides, one of them in a loop, numbers each slider on its own and the outer one carries on after the inner one is drawn',
+	$ids( $draw( '[slider][slide][slider][slide][/slide][slide][/slide][/slider][/slide][slide][/slide][/slider]' ) ) === [ 'slider-1-1', 'slider-2-1', 'slider-2-2', 'slider-1-2' ]
+	&& $ids( $draw( '[slider][slide][slider][slide][/slide][slide][/slide][/slider][/slide][collection /_placeholder limit="2"][slide][slider][slide][/slide][slide][/slide][/slider][/slide][/collection][/slider]' ) )
+		=== [ 'slider-1-1', 'slider-2-1', 'slider-2-2', 'slider-1-2', 'slider-3-1', 'slider-3-2', 'slider-1-3', 'slider-4-1', 'slider-4-2' ] );
+// The slider takes the mark of a filter off: the rounds stay bare slides. A filter above it is another feature, so this drawing has it on
+$filtered = ninoSandbox( 'slider-filter' );
+$filtered['./nino/filesystem/path'] = $root;
+foreach( [ 'basis', 'slider', 'collections' ] as $key )
+	\Nino\Features::activate( $filtered, $key );
+$filtered['/nino/modules'] = (array) ( \Nino\Filesystem::getFileContent( $filtered, '/config.php', [] )['/nino/modules'] ?? [] );
+\Nino\Html::init( $filtered );
+\Nino\Features::registerComponents( $filtered );
+\Nino\Modules::callModules( $filtered, 'init' );
+\Nino\Features::registerParts( $filtered );
+$inFilter = trim( \Nino\Html::renderSource( $filtered, '[collection-filter by=".title"][slider][collection /_placeholder limit="6"][slide][text .title][/slide][/collection][/slider][/collection-filter]', [ 'template' => 'page-home' ] + \Nino\Html::context( $filtered ) ) );
+check( 'a slider inside a filter: its six slides are direct children of the row, with ids slider-1-1 to slider-1-6 and no wrapper of the loop around a slide',
+	$ids( $inFilter ) === [ 'slider-1-1', 'slider-1-2', 'slider-1-3', 'slider-1-4', 'slider-1-5', 'slider-1-6' ] && count( $trackKids( $inFilter ) ) === 6 && array_filter( $trackKids( $inFilter ), static fn( array $k ): bool => $k[0] !== 'slide' ) === []
+	&& str_contains( $inFilter, 'collection-item' ) === false );
+ninoWarnings();
+// Slides written by hand draw the bytes they always drew
+$bytes = [
+	'23213d21e77253c359459c60db008041' => '[slider show="1 m:2 l:3" gap="0" label="Our work"][slide][text text="a"][/slide][slide][text text="b"][/slide][/slider]',
+	'6466141ca5bb7d6f470140c20ffc50d3' => '[slider arrows="0" points="0" loop="1"][slide][/slide][/slider]',
+	'15846fe1164d840d49ad676e6c2022f2' => '[slider][slide][/slide][/slider]',
+	'67238b73b45620bdaa55451b909d9764' => '[slider][/slider]',
+	'176d257c00ed6db9af16a3b45325820c' => '[slider arrows="0" points="0"][slide][/slide][slide][/slide][/slider]',
+	'c36235882a7c5ae52dda5c2ca4e9f6c5' => '[slider arrows="0"][slide][/slide][slide][/slide][/slider]',
+	'0dd92d7b3e6830179ff14fdd410e8620' => '[slider points="0"][slide][/slide][slide][/slide][/slider]',
+	'1d458c7813898b90385195382cd5a4b4' => '[slider][slide][/slide][slide][/slide][/slider]',
+	'b05d7861504db3be7f9dbf776e2cad2e' => '[slider show="2" arrows="0"][slide][/slide][slide][/slide][slide][/slide][/slider]',
+	'f07e2d946cf0524e3a229dde534a2e1f' => '[slider][slide][/slide][slide id="own"][/slide][slide][/slide][/slider]',
+	'14f875435657978c8a77c21429cfb8a7' => '[slider][slide][/slide][slide][/slide][/slider][slider][slide][/slide][/slider]',
+	'9e0ca912d95cded79a8edfbf2afc4dca' => '[slider][slide][slider][slide][text text="i"][/slide][/slider][/slide][slide][/slide][/slider]',
+	'15d60c9568be8993df11e88cb4fd2729' => '[slider id="set-one"][slide][/slide][/slider]',
+	'1e61f6581886988bbd645f2fce4d7eb5' => '[slide id="solo"][/slide]',
+	'ddbb394dd219b09c6af0ea14a5a4016c' => '[slide][/slide]',
+	'8ce983833ba96679dc38340d5c405ba4' => '[slider label="&lt;b&gt;x&lt;/b&gt; &quot;q&quot; [csrf]"][slide][/slide][/slider]',
+	'e35162b8daed3a83882387c6052ca884' => '[slider label="a<b \\"c\\" & d"][slide][/slide][/slider]',
+	'a63227433c1a0f0494a72b66d8e42ccc' => '[slider label="[[previous]] [[content]] [[arrows]]"][slide][text text="body"][/slide][/slider]',
+	'16340567baf900fe4e07c24723e98467' => "[slider]\n\t[slide]\n\t\t[text text=\"a\"]\n\t[/slide]\n\t[text text=\"lose\"]\n\t[slide][text text=\"b\"][/slide]\n[/slider]",
+];
+$changed = [];
+foreach( $bytes as $md5 => $source )
+	if( md5( $draw( $source ) ) !== (string) $md5 )
+		$changed[] = $source;
+check( 'every call of this suite that writes its slides by hand draws the same bytes, loop or none: '. count( $bytes ). ' sources', count( $bytes ) === 19 && $changed === [] );
+ninoWarnings();
+
 // What the label may hold
 $hostile = $draw( '[slider label="&lt;b&gt;x&lt;/b&gt; &quot;q&quot; [csrf]"][slide][/slide][/slider]' );
 check( 'a label that spells a tag, a quote or a call is text in the name of the region and opens nothing', str_contains( $hostile, '<b>' ) === false && str_contains( $hostile, 'name="csrf"' ) === false
@@ -219,6 +290,8 @@ check( 'a slider with slides in it is fine in a column', $checked( '[slider][sli
 check( 'a slide outside a slider is refused as out of place', $checked( '[slide][text text="a"][/slide]' ) === [ 'place' ] );
 check( 'something that is no slide inside a slider is refused as out of place', $checked( '[slider][text text="a"][/slider]' ) === [ 'place' ] );
 check( 'a slider inside a slide is refused: a container of the flow does not stand in itself', $checked( '[slider][slide][slider][slide][/slide][/slider][/slide][/slider]' ) === [ 'self' ] );
+check( 'a loop of slides in a slider is allowed by the register, and a text straight in that loop is refused as out of place',
+	$checked( '[slider][collection /_placeholder][slide][text .title][/slide][/collection][/slider]' ) === [] && $checked( '[slider][collection /_placeholder][text .title][/collection][/slider]' ) === [ 'place' ] );
 
 // The demo and the block
 $demo = (string) ( $group['demo'] ?? '' );
