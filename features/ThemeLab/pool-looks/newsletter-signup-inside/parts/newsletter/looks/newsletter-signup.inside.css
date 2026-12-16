@@ -1,8 +1,9 @@
-/*	Newsletter sign-up, inside: in one line the field and the button sit in one round frame, the button as a round pill inside it and the field without a frame of its own; the frame takes the accent while one of them is in use. The gap and the field's radius are set here, since the style sheet of the kernel keeps them from the tokens. Stacked, the field and the button are as round as the token; the placeholder is the quiet ink, which reads on every ground	*/
+/*	Newsletter sign-up, inside: in one line the field and the button sit in one round frame, the button as a round pill inside it and the field without a frame of its own; the frame takes the accent while one of them is in use. The gap and the field's radius are set here, since the style sheet of the kernel keeps them from the tokens. Stacked, the field and the button are as round as the token; the placeholder is the quiet ink, which reads on every ground; in one line the field is bare on the frame and sets its writing and its placeholder itself, stacked the placeholder is set only where the fill of the page is not ink, since that fill sets both for the fields it paints	*/
 .newsletter-signup--look-inside .newsletter-signup-control { padding-inline: calc( var(--page-space-3) * 1.25 ); border-radius: var(--newsletter-signup-radius); }
 @media ( min-width: 640px ) {
 	.newsletter-signup--look-inside.newsletter-signup--inline { align-items: center; column-gap: 0; padding: var(--page-space-1); border: var(--page-line) solid var(--brand-ink-quiet); border-radius: var(--newsletter-signup-radius); background: var(--brand-ground); }
 	.newsletter-signup--look-inside.newsletter-signup--inline:focus-within { border-color: var(--brand-accent); }
-	.newsletter-signup--look-inside.newsletter-signup--inline .newsletter-signup-control { border-color: transparent; background: transparent; }
+	.newsletter-signup--look-inside.newsletter-signup--inline .newsletter-signup-control { border-color: transparent; background: transparent; color: inherit; }
+	.newsletter-signup--look-inside.newsletter-signup--inline .newsletter-signup-control::placeholder { color: var(--brand-ink-quiet); opacity: 1; }
 }
-.newsletter-signup--look-inside .newsletter-signup-control::placeholder { color: var(--brand-ink-quiet); opacity: 1; }
+@container not style( --page-field-fill: ink ) { .newsletter-signup--look-inside .newsletter-signup-control::placeholder { color: var(--brand-ink-quiet); opacity: 1; } }

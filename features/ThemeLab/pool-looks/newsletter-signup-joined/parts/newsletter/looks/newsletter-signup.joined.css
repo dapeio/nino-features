@@ -1,8 +1,8 @@
-/*	Newsletter sign-up, joined: in one line the field and the button touch and the corners between them are square, so that the two are one bar in one frame of the ink; the gap is set here, since the style sheet of the kernel keeps it from the token, and so is the outer radius of the field. Stacked, the form stays as it is. The one in use stands above the other, so that its ring is whole; the placeholder is the quiet ink, which reads on every ground	*/
+/*	Newsletter sign-up, joined: in one line the field and the button touch and the corners between them are square, so that the two are one bar in one frame of the ink; the gap is set here, since the style sheet of the kernel keeps it from the token, and so is the outer radius of the field. Stacked, the form stays as it is. The one in use stands above the other, so that its ring is whole; the placeholder is the quiet ink, which reads on every ground; the placeholder is set only where the fill of the page is not ink, which sets it for the fields it paints	*/
 @media ( min-width: 640px ) {
 	.newsletter-signup--look-joined.newsletter-signup--inline { column-gap: 0; }
 	.newsletter-signup--look-joined.newsletter-signup--inline .newsletter-signup-control { border-color: var(--brand-ink); border-start-start-radius: var(--newsletter-signup-radius); border-end-start-radius: var(--newsletter-signup-radius); border-start-end-radius: 0; border-end-end-radius: 0; }
 	.newsletter-signup--look-joined.newsletter-signup--inline .newsletter-signup-submit { border-color: var(--brand-ink); border-start-start-radius: 0; border-end-start-radius: 0; }
 	.newsletter-signup--look-joined.newsletter-signup--inline .newsletter-signup-control:focus-visible, .newsletter-signup--look-joined.newsletter-signup--inline .newsletter-signup-submit:focus-visible { position: relative; z-index: 1; }
 }
-.newsletter-signup--look-joined .newsletter-signup-control::placeholder { color: var(--brand-ink-quiet); opacity: 1; }
+@container not style( --page-field-fill: ink ) { .newsletter-signup--look-joined .newsletter-signup-control::placeholder { color: var(--brand-ink-quiet); opacity: 1; } }

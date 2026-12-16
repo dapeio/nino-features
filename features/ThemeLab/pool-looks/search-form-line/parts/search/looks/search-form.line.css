@@ -1,5 +1,6 @@
-/*	Search form, line: a field is a rule under the words, no fill and no corner, and the button is a word in the accent, underlined; a field in use thickens the rule and holds the ring off it	*/
-.search-form--look-line .search-form-input { padding-inline: 0; border-width: 0 0 var(--page-line); background: transparent; }
+/*	Search form, line: a field is a rule under the words, no fill and no corner, and the button is a word in the accent, underlined; a field in use thickens the rule and holds the ring off it; the field sets its writing and its placeholder itself, since the fill of the page that is ink sets them only for the fields it paints	*/
+.search-form--look-line .search-form-input { padding-inline: 0; border-width: 0 0 var(--page-line); background: transparent; color: var(--brand-ink); }
+.search-form--look-line .search-form-input::placeholder { color: var(--brand-ink-quiet); opacity: 1; }
 .search-form--look-line .search-form-input:focus-visible { border-bottom-width: calc( var(--page-line) * 2 ); outline-offset: var(--page-space-1); }
 .search-form--look-line .search-form-button { padding-inline: var(--page-space-2); border-color: transparent; background: transparent; color: var(--brand-accent); text-decoration: underline; text-underline-offset: var(--page-space-1); }
 .search-form--look-line .search-form-button:hover { text-decoration-thickness: calc( var(--page-line) * 2 ); }

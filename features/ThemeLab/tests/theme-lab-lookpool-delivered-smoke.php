@@ -51,6 +51,35 @@ function ldvFilesOf( string $base ): array {
 	return $files;
 }
 
+/** The rules of a stylesheet, in their order: [ the at-rule they stand in ('' for none, collapsed spaces), the selector, the declarations as a list ] - the comments are left out and a block that opens with @ is read for its rules */
+function ldvRules( string $css, string $within = '' ): array {
+
+	$css = (string) preg_replace( '#/\*.*?\*/#s', '', $css );
+	$rules = [];
+	$at = 0;
+
+	while( preg_match( '#\s*([^{}]+?)\s*\{#', $css, $open, PREG_OFFSET_CAPTURE, $at ) === 1 ) {
+
+		$depth = 1;
+		$from = $open[0][1] + strlen( $open[0][0] );
+
+		for( $end = $from; $end < strlen( $css ) && $depth > 0; $end++ )
+			$depth += $css[$end] === '{' ? 1 : ( $css[$end] === '}' ? -1 : 0 );
+
+		$body = substr( $css, $from, $end - $from - 1 );
+		$head = (string) preg_replace( '#\s+#', ' ', $open[1][0] );
+
+		if( $head[0] === '@' )
+			$rules = array_merge( $rules, ldvRules( $body, $within === '' ? $head : $within. ' > '. $head ) );
+		else
+			$rules[] = [ $within, $head, array_values( array_filter( array_map( static fn( string $line ): string => (string) preg_replace( '#\s+#', ' ', trim( $line ) ), explode( ';', $body ) ), static fn( string $line ): bool => $line !== '' ) ) ];
+
+		$at = $end;
+	}
+
+	return $rules;
+}
+
 /** What is wrong with the values of a look, '' for none: a string each, for a token of the component of the look, in the order of the names - the names of a look of the page have no prefix, they are the names of its tokens */
 function ldvValuesProblem( array $values, string $component ): string {
 
@@ -895,6 +924,52 @@ check( 'every entry is checked in its round - '. count( $looks ). ': arrived wit
 check( 'the stylesheet has each value under the class of its look, as the kernel writes the value of the kind'. ( $unwritten !== [] ? ': '. json_encode( $unwritten ) : '' ), $unwritten === [] );
 
 check( 'the pill says the padding at the sides as a share of the default of the token, which reads the padding of the button: the rule works it out where it is set', str_contains( (string) ( $compiledOf[$roundOf['button-pill'] ?? 0]['css'] ?? '' ), '--button-space-inline: calc( ( calc( var(--button-space) * 2.5 ) ) * 1.25 );' ) === true );
+
+// A look that paints a field of its own sets what the fill of the page that is ink sets for the field it paints (the writing and the placeholder of the gate are the ground, which reads on ink only): the writing the
+// component has on the ground of the page, and the placeholder where the gate would leave one that does not read; a look whose fill stays the one of the gate sets its placeholder only where the fill is not ink.
+// Each entry: [ the at-rule, the selector, a declaration it has ] - and the entries of the placeholder that the gate answers have no rule of this selector outside of it
+$gate = '@container not style( --page-field-fill: ink )';
+$inkQuiet = 'color: var(--brand-ink-quiet)';
+$ownFill = [
+	'form-soft' => [ [ '', '.form--look-soft .form-control', 'color: inherit' ], [ '', '.form--look-soft .form-control::placeholder', 'color: revert' ] ],
+	'newsletter-signup-line' => [ [ '', '.newsletter-signup--look-line .newsletter-signup-control', 'color: inherit' ], [ '', '.newsletter-signup--look-line .newsletter-signup-control::placeholder', $inkQuiet ] ],
+	'newsletter-signup-soft' => [ [ '', '.newsletter-signup--look-soft .newsletter-signup-control', 'color: inherit' ], [ '', '.newsletter-signup--look-soft .newsletter-signup-control::placeholder', $inkQuiet ] ],
+	'search-form-line' => [ [ '', '.search-form--look-line .search-form-input', 'color: var(--brand-ink)' ], [ '', '.search-form--look-line .search-form-input::placeholder', $inkQuiet ], [ '', '.search-form--look-line .search-form-input::placeholder', 'opacity: 1' ] ],
+	'search-form-soft' => [ [ '', '.search-form--look-soft .search-form-input', 'color: var(--brand-ink)' ], [ '', '.search-form--look-soft .search-form-input::placeholder', $inkQuiet ] ],
+	'protected-form-line' => [ [ '', '.protected-form--look-line .protected-form-input', 'color: var(--brand-ink)' ] ],
+	'protected-form-soft' => [ [ '', '.protected-form--look-soft .protected-form-input', 'color: var(--brand-ink)' ] ],
+	'newsletter-signup-bold' => [ [ $gate, '.newsletter-signup--look-bold .newsletter-signup-control::placeholder', $inkQuiet ] ],
+	'newsletter-signup-card' => [ [ $gate, '.newsletter-signup--look-card .newsletter-signup-control::placeholder', $inkQuiet ] ],
+	'newsletter-signup-joined' => [ [ $gate, '.newsletter-signup--look-joined .newsletter-signup-control::placeholder', $inkQuiet ] ],
+	'newsletter-signup-inside' => [
+		[ '@media ( min-width: 640px )', '.newsletter-signup--look-inside.newsletter-signup--inline .newsletter-signup-control', 'color: inherit' ],
+		[ '@media ( min-width: 640px )', '.newsletter-signup--look-inside.newsletter-signup--inline .newsletter-signup-control::placeholder', $inkQuiet ],
+		[ $gate, '.newsletter-signup--look-inside .newsletter-signup-control::placeholder', $inkQuiet ],
+	],
+];
+$gated = [ 'newsletter-signup-bold', 'newsletter-signup-card', 'newsletter-signup-joined', 'newsletter-signup-inside' ];
+$ownFillLacks = [];
+
+foreach( $ownFill as $name => $wanted ) {
+
+	$rules = ldvRules( (string) ( $looks[$name]['css'] ?? '' ) );
+
+	foreach( $wanted as [ $within, $selector, $declaration ] )
+		if( array_filter( $rules, static fn( array $rule ): bool => $rule[0] === $within && $rule[1] === $selector && in_array( $declaration, $rule[2], true ) ) === [] )
+			$ownFillLacks[$name][] = ( $within === '' ? '' : $within. ' ' ). $selector. ' { '. $declaration. ' }';
+
+	// The placeholder that the gate answers stands only in the gate, and the compiled style sheet of the website keeps the gate
+	if( in_array( $name, $gated, true ) === true ) {
+
+		$ungated = array_filter( $rules, static fn( array $rule ): bool => $rule[0] === '' && str_ends_with( $rule[1], '::placeholder' ) );
+		$kept = str_contains( (string) preg_replace( '#\s+#', ' ', (string) ( $compiledOf[$roundOf[$name] ?? 0]['css'] ?? '' ) ), $gate. ' { .'. $looks[$name]['component']. '--look-'. $looks[$name]['word']. ' .newsletter-signup-control::placeholder {' );
+
+		if( $ungated !== [] || $kept === false )
+			$ownFillLacks[$name][] = $ungated !== [] ? 'a placeholder outside of the gate' : 'the gate in the style sheet of the website';
+	}
+}
+
+check( 'the looks that paint a field of their own set its writing and the placeholder as the component has them on the ground of the page, the others answer the fill ink in a gate'. ( $ownFillLacks !== [] ? ': '. json_encode( $ownFillLacks ) : '' ), $ownFillLacks === [] );
 
 check( 'it ended without a warning', ninoWarnings() === [] );
 
