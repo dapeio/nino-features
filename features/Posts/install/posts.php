@@ -12,6 +12,7 @@ return [
 	'title' => 'Posts',
 	'model' => [
 		'title' => [
+			'label' 		=> [ 'de_DE' => 'Titel', 'en_US' => 'Title' ],
 			'type' 			=> 'string',
 			'locale' 		=> true,
 			'required' 	=> true,
@@ -22,39 +23,48 @@ return [
 		// sentence that makes somebody click is rarely the one that opens the
 		// article
 		'summary' => [
+			'label' 		=> [ 'de_DE' => 'Kurztext', 'en_US' => 'Summary' ],
 			'type' 			=> 'string',
 			'locale' 		=> true,
 			'maxlength' => 400,
 		],
 		// The date is the publishing decision: a post dated in the future is
-		// not published (see Posts::published()), and the default order is
-		// newest first
+		// not published (see Posts::published()), a post without a date is a
+		// draft and not published either, and the default order is newest first
 		'date' => [
+			'label' 		=> [ 'de_DE' => 'Datum', 'en_US' => 'Date' ],
 			'type' 			=> 'date',
-			'required' 	=> true,
 		],
 		'author' => [
+			'label' 		=> [ 'de_DE' => 'Autor', 'en_US' => 'Author' ],
 			'type' 			=> 'string',
 			'maxlength' => 120,
 		],
 		'image' => [
+			'label' 	=> [ 'de_DE' => 'Bild', 'en_US' => 'Image' ],
 			'type' 		=> 'image',
 			'width' 	=> 1200,
 			'height' 	=> 675,
 		],
 		'imageAlt' => [
+			'label' 		=> [ 'de_DE' => 'Bildbeschreibung', 'en_US' => 'Image description' ],
 			'type' 			=> 'string',
 			'locale' 		=> true,
 			'maxlength' => 200,
 		],
-		// Released for inline html, which is what an article body is. The
-		// kernel sanitizes it on the way into a page either way
+		// An article: paragraphs and lists. The kernel sanitizes it on the way
+		// in and on the way into a page. The limit of 20000 characters is kept by
+		// the form: its editor cuts what is pasted past it, the server has none
 		'body' => [
-			'type' 		=> 'string',
-			'locale' 	=> true,
-			'html' 		=> true,
+			'label' 		=> [ 'de_DE' => 'Text', 'en_US' => 'Text' ],
+			'type' 			=> 'string',
+			'locale' 		=> true,
+			'html' 			=> true,
+			'blocks' 		=> true,
+			'maxlength' => 20000,
 		],
 		'tags' => [
+			'label' 	=> [ 'de_DE' => 'Schlagworte', 'en_US' => 'Tags' ],
 			'type' 		=> 'array',
 		],
 	],

@@ -47,8 +47,8 @@ return [
 				'de_DE' => 'Die Liste unter dem Pfad der Rubrik, seitenweise als /blog?page=2, und ein 404 für eine Seite, die es nicht gibt.',
 			],
 			'/blog/my-first-post' => [
-				'en_US' => 'One post at a readable url, its title and summary the title and description of the page, and a 404 for one hidden or dated in the future.',
-				'de_DE' => 'Ein Beitrag unter einer lesbaren Adresse, Titel und Zusammenfassung als Titel und Beschreibung der Seite, und ein 404 für einen verborgenen oder künftig datierten.',
+				'en_US' => 'One post at a readable url, its title and summary the title and description of the page, and a 404 for one hidden, without a date (a draft) or dated in the future.',
+				'de_DE' => 'Ein Beitrag unter einer lesbaren Adresse, Titel und Kurztext als Titel und Beschreibung der Seite, und ein 404 für einen verborgenen, einen ohne Datum (Entwurf) oder einen künftig datierten.',
 			],
 		],
 		'panel' => [],
@@ -68,8 +68,8 @@ return [
 		],
 		'install' => [
 			'elements/posts.php' => [
-				'en_US' => 'An element type to start from, if the project has none.',
-				'de_DE' => 'Ein Elementtyp zum Anfangen, falls das Projekt keinen hat.',
+				'en_US' => 'An element type to start from, if the project has none (paragraphs, lists, an optional date); if it already has the type, the type keeps its fields, which you change under Element types.',
+				'de_DE' => 'Ein Elementtyp zum Anfangen, falls das Projekt keinen hat (Absätze, Listen, Datum optional); hat es den Typ schon, behält er seine Felder, die Du unter „Elementtypen“ änderst.',
 			],
 			'install/manifest.php' => [
 				'en_US' => 'Offers the list to the main menu at the first switch-on if the project has one; a renamed section key is another page, which you enter in the Navigations panel.',

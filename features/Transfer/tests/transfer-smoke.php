@@ -715,16 +715,17 @@ check( 'the import saves through the Elements, so that Search finds the new elem
 $changed = transferBundle( $world, 'articles', [ 'uri', 'title[de_DE]' ], [ [ 'bird', 'Goldammer' ] ] );
 check( 'and the word of a change replaces the old one', $changed['states'] === [ 'updated' ] && $found( 'Goldammer' ) === [ '/articles/bird' ] && $found( 'Zebrafink' ) === [] );
 
-// --- Posts: a date ahead, the format of the German date, a title that is too long -----------------------------------------------------
+// --- Posts: a date ahead, the format of the German date, a title that is too long, a draft, a missing title --------------------------------
 $world = transferWorld( 'transfer-posts', [ 'seo', 'search', 'posts' ], $root );
 $postHead = [ 'uri', 'title[de_DE]', 'date', 'author' ];
 $ahead = date( 'Y-m-d', time() + 86400 * 400 );
-$post = transferBundle( $world, 'posts', $postHead, [ [ 'later', 'Später', $ahead, 'Ada' ], [ 'german', 'Deutsch', '24.12.2030', '' ], [ 'long', str_repeat( 'x', 201 ), '2026-01-01', '' ], [ 'nodate', 'Ohne Datum', '', '' ] ] );
-check( 'a post dated ahead is made as the form makes it, a German date is stored as the form stores it, a title longer than the field takes and a post without its required date are refused',
-	$post['checked'] === [ 'new', 'new', 'refused', 'refused' ] && $post['states'] === [ 'created', 'created', 'refused', 'refused' ] && \Nino\Elements::read( $world, 'posts', 'later' )['global']['date'] === $ahead && \Nino\Elements::read( $world, 'posts', 'german' )['global']['date'] === '2030-12-24'
-	&& transferWhy( $post, 2 ) === [ 'transfer_value', 'title', [ 'title[de_DE]', '≤ 200' ] ] && transferWhy( $post, 3 )[0] === 'elements_missing_key' && \Nino\Elements::read( $world, 'posts', 'long' )['ok'] === false );
+$post = transferBundle( $world, 'posts', $postHead, [ [ 'later', 'Später', $ahead, 'Ada' ], [ 'german', 'Deutsch', '24.12.2030', '' ], [ 'long', str_repeat( 'x', 201 ), '2026-01-01', '' ], [ 'nodate', 'Ohne Datum', '', '' ], [ 'notitle', '', '2026-01-01', '' ] ] );
+check( 'a post dated ahead is made as the form makes it, a German date is stored as the form stores it, a post without a date is made as a draft, and a title longer than the field takes and a post without its required title are refused',
+	$post['checked'] === [ 'new', 'new', 'refused', 'new', 'refused' ] && $post['states'] === [ 'created', 'created', 'refused', 'created', 'refused' ] && \Nino\Elements::read( $world, 'posts', 'later' )['global']['date'] === $ahead && \Nino\Elements::read( $world, 'posts', 'german' )['global']['date'] === '2030-12-24'
+	&& ( \Nino\Elements::read( $world, 'posts', 'nodate' )['global']['date'] ?? '' ) === ''
+	&& transferWhy( $post, 2 ) === [ 'transfer_value', 'title', [ 'title[de_DE]', '≤ 200' ] ] && transferWhy( $post, 4 )[0] === 'elements_missing_key' && \Nino\Elements::read( $world, 'posts', 'long' )['ok'] === false && \Nino\Elements::read( $world, 'posts', 'notitle' )['ok'] === false );
 $exportPosts = transferCall( $world, 'transfer/export', [ 'type' => 'posts' ] )[1];
-check( 'the posts exported are handed back the same in every row', transferBundle( $world, 'posts', $exportPosts['columns'], $exportPosts['rows'] )['states'] === [ 'same', 'same' ] );
+check( 'the posts exported are handed back the same in every row', transferBundle( $world, 'posts', $exportPosts['columns'], $exportPosts['rows'] )['states'] === [ 'same', 'same', 'same' ] );
 
 // --- Hours: the callbacks of a type refuse at the write, with their own sentence ---------------------------------------------------
 $world = transferWorld( 'transfer-hours', [ 'hours' ], $root );
