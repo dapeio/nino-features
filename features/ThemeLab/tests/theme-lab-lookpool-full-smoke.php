@@ -127,8 +127,10 @@ foreach( (array) scandir( $delivered ) as $key ) {
 		continue;
 
 	$folder = fullFilesOf( $delivered. '/'. $key );
+	$found = LookPool::analyse( $appData, $key, $folder );
 
-	if( LookPool::analyse( $appData, $key, $folder )['reason'] === '' )
+	// An addition has the key mod-<component>-<word> and no other: it is not copied under the keys of a full folder, which are the ones of looks
+	if( $found['reason'] === '' && $found['kind'] === 'look' )
 		$real[$key] = $folder;
 }
 

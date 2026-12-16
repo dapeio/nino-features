@@ -5,8 +5,11 @@ return [
 	'group'      => 'table',
 	'label'      => [ 'de_DE' => 'Tabelle', 'en_US' => 'Table' ],
 	'icon'       => 'table',
-	'in'         => [ 'flow' ],
+	'in'         => [ 'flow', 'collection-filter' ],
+	'offers'     => [ 'table', 'loop' ],
+	'children'   => 'nodes',
 	'source'     => 'text',
+	'optional'   => true,
 	'format'     => 'lines',
 	'preview'    => 'table',
 	'attributes' => [

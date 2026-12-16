@@ -1,0 +1,4 @@
+/*	Table, ruled: the rules of a printed book - a heavy rule above and below the table and one under the head, none between the rows. The head cells draw the rule under the head themselves, so the rows of the body are the cells that are no head: the first of them has a top border wider than the line the head cells draw	*/
+.table--look-ruled { border-block: calc( var(--page-line) * 4 ) solid var(--brand-ink); }
+.table--look-ruled .table-row .table-cell:not( [scope="col"] ) { border-bottom-width: 0; }
+.table--look-ruled .table-row:first-child .table-cell:not( [scope="col"] ) { border-top: calc( var(--page-line) * 3 ) solid var(--brand-ink); }

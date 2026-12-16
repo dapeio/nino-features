@@ -31,7 +31,7 @@ require $root. '/tests/harness.php';
 /*	The containers of rule (a) that offer no loop, and why. A name on this list that is no container of that kind, or that offers a loop, fails the
 	test, so the list cannot outlive what it was for	*/
 const LOOPS_CONTAINERS_WITHOUT_LOOP = [
-	'collection-table' => 'its children are the columns of the table, which name its head and its cells; a round of a loop is a row, and the table draws the rows itself',
+	'table-row' => 'its children are the cells of one row, which the row draws one by one to keep their columns; a round of a loop is a row, and a row holds no row',
 ];
 
 /*	The loops (through) of rule (b) that name no 'loop' in their 'in', and why. The same rule holds for the list	*/
@@ -62,7 +62,7 @@ foreach( $declared as $name => $schema )
 		$containers[] = $name;
 
 sort( $containers );
-check( 'the containers that hold children of their own are the accordion, the slider, the tabs and the table of the collections', $containers === [ 'accordion', 'collection-table', 'slider', 'tabs' ] );
+check( 'the containers that hold children of their own are the accordion, the slider, the table with its rows, and the tabs', $containers === [ 'accordion', 'slider', 'table', 'table-row', 'tabs' ] );
 
 $missing = [];
 

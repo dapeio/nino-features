@@ -2,7 +2,7 @@
 	[section-row]
 		[section-col]
 			[section-title ~title tag="h2" size="m"]
-			[collection-table /_placeholder sort="-date" caption="~caption"][collection-col .title title="~heading-title" rowhead][collection-col .date title="~heading-date" as="date"][collection-col .price title="~heading-price" as="currency" align="end"][collection-col .text title="~heading-text"][/collection-table]
+			[table rowhead caption="~caption"][table-row][table-cell ~heading-title][table-cell ~heading-date][table-cell ~heading-price][table-cell ~heading-text][/table-row][collection /_placeholder sort="-date"][table-row][table-cell .title][table-cell .date as="date"][table-cell .price as="currency"][table-cell .text][/table-row][/collection][/table]
 		[/section-col]
 	[/section-row]
 [/section-wrap]

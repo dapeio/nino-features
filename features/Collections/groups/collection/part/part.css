@@ -1,8 +1,7 @@
-/*	collection - the standard part: the rows of a list, the cells of a table and the buttons of a filter. The text of a list with
+/*	collection - the standard part: the rows of a list and the buttons of a filter. The text of a list with
 	nothing in it and the box round a row for a filter are the standard part of the loop of Basis	*/
 :root {
 	--collection-list-gap: var(--page-space-2);
-	--collection-table-pad: var(--page-space-2);
 	--collection-filter-gap: var(--page-space-2);
 	--collection-filter-radius: var(--page-radius);
 }
@@ -19,18 +18,6 @@
 	border: solid var(--brand-accent); border-width: 0 .18em .18em 0; transform: rotate( 45deg );
 }
 
-/*	The table: in a box that scrolls on its own where the page is narrower than the columns, and that a keyboard reaches. A column is as
-	wide as its words and no narrower than six rem, so that four of them on a phone are a table to scroll and not a pile of lines	*/
-.collection-table-wrap { flex: 0 0 auto; width: 100%; max-width: 100%; overflow-x: auto; }
-.collection-table-wrap:focus-visible { outline: 2px solid var(--brand-accent); outline-offset: 2px; }
-.collection-table { width: 100%; border-collapse: collapse; }
-.collection-table > caption { padding: var(--collection-table-pad); text-align: start; font-weight: 600; color: var(--brand-ink-quiet); }
-.collection-col { min-width: 6rem; padding: var(--collection-table-pad); border-bottom: var(--page-line) solid var(--brand-line); text-align: start; vertical-align: top; }
-.collection-col[scope="col"] { border-bottom-width: calc( var(--page-line) * 2 ); font-weight: 600; white-space: nowrap; }
-.collection-col[scope="row"] { font-weight: 600; }
-.collection-col--align-center { text-align: center; }
-.collection-col--align-end { text-align: end; }
-
 /*	The filter: a row of buttons above what it filters, the one that is on filled with the accent. It has no buttons where the script
 	has not run, and what it holds is all there then	*/
 .collection-filter { display: contents; }
@@ -46,10 +33,8 @@
 .collection-filter-button:focus-visible { outline: 2px solid var(--brand-accent); outline-offset: 2px; }
 .collection-filter-status { flex: 0 0 auto; width: 100%; margin: 0; font-size: var(--page-text-1); color: var(--brand-ink-quiet); }
 
-/*	On paper there is nothing to press: the buttons and what they say are left out, every row is printed, the ones a filter hides too, and the table does not scroll	*/
+/*	On paper there is nothing to press: the buttons and what they say are left out, every row is printed, the ones a filter hides too	*/
 @media print {
 	.collection-list-row[hidden] { display: list-item; }
-	.collection-table-row[hidden] { display: table-row; }
 	.collection-filter-nav, .collection-filter-status { display: none; }
-	.collection-table-wrap { overflow: visible; }
 }

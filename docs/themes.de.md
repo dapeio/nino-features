@@ -416,6 +416,17 @@ Eine `id` an einem Kind in einer Schleife entfällt, weil jede Runde sie trüge;
 [/tabs]
 ```
 
+Eine Tabelle nimmt Zeilen aus Elementen auf dieselbe Weise: `[collection /type]` steht unmittelbar in `[table]`, und jede Runde ergibt eine `[table-row]` aus `[table-cell]`. Eine Zelle hält einen festen Text, `[table-cell text="Preis"]`, oder liest ein Feld des Elements, `[table-cell .price as="currency"]`, und `as` schreibt das Feld in der Sprache der Seite als Zahl, Betrag, Prozentwert oder Datum. Die erste Zeile der Tabelle ist ihr Kopf: von Hand vor der Schleife geschrieben, wie unten, oder die erste Runde. `rowhead` macht die erste Zelle jeder Zeile zur Überschrift, und eine Zelle, die nur eine Zahl ist, steht rechts. Unter einem `[collection-filter]` wird die Schleife einer Tabelle gefiltert, und um eine Zeile kommt kein Kasten: die Zeile selbst wird verborgen. Die Zeilen und die Schleife stehen in einer Tabelle, die unmittelbar in einer Spalte steht; in einem Reiter, einem Akkordeon oder einem Slider wird nur die Tabelle aus einem Text, `[table text="..."]`, angeboten.
+
+```
+[table caption="Preise"]
+	[table-row][table-cell text="Leistung"][table-cell text="Preis"][/table-row]
+	[collection /_placeholder limit="3"]
+		[table-row][table-cell .title][table-cell .price as="currency"][/table-row]
+	[/collection]
+[/table]
+```
+
 ## Kopf- und Fußbereich aus dem Theme
 
 Der Kopf- und der Fußbereich der Website sind Blocks des Arbeits-Themes. `theme.json` nennt sie unter `frames`: `"frames": { "header": "<Block>", "footer": "<Block>" }` - der Schlüssel eines Blocks der Kategorie `header` oder `footer`, einer je Seite, beide freiwillig. Ein Block einer anderen Kategorie wird vom Prüfer abgewiesen (`frames-side`); ein Block, den das Theme nicht hat, ist kein Fehler der Datei, das Theme lässt sich auch ohne ihn übernehmen.

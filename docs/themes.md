@@ -416,6 +416,17 @@ An `id` on a child in a loop is dropped, because every round would carry it; eac
 [/tabs]
 ```
 
+A table takes rows of elements the same way: `[collection /type]` stands directly in `[table]`, and each round draws a `[table-row]` of `[table-cell]`s. A cell holds a fixed text, `[table-cell text="Price"]`, or reads a field of the element, `[table-cell .price as="currency"]`, and `as` writes the field in the language of the page as a number, an amount, a percentage or a date. The first row of the table is its head: written by hand before the loop, as below, or the first round. `rowhead` makes the first cell of each row a heading, and a cell that is only a number is set to the right. Under a `[collection-filter]` the loop of a table is filtered, and no box is put around a row: the row itself is hidden. The rows and the loop stand in a table that stands directly in a column; in a tab, an accordion or a slider only the table of one text, `[table text="..."]`, is offered.
+
+```
+[table caption="Prices"]
+	[table-row][table-cell text="Service"][table-cell text="Price"][/table-row]
+	[collection /_placeholder limit="3"]
+		[table-row][table-cell .title][table-cell .price as="currency"][/table-row]
+	[/collection]
+[/table]
+```
+
 ## Header and footer from the theme
 
 The header and the footer of the website are blocks of the working theme. `theme.json` names them under `frames`: `"frames": { "header": "<block>", "footer": "<block>" }` - the key of a block of the category `header` or `footer`, one for each side, both optional. A block of another category is refused by the checker (`frames-side`); a block the theme does not have is no fault of the file, the theme can be taken without it.

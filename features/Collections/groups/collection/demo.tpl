@@ -2,7 +2,7 @@
 	[section-row]
 		[section-col]
 			[section-title tag="h2" size="m" text="A table"]
-			[collection-table /_placeholder sort="-date" limit="3" caption="The example elements"][collection-col .title title="Title" rowhead][collection-col .date title="Date" as="date"][collection-col .text title="Notes"][collection-col .price title="Price" as="currency" align="end"][/collection-table]
+			[table rowhead caption="The example elements"][table-row][table-cell text="Title"][table-cell text="Date"][table-cell text="Notes"][table-cell text="Price"][/table-row][collection /_placeholder sort="-date" limit="3"][table-row][table-cell .title][table-cell .date as="date"][table-cell .text][table-cell .price as="currency"][/table-row][/collection][/table]
 		[/section-col]
 	[/section-row]
 	[section-row]

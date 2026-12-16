@@ -1,0 +1,17 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"table": {
+			"boxed": {
+				"label": {
+					"de_DE": "Eingefasst",
+					"en_US": "Boxed"
+				},
+				"directions": [
+					"soft",
+					"modern"
+				]
+			}
+		}
+	}
+}

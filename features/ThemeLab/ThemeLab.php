@@ -146,7 +146,6 @@ namespace Nino\Modules {
 			'slider'				=> [ 'dense' => 'gap', 'airy' => 'gap' ],
 			// layout: the options center of align, and center and between (spread) of halign, are those words; stacked is no option of any of them, and the columns of a gallery are the word columns
 			'button-group'	=> [ 'center' => 'align' ],
-			'collection-col'	=> [ 'center' => 'align' ],
 			'gallery'				=> [ 'columns' => 'columns' ],
 		];
 

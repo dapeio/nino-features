@@ -3,10 +3,10 @@ declare(strict_types=1);
 
 /**
  *	Nino features
- *	basis-smoke.php	Contract test for the feature Basis - the twenty-six components in eleven groups, switched off, and the standard
+ *	basis-smoke.php	Contract test for the feature Basis - the twenty-eight components in eleven groups, switched off, and the standard
  *									part of each group:
  *
- *										A. the folders: twenty-six schemas read and accepted, each as clean as validate() makes it, the places they
+ *										A. the folders: twenty-eight schemas read and accepted, each as clean as validate() makes it, the places they
  *										   offer, the eleven groups, the standard parts that keep the rule of mixing; the feature is listed,
  *										   off, with the one script of its menu, and nothing in the kernel names it
  *										B. what every component draws: the classes of every value of every attribute, computed from the schema;
@@ -17,7 +17,7 @@ declare(strict_types=1);
  *										   is on the register draws them; [title] is such a name in both
  *										E. what must never be read: a text, a field, an alt text, a caption and the title of a menu that spell a call,
  *										   a fill, a quote, a null byte, a megabyte; an address that is none
- *										F. the fixture page - all twenty-five components but the table, cards, header and footer - drawn in both languages and compared
+ *										F. the fixture page - all twenty-five components but the table, its row and its cell, cards, header and footer - drawn in both languages and compared
  *										   byte for byte with tests/fixtures/basis/page.<locale>.html
  *										G. the words of the feature, the activation, the sizes, the cost of a page of seven sections
  *
@@ -61,7 +61,7 @@ const BASIS_COMPONENTS = [
 	'icon'		=> [ 'icon' ],
 	'quote'		=> [ 'quote' ],
 	'loop'		=> [ 'collection' ],
-	'table'		=> [ 'table' ],
+	'table'		=> [ 'table', 'table-row', 'table-cell' ],
 ];
 
 /**
@@ -433,7 +433,7 @@ $names = array_merge( ...array_values( BASIS_COMPONENTS ) );
 sort( $names );
 $have = array_keys( $read['components'] );
 sort( $have );
-check( 'twenty-six components in eleven groups: header, footer, section, button, image, text, accordion, icon, quote, loop and table', count( $have ) === 26 && $have === $names
+check( 'twenty-eight components in eleven groups: header, footer, section, button, image, text, accordion, icon, quote, loop and table', count( $have ) === 28 && $have === $names
 	&& array_keys( $read['groups'] ) !== [] && count( $read['groups'] ) === 11 );
 
 $members = [];
@@ -459,10 +459,10 @@ check( 'validate() accepts every clean schema as it is, unchanged'. ( $unstable 
 
 $appData = basisSite();
 $schemas = \Nino\Components::components( $appData );
-check( 'switched on, the register holds the twenty-six and the eleven groups', count( $schemas ) === 26 && count( \Nino\Components::groups( $appData ) ) === 11
+check( 'switched on, the register holds the twenty-eight and the eleven groups', count( $schemas ) === 28 && count( \Nino\Components::groups( $appData ) ) === 11
 	&& array_keys( array_diff_key( \Nino\Components::groups( $appData ), array_flip( [ 'accordion', 'button', 'footer', 'header', 'icon', 'image', 'loop', 'quote', 'section', 'table', 'text' ] ) ) ) === [] );
 
-// every choice of the twenty-six whose options are a list names each option in both languages, and the schema says so by itself: nothing here lists a word (a list a method answers brings its own labels)
+// every choice of the twenty-eight whose options are a list names each option in both languages, and the schema says so by itself: nothing here lists a word (a list a method answers brings its own labels)
 $unlabelled = [];
 
 foreach( $schemas as $name => $schema )
@@ -542,7 +542,7 @@ check( 'the modules of the kernel and the components of basis share no name: eve
 check( 'allowed() answers for the twelve components that hold something, and for the page, what each may hold - no row in a column, no column in a column'. ( $wrong === [] ? '' : ' - '. implode( ', ', $wrong ) ), $wrong === [] );
 $containers = array_keys( array_filter( \Nino\Components::containers( $appData ) ) );
 sort( $containers );
-check( 'the containers are the twelve', $containers === [ 'accordion', 'accordion-item', 'button-group', 'collection', 'footer-col', 'footer-wrap', 'header-actions', 'header-wrap', 'html', 'section-col', 'section-row', 'section-wrap' ] );
+check( 'the containers are the fourteen', $containers === [ 'accordion', 'accordion-item', 'button-group', 'collection', 'footer-col', 'footer-wrap', 'header-actions', 'header-wrap', 'html', 'section-col', 'section-row', 'section-wrap', 'table', 'table-row' ] );
 $once = array_keys( array_filter( array_map( static fn( array $schema ): bool => $schema['once'], $schemas ) ) );
 sort( $once );
 check( 'header-logo, header-nav and footer-legal are once, and the column has the look card', $once === [ 'footer-legal', 'header-logo', 'header-nav' ]
@@ -550,7 +550,7 @@ check( 'header-logo, header-nav and footer-legal are once, and the column has th
 
 $renderers = array_keys( (array) $appData[\Nino\Components::RENDERERS] );
 sort( $renderers );
-check( 'eighteen of the twenty-six have a renderer, the ones that compute; the others are drawn from their template alone', $renderers === [ 'accordion', 'accordion-item', 'button', 'collection', 'footer-legal', 'footer-logo', 'footer-nav', 'footer-wrap', 'header-logo', 'header-nav', 'header-wrap', 'html', 'icon', 'image', 'quote', 'section-title', 'section-wrap', 'table' ] );
+check( 'twenty of the twenty-eight have a renderer, the ones that compute; the others are drawn from their template alone', $renderers === [ 'accordion', 'accordion-item', 'button', 'collection', 'footer-legal', 'footer-logo', 'footer-nav', 'footer-wrap', 'header-logo', 'header-nav', 'header-wrap', 'html', 'icon', 'image', 'quote', 'section-title', 'section-wrap', 'table', 'table-cell', 'table-row' ] );
 
 // the feature: listed, off, with one script, and nothing of the kernel names it
 $manifestWarnings = ninoWarnings();
@@ -594,8 +594,8 @@ $request = static function() use ( $warmDir ): array {
 };
 $first = $request();
 $second = $request();
-check( 'the first request reads the twenty-six component.php and the eleven group.php and writes the cache of the register; the second registers the same from it and includes none of them', ( $first[0] ?? 0 ) === 26 && ( $first[1] ?? 0 ) === 11 && count( $first[2] ?? [] ) === 37
-	&& is_file( $warmDir. '/private/data/cache/register/basis.php' ) === true && ( $second[0] ?? 0 ) === 26 && ( $second[1] ?? 0 ) === 11 && ( $second[2] ?? [ 'x' ] ) === [] );
+check( 'the first request reads the twenty-eight component.php and the eleven group.php and writes the cache of the register; the second registers the same from it and includes none of them', ( $first[0] ?? 0 ) === 28 && ( $first[1] ?? 0 ) === 11 && count( $first[2] ?? [] ) === 39
+	&& is_file( $warmDir. '/private/data/cache/register/basis.php' ) === true && ( $second[0] ?? 0 ) === 28 && ( $second[1] ?? 0 ) === 11 && ( $second[2] ?? [ 'x' ] ) === [] );
 \Nino\Filesystem::removeDir( $warmDir );
 
 // --- B. What every component draws ----------------------------------------------------------------
@@ -648,9 +648,13 @@ foreach( $schemas as $name => $schema ) {
 	}
 
 	// nothing written: the name, and the class of each bool that is on by default - except a loop, which draws the rounds of its children and no element of its own (its classes are the ones of what it holds)
-	// A table is drawn in a box of its own (table-wrap): its classes are the ones of the <table> in it
-	$written = basisDraw( $appData, basisCall( $name, $schema, '' ) );
-	$first = $name === 'table' ? ( preg_match( '/<table class="([^"]*)"/', $written, $found ) === 1 ? $found[1] : '' ) : basisFirstClass( $written );
+	// A table is drawn in a box of its own (table-wrap): its classes are the ones of the <table> in it. A row and a cell are nothing outside of a table, so each is drawn in the smallest table
+	// and its classes are the ones of its tr and td
+	$call = basisCall( $name, $schema, '' );
+	$call = $name === 'table-row' ? '[table-row][table-cell text="Hi"][/table-row]' : $call;
+	$written = basisDraw( $appData, in_array( $name, [ 'table-row', 'table-cell' ], true ) === true ? '[table head="off"]'. ( $name === 'table-cell' ? '[table-row]'. $call. '[/table-row]' : $call ). '[/table]' : $call );
+	$tag = [ 'table' => 'table', 'table-row' => 'tr', 'table-cell' => 'td' ][$name] ?? '';
+	$first = $tag !== '' ? ( preg_match( '/<'. $tag. ' class="([^"]*)"/', $written, $found ) === 1 ? $found[1] : '' ) : basisFirstClass( $written );
 
 	if( $name !== 'collection' && $first !== basisClasses( $name, $schema, [] ) )
 		$classProblems[] = $name. ' with nothing written';
@@ -2089,12 +2093,12 @@ foreach( $pages as $locale => $page ) {
 	check( 'the page of '. $locale. ' is drawn byte for byte as tests/fixtures/basis/page.'. $locale. '.html has it ('. strlen( $page ). ' bytes)', $expected !== '' && $page === $expected );
 }
 
-// The table is the one component this page does not call: a call would change the bytes of the recorded pages, and basis-table-smoke draws it
+// The table, its row and its cell are the components this page does not call: a call would change the bytes of the recorded pages, and basis-table-smoke draws them
 $allCalled = [];
-foreach( array_diff_key( $schemas, [ 'table' => true ] ) as $name => $schema )
+foreach( array_diff_key( $schemas, [ 'table' => true, 'table-row' => true, 'table-cell' => true ] ) as $name => $schema )
 	if( preg_match( '/\['. preg_quote( $name, '/' ). '[\s\]\/]/', (string) file_get_contents( $fixtureDir. '/page.tpl' ) ) !== 1 )
 		$allCalled[] = $name;
-check( 'the fixture page calls every one of the twenty-five components but the table'. ( $allCalled === [] ? '' : ' - '. implode( ', ', $allCalled ) ), $allCalled === [] );
+check( 'the fixture page calls every one of the twenty-five components but the table, its row and its cell'. ( $allCalled === [] ? '' : ' - '. implode( ', ', $allCalled ) ), $allCalled === [] );
 check( 'a card is a column: one h1 on the page, three cards in one row, the whole card a link where it says link', substr_count( $pages['de_DE'], '<h1' ) === 1 && substr_count( $pages['de_DE'], 'section-col--look-card' ) === 3 && substr_count( $pages['de_DE'], 'section-col--link' ) === 1 );
 
 // --- H. The demos of the groups --------------------------------------------------------------------------
@@ -2286,7 +2290,7 @@ check( '...and a boot with Basis off lists it nowhere, and the bundle of that li
 // sizes
 $total = $bytes;
 $parts = array_map( static fn( string $group ): int => (int) filesize( $basisDir. '/groups/'. $group. '/part/part.css' ), array_keys( $read['groups'] ) );
-// The eleven parts measure 43226 bytes (the sum of the sizes in the label, read with filesize()), 1195 of them the part of the quote, 1052 the part of the table and 509 the part of the loop; the limit is 44250: the next group of the feature adds its own part
+// The eleven parts measure 43363 bytes (the sum of the sizes in the label, read with filesize()), 1195 of them the part of the quote, 1189 the part of the table (the print rule for a row a filter hides and the class of the caption included) and 509 the part of the loop; the limit is 44250: the next group of the feature adds its own part
 check( 'the eleven standard parts are 44250 bytes together at most ('. $total. ' bytes: '. implode( ', ', $parts ). ')', $total <= 44250 && count( $parts ) === 11 );
 
 $listing = [];
@@ -2363,7 +2367,7 @@ $cold['./nino/filesystem/path'] = $root;
 $cold['/nino/modules'] = [ '\\Nino\\Modules\\Basis' ];
 \Nino\Features::registerComponents( $cold );
 
-/**	What a registration of the twenty-six includes, in a process of its own - so that nothing of what the suite included before is in the count: how many files of components/ and groups/ of Basis
+/**	What a registration of the twenty-eight includes, in a process of its own - so that nothing of what the suite included before is in the count: how many files of components/ and groups/ of Basis
  *	it includes (the schemas are read from them), how many files of the cache of the register, and how many components it registers. From the cache the first is 0 and the second 1: the
  *	cache is the one file it reads, and not one of the schemas is included; with the cache turned off the files are read and the cache is none	*/
 $register = static function( bool $cache ) use ( $cold ): ?array {
@@ -2383,9 +2387,9 @@ $register = static function( bool $cache ) use ( $cold ): ?array {
 };
 $fromCache = $register( true );
 $fromFiles = $register( false );
-echo sprintf( "  registering the twenty-six: from the cache of the register %s, from the files %s (files of components and groups included, files of the cache included, components)\n", json_encode( $fromCache ), json_encode( $fromFiles ) );
-check( 'the twenty-six register from the cache of the register without one of the files of components/ and groups/ being included - the cache is the one file read - and from the files where the cache is turned off',
-	is_array( $fromCache ) === true && $fromCache === [ 0, 1, 26 ] && is_array( $fromFiles ) === true && $fromFiles[0] >= 26 && $fromFiles[1] === 0 && $fromFiles[2] === 26 );
+echo sprintf( "  registering the twenty-eight: from the cache of the register %s, from the files %s (files of components and groups included, files of the cache included, components)\n", json_encode( $fromCache ), json_encode( $fromFiles ) );
+check( 'the twenty-eight register from the cache of the register without one of the files of components/ and groups/ being included - the cache is the one file read - and from the files where the cache is turned off',
+	is_array( $fromCache ) === true && $fromCache === [ 0, 1, 28 ] && is_array( $fromFiles ) === true && $fromFiles[0] >= 28 && $fromFiles[1] === 0 && $fromFiles[2] === 28 );
 \Nino\Filesystem::removeDir( ninoSandboxDir( $cold ) );
 
 // The script of the menu of the header, run over the stand-in of a page of the kernel (basis-header-nav-js-smoke.js)

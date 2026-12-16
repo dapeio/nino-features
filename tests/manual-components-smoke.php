@@ -81,7 +81,7 @@ foreach( (array) scandir( $repo. '/features' ) as $directory ) {
 		$gapsOf[] = $directory. ' ('. implode( ', ', $gaps ). ')';
 }
 
-check( 'the features that bring components were read, Basis with its twenty-six among them', $brings > 20 && count( \Nino\Features::componentNames( $repo. '/features/Basis' ) ) === 26 );
+check( 'the features that bring components were read, Basis with its twenty-eight among them', $brings > 20 && count( \Nino\Features::componentNames( $repo. '/features/Basis' ) ) === 28 );
 check( 'every component of every feature has an entry in the shortcodes of the manual of its feature'. ( $gapsOf === [] ? '' : ' - NOT: '. implode( ', ', $gapsOf ) ), $gapsOf === [] );
 
 echo "\nThe entries of Basis against the schemas of its components\n";

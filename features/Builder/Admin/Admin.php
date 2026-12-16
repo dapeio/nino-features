@@ -695,7 +695,7 @@ namespace Nino\Modules\Builder {
 
 		// The order of the tiles in a part of the dialog, the common ones first: this is the one place that says it, as DIALOG says the parts. What is not named stands behind them
 		// in the order the register has it, and the filter, which holds loops and is none, is the last of the loops
-		private const array DIALOG_ORDER = [ 'section-title', 'section-subtitle', 'section-row', 'section-col', 'card', 'card-title', 'card-subtitle', 'card-text', 'card-image', 'text', 'button', 'image', 'logo', 'spacer', 'scroll-hint', 'html', 'button-group', 'tabs', 'accordion', 'collection', 'collection-list', 'collection-table', 'collection-filter' ];
+		private const array DIALOG_ORDER = [ 'section-title', 'section-subtitle', 'section-row', 'section-col', 'card', 'card-title', 'card-subtitle', 'card-text', 'card-image', 'text', 'button', 'image', 'logo', 'spacer', 'scroll-hint', 'html', 'table', 'table-row', 'table-cell', 'button-group', 'tabs', 'accordion', 'collection', 'collection-list', 'collection-filter' ];
 
 		// The place at the top of a page, the one the register calls 'page' in the "in" of a component: a place, not the side of a block
 		private const string TOP = 'page';
