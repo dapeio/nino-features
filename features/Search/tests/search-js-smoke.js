@@ -29,6 +29,10 @@ const source = fs.readFileSync( path.join( __dirname, '..', 'assets', 'admin.js'
 
 // The words as the workbench has them in English: the shell's own and this panel's, from their files
 const WORDS = Object.assign( fills( '_admin/text/en_US.php' ), fills( path.relative( root, path.join( __dirname, '..', 'text', 'en_US.php' ) ) ) );
+// A sentence of the words with its places filled in order, as the script fills them
+const filled = function( key, ...values ) { return values.reduce( function( sentence, value ) { return sentence.replace( /%[sd]/, String( value ) ) }, WORDS[key] ?? '' ) };
+// What a row of the checklist says: its place and its weight
+const slot = function( place, weight ) { return filled( '/_admin/search/label/slot', place, weight ) };
 
 /** The text of an element and of everything below it - a text node is a child here */
 function textOf( el ) {
@@ -224,7 +228,7 @@ check( 'the Types tab sets the address of the tab', types.router.hash === '#sear
 fire( types.button( types.row( '/products', types.pane('search-types') ), WORDS['/_admin/search/label/edit'] ), 'click' );
 check( 'Edit opens the fields of the type as a level of its own, at an address of its own, with the way back to the tab and the name of the type',
 	types.router.hash === '#search/search/@types/products' && types.hidden( types.type ) === false && types.hidden( types.list ) === true
-	&& withClass( types.type, 'nino-admin-back-link' )[0].textContent === 'Back to '+ WORDS['/_admin/search/tab/types'] && withTag( types.type, 'H3' )[0].textContent === 'Products' );
+	&& withClass( types.type, 'nino-admin-back-link' )[0].textContent === filled( '/_admin/common/label/back-to', WORDS['/_admin/search/tab/types'] ) && WORDS['/_admin/common/label/back-to'].includes('%s') === true && ( WORDS['/_admin/search/tab/types'] ?? '' ) !== '' && withTag( types.type, 'H3' )[0].textContent === 'Products' );
 
 const view = editing( {} );
 const boxes = view.boxes();
@@ -233,13 +237,14 @@ check( 'the fields of the model are a checklist, the address of the element firs
 view.tick( boxes[5], true );
 view.tick( boxes[2], true );
 check( 'a field that is ticked goes behind the ones that are there, whatever its place in the list: the order of ticking is the priority, and each row says its place and its weight',
-	withClass( boxes[1].parentNode, 'nino-admin-checklist-state' )[0].textContent === 'Priority 1, counts 1.00' && withClass( boxes[5].parentNode, 'nino-admin-checklist-state' )[0].textContent === 'Priority 2, counts 0.70'
-	&& withClass( boxes[2].parentNode, 'nino-admin-checklist-state' )[0].textContent === 'Priority 3, counts 0.45' );
+	/%d/.test( WORDS['/_admin/search/label/slot'] ) === true && /%s/.test( WORDS['/_admin/search/label/slot'] ) === true
+	&& withClass( boxes[1].parentNode, 'nino-admin-checklist-state' )[0].textContent === slot( 1, '1.00' ) && withClass( boxes[5].parentNode, 'nino-admin-checklist-state' )[0].textContent === slot( 2, '0.70' )
+	&& withClass( boxes[2].parentNode, 'nino-admin-checklist-state' )[0].textContent === slot( 3, '0.45' ) );
 view.tick( boxes[3], true );
 check( 'four are the most: the weights are four, and the boxes that are not ticked wait until one is let go', boxes.filter( function( box ) { return box.checked === false && box.disabled === true } ).length === 2 );
 view.tick( boxes[5], false );
 check( '...and a field let go leaves the ones behind it their order and frees the boxes', boxes.filter( function( box ) { return box.disabled === true } ).length === 0
-	&& withClass( boxes[2].parentNode, 'nino-admin-checklist-state' )[0].textContent === 'Priority 2, counts 0.70' && withClass( boxes[5].parentNode, 'nino-admin-checklist-state' )[0].textContent === '' );
+	&& withClass( boxes[2].parentNode, 'nino-admin-checklist-state' )[0].textContent === slot( 2, '0.70' ) && withClass( boxes[5].parentNode, 'nino-admin-checklist-state' )[0].textContent === '' );
 
 const bar = withClass( view.type, 'nino-admin-actionbar' )[0];
 fire( view.button( bar, WORDS['/_admin/common/label/save'] ), 'click' );
@@ -254,7 +259,7 @@ check( 'Save and build saves and then builds the index of that type', view.asked
 // What a field is called: the word of the model's label, else the vocabulary, else the key; the key stays behind it where it is not the word
 check( 'a field is worded by the label of its model, and the key stays quiet behind it; the address of the element has a word of its own',
 	withTag( view.type, 'LABEL' ).some( function( el ) { return textOf( el ).indexOf( 'Headline (title)' ) !== -1 } ) === true && withTag( view.type, 'LABEL' ).some( function( el ) { return textOf( el ).indexOf( WORDS['/_admin/search/label/uri'] ) !== -1 } ) === true
-	&& withTag( view.type, 'LABEL' ).some( function( el ) { return textOf( el ).trim().indexOf( 'Note (note)' ) === 0 } ) === true );
+	&& withTag( view.type, 'LABEL' ).some( function( el ) { return textOf( el ).trim().indexOf( WORDS['/_admin/common/word/note']+ ' (note)' ) === 0 } ) === true && ( WORDS['/_admin/common/word/note'] ?? '' ) !== '' );
 
 // A problem of the configuration is worded in the interface language from the code the engine says, never an English sentence of the engine
 const broken = panel( { types : [ typeRow( { type : '/gone', fields : {}, configured : true, indexed : false, issues : [ [ 'notype', '/gone' ], [ 'priority', '7' ] ] } ) ] } );

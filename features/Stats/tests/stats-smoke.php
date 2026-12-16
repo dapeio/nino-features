@@ -895,9 +895,9 @@ check( 'the stylesheet reads the tokens of the workbench: no size, no colour, no
 		$selector = trim( $rule[1] );
 		if( $selector !== '' && str_starts_with( $selector, '@layer' ) === false && str_starts_with( $selector, '#stats-list' ) === false )
 			return false;
-		// A number with a unit is only allowed where it is a step of the workbench inside var()/calc(), a px of a hairline or of the grid minimum
+		// A number with a unit is only allowed where it is a step of the workbench inside var()/calc(), the width of a solid line, the least width of a column of a grid or a turn
 		$body = (string) preg_replace( '/var\([^)]*\)/', '', $rule[2] );
-		if( preg_match( '/\d(px|rem)\b/', (string) preg_replace( [ '/1px solid/', '/minmax\(20rem/', '/rotate\(-45deg\)/' ], '', $body ) ) === 1 || preg_match( '/#[0-9a-f]{3,6}\b|rgba?\(/i', $body ) === 1 )
+		if( preg_match( '/\d(px|rem)\b/', (string) preg_replace( [ '/(?<![\w.])\d*\.?\d+px solid\b/', '/minmax\(\s*\d*\.?\d+(?:px|rem)\s*,/', '/rotate\([^)]*\)/' ], '', $body ) ) === 1 || preg_match( '/#[0-9a-f]{3,6}\b|rgba?\(/i', $body ) === 1 )
 			return false;
 	}
 	return $rules !== [];

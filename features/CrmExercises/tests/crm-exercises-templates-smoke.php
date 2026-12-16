@@ -1148,9 +1148,11 @@ $applied = tpCount( $erase, 'exercise_items' ) === 4 && tpCount( $erase, 'logboo
 [ $status, $body ] = tpPost( $erase, $eadmin, 'crm-clients/delete', [ 'id' => (string) $leaver['id'], 'confirm' => (string) $leaver['number'] ] );
 check( 'a client with a plan that was made from a standard plan is deleted: its assignments, its plan and its line of the logbook go; the other client keeps its own; the standard plan and its lines stay as they were', $applied === true && $status === 200 && ( $body['counts']['exercises'] ?? -1 ) === 2 && tpCount( $erase, 'exercise_items', 'client_id = '. $leaver['id'] ) === 0 && tpCount( $erase, 'exercise_plans', 'client_id = '. $leaver['id'] ) === 0
 	&& tpCount( $erase, 'logbook', 'client_id = '. $leaver['id'] ) === 0 && tpCount( $erase, 'exercise_items', 'client_id = '. $stayer['id'] ) === 2 && tpCount( $erase, 'logbook', 'client_id = '. $stayer['id'] .' AND kind = \'plan-applied\'' ) === 1 && tpSnap( $erase, 0 ) === $etpl );
-[ $status, $body ] = tpPost( $erase, $eadmin, 'crm/wipe', [ 'confirm' => 'LÖSCHEN' ] );
+// The word that confirms the test phase, as the CRM ships it in the language of the project
+$wipeWord = (string) ( ( (array) include dirname( __DIR__, 2 ). '/Crm/text/de_DE.php' )['[[/_admin/crm/wipe/word]]'] ?? '' );
+[ $status, $body ] = tpPost( $erase, $eadmin, 'crm/wipe', [ 'confirm' => $wipeWord ] );
 check( 'the test phase takes the plans and assignments of every client and leaves the standard plans with their lines, and they are there to be added to the plan of a client made after it',
-	$status === 200 && tpCount( $erase, 'exercise_items' ) === 0 && tpCount( $erase, 'exercise_plans' ) === 0 && tpCount( $erase, 'clients' ) === 0 && tpSnap( $erase, 0 ) === $etpl && tpCount( $erase, 'exercise_templates' ) === 1 && tpCount( $erase, 'exercise_template_items' ) === 2 );
+	trim( $wipeWord ) !== '' && $status === 200 && tpCount( $erase, 'exercise_items' ) === 0 && tpCount( $erase, 'exercise_plans' ) === 0 && tpCount( $erase, 'clients' ) === 0 && tpSnap( $erase, 0 ) === $etpl && tpCount( $erase, 'exercise_templates' ) === 1 && tpCount( $erase, 'exercise_template_items' ) === 2 );
 $fresh = tpClientRow( $erase, $eadmin, 'Fresh' );
 $after = $epost( 'plan-apply', [ 'client' => (int) $fresh['id'], 'was' => '', 'template' => $tid, 'template_was' => (string) ( $epost( 'templates', [ 'template' => $tid ] )[1]['template']['changed'] ?? '' ), 'start' => '2026-12-28' ] );
 check( 'after the test phase a standard plan is added to a new client', $after[0] === 200 && count( $after[1]['items'] ?? [] ) === 2 );

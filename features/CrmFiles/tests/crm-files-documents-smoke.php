@@ -30,6 +30,45 @@ defined( 'NINO_FEATURES_DIR' ) === false || exit( "crm-files-documents-smoke.php
 define( 'NINO_FEATURES_DIR', $features );
 require $root. '/tests/harness.php';
 
+/**	The words that ship - of the feature, of the features beside it and of the kernel - as the text files have them: what a page says is held against them, and no wording is spelled out in this suite.
+	shippedWord() is the text of a key with its placeholders filled - a key without a text ends the run -, shippedPiece() the longest run of it between
+	its placeholders and the characters a page writes as entities: what a page shows of it whatever is put in	*/
+function shippedWord( string $key, array $with = [], string $locale = 'de_DE' ): string {
+
+	static $words = [];
+
+	if( isset( $words[$locale] ) === false ) {
+
+		// The files of the feature itself first, then those of the features beside it and of the kernel: a key the feature has is never read from another
+		$root = getenv( 'NINO_ROOT' ) ?: dirname( __DIR__, 3 );
+		$words[$locale] = [];
+
+		foreach( [ dirname( __DIR__ ). '/', dirname( __DIR__, 2 ). '/*/', $root. '/_admin/', $root. '/_admin/Nino/Modules/*/', $root. '/_nino/Nino/Modules/*/' ] as $base )
+			foreach( [ 'install/text', 'text', 'Surface/text' ] as $dir )
+				foreach( glob( $base. $dir. '/'. $locale. '.php' ) ?: [] as $file )
+					$words[$locale] += (array) include $file;
+	}
+
+	$said = $words[$locale]['[['. $key. ']]'] ?? $words[$locale][$key] ?? null;
+
+	if( is_string( $said ) === false || trim( $said ) === '' )
+		throw new \RuntimeException( 'no text for '. $key. ' in '. $locale );
+
+	return strtr( $said, $with );
+}
+
+function shippedPiece( string $key, string $locale = 'de_DE' ): string {
+
+	// A page writes & < > " and ' as entities: a run of the text ends at them as it ends at a placeholder
+	$parts = preg_split( '~\{[a-z-]+\}|%[sdn]|[&<>"\']~', shippedWord( $key, [], $locale ) ) ?: [ '' ];
+	usort( $parts, static fn( string $a, string $b ): int => strlen( $b ) <=> strlen( $a ) );
+
+	if( trim( $parts[0] ) === '' )
+		throw new \RuntimeException( 'no run of text in '. $key. ' in '. $locale );
+
+	return trim( $parts[0] );
+}
+
 register_shutdown_function( static function() use ( $features ): void {
 
 	foreach( (array) ( $GLOBALS['dpSandboxes'] ?? [] ) as $folder )
@@ -79,7 +118,7 @@ check( 'the world is made without a warning', $GLOBALS['dpInitWarnings'] === [] 
 
 $free = $page();
 
-check( 'with no offer the download is free and the button leads to the ZIP', str_starts_with( $factOf( $free ), 'Download frei' ) && str_contains( $buttonOf( $free ), 'final.zip?project='. $mix['id'] ) );
+check( 'with no offer the download is free and the button leads to the ZIP', str_starts_with( $factOf( $free ), shippedWord( '/feature/crm-files/fact/download' ). ' '. shippedWord( '/feature/crm-files/fact/download-free' ) ) && str_contains( $buttonOf( $free ), 'final.zip?project='. $mix['id'] ) );
 
 echo "An offer waits for its order\n";
 
@@ -87,8 +126,8 @@ $offer = dpFinal( $web, 'offer', (int) $ada['id'], [ 'project' => (string) $mix[
 dpPost( $web, 'crm-documents/release', [ 'id' => $offer['id'] ] );
 $held = $page();
 
-check( 'the released offer holds the files: the line Download says that they wait for the answer, and there is no button of the final files, grey or not', $factOf( $held ) === 'Download erst nach Deiner Bestätigung des Angebots' && $buttonOf( $held ) === '' && str_contains( (string) $held[2], 'final.zip' ) === false && str_contains( (string) $held[2], 'crm-fp__final' ) === false );
-check( 'the sentence of the hold is on the same page, with the way to the offer', str_contains( (string) $held[2], 'Bestätige zuerst das Angebot' ) && str_contains( (string) $held[2], '?document='. $offer['id'] ) );
+check( 'the released offer holds the files: the line Download says that they wait for the answer, and there is no button of the final files, grey or not', $factOf( $held ) === shippedWord( '/feature/crm-files/fact/download' ). ' '. shippedWord( '/feature/crm-files/fact/download-waiting' ) && $buttonOf( $held ) === '' && str_contains( (string) $held[2], 'final.zip' ) === false && str_contains( (string) $held[2], 'crm-fp__final' ) === false );
+check( 'the sentence of the hold is on the same page, with the way to the offer', str_contains( (string) $held[2], shippedPiece( '/feature/crm-documents/hold/waiting' ) ) && str_contains( (string) $held[2], '?document='. $offer['id'] ) );
 
 echo "The offer is ordered\n";
 
@@ -97,7 +136,7 @@ $ordered = Orders::order( $web, $ada, $annMember, (int) $offer['id'], 'Ordered',
 $free = $page();
 
 check( 'the order was made', is_array( $ordered ) === true );
-check( 'once it is ordered the line says that the download is free and the button to the ZIP is there, with no sentence of a hold', str_starts_with( $factOf( $free ), 'Download frei' ) && str_contains( $factOf( $free ), 'erst nach' ) === false && str_contains( $buttonOf( $free ), 'final.zip?project='. $mix['id'] ) && str_contains( (string) $free[2], 'Bestätige zuerst' ) === false );
+check( 'once it is ordered the line says that the download is free and the button to the ZIP is there, with no sentence of a hold', str_starts_with( $factOf( $free ), shippedWord( '/feature/crm-files/fact/download' ). ' '. shippedWord( '/feature/crm-files/fact/download-free' ) ) && str_contains( $factOf( $free ), shippedPiece( '/feature/crm-files/fact/download-waiting' ) ) === false && str_contains( $factOf( $free ), shippedPiece( '/feature/crm-files/fact/download-waiting-guest' ) ) === false && str_contains( $buttonOf( $free ), 'final.zip?project='. $mix['id'] ) && str_contains( (string) $free[2], shippedPiece( '/feature/crm-documents/hold/waiting' ) ) === false );
 
 check( 'the requests of the suite made no warning', ninoWarnings() === [] );
 

@@ -223,7 +223,7 @@ foreach( $bytes as $call => [ $sha, $length ] ) {
 	}
 }
 check( 'with the switch off, in either way, the seven calls of the list, the link and the icon are the same bytes as without the switch', $changed === [] );
-check( 'without the switch the list has no name for a screen reader and no space where it would stand', str_starts_with( $draw( $base, '[social]' ), '<ul class="social">' ) === true && str_contains( $draw( $base, '[social share="0"]' ), 'aria-label="Diese' ) === false );
+check( 'without the switch the list has no name for a screen reader and no space where it would stand', str_starts_with( $draw( $base, '[social]' ), '<ul class="social">' ) === true && str_contains( $draw( $base, '[social share="0"]' ), 'aria-label' ) === false );
 
 // A page of the site as a visitor asks for it: the project's domain, a path, and a title the page may have set
 $words = [];
@@ -231,6 +231,8 @@ foreach( [ 'de_DE', 'en_US' ] as $language )
 	foreach( require $dir. '/install/text/'. $language. '.php' as $key => $word )
 		if( str_starts_with( $key, '[[/feature/social/share/' ) === true )
 			$words[$language][substr( $key, 2, -2 )] = $word;
+// A word of the links as the unit's file holds it, escaped as an attribute and a text of the page are
+$shared = static fn( string $name, string $language = 'de_DE' ): string => htmlspecialchars( $words[$language]['/feature/social/share/'. $name], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8' );
 
 $shareSite = static function( string $uri = '/blog/post', ?string $title = 'Beitrag', ?string $domain = 'www.example.com', string $locale = 'de_DE', ?string $route = null ) use ( $site, $baseLinks, $words ): array {
 
@@ -288,7 +290,7 @@ check( 'each target is a valid address that carries the title and the address of
 
 $html = $draw( $page, '[social share="1"]' );
 check( 'the title and the address of the page are the words of the links only: the list is eight links and the names are the words of the feature, escaped once',
-	substr_count( $html, '<li class="social-item">' ) === 8 && str_contains( $html, '<span class="social-label">Auf WhatsApp teilen</span>' ) === true && str_contains( $html, '<span class="social-label">Per E-Mail senden</span>' ) === true
+	substr_count( $html, '<li class="social-item">' ) === 8 && str_contains( $html, '<span class="social-label">'. $shared( 'whatsapp' ). '</span>' ) === true && str_contains( $html, '<span class="social-label">'. $shared( 'mail' ). '</span>' ) === true
 	&& str_contains( $html, '&amp;amp;' ) === false );
 
 // The domain is the text of the project, never the host of the request
@@ -346,7 +348,7 @@ array_unshift( $active['./nino/http/requests'], [ '/nino/http/request' => [ 'uri
 $setting = ( \Nino\Features::manifest( $dir )['settings']['share'] ?? [] );
 check( 'the setting is a list of lines, and its default is the eight in order', ( $setting['type'] ?? '' ) === 'lines' && ( $setting['default'] ?? [] ) === $names && isset( $setting['label']['de_DE'], $setting['label']['en_US'], $setting['hint']['de_DE'], $setting['hint']['en_US'] ) === true );
 check( 'the words of the unit are in the project once the feature is on, and the list is named by them', $targets( $draw( $active, '[social share="1"]' ) ) === $names
-	&& str_contains( $draw( $active, '[social share="1"]' ), 'aria-label="Diese Seite teilen"' ) === true && str_contains( $draw( $active, '[social share="1" show="text"]' ), '>Auf Bluesky teilen<' ) === true );
+	&& str_contains( $draw( $active, '[social share="1"]' ), 'aria-label="'. $shared( 'label' ). '"' ) === true && str_contains( $draw( $active, '[social share="1" show="text"]' ), '>'. $shared( 'bluesky' ). '<' ) === true );
 check( 'the setting chooses and orders the targets, a name it does not know is skipped, and a list that names none the feature knows - or none at all - is the eight',
 	\Nino\Features::saveSettings( $active, 'social', [ 'share' => [ 'threads', 'nobody', 'mail', 'threads', 'whatsapp' ] ] ) === [] && $targets( $draw( $active, '[social share="1"]' ) ) === [ 'threads', 'mail', 'whatsapp' ]
 	&& $targets( $draw( $active, '[social share="1" only="whatsapp,threads"]' ) ) === [ 'threads', 'whatsapp' ]
@@ -360,9 +362,10 @@ preg_match_all( '#<a [^>]*>#', $html, $anchors );
 check( 'an address on the web opens in a new tab with rel="noopener" and never rel="me", and the mail carries neither',
 	count( $anchors[0] ) === 8 && array_filter( $anchors[0], static fn( string $a ): bool => str_contains( $a, 'href="mailto:' ) === true ? ( str_contains( $a, 'target=' ) === true || str_contains( $a, 'rel=' ) === true ) : str_contains( $a, ' target="_blank" rel="noopener">' ) === false ) === []
 	&& str_contains( $html, 'rel="me' ) === false && str_contains( $html, 'noopener me' ) === false );
-check( 'the list is named for a screen reader in the language of the page, and the profiles are named by no list name', str_contains( $html, '<ul class="social" aria-label="Diese Seite teilen">' ) === true
-	&& str_contains( $draw( $shareSite( '/seite', 'Seite', 'www.example.com', 'en_US' ), '[social share="1" show="text"]' ), '<ul class="social social--show-text" aria-label="Share this page">' ) === true
-	&& str_contains( $draw( $shareSite( '/seite', 'Seite', 'www.example.com', 'en_US' ), '[social share="1" show="text"]' ), '>Share on WhatsApp<' ) === true
+check( 'the list is named for a screen reader in the language of the page, and the profiles are named by no list name', str_contains( $html, '<ul class="social" aria-label="'. $shared( 'label' ). '">' ) === true
+	&& str_contains( $draw( $shareSite( '/seite', 'Seite', 'www.example.com', 'en_US' ), '[social share="1" show="text"]' ), '<ul class="social social--show-text" aria-label="'. $shared( 'label', 'en_US' ). '">' ) === true
+	&& str_contains( $draw( $shareSite( '/seite', 'Seite', 'www.example.com', 'en_US' ), '[social share="1" show="text"]' ), '>'. $shared( 'whatsapp', 'en_US' ). '<' ) === true
+	&& $shared( 'label' ) !== $shared( 'label', 'en_US' ) && $shared( 'whatsapp' ) !== $shared( 'whatsapp', 'en_US' )
 	&& str_contains( $draw( $page, '[social]' ), 'aria-label' ) === false && str_contains( $draw( $page, '[social-link profile="instagram"]' ), 'aria-label' ) === false );
 $labelled = $shareSite();
 \Nino\Html::addFills( $labelled, [ '/feature/social/share/label' => 'Teilen "x" a < b & [[/key]]' ], '*' );
@@ -381,10 +384,11 @@ $block = \Nino\Blocks::get( $appData, 'social-share' );
 $source = (string) file_get_contents( $dir. '/blocks/social-share/block.tpl' );
 check( 'the block is listed with the feature as its origin, valid, with its own id of at most 32 characters, and draws the list of the switch under the line of text',
 	is_array( $block ) === true && in_array( 'social', $block['features'] ?? [], true ) === true && ( $block['missing'] ?? [] ) === [] && \Nino\Blocks::rejected( $appData ) === [] && preg_match( '#id="share"#', $source ) === 1
-	&& str_contains( $draw( $page, $source ), 'aria-label="Diese Seite teilen"' ) === true );
+	&& str_contains( $draw( $page, $source ), 'aria-label="'. $shared( 'label' ). '"' ) === true );
 $texts = [ json_decode( (string) file_get_contents( $dir. '/blocks/social-share/text/de_DE.json' ), true ), json_decode( (string) file_get_contents( $dir. '/blocks/social-share/text/en_US.json' ), true ) ];
 check( 'the block has its line of text in both languages', array_keys( $texts[0] ?? [] ) === [ 'title' ] && array_keys( $texts[1] ?? [] ) === [ 'title' ] && ( $texts[0]['title'] ?? '' ) !== '' && ( $texts[1]['title'] ?? '' ) !== '' );
-check( 'the words of the targets are in both languages, the same keys, and the manual has the same number of lines in both', array_keys( $words['de_DE'] ) === array_keys( $words['en_US'] ) && count( $words['de_DE'] ) === 9
+check( 'the words of the targets are in both languages, the same keys, none of them empty, and the manual has the same number of lines in both', array_keys( $words['de_DE'] ) === array_keys( $words['en_US'] ) && count( $words['de_DE'] ) === 9
+	&& array_filter( array_merge( $words['de_DE'], $words['en_US'] ), static fn( string $word ): bool => trim( $word ) === '' ) === []
 	&& count( array_filter( \Nino\Features::manifest( $dir )['manual']['shortcodes'] ?? [], static fn( array $line ): bool => isset( $line['de_DE'], $line['en_US'] ) === false ) ) === 0 );
 $ignored = ninoWarnings();
 

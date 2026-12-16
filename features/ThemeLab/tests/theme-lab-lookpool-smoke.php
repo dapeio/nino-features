@@ -65,6 +65,10 @@ foreach( [ 'Basis', 'Design', 'Theme', 'Builder', 'ThemeLab', 'Countdown' ] as $
 
 lookRemove( $features. '/ThemeLab/pool-looks' );
 
+// The words the delivered files hold, which the answers are compared with: those of the lab in both languages, and the label of the component button
+$labWords = [ 'de_DE' => (array) include $features. '/ThemeLab/text/de_DE.php', 'en_US' => (array) include $features. '/ThemeLab/text/en_US.php' ];
+$buttonLabel = (array) ( ( include $features. '/Basis/components/button/component.php' )['label'] ?? [] );
+
 defined( 'NINO_FEATURES_DIR' ) === true || define( 'NINO_FEATURES_DIR', $features );
 require $root. '/tests/harness.php';
 
@@ -930,11 +934,12 @@ lookPut( $own. '/page-bare', $pageEntry( 'bare', [] ) );
 $narrowRow = $row( $listed['entries'], 'page-narrow' );
 $nightRow = $row( $listed['entries'], 'page-night' );
 check( 'an entry of the page is read: it is good, not off - the page is no component of the register - and it names the page as its component, in the word of the language of the session', ( $narrowRow['reason'] ?? 'x' ) === '' && ( $narrowRow['off'] ?? null ) === false
-	&& ( $narrowRow['group'] ?? '' ) === 'page' && ( $narrowRow['component'] ?? '' ) === 'page' && ( $narrowRow['look'] ?? '' ) === 'narrow' && ( $narrowRow['componentLabel'] ?? '' ) === 'Seite' && ( $narrowRow['directions'] ?? [] ) === [ 'editorial', 'fine' ] && ( $narrowRow['own'] ?? null ) === true );
+	&& ( $narrowRow['group'] ?? '' ) === 'page' && ( $narrowRow['component'] ?? '' ) === 'page' && ( $narrowRow['look'] ?? '' ) === 'narrow' && ( $narrowRow['componentLabel'] ?? '' ) === $labWords['de_DE']['[[/_admin/theme-lab/components/page]]'] && ( $narrowRow['directions'] ?? [] ) === [ 'editorial', 'fine' ] && ( $narrowRow['own'] ?? null ) === true );
 check( 'a look of the page that says nothing but its ground is an entry with no css file and no tokens: good, and a look of a ground and css is good', ( $nightRow['reason'] ?? 'x' ) === '' && ( $nightRow['off'] ?? null ) === false && ( $row( $listed['entries'], 'page-sleek' )['reason'] ?? 'x' ) === '' );
 check( 'a look of the page that says nothing but its label has no tokens and no ground, so it holds the css file all the same: without it the entry is refused', ( $row( $listed['entries'], 'page-bare' )['reason'] ?? '' ) !== '' );
 \Nino\Runtime::setSessionValue( $appData, './admin/locale', 'en_US' );
-check( 'the word of the page follows the language of the session', ( $row( $call( 'lookpool-list' )[1]['entries'], 'page-narrow' )['componentLabel'] ?? '' ) === 'Page' );
+check( 'the word of the page follows the language of the session', ( $row( $call( 'lookpool-list' )[1]['entries'], 'page-narrow' )['componentLabel'] ?? '' ) === $labWords['en_US']['[[/_admin/theme-lab/components/page]]']
+	&& trim( $labWords['de_DE']['[[/_admin/theme-lab/components/page]]'] ) !== '' && $labWords['en_US']['[[/_admin/theme-lab/components/page]]'] !== $labWords['de_DE']['[[/_admin/theme-lab/components/page]]'] );
 \Nino\Runtime::setSessionValue( $appData, './admin/locale', 'de_DE' );
 
 // Importing: a look of the page, never the standard
@@ -1015,7 +1020,7 @@ foreach( $refusals as $key => $files )
 foreach( [ 'page-hidden' => 'a look of the page with hidden', 'page-elsewhere' => 'a look of the page in another group', 'foo-in-page' => 'a look of a component in the group page', 'button-ground' => 'a ground alone at a component of a group, which needs its css' ] as $key => $what ) {
 
 	$one = $row( $listed['entries'], $key );
-	check( $what. ' is refused with a reason and is not listed as the page: '. $key, ( $one['reason'] ?? '' ) !== '' && ( $one['componentLabel'] ?? '' ) !== 'Seite' );
+	check( $what. ' is refused with a reason and is not listed as the page: '. $key, ( $one['reason'] ?? '' ) !== '' && ( $one['componentLabel'] ?? '' ) !== $labWords['de_DE']['[[/_admin/theme-lab/components/page]]'] );
 }
 
 foreach( array_keys( $refusals ) as $key )
@@ -1209,7 +1214,7 @@ $beforeClash = $working();
 [ $status, $clashTile ] = $call( 'lookpool-tile', [ 'entry' => 'button-bold' ] );
 [ $statusTake, $clashLook ] = $take( 'button-bold' );
 check( 'the working theme has the addition bold of the button: the look bold is listed with no reason and marked clash, its tile is the state clash, and it is not imported: 409 theme-lab_pool_look_clash with the word and the component, the theme as it was',
-	( $boldForm['reason'] ?? 'x' ) === '' && ( $boldForm['clash'] ?? null ) === true && $status === 200 && $clashTile === [ 'state' => 'clash' ] && $statusTake === 409 && ( $clashLook['code'] ?? '' ) === 'theme-lab_pool_look_clash' && ( $clashLook['params'] ?? [] ) === [ 'Bold', 'Button' ] && $working() === $beforeClash );
+	( $boldForm['reason'] ?? 'x' ) === '' && ( $boldForm['clash'] ?? null ) === true && $status === 200 && $clashTile === [ 'state' => 'clash' ] && $statusTake === 409 && ( $clashLook['code'] ?? '' ) === 'theme-lab_pool_look_clash' && ( $clashLook['params'] ?? [] ) === [ 'Bold', $buttonLabel['de_DE'] ?? '' ] && $working() === $beforeClash );
 check( 'an entry the working theme has no clash with is not marked: the look soft and the addition bold', ( $row( $withMod['entries'], 'button-soft' )['clash'] ?? null ) === false && ( $row( $withMod['entries'], 'mod-button-bold' )['clash'] ?? null ) === false );
 [ $status ] = $take( 'button-pill' );
 lookPut( $own. '/mod-button-pill', $modEntry( 'button', 'pill', [ 'button.radius' => '999px' ] ) );
@@ -1218,7 +1223,8 @@ $clash = $row( $withForm['entries'], 'mod-button-pill' );
 check( 'the working theme has the look pill of the button: the addition pill is listed with no reason and marked clash, in no sentence of the kernel', $status === 200 && ( $clash['reason'] ?? 'x' ) === '' && ( $clash['clash'] ?? null ) === true && ( $clash['has'] ?? null ) === false );
 $beforeClash = $working();
 [ $status, $clashTake ] = $take( 'mod-button-pill' );
-check( 'it is not imported: 409 theme-lab_pool_look_clash, naming the word and the component as the workbench does in its language - Pille and Button, not pill and button - and the theme is as it was', $status === 409 && ( $clashTake['code'] ?? '' ) === 'theme-lab_pool_look_clash' && ( $clashTake['params'] ?? [] ) === [ 'Pille', 'Button' ] && $working() === $beforeClash );
+check( 'it is not imported: 409 theme-lab_pool_look_clash, naming the word and the component as the workbench does in its language - the German word of the lab and the German label of the component, not pill and button - and the theme is as it was', $status === 409 && ( $clashTake['code'] ?? '' ) === 'theme-lab_pool_look_clash'
+	&& ( $clashTake['params'] ?? [] ) === [ $labWords['de_DE']['[[/_admin/theme-lab/mod-word/pill]]'] ?? '', $buttonLabel['de_DE'] ?? '' ] && $labWords['de_DE']['[[/_admin/theme-lab/mod-word/pill]]'] !== 'pill' && ( $buttonLabel['de_DE'] ?? '' ) !== 'button' && $working() === $beforeClash );
 lookRemove( $own. '/mod-button-pill' );
 
 // The most looks of a component is the room of looks: an addition is no look and is imported all the same

@@ -20,6 +20,10 @@ $root = getenv( 'NINO_ROOT' ) ?: dirname( __DIR__, 3 );
 $source = dirname( __DIR__ );
 $catalogue = dirname( __DIR__, 2 );
 
+// The shipped words the suite compares with: the word the test phase asks for, from the text file of the core, and the words of the surface of the package - both in German, the language of the accounts of the suite
+$wipeWord = (string) ( ( include __DIR__. '/../../Crm/text/de_DE.php' )['[[/_admin/crm/wipe/word]]'] ?? '' );
+$surfaceWords = (array) include __DIR__. '/../Surface/text/de_DE.php';
+
 /**
  *	Copy a folder with what is in it
  *
@@ -834,7 +838,7 @@ check( 'the words of the package are on the page, in both languages, with the sa
 	$en = (array) require $features. '/CrmDates/Surface/text/en_US.php';
 
 	return array_keys( $de ) === array_keys( $en ) && count( $de ) > 60 && array_filter( array_merge( $de, $en ), static fn( mixed $text ): bool => is_string( $text ) === false || $text === '' ) === [];
-} )() === true && \Nino\Modules\Crm\Surface\Texts::word( $a, 'dates.title' ) === 'Termine' );
+} )() === true && \Nino\Modules\Crm\Surface\Texts::word( $a, 'dates.title' ) === $surfaceWords['dates.title'] );
 check( 'the package listens at the overview, at the holds of a client and at the organizer of Events, each its own method', \Nino\Callbacks::registered( $a, '/crm/overview' ) === [ [ \Nino\Modules\CrmDates\Overview::class, 'callbackOverview' ] ]
 	&& in_array( [ \Nino\Modules\CrmDates\Erasure::class, 'callbackHolds' ], \Nino\Callbacks::registered( $a, '/crm/client/holds' ), true ) === true
 	&& \Nino\Callbacks::registered( $a, '/events/organizer' ) === [ [ \Nino\Modules\CrmDates\Organizer::class, 'callbackOrganizer' ] ] );
@@ -1449,18 +1453,18 @@ echo "\nThe test phase\n";
 
 [ $where4, $s4, $ids4 ] = dtStart( 'wipe' );
 
-[ $status, $body ] = dtPost( $where4, $s4['admin@example.org'], 'crm/wipe', [ 'confirm' => 'LÖSCHEN' ], [ 'hook' => dtVeto( 1 ) ] );
-check( 'a date that cannot be deleted stops the run at the step: 500 crm_wipe_step with the key, the clients are gone - the database step is through - and no date is deleted', $status === 500 && ( $body['code'] ?? '' ) === 'crm_wipe_step' && ( $body['params'] ?? [] ) === [ 'dates' ] && ( dtBody( $where4, $s4['admin@example.org'], 'crm-clients/list' )['clients'] ?? [ 'x' ] ) === [] && count( dtNames( $where4 ) ) === 11 );
+[ $status, $body ] = dtPost( $where4, $s4['admin@example.org'], 'crm/wipe', [ 'confirm' => $wipeWord ], [ 'hook' => dtVeto( 1 ) ] );
+check( 'a date that cannot be deleted stops the run at the step: 500 crm_wipe_step with the key, the clients are gone - the database step is through - and no date is deleted', trim( $wipeWord ) !== '' && $status === 500 && ( $body['code'] ?? '' ) === 'crm_wipe_step' && ( $body['params'] ?? [] ) === [ 'dates' ] && ( dtBody( $where4, $s4['admin@example.org'], 'crm-clients/list' )['clients'] ?? [ 'x' ] ) === [] && count( dtNames( $where4 ) ) === 11 );
 $good = dtFile( $where4 );
 file_put_contents( $where4. '/private/elements/events.php', "<?php\nreturn 'x';\n" );
 $broken = dtFile( $where4 );
-check( 'while the type cannot be read the step is not done: the same answer, the file is the bytes it was', dtAnswer( $where4, $s4['admin@example.org'], 'crm/wipe', [ 'confirm' => 'LÖSCHEN' ] ) === '500 crm_wipe_step' && dtFile( $where4 ) === $broken );
+check( 'while the type cannot be read the step is not done: the same answer, the file is the bytes it was', dtAnswer( $where4, $s4['admin@example.org'], 'crm/wipe', [ 'confirm' => $wipeWord ] ) === '500 crm_wipe_step' && dtFile( $where4 ) === $broken );
 file_put_contents( $where4. '/private/elements/events.php', $good );
 $keepers = [ 'public' => dtOne( $where4, 'public' ), 'team' => dtOne( $where4, 'team' ), 'typo' => dtOne( $where4, 'typo' ) ];
-[ $status, $body ] = dtPost( $where4, $s4['admin@example.org'], 'crm/wipe', [ 'confirm' => 'LÖSCHEN' ] );
+[ $status, $body ] = dtPost( $where4, $s4['admin@example.org'], 'crm/wipe', [ 'confirm' => $wipeWord ] );
 check( 'the press after that finishes it: every date that has the group of a client is gone with its element, with a row or without - the clients are gone and their numbers begin again - and the count says how many; the dates of no group, of a group of Members and of a text that is no group stay, byte for byte', $status === 200 && ( $body['dates'] ?? -1 ) === 8
 	&& dtNames( $where4 ) === array_keys( $keepers ) && dtOne( $where4, 'public' ) === $keepers['public'] && dtOne( $where4, 'team' ) === $keepers['team'] && dtOne( $where4, 'typo' ) === $keepers['typo'] );
-check( 'a run after that finds nothing: the count is 0', ( dtBody( $where4, $s4['admin@example.org'], 'crm/wipe', [ 'confirm' => 'LÖSCHEN' ] )['dates'] ?? -1 ) === 0 && count( dtNames( $where4 ) ) === 3 );
+check( 'a run after that finds nothing: the count is 0', ( dtBody( $where4, $s4['admin@example.org'], 'crm/wipe', [ 'confirm' => $wipeWord ] )['dates'] ?? -1 ) === 0 && count( dtNames( $where4 ) ) === 3 );
 check( 'no warning or notice of PHP was raised by the test phase', ninoWarnings() === [] );
 
 echo "\nWhose a date is: the row and the group\n";
@@ -1575,7 +1579,7 @@ check( 'no warning or notice of PHP was raised by the rows without an element', 
 
 // The number is a number: after the test phase no client is left a date could belong to, and the next client has the number of the first
 $keepers5 = [ 'members' => dtOne( $where5, 'members' ), 'public' => dtOne( $where5, 'public' ), 'team' => dtOne( $where5, 'team' ), 'typo' => dtOne( $where5, 'typo' ) ];
-[ $status, $body ] = dtPost( $where5, $admin5, 'crm/wipe', [ 'confirm' => 'LÖSCHEN' ] );
+[ $status, $body ] = dtPost( $where5, $admin5, 'crm/wipe', [ 'confirm' => $wipeWord ] );
 check( 'the test phase takes every date that has the group of a client, with a row or without - those the panel made, those of a group no client has - and the count says how many: ten; the dates of no group, of a group of Members ("K 2024") and of a text that is no group are the bytes they were', $status === 200 && ( $body['dates'] ?? -1 ) === 10
 	&& array_diff( dtNames( $where5 ), array_keys( $keepers5 ) ) === [] && array_diff( array_keys( $keepers5 ), dtNames( $where5 ) ) === [] && dtOne( $where5, 'members' ) === $keepers5['members'] && dtOne( $where5, 'public' ) === $keepers5['public'] && dtOne( $where5, 'typo' ) === $keepers5['typo'] && dtRows( $where5 ) === [] );
 $made5 = dtBody( $where5, $admin5, 'crm-clients/save', [ 'name' => 'New Ada' ] );
@@ -1603,7 +1607,7 @@ $preview6 = dtBody( $where6, $admin6, 'crm-clients/delete-preview', [ 'id' => (s
 [ $status, $body ] = dtPost( $where6, $admin6, 'crm-clients/delete', [ 'id' => (string) $ids6['K-0001'], 'confirm' => 'K-0001' ] );
 check( 'the package off keeps the client: the preview says it is not deletable, the press is 409 crm_package_off with the key of the package, the client is there, and no date was touched', $off6 === true && ( $preview6['deletable'] ?? true ) === false && $status === 409 && ( $body['code'] ?? '' ) === 'crm_package_off' && ( $body['params'] ?? [] ) === [ 'crm-dates' ]
 	&& dtFile( $where6 ) === $bytes6 && count( dtBody( $where6, $admin6, 'crm-clients/list' )['clients'] ?? [] ) === 3 );
-[ $status, $body ] = dtPost( $where6, $admin6, 'crm/wipe', [ 'confirm' => 'LÖSCHEN' ] );
+[ $status, $body ] = dtPost( $where6, $admin6, 'crm/wipe', [ 'confirm' => $wipeWord ] );
 check( 'the same for the test phase: 409 crm_package_off, the clients are there and so are the dates', $status === 409 && ( $body['code'] ?? '' ) === 'crm_package_off' && count( dtBody( $where6, $admin6, 'crm-clients/list' )['clients'] ?? [] ) === 3 && dtFile( $where6 ) === $bytes6 );
 check( 'no warning or notice of PHP was raised with the package off', ninoWarnings() === [] );
 
@@ -1629,7 +1633,7 @@ $prev7 = dtBody( $where7, $admin7, 'crm-clients/delete-preview', [ 'id' => (stri
 check( 'a client with a date whose start is lost is deleted with it: the preview counts it, the deletion is 200 and takes it - the element and the row - and the dates of the others stay', ( $prev7['counts']['dates'] ?? -1 ) === 2 && $status === 200 && in_array( 'bad-start', dtNames( $where7 ), true ) === false && !in_array( 'bad-start', array_column( dtRows( $where7 ), 0 ), true ) && in_array( 'on-a-future', dtNames( $where7 ), true ) === true );
 dtMake( $where7, 'bad-test', $day5( '2026-12-22T10:00', 'k-0001', 'Lost for the test phase' ) );
 file_put_contents( $where7. '/private/elements/events.php', str_replace( '2026-12-22T10:00', 'later', dtFile( $where7 ) ) );
-[ $status, $body ] = dtPost( $where7, $admin7, 'crm/wipe', [ 'confirm' => 'LÖSCHEN' ] );
+[ $status, $body ] = dtPost( $where7, $admin7, 'crm/wipe', [ 'confirm' => $wipeWord ] );
 check( 'the test phase takes it along: 200, nothing is left of the dates that have a row, and the element is gone', $status === 200 && in_array( 'bad-test', dtNames( $where7 ), true ) === false && dtRows( $where7 ) === [] );
 check( 'no warning or notice of PHP was raised by the dates whose start is lost', ninoWarnings() === [] );
 
@@ -1640,13 +1644,13 @@ $good8 = dtFile( $where8 );
 $rows8 = dtRows( $where8 );
 file_put_contents( $where8. '/private/elements/events.php', "<?php\nreturn 'x';\n" );
 $broken8 = dtFile( $where8 );
-[ $status, $body ] = dtPost( $where8, $admin8, 'crm/wipe', [ 'confirm' => 'LÖSCHEN' ] );
+[ $status, $body ] = dtPost( $where8, $admin8, 'crm/wipe', [ 'confirm' => $wipeWord ] );
 check( 'a type that cannot be read stops the test phase before it deletes a client: 500 crm_wipe_step with the key, the three clients are there, the rows are there, and the file is the bytes it was', $status === 500 && ( $body['code'] ?? '' ) === 'crm_wipe_step' && ( $body['params'] ?? [] ) === [ 'dates' ]
 	&& count( dtBody( $where8, $admin8, 'crm-clients/list' )['clients'] ?? [] ) === 3 && dtRows( $where8 ) === $rows8 && dtFile( $where8 ) === $broken8 );
 $warned8 = ninoWarnings();
 check( 'the core says why in one warning that names the package and the kind of the throwable and no word of the date', count( $warned8 ) === 1 && str_starts_with( (string) $warned8[0], 'Crm: the package dates ' ) === true && str_contains( (string) $warned8[0], '(RuntimeException)' ) === true && str_contains( (string) $warned8[0], 'cannot be read' ) === false );
 file_put_contents( $where8. '/private/elements/events.php', $good8 );
-[ $status, $body ] = dtPost( $where8, $admin8, 'crm/wipe', [ 'confirm' => 'LÖSCHEN' ] );
+[ $status, $body ] = dtPost( $where8, $admin8, 'crm/wipe', [ 'confirm' => $wipeWord ] );
 check( '...and when the type is read again the run goes through: 200, the clients and the rows are gone', $status === 200 && ( dtBody( $where8, $admin8, 'crm-clients/list' )['clients'] ?? [ 'x' ] ) === [] && dtRows( $where8 ) === [] );
 
 // --- The test phase is done when the dates are read again and none is left: a date that is made again while it runs is not forgotten
@@ -1666,10 +1670,10 @@ $late9 = static function( array &$a ): void {
 		return $change;
 	} );
 };
-[ $status, $body ] = dtPost( $where9, $admin9, 'crm/wipe', [ 'confirm' => 'LÖSCHEN' ], [ 'hook' => $late9 ] );
+[ $status, $body ] = dtPost( $where9, $admin9, 'crm/wipe', [ 'confirm' => $wipeWord ], [ 'hook' => $late9 ] );
 $GLOBALS['dtW9'] = $where9;
 check( 'the test phase is not done while a date of the gathered names is there again: 500 crm_wipe_step with the key, and the date is there', $status === 500 && ( $body['code'] ?? '' ) === 'crm_wipe_step' && ( $body['params'] ?? [] ) === [ 'dates' ] && count( array_filter( dtNames( $where9 ), static fn( string $name ): bool => ( dtOne( $GLOBALS['dtW9'], $name )['title'] ?? '' ) === 'Again' ) ) === 1 );
-[ $status, $body ] = dtPost( $where9, $admin9, 'crm/wipe', [ 'confirm' => 'LÖSCHEN' ] );
+[ $status, $body ] = dtPost( $where9, $admin9, 'crm/wipe', [ 'confirm' => $wipeWord ] );
 check( '...and the next press takes it: 200, none of the dates of the clients is left', $status === 200 && count( array_filter( dtNames( $where9 ), static fn( string $name ): bool => ( dtOne( $GLOBALS['dtW9'], $name )['title'] ?? '' ) === 'Again' ) ) === 0 && dtRows( $where9 ) === [] );
 
 // --- The past reaches back thirty days and not further
@@ -2204,7 +2208,7 @@ $block = preg_match( '~<script type="application/json" id="crm-data">(.*?)</scri
 check( 'the page of the owner carries the data of the package under its key: the permission of the package for the script and nothing else - what the account may do the script reads from the answers (the page makes it a permission of its own from there)', $page[0] === 200 && ( $block['packages']['crm-dates'] ?? [] ) === [ 'perm' => true ] && isset( $block['perms']['crm-dates'] ) === false );
 $page = dtGet( $where, '/crm', $s['crm@example.org'] );
 $block = preg_match( '~<script type="application/json" id="crm-data">(.*?)</script>~s', (string) $page[1], $found ) === 1 ? (array) json_decode( $found[1], true ) : [];
-check( 'an account without the permission of the Elements panel is given the data that say it may not, and the words of the package are in the page in its language', ( $block['packages']['crm-dates'] ?? [] ) === [ 'perm' => false ] && ( $block['texts']['dates.title'] ?? '' ) === 'Termine' && ( $block['texts']['error.crm_dates_title'] ?? '' ) !== '' );
+check( 'an account without the permission of the Elements panel is given the data that say it may not, and the words of the package are in the page in its language', ( $block['packages']['crm-dates'] ?? [] ) === [ 'perm' => false ] && trim( (string) $surfaceWords['dates.title'] ) !== '' && ( $block['texts']['dates.title'] ?? '' ) === $surfaceWords['dates.title'] && ( $block['texts']['error.crm_dates_title'] ?? '' ) !== '' );
 preg_match_all( '~/crm/assets/([0-9a-f]+-crm-dates\.(?:js|css))~', (string) $page[1], $assets );
 check( 'the page links the style sheet and the script of the package by the hash of their content, and the files are served: the bytes of the files of the feature', count( $assets[1] ) === 2 && ( static function() use ( $where, $s, $assets, $features ): bool {
 	foreach( $assets[1] as $asset ) {

@@ -35,6 +35,45 @@ defined( 'NINO_FEATURES_DIR' ) === false || exit( "crm-files-portal-project-smok
 define( 'NINO_FEATURES_DIR', $features );
 require $root. '/tests/harness.php';
 
+/**	The words that ship - of the feature, of the features beside it and of the kernel - as the text files have them: what a page says is held against them, and no wording is spelled out in this suite.
+	shippedWord() is the text of a key with its placeholders filled - a key without a text ends the run -, shippedPiece() the longest run of it between
+	its placeholders and the characters a page writes as entities: what a page shows of it whatever is put in	*/
+function shippedWord( string $key, array $with = [], string $locale = 'de_DE' ): string {
+
+	static $words = [];
+
+	if( isset( $words[$locale] ) === false ) {
+
+		// The files of the feature itself first, then those of the features beside it and of the kernel: a key the feature has is never read from another
+		$root = getenv( 'NINO_ROOT' ) ?: dirname( __DIR__, 3 );
+		$words[$locale] = [];
+
+		foreach( [ dirname( __DIR__ ). '/', dirname( __DIR__, 2 ). '/*/', $root. '/_admin/', $root. '/_admin/Nino/Modules/*/', $root. '/_nino/Nino/Modules/*/' ] as $base )
+			foreach( [ 'install/text', 'text', 'Surface/text' ] as $dir )
+				foreach( glob( $base. $dir. '/'. $locale. '.php' ) ?: [] as $file )
+					$words[$locale] += (array) include $file;
+	}
+
+	$said = $words[$locale]['[['. $key. ']]'] ?? $words[$locale][$key] ?? null;
+
+	if( is_string( $said ) === false || trim( $said ) === '' )
+		throw new \RuntimeException( 'no text for '. $key. ' in '. $locale );
+
+	return strtr( $said, $with );
+}
+
+function shippedPiece( string $key, string $locale = 'de_DE' ): string {
+
+	// A page writes & < > " and ' as entities: a run of the text ends at them as it ends at a placeholder
+	$parts = preg_split( '~\{[a-z-]+\}|%[sdn]|[&<>"\']~', shippedWord( $key, [], $locale ) ) ?: [ '' ];
+	usort( $parts, static fn( string $a, string $b ): int => strlen( $b ) <=> strlen( $a ) );
+
+	if( trim( $parts[0] ) === '' )
+		throw new \RuntimeException( 'no run of text in '. $key. ' in '. $locale );
+
+	return trim( $parts[0] );
+}
+
 $signals = sys_get_temp_dir(). '/nino-crm-files-project-signals-'. bin2hex( random_bytes( 6 ) );
 
 if( $worker === false ) {
@@ -229,9 +268,9 @@ $badges = static function( array $r ): array {
 	return array_column( array_map( static fn( array $one ): array => [ $one[1], preg_match( '~crm-project__(new|count)[^>]*>(\d+)<~', $one[2], $found ) === 1 ? $found[1]. ' '. $found[2] : '' ], $anchors ), 1, 0 );
 };
 check( 'each tab says how many files it has that are on the server - the removed ones are not counted: 2 of the preview, 2 final files, 2 other files', $badges( $p ) === [ 'overview' => '', 'preview' => 'count 2', 'files' => 'count 2', 'media' => 'count 2' ] );
-check( 'the tabs say their words in German: Vorschau, Dateien, Medien - and no key of a text is left on the page', $has( $p, 'aria-label="Vorschau"' ) && $has( $p, 'aria-label="Dateien"' ) && $has( $p, 'aria-label="Medien"' ) && str_contains( (string) $p[2], '[[/feature/' ) === false );
+check( 'the tabs say their words in German: Vorschau, Dateien, Medien - and no key of a text is left on the page', $has( $p, 'aria-label="'. shippedWord( '/feature/crm-files/tab/preview' ). '"' ) && $has( $p, 'aria-label="'. shippedWord( '/feature/crm-files/tab/files' ). '"' ) && $has( $p, 'aria-label="'. shippedWord( '/feature/crm-files/tab/media' ). '"' ) && str_contains( (string) $p[2], '[[/feature/' ) === false );
 $en = $page( 'ann', '', [ 'locale' => 'en_US' ] );
-check( 'in English the tabs say Preview, Files and Media, and the player says its words in English', $en[0] === 200 && $has( $en, 'aria-label="Preview"' ) && $has( $en, 'aria-label="Files"' ) && $has( $en, 'aria-label="Media"' ) && $has( $en, 'Versions' ) && str_contains( (string) $en[2], '[[/feature/' ) === false && $has( $en, 'Versionen' ) === false );
+check( 'in English the tabs say Preview, Files and Media, and the player says its words in English', $en[0] === 200 && $has( $en, 'aria-label="'. shippedWord( '/feature/crm-files/tab/preview', [], 'en_US' ). '"' ) && $has( $en, 'aria-label="'. shippedWord( '/feature/crm-files/tab/files', [], 'en_US' ). '"' ) && $has( $en, 'aria-label="'. shippedWord( '/feature/crm-files/tab/media', [], 'en_US' ). '"' ) && $has( $en, shippedWord( '/feature/crm-files/project/versions', [], 'en_US' ) ) && str_contains( (string) $en[2], '[[/feature/' ) === false && $has( $en, shippedWord( '/feature/crm-files/project/versions' ) ) === false );
 
 // The day of a file is written in the order of the language of the page, in the element that carries exactly that day: the meta of a title, the day of a version and the row of the files tab
 $shown = static function( string $iso, string $locale ): string {
@@ -275,7 +314,7 @@ check( 'the preview lists the titles - Song with its newer version - and the pla
 check( 'the versions of the title are listed - the newer first - and the open one is marked; the removed file of another title says that it is removed', str_contains( $preview[1], 'Song.02.mp3' ) && str_contains( $preview[1], 'Song.01.mp3' ) && strpos( $preview[1], 'Song.02.mp3' ) < strpos( $preview[1], 'Song.01.mp3' ) && preg_match( '~aria-current="true">Song.02.mp3~', $preview[1] ) === 1 && str_contains( $preview[1], 'Other' ) );
 check( 'a file the member may not list - hidden - is in no tab, and the files of another client are in none', str_contains( (string) $p[2], 'Hidden' ) === false && str_contains( (string) $p[2], 'Draft' ) === false && str_contains( (string) $p[2], 'Secret' ) === false );
 check( 'the files tab lists the final files - the removed one with its sentence and no way to open it - and the media tab the rest', $files !== null && str_contains( $files[1], 'Master.mp3' ) && str_contains( $files[1], 'Booklet.pdf' ) && str_contains( $files[1], 'Old.wav' ) && str_contains( $files[1], 'data-files-gone' ) && $media !== null && str_contains( $media[1], 'Cover.png' ) && str_contains( $media[1], 'Song.0' ) === false );
-check( 'the download of the project is closed: no way to save a file, no way to take all home, and the sentence that says so', str_contains( (string) $p[2], '?download=1' ) === false && str_contains( (string) $p[2], 'final.zip' ) === false && $has( $p, 'noch nicht freigegeben' ) );
+check( 'the download of the project is closed: no way to save a file, no way to take all home, and the sentence that says so', str_contains( (string) $p[2], '?download=1' ) === false && str_contains( (string) $p[2], 'final.zip' ) === false && $has( $p, shippedPiece( '/feature/crm-files/project/locked' ) ) );
 check( 'a name that is markup is text on the page: escaped, its place is no place of the template, and a tag in it is no tag', $media !== null && str_contains( $media[1], '&lt;img src=x onerror=alert(1)&gt;' ) && str_contains( (string) $p[2], '<img src=x' ) === false && str_contains( $media[1], 'Alle Final-Dateien' ) === false );
 
 \Nino\Modules\Crm\Db::exec( $web, 'UPDATE client_accounts SET visited_before = :b WHERE member_id = :m', [ 'b' => gmdate( 'Y-m-d\TH:i:s\Z', time() - 3600 ), 'm' => $ann['id'] ] );
@@ -313,7 +352,7 @@ $frag = static fn( string $who, string $project, string $file, array $o = [] ): 
 $f = $frag( 'ann', $mixId, $id( $song1 ) );
 check( 'the piece for a version is the pane of its title with that version playing and no frame of a page', $f[0] === 200 && $has( $f, 'src="/.files/'. $id( $song1 ). '"' ) && preg_match( '~aria-current="true">Song.01.mp3~', (string) $f[2] ) === 1 && str_contains( (string) $f[2], '<html' ) === false && str_contains( (string) $f[2], 'crm-fp__versions' ) );
 check( 'the piece is what the page draws for the same file', str_contains( (string) $page( 'ann', '&file='. $id( $song1 ) )[2], trim( (string) $f[2] ) ) );
-check( 'a removed version has its sentence and no player and no way to save it', $frag( 'ann', $mixId, $id( $other ) )[0] === 200 && str_contains( (string) $frag( 'ann', $mixId, $id( $other ) )[2], '<audio' ) === false && str_contains( (string) $frag( 'ann', $mixId, $id( $other ) )[2], 'entfernt' ) );
+check( 'a removed version has its sentence and no player and no way to save it', $frag( 'ann', $mixId, $id( $other ) )[0] === 200 && str_contains( (string) $frag( 'ann', $mixId, $id( $other ) )[2], '<audio' ) === false && str_contains( (string) $frag( 'ann', $mixId, $id( $other ) )[2], shippedPiece( '/feature/crm-files/project/version-gone' ) ) );
 check( 'a file of the media, a final file, a hidden file, a file of another client and a file that is none are no piece: 404 with a plain body', array_unique( array_map( static fn( string $file ): string => ( $r = $frag( 'ann', $mixId, $file ) )[0]. ':'. strlen( (string) $r[2] ), [ $id( $cover ), $id( $final1 ), $id( $hidden ), $id( $secret1 ), str_repeat( 'a', 12 ), '../x', '' ] ) ) === [ '404:9' ] );
 check( 'a project of another client, one that is none and a file of another client asked in a project of the member are 404 as well', $frag( 'ann', $secretId, $id( $secret1 ) )[0] === 404 && $frag( 'ann', 'P-9999', $id( $song1 ) )[0] === 404 && $frag( 'ann', $mixId, $id( $secret1 ) )[0] === 404 && $frag( 'dan', $mixId, $id( $song1 ) )[0] === 404 );
 check( 'a visitor, an account of no client and a request with a list in the place of the id are 404', $frag( '', $mixId, $id( $song1 ) )[0] === 404 && $frag( 'eve', $mixId, $id( $song1 ) )[0] === 404 && $get( 'ann', '/.crm/portal/fragment?key=files-player&project='. $mixId. '&file[]='. $id( $song1 ) )[0] === 404 );
@@ -366,7 +405,7 @@ echo "Saving one file and the ZIP while the download is open\n";
 
 $p = $page( 'ann' );
 $files = $section( $p, 'files' );
-check( 'with the download open each file has the way to save it, the files tab has the way to take all home, and the sentence of the closed download is gone', $files !== null && str_contains( $files[1], '/.files/'. $id( $final1 ). '?download=1' ) && str_contains( $files[1], 'href="/.crm/files/final.zip?project='. $mixId. '"' ) && $has( $p, 'noch nicht freigegeben' ) === false );
+check( 'with the download open each file has the way to save it, the files tab has the way to take all home, and the sentence of the closed download is gone', $files !== null && str_contains( $files[1], '/.files/'. $id( $final1 ). '?download=1' ) && str_contains( $files[1], 'href="/.crm/files/final.zip?project='. $mixId. '"' ) && $has( $p, shippedPiece( '/feature/crm-files/project/locked' ) ) === false && $has( $p, shippedPiece( '/feature/crm-files/project/locked-one' ) ) === false );
 check( 'the way to save a removed file is not drawn, and the one of a hidden file is not either', str_contains( (string) $p[2], '/.files/'. $id( $finalGone ). '?download=1' ) === false && str_contains( (string) $p[2], $id( $hidden ) ) === false );
 check( 'a member saves a final file through the route of Files with its bytes, and a removed file is not given', ( function() use ( $get, $id, $final1, $finalGone ): bool {
 	$r = $get( 'ann', '/.files/'. $id( $final1 ). '?download=1' );

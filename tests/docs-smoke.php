@@ -4,7 +4,9 @@ declare(strict_types=1);
 /**
  *	Nino features
  *	docs-smoke.php	The documents of this repository that a person reads - README.md, README.de.md, AGENTS.md and every document below docs/, among them the guide for
- *									the author of a theme in English and in German - held to what a reader depends on, by what they do and not by what they say:
+ *									the author of a theme in English and in German - held to what a reader depends on, by what they do and not by what they say. Nothing the
+ *									guides say is written here: the key, the version, the parts, the looks and the blocks of the example are read from the example, the rows of a
+ *									table from the table, and no number of rows, files or features is counted:
  *
  *										A. every relative link and every anchor lands on a file and a heading (an address on the web is not this test's to answer for); the two guides link
  *										   each other, and each README the guide of its language
@@ -13,7 +15,8 @@ declare(strict_types=1);
  *										C. the example theme of the guide, written from the file blocks of each language into a folder of this run's own, is the same folder, is a theme by
  *										   \Nino\Packages::check() over the register of the components of every feature of this repository, is read as an entry of the catalogue, is
  *										   taken by the build of the working theme with no value left out, and is packed as the file the guide names
- *										D. each sentence of the checker that the guide quotes is the sentence the checker gives for the example with one change, under the code it gives
+ *										D. each sentence of the checker that the guide quotes is the sentence the checker gives for the example with the change of its row, under the code
+ *										   of the row; the change is made on what the sentence names, so that the example can be written anew without a line here
  *										E. each call of the table of classes is drawn by the kernel with the classes the guide names, the example being the working theme of a project
  *										F. the numbers, the lists and the places in the tables of the guide are the constants of the code, and the page tokens are those of the kernel
  *										G. each word of the workbench that the guide writes in bold is a text of the workbench in the language of the guide
@@ -400,10 +403,10 @@ function docsBold( string $markdown, array $words ): array {
 	$found	= [];
 	$count	= 0;
 
-	// The line that names the language is no word of the workbench
+	// The line that names the language is no word of the workbench: a label in bold and the link to the guide of the other language, a document beside it
 	foreach( explode( "\n", docsProse( $markdown ) ) as $line ) {
 
-		if( preg_match( '/^\*\*(Language|Sprache):\*\*/', $line ) === 1 )
+		if( preg_match( '/^\*\*[^*]+:\*\*[^*]*\]\([^)\/:#]+\.md\)[^*]*$/', $line ) === 1 )
 			continue;
 
 		preg_match_all( '/\*\*([^*]+)\*\*/', $line, $bold );
@@ -492,16 +495,22 @@ check( 'the two guides have the same levels of headings, the same fenced blocks 
 
 $example = docsExample( $english );
 
-check( 'the guide holds the example theme in file blocks that name their files - theme.json, theme.css, the parts of the page and of the section with the CSS of two looks, and a block with a variant',
-	array_keys( $example ) === [ 'theme.json', 'parts/page/part.json', 'parts/section/part.json', 'parts/section/looks/section-wrap.band.css', 'parts/section/looks/section-wrap.frame.css', 'theme.css',
-		'blocks/stone-intro/block.json', 'blocks/stone-intro/block.tpl', 'blocks/stone-intro/variants/wide.tpl', 'blocks/stone-intro/text/en_US.json', 'blocks/stone-intro/text/de_DE.json' ] );
+// What the checks below know of the example they read from its own files - its key and version, its parts and its blocks -, so that an example that is written anew needs no line here
+$exampleTheme		= (array) json_decode( $example['theme.json'] ?? '', true );
+$exampleKey			= (string) ( $exampleTheme['key'] ?? '' );
+$exampleVersion	= (string) ( $exampleTheme['version'] ?? '' );
+$exampleParts		= array_values( array_filter( array_map( static fn( string $path ): string => preg_match( '#^parts/([a-z0-9-]+)/part\.json$#', $path, $found ) === 1 ? $found[1] : '', array_keys( $example ) ) ) );
+$exampleBlocks	= array_values( array_filter( array_map( static fn( string $path ): string => preg_match( '#^blocks/([a-z0-9-]+)/block\.json$#', $path, $found ) === 1 ? $found[1] : '', array_keys( $example ) ) ) );
 
-// The detector: a heading dropped, a byte of a file block changed, a block added, a row added to a table
+check( 'the guide holds the example theme in file blocks that name their files: a theme.json with a key and a version, and at least one part',
+	preg_match( '/^[a-z][a-z0-9-]*$/', $exampleKey ) === 1 && $exampleVersion !== '' && $exampleParts !== [] );
+
+// The detector: a heading of another level, a byte of a file block changed, a block added, a row added to a table - each made of the guide as it stands, whatever it says
 $doctored = [
-	'a heading of another level'		=> str_replace( "\n## Theme backups\n", "\n### Theme backups\n", $english ),
-	'a changed byte in a file block'	=> str_replace( '"version": "1.0.0"', '"version": "1.0.1"', $english ),
+	'a heading of another level'		=> (string) preg_replace( '/^## /m', '### ', $english, 1 ),
+	'a changed byte in a file block'	=> (string) preg_replace( '/^(<!-- file: [^\n]+ -->\n```\w*\n)/m', '$1x', $english, 1 ),
 	'one block more'								=> $english. "\n```sh\nls\n```\n",
-	'a row more in a table'					=> str_replace( "| `basis` | - |", "| `basis` | - |\n| `row` | - |", $english ),
+	'a row more in a table'					=> (string) preg_replace( '/^(<!-- table: [a-z-]+ -->\n\|[^\n]*\n\|[^\n]*\n)/m', "$1| `row` | - |\n", $english, 1 ),
 ];
 
 $missed = [];
@@ -519,16 +528,16 @@ echo "\n";
 
 echo "The example theme of the guide - a theme to the checker, the catalogue and the build\n";
 
-check( 'the English and the German guide hold the same example theme, file for file', $example === docsExample( $german ) && count( $example ) === 11 );
+check( 'the English and the German guide hold the same example theme, file for file', $example === docsExample( $german ) && $example !== [] );
 
-$tree = $work. '/sandstone';
+$tree = $work. '/'. $exampleKey;
 
 foreach( $example as $path => $bytes ) {
 	@mkdir( dirname( $tree. '/'. $path ), 0755, true );
 	file_put_contents( $tree. '/'. $path, $bytes );
 }
 
-$treeGerman = $work. '/sandstone-de';
+$treeGerman = $work. '/'. $exampleKey. '-de';
 
 foreach( docsExample( $german ) as $path => $bytes ) {
 	@mkdir( dirname( $treeGerman. '/'. $path ), 0755, true );
@@ -551,7 +560,7 @@ $filesOf = static function( string $dir ): array {
 check( 'the folder written from the German guide is the folder written from the English one', $filesOf( $treeGerman ) === $filesOf( $tree ) );
 
 // The folder drawn in the guide names every file the blocks write, and the picture the blocks cannot hold
-preg_match( '/^```text\n(sandstone\/.*?)\n```$/ms', $english, $drawn );
+preg_match( '/^```text\n('. preg_quote( $exampleKey, '/' ). '\/.*?)\n```$/ms', $english, $drawn );
 $missing = array_values( array_filter( array_merge( [ 'preview.webp' ], array_keys( $example ) ), static fn( string $path ): bool => str_contains( $drawn[1] ?? '', basename( $path ) ) === false ) );
 
 check( 'the tree of the folder in the guide names every file of the example and the picture'. ( $missing === [] ? '' : ' - not '. implode( ', ', $missing ) ), $missing === [] && isset( $drawn[1] ) === true );
@@ -560,17 +569,38 @@ check( 'the tree of the folder in the guide names every file of the example and 
 [ $features, $problems ] = readFeatures( NINO_FEATURES_DIR );
 [ $register, $found ] = packageRegister( $features );
 
-check( 'every feature of this repository is read and registers its components without a problem', $problems === [] && $found === [] && count( $features ) > 40 );
+check( 'every feature of this repository is read and registers its components without a problem', $problems === [] && $found === [] && $features !== [] );
 
 $files = $filesOf( $tree );
 
 check( '\Nino\Packages::check() takes the example theme: it is a theme', \Nino\Packages::check( $register, 'theme', $files ) === null );
 
-[ $entry, $lines ] = packageEntry( $register, 'theme', 'sandstone', $files + [ 'preview.webp' => $webp ], $features );
+[ $entry, $lines ] = packageEntry( $register, 'theme', $exampleKey, $files + [ 'preview.webp' => $webp ], $features );
 
-check( 'the catalogue reads it as an entry: no problem, the version of its theme.json, the parts the guide shows, the one block, and the features a theme of Basis parts needs',
-	$lines === [] && ( $entry['version'] ?? '' ) === '1.0.0' && array_keys( $entry['parts'] ?? [] ) === [ 'page', 'section' ] && ( $entry['blocks'] ?? [] ) === [ 'stone-intro' ]
-	&& ( $entry['requires']['features'] ?? [] ) === [ 'basis', 'theme' ] );
+$entryParts		= array_keys( (array) ( $entry['parts'] ?? [] ) );
+$entryBlocks	= array_values( (array) ( $entry['blocks'] ?? [] ) );
+$entryNeeds		= array_values( (array) ( $entry['requires']['features'] ?? [] ) );
+$ownParts			= $exampleParts;
+$ownBlocks		= $exampleBlocks;
+sort( $entryParts );
+sort( $entryBlocks );
+sort( $ownParts );
+sort( $ownBlocks );
+sort( $entryNeeds );
+
+// What a theme requires: the feature Theme, and the feature that brings the group of each part but the one of the page, as the register of the components says
+$ownNeeds = [ 'theme' ];
+
+foreach( $exampleParts as $name )
+	if( $name !== 'page' )
+		$ownNeeds[] = (string) ( \Nino\Components::groups( $register )[$name]['feature'] ?? '?' );
+
+$ownNeeds = array_values( array_unique( $ownNeeds ) );
+sort( $ownNeeds );
+
+check( 'the catalogue reads it as an entry: no problem, the version of its theme.json, the parts and the blocks its folders hold, and as what it requires the feature Theme and the features of the groups of its parts',
+	$lines === [] && ( $entry['version'] ?? '' ) === $exampleVersion && $entryParts === $ownParts && $entryBlocks === $ownBlocks
+	&& $entryNeeds === $ownNeeds && count( $ownNeeds ) > 1 && array_diff( $entryNeeds, array_keys( $features ) ) === [] );
 
 // The same theme as the working theme of a project: Basis, Design and Theme on, as theme-smoke has them
 $app = ninoSandbox( 'docs' );
@@ -590,21 +620,90 @@ $report = Theme::report( $app );
 ninoWarnings();
 
 check( 'the build of the working theme takes it whole: no problem, no part without a group or at rest, and no value left out', $put['problem'] === null && array_key_exists( 'problem', $report ) === true && $report['problem'] === null && ( $report['dropped'] ?? [ 'x' ] ) === [] && ( $report['absent'] ?? [ 'x' ] ) === []
-	&& ( $report['resting'] ?? [ 'x' ] ) === [] && ( $report['suggestion']['color-1'] ?? '' ) === '#a8542b' && is_file( ninoSandboxDir( $app ). '/private/assets/theme.css' ) === true );
+	&& ( $report['resting'] ?? [ 'x' ] ) === [] && ( $report['suggestion']['color-1'] ?? '' ) === ( $exampleTheme['brand']['color-1'] ?? null ) && is_file( ninoSandboxDir( $app ). '/private/assets/theme.css' ) === true );
+
+// The part of the example the checks below change: the first part that declares a look - its group, the component and the word of that look, the first token the part sets, and the
+// look that has a file of css. All of it is read from the example, none of it is named here
+$probe = [ 'group' => '', 'path' => '', 'component' => '', 'word' => '', 'token' => '', 'file' => '' ];
+
+foreach( $exampleParts as $name ) {
+
+	$data = (array) json_decode( $files['parts/'. $name. '/part.json'], true );
+
+	if( (array) ( $data['looks'] ?? [] ) === [] || (array) ( $data['tokens'] ?? [] ) === [] )
+		continue;
+
+	$component = (string) array_key_first( $data['looks'] );
+	$probe = [ 'group' => $name, 'path' => 'parts/'. $name. '/part.json', 'component' => $component, 'word' => (string) array_key_first( (array) $data['looks'][$component] ), 'token' => (string) array_key_first( $data['tokens'] ), 'file' => '' ];
+
+	foreach( (array) $data['looks'] as $of => $looks )
+		foreach( array_keys( (array) $looks ) as $word )
+			if( $probe['file'] === '' && isset( $files['parts/'. $name. '/looks/'. $of. '.'. $word. '.css'] ) === true )
+				$probe['file'] = 'parts/'. $name. '/looks/'. $of. '.'. $word. '.css';
+
+	break;
+}
+
+check( 'the example has a part that sets a token and declares a look with a file of css: what the checks of the checker and of the build change', $probe['path'] !== '' && $probe['file'] !== '' );
 
 // What the guide says of the values of a look: the build writes them as a rule of the class of the look, in front of its css, and a share is a share of the default of the token,
-// not of the value the part gives it (the part has 120 %, the look 150 %)
-$sheet = (string) file_get_contents( ninoSandboxDir( $app ). '/private/assets/theme.css' );
-$space = (array) ( \Nino\Components::groups( $app )['section']['tokens']['section-wrap.space'] ?? [] );
-$rule = $space === [] ? '' : '.section-wrap--look-frame {'. "\n\t". $space['token']. ': '. \Nino\Components::written( $space, '150%' ). ';';
+// not of the value the part gives it. Held for every value a look of the example sets; where it is a share, the part is given a share of this suite's own for the same token,
+// another than the look's, so that a rule written of the value of the part would show whatever the example sets
+$overlaid = $files;
+$looked = [ 'values' => 0, 'shares' => 0 ];
 
-check( 'the build writes the value of the look frame as a rule of its class, a share of the default of the token and not of the 120 % of the part, in front of the css of the look',
-	$space !== [] && str_contains( $sheet, $rule ) === true && str_contains( $sheet, $space['token']. ': '. \Nino\Components::written( $space, '120%' ). ';' ) === true && str_contains( $sheet, \Nino\Components::written( $space, '120%' ). ' ) * 1.5' ) === false
-	&& strpos( $sheet, $rule ) < strpos( $sheet, '.section-wrap--look-frame { border:' ) && strpos( $sheet, '/* look section-wrap.frame */' ) < strpos( $sheet, $rule ) );
+foreach( $exampleParts as $name ) {
+
+	$data = (array) json_decode( $files['parts/'. $name. '/part.json'], true );
+
+	foreach( (array) ( $data['looks'] ?? [] ) as $looks )
+		foreach( (array) $looks as $look )
+			foreach( (array) ( $look['tokens'] ?? [] ) as $tokenKey => $value )
+				if( preg_match( '/^\d+%$/', (string) $value ) === 1 )
+					$data['tokens'][$tokenKey] = (string) $value === '120%' ? '130%' : '120%';
+
+	$overlaid['parts/'. $name. '/part.json'] = (string) json_encode( $data );
+}
+
+$laid = Theme::write( $app, $overlaid, Theme::stamp( $app ) );
+docsStart( $app );
+$sheet = (string) file_get_contents( ninoSandboxDir( $app ). '/private/assets/theme.css' );
+$unwritten = $laid['problem'] === null ? [] : [ 'the build: '. (string) ( $laid['problem']['code'] ?? '?' ) ];
+
+foreach( $exampleParts as $name ) {
+
+	$data = (array) json_decode( $overlaid['parts/'. $name. '/part.json'], true );
+
+	foreach( (array) ( $data['looks'] ?? [] ) as $component => $looks ) {
+		foreach( (array) $looks as $word => $look ) {
+			foreach( (array) ( $look['tokens'] ?? [] ) as $tokenKey => $value ) {
+
+				$token	= (array) ( \Nino\Components::groups( $app )[$name]['tokens'][$tokenKey] ?? [] );
+				$rule		= $token === [] ? '' : '.'. $component. '--look-'. $word. ' {'. "\n\t". $token['token']. ': '. \Nino\Components::written( $token, (string) $value ). ';';
+				$css		= trim( (string) ( $files['parts/'. $name. '/looks/'. $component. '.'. $word. '.css'] ?? '' ) );
+				$own		= $css === '' ? '' : substr( $css, 0, (int) strpos( $css, ':' ) + 1 );
+				$ofPart	= isset( $data['tokens'][$tokenKey] ) === true ? $token['token']. ': '. \Nino\Components::written( $token, (string) $data['tokens'][$tokenKey] ). ';' : '';
+				$looked['values']++;
+				$looked['shares'] += $ofPart !== '' && preg_match( '/^\d+%$/', (string) $value ) === 1 ? 1 : 0;
+
+				if( $token === [] || str_contains( $sheet, $rule ) === false || ( $ofPart !== '' && str_contains( $sheet, $ofPart ) === false )
+					|| ( $own !== '' && ( str_contains( $sheet, $own ) === false || strpos( $sheet, $rule ) > strpos( $sheet, $own ) ) )
+					|| str_contains( $sheet, '/* look '. $component. '.'. $word. ' */' ) === false || strpos( $sheet, '/* look '. $component. '.'. $word. ' */' ) > strpos( $sheet, $rule ) )
+					$unwritten[] = $component. '.'. $word. ' '. $tokenKey;
+			}
+		}
+	}
+}
+
+Theme::write( $app, $files, Theme::stamp( $app ) );
+docsStart( $app );
+
+check( 'the build writes each value of a look of the example as a rule of its class, a share of the default of the token and not of the value of the part, in front of the css of the look - values: '. $looked['values']. ', shares over a share of the part: '. $looked['shares']. ( $unwritten === [] ? '' : ' - NOT: '. implode( ', ', $unwritten ) ),
+	$unwritten === [] && $looked['values'] > 0 );
 
 // What the guide says the build does with a value the kind of a token does not take: the checker lets it pass, the build leaves it out
 $other = $files;
-$other['parts/section/part.json'] = (string) json_encode( [ 'tokens' => [ 'section-title.transform' => 'sparkling' ] ] + (array) json_decode( $files['parts/section/part.json'], true ) );
+$other[$probe['path']] = (string) json_encode( [ 'tokens' => [ $probe['token'] => 'sparkling' ] ] + (array) json_decode( $files[$probe['path']], true ) );
 $kept = \Nino\Packages::check( $register, 'theme', $other );
 $second = Theme::write( $app, $other, Theme::stamp( $app ) );
 docsStart( $app );
@@ -612,11 +711,11 @@ $left = array_map( static fn( array $drop ): string => $drop['part']. ' '. $drop
 Theme::write( $app, $files, Theme::stamp( $app ) );
 docsStart( $app );
 
-check( 'a value that its token does not take passes the checker and is left out by the build, which names it', $kept === null && $second['problem'] === null && $left === [ 'section section-title.transform value' ] );
+check( 'a value that its token does not take passes the checker and is left out by the build, which names it', $kept === null && $second['problem'] === null && $left === [ $probe['group']. ' '. $probe['token']. ' value' ] );
 
 // What the guide says the checker lets pass
 $passes = [
-	'a look that is declared and has no file'								=> static function( array $set ): array { unset( $set['parts/section/looks/section-wrap.frame.css'] ); return $set; },
+	'a look that is declared and has no file'								=> static function( array $set ) use ( $probe ): array { unset( $set[$probe['file']] ); return $set; },
 	'a class in theme.css that no component of the project has'	=> static function( array $set ): array { $set['theme.css'] .= "\n.gallery-grid { gap: 0; }"; return $set; },
 	'a part of a group the project does not have'							=> static function( array $set ): array { $set['parts/gibtsnicht/part.json'] = '{ "contract": "gibtsnicht@^1.0", "tokens": { "box.pad": "120%" } }'; return $set; },
 ];
@@ -631,7 +730,7 @@ check( 'the checker takes a look that is declared and has no file, a class in th
 // The file of the theme: the name the guide gives is the name Theme packs it under
 $packed = Theme::pack( $app, ninoSandboxDir( $app ). '/private'. Theme::CURRENT );
 
-check( 'the working theme is packed as the file the guide names, <key>-<version>.tar.gz', $packed['problem'] === null && $packed['file'] === 'sandstone-1.0.0.tar.gz' && str_contains( $english, '`<key>-<version>.tar.gz`' ) === true && str_contains( $german, '`<key>-<version>.tar.gz`' ) === true );
+check( 'the working theme is packed as the file the guide names, <key>-<version>.tar.gz', $packed['problem'] === null && $packed['file'] === $exampleKey. '-'. $exampleVersion. '.tar.gz' && str_contains( $english, '`<key>-<version>.tar.gz`' ) === true && str_contains( $german, '`<key>-<version>.tar.gz`' ) === true );
 
 echo "\n";
 
@@ -641,57 +740,89 @@ echo "\n";
 echo "The sentences of the checker that the guide quotes - the example with one change\n";
 
 /**
- *	A json file of the example, changed by a function
+ *	A json file of a set of files, changed by a function
  */
-$json = static fn( string $path, callable $change ): Closure => static function( array $set ) use ( $path, $change ): array {
-	$set[$path] = (string) json_encode( $change( (array) json_decode( $set[$path], true ) ) );
+$json = static function( array $set, string $path, callable $change ): array {
+	$set[$path] = (string) json_encode( $change( (array) json_decode( $set[$path] ?? '', true ) ) );
 	return $set;
 };
 
-// The change of the example that each code of the checker has in the table of the guide; the sentence is asked of the checker, never written here
-$mutants = [
+// A token of a component of a group the example has no part of: what a look of the example may not set
+$foreign = '';
+
+foreach( \Nino\Components::groups( $app ) as $name => $group )
+	foreach( array_keys( (array) ( $group['tokens'] ?? [] ) ) as $tokenKey )
+		if( $foreign === '' && in_array( $name, $exampleParts, true ) === false && str_contains( (string) $tokenKey, '.' ) === true )
+			$foreign = (string) $tokenKey;
+
+// The change of the example that each code of the checker stands for. What a change is made on - the file, the key, the token, the look, the component, the block - is what the
+// sentence of the row names: $path is the path the sentence begins with, $named are its words in double quotes, in their order. The sentence itself is asked of the checker
+$changes = [
 	'missing'					=> static function( array $set ): array { unset( $set['theme.json'] ); return $set; },
-	'not-allowed'			=> static fn( array $set ): array => $set + [ 'notes.txt' => 'x' ],
-	'file-version'		=> $json( 'theme.json', static fn( array $data ): array => [ 'version' => '1.0' ] + $data ),
-	'part-key'				=> $json( 'parts/section/part.json', static fn( array $data ): array => $data + [ 'ground' => 'tint' ] ),
-	'part-token'			=> $json( 'parts/section/part.json', static function( array $data ): array { $data['tokens']['section-wrap.space'] = 'calc( 1px )'; return $data; } ),
-	'looks'						=> $json( 'parts/section/part.json', static function( array $data ): array { $data['looks']['section-wrap']['band']['ground'] = 'pink'; return $data; } ),
-	'look-token'			=> $json( 'parts/section/part.json', static function( array $data ): array { $data['looks']['section-wrap']['frame']['tokens'] = [ 'button.radius' => '0' ]; return $data; } ),
-	'look-file'				=> static fn( array $set ): array => $set + [ 'parts/section/looks/section-wrap.ghost.css' => '.section-wrap--look-ghost { color: red; }' ],
-	'page-css'				=> static fn( array $set ): array => $set + [ 'parts/page/part.css' => '.section-wrap { color: red; }' ],
-	'css'							=> static function( array $set ): array { $set['parts/section/looks/section-wrap.band.css'] .= "\n.section-wrap--look-band { color: red !important; }"; return $set; },
-	'theme-css'				=> static function( array $set ): array { $set['theme.css'] .= "\np { color: red; }"; return $set; },
-	'block'						=> static function( array $set ): array { unset( $set['blocks/stone-intro/text/de_DE.json'] ); return $set; },
-	'group-feature'		=> $json( 'parts/section/part.json', static fn( array $data ): array => [ 'contract' => 'design@^1.0' ] + $data ),
+	'not-allowed'			=> static fn( array $set, string $path ): array => $set + [ $path => 'x' ],
+	'file-version'		=> static fn( array $set, string $path ): array => $json( $set, $path, static fn( array $data ): array => [ 'version' => '1.0' ] + $data ),
+	'part-key'				=> static fn( array $set, string $path, array $named ): array => $json( $set, $path, static fn( array $data ): array => $data + [ (string) ( $named[0] ?? '' ) => 'tint' ] ),
+	'part-token'			=> static fn( array $set, string $path, array $named ): array => $json( $set, $path, static function( array $data ) use ( $named ): array { $data['tokens'][(string) ( $named[0] ?? '' )] = 'calc( 1px )'; return $data; } ),
+	'looks'						=> static fn( array $set, string $path, array $named ): array => $json( $set, $path, static function( array $data ) use ( $named ): array {
+		$component = (string) ( $named[0] ?? '' );
+		$data['looks'][$component][(string) array_key_first( (array) ( $data['looks'][$component] ?? [ 'none' => [] ] ) )]['ground'] = 'pink';
+		return $data;
+	} ),
+	'look-token'			=> static fn( array $set, string $path, array $named ): array => $json( $set, $path, static function( array $data ) use ( $named, $foreign ): array { $data['looks'][(string) ( $named[1] ?? '' )][(string) ( $named[0] ?? '' )]['tokens'] = [ $foreign => '0' ]; return $data; } ),
+	'look-file'				=> static fn( array $set, string $path ): array => $set + [ $path => '.'. str_replace( '.', '--look-', basename( $path, '.css' ) ). ' { color: red; }' ],
+	'page-css'				=> static fn( array $set, string $path ): array => $set + [ $path => '.'. $probe['component']. ' { color: red; }' ],
+	'css'							=> static function( array $set, string $path ): array { $set[$path] = ( $set[$path] ?? '' ). "\n". '.'. str_replace( '.', '--look-', basename( $path, '.css' ) ). ' { color: red !important; }'; return $set; },
+	'theme-css'				=> static function( array $set, string $path ): array { $set[$path] = ( $set[$path] ?? '' ). "\np { color: red; }"; return $set; },
+	'block'						=> static function( array $set, string $path, array $named, string $sentence ): array {
+
+		// The texts of the block in the first language that the sentence does not name are the ones that are gone
+		foreach( array_keys( $set ) as $file ) {
+			if( preg_match( '#^'. preg_quote( $path, '#' ). '/text/([a-z]{2}_[A-Z]{2})\.json$#', $file, $found ) === 1 && str_contains( $sentence, $found[1] ) === false ) {
+				unset( $set[$file] );
+				break;
+			}
+		}
+
+		return $set;
+	},
+	'group-feature'		=> static fn( array $set, string $path, array $named ): array => $json( $set, $path, static fn( array $data ): array => [ 'contract' => (string) ( $named[0] ?? '' ). '@^1.0' ] + $data ),
 ];
 
-$expected = [];
+/**
+ *	The rows of the table of the sentences of a guide: code => sentence
+ */
+$quotedIn = static function( string $guide ): array {
 
-foreach( $mutants as $code => $change ) {
-	$problem = \Nino\Packages::check( $register, 'theme', $change( $files ) );
-	$expected[$code] = $problem === null ? [ '', '' ] : [ (string) $problem['code'], \Nino\Packages::why( $problem ) ];
-}
+	$quoted = [];
 
-$wrongCode = array_keys( array_filter( $expected, static fn( array $answer, string $code ): bool => $answer[0] !== $code, ARRAY_FILTER_USE_BOTH ) );
-
-check( 'each change of the example is refused by the checker under the code of its row'. ( $wrongCode === [] ? '' : ' - NOT: '. implode( ', ', $wrongCode ) ), $wrongCode === [] && count( $expected ) === 13 );
-
-foreach( [ 'English' => $english, 'German' => $german ] as $language => $guide ) {
-
-	$rows		= docsTables( $guide )['refusals'] ?? [];
-	$quoted	= [];
-
-	foreach( $rows as $row )
+	foreach( docsTables( $guide )['refusals'] ?? [] as $row )
 		$quoted[docsSpans( $row[0] )[0] ?? '?'] = docsSpans( $row[1] ?? '' )[0] ?? '';
 
-	$drifted = [];
+	return $quoted;
+};
 
-	foreach( $expected as $code => [ , $sentence ] )
-		if( ( $quoted[$code] ?? null ) !== $sentence )
-			$drifted[] = $code;
+$quoted		= $quotedIn( $english );
+$unknown	= array_values( array_diff( array_keys( $quoted ), array_keys( $changes ) ) );
+$drifted	= [];
 
-	check( 'the '. $language. ' guide quotes for each code the sentence the checker gives, and only these codes'. ( $drifted === [] ? '' : ' - NOT: '. implode( ', ', $drifted ) ), $drifted === [] && array_keys( $quoted ) === array_keys( $expected ) && count( $rows ) === count( $quoted ) );
+foreach( $quoted as $code => $sentence ) {
+
+	if( isset( $changes[$code] ) === false )
+		continue;
+
+	preg_match_all( '/"([^"]+)"/', $sentence, $named );
+	$path			= preg_match( '#^([A-Za-z0-9_./-]+): #', $sentence, $found ) === 1 ? $found[1] : '';
+	$problem	= \Nino\Packages::check( $register, 'theme', $changes[$code]( $files, $path, $named[1], $sentence ) );
+
+	if( $problem === null || (string) $problem['code'] !== $code || \Nino\Packages::why( $problem ) !== $sentence )
+		$drifted[] = $code. ( $problem === null ? ' (taken)' : ' ('. (string) $problem['code']. ': '. \Nino\Packages::why( $problem ). ')' );
 }
+
+$unquoted = array_values( array_diff( array_keys( $changes ), array_keys( $quoted ) ) );
+
+check( 'the table of the guide has a row for each code this suite has a change of the example for, and no other'. ( $unknown === [] && $unquoted === [] ? '' : ' - NOT: '. implode( ', ', array_merge( $unknown, $unquoted ) ) ), $unknown === [] && $unquoted === [] && $foreign !== '' );
+check( 'the English guide quotes for each code the sentence the checker gives for the example with the change of the row, under that code'. ( $drifted === [] ? '' : ' - NOT: '. implode( '; ', $drifted ) ), $drifted === [] );
+check( 'the German guide quotes the same codes with the same sentences, in the same order', $quotedIn( $german ) === $quoted && count( docsTables( $german )['refusals'] ?? [] ) === count( $quoted ) && count( docsTables( $english )['refusals'] ?? [] ) === count( $quoted ) );
 
 echo "\n";
 
@@ -709,7 +840,7 @@ foreach( [ 'English' => $english, 'German' => $german ] as $language => $guide )
 		if( docsClasses( $app, docsSpans( $row[0] )[0] ?? '' ) !== ( docsSpans( $row[1] ?? '' )[0] ?? '?' ) )
 			$wrong[] = $row[0];
 
-	check( 'each call of the table of the '. $language. ' guide is drawn with the classes the guide names, '. count( $rows ). ' of them'. ( $wrong === [] ? '' : ' - NOT: '. implode( ', ', $wrong ) ), $wrong === [] && count( $rows ) === 8 );
+	check( 'each call of the table of the '. $language. ' guide is drawn with the classes the guide names, '. count( $rows ). ' of them'. ( $wrong === [] ? '' : ' - NOT: '. implode( ', ', $wrong ) ), $wrong === [] && $rows !== [] );
 }
 
 // A project whose working theme has no look of that name draws the class of no look: the component of the table is the one that carries the look, and a call to it that names the
@@ -729,7 +860,7 @@ foreach( [ 'English' => $english, 'German' => $german ] as $language => $guide )
 
 	[ $wrong, $count ] = docsConstants( $guide );
 
-	check( 'the numbers and the lists in the tables of constants of the '. $language. ' guide are the constants named beside them, '. $count. ' rows'. ( $wrong === [] ? '' : ' - NOT: '. implode( ', ', $wrong ) ), $wrong === [] && $count === 29 );
+	check( 'the numbers and the lists in the tables of constants of the '. $language. ' guide are the constants named beside them, '. $count. ' rows'. ( $wrong === [] ? '' : ' - NOT: '. implode( ', ', $wrong ) ), $wrong === [] && $count > 0 );
 
 	// The tokens of the page: the names, the kinds and the defaults
 	$names	= [];
@@ -763,7 +894,7 @@ foreach( [ 'English' => $english, 'German' => $german ] as $language => $guide )
 			$off[] = $key;
 	}
 
-	check( 'the table of the features of the '. $language. ' guide names what the manifest of each requires'. ( $off === [] ? '' : ' - NOT: '. implode( ', ', $off ) ), $off === [] && count( $requires ) === 6 );
+	check( 'the table of the features of the '. $language. ' guide names what the manifest of each requires'. ( $off === [] ? '' : ' - NOT: '. implode( ', ', $off ) ), $off === [] && $requires !== [] );
 
 	// The places of a theme: the constants of Theme and of the kernel, and the shipped theme where the guide says
 	$places	= [];
@@ -790,13 +921,14 @@ foreach( [ 'English' => [ $english, 'en_US' ], 'German' => [ $german, 'de_DE' ] 
 	$words = docsWords( $locale );
 	[ $unsaid, $count ] = docsBold( $guide, $words );
 
-	check( 'every word in bold in the '. $language. ' guide is a text of the workbench, '. $count. ' of them'. ( $unsaid === [] ? '' : ' - NOT: '. implode( ' | ', $unsaid ) ), $unsaid === [] && $count > 30 );
+	check( 'every word in bold in the '. $language. ' guide is a text of the workbench, '. $count. ' of them'. ( $unsaid === [] ? '' : ' - NOT: '. implode( ' | ', $unsaid ) ), $unsaid === [] && $count > 0 );
 }
 
-// The detector: a word that no text has, and a word that has one
-[ $found ] = docsBold( "A **Convert this website** and a **Wholly invented word**.\n**Language:** English\n```\n**Hidden**\n```\n", docsWords( 'en_US' ) );
+// The detector: a word that no text has, and a word that has one - the first text of the workbench that a line in bold can hold, read from its files
+$said = (string) array_key_first( array_filter( docsWords( 'en_US' ), static fn( bool $yes, string|int $text ): bool => preg_match( '/^[^*\n]*[^*\s][^*\n]*$/', (string) $text ) === 1, ARRAY_FILTER_USE_BOTH ) );
+[ $found ] = docsBold( "A **". $said. "** and a **Wholly invented word**.\n**Language:** English · [Deutsch](guide.de.md)\n```\n**Hidden**\n```\n", docsWords( 'en_US' ) );
 
-check( 'a bold word that is no text of the workbench is found, a text of it is not, the line of the language is no word and a block of code holds none', $found === [ 'Wholly invented word' ] );
+check( 'a bold word that is no text of the workbench is found, a text of it is not, the line of the language is no word and a block of code holds none', $said !== '' && $found === [ 'Wholly invented word' ] );
 
 echo "\n";
 

@@ -652,6 +652,9 @@ const hasText = function( node, text ) { return textOf( node ).indexOf( text ) !
 // The sentence of a client that has late invoices, as a pattern: the places of the words are given as patterns, so that no wording is pinned
 const owedLate = function( amount, late ) { return new RegExp( '^'+ texts['doc.owed-late'].replace( /[.*+?^${}()|[\]\\]/g, '\\$&' ).replace( '%s', amount ).replace( '%s', late )+ '$' ) };
 const texts_of = function( nodes ) { return nodes.map( textOf ) };
+// A German sentence of the words with its places filled in order, and one as a pattern whose places take anything: what a screen says, whatever wording the words have
+const say = function( key, ...given ) { return given.reduce( function( text, value ) { return text.replace( '%s', String( value ) ) }, texts[key] ) };
+const shaped = function( key ) { return new RegExp( '^'+ texts[key].replace( /[.*+?^${}()|[\]\\]/g, '\\$&' ).replace( /%s/g, '[\\s\\S]+' )+ '$' ) };
 const open = function( options ) { return world( Object.assign( { answers : answers(), packages : { 'crm-documents' : PDF_DATA }, today : '2026-11-24' }, options || {} ) ) };
 
 /**
@@ -778,7 +781,7 @@ const yes = function( w ) {
 
 	const chipRow = inMain( w, '#documents-chips button' );
 
-	check( '...the chips count what they hold: all, open, overdue, drafts, offers, accepted, invoices, contracts and documents, paid - and Declined only where there is one', texts_of( chipRow ).join( '|' ) === 'Alle11|Offen3|Überfällig1|Entwürfe2|Angebote3|Offene Angebote1|Angenommen1|Rechnungen6|Verträge & Dokumente2|Bezahlt1' );
+	check( '...the chips count what they hold: all, open, overdue, drafts, offers, accepted, invoices, contracts and documents, paid - and Declined only where there is one', texts_of( chipRow ).join( '|' ) === [ [ 'all', 11 ], [ 'open', 3 ], [ 'overdue', 1 ], [ 'drafts', 2 ], [ 'offers', 3 ], [ 'offersopen', 1 ], [ 'accepted', 1 ], [ 'invoices', 6 ], [ 'plain', 2 ], [ 'paid', 1 ] ].map( function( [ chip, count ] ) { return texts['doc.chip-'+ chip]+ count } ).join( '|' ) );
 
 	click( w, chipRow[2] );
 	await settle();
@@ -1018,11 +1021,11 @@ const yes = function( w ) {
 	check( '...only a document with a number and an amount can be chosen: an offer, an invoice, a credit note that are finalised - not a draft, not a contract', picks.map( function( box ) { return box.dataset.pick } ).sort().join() === '1,10,11,3,5,6,7' && inMain( w, '#selection' )[0].hidden === true );
 	picks.filter( function( box ) { return [ '6', '10', '1' ].includes( box.dataset.pick ) } ).forEach( function( box ) { box.checked = true; fire( box, 'change', { target : box } ) } );
 	await settle();
-	check( '...a choice says how many documents and what they come to, and what can be done with them - mark as paid for the invoices that were sent (2 of 3), note a reminder for the ones overdue (0), PDFs for all', inMain( w, '#selection' )[0].hidden === false && hasText( inMain( w, '#selection-status' )[0], '3 ausgewählt' ) && hasText( inMain( w, '#selection-status' )[0], 'davon offen: 244,20' )
+	check( '...a choice says how many documents and what they come to, and what can be done with them - mark as paid for the invoices that were sent (2 of 3), note a reminder for the ones overdue (0), PDFs for all', inMain( w, '#selection' )[0].hidden === false && textOf( inMain( w, '#selection-status' )[0] ) === say( 'doc.select-status', 3, '244,20\u00a0€' )
 		&& hasText( inMain( w, '#selection-paid' )[0], '(2)' ) && inMain( w, '#selection-remind' )[0].disabled === true && hasText( inMain( w, '#selection-pdfs' )[0], '(3)' ) );
 	click( w, inMain( w, '#selection-paid' )[0] );
 	await settle();
-	check( '...marking as paid asks for the day first, and names how many of the choice are no invoice that was sent', w.dialogs.length === 1 && hasText( w.dialogs[0], 'Rechnungen' ) && hasText( w.dialogs[0], texts['doc.select-paid-skipped-one'] ) );
+	check( '...marking as paid asks for the day first, and names how many of the choice are no invoice that was sent', w.dialogs.length === 1 && hasText( w.dialogs[0], say( 'doc.select-paid-text', 2 ) ) && texts['doc.select-paid-text'] !== texts['doc.select-paid-text-one'] && hasText( w.dialogs[0], texts['doc.select-paid-skipped-one'] ) );
 	yes( w );
 	await settle();
 	await settle();
@@ -1086,12 +1089,12 @@ const yes = function( w ) {
 		&& textOf( inMain( card, '#gross' )[0] ) === '1.265,97\u00a0€' && card.location.hash === '#document-3' );
 	check( '...an invoice that is sent has the step paid in its head, and the menu has the PDF, the download, the XML, credit and copy, the reminder and the project', inMain( card, '#primary' )[0].dataset.action === 'paid'
 		&& texts_of( inMain( card, '.head [role="menuitem"]' ) ).join( '|' ).indexOf( texts['doc.menu-credit'] ) > -1 && texts_of( inMain( card, '.head [role="menuitem"]' ) ).indexOf( texts['doc.menu-pdf'] ) > -1 && texts_of( inMain( card, '.head [role="menuitem"]' ) ).indexOf( texts['doc.menu-remind'] ) > -1 );
-	check( '...it says what is overdue, what the credit notes took of it, and what has been done: the reminder, and the lines of its history in the order of their times', hasText( card.main, 'Fällig seit 11.11.2026' ) && inMain( card, '#reminded-head' ).length === 1 );
+	check( '...it says what is overdue, what the credit notes took of it, and what has been done: the reminder, and the lines of its history in the order of their times', hasText( card.main, say( 'doc.overdue-note', '11.11.2026' ) ) && inMain( card, '#reminded-head' ).length === 1 );
 	check( '...the lines are a table with the amounts, the tax by rate and the sums', inMain( card, 'tbody tr' ).length === 2 && hasText( card.main, 'Mixing Album' ) && inMain( card, '.totals .row' ).length >= 3 );
 
 	click( card, inMain( card, '[data-tab="history"]' )[0] );
 	await settle();
-	check( '...the history is the times it was made, finalised, sent, reminded - oldest first - and no line of a package that is not there', inMain( card, '#tab li' ).length >= 3 && textOf( inMain( card, '#tab li' )[0] ).indexOf( 'Als Entwurf angelegt' ) > -1 );
+	check( '...the history is the times it was made, finalised, sent, reminded - oldest first - and no line of a package that is not there', inMain( card, '#tab li' ).length >= 3 && textOf( inMain( card, '#tab li' )[0] ).indexOf( texts['doc.history-created'] ) > -1 && texts['doc.history-created'] !== '' );
 	click( card, inMain( card, '[data-tab="notes"]' )[0] );
 	await settle();
 	check( '...the notes are kept: a text that is saved with its own post, and nothing else', inMain( card, '#notes' )[0].value === 'Call on Monday' );
@@ -1327,7 +1330,7 @@ const yes = function( w ) {
 	click( lostDraft, inMain( lostDraft, '#save' )[0] );
 	await settle();
 	check( '...the next save of the same draft has the same mark and still no id, and it is the draft that the first made: one draft made, the address follows its id, and the head says it is saved', lostFirst.saves.length === 2 && /^[0-9a-f]{32}$/.test( lostFirst.saves[1].mark ) === true && lostFirst.saves[1].mark === lostFirst.saves[0].mark && lostFirst.saves[1].id === undefined && lostFirst.made === 1
-		&& lostDraft.location.hash === '#draft-20' && inMain( lostDraft, '#saved' )[0].textContent.indexOf( 'Gespeichert' ) === 0 && lostFirst.saves.length === 2 );
+		&& lostDraft.location.hash === '#draft-20' && shaped( 'doc.editor-saved' ).test( inMain( lostDraft, '#saved' )[0].textContent ) === true && lostFirst.saves.length === 2 );
 	type( byId( lostDraft, 'f-lines.0.title' ), 'Mix 2' );
 	await settle();
 	check( '...from then on a save is made from the version it has, by its id, with no mark', lostFirst.saves.length === 3 && lostFirst.saves[2].id === '20' && lostFirst.saves[2].version === '0' && lostFirst.saves[2].mark === undefined );
@@ -1351,7 +1354,7 @@ const yes = function( w ) {
 	await settle();
 	check( 'a draft whose first save was lost and that was changed before the next save is answered with the draft of the first: its text is not said to be saved, and the text is posted at once by the id of the draft, from the version of that answer',
 		lostMoreServer.saves.length === 3 && lostMoreServer.saves[1].mark === lostMoreServer.saves[0].mark && lostMoreServer.made === 1 && lostMoreServer.saves[2].id === '20' && lostMoreServer.saves[2].version === '0' && lostMoreServer.saves[2].lines[0].title === 'Typed after the answer was lost'
-		&& byId( lostMoreDraft, 'f-lines.0.title' ).value === 'Typed after the answer was lost' && textOf( inMain( lostMoreDraft, '#saved' )[0] ).indexOf( 'Gespeichert' ) === 0 );
+		&& byId( lostMoreDraft, 'f-lines.0.title' ).value === 'Typed after the answer was lost' && shaped( 'doc.editor-saved' ).test( textOf( inMain( lostMoreDraft, '#saved' )[0] ) ) === true );
 
 	// A browser without random numbers posts no mark, and the draft is saved
 	const bare = markServer( 0 );
@@ -1575,10 +1578,10 @@ const yes = function( w ) {
 	check( 'a document whose file is missing says so, says the document itself is unchanged, and has a button that makes the file again', inMain( gone, '#files-note' ).length === 1 && hasText( inMain( gone, '#files-note' )[0], texts['doc.file-missing'].replace( '%s', texts['doc.file-pdf'] ) ) && inMain( gone, '#restore-file' ).length === 1 );
 	click( gone, inMain( gone, '#restore-file' )[0] );
 	await settle();
-	check( '...the button asks first, what the file is and when it is written, and posts restore-file with the id of the document', gone.dialogs.length === 1 && hasText( gone.dialogs[0], 'Prüfsumme' ) && gone.all( 'crm-documents/restore-file' ).length === 0 );
+	check( '...the button asks first, what the file is and when it is written, and posts restore-file with the id of the document', gone.dialogs.length === 1 && hasText( gone.dialogs[0], texts['doc.restore-text'] ) && gone.all( 'crm-documents/restore-file' ).length === 0 );
 	yes( gone );
 	await settle();
-	check( '...and the card is read again, with the number of the files that were made in the toast', gone.last( 'crm-documents/restore-file' ).data.id === '6' && gone.all( 'crm-documents/get' ).length === 2 && hasText( gone.toast, 'Neu erzeugte Dateien: 1' ) );
+	check( '...and the card is read again, with the number of the files that were made in the toast', gone.last( 'crm-documents/restore-file' ).data.id === '6' && gone.all( 'crm-documents/get' ).length === 2 && hasText( gone.toast, say( 'doc.restore-done', 1 ) ) );
 
 	const differs = open( { hash : '#document-6', answers : answers( { 'crm-documents/get' : function( data ) { return [ 200, getBody( Number( data.id ), { files : { pdf : 'missing', xml : 'none' } } ) ] }, 'crm-documents/restore-file' : function() { return [ 409, { error : 'x', code : 'crm_documents_restore_differs' } ] } } ) } );
 	await settle();
@@ -1607,7 +1610,7 @@ const yes = function( w ) {
 	const fresh = open( { hash : '#new-invoice-k1' } );
 	await settle();
 	check( 'a new invoice for a client asks for the documents of the year and for the templates of its kind, and draws the editor: the client is chosen, the template is the only one there is, the date is the day of the server, the due day follows the setting', fresh.last( 'crm-documents/templates' ).data.category === 'invoice'
-		&& textOf( inMain( fresh, '.head h1' )[0] ) === 'Neu: Rechnung' && inMain( fresh, '#f-client_id' )[0].value === 'K-0001 · Nordlicht Records GmbH' && inMain( fresh, '#f-template_key' )[0].value === 'invoice' && inMain( fresh, '#f-date' )[0].value === '2026-11-24' && inMain( fresh, '#f-due_date' )[0].value === '2026-12-08' );
+		&& textOf( inMain( fresh, '.head h1' )[0] ) === say( 'doc.editor-new', texts['category.invoice'] ) && texts['doc.editor-new'] !== texts['doc.editor-title'] && inMain( fresh, '#f-client_id' )[0].value === 'K-0001 · Nordlicht Records GmbH' && inMain( fresh, '#f-template_key' )[0].value === 'invoice' && inMain( fresh, '#f-date' )[0].value === '2026-11-24' && inMain( fresh, '#f-due_date' )[0].value === '2026-12-08' );
 	check( '...the draft says it is not saved, has no lines yet, and a field for the input of its template and one for the buyer reference that the client brings', textOf( inMain( fresh, '#saved' )[0] ) === texts['doc.editor-unsaved'] && byId( fresh, 'f-inputs.intro' ) !== undefined && inMain( fresh, '#f-buyer_reference' )[0].value === '991-12345-67' && inMain( fresh, '#lines-hint' ).length === 1 );
 
 	click( fresh, inMain( fresh, '#addline' )[0] );
@@ -1628,7 +1631,7 @@ const yes = function( w ) {
 	await settle();
 	const posted = fresh.last( 'crm-documents/save' ).data;
 	check( '...the save posts the draft as it is typed: the texts of the fields, the id of the client, the rate of a line; and the address follows the id the server gives it', fresh.all( 'crm-documents/save' ).length === 1 && posted.category === 'invoice' && posted.client_id === '1' && posted.date === '2026-11-24' && posted.template_key === 'invoice' && posted.due_date === '2026-12-08' && posted.reverse_charge === false
-		&& JSON.stringify( posted.lines ) === JSON.stringify( [ { title : 'Mix', description : '', unit : '', unit_code : '', qty : '2,5', price : '1234,56', vat_rate : 1900 } ] ) && posted.buyer_reference === 'X-1' && fresh.location.hash === '#draft-20' && inMain( fresh, '#saved' )[0].textContent.indexOf( 'Gespeichert' ) === 0 );
+		&& JSON.stringify( posted.lines ) === JSON.stringify( [ { title : 'Mix', description : '', unit : '', unit_code : '', qty : '2,5', price : '1234,56', vat_rate : 1900 } ] ) && posted.buyer_reference === 'X-1' && fresh.location.hash === '#draft-20' && shaped( 'doc.editor-saved' ).test( inMain( fresh, '#saved' )[0].textContent ) === true );
 	check( '...the checklist of the electronic invoice is in the box of the sums, with what the server says is missing', inMain( fresh, '#erechnung li' ).length === 1 && inMain( fresh, '#erechnung li' )[0].dataset.key === 'seller_iban' );
 
 	type( inMain( fresh, '#additem' )[0], 'mix', false );
@@ -1644,7 +1647,7 @@ const yes = function( w ) {
 
 	click( fresh, inMain( fresh, '#finalise' )[0] );
 	await settle();
-	check( 'finalising asks first: the draft is stored, the number is given and the file made, and after that nothing can change', fresh.dialogs.length === 1 && hasText( fresh.dialogs[0], 'Die Nummer wird vergeben' ) && fresh.all( 'crm-documents/finalise' ).length === 0 );
+	check( 'finalising asks first: the draft is stored, the number is given and the file made, and after that nothing can change', fresh.dialogs.length === 1 && hasText( fresh.dialogs[0], texts['doc.finalise-text'] ) && texts['doc.finalise-text'] !== texts['doc.finalise-text-plain'] && fresh.all( 'crm-documents/finalise' ).length === 0 );
 	yes( fresh );
 	await settle();
 	check( '...a day of this year needs no more: finalise is posted with the id and no year, and the card of the document opens', fresh.last( 'crm-documents/finalise' ).data.id === '20' && fresh.last( 'crm-documents/finalise' ).data.closed_year === undefined && fresh.location.hash === '#document-20' );
@@ -1728,7 +1731,7 @@ const yes = function( w ) {
 	check( 'a save is on its way and the person types on: the head says the draft is changed - never "saved" - and one save has been posted', race.all( 'crm-documents/save' ).length === 1 && textOf( inMain( race, '#saved' )[0] ) === texts['doc.editor-changed'] );
 	raceGate.release();
 	await settle();
-	check( '...the answer for the first state does not say the draft is stored: a second save follows at once with what was typed since, and only its answer says "saved"', race.all( 'crm-documents/save' ).length === 2 && race.last( 'crm-documents/save' ).data.lines[0].title === 'Typed while it was on its way' && hasText( inMain( race, '#saved' )[0], 'Gespeichert um' ) );
+	check( '...the answer for the first state does not say the draft is stored: a second save follows at once with what was typed since, and only its answer says "saved"', race.all( 'crm-documents/save' ).length === 2 && race.last( 'crm-documents/save' ).data.lines[0].title === 'Typed while it was on its way' && shaped( 'doc.editor-saved' ).test( textOf( inMain( race, '#saved' )[0] ) ) === true );
 
 	// finalising while a save is on its way waits for it, stores what is unsaved, and then asks - one click is enough, and the button says it is at work
 	const waitGate = held();
@@ -1831,7 +1834,7 @@ const yes = function( w ) {
 	check( '...the next save names the version it had and is refused for the write that is its own: what is stored is what was posted before, so nothing is told as written elsewhere, nothing is dropped, and the save goes on from the stored version',
 		lost.all( 'crm-documents/save' ).length === 3 && lost.all( 'crm-documents/save' )[1].data.version === '4' && lost.last( 'crm-documents/save' ).data.version === '5' && lost.last( 'crm-documents/save' ).data.buyer_reference === 'L-2'
 		&& inMain( lost, '#reload' ).length === 0 && inMain( lost, '#message' )[0].children.length === 0 && byId( lost, 'f-buyer_reference' ).value === 'L-2' && lostHeld.reference === 'L-2' && lostHeld.version === 6 );
-	check( '...and the head says it is stored, as of the answer of the last save', hasText( inMain( lost, '#saved' )[0], 'Gespeichert um' ) && textOf( inMain( lost, '#saved' )[0] ) !== texts['doc.editor-stale'] );
+	check( '...and the head says it is stored, as of the answer of the last save', shaped( 'doc.editor-saved' ).test( textOf( inMain( lost, '#saved' )[0] ) ) === true && textOf( inMain( lost, '#saved' )[0] ) !== texts['doc.editor-stale'] );
 
 	const sameHeld = serverOf( true );
 	const same = open( { hash : '#draft-9', answers : sameHeld.answers } );
@@ -1841,7 +1844,7 @@ const yes = function( w ) {
 	fire( byId( same, 'f-buyer_reference' ), 'blur', { target : byId( same, 'f-buyer_reference' ) } );
 	await settle();
 	check( 'a save that is posted a second time with the very text that was stored but never answered is told as stored: one refusal for its own write, no sentence, no button to reload, and the head says it is saved', same.all( 'crm-documents/save' ).length === 2 && inMain( same, '#reload' ).length === 0
-		&& inMain( same, '#message' )[0].children.length === 0 && hasText( inMain( same, '#saved' )[0], 'Gespeichert um' ) && sameHeld.version === 5 );
+		&& inMain( same, '#message' )[0].children.length === 0 && shaped( 'doc.editor-saved' ).test( textOf( inMain( same, '#saved' )[0] ) ) === true && sameHeld.version === 5 );
 
 	const otherHeld = serverOf( false );
 	const other = open( { hash : '#draft-9', answers : otherHeld.answers } );
@@ -1933,14 +1936,14 @@ const yes = function( w ) {
 	type( byId( moved, 'f-lines.0.title' ), 'Changed since', false );
 	moved.later();
 	await settle();
-	check( 'a refusal of a state that the person has typed on since is not shown - it would name a position that is no longer there - and the state that stands is sent at once', moved.all( 'crm-documents/save' ).length === 2 && moved.last( 'crm-documents/save' ).data.lines[0].title === 'Changed since' && hasText( inMain( moved, '#message' )[0], 'Position 3' ) === false );
+	check( 'a refusal of a state that the person has typed on since is not shown - it would name a position that is no longer there - and the state that stands is sent at once', moved.all( 'crm-documents/save' ).length === 2 && moved.last( 'crm-documents/save' ).data.lines[0].title === 'Changed since' && hasText( inMain( moved, '#message' )[0], say( 'error.crm_documents_line_long', 3 ) ) === false );
 
 	// a save that the person did not ask for and that is refused says why in the head
 	const quiet = open( { hash : '#draft-9', answers : answers( { 'crm-documents/save' : function() { return [ 400, { error : 'x', code : 'crm_documents_line_long', params : [ 1 ], field : 'lines.0.title' } ] } } ) } );
 	await settle();
 	type( byId( quiet, 'f-buyer_reference' ), 'Q-1' );
 	await settle();
-	check( 'an autosave that is refused says why in the head, with the sentence of the server', hasText( inMain( quiet, '#saved' )[0], texts['doc.editor-changed'] ) && hasText( inMain( quiet, '#saved' )[0], 'Position 1' ) && inMain( quiet, '#message' )[0].children.length === 0 );
+	check( 'an autosave that is refused says why in the head, with the sentence of the server', hasText( inMain( quiet, '#saved' )[0], texts['doc.editor-changed'] ) && hasText( inMain( quiet, '#saved' )[0], say( 'error.crm_documents_line_long', 1 ) ) && inMain( quiet, '#message' )[0].children.length === 0 );
 
 	// a title of nothing that can be seen is no title: the editor does not offer to save it, the server would refuse it
 	check( 'a title that is only invisible characters is blank, as a title that is only blanks is - the server takes them out and refuses an empty title', model.ready( Object.assign( model.draftNew( 'privacy', SETTINGS ), { client_id : '1', title : '​­' } ) ) === false && model.ready( Object.assign( model.draftNew( 'privacy', SETTINGS ), { client_id : '1', title : 'A​' } ) ) === true );
@@ -1955,7 +1958,7 @@ const yes = function( w ) {
 	// the address of a new document names a project as the project has it, with a hyphen
 	const hyphen = open( { hash : '#new-invoice-k1-pwinter-ep' } );
 	await settle();
-	check( 'a project of the CRM may have a hyphen in its id (Projects::ID): the address of a new document names it, and the editor opens', inMain( hyphen, '.head h1' ).length === 1 && textOf( inMain( hyphen, '.head h1' )[0] ) === 'Neu: Rechnung' );
+	check( 'a project of the CRM may have a hyphen in its id (Projects::ID): the address of a new document names it, and the editor opens', inMain( hyphen, '.head h1' ).length === 1 && textOf( inMain( hyphen, '.head h1' )[0] ) === say( 'doc.editor-new', texts['category.invoice'] ) );
 
 	// a refusal at the field it is about
 	const refused = open( { hash : '#draft-9', answers : answers( { 'crm-documents/finalise' : function() { return [ 400, { error : 'x', code : 'crm_documents_glyph', params : [ 'Ω', 'U+03A9', 'Position 1, Beschreibung' ], field : 'lines.0.description' } ] } } ) } );
@@ -1978,7 +1981,7 @@ const yes = function( w ) {
 	const existing = open( { hash : '#draft-9' } );
 	await settle();
 	check( 'the editor of a draft that exists shows its lines as they are typed in the language: 12,5 and 80,00 in German, its sums, its title and the client\'s open sum', byId( existing, 'f-lines.0.qty' ).value === '12,5' && byId( existing, 'f-lines.0.price' ).value === '80,00' && byId( existing, 'f-lines.1.vat_rate' ) !== undefined
-		&& textOf( inMain( existing, '.head h1' )[0] ) === 'Entwurf · Rechnung' && byId( existing, 'f-lines.0.description' ).value === 'Ten tracks\nstereo' );
+		&& textOf( inMain( existing, '.head h1' )[0] ) === say( 'doc.editor-title', texts['category.invoice'] ) && texts['doc.editor-new'] !== texts['doc.editor-title'] && byId( existing, 'f-lines.0.description' ).value === 'Ten tracks\nstereo' );
 	const english = open( { hash : '#draft-9', locale : 'en_US' } );
 	await settle();
 	check( '...and in English as 12.5 and 80.00, which the server reads as the same numbers; a quantity of three decimals is written with the comma: 0,001', byId( english, 'f-lines.0.qty' ).value === '12.5' && byId( english, 'f-lines.0.price' ).value === '80.00' && model.money.fieldQty( 1 ) === '0,001' && model.money.parseQty( model.money.fieldQty( 1 ) ) === 1 );
@@ -2097,7 +2100,7 @@ const yes = function( w ) {
 	await settle();
 	const TILE_LINKS = { open : '#documents/open/all', overdue : '#documents/overdue/all', offers : '#documents/offersopen/all', paid : '#documents/paid/2026', drafts : '#documents/drafts/all' };
 	check( 'the overview has five tiles of the documents, from the answer of crm/overview: what is open, what is overdue since when, the open offers, what was paid this year, the drafts - each leads to its chip of the list', [ 'open', 'overdue', 'offers', 'paid', 'drafts' ].every( function( key ) { return inMain( overview, '#tile-'+ key ).length === 1 && inMain( overview, '#tile-'+ key )[0].getAttribute( 'href' ) === TILE_LINKS[key] } )
-		&& hasText( inMain( overview, '#tile-open' )[0], '1.272,17' ) && hasText( inMain( overview, '#tile-overdue' )[0], '1.027,97' ) && hasText( inMain( overview, '#tile-overdue' )[0], '11.11.2026' ) && hasText( inMain( overview, '#tile-paid' )[0], 'Bezahlt 2026' ) && hasText( inMain( overview, '#tile-drafts' )[0], '24.11.2026' ) );
+		&& hasText( inMain( overview, '#tile-open' )[0], '1.272,17' ) && hasText( inMain( overview, '#tile-overdue' )[0], '1.027,97' ) && hasText( inMain( overview, '#tile-overdue' )[0], '11.11.2026' ) && hasText( inMain( overview, '#tile-paid' )[0], say( 'doc.tile-paid', 2026 ) ) && hasText( inMain( overview, '#tile-drafts' )[0], '24.11.2026' ) );
 	const chosen = open( { hash : '#documents/overdue' } );
 	await settle();
 	check( '...a link of a tile opens the list with its chip chosen: the overdue invoices', inMain( chosen, '#documents-chips button.on' )[0].dataset.chip === 'overdue' && inMain( chosen, 'tbody tr' ).length === 1 );
@@ -2110,6 +2113,7 @@ const yes = function( w ) {
 	const ownEn = Object.keys( own.en_US ).filter( function( key ) { return key.startsWith( 'doc.' ) } );
 
 	check( 'both languages have the same words, and the words of the script are in them: '+ ownDe.length+ ' keys', ownDe.join() === ownEn.join() && [ ...used ].filter( function( key ) { return prefixes.some( function( prefix ) { return key === prefix } ) === false && own.de_DE[key] === undefined && texts[key] === undefined } ).length === 0 );
+	check( 'no word of the package or of the core is empty, in either language: each word a screen is held against says something', [ texts, textsEn ].every( function( words ) { return Object.keys( words ).length > 0 && Object.values( words ).every( function( one ) { return String( one ).trim() !== '' } ) } ) );
 	check( 'every word that starts with doc. is used by the script, by its key or by the start of it: none is left over', ownDe.filter( function( key ) { return used.has( key ) === false && prefixes.some( function( prefix ) { return key.startsWith( prefix ) } ) === false } ).length === 0 );
 	check( 'a word of the package has no key of the core: no file is refused as a whole for a key twice', Object.keys( own.de_DE ).concat( Object.keys( own.en_US ) ).every( function( key ) { return wordsIn( path.join( coreDir, 'Surface/text/de_DE.php' ) )[key] === undefined && wordsIn( path.join( coreDir, 'Surface/text/en_US.php' ) )[key] === undefined } ) );
 	check( 'the places of a sentence are the same in both languages (%s, %n$s): a sentence with a place more or less would say a gap', Object.keys( own.de_DE ).every( function( key ) { return ( String( own.de_DE[key] ).match( /%\d?\$?s/g ) || [] ).length === ( String( own.en_US[key] ).match( /%\d?\$?s/g ) || [] ).length } ) );
@@ -2138,7 +2142,7 @@ const yes = function( w ) {
 
 	const englishList = open( { hash : '#documents', locale : 'en_US' } );
 	await settle();
-	check( 'in English the list says Documents and the day month first, the money with the comma for the groups and the point for the cents', textOf( inMain( englishList, 'h1' )[0] ) === 'Documents' && textOf( inMain( englishList, 'tr[data-id="3"] td' )[5] ) === '10/28/2026' && /1,265\.97/.test( textOf( inMain( englishList, 'tr[data-id="3"]' )[0] ) ) );
+	check( 'in English the list says Documents and the day month first, the money with the comma for the groups and the point for the cents', textOf( inMain( englishList, 'h1' )[0] ) === textsEn['doc.title'] && textsEn['doc.title'] !== texts['doc.title'] && textOf( inMain( englishList, 'tr[data-id="3"] td' )[5] ) === '10/28/2026' && /1,265\.97/.test( textOf( inMain( englishList, 'tr[data-id="3"]' )[0] ) ) );
 
 	const markup = open( { hash : '#documents', answers : answers( { 'crm-documents/list' : function() { return [ 200, listBody( { documents : [ row( 30, 'invoice', 'open', { number : 'R-2026-0030', client_title : '<img src=x onerror=alert(1)>', title : '<b>bold</b>', gross : 1000, project : '3', project_title : '<i>proj</i>' } ) ] } ) ] } } ) } );
 	await settle();
@@ -2255,8 +2259,8 @@ const yes = function( w ) {
 		check( 'the filter keeps the focus through the list that is drawn anew: the next key goes on from the choice that was made', inMain( w, '#d-division' )[0].focused === true );
 		check( 'a choice of all divisions asks for the documents with no word of a division: the column says the title, a dash for none and the word for a key no division has',
 			w.last( 'crm-documents/list' ).data.division === undefined && 'division' in w.last( 'crm-documents/list' ).data === false && ids() === ALL_IDS
-			&& textOf( inMain( w, 'tbody tr[data-id="9"]' )[0] ).indexOf( 'Alpha Title' ) !== -1 && textOf( inMain( w, 'tbody tr[data-id="8"]' )[0] ).indexOf( '–' ) !== -1 && textOf( inMain( w, 'tbody tr[data-id="4"]' )[0] ).indexOf( 'Unbekannt (gone)' ) !== -1 );
-		check( 'a key that a document holds and no division has is a choice of the filter once the list shows it', optionsOf( filter() ) === '*='+ texts['division.all']+ '|='+ texts['division.none']+ '|alpha=Alpha Title|beta=Beta Title|gone=Unbekannt (gone)' );
+			&& textOf( inMain( w, 'tbody tr[data-id="9"]' )[0] ).indexOf( 'Alpha Title' ) !== -1 && textOf( inMain( w, 'tbody tr[data-id="8"]' )[0] ).indexOf( '–' ) !== -1 && textOf( inMain( w, 'tbody tr[data-id="4"]' )[0] ).indexOf( say( 'division.unknown', 'gone' ) ) !== -1 );
+		check( 'a key that a document holds and no division has is a choice of the filter once the list shows it', optionsOf( filter() ) === '*='+ texts['division.all']+ '|='+ texts['division.none']+ '|alpha=Alpha Title|beta=Beta Title|gone='+ say( 'division.unknown', 'gone' ) );
 
 		select( filter(), 'gone' );
 		await settle();
@@ -2266,7 +2270,7 @@ const yes = function( w ) {
 		select( filter(), '' );
 		await settle();
 
-		check( 'the key stays a choice when the list is read for another division: the documents of it are not in that list', optionsOf( filter() ) === '*='+ texts['division.all']+ '|='+ texts['division.none']+ '|alpha=Alpha Title|beta=Beta Title|gone=Unbekannt (gone)' );
+		check( 'the key stays a choice when the list is read for another division: the documents of it are not in that list', optionsOf( filter() ) === '*='+ texts['division.all']+ '|='+ texts['division.none']+ '|alpha=Alpha Title|beta=Beta Title|gone='+ say( 'division.unknown', 'gone' ) );
 		check( 'none is asked for with the empty text, which is the documents that have none - never all of them', w.last( 'crm-documents/list' ).data.division === '' && 'division' in w.last( 'crm-documents/list' ).data && ids() === '8,5,11,2' );
 
 		// The switch: a choice of it is the filter of the list, and the list is drawn anew
@@ -2448,7 +2452,7 @@ const yes = function( w ) {
 		const w = open( { hash : '#draft-9', divisions : DIVS, answers : server.answers } );
 		await settle();
 
-		check( 'a draft that holds a key that no division has shows it as unknown and stands on it', fieldDivision( w ).value === 'gone' && optionsOf( fieldDivision( w ) ) === '='+ texts['division.none']+ '|alpha=Alpha Title|beta=Beta Title|gone=Unbekannt (gone)' );
+		check( 'a draft that holds a key that no division has shows it as unknown and stands on it', fieldDivision( w ).value === 'gone' && optionsOf( fieldDivision( w ) ) === '='+ texts['division.none']+ '|alpha=Alpha Title|beta=Beta Title|gone='+ say( 'division.unknown', 'gone' ) );
 
 		type( byId( w, 'f-lines.0.title' ), 'Mixing second' );
 		await settle();
@@ -2616,7 +2620,7 @@ const yes = function( w ) {
 		const w = open( { hash : '#document-3', divisions : DIVS, answers : server.answers } );
 		await settle();
 
-		check( 'a key that no division has is on the card as unknown, and is the value of the choice', inMain( w, '#document-division' )[0].value === 'gone' && optionsOf( inMain( w, '#document-division' )[0] ).indexOf( 'gone=Unbekannt (gone)' ) !== -1 );
+		check( 'a key that no division has is on the card as unknown, and is the value of the choice', inMain( w, '#document-division' )[0].value === 'gone' && optionsOf( inMain( w, '#document-division' )[0] ).indexOf( 'gone='+ say( 'division.unknown', 'gone' ) ) !== -1 );
 	}
 
 	// the correction of an invoice with two credit notes says that both move
@@ -2641,7 +2645,7 @@ const yes = function( w ) {
 		const rows = inMain( w, '.logbook-row' ).map( textOf );
 
 		check( 'the logbook says the correction of a division as a sentence: the titles of both divisions, the word for none, the word for a key no division has - and the credit notes that went with it', rows.length === 3
-			&& rows[0].indexOf( texts['logbook.kind-document-division-credits'].replace( '%s', 'Alpha Title' ).replace( '%s', 'Unbekannt (gone)' ).replace( '%s', '2' ) ) !== -1
+			&& rows[0].indexOf( texts['logbook.kind-document-division-credits'].replace( '%s', 'Alpha Title' ).replace( '%s', say( 'division.unknown', 'gone' ) ).replace( '%s', '2' ) ) !== -1
 			&& rows[1].indexOf( texts['logbook.kind-document-division-credit'].replace( '%s', texts['division.none'] ).replace( '%s', 'Beta Title' ) ) !== -1
 			&& rows[2].indexOf( texts['logbook.kind-document-division'].replace( '%s', 'Beta Title' ).replace( '%s', texts['division.none'] ) ) !== -1 );
 		check( 'no raw kind and no place of a sentence is left, and the entry links to the document by its number', rows.every( function( row ) { return row.indexOf( 'document-division' ) === -1 && row.indexOf( '%s' ) === -1 } ) && inMain( w, '.logbook-link' )[0].getAttribute( 'href' ) === '#document-3' && textOf( inMain( w, '.logbook-link' )[0] ) === 'R-2026-0001' );

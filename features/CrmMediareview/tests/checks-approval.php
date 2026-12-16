@@ -185,8 +185,10 @@ $held = [
 	'rename' => cfAnswer( $web, 'crm-files/rename', [ 'id' => $songOne, 'name' => 'Other.01.mp3' ] ),
 ];
 $still = \Nino\Modules\Files::file( $web, $songOne );
+// The sentence of the refusal is the word of the surface of the package in the language of the request
+$heldWhy = (string) ( ( include __DIR__. '/../Surface/text/de_DE.php' )['mediareview.held-approved'] ?? '' );
 check( 'an approved version is not deleted, moved or renamed: 409 crm_mediareview_approved for each, with a sentence, and the file stays where it is with its name',
-	array_values( array_unique( $held ) ) === [ '409 crm_mediareview_approved' ] && $still !== null && $still['folder'] === $folder && $still['name'] === 'Song.01.mp3' && str_contains( (string) ( cfPost( $web, 'crm-files/delete', [ 'id' => $songOne ] )[1]['error'] ?? '' ), 'abgenommen' ) === true );
+	array_values( array_unique( $held ) ) === [ '409 crm_mediareview_approved' ] && $still !== null && $still['folder'] === $folder && $still['name'] === 'Song.01.mp3' && trim( $heldWhy ) !== '' && ( cfPost( $web, 'crm-files/delete', [ 'id' => $songOne ] )[1]['error'] ?? '' ) === $heldWhy );
 $spareAnswers = [ cfAnswer( $web, 'crm-files/rename', [ 'id' => $spareFile['id'], 'name' => 'Spare2.01.mp3' ] ), cfAnswer( $web, 'crm-files/move', [ 'id' => $spareFile['id'], 'folder' => $target['id'] ] ), cfAnswer( $web, 'crm-files/delete', [ 'id' => $spareFile['id'] ] ) ];
 check( 'a version nobody approved is renamed, moved and deleted as before', $spareAnswers === [ '200 -', '200 -', '200 -' ] && \Nino\Modules\Files::file( $web, $spareFile['id'] ) === null );
 check( 'the bytes of an approved version can still be removed from the server: the evidence keeps the SHA-256 of the version', cfAnswer( $web, 'crm-files/remove', [ 'id' => $files['two']['id'] ] ) === '200 -' && Approval::approved( $web, $files['two']['id'] ) === true );

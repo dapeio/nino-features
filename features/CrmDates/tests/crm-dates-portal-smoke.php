@@ -46,6 +46,18 @@ $GLOBALS['pdSet'] = $clock( '2026-12-05T12:00' );
 $slugs = static fn( array $r ): array => preg_match_all( '~data-date="([^"]*)"~', (string) $r[2], $found ) > 0 ? $found[1] : [];
 $has = static fn( array $r, string $needle ): bool => str_contains( (string) $r[2], $needle );
 
+// The words of the feature, as its text file has them: what a page says is held against them, and no wording is spelled out here. $word() is the text of a key with its
+// placeholders filled, $piece() the longest run of it between its placeholders - what a page shows of it whatever is put in
+$words = include dirname( __DIR__ ). '/install/text/de_DE.php';
+$word = static fn( string $name, array $with = [] ): string => strtr( (string) $words['[[/feature/crm-dates/'. $name. ']]'], $with );
+$wordsEn = include dirname( __DIR__ ). '/install/text/en_US.php';
+$wordEn = static fn( string $name ): string => (string) $wordsEn['[[/feature/crm-dates/'. $name. ']]'];
+$piece = static function( string $name ) use ( $words ): string {
+	$parts = preg_split( '~\{[a-z-]+\}|%[sdn]~', (string) $words['[[/feature/crm-dates/'. $name. ']]'] ) ?: [ '' ];
+	usort( $parts, static fn( string $a, string $b ): int => strlen( $b ) <=> strlen( $a ) );
+	return trim( $parts[0] );
+};
+
 /**
  *	A world with the clients Ada (K-0001), Bob (K-0002) and Carla (K-0003, switched off), the dates of the suite, and the accounts ann (Ada), bob (Bob) and carl (Carla), linked to their clients
  *
@@ -144,16 +156,17 @@ check( 'an account sees the dates of its group that are not over, soonest first:
 check( 'it sees no date of another client, of the group of Members, of a group that is no slug, of none, none that was made by hand with no row, none a row names for an element of another group or of none, and none beyond the days Events looks ahead',
 	array_intersect( $slugs( $page ), [ 'bob-soon', 'carl-soon', 'open-house', 'team', 'typed', 'ada-by-hand', 'swapped', 'open-with-row', 'ada-farther', 'ada-past', 'ada-yesterday', 'dan-past' ] ) === [] );
 check( 'the page is the page of the portal: the head with its title, the entry of the navigation marked as the page, the style of the package linked, and nothing said to the log',
-	$has( $page, 'class="crm-head__title">Termine</h1>' ) && preg_match( '~<a[^>]*href="/portal/dates"[^>]*aria-current="page"~', (string) $page[2] ) === 1 && $has( $page, '/public/.cache/crm-portal.css' ) && str_contains( (string) @file_get_contents( $where. '/public/.cache/crm-portal.css' ), '.crm-dates__row' ) && ninoWarnings() === [] );
+	trim( (string) $words['[[/_nino/webpage/portal/dates/title]]'] ) !== '' && $has( $page, 'class="crm-head__title">'. $words['[[/_nino/webpage/portal/dates/title]]']. '</h1>' ) && preg_match( '~<a[^>]*href="/portal/dates"[^>]*aria-current="page"~', (string) $page[2] ) === 1 && $has( $page, '/public/.cache/crm-portal.css' ) && str_contains( (string) @file_get_contents( $where. '/public/.cache/crm-portal.css' ), '.crm-dates__row' ) && ninoWarnings() === [] );
 check( 'a date that has begun and is not over, and a day that is today, carry the word that they are running; the ones that follow do not', substr_count( (string) $page[2], 'crm-pill--info' ) === 2 && $has( $page, 'id="date-ada-today" data-date="ada-today"' ) && preg_match( '~crm-dates__row--running" id="date-ada-today"~', (string) $page[2] ) === 1 && preg_match( '~crm-dates__row--running" id="date-ada-running"~', (string) $page[2] ) === 1 && preg_match( '~crm-dates__row crm-card" id="date-ada-soon"~', (string) $page[2] ) === 1 );
-check( 'a day has no time but the word for all day, a date with an end the time to it, a date that goes on over days the day of its end - in the words of the page', $has( $page, '05.12.2026, ganztägig' ) && $has( $page, '05.12.2026, 10:00–14:00' ) && $has( $page, '08.12.2026, 09:00 bis 10.12.2026, 17:00' ) );
+check( 'a day has no time but the word for all day, a date with an end the time to it, a date that goes on over days the day of its end - in the words of the page', trim( $word( 'portal/all-day' ) ) !== '' && trim( $word( 'portal/until' ) ) !== '' && $has( $page, '05.12.2026, '. $word( 'portal/all-day' ) ) && $has( $page, '05.12.2026, 10:00–14:00' ) && $has( $page, '08.12.2026, 09:00 '. $word( 'portal/until' ). ' 10.12.2026, 17:00' ) );
 check( 'the place stands with the dates that have one, and each date has its link to the calendar file - the one Events draws, for every slug of the list, a name of digits only included', $has( $page, 'crm-dates__place' ) && substr_count( (string) $page[2], 'crm-dates__place' ) === 2 && substr_count( (string) $page[2], 'class="event-ics"' ) === 9 && $has( $page, 'href="/.events/20261224.ics"' ) && $has( $page, 'href="/.events/ada-running.ics"' ) );
 check( 'the subscription to the calendar is the action in the head of the page, drawn by Events, and stands once', substr_count( (string) $page[2], 'class="event-feed"' ) === 1 && strpos( (string) $page[2], 'class="event-feed"' ) < strpos( (string) $page[2], 'crm-dates__list' ) && preg_match( '~crm-head__actions">.*class="event-feed" href="https://example\.org/club/\.events\.ics\?k=[0-9a-f]{64}"~s', (string) $page[2] ) === 1 );
 check( 'a value of a date does not become markup: the title and the place come out as text, the bracket as an entity, and nothing of them is read as a component (no warning of the kernel)', $has( $page, '<span class="crm-dates__title">Kickoff &#91;x] &lt;b&gt;&quot;q&quot;&lt;/b&gt; {{y}}</span>' ) && $has( $page, 'Hall &lt;1&gt; &#91;&#91;z]] &quot;q&quot;' ) && $has( $page, '<b>' ) === false && ninoWarnings() === [] );
 $main = static fn( array $r ): string => (string) ( preg_match( '~<main.*</main>~s', (string) $r[2], $found ) === 1 ? $found[0] : '' );
 check( 'no raw key of a text and no place of the markup is left in the main part of the page', $main( $page ) !== '' && preg_match( '~\[\[|/feature/crm-dates/|/_nino/webpage/portal/dates~', $main( $page ) ) === 0 );
 $english = $serve( 'ann', '/portal/dates', [ 'locale' => 'en_US' ] );
-check( 'in English the page has the same dates and the English words: the title, all day, until, running and the subscription', $english[0] === 200 && $slugs( $english ) === $expected && $has( $english, 'class="crm-head__title">Dates</h1>' ) && $has( $english, 'all day' ) && $has( $english, ' until Dec 10, 2026, 5:00' ) && $has( $english, '>running</span>' ) && preg_match( '~\[\[|/feature/crm-dates/~', $main( $english ) ) === 0 );
+check( 'in English the page has the same dates and the English words: the title, all day, until, running and the subscription', $english[0] === 200 && $slugs( $english ) === $expected && $wordsEn['[[/_nino/webpage/portal/dates/title]]'] !== $words['[[/_nino/webpage/portal/dates/title]]'] && $has( $english, 'class="crm-head__title">'. $wordsEn['[[/_nino/webpage/portal/dates/title]]']. '</h1>' )
+	&& array_filter( [ 'portal/all-day', 'portal/until', 'portal/running' ], static fn( string $name ): bool => trim( $wordEn( $name ) ) === '' || $wordEn( $name ) === $word( $name ) ) === [] && $has( $english, $wordEn( 'portal/all-day' ) ) && $has( $english, ' '. $wordEn( 'portal/until' ). ' Dec 10, 2026, 5:00' ) && $has( $english, '>'. $wordEn( 'portal/running' ). '</span>' ) && preg_match( '~\[\[|/feature/crm-dates/~', $main( $english ) ) === 0 );
 $bob = $serve( 'bob', '/portal/dates' );
 check( 'the account of another client sees its own dates and none of the first: the group of the element and the row of the client are the client\'s own, and a row that names the client for an element of another group is no date of it', $slugs( $bob ) === [ 'bob-soon' ] );
 check( 'a parameter that names another client, group or date changes nothing of what the page lists', $slugs( $serve( 'ann', '/portal/dates?client=2&group=k-0002&id=bob-soon&k=1&slug=bob-soon' ) ) === $expected && $slugs( $serve( 'bob', '/portal/dates?client=1&group=k-0001' ) ) === [ 'bob-soon' ] );
@@ -231,8 +244,8 @@ echo "The start page: the card and the key figure\n";
 $start = $serve( 'ann', '/portal' );
 $cardRows = preg_match_all( '~class="crm-start__link" href="(/portal/dates#date-[^"]*)"~', (string) $start[2], $links ) > 0 ? $links[1] : [];
 check( 'the card lists the dates of the next 30 days, the first five of them, each with the way to its row on the page of the dates - the one beyond the 30 days is not in it', $start[0] === 200 && $cardRows === [ '/portal/dates#date-ada-today', '/portal/dates#date-ada-running', '/portal/dates#date-ada-soon', '/portal/dates#date-ada-multi', '/portal/dates#date-ada-later' ] && $has( $start, 'Far away' ) === false );
-check( 'a row of the card says where a date begins and no more - the portal does not let the line wrap, so a date over days has its first day and hour there, and the whole of it on the page', $has( $start, '<span class="crm-start__extra">08.12.2026, 09:00</span>' ) && $has( $start, '<span class="crm-start__extra">05.12.2026, ganztägig</span>' ) && $has( $start, 'crm-start__extra">07.12.2026, 09:00</span>' ) && preg_match( '~crm-start__extra">[^<]* bis ~u', (string) $start[2] ) === 0 );
-check( 'the card says how many dates are left out, and links to the page of the dates', $has( $start, '… und 3 weitere' ) && preg_match( '~<a[^>]*href="/portal/dates"[^>]*>[^<]*… und 3 weitere~', (string) $start[2] ) === 1 );
+check( 'a row of the card says where a date begins and no more - the portal does not let the line wrap, so a date over days has its first day and hour there, and the whole of it on the page', $has( $start, '<span class="crm-start__extra">08.12.2026, 09:00</span>' ) && $has( $start, '<span class="crm-start__extra">05.12.2026, '. $word( 'portal/all-day' ). '</span>' ) && $has( $start, 'crm-start__extra">07.12.2026, 09:00</span>' ) && preg_match( '~crm-start__extra">[^<]* '. preg_quote( $word( 'portal/until' ), '~' ). ' ~u', (string) $start[2] ) === 0 );
+check( 'the card says how many dates are left out, and links to the page of the dates', str_contains( $word( 'card/more' ), '{count}' ) && $has( $start, $word( 'card/more', [ '{count}' => '3' ] ) ) && preg_match( '~<a[^>]*href="/portal/dates"[^>]*>[^<]*'. preg_quote( $word( 'card/more', [ '{count}' => '3' ] ), '~' ). '~', (string) $start[2] ) === 1 );
 check( 'a value of a date is text in the card as well: no tag, no bracket of a component, and nothing said to the log', $has( $start, 'Kickoff &#91;x] &lt;b&gt;&quot;q&quot;&lt;/b&gt; {{y}}' ) && $has( $start, '<b>' ) === false && ninoWarnings() === [] );
 check( 'a figure that is no more than a date makes no row of key figures: the portal draws the row where another figure stands by itself', $next( $start ) === [] );
 
@@ -244,10 +257,10 @@ $today = $tileAt( '2026-12-05T12:00' );
 $tomorrow = $tileAt( '2026-12-06T12:00' );
 $days = $tileAt( '2026-12-01T12:00' );
 $in = $tileAt( '2026-12-02T23:59' );
-check( 'where a figure stands by itself the key figure is the next date: its label, its day, and when it is - today for the day that is today', ( $today[0] ?? '' ) === 'Nächster Termin' && preg_match( '~^0?5\.( ?Dez\.?|12\.)$~u', $today[1] ?? '' ) === 1 && ( $today[2] ?? '' ) === 'heute' );
-check( 'tomorrow for the date of the day after, and the number of days for the ones after that - counted in days of the site, not in hours', preg_match( '~^0?7\.( ?Dez\.?|12\.)$~u', $tomorrow[1] ?? '' ) === 1 && ( $tomorrow[2] ?? '' ) === 'morgen' && ( $days[2] ?? '' ) === 'in 3 Tagen' && ( $in[2] ?? '' ) === 'in 2 Tagen' );
+check( 'where a figure stands by itself the key figure is the next date: its label, its day, and when it is - today for the day that is today', ( $today[0] ?? '' ) === $word( 'tile/label' ) && $word( 'tile/label' ) !== '' && preg_match( '~^0?5\.( ?Dez\.?|12\.)$~u', $today[1] ?? '' ) === 1 && ( $today[2] ?? '' ) === $word( 'tile/today' ) && $word( 'tile/today' ) !== '' );
+check( 'tomorrow for the date of the day after, and the number of days for the ones after that - counted in days of the site, not in hours', preg_match( '~^0?7\.( ?Dez\.?|12\.)$~u', $tomorrow[1] ?? '' ) === 1 && ( $tomorrow[2] ?? '' ) === $word( 'tile/tomorrow' ) && $word( 'tile/tomorrow' ) !== $word( 'tile/today' ) && ( $days[2] ?? '' ) === $word( 'tile/days', [ '{days}' => '3' ] ) && ( $in[2] ?? '' ) === $word( 'tile/days', [ '{days}' => '2' ] ) && str_contains( $word( 'tile/days' ), '{days}' ) === true );
 $running = $tileAt( '2026-12-09T12:00' );
-check( 'a date that began on an earlier day and is running is the next one, and it is today - never a number of days below nothing', preg_match( '~^0?8\.( ?Dez\.?|12\.)$~u', $running[1] ?? '' ) === 1 && ( $running[2] ?? '' ) === 'heute' );
+check( 'a date that began on an earlier day and is running is the next one, and it is today - never a number of days below nothing', preg_match( '~^0?8\.( ?Dez\.?|12\.)$~u', $running[1] ?? '' ) === 1 && ( $running[2] ?? '' ) === $word( 'tile/today' ) );
 check( 'the key figure links to the page of the dates', preg_match( '~data-kpi="dates"~', (string) $serve( 'ann', '/portal', $withRow )[2] ) === 1 && preg_match( '~<a[^>]*href="/portal/dates"[^>]*data-kpi="dates"~', (string) $serve( 'ann', '/portal', $withRow )[2] ) === 1 );
 $dan = $serve( 'dan', '/portal', $withRow );
 check( 'a client with no date that is coming has no card and no key figure, and the start page is drawn all the same', $dan[0] === 200 && $has( $dan, 'data-card="dates"' ) === false && $next( $dan ) === [] && ninoWarnings() === [] );
@@ -267,7 +280,7 @@ $good = (string) file_get_contents( $file );
 file_put_contents( $file, "<?php\nreturn 'x';\n" );
 $broken = $serve( 'ann', '/portal/dates' );
 $brokenStart = $serve( 'ann', '/portal', $withRow );
-check( 'where the type of Events cannot be read the page says so and lists nothing - it is not the sentence that nothing is coming - and the start page has no card and no figure', $broken[0] === 200 && $slugs( $broken ) === [] && $has( $broken, 'gerade nicht laden' ) && $has( $broken, 'Im Moment stehen keine Termine an' ) === false && $has( $brokenStart, 'data-card="dates"' ) === false && $next( $brokenStart ) === [] );
+check( 'where the type of Events cannot be read the page says so and lists nothing - it is not the sentence that nothing is coming - and the start page has no card and no figure', $broken[0] === 200 && $slugs( $broken ) === [] && $has( $broken, $piece( 'portal/unavailable' ) ) && $has( $broken, $piece( 'portal/empty' ) ) === false && $piece( 'portal/unavailable' ) !== $piece( 'portal/empty' ) && $has( $brokenStart, 'data-card="dates"' ) === false && $next( $brokenStart ) === [] );
 file_put_contents( $file, $good );
 check( 'with the type restored the page lists the dates it listed before the file was damaged', $slugs( $serve( 'ann', '/portal/dates' ) ) === $expected );
 $warnings = ninoWarnings();
@@ -288,7 +301,7 @@ $inTokyo = static function( string $who, string $uri, array $o = [] ) use ( $whe
 };
 $zoned = $inTokyo( 'dan', '/portal', $withRow + [ 'set' => $tokyo ] );
 $zonedPage = $inTokyo( 'dan', '/portal/dates', [ 'set' => $tokyo ] );
-check( 'the dates are read in the zone of the site, not the one php runs in: a date after midnight there is the next day, the key figure says tomorrow and names the 10th', date_default_timezone_get() === 'UTC' && ( $next( $zoned )[2] ?? '' ) === 'morgen' && preg_match( '~^0?10\.( ?Dez\.?|12\.)$~u', $next( $zoned )[1] ?? '' ) === 1 );
+check( 'the dates are read in the zone of the site, not the one php runs in: a date after midnight there is the next day, the key figure says tomorrow and names the 10th', date_default_timezone_get() === 'UTC' && ( $next( $zoned )[2] ?? '' ) === $word( 'tile/tomorrow' ) && preg_match( '~^0?10\.( ?Dez\.?|12\.)$~u', $next( $zoned )[1] ?? '' ) === 1 );
 check( 'and the page of the dates writes its day and its hour as the site has them: the 10th, half past midnight', $has( $zonedPage, 'datetime="2026-12-10T00:30"' ) && $has( $zonedPage, '10.12.2026, 00:30' ) );
 $ask = static fn( array $r ): string => \Nino\Modules\CrmPortal\Greeting::zone( $r[3] )->getName();
 check( 'the portal asks the zone of the site through the hook and the package answers it: the zone of Events, with the portal and with the page alike', $ask( $zonedPage ) === 'Asia/Tokyo' );
@@ -396,7 +409,7 @@ $failed = pdServe( $whereF, $accF['ann']['session'], '/portal/dates' );
 $failedWarnings = ninoWarnings();
 $failedStart = pdServe( $whereF, $accF['ann']['session'], '/portal' );
 $failedStartWarnings = ninoWarnings();
-check( 'where the table of the dates cannot be read the page says the dates cannot be reached - it is no empty list, no sentence that nothing is coming, and no page of an error - and says so to the log', $failed[0] === 200 && $slugs( $failed ) === [] && $has( $failed, 'gerade nicht laden' ) && $has( $failed, 'Im Moment stehen keine Termine an' ) === false && count( $failedWarnings ) === 1 && str_starts_with( $failedWarnings[0], 'CrmDates: the dates of a client could not be read (PDOException)' ) );
+check( 'where the table of the dates cannot be read the page says the dates cannot be reached - it is no empty list, no sentence that nothing is coming, and no page of an error - and says so to the log', $failed[0] === 200 && $slugs( $failed ) === [] && $has( $failed, $piece( 'portal/unavailable' ) ) && $has( $failed, $piece( 'portal/empty' ) ) === false && count( $failedWarnings ) === 1 && str_starts_with( $failedWarnings[0], 'CrmDates: the dates of a client could not be read (PDOException)' ) );
 check( 'and the start page is drawn without the card and the figure, the portal saying so in its log', $failedStart[0] === 200 && $has( $failedStart, 'data-card="dates"' ) === false && $next( $failedStart ) === [] && count( array_filter( $failedStartWarnings, static fn( string $warning ): bool => str_contains( $warning, '(dates)' ) ) ) === 3 );
 
 [ $whereR, $ownerR, $accR, $idsR ] = $world( 'pd-removed', [ 'basis', 'members', 'events', 'crm', 'crm-portal', 'crm-dates' ] );

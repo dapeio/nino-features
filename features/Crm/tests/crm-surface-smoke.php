@@ -413,6 +413,32 @@ function srfKind( int $status, mixed $body ): string {
 }
 
 /**
+ *	The colour the first :root rule of a stylesheet says for a token, in the light or the dark palette, followed through its variables: what the standard of the kernel is, read from
+ *	Nino.css, so that the suite holds no value of the stylesheet
+ *
+ *	@param		string		$css
+ *	@param		string		$name					A token, '--brand-accent-base'
+ *	@param		int				$side					0 the light palette, 1 the dark one
+ *	@param		int				$depth
+ *
+ *	@return 	string										'#rrggbb', '' where the rule says no colour
+ */
+function srfSays( string $css, string $name, int $side = 0, int $depth = 0 ): string {
+
+	preg_match( '/:root\s*\{([^}]*)\}/', (string) preg_replace( '~/\*.*?\*/~s', '', $css ), $rule );
+	preg_match_all( '/(--[a-z0-9-]+)\s*:\s*([^;]+);/', $rule[1] ?? '', $found, PREG_SET_ORDER );
+	$value = trim( (string) ( array_column( $found, 2, 1 )[$name] ?? '' ) );
+	$value = preg_match( '/^light-dark\(\s*(.+?)\s*,\s*(.+?)\s*\)$/s', $value, $pair ) === 1 ? $pair[$side + 1] : $value;
+
+	if( preg_match( '/^var\(\s*(--[a-z0-9-]+)\s*\)$/', $value, $var ) === 1 )
+		return $depth < 4 ? srfSays( $css, $var[1], $side, $depth + 1 ) : '';
+
+	$value = preg_match( '/^#([0-9a-f])([0-9a-f])([0-9a-f])$/i', $value, $short ) === 1 ? '#'. $short[1]. $short[1]. $short[2]. $short[2]. $short[3]. $short[3] : $value;
+
+	return preg_match( '/^#[0-9a-f]{6}$/iD', $value ) === 1 ? strtolower( $value ) : '';
+}
+
+/**
  *	A section that stopped with an exception is one pin that fell, said with the section and the kind of the exception, and the run goes on with the next
  *
  *	@param		string		$section
@@ -1359,17 +1385,18 @@ try {
 	$second = $features. '/CrmSurfaceBrand/assets/over.css';
 	$sheet = static fn( string $file, string $text ): int|false => file_put_contents( $file, $text );
 	$accent = static fn( string $light, string $dark = '#86b6f6' ): string => ":root {\n\t--brand-accent-base: light-dark( ". $light. ", ". $dark. " );\n}\n";
-	$standard = '#1c5db8';
 	$none = '/* a sheet of the suite */'. "\n";
 	[ $where ] = srfWorld( 'icon-brand' );
 	ninoWarnings();
 
-	// The stylesheet of the kernel is the first the brand is read from, and a project has it at /_nino/Nino.css: the sandbox is given the one of the checkout
+	// The stylesheet of the kernel is the first the brand is read from, and a project has it at /_nino/Nino.css: the sandbox is given the one of the checkout,
+	// and the standard is the accent of the light palette it says
 	mkdir( $where. '/_nino', 0755, true );
 	copy( $root. '/_nino/Nino.css', $where. '/_nino/Nino.css' );
+	$standard = srfSays( (string) file_get_contents( $where. '/_nino/Nino.css' ), '--brand-accent-base' );
 
 	[ $svg, $png, $src ] = $painted( $where );
-	check( 'where no sheet of a brand is in the bundle the icon is painted in the standard of the kernel: the accent of Nino.css, in the SVG and in the PNG', str_contains( $svg, 'fill="'. $standard. '"' ) === true && $png === $standard && preg_match( '~^/crm/icon\.svg\?v=[0-9a-f]{8}$~D', $src ) === 1 );
+	check( 'where no sheet of a brand is in the bundle the icon is painted in the standard of the kernel: the accent of Nino.css, in the SVG and in the PNG', $standard !== '' && str_contains( $svg, 'fill="'. $standard. '"' ) === true && $png === $standard && preg_match( '~^/crm/icon\.svg\?v=[0-9a-f]{8}$~D', $src ) === 1 );
 	$standardSrc = $src;
 
 	// The standard is what Nino.css says, not what this class falls back to: another accent in the stylesheet of the kernel is another colour of the icon

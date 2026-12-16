@@ -226,7 +226,7 @@ check( 'a set in a field of a loop keeps the ids and the bar of both sets: the o
 	&& str_contains( $deep, '<div class="tabs-bar"><a class="tabs-tab" href="#tabs-1-1" id="tabs-1-1-tab">Harbour Lights</a><a class="tabs-tab" href="#tabs-1-2" id="tabs-1-2-tab">Atlas of Quiet Places</a></div>' ) === true );
 check( 'it says nothing in the log', ninoWarnings() === [] );
 
-// Every drawing of tabs written by hand, as recorded before the loop: the bytes are the same
+// Every drawing of tabs this suite writes by hand, as recorded before the loop: the bytes are the same. The demo and the block are the feature's content and are held by what they draw, above
 $recorded = [
 	'[tabs][tab title="Eins"][text text="a"][/tab][tab title="Zwei"][text text="b"][/tab][/tabs]' => '380f27540b30e23f6780615016f9ffac40d6f4de84aa75a529d76ec777f2ec93',
 	'[tabs][tab title="a"][/tab][tab id="own" title="b"][/tab][tab title="c"][/tab][/tabs]' => 'db9eeac4e3b0a8b1aef30a7a139c0f430604427f78755ded4885a0f9085a1fe3',
@@ -242,14 +242,12 @@ $recorded = [
 	'[tab title="Allein"][/tab]' => '2068a87e210af77b2bd92c9b54bf334311ba7317d24c1d64735668cdbcc11445',
 	'[tabs][text text="vor"][tab title="A"][tabs][tab title="B"][tabs][tab title="C"][/tab][/tabs][/tab][/tabs][/tab][tab title="D"][/tab][/tabs]' => 'b3a6965b29a5e35434649455d8ddc0927cfdcc2fb3a87f7c68e374004237c5b4',
 	'[tabs][tab title="A"][/tab][tabs][tab title="X"][/tab][/tabs][tab title="B"][/tab][/tabs]' => 'e4437046ece32a7071231179012c9271adf2f25dd204475d76f5cbd38557eb1a',
-	$demo => '6978d975caa031a5bbfa831b91c641ef454291aa4613ec9e54d9c083dbaca708',
 ];
 $moved = [];
 foreach( $recorded as $source => $hash )
 	if( hash( 'sha256', $draw( (string) $source ) ) !== $hash )
 		$moved[] = substr( (string) $source, 0, 40 );
-check( 'sixteen drawings of tabs written by hand, among them nested sets, loose text and a solo tab, have the same bytes as recorded: '. ( $moved === [] ? 'none moved' : implode( ' | ', $moved ) ), $moved === [] && count( $recorded ) === 15 );
-check( 'the drawing of the block is the same bytes as recorded', hash( 'sha256', $drawnBlock ) === '6e2595904b464261c31160c27ea92b9abbfafb4964a1ed6fb53d15ef89130c4e' );
+check( 'fourteen drawings of tabs written by hand, among them nested sets, loose text and a solo tab, have the same bytes as recorded: '. ( $moved === [] ? 'none moved' : implode( ' | ', $moved ) ), $moved === [] && count( $recorded ) === 14 );
 ninoWarnings();
 
 // The register: a loop of tabs stands in tabs, and only what tabs holds stands in that loop

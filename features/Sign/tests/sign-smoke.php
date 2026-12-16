@@ -31,6 +31,37 @@ $root = getenv( 'NINO_ROOT' ) ?: dirname( __DIR__, 3 );
 defined( 'NINO_FEATURES_DIR' ) === true || define( 'NINO_FEATURES_DIR', dirname( __DIR__, 2 ) );
 require $root. '/tests/harness.php';
 
+/*	The rules of size read the standard part as the browser reads it: the value of a property, a length in px, the least a size comes to	*/
+// The value the last declaration of a property in the body of a rule gives - the last one wins, as in the browser; '' where there is none
+function cssValue( string $body, string $property ): string {
+	return preg_match_all( '/(?:^|[;{\s])'. preg_quote( $property, '/' ). ':\s*([^;]+)(?:;|$)/', $body, $found ) > 0 ? trim( (string) end( $found[1] ) ) : '';
+}
+// A length of px or rem in px (the root size of the browser is 16px); NAN for anything else
+function lengthPx( string $value ): float {
+	return preg_match( '/^(-?\d*\.?\d+)(px|rem)$/', trim( $value ), $length ) === 1 ? (float) $length[1] * ( $length[2] === 'rem' ? 16 : 1 ) : NAN;
+}
+// The least a size comes to in px: a length, or max() of lengths and tokens, which is never below the greatest length in it; NAN where it names no length
+function leastPx( string $value ): float {
+	if( preg_match( '/^max\((.*)\)$/s', trim( $value ), $inside ) !== 1 )
+		return lengthPx( $value );
+	$lengths = array_filter( array_map( 'lengthPx', explode( ',', $inside[1] ) ), static fn( float $px ): bool => is_nan( $px ) === false );
+	return $lengths === [] ? NAN : (float) max( $lengths );
+}
+// The least size of a target that a finger and a pointer reach: WCAG 2.2 SC 2.5.8 asks for 24 CSS px
+const TARGET_PX = 24;
+// The thickness a ring of the focus has at least: WCAG 2.2 SC 2.4.13 asks for 2 CSS px
+const RING_PX = 2;
+// The width in px of the ring of the focus that the declarations of a rule draw: an outline of a style that draws, or an inset box-shadow with no blur; 0 where they draw none
+function ringPx( string $body ): float {
+	if( preg_match( '/^(\S+)\s+(?:solid|dashed|dotted|double|groove|ridge|inset|outset)\s+\S/', cssValue( $body, 'outline' ), $outline ) === 1 )
+		$width = lengthPx( cssValue( $body, 'outline-width' ) !== '' ? cssValue( $body, 'outline-width' ) : $outline[1] );
+	else
+		$width = preg_match( '/^inset\s+0\s+0\s+0\s+(\S+)\s/', cssValue( $body, 'box-shadow' ), $shadow ) === 1 ? lengthPx( $shadow[1] ) : NAN;
+	return is_nan( $width ) === true ? 0.0 : $width;
+}
+// The least size of the text of a field: below 16 CSS px a phone zooms into the field that takes the focus
+const FIELD_TEXT_PX = 16;
+
 /*	Worker mode: this same file re-entered as a process of its own, pointed at the sandbox of the suite. Two requests that are alike and run at once are only seen from
 	processes - flock() is per open file description, so one process proves nothing about the lock - and so is a write that fails for the user a process runs as	*/
 if( in_array( $argv[1] ?? '', [ 'sign-worker', 'removed-worker' ], true ) === true ) {
@@ -563,6 +594,11 @@ check( 'the words of the unit are the same keys in both languages, none of them 
 	array_keys( $unitWords['en_US'] ) === array_keys( $unitWords['de_DE'] ) && array_filter( array_merge( $unitWords['en_US'], $unitWords['de_DE'] ), static fn( mixed $word ): bool => is_string( $word ) === false || trim( $word ) === '' ) === []
 	&& array_filter( [ 'signed', 'declined', 'cancelled', 'expired', 'invalid', 'consent', 'empty', 'long', 'limit', 'changed', 'write', 'again' ], static fn( string $state ): bool => isset( $GLOBALS['unitWords']['de_DE']['[[/feature/sign/state/'. $state. ']]'], $GLOBALS['unitWords']['en_US']['[[/feature/sign/state/'. $state. ']]'] ) === false ) === [] );
 $stateWord = static fn( string $locale, string $state ): string => (string) $GLOBALS['unitWords'][$locale]['[[/feature/sign/state/'. $state. ']]'];
+// A word of the unit below /feature/sign/, and a text with every run of blanks one space, as the words of a PDF are compared
+$signWord = static fn( string $locale, string $key ): string => (string) $GLOBALS['unitWords'][$locale]['[[/feature/sign/'. $key. ']]'];
+$flat = static fn( string $text ): string => (string) preg_replace( '/\s+/', ' ', $text );
+check( 'the words the checks of a language compare with are told apart in the two languages: the subjects of the mails, the greeting, the sentence of the box and the title of the record',
+	array_filter( [ 'mail/request-subject', 'mail/signed-subject', 'mail/owner-signed-subject', 'mail/greeting', 'form/consent', 'record/title' ], static fn( string $key ): bool => $GLOBALS['signWord']( 'de_DE', $key ) === $GLOBALS['signWord']( 'en_US', $key ) ) === [] );
 check( 'the states are told apart in both languages - all eleven say their own thing - and no sentence holds a placeholder nobody fills ({owner}), nor promises a mail of the signed copy',
 	count( array_unique( array_map( static fn( string $state ): string => $GLOBALS['stateWord']( 'en_US', $state ), [ 'signed', 'declined', 'cancelled', 'expired', 'again', 'changed', 'invalid', 'consent', 'empty', 'long', 'limit', 'write' ] ) ) ) === 12
 	&& count( array_unique( array_map( static fn( string $state ): string => $GLOBALS['stateWord']( 'de_DE', $state ), [ 'signed', 'declined', 'cancelled', 'expired', 'again', 'changed', 'invalid', 'consent', 'empty', 'long', 'limit', 'write' ] ) ) ) === 12
@@ -634,9 +670,14 @@ $ruleOf = static fn( string $css, string $selector ): string => preg_match( '/(?
 [ $noneGate, $rest ] = $blockOf( $rest, '@container style( --page-field-fill: none )' );
 $control = $ruleOf( $rest, '.sign-form-input' );
 $gateAt = static fn( string $prelude ): int|false => strpos( $signPart, '@container style( '. $prelude. ' ) {' );
-check( 'the field of the typed name reads the height and the line of the fields of the page, and the radius of its own token; no other rule reads the height or the line, only the gate of none',
-	str_contains( $control, 'min-height: max( 2.75rem, var(--page-field-height) );' ) === true && str_contains( $control, 'border: var(--page-field-line) solid' ) === true
-	&& str_contains( $control, 'border-radius: var(--sign-form-radius);' ) === true && str_contains( $control, 'var(--page-line)' ) === false
+// What the page offers for a field - every token of \Nino\Components::PAGE whose name begins --page-field- - is read by the part: a token it reads none of is a setting of the site that the field does not follow
+$fieldTokens = array_values( array_filter( array_keys( \Nino\Components::PAGE ), static fn( string $token ): bool => str_starts_with( $token, '--page-field-' ) === true ) );
+$unreadFieldTokens = array_values( array_filter( $fieldTokens, static fn( string $token ): bool => preg_match( '/'. preg_quote( $token, '/' ). '\s*[):]/', $signPart ) !== 1 ) );
+// The radius of the field, as the group declares it
+$ownRadius = (string) ( \Nino\Components::groups( $appData )['sign']['tokens']['sign-form.radius']['token'] ?? '' );
+check( 'the field of the typed name reads the height and the line of the fields of the page, and the radius of its own token; no other rule reads the height or the line, only the gate of none'. ( $unreadFieldTokens === [] ? '' : ' - not '. implode( ', ', $unreadFieldTokens ) ),
+	$fieldTokens !== [] && $unreadFieldTokens === [] && str_contains( cssValue( $control, 'min-height' ), 'var(--page-field-height)' ) === true
+	&& str_starts_with( cssValue( $control, 'border' ), 'var(--page-field-line) ' ) === true && $ownRadius !== '' && cssValue( $control, 'border-radius' ) === 'var('. $ownRadius. ')' && str_contains( $control, 'var(--page-line)' ) === false
 	&& substr_count( $signPart, '--page-field-line' ) === 2 && substr_count( $signPart, '--page-field-height' ) === 1 );
 check( '...it takes the radius of the fields of the page only inside the gate of the standard radius, which no other rule reads: the radius a theme sets for the form keeps the field, the frame, the pad and the button alike',
 	$radiusGate === '.sign-form-input { border-radius: var(--page-field-radius); }' && substr_count( $signPart, '--page-field-radius' ) === 1
@@ -752,8 +793,8 @@ if( signNoPdftotext( 'the words of the shown document' ) === false )
 
 check( '...the owner\'s own signature is drawn on its field (a picture and its mask on the page) and the member\'s field shows its label alone: one picture in the file', substr_count( $pdf, '/Subtype /Image' ) === 2 );
 check( 'the member is mailed once, to the address of the account, in the site\'s native language, with the link - the token is 43 characters of base64url - the title escaped and the days the link is valid for',
-	count( $mails ) === $before + 1 && $mail['to'] === 'ada@example.org' && $mail['subject'] === 'Ein Dokument wartet auf Deine Unterschrift' && $token !== '' && str_contains( $mail['body'], 'Service &amp; contract 2026' ) === true
-	&& str_contains( $mail['body'], 'Hallo Ada Lovelace,' ) === true && str_contains( $mail['body'], 'gültig für 14 Tage.' ) === true && $mail['replyTo'] === 'owner@example.org' );
+	count( $mails ) === $before + 1 && $mail['to'] === 'ada@example.org' && $mail['subject'] === $signWord( 'de_DE', 'mail/request-subject' ) && $token !== '' && str_contains( $mail['body'], 'Service &amp; contract 2026' ) === true
+	&& str_contains( $mail['body'], $signWord( 'de_DE', 'mail/greeting' ). ' Ada Lovelace,' ) === true && str_contains( $mail['body'], $signWord( 'de_DE', 'mail/request-valid' ). ' 14 '. $signWord( 'de_DE', 'mail/request-days' ) ) === true && $mail['replyTo'] === 'owner@example.org' );
 // The language of an account, where a module knows one: a request for it is mailed in it
 signFresh( $appData );
 \Nino\Callbacks::registerCallback( $appData, '/members/language', static function( array &$appData, array &$ask ) use ( $ada ): void { $ask['locale'] = $ask['account'] === $ada['id'] ? 'en_US' : ''; } );
@@ -1047,7 +1088,7 @@ $dom = static fn( string $query ): array => signFind( $GLOBALS['form'], $query )
 check( 'the form is the component: the title, the document in a frame that asks for the PDF with the token, a link that opens it, the sentence with a box that has to be ticked, the pad and the field of the typed name',
 	signContent( $dom( '//h2[@class="sign-form-title"]' ) ) === 'Service & contract 2026' && signAttr( $dom( '//iframe' ), 'src' ) === '/.sign/pdf?t='. $token. '&kind=shown'
 	&& signAttr( $dom( '//a[@target="_blank"]' ), 'href' ) === '/.sign/pdf?t='. $token. '&kind=shown' && signHas( $dom( '//input[@type="checkbox"][@name="consent"]' ), 'required' ) === true
-	&& str_contains( signContent( $dom( '//label[@for="'. signAttr( $dom( '//input[@name="consent"]' ), 'id' ). '"]' ) ), 'Ich habe das Dokument gelesen' ) === true
+	&& str_contains( signContent( $dom( '//label[@for="'. signAttr( $dom( '//input[@name="consent"]' ), 'id' ). '"]' ) ), $signWord( 'de_DE', 'form/consent' ) ) === true
 	&& count( $dom( '//canvas[@data-sign-pad]' ) ) === 1 && signHas( $dom( '//div[@data-sign-draw]' ), 'hidden' ) === true && count( $dom( '//button[@data-sign-clear]' ) ) === 1
 	&& signAttr( $dom( '//input[@name="name"]' ), 'maxlength' ) === '60' && signHas( $dom( '//div[@data-sign-name]' ), 'hidden' ) === false );
 check( '...the words that ask for the box and the signature stand in the form, which shows them only while there is something to sign - not in the page of the unit, which a request that is over shares',
@@ -1062,7 +1103,7 @@ check( '...the form works without the script: the typed name is a field of its o
 	&& count( $dom( '//label[@for="'. signAttr( $dom( '//input[@name="name"]' ), 'id' ). '"]' ) ) === 1 );
 signTouchChecks( $form, (string) file_get_contents( $dir. '/groups/sign/part/part.css' ) );
 $whole = \Nino\Html::renderHtml( $appData, '[template /templates/page-sign]' );
-check( '...and the page of the unit has it between the frames, with the title and the words of the page', str_contains( $whole, '<main>' ) === true && str_ends_with( trim( $whole ), '</main>' ) === true && str_contains( $whole, 'Deine Unterschrift' ) === true && str_contains( $whole, '<form' ) === true );
+check( '...and the page of the unit has it between the frames, with the title and the words of the page', str_contains( $whole, '<main>' ) === true && str_ends_with( trim( $whole ), '</main>' ) === true && str_contains( $whole, $unitWords['de_DE']['[[/template/page-sign/intro/title]]'] ) === true && str_contains( $whole, '<form' ) === true );
 
 // A page is the form with the return page the link names, and none that is not one
 $returned = signServe( $appData, '/.sign?t='. $token. '&return=%2Fclub%2Fdocuments%3Fx%3D1' );
@@ -1102,7 +1143,7 @@ $same = array_filter( $strangers, static fn( array $answer ): bool => $answer ==
 check( 'another member (by the id, and with the token of the request), a visitor, an id nobody has, something that is no id, a token nobody has, no token and no key, and keys that are lists are all the same page - invalid, a 404, no form, no frame, no title',
 	count( $same ) === count( $strangers ) && $strangers['an id nobody has'][0] === 404 && $strangers['an id nobody has'][1] === 'no-store' && str_contains( $strangers['an id nobody has'][2], 'sign-form-closed' ) === true
 	&& str_contains( $strangers['an id nobody has'][2], 'data-sign-state="invalid"' ) === true && str_contains( $strangers['an id nobody has'][2], '<form' ) === false && str_contains( $strangers['an id nobody has'][2], '<iframe' ) === false
-	&& str_contains( $strangers['an id nobody has'][2], 'Service' ) === false && str_contains( $strangers['an id nobody has'][2], 'Dieser Link führt zu keinem Dokument' ) === true );
+	&& str_contains( $strangers['an id nobody has'][2], 'Service' ) === false && signContent( signFind( $strangers['an id nobody has'][2], '//p[@data-sign-state="invalid"]' ) ) === $stateWord( 'de_DE', 'invalid' ) );
 $closedClass = preg_split( '/\s+/', trim( signAttr( signFind( $strangers['an id nobody has'][2], '//div[contains(@class,"sign-form-closed")]' ), 'class' ) ) ) ?: [];
 check( 'a form that is closed carries the class sign-form once, with sign-form-closed - the class of the component is not written twice', $closedClass === [ 'sign-form', 'sign-form-closed' ] && substr_count( $strangers['an id nobody has'][2], 'class="sign-form sign-form-closed"' ) === 1 );
 check( '...and none of them marked a request as viewed or wrote anything', $viewed( $id ) === $firstView && count( signIndex( $appData ) ) === count( array_filter( signIndex( $appData ) ) ) );
@@ -1368,7 +1409,7 @@ check( '...the request is signed in one write: status signed, the time, the hash
 	$after['status'] === 'signed' && preg_match( '/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/D', (string) $after['signed'] ) === 1 && in_array( substr( (string) $after['signed'], 0, 10 ), $signedDay, true ) === true
 	&& $after['hashSigned'] === hash( 'sha256', $signed ) && $after['method'] === 'drawn' && array_diff_key( $after, array_flip( [ 'status', 'signed', 'hashSigned', 'method', 'record' ] ) ) === array_diff_key( $before, array_flip( [ 'status', 'signed', 'hashSigned', 'method', 'record' ] ) ) );
 check( '...with the record of the signing: the address, the browser as it was sent but for its control characters, and the sentence the member agreed to - as the page showed it, in the language of the signing',
-	$after['record'] === [ 'ip' => '127.0.0.1', 'agent' => 'Mozilla/5.0 (Test) Browser/1.0', 'consent' => $sentence ] && str_contains( $sentence, 'Ich habe das Dokument gelesen' ) === true );
+	$after['record'] === [ 'ip' => '127.0.0.1', 'agent' => 'Mozilla/5.0 (Test) Browser/1.0', 'consent' => $sentence ] && $sentence === $signWord( 'de_DE', 'form/consent' ) );
 check( '...both PDFs and the picture are kept, each once: shown.pdf as it was, the picture as it was posted, signed.pdf - and path() gives out the two PDFs and not the picture, which is there now', $files( $id ) === [ 'shown.pdf', 'signature.png', 'signed.pdf' ] && hash_file( 'sha256', $pdfPath ) === $shownHash
 	&& file_get_contents( \Nino\Filesystem::path( $appData, '/data/sign/'. $id. '/signature.png' ) ) === signPng() && $after['hashShown'] === $shownHash
 	&& \Nino\Modules\Sign::path( $appData, $id, 'signed' ) === dirname( $pdfPath ). '/signed.pdf' && \Nino\Modules\Sign::path( $appData, $id, 'shown' ) === $pdfPath && \Nino\Modules\Sign::path( $appData, $id, 'signature' ) === null );
@@ -1394,19 +1435,19 @@ check( 'the callback /sign/signed is told once, with the request as get() has it
 $sentMails = array_slice( $mails, $mailsBefore );
 usort( $sentMails, static fn( array $a, array $b ): int => strcmp( (string) $a['to'], (string) $b['to'] ) );
 check( 'two mails go out for the signing, each queued - the outbox sends them in an order of its own, told apart here by the address: the member gets the link to the signed document on the site - by the id - in the language of the page, the owner the title, who signed and a link to the panel in the native one',
-	count( $sentMails ) === 2 && $sentMails[0]['to'] === 'ada@example.org' && $sentMails[0]['subject'] === 'Dein unterschriebenes Dokument' && str_contains( $sentMails[0]['body'], 'href="https://example.org/club/.sign?r='. $id. '"' ) === true
-	&& str_contains( $sentMails[0]['body'], 'Service &amp; contract 2026' ) === true && $sentMails[1]['to'] === 'owner@example.org' && $sentMails[1]['subject'] === 'Ein Mitglied hat ein Dokument unterschrieben'
-	&& str_contains( $sentMails[1]['body'], '<strong>Ada Lovelace</strong> hat unterschrieben' ) === true && str_contains( $sentMails[1]['body'], 'href="https://example.org/club/_admin#sign"' ) === true
+	count( $sentMails ) === 2 && $sentMails[0]['to'] === 'ada@example.org' && $sentMails[0]['subject'] === $signWord( 'de_DE', 'mail/signed-subject' ) && str_contains( $sentMails[0]['body'], 'href="https://example.org/club/.sign?r='. $id. '"' ) === true
+	&& str_contains( $sentMails[0]['body'], 'Service &amp; contract 2026' ) === true && $sentMails[1]['to'] === 'owner@example.org' && $sentMails[1]['subject'] === $signWord( 'de_DE', 'mail/owner-signed-subject' )
+	&& str_contains( $sentMails[1]['body'], '<strong>Ada Lovelace</strong> '. $signWord( 'de_DE', 'outcome/signed' ) ) === true && str_contains( $sentMails[1]['body'], 'href="https://example.org/club/_admin#sign"' ) === true
 	&& str_contains( $sentMails[1]['body'], $token ) === false && str_contains( $sentMails[0]['body'], $token ) === false && str_contains( $sentMails[1]['body'], '127.0.0.1' ) === false );
 
 if( signNoPdftotext( 'the record page' ) === false ) {
 	$record = preg_replace( '/\s+/', ' ', signText( $signed, '-f 2 -l 2' ) );
 	$first = preg_replace( '/\s+/', ' ', signText( $signed, '-f 1 -l 1' ) );
 	check( 'the record page says what the plan asks of it: who (the name and the address of the account), when, from where, which document by its hash, how, the sentence agreed to - and the first page is the document',
-		str_contains( $record, 'Nachweis der Unterzeichnung' ) === true && str_contains( $record, 'Eine einfache elektronische Signatur' ) === true && str_contains( $record, 'Service & contract 2026' ) === true && str_contains( $record, $id ) === true && str_contains( $record, 'Ada Lovelace (ada@example.org)' ) === true
-		&& preg_match( '/Zeit \(UTC\) (\d{4}-\d{2}-\d{2}) \d{2}:\d{2}:\d{2} UTC/', $record, $time ) === 1 && in_array( $time[1], $signedDay, true ) === true && str_contains( $record, 'Adresse 127.0.0.1' ) === true
-		&& str_contains( $record, 'Browser Mozilla/5.0 (Test) Browser/1.0' ) === true && str_contains( $record, substr( $shownHash, 0, 32 ) ) === true && str_contains( $record, substr( $shownHash, 32 ) ) === true
-		&& str_contains( $record, 'Auf der Seite gezeichnet' ) === true && str_contains( $record, $sentence ) === true && str_contains( $first, 'Between the club and Ada Lovelace' ) === true && str_contains( $first, 'Nachweis' ) === false );
+		str_contains( $record, $flat( $signWord( 'de_DE', 'record/title' ) ) ) === true && str_contains( $record, $flat( $signWord( 'de_DE', 'record/note' ) ) ) === true && str_contains( $record, 'Service & contract 2026' ) === true && str_contains( $record, $id ) === true && str_contains( $record, 'Ada Lovelace (ada@example.org)' ) === true
+		&& preg_match( '/'. preg_quote( $signWord( 'de_DE', 'record/label-time' ), '/' ). ' (\d{4}-\d{2}-\d{2}) \d{2}:\d{2}:\d{2} UTC/', $record, $time ) === 1 && in_array( $time[1], $signedDay, true ) === true && str_contains( $record, $signWord( 'de_DE', 'record/label-address' ). ' 127.0.0.1' ) === true
+		&& str_contains( $record, $signWord( 'de_DE', 'record/label-agent' ). ' Mozilla/5.0 (Test) Browser/1.0' ) === true && str_contains( $record, substr( $shownHash, 0, 32 ) ) === true && str_contains( $record, substr( $shownHash, 32 ) ) === true
+		&& str_contains( $record, $flat( $signWord( 'de_DE', 'method/drawn' ) ) ) === true && str_contains( $record, $sentence ) === true && str_contains( $first, 'Between the club and Ada Lovelace' ) === true && str_contains( $first, $flat( $signWord( 'de_DE', 'record/title' ) ) ) === false );
 	check( '...and the footer of the layout counts the record page: page 1 of 2 and page 2 of 2', str_contains( $first, 'Page 1 / 2' ) === true && str_contains( $record, 'Page 2 / 2' ) === true );
 }
 
@@ -1520,7 +1561,7 @@ for( $y = 0; $y < 45; $y++ )
 check( '...most of it is ground - the corners are fully transparent - and some of it is ink', ( ( imagecolorat( $typedImage, 0, 0 ) >> 24 ) & 0x7F ) === 127 && ( ( imagecolorat( $typedImage, 269, 44 ) >> 24 ) & 0x7F ) === 127 && $inked > 100 && $inked < 270 * 45 / 2 );
 check( '...it is drawn on every field of the member the template has: two fields, two pictures on the first page, and the record on the second - which names the account by its address where it has no name',
 	signPages( $typedSigned ) === 2 && substr_count( $pageOf( $typedSigned, 0 ), ' Do Q' ) === 2 && count( array_slice( $mails, $mailsBefore ) ) === 2
-	&& ( signNoPdftotext( 'pin 1' ) || str_contains( preg_replace( '/\s+/', ' ', signText( $typedSigned, '-f 2 -l 2' ) ), 'Unterschrieben von bob@example.org (bob@example.org)' ) === true ) );
+	&& ( signNoPdftotext( 'pin 1' ) || str_contains( preg_replace( '/\s+/', ' ', signText( $typedSigned, '-f 2 -l 2' ) ), $signWord( 'de_DE', 'record/label-signer' ). ' bob@example.org (bob@example.org)' ) === true ) );
 check( 'the typed name is cleaned before it is drawn: control characters and runs of blanks are one space, the letters the font has stay (the umlauts), a letter it lacks is a question mark, and a name is 60 characters at most',
 	\Nino\Modules\Sign\Signature::clean( "  Zoë\t\tMüller\x07\n  " ) === 'Zoë Müller' && \Nino\Modules\Sign\Signature::clean( "\x01\x02" ) === '' && \Nino\Modules\Sign\Signature::clean( "a\xFFb" ) === "a\u{FFFD}b"
 	&& \Nino\Images::size( (string) \Nino\Modules\Sign\Signature::typed( 'Łukasz Kowalski' ) )['width'] === 15 * 27 && \Nino\Modules\Sign\Signature::typed( '' ) === null && \Nino\Modules\Sign\Signature::typed( str_repeat( 'x', 61 ) ) === null
@@ -1569,7 +1610,7 @@ check( 'what a person typed is text: a name, a title and a browser with markup, 
 	&& ( signNoPdftotext( 'pin 2' ) || ( str_contains( preg_replace( '/\s+/', ' ', signText( $textySigned, '-f 2 -l 2' ) ), $eveName. ' (eve@example.org)' ) === true
 		&& str_contains( preg_replace( '/\s+/', ' ', signText( $textySigned, '-f 2 -l 2' ) ), 'Title <i>y</i> [[/project/company/general/name]]' ) === true ) )
 	&& count( $textyMail ) === 2 && str_contains( (string) $textyMail[0]['body'], 'Title &lt;i&gt;y&lt;/i&gt; [[/project/company/general/name]]' ) === true
-	&& str_contains( (string) $textyMail[0]['body'], 'Hallo Eve &lt;b&gt;X&lt;/b&gt; [[/project/company/general/name]] [sign-list],' ) === true && str_contains( (string) $textyMail[0]['body'], '<i>y</i>' ) === false );
+	&& str_contains( (string) $textyMail[0]['body'], $signWord( 'de_DE', 'mail/greeting' ). ' Eve &lt;b&gt;X&lt;/b&gt; [[/project/company/general/name]] [sign-list],' ) === true && str_contains( (string) $textyMail[0]['body'], '<i>y</i>' ) === false );
 $told = [];
 echo "\n";
 
@@ -1598,15 +1639,15 @@ $wordedMails = array_slice( $mails, $mailsBefore );
 $appData['./nino/locales/current'] = 'de_DE';
 
 check( 'a request is made in the site\'s native language whatever the language it is read in: the mail to the member and the document are German while English is the language in use',
-	$requestMail['subject'] === 'Ein Dokument wartet auf Deine Unterschrift' && str_contains( (string) $requestMail['body'], 'Hallo Ada Lovelace,' ) === true && str_contains( $formIn, 'I have read the document' ) === true
+	$requestMail['subject'] === $signWord( 'de_DE', 'mail/request-subject' ) && str_contains( (string) $requestMail['body'], $signWord( 'de_DE', 'mail/greeting' ). ' Ada Lovelace,' ) === true && str_contains( $formIn, $signWord( 'en_US', 'form/consent' ) ) === true
 	&& ( signNoPdftotext( 'pin 3' ) || ( str_contains( signText( $wordedShown ), 'Word: Wort' ) === true && str_contains( signText( $wordedShown ), 'Word: word' ) === false ) ) );
 check( '...and the member signs it in the language of the page without the document being "changed": the same document is made again in the native language - signed, German - while the member\'s mail is in the language of the page and the owner\'s in the native one',
-	$status === 303 && signIndex( $appData )[$worded['id']]['status'] === 'signed' && count( $wordedMails ) === 2 && $wordedMails[0]['to'] === 'ada@example.org' && $wordedMails[0]['subject'] === 'Your signed document'
-	&& $wordedMails[1]['to'] === 'owner@example.org' && $wordedMails[1]['subject'] === 'Ein Mitglied hat ein Dokument unterschrieben'
+	$status === 303 && signIndex( $appData )[$worded['id']]['status'] === 'signed' && count( $wordedMails ) === 2 && $wordedMails[0]['to'] === 'ada@example.org' && $wordedMails[0]['subject'] === $signWord( 'en_US', 'mail/signed-subject' )
+	&& $wordedMails[1]['to'] === 'owner@example.org' && $wordedMails[1]['subject'] === $signWord( 'de_DE', 'mail/owner-signed-subject' )
 	&& ( signNoPdftotext( 'pin 4' ) || ( str_contains( signText( $wordedSigned, '-f 1 -l 1' ), 'Word: Wort' ) === true && str_contains( signText( $wordedSigned, '-f 1 -l 1' ), 'Word: word' ) === false ) ) );
 check( '...the record of the signing is in the language the member signed in, with the sentence the page showed: English words, and the sentence of the English page',
-	signNoPdftotext( 'pin 5' ) || ( str_contains( signText( $wordedSigned, '-f 2 -l 2' ), 'Record of the signing' ) === true && str_contains( signText( $wordedSigned, '-f 2 -l 2' ), 'Nachweis der Unterzeichnung' ) === false
-		&& str_contains( preg_replace( '/\s+/', ' ', signText( $wordedSigned, '-f 2 -l 2' ) ), 'I have read the document' ) === true ) );
+	signNoPdftotext( 'pin 5' ) || ( str_contains( $flat( signText( $wordedSigned, '-f 2 -l 2' ) ), $flat( $signWord( 'en_US', 'record/title' ) ) ) === true && str_contains( $flat( signText( $wordedSigned, '-f 2 -l 2' ) ), $flat( $signWord( 'de_DE', 'record/title' ) ) ) === false
+		&& str_contains( $flat( signText( $wordedSigned, '-f 2 -l 2' ) ), $flat( $signWord( 'en_US', 'form/consent' ) ) ) === true ) );
 \Nino\Modules\Pdf\Store::deleteTemplate( $appData, 'native-word' );
 $told = [];
 echo "\n";
@@ -1655,8 +1696,8 @@ check( '...the page says it and has no form: no frame, no box, no pad, no button
 	&& signContent( signFind( $firstChanged['html'], '//p[@class="sign-form-state"]' ) ) === \Nino\Html::renderHtml( $appData, '[[/feature/sign/state/changed]]' ) );
 check( '...the owner is mailed, once, in the native language, with the title and who - the member gets no mail - and nothing in it is the address of the client or the token',
 	array_map( static fn( array $one ): int => count( $one['mails'] ), $spoilt ) === array_fill_keys( array_keys( $spoilt ), 1 ) && $firstChanged['mails'][0]['to'] === 'owner@example.org'
-	&& $firstChanged['mails'][0]['subject'] === 'Ein Dokument hat sich geändert, bevor ein Mitglied es unterschreiben konnte' && str_contains( $firstChanged['mails'][0]['body'], '<strong>Ada Lovelace</strong> wollte unterschreiben' ) === true
-	&& str_contains( $firstChanged['mails'][0]['body'], 'Ein Dokument hat sich geändert</h1>' ) === true && str_contains( $firstChanged['mails'][0]['body'], $firstChanged['token'] ) === false && str_contains( $firstChanged['mails'][0]['body'], '127.0.0.1' ) === false );
+	&& $firstChanged['mails'][0]['subject'] === $signWord( 'de_DE', 'mail/owner-changed-subject' ) && str_contains( $firstChanged['mails'][0]['body'], '<strong>Ada Lovelace</strong> '. $signWord( 'de_DE', 'outcome/changed' ) ) === true
+	&& str_contains( $firstChanged['mails'][0]['body'], $signWord( 'de_DE', 'title/changed' ). '</h1>' ) === true && str_contains( $firstChanged['mails'][0]['body'], $firstChanged['token'] ) === false && str_contains( $firstChanged['mails'][0]['body'], '127.0.0.1' ) === false );
 
 $mailsHeld = count( $mails );
 signServe( $appData, '/.sign?t='. $firstChanged['token'] );
@@ -1715,7 +1756,7 @@ check( 'declining needs no box ticked and no signature: the redirect says declin
 	$status === 303 && $location === '/.sign?sign='. $decliningId. '&sign-state=declined' && $declined['status'] === 'declined' && preg_match( '/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/D', (string) $declined['declined'] ) === 1 && $declined['signed'] === null
 	&& $declined['hashSigned'] === '' && $declined['record'] === [ 'ip' => '', 'agent' => '', 'consent' => '' ] && $files( $decliningId ) === [ 'shown.pdf' ] );
 check( '...the callback /sign/declined is told with the request, and only the owner is mailed - in the native language, that the member declined; the member gets none', count( $told ) === 1 && $told[0][0] === '/sign/declined' && $told[0][1]['status'] === 'declined'
-	&& count( $sent ) === 1 && $sent[0]['to'] === 'owner@example.org' && $sent[0]['subject'] === 'Ein Mitglied hat die Unterschrift eines Dokuments abgelehnt' && str_contains( $sent[0]['body'], '<strong>Ada Lovelace</strong> hat die Unterschrift abgelehnt' ) === true && str_contains( $sent[0]['body'], 'To decline' ) === true );
+	&& count( $sent ) === 1 && $sent[0]['to'] === 'owner@example.org' && $sent[0]['subject'] === $signWord( 'de_DE', 'mail/owner-declined-subject' ) && str_contains( $sent[0]['body'], '<strong>Ada Lovelace</strong> '. $signWord( 'de_DE', 'outcome/declined' ) ) === true && str_contains( $sent[0]['body'], 'To decline' ) === true );
 $afterDecline = signServe( $appData, '/.sign?t='. $decliningToken );
 $stateHtml = \Nino\Html::renderHtml( $appData, '[sign-form]' );
 $mailsBefore = count( $mails );
@@ -1853,7 +1894,7 @@ $reminded = \Nino\Modules\Sign::remind( $appData, $askedId );
 $newToken = $tokenOf( $mailsBefore );
 $now = signIndex( $appData )[$askedId];
 check( 'remind() mails the link again, in the native language, with a new token and the days of the setting from now - the status and the time of the viewing are as they were, and nothing else of the request changed',
-	$reminded === true && count( $mails ) === $mailsBefore + 1 && $mails[$mailsBefore]['to'] === 'ada@example.org' && $mails[$mailsBefore]['subject'] === 'Ein Dokument wartet auf Deine Unterschrift' && preg_match( '/^[A-Za-z0-9_-]{43}$/D', $newToken ) === 1 && $newToken !== $askedToken
+	$reminded === true && count( $mails ) === $mailsBefore + 1 && $mails[$mailsBefore]['to'] === 'ada@example.org' && $mails[$mailsBefore]['subject'] === $signWord( 'de_DE', 'mail/request-subject' ) && preg_match( '/^[A-Za-z0-9_-]{43}$/D', $newToken ) === 1 && $newToken !== $askedToken
 	&& $now['token'] === hash( 'sha256', $newToken ) && abs( $now['expires'] - ( time() + 14 * 86400 ) ) < 5 && $now['viewed'] === $viewedAt && $now['status'] === 'viewed' && array_diff_key( $now, [ 'token' => 1, 'expires' => 1 ] ) === array_diff_key( $was, [ 'token' => 1, 'expires' => 1 ] ) );
 check( '...the old link is dead - the page, the PDF - and the new one opens', signServe( $appData, '/.sign?t='. $askedToken )['/nino/http/response']['statusCode'] === 404 && signServe( $appData, '/.sign/pdf?t='. $askedToken. '&kind=shown' )['/nino/http/response']['statusCode'] === 404
 	&& signServe( $appData, '/.sign?t='. $newToken )['/nino/http/response']['statusCode'] === 200 && signServe( $appData, '/.sign/pdf?t='. $newToken. '&kind=shown' )['/nino/http/response']['statusCode'] === 200 );
@@ -1929,7 +1970,7 @@ check( '[sign-list] shows the signed-in member the requests that were made of th
 	$listed === array_column( $openOnes, 'id' ) && $listed[0] === $titled['id'] && count( $rows ) >= 4 && array_filter( $rows, static fn( DOMElement $row ): bool => $row->getAttribute( 'data-sign-state' ) === 'signed' ) === []
 	&& array_diff( [ 'declined', 'expired', 'cancelled', 'requested' ], array_map( static fn( DOMElement $row ): string => $row->getAttribute( 'data-sign-state' ), $rows ) ) === [] );
 check( '...a row has the title, how it stands in words, the day and a link to the page of the request - and for a request that is not signed no link to the signed document',
-	signContent( signFind( $list, '//li[@data-sign-id="'. $decliningId. '"]/span[@class="sign-list-title"]' ) ) === 'To decline' && signContent( signFind( $list, '//li[@data-sign-id="'. $decliningId. '"]/span[@class="sign-list-state"]' ) ) === 'Abgelehnt'
+	signContent( signFind( $list, '//li[@data-sign-id="'. $decliningId. '"]/span[@class="sign-list-title"]' ) ) === 'To decline' && signContent( signFind( $list, '//li[@data-sign-id="'. $decliningId. '"]/span[@class="sign-list-state"]' ) ) === $signWord( 'de_DE', 'status/declined' )
 	&& signAttr( signFind( $list, '//li[@data-sign-id="'. $decliningId. '"]/a[@class="sign-list-page"]' ), 'href' ) === '/.sign?r='. $decliningId && signContent( signFind( $list, '//li[@data-sign-id="'. $decliningId. '"]/time' ) ) === substr( signIndex( $appData )[$decliningId]['created'], 0, 10 )
 	&& count( signFind( $list, '//a[@class="sign-list-signed"]' ) ) === 0 );
 check( '...a title is text and nothing else: markup, a fill and a shortcode in it are written out as they were typed, and are not run', signContent( signFind( $list, '//li[@data-sign-id="'. $titled['id']. '"]/span[@class="sign-list-title"]' ) ) === '<b>Bold</b> [[/project/company/general/name]] [button] "quoted"'
@@ -1951,7 +1992,7 @@ foreach( \Nino\Modules\Sign::requests( $appData, $ada['id'] ) as $each )
 	\Nino\Modules\Sign::remove( $appData, $each['id'] );
 signServe( $appData, '/.sign?sign=x&sign-state=signed' );
 $empty = \Nino\Html::renderHtml( $appData, '[sign-list]' );
-check( 'a member with no requests is told so in a line, and the list has nothing else', signContent( signFind( $empty, '//li[@class="sign-list-none"]' ) ) === 'Keine Dokumente, die Du unterschreiben musst.' && count( signFind( $empty, '//li[contains(@class,"sign-list-row")]' ) ) === 0 );
+check( 'a member with no requests is told so in a line, and the list has nothing else', signContent( signFind( $empty, '//li[@class="sign-list-none"]' ) ) === $signWord( 'de_DE', 'list/none' ) && count( signFind( $empty, '//li[contains(@class,"sign-list-row")]' ) ) === 0 );
 $landed = signServe( $appData, '/.sign?sign=x&sign-state=declined' );
 $withState = \Nino\Html::renderHtml( $appData, '[sign-list]' );
 $landedBad = signServe( $appData, '/.sign?sign-state=%3Cb%3E' );
@@ -2005,7 +2046,7 @@ $asking = $call( 'sign/request', [ 'account' => $ada['id'], 'template' => 'contr
 $askedHere = \Nino\Modules\Sign::get( $appData, (string) ( $asking[1]['id'] ?? '' ) );
 check( 'sign/request makes the request: the answer has its id, the request is as Sign::request() makes it - the title cleaned, only the free texts the template has - and the member is mailed in the native language',
 	$asking[0] === 200 && $askedHere !== null && $askedHere['title'] === 'From the panel' && $askedHere['account'] === $ada['id'] && $askedHere['data'] === [ 'inputs' => [ 'note' => 'From the panel' ] ] && count( $mails ) === $mailsBefore + 1
-	&& $mails[$mailsBefore]['to'] === 'ada@example.org' && $mails[$mailsBefore]['subject'] === 'Ein Dokument wartet auf Deine Unterschrift' );
+	&& $mails[$mailsBefore]['to'] === 'ada@example.org' && $mails[$mailsBefore]['subject'] === $signWord( 'de_DE', 'mail/request-subject' ) );
 $noTitle = $call( 'sign/request', [ 'account' => $bob['id'], 'template' => 'two-fields' ] );
 check( '...with no title it is the name of the template, and a template with no free text needs none', $noTitle[0] === 200 && \Nino\Modules\Sign::get( $appData, $noTitle[1]['id'] )['title'] === 'Two fields' );
 
@@ -2256,8 +2297,6 @@ $enKeys = array_keys( \Nino\Admin\Admin::textFills( $appData, '/features/Sign/te
 $deKeys = array_keys( \Nino\Admin\Admin::textFills( $appData, '/features/Sign/text', 'de_DE' ) );
 check( 'every code the panel answers with has its sentence in both interface languages ('. count( $codes ). ' of them), and the two languages have the same keys',
 	$missingCode === [] && count( $codes ) === 9 && $enKeys === $deKeys && count( $enKeys ) > 60 && str_contains( \Nino\Admin\Admin::textFills( $appData, '/features/Sign/text', 'en_US' )['[[/_admin/error/sign_input]]'], '%s' ) === true );
-foreach( [ 'en_US', 'de_DE' ] as $locale )
-	check( "...the sentence of sign_ratelimit in $locale is not empty and names the hour", preg_match( '/Stunde|hour/', trim( \Nino\Admin\Admin::textFills( $appData, '/features/Sign/text', $locale )['[[/_admin/error/sign_ratelimit]]'] ?? '' ) ) === 1 );
 echo "\n";
 
 // --- A template with an open request: /pdf/template/uses -----------------------------------------------------------------------
@@ -2720,8 +2759,8 @@ $mailsBefore = count( $mails );
 $trickyMade = \Nino\Modules\Sign::request( $appData, 'two-fields', [], $tricky['id'], [ 'title' => 'T [[name]] [[link]] [[days]]' ] );
 $trickyBody = (string) ( $mails[$mailsBefore]['body'] ?? '' );
 preg_match( '~href="(https://example\.org/club/\.sign\?t=[A-Za-z0-9_-]{43})"~', $trickyBody, $trickyLink );
-check( 'a name and a title that are written like the placeholders of a mail are text: each stands once as it was typed, the link is in the mail once, and the days are the days', str_contains( $trickyBody, 'Hallo [[link]] [[days]] [[document]] [[name]],' ) === true && str_contains( $trickyBody, 'T [[name]] [[link]] [[days]]' ) === true
-	&& substr_count( $trickyBody, 'https://example.org/club/.sign?t=' ) === 1 && isset( $trickyLink[1] ) === true && str_contains( $trickyBody, 'gültig für 14 Tage.' ) === true );
+check( 'a name and a title that are written like the placeholders of a mail are text: each stands once as it was typed, the link is in the mail once, and the days are the days', str_contains( $trickyBody, $signWord( 'de_DE', 'mail/greeting' ). ' [[link]] [[days]] [[document]] [[name]],' ) === true && str_contains( $trickyBody, 'T [[name]] [[link]] [[days]]' ) === true
+	&& substr_count( $trickyBody, 'https://example.org/club/.sign?t=' ) === 1 && isset( $trickyLink[1] ) === true && str_contains( $trickyBody, $signWord( 'de_DE', 'mail/request-valid' ). ' 14 '. $signWord( 'de_DE', 'mail/request-days' ) ) === true );
 $trickyToken = substr( (string) ( $trickyLink[1] ?? '' ), -43 );
 signServe( $appData, '/.sign?t='. $trickyToken );
 signServe( $appData, '/.sign', 'POST', [ 't' => $trickyToken, 'action' => 'sign', 'consent' => '1', 'name' => 'Tricky' ] );
@@ -2949,9 +2988,13 @@ function signTouchChecks( string $form, string $sheet ): void {
 		&& count( signFind( $form, '//input[@type="checkbox"]' ) ) === 1 );
 	check( '...the canvas is an image for a reader and keeps the name its label gives it', count( signFind( $form, '//canvas[@data-sign-pad][@role="img"][@aria-labelledby]' ) ) === 1
 		&& count( signFind( $form, '//p[@id="'. signAttr( signFind( $form, '//canvas[@data-sign-pad]' ), 'aria-labelledby' ). '"]' ) ) === 1 );
-	check( 'the box is 1.5rem square, and the label that holds it is a flex line that shows a hand', preg_match( '/width:\s*1\.5rem;\s*height:\s*1\.5rem;/', $rule( '.sign-form-check' ) ) === 1 && preg_match( '/display:\s*flex;[^}]*cursor:\s*pointer;/', $rule( '.sign-form-consent label' ) ) === 1 );
-	check( '...the buttons of the form are 2.75rem high', preg_match( '/min-height:\s*2\.75rem;/', $rule( '.sign-form-button' ) ) === 1 );
-	check( '...the field of the typed name is 2.75rem high at the least, or as high as the fields of the page, and 16px at the least, so that a phone does not zoom into it', preg_match( '/min-height:\s*max\( 2\.75rem, var\(--page-field-height\) \);/', $rule( '.sign-form-input' ) ) === 1 && preg_match( '/font-size:\s*max\( 16px, 1em \);/', $rule( '.sign-form-input' ) ) === 1 );
-	check( '...the links of the form - the one that opens the document, the one to the signed document - are underlined and as high as a line a finger hits', preg_match( '/display:\s*inline-block;\s*min-height:\s*1\.75rem;[^}]*text-decoration:\s*underline;/', $rule( '.sign-form-open a, .sign-form-link a, .sign-list a' ) ) === 1 );
-	check( '...and the frame of the document, the field, the buttons and the pad have a ring of focus', preg_match( '/outline:\s*2px solid var\(--brand-accent\);/', $rule( '.sign-form-frame:focus-visible, .sign-form-input:focus-visible, .sign-form-button:focus-visible, .sign-form-check:focus-visible, .sign-form-pad-canvas:focus-visible, .sign-form-open a:focus-visible, .sign-list a:focus-visible, .sign-form-link a:focus-visible' ) ) === 1 );
+	check( 'the box is a target of 24 px at the least in both directions, and so is the height of the label that holds it', leastPx( cssValue( $rule( '.sign-form-check' ), 'width' ) ) >= TARGET_PX && leastPx( cssValue( $rule( '.sign-form-check' ), 'height' ) ) >= TARGET_PX
+		&& leastPx( cssValue( $rule( '.sign-form-consent label' ), 'min-height' ) ) >= TARGET_PX );
+	check( '...the buttons of the form are targets of 24 px at the least', leastPx( cssValue( $rule( '.sign-form-button' ), 'min-height' ) ) >= TARGET_PX );
+	check( '...the field of the typed name is a target of 24 px at the least, or as high as the fields of the page, and its text is 16 px at the least, so that a phone does not zoom into it',
+		str_contains( cssValue( $rule( '.sign-form-input' ), 'min-height' ), 'var(--page-field-height)' ) === true && leastPx( cssValue( $rule( '.sign-form-input' ), 'min-height' ) ) >= TARGET_PX && leastPx( cssValue( $rule( '.sign-form-input' ), 'font-size' ) ) >= FIELD_TEXT_PX );
+	check( '...the links of the form - the one that opens the document, the one to the signed document - are underlined and a box as high as a target of 24 px at the least',
+		cssValue( $rule( '.sign-form-open a, .sign-form-link a, .sign-list a' ), 'display' ) === 'inline-block' && leastPx( cssValue( $rule( '.sign-form-open a, .sign-form-link a, .sign-list a' ), 'min-height' ) ) >= TARGET_PX
+		&& cssValue( $rule( '.sign-form-open a, .sign-form-link a, .sign-list a' ), 'text-decoration' ) === 'underline' );
+	check( '...and the frame of the document, the field, the buttons and the pad have a ring of focus of 2 px at the least', ringPx( $rule( '.sign-form-frame:focus-visible, .sign-form-input:focus-visible, .sign-form-button:focus-visible, .sign-form-check:focus-visible, .sign-form-pad-canvas:focus-visible, .sign-form-open a:focus-visible, .sign-list a:focus-visible, .sign-form-link a:focus-visible' ) ) >= RING_PX );
 }

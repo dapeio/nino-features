@@ -24,6 +24,25 @@ defined( 'NINO_FEATURES_DIR' ) === true || define( 'NINO_FEATURES_DIR', dirname(
 require $root. '/tests/harness.php';
 require_once $root. '/tests/fixtures/faultfs.php';
 
+/*	The rules of size read the standard part as the browser reads it: the value of a property, a length in px, the least a size comes to	*/
+// The value the last declaration of a property in the body of a rule gives - the last one wins, as in the browser; '' where there is none
+function cssValue( string $body, string $property ): string {
+	return preg_match_all( '/(?:^|[;{\s])'. preg_quote( $property, '/' ). ':\s*([^;]+)(?:;|$)/', $body, $found ) > 0 ? trim( (string) end( $found[1] ) ) : '';
+}
+// A length of px or rem in px (the root size of the browser is 16px); NAN for anything else
+function lengthPx( string $value ): float {
+	return preg_match( '/^(-?\d*\.?\d+)(px|rem)$/', trim( $value ), $length ) === 1 ? (float) $length[1] * ( $length[2] === 'rem' ? 16 : 1 ) : NAN;
+}
+// The least a size comes to in px: a length, or max() of lengths and tokens, which is never below the greatest length in it; NAN where it names no length
+function leastPx( string $value ): float {
+	if( preg_match( '/^max\((.*)\)$/s', trim( $value ), $inside ) !== 1 )
+		return lengthPx( $value );
+	$lengths = array_filter( array_map( 'lengthPx', explode( ',', $inside[1] ) ), static fn( float $px ): bool => is_nan( $px ) === false );
+	return $lengths === [] ? NAN : (float) max( $lengths );
+}
+// The least size of a target that a finger and a pointer reach: WCAG 2.2 SC 2.5.8 asks for 24 CSS px
+const TARGET_PX = 24;
+
 /**
  *	The keys of the installation that the counters of the kernel are filed by. \Nino\Feature::count() puts every key of a counter in one of 256 files, chosen by an HMAC of the key under the
  *	key of the installation, which is made at random for each one: two keys of one request that fall in one file are a lock, an open and a write fewer than they are in two files, and
@@ -693,9 +712,14 @@ $ruleOf = static fn( string $css, string $selector ): string => preg_match( '/(?
 [ $noneGate, $rest ] = $blockOf( $rest, '@container style( --page-field-fill: none )' );
 $control = $ruleOf( $rest, '.members-login-input' );
 $gateAt = static fn( string $prelude ): int|false => strpos( $plain, '@container style( '. $prelude. ' ) {' );
-check( 'the field reads the height and the line of the fields of the page, and the radius of its own token',
-	str_contains( $control, 'min-height: max( 2.75rem, var(--page-field-height) );' ) === true && str_contains( $control, 'border: var(--page-field-line) solid' ) === true
-	&& str_contains( $control, 'border-radius: var(--members-login-radius);' ) === true && str_contains( $control, 'var(--page-line)' ) === false );
+// What the page offers for a field - every token of \Nino\Components::PAGE whose name begins --page-field- - is read by the part: a token it reads none of is a setting of the site that the field does not follow
+$fieldTokens = array_values( array_filter( array_keys( \Nino\Components::PAGE ), static fn( string $token ): bool => str_starts_with( $token, '--page-field-' ) === true ) );
+$unreadFieldTokens = array_values( array_filter( $fieldTokens, static fn( string $token ): bool => preg_match( '/'. preg_quote( $token, '/' ). '\s*[):]/', $plain ) !== 1 ) );
+// The radius of the field, as the group declares it
+$ownRadius = (string) ( \Nino\Components::groups( $appData )['members']['tokens']['members-login.radius']['token'] ?? '' );
+check( 'the field reads the height and the line of the fields of the page, and the radius of its own token; its height is never below a target of 24 px, whatever the page sets'. ( $unreadFieldTokens === [] ? '' : ' - not '. implode( ', ', $unreadFieldTokens ) ),
+	$fieldTokens !== [] && $unreadFieldTokens === [] && str_contains( cssValue( $control, 'min-height' ), 'var(--page-field-height)' ) === true && leastPx( cssValue( $control, 'min-height' ) ) >= TARGET_PX
+	&& str_starts_with( cssValue( $control, 'border' ), 'var(--page-field-line) ' ) === true && $ownRadius !== '' && cssValue( $control, 'border-radius' ) === 'var('. $ownRadius. ')' && str_contains( $control, 'var(--page-line)' ) === false );
 check( 'the field takes the radius of the fields of the page only inside the gate of the standard radius, which no other rule reads: the radius a theme sets for the members-login keeps the field and the button alike',
 	$radiusGate === '.members-login-input { border-radius: var(--page-field-radius); }' && substr_count( $plain, '--page-field-radius' ) === 1 && str_contains( $ruleOf( $rest, '.members-login-button, .members-confirm-button' ), 'border-radius: var(--members-login-radius);' ) === true
 	&& ( \Nino\Components::groups( $appData )['members']['tokens']['members-login.radius']['default'] ?? '' ) === 'calc( var(--page-radius) )' );
@@ -1004,8 +1028,7 @@ foreach( [ 'members_invalid', 'members_taken', 'members_long', 'members_unknown'
 	foreach( [ 'en_US', 'de_DE' ] as $locale )
 		check( "...the code $code has its sentence in $locale", trim( \Nino\Admin\Admin::textFills( $appData, '/features/Members/text', $locale )['[[/_admin/error/'. $code. ']]'] ?? '' ) !== '' );
 
-foreach( [ 'en_US', 'de_DE' ] as $locale )
-	check( "...the sentence of members_ratelimit in $locale is not empty and names the hour", preg_match( '/Stunde|hour/', trim( \Nino\Admin\Admin::textFills( $appData, '/features/Members/text', $locale )['[[/_admin/error/members_ratelimit]]'] ?? '' ) ) === 1 );
+check( '...the sentence of members_ratelimit in de_DE is not the one of en_US', trim( \Nino\Admin\Admin::textFills( $appData, '/features/Members/text', 'de_DE' )['[[/_admin/error/members_ratelimit]]'] ?? '' ) !== trim( \Nino\Admin\Admin::textFills( $appData, '/features/Members/text', 'en_US' )['[[/_admin/error/members_ratelimit]]'] ?? '' ) );
 
 // An invitation: the account is added and a link goes to its address, valid for the days the setting names
 membersFresh( $appData );

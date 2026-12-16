@@ -289,6 +289,7 @@ fgMake( $web, 'qzformula', 40, '=X', '=X' );
 $f1 = $make( 'invoice', (int) $ada['id'], 'qzformula' );
 $de = require $source. '/CrmDocuments/Surface/text/de_DE.php';
 $en = require $source. '/CrmDocuments/Surface/text/en_US.php';
+$unknown = [ ( require $source. '/Crm/Surface/text/de_DE.php' )['division.unknown'], ( require $source. '/Crm/Surface/text/en_US.php' )['division.unknown'] ];
 $csvUri = '/crm/export/documents.csv?year='. $year;
 [ $status, $csv ] = fgGet( $web, $csvUri );
 $lines = explode( "\r\n", rtrim( (string) ( $csv['body'] ?? '' ), "\r\n" ) );
@@ -297,7 +298,7 @@ $cellOf = static function( array $document ) use ( $cells ): array { foreach( $c
 $title = static fn( string $key ): string => ( $native === 'en_US' ? 'Qy ' : 'Qz ' ). $key;
 
 check( 'the CSV has a column at the end: its head is the word of the package in the language of the surface, after the ten of the books, in every line of the file', $status === 200 && array_unique( array_map( 'count', $cells ) ) === [ 11 ] && in_array( $cells[0][10], [ $de['export.col-division'], $en['export.col-division'] ], true ) === true
-	&& $de['export.col-division'] === 'Sparte' && $en['export.col-division'] === 'Division' && array_slice( $cells[0], 0, 10 ) === array_slice( str_getcsv( explode( "\r\n", fgOldCsv( [], \Nino\Modules\Crm\Surface\Texts::all( $web ) ) )[0], ';', '"', '' ), 0, 10 ) );
+	&& trim( $de['export.col-division'] ) !== '' && trim( $en['export.col-division'] ) !== '' && $de['export.col-division'] !== $en['export.col-division'] && array_slice( $cells[0], 0, 10 ) === array_slice( str_getcsv( explode( "\r\n", fgOldCsv( [], \Nino\Modules\Crm\Surface\Texts::all( $web ) ) )[0], ';', '"', '' ), 0, 10 ) );
 check( 'the cell is the title of the division in the native language of the site, whatever the language of the surface is: not the title of the other language, and no key where the division is there', ( $cellOf( $z1 )[10] ?? '#' ) === $title( 'qzone' ) && ( $cellOf( $t1 )[10] ?? '#' ) === $title( 'qztwo' ) && ( $cellOf( $creditFinal['document'] ?? [ 'number' => '' ] )[10] ?? '#' ) === $title( 'qztwo' ) && $native !== '' );
 // The surface in the other language than the site: the head is English, the titles are still those of the native language
 $web['./dp/session'][$web['./nino/uid']]['./admin/locale'] = $native === 'de_DE' ? 'en_US' : 'de_DE';
@@ -314,7 +315,7 @@ unset( $web['./dp/session'][$web['./nino/uid']]['./admin/locale'], $web['./crm/s
 
 check( 'with the surface in the other language than the site the head is in the language of the surface and the title of a division is still the one of the native language of the site', $otherStatus === 200 && $otherCells[0][10] === ( $native === 'de_DE' ? $en['export.col-division'] : $de['export.col-division'] )
 	&& $otherCells[0][10] !== $cells[0][10] && ( $otherRow[0][10] ?? '#' ) === $title( 'qztwo' ) );
-check( 'a document without a division has an empty cell, and a key that no division has any more is written as it is held - not as "Unknown (...)", not empty', ( $cellOf( $n1 )[10] ?? '#' ) === '' && ( $cellOf( $l1 )[10] ?? '#' ) === 'qzlost' && str_contains( (string) $csv['body'], 'Unknown' ) === false && str_contains( (string) $csv['body'], 'Unbekannt' ) === false );
+check( 'a document without a division has an empty cell, and a key that no division has any more is written as it is held - not as "Unknown (...)", not empty', ( $cellOf( $n1 )[10] ?? '#' ) === '' && ( $cellOf( $l1 )[10] ?? '#' ) === 'qzlost' && str_contains( (string) $csv['body'], sprintf( $unknown[0], 'qzlost' ) ) === false && str_contains( (string) $csv['body'], sprintf( $unknown[1], 'qzlost' ) ) === false && str_contains( $unknown[0], '%s' ) === true && str_contains( $unknown[1], '%s' ) === true );
 check( 'a title that is a formula is written as text, with an apostrophe in front, like every cell of text', ( $cellOf( $f1 )[10] ?? '#' ) === '\'=X' && str_contains( (string) $csv['body'], ';\'=X' ) === true );
 check( 'the division is read as the document holds it, not as the client it is frozen with has it: the invoice of Ada, whose default is the first division, in the second is the second', ( $cellOf( $t2 )[10] ?? '#' ) === $title( 'qztwo' ) && Db::row( $web, 'SELECT division FROM clients WHERE id = :id', [ 'id' => $ada['id'] ] )['division'] === 'qzone' );
 
@@ -347,7 +348,7 @@ $bareBody = (string) ( $bareCsv['body'] ?? '' );
 $old = fgOldCsv( Figures::ledger( $bare, $year ), \Nino\Modules\Crm\Surface\Texts::all( $bare ) );
 
 check( 'where no division is made the file is the file of before with one more column and nothing else: the head has the word of the package behind the old head, and every other line the semicolon of an empty cell at its end, byte for byte - quoting, the apostrophe of a formula and the order of the lines kept',
-	$bareStatus === 200 && count( Figures::ledger( $bare, $year ) ) === 4 && in_array( substr( explode( "\r\n", $bareBody )[0], strlen( explode( "\r\n", $old )[0] ) ), [ ';Sparte', ';Division' ], true ) === true
+	$bareStatus === 200 && count( Figures::ledger( $bare, $year ) ) === 4 && in_array( substr( explode( "\r\n", $bareBody )[0], strlen( explode( "\r\n", $old )[0] ) ), [ ';'. $de['export.col-division'], ';'. $en['export.col-division'] ], true ) === true
 	&& $bareBody === implode( "\r\n", array_map( static fn( string $line, int $at ): string => $line. ( $at === 0 ? substr( explode( "\r\n", $bareBody )[0], strlen( explode( "\r\n", $old )[0] ) ) : ';' ), explode( "\r\n", rtrim( $old, "\r\n" ) ), array_keys( explode( "\r\n", rtrim( $old, "\r\n" ) ) ) ) ). "\r\n" );
 check( 'the world without divisions has the cell empty for every document, the formula of the client is text and the project with a semicolon and quotes is quoted', array_unique( array_map( static fn( array $row ): string => $row[10] ?? '#', array_slice( array_map( static fn( string $line ): array => str_getcsv( $line, ';', '"', '' ), explode( "\r\n", rtrim( $bareBody, "\r\n" ) ) ), 1 ) ) ) === [ '' ]
 	&& str_contains( $bareBody, ';\'=SUM(A1);' ) === true && str_contains( $bareBody, ';"P-0001 Mix; ""Two""";' ) === true );

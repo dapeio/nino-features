@@ -21,7 +21,9 @@ declare(strict_types=1);
  *
  *	The site is built from the fixtures of fixtures/basis/starter - the frames, the pages, the words and the stylesheet the wizard delivered then - on
  *	the Setup step of the kernel, with Basis switched on as a project does in the Features panel. The files are never recorded again: a page that
- *	differs is a change of the drawing, to be found and told.
+ *	differs is a change of the drawing, to be found and told. The words the wizard wrote into the site from the texts the kernel and the features
+ *	deliver - the names of the menus, of the legal pages, the sentences of the form and of its mails - are content: the fixture holds the words of
+ *	the day it was drawn, and where a page shows such a word, it is held to be the word of the site, not the fixture's (wording.php).
  *
  *	The features directory of the run is one of its own, in a directory of the run below the temporary directory, holding a copy of Basis whose files have one time: the version of a bundle is
  *	made of the path, the size and the time of each of its files. The path is the run's own, so the versions a page names are compared with the fixture by name (pagesVersionless()),
@@ -43,6 +45,7 @@ $GLOBALS['pagesRun'] = $pagesRun;
 
 require $root. '/tests/harness.php';
 require $root. '/_admin/install/Install.php';
+require __DIR__. '/wording.php';
 
 if( mkdir( $pagesRun, 0755, true ) === false ) {
 	fwrite( STDERR, "basis-pages-smoke: the directory of the run could not be made\n" );
@@ -212,6 +215,10 @@ function pagesSite( bool $tools ): string {
 	// the pages, one after the other, at the position of their preset
 	if( \Nino\Features::activate( $appData, 'basis' ) !== true )
 		throw new \RuntimeException( 'Features::activate basis' );
+
+	// The words the wizard and the feature wrote from the texts they deliver, before a fixture adds its own
+	foreach( [ 'de_DE', 'en_US' ] as $locale )
+		$GLOBALS['pagesDelivered'][$locale] = (array) \Nino\Filesystem::getFileContent( $appData, '/text/'. $locale. '.php', [] );
 
 	pagesStarterSite( $appData );
 
@@ -563,6 +570,38 @@ function pagesMaintenance( string $sandbox ): string {
 $dir = __DIR__. '/fixtures/basis/starter/drawn';
 
 /**
+ *	The words of the site that came from the texts the kernel and the features deliver - the ones the wizard wrote and nothing of the fixtures
+ *	changed -, as a page shows them in both languages: drawn as a fill is, and as the script block of the texts writes them in its JSON
+ *	(the flags of \Nino\Modules\Jstext)
+ *
+ *	@param		string		$sandbox
+ *
+ *	@return 	array
+ */
+function pagesWords( string $sandbox ): array {
+
+	$words = [];
+
+	foreach( [ 'de_DE', 'en_US' ] as $locale ) {
+
+		$appData = pagesBoot( $sandbox, $locale );
+		$written = (array) \Nino\Filesystem::getFileContent( $appData, '/text/'. $locale. '.php', [] );
+
+		foreach( $GLOBALS['pagesDelivered'][$locale] ?? [] as $key => $value ) {
+
+			if( ( $written[$key] ?? null ) !== $value || is_string( $value ) === false )
+				continue;
+
+			$word = \Nino\Html::renderHtml( $appData, (string) $key );
+			$words[] = $word;
+			$words[] = substr( str_replace( [ '[', ']' ], [ '\u005B', '\u005D' ], (string) json_encode( $word, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE ) ), 1, -1 );
+		}
+	}
+
+	return $words;
+}
+
+/**
  *	The trees kept of the templates of a site: how many files the folder holds
  *
  *	@param		string		$sandbox
@@ -582,6 +621,7 @@ $kept = pagesTrees( $site );
 $GLOBALS['pagesCold'] = false;
 $warm = pagesStarter( $site ) + pagesCaseFiles( $site ) + [ 'mail.txt' => pagesMail( $site ), 'maintenance.html' => pagesMaintenance( $site ) ];
 $keptAgain = pagesTrees( $site );
+$words = pagesWords( $site );
 \Nino\Filesystem::removeDir( $site );
 
 echo "The pages of the site, byte for byte\n";
@@ -594,7 +634,7 @@ check( 'the fixtures are the files of the outputs, no more and no fewer', array_
 foreach( $names as $name ) {
 
 	$expected = (string) @file_get_contents( $dir. '/'. $name );
-	$same = pagesVersionless( $expected ) === pagesVersionless( $outputs[$name] );
+	$same = basisDrawnAs( pagesVersionless( $outputs[$name] ), pagesVersionless( $expected ), $words );
 
 	check( $name. ' ('. strlen( $outputs[$name] ). ' bytes) is as the fixture has it', $same );
 

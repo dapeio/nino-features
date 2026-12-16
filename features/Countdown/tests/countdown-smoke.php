@@ -10,6 +10,8 @@ require $root. '/tests/harness.php';
 date_default_timezone_set( 'UTC' );
 
 $dir = dirname( __DIR__ );
+// The words the unit brings, read from its own file: what a page draws is compared with them
+$shipped = (array) include __DIR__. '/../install/text/de_DE.php';
 $manifest = \Nino\Features::manifest( $dir );
 check( 'the manifest validates and is written for this kernel, with no component of the old form and no data', is_array( $manifest ) === true && $manifest['key'] === 'countdown' && \Nino\Features::satisfies( (string) $manifest['nino'] ) === true
 	&& isset( $manifest['components'] ) === false && $manifest['data'] === [] && $manifest['assets'] === [ '/features/Countdown/assets/countdown.js' ] );
@@ -107,11 +109,12 @@ check( 'the four parts are drawn by default, largest first', $names( $html ) ===
 check( 'a part that is switched off is left out, the rest stays in the order of the sizes, and none switched on is all four',
 	$names( $draw( '[countdown to="2026-12-24 18:00" seconds="0" days="1" minutes="1" hours="0"]' ) ) === [ 'days', 'minutes' ]
 	&& $names( $draw( '[countdown to="2026-12-24 18:00" days="0" hours="0" minutes="0" seconds="0"]' ) ) === [ 'days', 'hours', 'minutes', 'seconds' ] );
-check( 'every part carries both forms of its name, resolved before the page was sent, and the name of the plural shows without a script', str_contains( $draw( '[countdown to="2026-12-24 18:00"]' ), 'data-countdown-unit="days" data-countdown-one="Tag" data-countdown-many="Tage"><span class="countdown-value">&mdash;</span><span class="countdown-name">Tage</span>' ) === true );
+check( 'every part carries both forms of its name, resolved before the page was sent, and the name of the plural shows without a script', str_contains( $draw( '[countdown to="2026-12-24 18:00"]' ), 'data-countdown-unit="days" data-countdown-one="'. $shipped['[[/feature/countdown/unit-day/one]]']. '" data-countdown-many="'. $shipped['[[/feature/countdown/unit-day/many]]']. '"><span class="countdown-value">&mdash;</span><span class="countdown-name">'. $shipped['[[/feature/countdown/unit-day/many]]']. '</span>' ) === true
+	&& trim( $shipped['[[/feature/countdown/unit-day/one]]'] ) !== '' && $shipped['[[/feature/countdown/unit-day/one]]'] !== $shipped['[[/feature/countdown/unit-day/many]]'] );
 
 // The sentence for afterwards
 check( 'the sentence for afterwards is the word of the project where the call says none, and the call\'s where it says one',
-	str_contains( $draw( '[countdown to="2026-12-24 18:00"]' ), 'data-countdown-done="Es ist so weit"' ) === true && str_contains( $draw( '[countdown to="2026-12-24 18:00" done="Der Verkauf läuft"]' ), 'data-countdown-done="Der Verkauf läuft"' ) === true );
+	str_contains( $draw( '[countdown to="2026-12-24 18:00"]' ), 'data-countdown-done="'. $shipped['[[/feature/countdown/end/message]]']. '"' ) === true && trim( $shipped['[[/feature/countdown/end/message]]'] ) !== '' && str_contains( $draw( '[countdown to="2026-12-24 18:00" done="Der Verkauf läuft"]' ), 'data-countdown-done="Der Verkauf läuft"' ) === true );
 $hostile = $draw( '[countdown to="2026-12-24 18:00" done="&quot;><script>alert(1)</script> [csrf] [[/project/company/general/name]]" dateFormat="&quot;><img src=x onerror=alert(1)> [csrf]"]' );
 check( 'a sentence and a date format that spell a tag, a call or a fill are text in the page and open nothing', str_contains( $hostile, '<script' ) === false && str_contains( $hostile, '<img' ) === false
 	&& str_contains( $hostile, 'name="csrf"' ) === false && str_contains( $hostile, 'data-countdown-done="&quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt; [csrf] "' ) === true );

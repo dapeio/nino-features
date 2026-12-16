@@ -75,8 +75,11 @@ check( 'what a call writes stays text, and the label of the pause button, which 
 check( 'the part holds the row still for a visitor who asked for less motion, lets a row without the script scroll, and keeps the animation in its own keyframes',
 	preg_match( '/@media \( prefers-reduced-motion: reduce \)\s*\{[^}]*\.ticker \{ overflow-x: auto; \}\s*\.ticker\.ticker-is-running \.ticker-track \{ animation: none; \}/', $part ) === 1
 	&& preg_match( '/^\.ticker \{ overflow-x: auto;/m', $part ) === 1 && str_contains( $part, '@keyframes ticker-run' ) === true && preg_match( '/\.ticker\.ticker-is-running \{ overflow: hidden; \}/', $part ) === 1 );
+// A target is 24 px at least (WCAG 2.2 SC 2.5.8), read from what the rule of the button says; the pressed state draws a ring inside the button, a shadow with no offset and no blur that spreads
+$toggleRule = preg_match( '/^\.ticker-toggle \{([^}]*)\}/m', $part, $found ) === 1 ? $found[1] : '';
+$togglePx = static fn( string $side ): float => preg_match( '/(?:^|[ ;])'. $side. ': (\d*\.?\d+)(px|rem);/', $toggleRule, $found ) === 1 ? (float) $found[1] * ( $found[2] === 'rem' ? 16 : 1 ) : 0.0;
 check( 'the pause button is a target of at least 24 pixels and says its pressed state in more than a colour',
-	preg_match( '/\.ticker-toggle \{[^}]*min-width: 24px; min-height: 24px;/', $part ) === 1 && preg_match( '/\.ticker-toggle\[aria-pressed="true"\] \{[^}]*box-shadow: inset/', $part ) === 1 );
+	$togglePx( 'min-width' ) >= 24 && $togglePx( 'min-height' ) >= 24 && preg_match( '/\.ticker-toggle\[aria-pressed="true"\] \{[^}]*box-shadow: inset 0 0 0 (\d*\.?\d+)px /', $part, $pressed ) === 1 && (float) $pressed[1] > 0 );
 check( 'the row stops under the pointer and under the focus, and runs on under the pointer only where the call says so',
 	str_contains( $part, '.ticker.ticker-is-running:focus-within .ticker-track' ) === true && str_contains( $part, '.ticker[data-ticker-pause="0"]' ) === true );
 

@@ -71,6 +71,21 @@ defined( 'NINO_FEATURES_DIR' ) === false || exit( "crm-exercises-smoke.php names
 define( 'NINO_FEATURES_DIR', $features );
 require $root. '/tests/harness.php';
 
+/**	A word the packages ship, as their text file in the language of the project has it - the name of the folder of the library, the word that confirms the test phase; one that is not there or empty ends the run	*/
+function exWord( string $file, string $key ): string {
+
+	$word = ( (array) include $file )[$key] ?? null;
+
+	if( is_string( $word ) === false || trim( $word ) === '' )
+		throw new \RuntimeException( 'no text for '. $key. ' in '. $file );
+
+	return $word;
+}
+
+define( 'EX_FOLDER_NAME', exWord( dirname( __DIR__ ). '/Surface/text/de_DE.php', 'exercises.folder-name' ) );
+define( 'EX_FOLDER_NAME_EN', exWord( dirname( __DIR__ ). '/Surface/text/en_US.php', 'exercises.folder-name' ) );
+define( 'EX_WIPE_WORD', exWord( dirname( __DIR__, 2 ). '/Crm/text/de_DE.php', '[[/_admin/crm/wipe/word]]' ) );
+
 date_default_timezone_set( 'UTC' );
 
 register_shutdown_function( static function() use ( $features ): void {
@@ -739,7 +754,7 @@ function exCases( string $label, bool $files ): void {
 
 		$folders = exFolders( $where );
 
-		return count( $folders ) === 1 && $folders[0]['group'] === 'crm-exercises' && $folders[0]['name'] === 'Übungen' && $folders[0]['upload'] === false;
+		return count( $folders ) === 1 && $folders[0]['group'] === 'crm-exercises' && $folders[0]['name'] === EX_FOLDER_NAME && EX_FOLDER_NAME !== EX_FOLDER_NAME_EN && $folders[0]['upload'] === false;
 	} )() );
 	$line = exLine( $where, $admin, 'exercises-library' );
 	check( $cases( 'the line says the folder is there, and offers no fix' ), ( $line['state'] ?? '' ) === 'ok' && ( $line['fixable'] ?? null ) === false );
@@ -818,7 +833,7 @@ function exCases( string $label, bool $files ): void {
 		$seen = [];
 
 		foreach( $lists as $name => [ $status, $body, , $json ] )
-			$seen[$name] = [ $status, str_contains( $json, $folder['id'] ), str_contains( $json, 'Übungen' ) ];
+			$seen[$name] = [ $status, str_contains( $json, $folder['id'] ), str_contains( $json, EX_FOLDER_NAME ) ];
 
 		check( $cases( 'with CrmFiles on a client has its own folder and the lists of CrmFiles show it' ), $made[0] === 200 && str_contains( $lists['tree of a client'][3], 'Lessons' ) === true );
 		check( $cases( 'with CrmFiles on no list of the folders of a client holds the folder of the library, its id or its name: the tree, the tree of a client, the uploads' ), $seen['tree'] === [ 200, false, false ] && $seen['tree of a client'] === [ 200, false, false ] && $seen['uploads'] === [ 200, false, false ] );
@@ -863,11 +878,11 @@ function exCases( string $label, bool $files ): void {
 		&& array_column( exBody( $where, $admin, 'elements/list', [ 'type' => 'crm-exercises', 'locale' => 'de_DE' ] )['elements'] ?? [], 'uri' ) === [ '00002', '2' ] );
 	check( $cases( 'the ticks that name the ids of the deleted client\'s assignments are gone, the ids of the other\'s are there' ), exCount( $where, 'exercise_done', 'item IN ( '. implode( ', ', $seedC ). ' )' ) === 0 && exCount( $where, 'exercise_done', 'item IN ( '. implode( ', ', $seedD ). ' )' ) === 2 );
 
-	[ $status, $body ] = exPost( $where, $admin, 'crm/wipe', [ 'confirm' => 'LÖSCHEN' ] );
+	[ $status, $body ] = exPost( $where, $admin, 'crm/wipe', [ 'confirm' => EX_WIPE_WORD ] );
 	check( $cases( 'the test phase takes the plans, the assignments and the ticks of every client, and counts the assignments' ), $status === 200 && ( $body['exercises'] ?? -1 ) === 2 && exCount( $where, 'exercise_plans' ) === 0 && exCount( $where, 'exercise_items' ) === 0 && exCount( $where, 'exercise_done' ) === 0 && exCount( $where, 'clients' ) === 0 );
 	check( $cases( 'the test phase leaves the library, the media with their links and the standard plans, and the folder of Files' ), exCount( $where, 'exercise_media' ) === 1 && exCount( $where, 'exercise_shares' ) === 1 && exCount( $where, 'exercise_templates' ) === 1 && exCount( $where, 'exercise_template_items' ) === 1
 		&& array_column( exBody( $where, $admin, 'elements/list', [ 'type' => 'crm-exercises', 'locale' => 'de_DE' ] )['elements'] ?? [], 'uri' ) === [ '00002', '2' ] && count( exFolders( $where ) ) === 1 );
-	check( $cases( 'a second run of the test phase finds nothing: the count is 0' ), ( exBody( $where, $admin, 'crm/wipe', [ 'confirm' => 'LÖSCHEN' ] )['exercises'] ?? -1 ) === 0 );
+	check( $cases( 'a second run of the test phase finds nothing: the count is 0' ), ( exBody( $where, $admin, 'crm/wipe', [ 'confirm' => EX_WIPE_WORD ] )['exercises'] ?? -1 ) === 0 );
 	check( $cases( 'the case ran with no warning or notice of PHP' ), ninoWarnings() === [] );
 }
 

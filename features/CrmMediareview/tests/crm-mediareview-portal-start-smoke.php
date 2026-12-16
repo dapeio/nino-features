@@ -27,6 +27,45 @@ defined( 'NINO_FEATURES_DIR' ) === false || exit( "crm-mediareview-portal-start-
 define( 'NINO_FEATURES_DIR', $features );
 require $root. '/tests/harness.php';
 
+/**	The words that ship - of the feature, of the features beside it and of the kernel - as the text files have them: what a page says is held against them, and no wording is spelled out in this suite.
+	shippedWord() is the text of a key with its placeholders filled - a key without a text ends the run -, shippedPiece() the longest run of it between
+	its placeholders and the characters a page writes as entities: what a page shows of it whatever is put in	*/
+function shippedWord( string $key, array $with = [], string $locale = 'de_DE' ): string {
+
+	static $words = [];
+
+	if( isset( $words[$locale] ) === false ) {
+
+		// The files of the feature itself first, then those of the features beside it and of the kernel: a key the feature has is never read from another
+		$root = getenv( 'NINO_ROOT' ) ?: dirname( __DIR__, 3 );
+		$words[$locale] = [];
+
+		foreach( [ dirname( __DIR__ ). '/', dirname( __DIR__, 2 ). '/*/', $root. '/_admin/', $root. '/_admin/Nino/Modules/*/', $root. '/_nino/Nino/Modules/*/' ] as $base )
+			foreach( [ 'install/text', 'text', 'Surface/text' ] as $dir )
+				foreach( glob( $base. $dir. '/'. $locale. '.php' ) ?: [] as $file )
+					$words[$locale] += (array) include $file;
+	}
+
+	$said = $words[$locale]['[['. $key. ']]'] ?? $words[$locale][$key] ?? null;
+
+	if( is_string( $said ) === false || trim( $said ) === '' )
+		throw new \RuntimeException( 'no text for '. $key. ' in '. $locale );
+
+	return strtr( $said, $with );
+}
+
+function shippedPiece( string $key, string $locale = 'de_DE' ): string {
+
+	// A page writes & < > " and ' as entities: a run of the text ends at them as it ends at a placeholder
+	$parts = preg_split( '~\{[a-z-]+\}|%[sdn]|[&<>"\']~', shippedWord( $key, [], $locale ) ) ?: [ '' ];
+	usort( $parts, static fn( string $a, string $b ): int => strlen( $b ) <=> strlen( $a ) );
+
+	if( trim( $parts[0] ) === '' )
+		throw new \RuntimeException( 'no run of text in '. $key. ' in '. $locale );
+
+	return trim( $parts[0] );
+}
+
 register_shutdown_function( static function() use ( $features ): void {
 
 	foreach( (array) ( $GLOBALS['cfSandboxes'] ?? [] ) as $folder )
@@ -90,7 +129,7 @@ $member = [ 'kind' => 'member', 'id' => (string) $ann['id'], 'group' => cfGroup(
 $start = static fn( string $who, array $o = [] ): array => $get( $who, ( $o['locale'] ?? 'de_DE' ) === 'en_US' ? '/portal' : '/portal', $o );
 $ready = static function( array $r ): array {
 
-	preg_match_all( '~<a [^>]*href="([^"]*)"[^>]*>(?:(?!</a>).)*?Zur Abnahme bereit~s', (string) $r[2], $found );
+	preg_match_all( '~<a [^>]*href="([^"]*)"[^>]*>(?:(?!</a>).)*?'. preg_quote( shippedPiece( '/feature/crm-mediareview/start/ready' ), '~' ). '~s', (string) $r[2], $found );
 
 	return $found[1];
 };
@@ -102,13 +141,13 @@ echo "The row of a version that is ready\n";
 
 $s = $start( 'ann' );
 $rows = $ready( $s );
-check( 'the start page has a row for the newest version of each title that may be approved - Song, Clip and Free - and none for the older version, the text, the final file and the file whose bytes are gone', $s[0] === 200 && count( $rows ) === 3 && substr_count( (string) $s[2], 'Zur Abnahme bereit' ) === 3 && $has( $s, 'Mix · Song' ) && $has( $s, 'Mix · Clip' ) && $has( $s, 'Mix · Free' ) && $has( $s, 'Mix · Notes' ) === false && $has( $s, 'Mix · Master' ) === false && $has( $s, 'Mix · Bare' ) === false );
+check( 'the start page has a row for the newest version of each title that may be approved - Song, Clip and Free - and none for the older version, the text, the final file and the file whose bytes are gone', $s[0] === 200 && count( $rows ) === 3 && substr_count( (string) $s[2], shippedPiece( '/feature/crm-mediareview/start/ready' ) ) === 3 && $has( $s, 'Mix · Song' ) && $has( $s, 'Mix · Clip' ) && $has( $s, 'Mix · Free' ) && $has( $s, 'Mix · Notes' ) === false && $has( $s, 'Mix · Master' ) === false && $has( $s, 'Mix · Bare' ) === false );
 check( 'the row of the title leads to the page of its newest version, which opens it', str_contains( implode( ' ', $rows ), 'file='. $two ) && str_contains( implode( ' ', $rows ), 'file='. $clip ) && str_contains( implode( ' ', $rows ), 'file='. $free ) && str_contains( implode( ' ', $rows ), 'file='. $id( $files['one'] ) ) === false );
 $en = $start( 'ann', [ 'locale' => 'en_US' ] );
-check( 'in English the row says Ready for approval', $en[0] === 200 && substr_count( (string) $en[2], 'Ready for approval' ) === 3 && str_contains( (string) $en[2], '[[/feature/' ) === false );
+check( 'in English the row says Ready for approval', $en[0] === 200 && shippedPiece( '/feature/crm-mediareview/start/ready', 'en_US' ) !== shippedPiece( '/feature/crm-mediareview/start/ready' ) && substr_count( (string) $en[2], shippedPiece( '/feature/crm-mediareview/start/ready', 'en_US' ) ) === 3 && str_contains( (string) $en[2], '[[/feature/' ) === false );
 
 $p = $page( 'ann', $two );
-check( 'the overview of the project has the line that says there are files to approve, with the way to the preview', $has( $p, 'class="crm-mr-need"' ) && $has( $p, 'Neue Dateien zur Abnahme' ) && $has( $p, 'tab=preview' ) );
+check( 'the overview of the project has the line that says there are files to approve, with the way to the preview', $has( $p, 'class="crm-mr-need"' ) && $has( $p, shippedPiece( '/feature/crm-mediareview/start/need' ) ) && $has( $p, 'tab=preview' ) );
 
 echo "Who is asked of nothing\n";
 
@@ -159,29 +198,29 @@ Comments::add( $web, $id( $files['one'] ), $owner, null, 'Owner answers Dan', $t
 $long = Comments::add( $web, $id( $files['one'] ), $owner, null, 'Owner answered long ago', $old['id'], '/x' );
 \Nino\Modules\Crm\Db::exec( $web, 'UPDATE media_comments SET created = :c WHERE id = :id', [ 'c' => gmdate( 'Y-m-d\TH:i:s\Z', time() - 7200 ), 'id' => $long['id'] ] );
 $first = $start( 'ann' );
-check( 'without a mark - the first visit - there is no news', str_contains( (string) $first[2], 'Antwort auf Deinen Kommentar' ) === false );
+check( 'without a mark - the first visit - there is no news', str_contains( (string) $first[2], shippedPiece( '/feature/crm-mediareview/fresh/answers-one' ) ) === false && str_contains( (string) $first[2], shippedPiece( '/feature/crm-mediareview/fresh/answers-many' ) ) === false );
 \Nino\Modules\Crm\Db::exec( $web, 'UPDATE client_accounts SET visited_before = :b WHERE member_id = :m', [ 'b' => gmdate( 'Y-m-d\TH:i:s\Z', time() - 3600 ), 'm' => $ann['id'] ] );
 $s = $start( 'ann' );
-check( 'the answer of the owner to the comment of the account that came in since the visit before is news: one answer, in the singular', $has( $s, '1 Antwort auf Deinen Kommentar' ) && $has( $s, 'Antworten auf Deine Kommentare' ) === false );
+check( 'the answer of the owner to the comment of the account that came in since the visit before is news: one answer, in the singular', $has( $s, shippedWord( '/feature/crm-mediareview/fresh/answers-one', [ '{count}' => '1' ] ) ) && $has( $s, shippedPiece( '/feature/crm-mediareview/fresh/answers-many' ) ) === false );
 Comments::add( $web, $id( $files['one'] ), $owner, null, 'Owner answers Ann a second time', $mine['id'], '/x' );
 $s = $start( 'ann' );
-check( 'two of them are said in the plural; the answer to the account of another client and the answer that is older than the mark are not counted', $has( $s, '2 Antworten auf Deine Kommentare' ) );
+check( 'two of them are said in the plural; the answer to the account of another client and the answer that is older than the mark are not counted', $has( $s, shippedWord( '/feature/crm-mediareview/fresh/answers-many', [ '{count}' => '2' ] ) ) );
 $en = $start( 'ann', [ 'locale' => 'en_US' ] );
-check( 'in English the news say answers to your comments', $has( $en, '2 answers to your comments' ) );
+check( 'in English the news say answers to your comments', shippedWord( '/feature/crm-mediareview/fresh/answers-many', [], 'en_US' ) !== shippedWord( '/feature/crm-mediareview/fresh/answers-many' ) && $has( $en, shippedWord( '/feature/crm-mediareview/fresh/answers-many', [ '{count}' => '2' ], 'en_US' ) ) );
 $g = $start( 'bob' );
-check( 'the guest and the visitor are told no news', str_contains( (string) $g[2], 'Antworten auf Deine Kommentare' ) === false && str_contains( (string) $start( '' )[2], 'Antworten auf Deine Kommentare' ) === false );
+check( 'the guest and the visitor are told no news', str_contains( (string) $g[2], shippedPiece( '/feature/crm-mediareview/fresh/answers-many' ) ) === false && str_contains( (string) $start( '' )[2], shippedPiece( '/feature/crm-mediareview/fresh/answers-many' ) ) === false );
 
 Comments::add( $web, $id( $files['one'] ), [ 'kind' => 'member', 'id' => (string) $ann['id'], 'group' => cfGroup( $ada ) ], null, 'Ann answers herself', $mine['id'], '/x' );
 $s = $start( 'ann' );
-check( 'an answer of a member is no answer of the owner: the news stay at two', $has( $s, '2 Antworten auf Deine Kommentare' ) && $has( $s, '3 Antworten' ) === false );
+check( 'an answer of a member is no answer of the owner: the news stay at two', $has( $s, shippedWord( '/feature/crm-mediareview/fresh/answers-many', [ '{count}' => '2' ] ) ) && $has( $s, shippedWord( '/feature/crm-mediareview/fresh/answers-many', [ '{count}' => '3' ] ) ) === false );
 
 echo "A project whose files are held back\n";
 
 $held = [ 'set' => [ './cf/withheld' => [ $mix => (int) $ada['id'] ] ] ];
 $s = $start( 'ann', $held );
-check( 'a project whose files are held back from its client has no row on the start page and no news of answers', $s[0] === 200 && $ready( $s ) === [] && str_contains( (string) $s[2], 'Antworten auf Deine Kommentare' ) === false );
+check( 'a project whose files are held back from its client has no row on the start page and no news of answers', $s[0] === 200 && $ready( $s ) === [] && str_contains( (string) $s[2], shippedPiece( '/feature/crm-mediareview/fresh/answers-many' ) ) === false );
 $s = $start( 'ann' );
-check( 'the same page without the hold has the rows and the news', count( $ready( $s ) ) >= 1 && $has( $s, '2 Antworten auf Deine Kommentare' ) );
+check( 'the same page without the hold has the rows and the news', count( $ready( $s ) ) >= 1 && $has( $s, shippedWord( '/feature/crm-mediareview/fresh/answers-many', [ '{count}' => '2' ] ) ) );
 
 echo "A project that has no media\n";
 

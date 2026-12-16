@@ -27,6 +27,45 @@ defined( 'NINO_FEATURES_DIR' ) === false || exit( "crm-mediareview-portal-player
 define( 'NINO_FEATURES_DIR', $features );
 require $root. '/tests/harness.php';
 
+/**	The words that ship - of the feature, of the features beside it and of the kernel - as the text files have them: what a page says is held against them, and no wording is spelled out in this suite.
+	shippedWord() is the text of a key with its placeholders filled - a key without a text ends the run -, shippedPiece() the longest run of it between
+	its placeholders and the characters a page writes as entities: what a page shows of it whatever is put in	*/
+function shippedWord( string $key, array $with = [], string $locale = 'de_DE' ): string {
+
+	static $words = [];
+
+	if( isset( $words[$locale] ) === false ) {
+
+		// The files of the feature itself first, then those of the features beside it and of the kernel: a key the feature has is never read from another
+		$root = getenv( 'NINO_ROOT' ) ?: dirname( __DIR__, 3 );
+		$words[$locale] = [];
+
+		foreach( [ dirname( __DIR__ ). '/', dirname( __DIR__, 2 ). '/*/', $root. '/_admin/', $root. '/_admin/Nino/Modules/*/', $root. '/_nino/Nino/Modules/*/' ] as $base )
+			foreach( [ 'install/text', 'text', 'Surface/text' ] as $dir )
+				foreach( glob( $base. $dir. '/'. $locale. '.php' ) ?: [] as $file )
+					$words[$locale] += (array) include $file;
+	}
+
+	$said = $words[$locale]['[['. $key. ']]'] ?? $words[$locale][$key] ?? null;
+
+	if( is_string( $said ) === false || trim( $said ) === '' )
+		throw new \RuntimeException( 'no text for '. $key. ' in '. $locale );
+
+	return strtr( $said, $with );
+}
+
+function shippedPiece( string $key, string $locale = 'de_DE' ): string {
+
+	// A page writes & < > " and ' as entities: a run of the text ends at them as it ends at a placeholder
+	$parts = preg_split( '~\{[a-z-]+\}|%[sdn]|[&<>"\']~', shippedWord( $key, [], $locale ) ) ?: [ '' ];
+	usort( $parts, static fn( string $a, string $b ): int => strlen( $b ) <=> strlen( $a ) );
+
+	if( trim( $parts[0] ) === '' )
+		throw new \RuntimeException( 'no run of text in '. $key. ' in '. $locale );
+
+	return trim( $parts[0] );
+}
+
 register_shutdown_function( static function() use ( $features ): void {
 
 	foreach( (array) ( $GLOBALS['cfSandboxes'] ?? [] ) as $folder )
@@ -93,12 +132,12 @@ echo "A member of the client\n";
 
 $p = $first;
 check( 'under the player stands the part of the package: the file, the form of a comment with the route, the token and the id of the file - and the player is the one the script reads the time of', $has( $p, '<div class="crm-mr" data-mr-file="'. $one. '">' ) && $has( $p, 'data-mr-media' ) && $has( $p, 'action="/.crm/mediareview/comment"' ) && $has( $p, '<input type="hidden" name="file" value="'. $one. '">' ) && $has( $p, 'name="_csrf"' ) && $has( $p, 'data-mr-form' ) );
-check( 'a file with no comments says so, in German, and the heading and the form say their words', $has( $p, 'Noch keine Kommentare zu dieser Datei.' ) && $has( $p, 'Dein Kommentar' ) && $has( $p, '>Senden<' ) && str_contains( (string) $p[2], '[[/feature/' ) === false );
+check( 'a file with no comments says so, in German, and the heading and the form say their words', shippedPiece( '/feature/crm-mediareview/thread/none' ) !== shippedPiece( '/feature/crm-mediareview/thread/none', 'en_US' ) && shippedPiece( '/feature/crm-mediareview/form/text' ) !== shippedPiece( '/feature/crm-mediareview/form/text', 'en_US' ) && $has( $p, shippedPiece( '/feature/crm-mediareview/thread/none' ) ) && $has( $p, shippedPiece( '/feature/crm-mediareview/form/text' ) ) && $has( $p, '>'. shippedWord( '/feature/crm-mediareview/form/button' ). '<' ) && str_contains( (string) $p[2], '[[/feature/' ) === false );
 check( 'the version that may be approved has its button as a link to the same page with the dialog open, and the dialog carries the project, the file and the hash of what the page shows', $has( $p, 'data-mr-open' ) && $has( $p, 'approve='. $one ) && $has( $p, '<dialog class="crm-mr-approve__dialog"' ) && $has( $p, 'name="shown" value="'. Approval::hash( (array) \Nino\Modules\CrmFiles\Scope::get( $web, $mix ), (array) \Nino\Modules\Files::file( $web, $one ) ). '"' ) && $has( $p, 'action="/.crm/mediareview/approve"' ) && $has( $p, 'name="project" value="'. $mix. '"' ) );
 check( 'the dialog is shut where the script is not asked, and open where the address says approve=file', preg_match( '~<dialog class="crm-mr-approve__dialog"[^>]* open>~', (string) $p[2] ) === 0 && $has( $page( 'ann', $one, '&approve='. $one ), 'crm-mr-approve__dialog" id="crm-mr-dialog-'. $one. '" aria-labelledby="crm-mr-warning-'. $one. '" open' ) );
 check( 'the page is the page a post goes back to: the dialog link and the cancel link carry the file of the address', $has( $p, 'href="/portal/projekte?project='. $mix. '&amp;file='. $one. '&amp;approve='. $one. '#crm-mr-approve-'. $one. '"' ) || $has( $p, 'approve='. $one. '#crm-mr-approve-'. $one ) );
 $en = $page( 'ann', $one, '', [ 'locale' => 'en_US' ] );
-check( 'in English the words are English, and no key is left on the page', $en[0] === 200 && $has( $en, 'No comments on this file yet.' ) && $has( $en, 'Your comment' ) && str_contains( (string) $en[2], '[[/feature/' ) === false );
+check( 'in English the words are English, and no key is left on the page', $en[0] === 200 && $has( $en, shippedPiece( '/feature/crm-mediareview/thread/none', 'en_US' ) ) && $has( $en, shippedPiece( '/feature/crm-mediareview/form/text', 'en_US' ) ) && str_contains( (string) $en[2], '[[/feature/' ) === false );
 
 $fragment = $piece( 'ann', $one );
 check( 'the piece the page asks for on its own has the same parts: the player, the form, the button', $fragment[0] === 200 && $has( $fragment, 'data-mr-media' ) && $has( $fragment, 'data-mr-form' ) && $has( $fragment, 'data-mr-open' ) && $block( $fragment, $one ) !== '' );
@@ -114,7 +153,7 @@ $p = $page( 'ann', $one );
 $t = $block( $p, $one );
 check( 'the comments are on the page - the timed one first, with its time as a link to the file at that second and the second for the script - and the heading counts three', is_array( $a ) === true && is_array( $b ) === true && is_array( $c ) === true && str_contains( $t, 'data-mr-at="12.5"' ) && str_contains( $t, '#t=12.5' ) && str_contains( $t, '>0:12<' ) && strpos( $t, 'Line one' ) < strpos( $t, 'Without a time' ) && preg_match( '~crm-mr__count">3<~', $t ) === 1 );
 check( 'a person\'s markup is text: tags, the brackets of a text and of the token, the null byte - nothing of it is read as part of the page, and the line break is one', str_contains( $t, '&lt;script&gt;alert(1)&lt;/script&gt;' ) && str_contains( $t, '&#91;&#91;/feature/crm-mediareview/thread/none]]' ) && str_contains( $t, '&#91;csrf]' ) && str_contains( $t, '&#91;template x]' ) && str_contains( (string) $p[2], '<script>alert(1)' ) === false && str_contains( (string) $p[2], "\0" ) === false && preg_match( '~Line one<br>~', $t ) === 1 );
-check( 'the answer of the owner stands under its comment with the label of the owner, the member is named by the name of the account - never by the address - and the one the owner dealt with has its mark', str_contains( $t, 'The Club' ) && str_contains( $t, 'Ann' ) && str_contains( (string) $p[2], 'ann@example.org' ) === false && str_contains( $t, 'Erledigt' ) );
+check( 'the answer of the owner stands under its comment with the label of the owner, the member is named by the name of the account - never by the address - and the one the owner dealt with has its mark', str_contains( $t, 'The Club' ) && str_contains( $t, 'Ann' ) && str_contains( (string) $p[2], 'ann@example.org' ) === false && str_contains( $t, shippedWord( '/feature/crm-mediareview/thread/done' ) ) );
 check( 'every comment and answer has the button to answer it, hidden until the script is there', substr_count( $t, 'data-mr-reply' ) === 3 && substr_count( $t, 'data-mr-script' ) >= 4 );
 check( 'the piece has the same thread', $block( $piece( 'ann', $one ), $one ) !== '' && str_contains( $block( $piece( 'ann', $one ), $one ), 'Without a time' ) );
 
@@ -152,13 +191,13 @@ check( 'a state nobody knows says nothing', str_contains( $block( $s, $one ), '<
 echo "The list of the projects\n";
 
 $s = $get( 'ann', '/portal/projekte?review-state=expired' );
-check( 'a state that ended before a file was known says its sentence on the list of the projects', $s[0] === 200 && str_contains( (string) $s[2], 'Die Seite war zu lange geöffnet. Dein Kommentar wurde nicht gespeichert. Schreib ihn noch einmal.' ) );
+check( 'a state that ended before a file was known says its sentence on the list of the projects', $s[0] === 200 && str_contains( (string) $s[2], shippedPiece( '/feature/crm-mediareview/state/expired' ) ) );
 $s = $get( 'ann', '/portal/projekte?approval-state=expired' );
-check( 'the page that was open too long for an approval says so', str_contains( (string) $s[2], 'Nimm die Version noch einmal ab.' ) );
+check( 'the page that was open too long for an approval says so', str_contains( (string) $s[2], shippedPiece( '/feature/crm-mediareview/approval/state-expired' ) ) );
 $s = $get( 'ann', '/portal/projekte?review-state=limit' );
-check( 'too many comments is said on the list as well', str_contains( (string) $s[2], 'Zu viele Kommentare.' ) );
+check( 'too many comments is said on the list as well', str_contains( (string) $s[2], shippedPiece( '/feature/crm-mediareview/state/limit' ) ) );
 $s = $get( 'ann', '/portal/projekte?review-state=sent' );
-check( 'a state that is no state of the list is not said there', str_contains( (string) $s[2], 'Dein Kommentar wurde gespeichert.' ) === false );
+check( 'a state that is no state of the list is not said there', str_contains( (string) $s[2], shippedPiece( '/feature/crm-mediareview/state/sent' ) ) === false );
 
 // The post itself: what the route answers for a form that was open too long or sent too often is followed to the page it names, and the sentence is there - with the id of the file in the address as well
 $lost = static function( array $r ) use ( $get ): array {
@@ -171,21 +210,21 @@ $noToken = $lost( $post( 'ann', '/.crm/mediareview/comment', [ 'file' => $one, '
 $wrongToken = $lost( $post( 'ann', '/.crm/mediareview/comment', [ 'file' => $one, 'text' => 'Typed in vain', '_csrf' => 'wrong' ] ) );
 
 foreach( [ 'without a token' => $noToken, 'with a token that is none' => $wrongToken ] as $label => $r )
-	check( 'a comment posted '. $label. ' is a 303 to the list with the id of the file, and the list says that the page was open too long and that the comment is not saved', $r[0] === 303 && str_starts_with( $r[1], '/portal/projekte?' ) && str_contains( $r[1], 'review='. $one ) && str_contains( $r[1], 'review-state=expired' ) && str_contains( (string) $r[2][2], 'Die Seite war zu lange geöffnet. Dein Kommentar wurde nicht gespeichert.' ) && str_contains( (string) $r[2][2], 'data-mr-lost' ) );
+	check( 'a comment posted '. $label. ' is a 303 to the list with the id of the file, and the list says that the page was open too long and that the comment is not saved', $r[0] === 303 && str_starts_with( $r[1], '/portal/projekte?' ) && str_contains( $r[1], 'review='. $one ) && str_contains( $r[1], 'review-state=expired' ) && str_contains( (string) $r[2][2], shippedPiece( '/feature/crm-mediareview/state/expired' ) ) && str_contains( (string) $r[2][2], 'data-mr-lost' ) );
 
 \Nino\Modules\Crm\Settings::set( $web, 'mediareview_attempts', '1' );
 $post( 'ann', '/.crm/mediareview/comment', [ 'file' => 'not-an-id', 'text' => 'Uses the one that is allowed' ] );
 $limited = $lost( $post( 'ann', '/.crm/mediareview/comment', [ 'file' => $one, 'text' => 'One too many' ] ) );
-check( 'a comment over the limit of the hour is a 303 to the list with the id of the file, and the list says that there are too many and that the comment is not saved', $limited[0] === 303 && str_contains( $limited[1], 'review='. $one ) && str_contains( $limited[1], 'review-state=limit' ) && str_contains( (string) $limited[2][2], 'Zu viele Kommentare. Dein Kommentar wurde nicht gespeichert.' ) );
+check( 'a comment over the limit of the hour is a 303 to the list with the id of the file, and the list says that there are too many and that the comment is not saved', $limited[0] === 303 && str_contains( $limited[1], 'review='. $one ) && str_contains( $limited[1], 'review-state=limit' ) && str_contains( (string) $limited[2][2], shippedPiece( '/feature/crm-mediareview/state/limit' ) ) );
 \Nino\Modules\Crm\Settings::set( $web, 'mediareview_attempts', '60' );
 
 $late = $lost( $post( 'ann', '/.crm/mediareview/approve', mrForm( $web, $mix, $one ), [ 'token' => false ] ) );
-check( 'an approval posted without a token is a 303 to the list with the id of the file, and the list says that the page was open too long', $late[0] === 303 && str_contains( $late[1], 'review='. $one ) && str_contains( (string) $late[2][2], 'Nimm die Version noch einmal ab.' ) );
+check( 'an approval posted without a token is a 303 to the list with the id of the file, and the list says that the page was open too long', $late[0] === 303 && str_contains( $late[1], 'review='. $one ) && str_contains( (string) $late[2][2], shippedPiece( '/feature/crm-mediareview/approval/state-expired' ) ) );
 
 $s = $get( 'ann', '/portal/projekte?review='. $one. '&review-state=expired' );
 check( 'the sentence is said once on the list with the id of the file in the address', substr_count( (string) $s[2], 'data-mr-lost' ) === 1 );
 $s = $page( 'ann', $one, '&review='. $one. '&review-state=expired' );
-check( 'the page of that file says the sentence under its player only: the list is not drawn a second time', substr_count( (string) $s[2], 'Die Seite war zu lange geöffnet.' ) === 1 );
+check( 'the page of that file says the sentence under its player only: the list is not drawn a second time', substr_count( (string) $s[2], shippedPiece( '/feature/crm-mediareview/state/expired' ) ) === 1 );
 
 echo "Who sees nothing of it\n";
 
@@ -232,7 +271,7 @@ $two = $id( $files['two'] );
 $p = $page( 'ann', $two );
 $t = $block( $p, $two );
 check( 'the approval is given by the post of the dialog - a 303 with the state', $approved[0] === 303 && mrApprovalState( (string) ( $approved[1]['Location'] ?? '' ) ) === 'approved' );
-check( 'an approved version says when and by whom - German day, the name of the account - and carries the note as text; no button, no form, the sentence that the version takes no more comments', str_contains( $t, 'Abgenommen am' ) && str_contains( $t, gmdate( 'd.m.Y' ) ) && str_contains( $t, ' von ' ) && str_contains( $t, 'Ann' ) && str_contains( $t, 'Fine &lt;b&gt;work&lt;/b&gt;' ) && str_contains( $t, '&#91;&#91;csrf]]' ) && str_contains( $t, 'data-mr-open' ) === false && str_contains( $t, 'data-mr-form' ) === false && str_contains( $t, 'Kommentare sind nicht mehr möglich' ) );
+check( 'an approved version says when and by whom - German day, the name of the account - and carries the note as text; no button, no form, the sentence that the version takes no more comments', str_contains( $t, shippedPiece( '/feature/crm-mediareview/approval/done' ) ) && str_contains( $t, gmdate( 'd.m.Y' ) ) && str_contains( $t, ' '. shippedWord( '/feature/crm-mediareview/approval/by' ). ' ' ) && str_contains( $t, 'Ann' ) && str_contains( $t, 'Fine &lt;b&gt;work&lt;/b&gt;' ) && str_contains( $t, '&#91;&#91;csrf]]' ) && str_contains( $t, 'data-mr-open' ) === false && str_contains( $t, 'data-mr-form' ) === false && str_contains( $t, shippedPiece( '/feature/crm-mediareview/thread/closed' ) ) );
 $tEn = $block( $page( 'ann', $two, '', [ 'locale' => 'en_US' ] ), $two );
 $dayOf = static fn( string $block, string $pattern ): string => preg_match( $pattern, $block, $found ) === 1 ? $found[1] : '';
 $approvalDay = '~crm-mr-approve__done.*?<time datetime="[^"]*">([^<]*)</time>~s';
@@ -258,9 +297,9 @@ $p = $page( 'ann', $clip );
 $t = $block( $p, $clip );
 check( '120 long comments are made, together more than the part under the player may hold', count( array_filter( $ids ) ) === 120 );
 check( 'the part under the player is within its bound and the page has it: the form and the button of the approval stand, the heading counts all 120', $p[0] === 200 && strlen( $t ) <= \Nino\Modules\CrmFiles\Tabs::AFTER_BYTES && str_contains( $t, 'data-mr-form' ) && str_contains( $t, 'data-mr-open' ) && preg_match( '~crm-mr__count">120<~', $t ) === 1 );
-check( 'the newest comments stay and the oldest are left out and counted in a sentence', str_contains( $t, 'N120' ) && str_contains( $t, 'N001' ) === false && preg_match( '~Ältere Kommentare, die hier nicht angezeigt werden: (\d+)~', $t, $cut ) === 1 && (int) $cut[1] > 0 && (int) $cut[1] < 120 );
+check( 'the newest comments stay and the oldest are left out and counted in a sentence', str_contains( $t, 'N120' ) && str_contains( $t, 'N001' ) === false && str_contains( shippedWord( '/feature/crm-mediareview/thread/cut' ), '{count}' ) && preg_match( '~'. str_replace( preg_quote( '{count}', '~' ), '(\d+)', preg_quote( shippedWord( '/feature/crm-mediareview/thread/cut' ), '~' ) ). '~', $t, $cut ) === 1 && (int) $cut[1] > 0 && (int) $cut[1] < 120 );
 $f = $piece( 'ann', $clip );
-check( 'the piece is cut the same way', $f[0] === 200 && str_contains( (string) $f[2], 'data-mr-form' ) && str_contains( (string) $f[2], 'data-mr-open' ) && str_contains( (string) $f[2], 'Ältere Kommentare, die hier nicht angezeigt werden' ) );
+check( 'the piece is cut the same way', $f[0] === 200 && str_contains( (string) $f[2], 'data-mr-form' ) && str_contains( (string) $f[2], 'data-mr-open' ) && str_contains( (string) $f[2], shippedPiece( '/feature/crm-mediareview/thread/cut' ) ) );
 
 echo "Names and titles that are markup\n";
 
@@ -291,7 +330,7 @@ $sent = $post( 'ann', '/.crm/mediareview/comment', [ 'file' => $one, 'text' => '
 $back = (string) ( $sent[1]['Location'] ?? '' );
 check( 'a comment posted from the page is answered with the redirect to the page of the file with the state', $sent[0] === 303 && str_contains( $back, 'file='. $one ) && str_contains( $back, 'review='. $one ) && str_contains( $back, 'review-state=sent' ) );
 $follow = $get( 'ann', $back );
-check( 'the page it goes back to says that the comment is saved, and the thread has it', $follow[0] === 200 && str_contains( $block( $follow, $one ), 'Dein Kommentar wurde gespeichert.' ) && str_contains( $block( $follow, $one ), 'Posted from the page' ) );
+check( 'the page it goes back to says that the comment is saved, and the thread has it', $follow[0] === 200 && str_contains( $block( $follow, $one ), shippedPiece( '/feature/crm-mediareview/state/sent' ) ) && str_contains( $block( $follow, $one ), 'Posted from the page' ) );
 
 echo "A client that is switched off\n";
 

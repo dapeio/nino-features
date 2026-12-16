@@ -8,6 +8,8 @@ defined( 'NINO_FEATURES_DIR' ) === true || define( 'NINO_FEATURES_DIR', dirname(
 require $root. '/tests/harness.php';
 
 $dir = dirname( __DIR__ );
+// The words the unit brings, read from its own file: what a page draws is compared with them
+$shipped = require __DIR__. '/../install/text/de_DE.php';
 $manifest = \Nino\Features::manifest( $dir );
 check( 'the manifest validates and is written for this kernel', is_array( $manifest ) === true && $manifest['key'] === 'hours' && \Nino\Features::satisfies( (string) $manifest['nino'] ) === true && $manifest['version'] === '2.0.0' );
 
@@ -100,9 +102,10 @@ check( 'a day is read in its notations and stored in the normal form, and what c
 $html = $draw( $appData, '[hours location="/locations/main" address]' );
 $table = $rows( $html );
 check( 'the week puts days of equal hours into one row, and every time is a time element with its value',
-	count( $table ) === 3 && str_starts_with( $table[0][3], 'Mo–Fr' ) === true && str_contains( $table[0][4], '<time datetime="09:00">9</time>–<time datetime="12:00">12</time>' ) === true && str_contains( $table[0][4], 'Uhr' ) === true && str_contains( $table[2][4], 'hours-closed' ) === true );
+	count( $table ) === 3 && str_starts_with( $table[0][3], $shipped['[[/feature/hours/day-short/mon]]']. '–'. $shipped['[[/feature/hours/day-short/fri]]'] ) === true
+	&& str_contains( $table[0][4], sprintf( $shipped['[[/feature/hours/time/range]]'], '<time datetime="09:00">9</time>', '<time datetime="12:00">12</time>' ) ) === true && str_contains( $shipped['[[/feature/hours/time/range]]'], '%2$s' ) === true && str_contains( $table[2][4], 'hours-closed' ) === true );
 check( 'the row that holds today is marked in more than colour: an attribute, a class and the word',
-	str_contains( $table[0][2], 'aria-current="date"' ) === true && str_contains( $table[0][1], 'hours-row--today' ) === true && str_contains( $table[0][3], 'Heute' ) === true && str_contains( $table[1][2], 'aria-current' ) === false );
+	str_contains( $table[0][2], 'aria-current="date"' ) === true && str_contains( $table[0][1], 'hours-row--today' ) === true && str_contains( $table[0][3], $shipped['[[/feature/hours/word/today]]'] ) === true && str_contains( $table[1][2], 'aria-current' ) === false );
 check( 'the name and the address are drawn above the week as its caption, the note below', str_contains( $html, '<caption class="hours-name"><span class="hours-title">Hauptgeschäft</span>' ) === true && str_contains( $html, 'Main Street 1' ) === true && str_contains( $html, '<p class="hours-note">Nach Vereinbarung auch später.</p>' ) === true );
 check( 'name, address and closures are switched off by their attributes', str_contains( $draw( $appData, '[hours location="/locations/main" name="0" closures="0"]' ), 'Hauptgeschäft' ) === false
 	&& str_contains( $draw( $appData, '[hours location="/locations/main"]' ), 'Main Street' ) === false );
@@ -117,7 +120,7 @@ $berlin = $site( [], [], 'Europe/Berlin', $edge );
 $todayRow = static fn( string $html ): string => preg_match( '#hours-row--today[^>]*><th class="hours-day" scope="row">(\w+)#', $html, $day ) === 1 ? $day[1] : '';
 $wide = '[hours location="/locations/main"]';
 check( 'today is counted in the timezone of the setting: the same moment is Tuesday in UTC and Wednesday in Berlin, and the line for today follows',
-	$todayRow( $draw( $utc, $wide ) ) === 'Mo' && $todayRow( $draw( $berlin, $wide ) ) === 'Mo' && str_contains( $draw( $utc, '[hours-today location="/locations/main"]' ), 'data-closed="false"' ) === true
+	$todayRow( $draw( $utc, $wide ) ) === $shipped['[[/feature/hours/day-short/mon]]'] && $todayRow( $draw( $berlin, $wide ) ) === $shipped['[[/feature/hours/day-short/mon]]'] && str_contains( $draw( $utc, '[hours-today location="/locations/main"]' ), 'data-closed="false"' ) === true
 	&& str_contains( $draw( $site( [], [], 'Europe/Berlin', '2026-03-07T23:30:00+00:00' ), '[hours-today location="/locations/main"]' ), 'data-closed="true"' ) === true
 	&& str_contains( $draw( $site( [], [], 'UTC', '2026-03-07T23:30:00+00:00' ), '[hours-today location="/locations/main"]' ), 'data-closed="true"' ) === false
 	&& \Nino\Modules\Hours::zone( $berlin )->getName() === 'Europe/Berlin' );

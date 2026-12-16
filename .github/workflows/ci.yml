@@ -1,8 +1,17 @@
 name: CI
 
+# Every push and pull request, and once a night: the nightly run sets
+# NINO_TEST_STRESS, under which the loops that look for a race run the many
+# rounds they are meant for (ninoRounds() of Nino's tests/harness.php) - every
+# other run takes the few that show the loop holds what it pins
 on:
   push:
   pull_request:
+  schedule:
+    - cron: '47 2 * * *'
+
+env:
+  NINO_TEST_STRESS: ${{ github.event_name == 'schedule' && '1' || '' }}
 
 permissions:
   contents: read
@@ -12,8 +21,10 @@ concurrency:
   cancel-in-progress: true
 
 # A red step ends no later one: every step after the first lint runs unless the
-# run is cancelled, and every loop over suites runs each suite, names it in the
-# log, names the red ones at the end and only then fails the step
+# run is cancelled. The suites of a step run through tests/run.sh of the Nino
+# checkout, side by side - as many at once as the runner has processors -: it
+# runs each suite, shows what it said under its name, names the red ones at
+# the end and only then fails the step
 jobs:
   # Every feature against a Nino checkout: its manifest has to validate, its
   # own tests have to pass, and static analysis has to stay clean. Against main
@@ -76,44 +87,20 @@ jobs:
 
       - name: Run every feature's own smoke tests
         if: ${{ !cancelled() }}
-        run: |
-          red=""
-          for test in nino/features/*/tests/*-smoke.php; do
-            [ -e "$test" ] || continue
-            echo "== $test"
-            php "$test" || red="$red $test"
-          done
-          for test in $red; do echo "::error title=Red suite::$test"; done
-          [ -z "$red" ] || { echo "Red:$red"; exit 1; }
+        run: sh nino/tests/run.sh nino/features/*/tests/*-smoke.php
 
       # The JavaScript suites of the features (tests/*-js-smoke.js) run the way
       # bin/check.sh runs them after the PHP ones: with node, over the copies
       # in the checkout. node is set up above, so none is left out here
       - name: Run every feature's own JavaScript tests
         if: ${{ !cancelled() }}
-        run: |
-          red=""
-          for test in nino/features/*/tests/*-js-smoke.js; do
-            [ -e "$test" ] || continue
-            echo "== $test"
-            node "$test" || red="$red $test"
-          done
-          for test in $red; do echo "::error title=Red suite::$test"; done
-          [ -z "$red" ] || { echo "Red:$red"; exit 1; }
+        run: sh nino/tests/run.sh nino/features/*/tests/*-js-smoke.js
 
       # Every test of this repository's own, against the same checkout: each
       # test's header says what it holds
       - name: Run the catalogue's own tests
         if: ${{ !cancelled() }}
-        run: |
-          red=""
-          for test in tests/*-smoke.php; do
-            [ -e "$test" ] || continue
-            echo "== $test"
-            NINO_ROOT=nino php "$test" || red="$red $test"
-          done
-          for test in $red; do echo "::error title=Red suite::$test"; done
-          [ -z "$red" ] || { echo "Red:$red"; exit 1; }
+        run: NINO_ROOT=nino sh nino/tests/run.sh tests/*-smoke.php
 
       # Nino's own suite still passes with the features in place - a feature
       # that breaks the kernel's tests is not compatible either

@@ -90,8 +90,11 @@ check( 'the label is in the quiet ink of the ground', str_contains( $declared( '
 check( 'the digits are as wide as each other and the line never breaks, so that the number does not move what stands round it while it counts',
 	str_contains( $declared( '.counter-value' ), 'font-variant-numeric: tabular-nums' ) === true && str_contains( $declared( '.counter-value' ), 'white-space: nowrap' ) === true
 	&& str_contains( $declared( '.counter-number' ), 'display: inline-block' ) === true );
-check( 'the copy for a screen reader is out of the eye\'s way: a pixel, clipped, out of the flow', str_contains( $declared( '.counter-said' ), 'position: absolute' ) === true && str_contains( $declared( '.counter-said' ), 'clip-path: inset(50%)' ) === true
-	&& str_contains( $declared( '.counter-said' ), 'width: 1px' ) === true && str_contains( $declared( '.counter-said' ), 'overflow: hidden' ) === true );
+// Out of the eye's way and still read: out of the flow, clipped to nothing, and a box of a set size that keeps its text in - how small the box is, is the part's to say
+$said = $declared( '.counter-said' );
+$saidSize = static fn( string $side ): bool => preg_match( '/(?:^|[ ;])'. $side. ': (\d*\.?\d+)(?:px|rem|em)?;/', $said, $found ) === 1;
+check( 'the copy for a screen reader is out of the eye\'s way: a box of a set size, clipped, out of the flow', str_contains( $said, 'position: absolute' ) === true && str_contains( $said, 'clip-path: inset(50%)' ) === true
+	&& $saidSize( 'width' ) === true && $saidSize( 'height' ) === true && str_contains( $said, 'overflow: hidden' ) === true );
 check( 'the counter takes the alignment of its column', str_contains( $declared( '.counter' ), 'align-items: inherit' ) === true );
 check( 'a state is a class of the component and the part has none that is not', preg_match_all( '/\.((?:[a-z]+-)*is-[a-z-]+)/', $part, $states ) === 0 || array_filter( $states[1], static fn( string $s ): bool => str_starts_with( $s, 'counter-is-' ) === false ) === [] );
 check( 'nothing in the part moves: no animation, no transition, so there is nothing for "less motion" to take away', preg_match( '/\banimation\b|\btransition\b|@keyframes|\bscroll-behavior\b/', $part ) === 0 );

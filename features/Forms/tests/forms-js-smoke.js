@@ -279,8 +279,8 @@ const opened = function() {
 {
 	const w = opened();
 
-	named( w.form, 'Move Name down' )[0].click();
-	named( w.form, 'Remove Message' )[0].click();
+	named( w.form, W('label/move-down').replace( '%s', 'Name' ) )[0].click();
+	named( w.form, W('label/field-remove').replace( '%s', 'Message' ) )[0].click();
 
 	const names = rowsOf( w.form ).map( function( row ) { return row.dataset.row } );
 
@@ -319,7 +319,7 @@ const opened = function() {
 		return before === false && typed === true && entry.isDirty() === false;
 	} )() );
 
-	named( w.form, 'Move Name down' )[0].click();
+	named( w.form, W('label/move-down').replace( '%s', 'Name' ) )[0].click();
 
 	check( 'D. a move of a row is unsaved input too', entry.isDirty() === true );
 }

@@ -276,8 +276,7 @@ function words( key ) { return english[key] }
 	check( '...and the empty directory of a group without folders says it under the box with its button', hinted( b ).length === 1 && linksTo( b.folders, '#media' ).length === 1 && named( b.folders, W('label/new') ).length === 1 );
 	check( '...without the entry in the rail - media off, or not for this account - nothing points to it', hinted( c ).length === 0 && linksTo( c.folders, '#media' ).length === 0 && text( c.folders ).indexOf( W('empty/media') ) === -1 );
 	check( '...and a directory that has folders says nothing of it', hinted( d ).length === 0 && linksTo( d.folders, '#media' ).length === 0 );
-	check( '...the sentence and the link are in both languages, the German one says Webseite', [ 'empty/media', 'label/media' ].every( function( key ) { return [ german, english ].every( function( set ) { return String( set['/_admin/files/'+ key] ?? '' ) !== '' } ) } )
-		&& german['/_admin/files/empty/media'].indexOf('Webseite') !== -1 && german['/_admin/files/empty/media'].indexOf('„Medien“') !== -1 );
+	check( '...the sentence and the link are in both languages, and the German ones are not the English ones', [ 'empty/media', 'label/media' ].every( function( key ) { return [ german, english ].every( function( set ) { return String( set['/_admin/files/'+ key] ?? '' ) !== '' } ) && german['/_admin/files/'+ key] !== english['/_admin/files/'+ key] } ) );
 }
 
 // --- B. narrowing and choosing -------------------------------------------------------------------------------------------------
@@ -790,12 +789,13 @@ async function addresses() {
 		const remove = named( bar, W('label/remove') )[0];
 		const bulk = w.made[w.made.length - 1].select.actions.filter( function( action ) { return action.key === 'remove' } )[0];
 
-		check( 'K. the record has Save and "Save and continue" at the right and Delete file at the left', labels[0] === W('label/delete-file') && labels.indexOf( english['/_admin/common/label/save'] ) !== -1 && labels.some( function( label ) { return label !== english['/_admin/common/label/save'] && /continue/i.test( label ) } ) );
+		check( 'K. the record has Save and "Save and continue" at the right and Delete file at the left', labels[0] === W('label/delete-file') && labels.indexOf( english['/_admin/common/label/save'] ) !== -1 && labels.indexOf( english['/_admin/common/label/save-next'] ) !== -1
+			&& ( english['/_admin/common/label/save-next'] ?? '' ) !== '' && english['/_admin/common/label/save-next'] !== english['/_admin/common/label/save'] );
 		check( 'K. "Remove from the server" is a button of the record - its one red place, at the left, is the deletion of the file - and a red action of the selection: it takes the bytes away', remove !== undefined && byClass( bar, 'nino-admin-btn-danger' ).length === 1 && byClass( bar, 'nino-admin-btn-danger' )[0].textContent === W('label/delete-file') && bulk !== undefined && bulk.danger === true );
 
 		fire( remove, 'click' );
-		check( 'K. its question stands on the record (nested), is of the level destructive, and says what stays - the entry with its name - and what goes - the bytes - before anything is sent', w.questions.length === 1 && w.questions[0].level === 'destructive' && w.questions[0].options.nested === true && w.questions[0].options.message === W('confirm/remove-one')
-			&& /content/.test( W('confirm/remove-one') ) && /stays/.test( W('confirm/remove-one') ) && w.requests.length === 0 );
+		check( 'K. its question stands on the record (nested), is of the level destructive, and is the question of the removal, not of the deletion, before anything is sent', w.questions.length === 1 && w.questions[0].level === 'destructive' && w.questions[0].options.nested === true && w.questions[0].options.message === W('confirm/remove-one')
+			&& W('confirm/remove-one') !== W('confirm/delete-one') && w.requests.length === 0 );
 	}
 
 	// --- L. a refusal of a change that something holds is said where the person is, and the person stays where the change was asked

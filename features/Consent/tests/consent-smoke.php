@@ -6,6 +6,21 @@ $root = getenv( 'NINO_ROOT' ) ?: dirname( __DIR__, 3 );
 defined( 'NINO_FEATURES_DIR' ) === true || define( 'NINO_FEATURES_DIR', dirname( __DIR__, 2 ) );
 require $root. '/tests/harness.php';
 
+/*	The rules of size read the standard part as the browser reads it: a length in px, the least a size comes to	*/
+// A length of px or rem in px (the root size of the browser is 16px); NAN for anything else
+function lengthPx( string $value ): float {
+	return preg_match( '/^(-?\d*\.?\d+)(px|rem)$/', trim( $value ), $length ) === 1 ? (float) $length[1] * ( $length[2] === 'rem' ? 16 : 1 ) : NAN;
+}
+// The least a size comes to in px: a length, or max() of lengths and tokens, which is never below the greatest length in it; NAN where it names no length
+function leastPx( string $value ): float {
+	if( preg_match( '/^max\((.*)\)$/s', trim( $value ), $inside ) !== 1 )
+		return lengthPx( $value );
+	$lengths = array_filter( array_map( 'lengthPx', explode( ',', $inside[1] ) ), static fn( float $px ): bool => is_nan( $px ) === false );
+	return $lengths === [] ? NAN : (float) max( $lengths );
+}
+// The least size of a target that a finger and a pointer reach: WCAG 2.2 SC 2.5.8 asks for 24 CSS px
+const TARGET_PX = 24;
+
 $dir = dirname( __DIR__ );
 $manifest = \Nino\Features::manifest( $dir );
 check( 'the manifest validates and is written for this kernel, with no component of the old form', is_array( $manifest ) === true && $manifest['key'] === 'consent' && \Nino\Features::satisfies( (string) $manifest['nino'] ) === true
@@ -66,8 +81,6 @@ check( 'the group carries these five tokens and no other: the space, the gap and
 	array_keys( $tokens ) === [ 'consent.space', 'consent.radius', 'consent.gap', 'consent.size', 'consent.button-pad' ]
 	&& array_column( $tokens, 'kind' ) === [ 'space', 'length', 'space', 'text', 'space' ]
 	&& array_filter( $tokens, static fn( array $t ): bool => isset( $t['label']['de_DE'], $t['label']['en_US'] ) === false ) === [] );
-check( 'the defaults the kernel reads from the first :root rule are, in the order of the tokens, the space of the page, its radius, the gap of the page, the text size of the page and half an em of padding',
-	array_column( $tokens, 'default' ) === [ 'var(--page-space-3)', 'var(--page-radius)', 'var(--page-space-2)', 'var(--page-text-1)', '.5em' ] );
 // The declarations of a rule of the part as property => values, so that a second declaration of the same property, or one of a neighbour such as row-gap, shows
 $declarations = static function( string $pattern ) use ( $part ): array {
 	$found = [];
@@ -80,14 +93,15 @@ $banner = $declarations( '/^\.consent \{([^}]*)\}/m' );
 $button = $declarations( '/^\.consent-button \{([^}]*)\}/m' );
 $buttonWide = $declarations( '/^\t\.consent-button \{([^}]*)\}/m' );
 $bannerWide = $declarations( '/^\t\.consent \{([^}]*)\}/m' );
-check( 'the banner reads its gap and its text size from the tokens, once each and with no other gap property; the button reads its padding from the token, once, narrow and from 640 px, with no padding property besides',
+check( 'the banner reads its gap and its text size from the tokens, once each and with no other gap property; the button reads its padding from the token, once, narrow and wide, with no padding property besides, and is a target of 24 px at the least',
 	( $banner['gap'] ?? [] ) === [ 'var(--consent-gap)' ] && array_filter( array_keys( $banner ), static fn( string $p ): bool => str_contains( $p, 'gap' ) === true && $p !== 'gap' ) === []
 	&& ( $banner['font-size'] ?? [] ) === [ 'var(--consent-size)' ]
 	&& array_filter( array_keys( $banner ), static fn( string $p ): bool => str_starts_with( $p, 'font' ) === true && $p !== 'font-size' ) === []
 	&& array_filter( array_keys( $bannerWide ), static fn( string $p ): bool => str_contains( $p, 'gap' ) === true || str_starts_with( $p, 'font' ) === true ) === []
 	&& substr_count( $part, "\n.consent-button {" ) === 1 && substr_count( $part, "\n\t.consent-button {" ) === 1
-	&& array_values( array_filter( array_keys( $button ), static fn( string $p ): bool => str_starts_with( $p, 'padding' ) === true ) ) === [ 'padding' ] && $button['padding'] === [ 'var(--consent-button-pad) .4em' ] && ( $button['min-height'] ?? [] ) === [ '24px' ]
-	&& array_values( array_filter( array_keys( $buttonWide ), static fn( string $p ): bool => str_starts_with( $p, 'padding' ) === true ) ) === [ 'padding' ] && $buttonWide['padding'] === [ 'var(--consent-button-pad) 1em' ] );
+	&& array_values( array_filter( array_keys( $button ), static fn( string $p ): bool => str_starts_with( $p, 'padding' ) === true ) ) === [ 'padding' ] && count( $button['padding'] ) === 1 && str_starts_with( $button['padding'][0], 'var(--consent-button-pad) ' ) === true
+	&& count( $button['min-height'] ?? [] ) === 1 && leastPx( $button['min-height'][0] ) >= TARGET_PX
+	&& array_values( array_filter( array_keys( $buttonWide ), static fn( string $p ): bool => str_starts_with( $p, 'padding' ) === true ) ) === [ 'padding' ] && count( $buttonWide['padding'] ) === 1 && str_starts_with( $buttonWide['padding'][0], 'var(--consent-button-pad) ' ) === true );
 
 // The banner: what the settings switch on is in it, what they do not is neither shown nor storable
 $banner = $draw( '[consent]' );

@@ -78,14 +78,18 @@ foreach( $twin as $word => $value )
 check( 'the part gives the four sizes the measures of the section title, written with the page tokens and not read from the tokens of the section group, and a rule for the default size does not exist',
 	$sizeRules === true && str_contains( $part, '--section-title' ) === false && str_contains( $part, '.typewriter--size-text' ) === false
 	&& str_contains( \Nino\Modules\Assets::stylesheet( $appData, '/.cache/style.css' ), '.typewriter--size-xl { font-size: var(--page-text-6); }' ) === true );
+// The bar of a sized cursor is drawn by ::before out of the flow, as tall as a length the rule gives it: how tall, is the part's to say
 check( 'the cursor of a sized typewriter is an inline box that draws its bar from ::before, so that it is no place to break a line and the container keeps its height while the script types; the cursor of the default size is not touched',
 	preg_match( '/^:is\( \.typewriter--size-s, \.typewriter--size-m, \.typewriter--size-l, \.typewriter--size-xl \) \.typewriter-cursor \{[^}]*display: inline;[^}]*position: relative;[^}]*border-left: 0;[^}]*\}$/m', $part ) === 1
-	&& preg_match( '/^:is\( \.typewriter--size-s, \.typewriter--size-m, \.typewriter--size-l, \.typewriter--size-xl \) \.typewriter-cursor::before \{[^}]*position: absolute;[^}]*height: 1em;[^}]*border-left: var\(--typewriter-cursor-width\) solid currentColor;[^}]*\}$/m', $part ) === 1
+	&& preg_match( '/^:is\( \.typewriter--size-s, \.typewriter--size-m, \.typewriter--size-l, \.typewriter--size-xl \) \.typewriter-cursor::before \{[^}]*position: absolute;[^}]*height: (\d*\.?\d+)(?:em|rem|px);[^}]*border-left: var\(--typewriter-cursor-width\) solid currentColor;[^}]*\}$/m', $part, $bar ) === 1 && (float) $bar[1] > 0
 	&& preg_match( '/^\.typewriter-cursor \{[^}]*display: inline-block;/m', $part ) === 1 );
+// A target is 24 px at least (WCAG 2.2 SC 2.5.8), read from what the rule of the button says; the pressed state draws a ring inside the button, a shadow with no offset and no blur that spreads
+$toggleRule = preg_match( '/^\.typewriter-toggle \{([^}]*)\}/m', $part, $found ) === 1 ? $found[1] : '';
+$togglePx = static fn( string $side ): float => preg_match( '/(?:^|[ ;])'. $side. ': (\d*\.?\d+)(px|rem);/', $toggleRule, $found ) === 1 ? (float) $found[1] * ( $found[2] === 'rem' ? 16 : 1 ) : 0.0;
 check( 'the part stops the fade and the blink for a visitor who asked for less motion, keeps the cursor from taking room and the button a target of 24 pixels that says its state in more than a colour',
 	preg_match( '/@media \( prefers-reduced-motion: reduce \)\s*\{[^}]*transition: none;[^}]*\}\s*\.typewriter-cursor \{ animation: none; \}/', $part ) === 1
 	&& preg_match( '/\.typewriter-cursor \{[^}]*width: 0;[^}]*margin-right: calc\( var\(--typewriter-cursor-width\) \* -1 \)/', $part ) === 1
-	&& preg_match( '/\.typewriter-toggle \{[^}]*min-width: 24px; min-height: 24px;/', $part ) === 1 && preg_match( '/\.typewriter-toggle\[aria-pressed="true"\] \{[^}]*box-shadow: inset/', $part ) === 1 );
+	&& $togglePx( 'min-width' ) >= 24 && $togglePx( 'min-height' ) >= 24 && preg_match( '/\.typewriter-toggle\[aria-pressed="true"\] \{[^}]*box-shadow: inset 0 0 0 (\d*\.?\d+)px /', $part, $pressed ) === 1 && (float) $pressed[1] > 0 );
 
 // The script: lines are written as text, and the line is told to assistive technology once
 $script = (string) file_get_contents( $dir. '/assets/typewriter.js' );

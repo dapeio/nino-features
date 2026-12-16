@@ -146,8 +146,10 @@ check( 'direct: a stored division is not changed to one that is not there, and n
 
 $refused = \Nino\Elements::save( $web, 'crm-items', 'd-bad', 'de_DE', [ 'title' => 'Qz d-bad', 'price' => 10, 'division' => 'nope' ], [ 'new' => true ] );
 $sentence = (string) ( $refused['error'] ?? $refused['message'] ?? '' );
+// The sentence of the refusal as the text file of the surface has it, with the item in its place
+$vetoWord = (string) ( include dirname( __DIR__ ). '/Surface/text/de_DE.php' )['veto.item-division'];
 
-check( 'the refusal of the kernel door is a sentence of the package that names the item - and in none of the forms the CRM reads from the kernel: an element that is not there, a write that could not be made', $refused['ok'] === false && $sentence === 'Die Sparte des Artikels d-bad gibt es nicht.'
+check( 'the refusal of the kernel door is a sentence of the package that names the item - and in none of the forms the CRM reads from the kernel: an element that is not there, a write that could not be made', $refused['ok'] === false && $sentence === sprintf( $vetoWord, 'd-bad' ) && str_contains( $vetoWord, '%s' ) === true
 	&& ( $refused['code'] ?? '' ) === 'elements_vetoed' );
 
 // a division that is gone, held by an item

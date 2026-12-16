@@ -954,6 +954,9 @@ foreach( $reference as $name => $expected )
 check( 'byte identity with the source: '. count( $reference ). ' fixtures - the three layouts of the fixture, signature fields with the pictures of the layout and handed in, a table over two pages, the HTML of every element, a long text with an appended part, the preview, a design that names every selector, an owner\'s font - are the bytes the source made on Nino 1.12 (SHA-256 and length)'. ( $differ === [] ? '' : ' - differ: '. implode( ', ', $differ ) ),
 	$differ === [] && count( $reference ) === 14 && array_keys( $made ) === array_keys( $reference ) && hash( 'sha256', $fixtureA ) === $reference['fixture-A']['sha256'] && hash( 'sha256', $fixtureB ) === $reference['fixture-B']['sha256']
 	&& hash( 'sha256', $fixtureC ) === $reference['fixture-C']['sha256'] && strlen( $fixtureA ) === 4065 && strlen( $fixtureB ) === 3154 && strlen( $fixtureC ) === 2962 );
+$sample = \Nino\Feature::template( $compared, '/features/Pdf/templates', 'preview-sample' );
+check( '...the preview of an empty body there is laid out as the fixture of it: the body is the sample text of the feature as its one block', $sample !== ''
+	&& Pdf::compose( $compared, [ 'name' => 'Design', 'tag' => '', 'blocks' => [] ], [], [ 'title' => 'Design' ], true ) === Pdf::compose( $compared, [ 'name' => 'Design', 'tag' => '', 'blocks' => [ [ 'type' => 'html', 'html' => $sample ] ] ], [], [ 'title' => 'Design' ], true ) );
 
 // A stock of the source is read, saved again without a change, and is the same bytes: the data below data/pdf and data/pdf-fonts that the source wrote
 // (layout.php, blocks.php, templates/*.php, images/, the numbers of an owner's font) comes from its own suite - fixtures/data - and is not made by this feature

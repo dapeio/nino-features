@@ -801,7 +801,7 @@ const wanted = new Set();
 
 		const w = opened( one[1] );
 
-		shown[one[0]] = colour2( w ) !== null && byId( w.mount, 'design-reset-color-2' ) !== null && onSecond( w ) === 1 && pairsPart( w ).chip === '1 too weak' && least( w ).indexOf('3.1') !== -1
+		shown[one[0]] = colour2( w ) !== null && byId( w.mount, 'design-reset-color-2' ) !== null && onSecond( w ) === 1 && pairsPart( w ).chip === W('state/pairs-short').replace( '%d', '1' ) && least( w ).indexOf('3.1') !== -1
 			&& pairsOf( w ).filter( function( node ) { return node.dataset.state === 'error' } ).length === 1;
 	} );
 
@@ -952,18 +952,24 @@ const wanted = new Set();
 		return w;
 	};
 
+	// The chip of the pairs: the word of a verdict that all reach, and the sentence of the number that falls short - two words, none empty
+	const tooWeak = function( count ) { return W('state/pairs-short').replace( '%d', String( count ) ) };
+
+	check( 'J. the chip has a word for pairs that all reach and a sentence with the number of those that fall short, and they are not the same',
+		String( W('state/pairs-ok') ?? '' ).trim() !== '' && String( W('state/pairs-short') ?? '' ).includes('%d') === true && W('state/pairs-short').replace( '%d', '' ).trim() !== '' && tooWeak( 2 ) !== W('state/pairs-ok') );
+
 	const w = start( ok );
 	const head = colourPart( w );
 	const pairs = pairsPart( w );
 
-	check( 'J. the palette and the contrast of the pairs are two accordions with one section each: the heads "Palette" and "Contrast of the text pairs", the title without the number of pairs',
-		findAll( w.mount, function( node ) { return node.className === 'nino-admin-accordion' } ).length === 3 && head.label === W('label/palette') && pairs.label === W('label/pairs') && pairs.label === 'Contrast of the text pairs'
+	check( 'J. the palette and the contrast of the pairs are two accordions with one section each: each head called by its word, the title without the number of pairs',
+		findAll( w.mount, function( node ) { return node.className === 'nino-admin-accordion' } ).length === 3 && head.label === W('label/palette') && pairs.label === W('label/pairs') && W('label/palette').trim() !== '' && W('label/pairs').trim() !== '' && W('label/palette') !== W('label/pairs')
 		&& /\d/.test( pairs.label ) === false && text( w.mount ).indexOf( W('hint/palette') ) !== -1
 		&& findAll( w.mount, function( node ) { return /^design-(palette|pairs)-acc-\d+-head$/.test( node.id ) } ).length === 2 );
 	check( 'J. the palette is closed at the start, and a press on its head opens it with its eight colours of each mode and a second closes it (collapsible)',
 		head.open === false && ( fire( head.head, 'click' ), colourPart( w ).open === true && within( colourPart( w ), 'design-role' ).length === 16 ) && ( fire( head.head, 'click' ), colourPart( w ).open === false ) );
 	check( 'J. where every pair reaches the chip says "OK" in the tone of a good state and the head is closed',
-		pairs.chip === 'OK' && pairs.chip === W('state/pairs-ok') && pairs.tone === 'ok' && pairs.open === false );
+		pairs.chip === W('state/pairs-ok') && pairs.tone === 'ok' && pairs.open === false );
 
 	// The sentence of the lowest contrast and the pairs are in the body of the head
 	fire( pairs.head, 'click' );
@@ -975,7 +981,7 @@ const wanted = new Set();
 	fire( head.head, 'click' );
 	redraw( w, { palette : copy( ok ) } );
 	check( 'J. what the person opened stays so when a new value brings a new palette: the pairs stay open, the palette stays open',
-		pairsPart( w ).open === true && colourPart( w ).open === true && pairsPart( w ).chip === 'OK' && byId( w.mount, 'design-color-1' ).value === '#334455' );
+		pairsPart( w ).open === true && colourPart( w ).open === true && pairsPart( w ).chip === W('state/pairs-ok') && byId( w.mount, 'design-color-1' ).value === '#334455' );
 
 	// What was closed stays closed: the head is pressed on the redrawn screen, and the next palette leaves it so
 	fire( colourPart( w ).head, 'click' );
@@ -984,22 +990,22 @@ const wanted = new Set();
 
 	// The verdict changes: a pair falls short, and the pairs open of themselves, in words
 	redraw( w, { palette : copy( weak ) } );
-	check( 'J. where a pair falls short the chip says so in a word and a number - "2 too weak" - in the tone of a warning, the pairs and the sentence of the lowest contrast are open, and the sentence names it',
-		pairsPart( w ).chip === '2 too weak' && pairsPart( w ).chip === W('state/pairs-short').replace( '%d', '2' ) && pairsPart( w ).tone === 'warn' && pairsPart( w ).open === true
+	check( 'J. where a pair falls short the chip says so in a word and a number in the tone of a warning, the pairs and the sentence of the lowest contrast are open, and the sentence names it',
+		pairsPart( w ).chip === tooWeak( 2 ) && pairsPart( w ).tone === 'warn' && pairsPart( w ).open === true
 		&& within( pairsPart( w ), 'design-least' ).map( function( node ) { return node.textContent } ).join().indexOf('3.2') !== -1
 		&& within( pairsPart( w ), 'design-pair' ).filter( function( node ) { return node.dataset.state === 'error' } ).length === 2 );
 
 	// The person closes it while it is weak: the next draft that is as weak leaves it closed; the one that is good and then a weak one opens it
 	const second = start( weak );
 
-	check( 'J. a screen that starts with a pair that falls short has its pairs open of themselves', pairsPart( second ).open === true && pairsPart( second ).chip === '2 too weak' );
+	check( 'J. a screen that starts with a pair that falls short has its pairs open of themselves', pairsPart( second ).open === true && pairsPart( second ).chip === tooWeak( 2 ) );
 	fire( pairsPart( second ).head, 'click' );
 	redraw( second, { palette : copy( weak ) } );
-	check( 'J. ...a press that closes them is kept while the verdict is the same', pairsPart( second ).open === false && pairsPart( second ).chip === '2 too weak' );
+	check( 'J. ...a press that closes them is kept while the verdict is the same', pairsPart( second ).open === false && pairsPart( second ).chip === tooWeak( 2 ) );
 	redraw( second, { palette : copy( ok ) } );
-	check( 'J. ...and the verdict that turns to "OK" is said at once, the head closed', pairsPart( second ).chip === 'OK' && pairsPart( second ).open === false );
+	check( 'J. ...and the verdict that turns to "OK" is said at once, the head closed', pairsPart( second ).chip === W('state/pairs-ok') && pairsPart( second ).open === false );
 	redraw( second, { palette : copy( weak ) } );
-	check( 'J. ...and a pair that falls short after a verdict of "OK" opens them of themselves, the press given up with the old verdict', pairsPart( second ).open === true && pairsPart( second ).chip === '2 too weak' );
+	check( 'J. ...and a pair that falls short after a verdict of "OK" opens them of themselves, the press given up with the old verdict', pairsPart( second ).open === true && pairsPart( second ).chip === tooWeak( 2 ) );
 
 	// A palette that was opened is closed where the screen is opened anew
 	const third = start( ok );

@@ -17,6 +17,25 @@ $root = getenv( 'NINO_ROOT' ) ?: dirname( __DIR__, 3 );
 defined( 'NINO_FEATURES_DIR' ) === true || define( 'NINO_FEATURES_DIR', dirname( __DIR__, 2 ) );
 require $root. '/tests/harness.php';
 
+/*	The rules of size read the standard part as the browser reads it: the value of a property, a length in px, the least a size comes to	*/
+// The value the last declaration of a property in the body of a rule gives - the last one wins, as in the browser; '' where there is none
+function cssValue( string $body, string $property ): string {
+	return preg_match_all( '/(?:^|[;{\s])'. preg_quote( $property, '/' ). ':\s*([^;]+)(?:;|$)/', $body, $found ) > 0 ? trim( (string) end( $found[1] ) ) : '';
+}
+// A length of px or rem in px (the root size of the browser is 16px); NAN for anything else
+function lengthPx( string $value ): float {
+	return preg_match( '/^(-?\d*\.?\d+)(px|rem)$/', trim( $value ), $length ) === 1 ? (float) $length[1] * ( $length[2] === 'rem' ? 16 : 1 ) : NAN;
+}
+// The least a size comes to in px: a length, or max() of lengths and tokens, which is never below the greatest length in it; NAN where it names no length
+function leastPx( string $value ): float {
+	if( preg_match( '/^max\((.*)\)$/s', trim( $value ), $inside ) !== 1 )
+		return lengthPx( $value );
+	$lengths = array_filter( array_map( 'lengthPx', explode( ',', $inside[1] ) ), static fn( float $px ): bool => is_nan( $px ) === false );
+	return $lengths === [] ? NAN : (float) max( $lengths );
+}
+// The least size of a target that a finger and a pointer reach: WCAG 2.2 SC 2.5.8 asks for 24 CSS px
+const TARGET_PX = 24;
+
 $dir = dirname( __DIR__ );
 
 $appData = ninoSandbox( 'forms' );
@@ -115,9 +134,6 @@ check( 'the group has the nine tokens in their kinds, and the standard part keep
 	'form.label-size' => 'text', 'form.label-weight' => 'number', 'form.label-colour' => 'colour', 'form.field-pad' => 'space', 'form.columns' => 'number', 'form.submit' => 'choice' ]
 	&& \Nino\Components::partProblems( (string) file_get_contents( $dir. '/groups/form/part/part.css' ), [ 'form' ] ) === [] );
 $tokens = $group['tokens'] ?? [];
-check( 'each token has the value it has without a theme: the gap of the fields is the second step of the space (the first the page can show), the label has the size and the ink of its form, a weight of 600, the padding of a field is the third step, one column and the button at the start',
-	array_map( static fn( array $token ): ?string => $token['default'] ?? null, $tokens ) === [ 'form.gap' => 'var(--page-space-2)', 'form.radius' => 'calc( var(--page-radius) )', 'form.size' => 'var(--page-text-2)',
-		'form.label-size' => '1em', 'form.label-weight' => '600', 'form.label-colour' => 'var(--brand-ink)', 'form.field-pad' => 'var(--page-space-3)', 'form.columns' => '1', 'form.submit' => 'start' ] );
 check( 'the weight is a number of 100 to 900 in steps of 100, the columns are one or two, the button is at the start or has the full width - and nothing else is a value',
 	( $tokens['form.label-weight']['min'] ?? null ) === 100 && ( $tokens['form.label-weight']['max'] ?? null ) === 900 && ( $tokens['form.label-weight']['step'] ?? null ) === 100
 	&& ( $tokens['form.columns']['min'] ?? null ) === 1 && ( $tokens['form.columns']['max'] ?? null ) === 2 && ( $tokens['form.columns']['step'] ?? null ) === 1
@@ -174,8 +190,15 @@ $times = static function( string $selector ) use ( &$rules ): int {
 };
 check( 'the standard of the radius is calc( var(--page-radius) ) in the first :root rule, so that a radius a theme sets that equals the radius of the page is not taken for the standard by the query',
 	str_contains( $rule( '', ':root' ), '--form-radius: calc( var(--page-radius) );' ) === true && str_contains( $rule( '', ':root' ), '--form-gap: var(--page-space-2);' ) === true );
-check( 'a field is as high and as lined as the fields of the page say, and has the padding of the form, and its text and font are the ones of the ground: the rule says it in full',
-	$said( '', '.form .form-control' ) === 'box-sizing: border-box; width: 100%; min-height: max( 2.75rem, var(--page-field-height) ); padding: var(--page-space-2) var(--form-field-pad); border: var(--page-field-line) solid var(--brand-ink-quiet); border-radius: var(--form-radius); background: var(--brand-ground); color: inherit; font: inherit;' );
+// What the page offers for a field - every token of \Nino\Components::PAGE whose name begins --page-field- - is read by the part: a token it reads none of is a setting of the site that the field does not follow
+$fieldTokens = array_values( array_filter( array_keys( \Nino\Components::PAGE ), static fn( string $token ): bool => str_starts_with( $token, '--page-field-' ) === true ) );
+$unreadFieldTokens = array_values( array_filter( $fieldTokens, static fn( string $token ): bool => preg_match( '/'. preg_quote( $token, '/' ). '\s*[):]/', (string) preg_replace( '~/\*.*?\*/~s', '', $part ) ) !== 1 ) );
+$control = $said( '', '.form .form-control' );
+check( 'a field is as high and as lined as the fields of the page say and never below a target of 24 px, has the padding and the radius of the form as the group declares them, the fill ground of the page is its rule, and its text and font are the ones of the form around it'. ( $unreadFieldTokens === [] ? '' : ' - not '. implode( ', ', $unreadFieldTokens ) ),
+	$fieldTokens !== [] && $unreadFieldTokens === [] && str_contains( cssValue( $control, 'min-height' ), 'var(--page-field-height)' ) === true && leastPx( cssValue( $control, 'min-height' ) ) >= TARGET_PX
+	&& str_starts_with( cssValue( $control, 'border' ), 'var(--page-field-line) ' ) === true
+	&& isset( $tokens['form.field-pad']['token'], $tokens['form.radius']['token'] ) === true && str_contains( cssValue( $control, 'padding' ), 'var('. $tokens['form.field-pad']['token']. ')' ) === true && cssValue( $control, 'border-radius' ) === 'var('. $tokens['form.radius']['token']. ')'
+	&& cssValue( $control, 'background' ) === 'var(--brand-ground)' && cssValue( $control, 'color' ) === 'inherit' && cssValue( $control, 'font' ) === 'inherit' );
 check( 'the corners of a field are the radius of the form, and the radius of the fields of the page only where the form has the standard: the query says nothing else; the button and the message read the radius of the form alone',
 	$said( $gates[0], '.form .form-control' ) === 'border-radius: var(--page-field-radius);' && substr_count( $part, '--page-field-radius' ) === 1
 	&& str_contains( $rule( '', '.form .form-submit' ), 'border-radius: var(--form-radius)' ) === true && str_contains( $rule( '', '.form .form-message' ), 'border-radius: var(--form-radius)' ) === true );

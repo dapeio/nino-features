@@ -54,8 +54,16 @@ check( '...the head names the manifest of the app', str_contains( (string) $page
 
 [ $status, $manifestPage ] = cfGet( $surface, '/crm/files/manifest.webmanifest' );
 $manifest = json_decode( (string) ( $manifestPage['body'] ?? '' ), true );
+
+// The name of the app in each language as the words of the package make it: the name of the site in its sentence, or the short name where the site has none
+$appNames = static function( string $locale ) use ( $surface ): array {
+
+	$words = (array) require dirname( __DIR__ ). '/Surface/text/'. $locale. '.php';
+
+	return [ (string) ( $words['files.app.short'] ?? '' ), str_replace( '%s', \Nino\Modules\Crm::siteName( $surface ), (string) ( $words['files.app.name'] ?? '' ) ) ];
+};
 check( 'the manifest is JSON with an id, a start address and a scope of its own below /crm/files, in the language of the site, and has the icons of the app', $status === 200 && ( $manifest['start_url'] ?? '' ) === '/crm/files' && ( $manifest['scope'] ?? '' ) === '/crm/files' && ( $manifest['display'] ?? '' ) === 'standalone'
-	&& str_contains( (string) ( $manifestPage['header']['Content-Type'] ?? '' ), 'manifest+json' ) === true && is_array( $manifest['icons'] ?? null ) === true && $manifest['icons'] !== [] && str_contains( (string) ( $manifest['name'] ?? '' ), 'Dateien' ) === true );
+	&& str_contains( (string) ( $manifestPage['header']['Content-Type'] ?? '' ), 'manifest+json' ) === true && is_array( $manifest['icons'] ?? null ) === true && $manifest['icons'] !== [] && in_array( (string) ( $manifest['name'] ?? '' ), $appNames( 'de_DE' ), true ) === true && in_array( (string) ( $manifest['name'] ?? '' ), $appNames( 'en_US' ), true ) === false );
 
 $appData = cfRequest( $surfaceWhere );
 $entered = \Nino\Modules\Crm\Surface\Apps::get( $appData, 'files' );

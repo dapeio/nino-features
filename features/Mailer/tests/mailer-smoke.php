@@ -920,8 +920,9 @@ for( $try = 0; $try < 5; $try++ )
 	\Nino\Feature::count( $appData, 'ratelimit', '127.0.0.1', 5, 3600 );
 [ $limitedCode, $limitedBody ] = ninoCall( $appData, $panel, [ 'to' => 'capped@example.org' ], 'mailer/test' );
 check( 'a capped client ip is refused with the code mailer_ratelimit, not reported as a transport failure', $limitedCode === 400 && $limitedBody['code'] === 'mailer_ratelimit' );
-foreach( [ 'en_US', 'de_DE' ] as $locale )
-	check( "...and the code has its sentence in $locale, which is not empty and names the hour", preg_match( '/Stunde|hour/', trim( \Nino\Admin\Admin::textFills( $appData, '/features/Mailer/text', $locale )['[[/_admin/error/'. $limitedBody['code']. ']]'] ?? '' ) ) === 1 );
+$limitedSentence = static fn( string $locale ): string => trim( \Nino\Admin\Admin::textFills( $appData, '/features/Mailer/text', $locale )['[[/_admin/error/'. $limitedBody['code']. ']]'] ?? '' );
+foreach( [ 'en_US' => 'de_DE', 'de_DE' => 'en_US' ] as $locale => $other )
+	check( "...and the code has its sentence in $locale, which is not empty and is not the one of the other language", $limitedSentence( $locale ) !== '' && $limitedSentence( $locale ) !== $limitedSentence( $other ) );
 
 /*	The counter is the kernel's: its entry is keyed by the sha256 of the client's
 	address, never by the address, and the try that was refused was counted

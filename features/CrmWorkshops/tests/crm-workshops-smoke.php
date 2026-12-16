@@ -17,6 +17,11 @@ declare(strict_types=1);
 $root = getenv( 'NINO_ROOT' ) ?: dirname( __DIR__, 3 );
 $catalogue = dirname( __DIR__, 2 );
 
+// The words of the mails as the text file of the feature has them: the greeting with the name and the label of the day of the facts
+$words = include __DIR__. '/../install/text/de_DE.php';
+$hello = (string) $words['[[/feature/crm-workshops/mail/greeting-name]]'];
+$whenLabel = (string) $words['[[/feature/crm-workshops/mail/label-date]]'];
+
 /**
  *	Copy a folder with what is in it
  *
@@ -819,7 +824,7 @@ $miaKey = $keyOf( 'confirmed', $miaUid );
 check( 'a seat given with the mail on queues one mail of the owner under the key of the kind, the registration and its time, and says it was taken', $status === 200 && $given['mailed'] === 1 && $given['reason'] === '' && wsStates( $where, [ $miaKey ], WS_T0 )[$miaKey] === 'waiting' );
 check( '...nothing is sent in the request: the outbox delivers, and what it delivers goes to the address of the person with the subject of the kind and the title', $GLOBALS['wsMails'] === [] && wsDeliver( $where, WS_T0 )['delivered'] === 1 && count( $GLOBALS['wsMails'] ) === 1 && $GLOBALS['wsMails'][0]['to'] === 'mia@example.org' && str_contains( (string) $GLOBALS['wsMails'][0]['subject'], 'Mailabend' ) === true );
 $body = (string) ( $GLOBALS['wsMails'][0]['body'] ?? '' );
-check( '...what the person typed enters the mail as text, in one pass: the tag is escaped, the fill and the place of a value in the name are the name and nothing is made of them (the facts are listed once), no place of the template is left unfilled, and the shortcode of the band is drawn', str_contains( $body, 'Hallo &lt;b&gt;Mia&lt;/b&gt; {facts} [[/project/company/general/name]],' ) === true && str_contains( $body, '<b>Mia</b>' ) === false && substr_count( $body, 'Wann:' ) === 1 && preg_match( '/\{(?:greeting|detail|title|text)\}|\[mail-head\]|\[\[\/feature/', $body ) === 0 && str_contains( $body, 'Mailabend' ) === true );
+check( '...what the person typed enters the mail as text, in one pass: the tag is escaped, the fill and the place of a value in the name are the name and nothing is made of them (the facts are listed once), no place of the template is left unfilled, and the shortcode of the band is drawn', str_contains( $hello, '{name}' ) && trim( $whenLabel ) !== '' && str_contains( $body, str_replace( '{name}', '&lt;b&gt;Mia&lt;/b&gt; {facts} [[/project/company/general/name]]', $hello ) ) === true && str_contains( $body, '<b>Mia</b>' ) === false && substr_count( $body, $whenLabel ) === 1 && preg_match( '/\{(?:greeting|detail|title|text)\}|\[mail-head\]|\[\[\/feature/', $body ) === 0 && str_contains( $body, 'Mailabend' ) === true );
 check( '...and the key says what became of the mail afterwards', wsStates( $where, [ $miaKey ], WS_T0 + 1 )[$miaKey] === 'sent' );
 check( 'the same press twice is the same mail: the same registration under the same key is taken again as the one it is, with its id, and nothing new waits', ( static function() use ( $where, $crm, $mailEvent, $miaUid, $miaKey ): bool { $a = wsRequest( $where, $crm, [ './nino/mail/now' => WS_T0 + 2 ] ); $_SERVER['REQUEST_METHOD'] = 'POST'; $event = \Nino\Modules\CrmWorkshops\Store::get( $a, $mailEvent ); $row = \Nino\Modules\CrmWorkshops\Registrations::get( $a, $miaUid ); $first = \Nino\Modules\CrmWorkshops\Mails::queue( $a, 'confirmed', $event, $row ); $again = \Nino\Modules\CrmWorkshops\Mails::queue( $a, 'confirmed', $event, $row ); return $first['queued'] === true && $again['queued'] === true && $first['id'] === $again['id'] && \Nino\Mail::state( $a, $miaKey ) === 'sent' && \Nino\Mail::queued( $a )['waiting'] === 0; } )() );
 $GLOBALS['wsMails'] = [];
@@ -882,7 +887,7 @@ check( '...the next run a minute after delivers 20 more and the third the rest: 
 $progress = wsBody( $where, $crm, 'crm-workshops/messages', [ 'uid' => $wave ], [ 'set' => $now + [ './nino/mail/now' => WS_T0 + 230 ] ] );
 check( '...and the list says it: 45 sent, none waiting, nothing given up on in the outbox', $progress['messages'][0]['sent'] === 45 && $progress['messages'][0]['waiting'] === 0 && $progress['outbox']['waiting'] === 0 && $progress['outbox']['failed'] === 0 );
 $one = $GLOBALS['wsMails'][0];
-check( 'the text of the owner is text in every mail: the tag is escaped, the line break is a break, the fill and the place of a value are only letters, and no line of the body passes the limit of a mail', str_contains( (string) $one['body'], '&lt;i&gt;alle&lt;/i&gt;,<br>' ) === true && str_contains( (string) $one['body'], '{facts} [[/project/company/general/name]]' ) === true && substr_count( (string) $one['body'], 'Wann:' ) === 1 && max( array_map( 'strlen', explode( "\n", (string) $one['body'] ) ) ) < 998 && str_contains( (string) $one['subject'], 'Neuer Raum' ) === true );
+check( 'the text of the owner is text in every mail: the tag is escaped, the line break is a break, the fill and the place of a value are only letters, and no line of the body passes the limit of a mail', str_contains( (string) $one['body'], '&lt;i&gt;alle&lt;/i&gt;,<br>' ) === true && str_contains( (string) $one['body'], '{facts} [[/project/company/general/name]]' ) === true && substr_count( (string) $one['body'], $whenLabel ) === 1 && max( array_map( 'strlen', explode( "\n", (string) $one['body'] ) ) ) < 998 && str_contains( (string) $one['subject'], 'Neuer Raum' ) === true );
 check( 'a person gets the line of the logbook of its client for the message once: only the people that have a client, and the line is in the kind of the package with the subject - the people here have none, so none is written', (int) wsRows( $where, "SELECT COUNT(*) AS n FROM logbook WHERE source = 'crm-workshops' AND kind = 'message'" )[0]['n'] === 0 );
 
 $fail = wsMake( $where, $crm, [ 'title' => 'Fehler', 'capacity' => 50 ] );

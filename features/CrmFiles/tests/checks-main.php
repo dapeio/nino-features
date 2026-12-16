@@ -954,7 +954,7 @@ check( 'nothing of this said a thing to the log of PHP', ninoWarnings() === [] )
 
 echo "The race of the actions of the owner against the deletion of a client\n";
 
-$rounds = 200;
+$rounds = ninoRounds( 20, 200 );
 [ $rw, $rwhere ] = cfWorld( 'cf-loop' );
 $race = cfRequest( $rwhere );
 cfSignIn( $race, 'admin@example.org' );

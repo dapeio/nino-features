@@ -160,8 +160,15 @@ $words = [];
 foreach( [ 'de_DE', 'en_US' ] as $locale )
 	$words[$locale] = (array) ( is_file( $private. '/text/'. $locale. '.php' ) === true ? include $private. '/text/'. $locale. '.php' : [] );
 
+// The words the unit delivers, which the project's words are compared with
+$delivered = [];
+
+foreach( [ 'de_DE', 'en_US' ] as $locale )
+	$delivered[$locale] = (array) include $unit. '/text/'. $locale. '.php';
+
 check( 'the words of the pages are there in both languages: the title of the start page, and the name of each page - the address of each in the words for every language',
-	( $words['de_DE']['[[/template/page-home/hero/title]]'] ?? '' ) === 'Willkommen.' && ( $words['en_US']['[[/template/page-home/hero/title]]'] ?? '' ) !== '' && ( $words['de_DE']['[[/_nino/webpage/contact/name]]'] ?? '' ) === 'Kontakt'
+	trim( $delivered['de_DE']['[[/template/page-home/hero/title]]'] ?? '' ) !== '' && $delivered['de_DE']['[[/template/page-home/hero/title]]'] !== ( $delivered['en_US']['[[/template/page-home/hero/title]]'] ?? '' ) && trim( $delivered['de_DE']['[[/_nino/webpage/contact/name]]'] ?? '' ) !== ''
+	&& ( $words['de_DE']['[[/template/page-home/hero/title]]'] ?? '' ) === $delivered['de_DE']['[[/template/page-home/hero/title]]'] && ( $words['en_US']['[[/template/page-home/hero/title]]'] ?? '' ) !== '' && ( $words['de_DE']['[[/_nino/webpage/contact/name]]'] ?? '' ) === $delivered['de_DE']['[[/_nino/webpage/contact/name]]']
 	&& ( $words['en_US']['[[/_nino/webpage/404/name]]'] ?? '' ) !== '' && ( (array) include $private. '/text/global.php' )['[[/_nino/webpage/home/uri]]'] === '/' );
 check( 'the picture of the title area is a place of the Images panel and its file is there', is_file( $sandbox. '/public/images/template/page-home/hero/background.svg' ) === true );
 

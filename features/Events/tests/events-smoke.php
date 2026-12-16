@@ -33,6 +33,8 @@ require $root. '/tests/harness.php';
 date_default_timezone_set( 'Europe/Berlin' );
 
 $dir = dirname( __DIR__ );
+// The words the unit delivers, by language: what a list, a chip, a link and a calendar file of the feature say
+$unit = [ 'de_DE' => include $dir. '/install/text/de_DE.php', 'en_US' => include $dir. '/install/text/en_US.php' ];
 
 /**
  *	A project of the test: the sandbox with the facts of the website the links and the feed are built on, the feature and Basis
@@ -390,8 +392,13 @@ check( '...a start that is a date and a time and is required, an end that is the
 	&& ( $model['start']['locale'] ?? false ) === false && ( $model['end']['locale'] ?? false ) === false && ( $model['group']['locale'] ?? false ) === false && ( $model['link']['locale'] ?? false ) === false );
 check( '...the text has paragraphs and lists, the link and the group are plain strings', ( $model['text']['html'] ?? false ) === true && ( $model['text']['blocks'] ?? false ) === true && ( $model['link']['type'] ?? '' ) === 'string' && ( $model['group']['type'] ?? '' ) === 'string' );
 
-foreach( [ 'en_US' => 'Today', 'de_DE' => 'Heute' ] as $locale => $word )
-	check( '...and the words of the unit are in the Text panel in '. $locale, ( \Nino\Filesystem::getFileContent( $appData, '/text/'. $locale. '.php', [] )['[[/feature/events/when/today]]'] ?? '' ) === $word );
+foreach( [ 'en_US', 'de_DE' ] as $locale )
+	check( '...and the words of the unit are in the Text panel in '. $locale, ( \Nino\Filesystem::getFileContent( $appData, '/text/'. $locale. '.php', [] )['[[/feature/events/when/today]]'] ?? '' ) === $unit[$locale]['[[/feature/events/when/today]]'] );
+check( '...no word of the unit is empty, and the words the code chooses between are told apart: today and tomorrow, the line of each scope, and the two languages',
+	array_filter( array_merge( $unit['de_DE'], $unit['en_US'] ), static fn( string $word ): bool => trim( $word ) === '' ) === []
+	&& array_filter( [ 'de_DE', 'en_US' ], static fn( string $locale ): bool => $unit[$locale]['[[/feature/events/when/today]]'] === $unit[$locale]['[[/feature/events/when/tomorrow]]']
+		|| count( array_unique( [ $unit[$locale]['[[/feature/events/state/upcoming]]'], $unit[$locale]['[[/feature/events/state/past]]'], $unit[$locale]['[[/feature/events/state/all]]'] ] ) ) !== 3 ) === []
+	&& array_filter( [ 'when/today', 'when/tomorrow', 'when/until', 'ics/label', 'feed/label', 'feed/member', 'organizer/at', 'state/upcoming' ], static fn( string $key ): bool => $unit['de_DE']['[[/feature/events/'. $key. ']]'] === $unit['en_US']['[[/feature/events/'. $key. ']]'] ) === [] );
 
 $words = array_keys( (array) include $dir. '/install/text/en_US.php' );
 check( '...the same keys in both languages, each of the grammar /feature/events/<part>/<name>', $words === array_keys( (array) include $dir. '/install/text/de_DE.php' ) && count( $words ) === 11
@@ -403,7 +410,7 @@ $typeFile = \Nino\Filesystem::path( $appData, '/elements/events.php' );
 file_put_contents( $typeFile, (string) file_get_contents( $typeFile ). "\n// changed by the project\n" );
 check( 'activating again leaves the type and the words of the project as they are', \Nino\Features::activate( $appData, 'events' ) === true && str_contains( (string) file_get_contents( $typeFile ), '// changed by the project' ) === true
 	&& ( \Nino\Filesystem::getFileContent( $appData, '/text/en_US.php', [] )['[[/feature/events/when/today]]'] ?? '' ) === 'Tonight' );
-\Nino\Filesystem::putFileContent( $appData, '/text/en_US.php', [ '[[/feature/events/when/today]]' => 'Today' ] + (array) \Nino\Filesystem::getFileContent( $appData, '/text/en_US.php', [] ) );
+\Nino\Filesystem::putFileContent( $appData, '/text/en_US.php', [ '[[/feature/events/when/today]]' => $unit['en_US']['[[/feature/events/when/today]]'] ] + (array) \Nino\Filesystem::getFileContent( $appData, '/text/en_US.php', [] ) );
 
 eventsReload( $appData );
 eventsClock( $appData, '2026-12-10 12:00' );
@@ -549,16 +556,16 @@ check( '...a query narrows by a field', eventsList( $appData, 'query="place=Hall
 check( '...a query narrows by every pair it holds, a pair of a field that is none narrows to nothing, a word that is no pair narrows nothing, and a date of a group stays out whatever the query asks: no warning', eventsList( $appData, 'query="place=Halle&title=Bald"' ) === [ 'soon' ] && eventsList( $appData, 'query="group=Board"' ) === []
 	&& eventsList( $appData, 'query="nothing"' ) === $upcoming && eventsList( $appData, 'query="a=b=c&=x&&"' ) === [] && eventsList( $appData, 'query="[template /templates/x]"' ) === $upcoming && ninoWarnings() === [] );
 
-check( 'where there is nothing to list the list says so in one line, in the words of the Text panel and of the scope', trim( strip_tags( eventsRender( $appData, '[events query="place=Nowhere"][event-ics .slug][/events]' ) ) ) === 'Es stehen keine Termine an.'
-	&& trim( strip_tags( eventsRender( $appData, '[events scope="past" query="place=Nowhere"][event-ics .slug][/events]' ) ) ) === 'Es gibt noch keine vergangenen Termine.'
-	&& trim( strip_tags( eventsRender( $appData, '[events scope="all" query="place=Nowhere"][event-ics .slug][/events]' ) ) ) === 'Es gibt keine Termine.'
+check( 'where there is nothing to list the list says so in one line, in the words of the Text panel and of the scope', trim( strip_tags( eventsRender( $appData, '[events query="place=Nowhere"][event-ics .slug][/events]' ) ) ) === $unit['de_DE']['[[/feature/events/state/upcoming]]']
+	&& trim( strip_tags( eventsRender( $appData, '[events scope="past" query="place=Nowhere"][event-ics .slug][/events]' ) ) ) === $unit['de_DE']['[[/feature/events/state/past]]']
+	&& trim( strip_tags( eventsRender( $appData, '[events scope="all" query="place=Nowhere"][event-ics .slug][/events]' ) ) ) === $unit['de_DE']['[[/feature/events/state/all]]']
 	&& count( eventsFind( eventsRender( $appData, '[events query="place=Nowhere"][event-ics .slug][/events]' ), '//p[@class="events-empty"]' ) ) === 1 );
 $appData['./nino/locales/current'] = 'en_US';
-check( '...in English the English ones', trim( strip_tags( eventsRender( $appData, '[events query="place=Nowhere"][event-ics .slug][/events]' ) ) ) === 'No upcoming events.' );
+check( '...in English the English ones', trim( strip_tags( eventsRender( $appData, '[events query="place=Nowhere"][event-ics .slug][/events]' ) ) ) === $unit['en_US']['[[/feature/events/state/upcoming]]'] );
 $appData['./nino/locales/current'] = 'de_DE';
 \Nino\Html::addFills( $appData, [ '[[/feature/events/state/upcoming]]' => '<i>&amp;[csrf]</i>' ], 'de_DE' );
 check( 'the line a list writes for nothing to list is text: the entity of a word of the Text panel is the character it stands for and is escaped once, a tag and a call in it are none', str_contains( eventsRender( $appData, '[events query="place=Nowhere"][event-ics .slug][/events]' ), '<p class="events-empty">&lt;i&gt;&amp;[csrf]&lt;/i&gt;</p>' ) === true );
-\Nino\Html::addFills( $appData, [ '[[/feature/events/state/upcoming]]' => 'Es stehen keine Termine an.' ], 'de_DE' );
+\Nino\Html::addFills( $appData, [ '[[/feature/events/state/upcoming]]' => $unit['de_DE']['[[/feature/events/state/upcoming]]'] ], 'de_DE' );
 $appData['./nino/locales/current'] = 'de_DE';
 
 $columns = eventsRender( $appData, '[section-row][events limit="2"][section-col id="own" size="50" look="card"][event-when .start end="end"][section-title .title tag="h3"][event-ics .slug][/section-col][/events][/section-row]' );
@@ -567,7 +574,7 @@ check( 'the children are drawn once for each date, a column of Basis in a row: t
 	&& eventsFind( $columns, '//h3' )[0]->textContent === 'Läuft' && eventsFind( $columns, '//h3' )[1]->textContent === 'Jetzt' && str_contains( $columns, ' id="' ) === false );
 $outside = eventsRender( $appData, '[section-col id="own" size="50" look="card"][events limit="2"][section-col id="inner" size="50" look="card"][section-title .title tag="h3"][/section-col][/events][/section-col]' );
 check( 'a component with an id keeps it outside the rounds and carries none inside them: the column around the list has its id, the two columns of the rounds have none', substr_count( $outside, ' id="own"' ) === 1 && str_contains( $outside, 'id="inner"' ) === false && count( eventsFind( $outside, '//div[contains(@class, "section-col")]//div[contains(@class, "section-col")]' ) ) === 2 );
-check( '...the fields of the date are the fields of the element: .title, .place and .slug, and the end of the chip is the field end of the very same date', eventsFind( eventsRender( $appData, '[events limit="1"][event-when .start end="end"][/events]' ), '//time' )[0]?->textContent === 'Heute, 09:00-18:00'
+check( '...the fields of the date are the fields of the element: .title, .place and .slug, and the end of the chip is the field end of the very same date', eventsFind( eventsRender( $appData, '[events limit="1"][event-when .start end="end"][/events]' ), '//time' )[0]?->textContent === $unit['de_DE']['[[/feature/events/when/today]]']. ', 09:00-18:00'
 	&& trim( strip_tags( eventsRender( $appData, '[events scope="past" limit="1"][text .place][/events]' ) ) ) === '' && trim( strip_tags( eventsRender( $appData, '[events limit="1"][text .place][/events]' ) ) ) === 'Halle' );
 $appData['./nino/locales/current'] = 'en_US';
 check( '...in English a date that has no English title takes the German one, and the English one where there is it', array_map( static fn( DOMElement $title ): string => $title->textContent, eventsFind( eventsRender( $appData, '[events limit="3"][section-title .title tag="h3"][/events]' ), '//h3' ) ) === [ 'Läuft', 'Jetzt', 'Soon' ] );
@@ -592,18 +599,18 @@ echo "\n[event-when] - the date in the language of the page\n";
 
 $running = eventsChip( $appData, '2026-12-10T09:00' );
 check( 'a date that is on today is a <time> with the class of the chip and today\'s, the start as its datetime exactly, and the day in words', $running !== null && eventsHas( $running, 'event-when' ) === true && eventsHas( $running, 'event-when--today' ) === true && eventsHas( $running, 'event-when--past' ) === false
-	&& $running->getAttribute( 'datetime' ) === '2026-12-10T09:00' && str_starts_with( $running->textContent, 'Heute' ) === true );
+	&& $running->getAttribute( 'datetime' ) === '2026-12-10T09:00' && str_starts_with( $running->textContent, $unit['de_DE']['[[/feature/events/when/today]]'] ) === true );
 check( '...an end on the same day makes a range of times: 09:00-18:00', $running !== null && str_contains( $running->textContent, '09:00-18:00' ) === true );
 $over = eventsChip( $appData, '2026-12-10T08:00' );
 check( '...one that is over and was today is both: event-when--today and event-when--past', eventsHas( $over, 'event-when--today' ) === true && eventsHas( $over, 'event-when--past' ) === true && $over?->getAttribute( 'datetime' ) === '2026-12-10T08:00' );
 $old = eventsChip( $appData, '2026-11-01T10:00' );
 check( '...one that is over is event-when--past alone, with the day written out - it has the day number, the month and the year', eventsHas( $old, 'event-when--past' ) === true && eventsHas( $old, 'event-when--today' ) === false && preg_match( '/0?1\D+11\D+2026|1\. Nov/u', (string) $old?->textContent ) === 1 );
 $soon = eventsChip( $appData, '2026-12-11T10:00' );
-check( '...tomorrow is a word, and neither class is on a date that is yet to come', $soon !== null && str_starts_with( $soon->textContent, 'Morgen, 10:00' ) === true && eventsHas( $soon, 'event-when--today' ) === false && eventsHas( $soon, 'event-when--past' ) === false );
+check( '...tomorrow is a word, and neither class is on a date that is yet to come', $soon !== null && str_starts_with( $soon->textContent, $unit['de_DE']['[[/feature/events/when/tomorrow]]']. ', 10:00' ) === true && eventsHas( $soon, 'event-when--today' ) === false && eventsHas( $soon, 'event-when--past' ) === false );
 $later = eventsChip( $appData, '2026-12-24T18:00' );
 check( '...a later day has its day number and the time; the range 18:00-20:00; the datetime is the start alone', $later !== null && str_contains( $later->textContent, '24' ) === true && str_contains( $later->textContent, '18:00-20:00' ) === true && $later->getAttribute( 'datetime' ) === '2026-12-24T18:00' );
 $two = eventsChip( $appData, '2026-12-27T10:00' );
-check( '...an end on another day writes both days with the word between them, bis, and the times with them', $two !== null && str_contains( $two->textContent, '27' ) === true && str_contains( $two->textContent, '28' ) === true && str_contains( $two->textContent, ' bis ' ) === true
+check( '...an end on another day writes both days with the word between them and the times with them', $two !== null && str_contains( $two->textContent, '27' ) === true && str_contains( $two->textContent, '28' ) === true && str_contains( $two->textContent, ' '. $unit['de_DE']['[[/feature/events/when/until]]']. ' ' ) === true
 	&& str_contains( $two->textContent, '10:00' ) === true && str_contains( $two->textContent, '12:00' ) === true && $two->getAttribute( 'datetime' ) === '2026-12-27T10:00' );
 $day = eventsChip( $appData, '2026-12-20T00:00' );
 check( '...a date at midnight with no end is a day: the day alone, no time, its datetime a date', $day !== null && $day->getAttribute( 'datetime' ) === '2026-12-20' && str_contains( $day->textContent, ':' ) === false && str_contains( $day->textContent, '20' ) === true );
@@ -611,7 +618,7 @@ check( '...a date at midnight with no end is a day: the day alone, no time, its 
 unset( $appData['./nino/elements/cache'] );
 $todayAllDay = eventsChip( $appData, '2026-12-10T00:00' );
 check( '...a day that is today is upcoming in the list, and its chip is event-when--today and not event-when--past - the day is not over at midnight', $todayAllDay !== null && eventsHas( $todayAllDay, 'event-when--today' ) === true && eventsHas( $todayAllDay, 'event-when--past' ) === false
-	&& str_starts_with( $todayAllDay->textContent, 'Heute' ) === true && $todayAllDay->getAttribute( 'datetime' ) === '2026-12-10' && in_array( 'today-all-day', eventsList( $appData ), true ) === true && in_array( 'today-all-day', eventsList( $appData, 'scope="past"' ), true ) === false );
+	&& str_starts_with( $todayAllDay->textContent, $unit['de_DE']['[[/feature/events/when/today]]'] ) === true && $todayAllDay->getAttribute( 'datetime' ) === '2026-12-10' && in_array( 'today-all-day', eventsList( $appData ), true ) === true && in_array( 'today-all-day', eventsList( $appData, 'scope="past"' ), true ) === false );
 \Nino\Elements::insertElement( $appData, '/events/long-running', [ 'title' => 'Lang', 'start' => '2026-12-08T10:00', 'end' => '2026-12-12T10:00' ], 'de_DE' );
 unset( $appData['./nino/elements/cache'] );
 check( '...a date that began days ago and ends days ahead takes place today and is not over', eventsHas( eventsChip( $appData, '2026-12-08T10:00' ), 'event-when--today' ) === true && eventsHas( eventsChip( $appData, '2026-12-08T10:00' ), 'event-when--past' ) === false );
@@ -633,21 +640,21 @@ check( '...and an end the markup writes cannot break out of it - a field name th
 \Nino\Elements::insertElement( $appData, '/events/backwards', [ 'title' => 'Zurück', 'start' => '2026-12-30T10:00', 'end' => '2026-12-29T10:00' ], 'de_DE' );
 unset( $appData['./nino/elements/cache'] );
 $backwards = eventsChip( $appData, '2026-12-30T10:00' );
-check( '...an end before the start is no end: the start alone, no range and no second day', $backwards !== null && str_contains( $backwards->textContent, ' bis ' ) === false && str_contains( $backwards->textContent, '29' ) === false && str_contains( $backwards->textContent, '30' ) === true && str_ends_with( $backwards->textContent, '10:00' ) === true );
+check( '...an end before the start is no end: the start alone, no range and no second day', $backwards !== null && str_contains( $backwards->textContent, ' '. $unit['de_DE']['[[/feature/events/when/until]]']. ' ' ) === false && str_contains( $backwards->textContent, '29' ) === false && str_contains( $backwards->textContent, '30' ) === true && str_ends_with( $backwards->textContent, '10:00' ) === true );
 \Nino\Elements::deleteElement( $appData, '/events/backwards', 'de_DE' );
 unset( $appData['./nino/elements/cache'] );
 
 $date = eventsChip( $appData, '2026-12-27T10:00', '.start end="end" show="date"' );
-check( 'show="date" is the day alone, the two of a range with bis: the datetime is the day, and the class says what the chip shows', $date !== null && $date->getAttribute( 'datetime' ) === '2026-12-27' && str_contains( $date->textContent, ':' ) === false && str_contains( $date->textContent, ' bis ' ) === true && str_contains( $date->textContent, '28' ) === true
+check( 'show="date" is the day alone, the two of a range with the word between them: the datetime is the day, and the class says what the chip shows', $date !== null && $date->getAttribute( 'datetime' ) === '2026-12-27' && str_contains( $date->textContent, ':' ) === false && str_contains( $date->textContent, ' '. $unit['de_DE']['[[/feature/events/when/until]]']. ' ' ) === true && str_contains( $date->textContent, '28' ) === true
 	&& eventsHas( $date, 'event-when--show-date' ) === true && eventsHas( eventsChip( $appData, '2026-12-27T10:00' ), 'event-when--show-date' ) === false );
-check( '...a range inside one day is that day, once', str_contains( (string) eventsChip( $appData, '2026-12-24T18:00', '.start end="end" show="date"' )?->textContent, ' bis ' ) === false && eventsChip( $appData, '2026-12-24T18:00', '.start end="end" show="date"' )?->getAttribute( 'datetime' ) === '2026-12-24' );
+check( '...a range inside one day is that day, once', str_contains( (string) eventsChip( $appData, '2026-12-24T18:00', '.start end="end" show="date"' )?->textContent, ' '. $unit['de_DE']['[[/feature/events/when/until]]']. ' ' ) === false && eventsChip( $appData, '2026-12-24T18:00', '.start end="end" show="date"' )?->getAttribute( 'datetime' ) === '2026-12-24' );
 $time = eventsChip( $appData, '2026-12-24T18:00', '.start end="end" show="time"' );
 check( 'show="time" is the time alone: 18:00-20:00 with the start as its datetime', $time !== null && $time->textContent === '18:00-20:00' && $time->getAttribute( 'datetime' ) === '18:00' && eventsChip( $appData, '2026-12-24T18:00', '.start show="time"' )?->textContent === '18:00' );
 check( '...a show that is none is datetime', eventsChip( $appData, '2026-12-24T18:00', '.start show="week"' )?->getAttribute( 'datetime' ) === '2026-12-24T18:00' );
 
 \Nino\Html::addFills( $appData, [ '[[/feature/events/when/today]]' => '<i>&amp;[csrf]</i>' ], 'de_DE' );
 check( 'a word of the Text panel is text in the chip: its entity is the character it stands for and is escaped once, its tag and its call are no tag and no call', str_contains( eventsRender( $appData, '[events scope="all" query="start=2026-12-10T09:00"][event-when .start][/events]' ), '&lt;i&gt;&amp;[csrf]&lt;/i&gt;, 09:00' ) === true );
-\Nino\Html::addFills( $appData, [ '[[/feature/events/when/today]]' => 'Heute' ], 'de_DE' );
+\Nino\Html::addFills( $appData, [ '[[/feature/events/when/today]]' => $unit['de_DE']['[[/feature/events/when/today]]'] ], 'de_DE' );
 
 $fixed = eventsRender( $appData, '[event-when text="2026-12-24T18:30" show="datetime"][event-when text="2026-12-24T18:30" show="date"][event-when text="2026-12-24T18:30" show="time"][event-when text="nonsense"][event-when text="2027-02-30T10:00"][event-when text=""][event-when text="[csrf]"]' );
 $chips = eventsFind( $fixed, '//time' );
@@ -660,10 +667,10 @@ $appData['./nino/locales/current'] = 'en_US';
 $englishRunning = eventsChip( $appData, '2026-12-10T09:00' );
 $englishLater = eventsChip( $appData, '2026-12-24T18:00' );
 $englishTwo = eventsChip( $appData, '2026-12-27T10:00' );
-check( 'in English the words are English, the datetime attribute is the same, and the numbers are the locale\'s: Today, 24 and 6:00-8:00 PM or 18:00', $englishRunning !== null && str_starts_with( $englishRunning->textContent, 'Today' ) === true && $englishRunning->getAttribute( 'datetime' ) === '2026-12-10T09:00'
+check( 'in English the words are English, the datetime attribute is the same, and the numbers are the locale\'s: 24 and 6:00-8:00 PM or 18:00', $englishRunning !== null && str_starts_with( $englishRunning->textContent, $unit['en_US']['[[/feature/events/when/today]]'] ) === true && $englishRunning->getAttribute( 'datetime' ) === '2026-12-10T09:00'
 	&& $englishLater !== null && str_contains( $englishLater->textContent, '24' ) === true && $englishLater->getAttribute( 'datetime' ) === '2026-12-24T18:00' && preg_match( '/(6:00|18:00).*(8:00|20:00)/u', $englishLater->textContent ) === 1
-	&& eventsChip( $appData, '2026-12-11T10:00' ) !== null && str_starts_with( (string) eventsChip( $appData, '2026-12-11T10:00' )?->textContent, 'Tomorrow' ) === true );
-check( '...a range over days says until', $englishTwo !== null && str_contains( $englishTwo->textContent, ' until ' ) === true && str_contains( $englishTwo->textContent, '27' ) === true && str_contains( $englishTwo->textContent, '28' ) === true );
+	&& eventsChip( $appData, '2026-12-11T10:00' ) !== null && str_starts_with( (string) eventsChip( $appData, '2026-12-11T10:00' )?->textContent, $unit['en_US']['[[/feature/events/when/tomorrow]]'] ) === true );
+check( '...a range over days says until', $englishTwo !== null && str_contains( $englishTwo->textContent, ' '. $unit['en_US']['[[/feature/events/when/until]]']. ' ' ) === true && str_contains( $englishTwo->textContent, '27' ) === true && str_contains( $englishTwo->textContent, '28' ) === true );
 
 $fixedAt = static fn( string $locale, bool $date ): string => \Nino\Modules\Events::fixed( $locale, new DateTimeImmutable( '2026-12-24 18:00' ), $date );
 check( 'the fixed patterns, for the site where the intl extension is not: German 24.12.2026 and 18:00, en_US 12/24/2026 and 6:00 PM, other English 24/12/2026, any other language the ISO day',
@@ -682,7 +689,7 @@ echo "\n[event-ics] - the link to the file of one date\n";
 
 $links = eventsFind( eventsRender( $appData, '[event-ics text="soon"]' ), '//a' );
 check( 'a link to /.events/<slug>.ics, an <a> with its class and the word of the unit and the type of a calendar', count( $links ) === 1 && $links[0]->getAttribute( 'href' ) === '/.events/soon.ics' && $links[0]->getAttribute( 'class' ) === 'event-ics'
-	&& $links[0]->textContent === 'Zum Kalender hinzufügen' && $links[0]->getAttribute( 'type' ) === 'text/calendar' );
+	&& $links[0]->textContent === $unit['de_DE']['[[/feature/events/ics/label]]'] && $links[0]->getAttribute( 'type' ) === 'text/calendar' );
 check( '...in a list the source is .slug or .uri, and the link carries the directory of the site', eventsList( $appData, 'limit="2"' ) === [ 'running', 'at-now' ]
 	&& array_map( static fn( DOMElement $link ): string => $link->getAttribute( 'href' ), eventsFind( eventsRender( $appData, '[events limit="2"][event-ics .uri][/events]' ), '//a' ) ) === [ '/.events/running.ics', '/.events/at-now.ics' ] );
 $appData['/nino/dir'] = '/shop';
@@ -693,7 +700,7 @@ check( '...nothing for a date that is not there, a name that is no slug and a da
 check( '...and nothing for a date of a group that this visitor is not in', eventsRender( $appData, '[event-ics text="board-meeting"]' ) === '' && eventsRender( $appData, '[event-ics text="strange"]' ) === '' );
 \Nino\Html::addFills( $appData, [ '[[/feature/events/feed/label]]' => '<i>&amp;[csrf]</i>' ], 'de_DE' );
 check( 'the word of the feed link is text too: escaped once, its tag and its call are none', str_contains( eventsRender( $appData, '[event-feed]' ), 'rel="nofollow">&lt;i&gt;&amp;[csrf]&lt;/i&gt;</a>' ) === true );
-\Nino\Html::addFills( $appData, [ '[[/feature/events/feed/label]]' => 'Kalender abonnieren' ], 'de_DE' );
+\Nino\Html::addFills( $appData, [ '[[/feature/events/feed/label]]' => $unit['de_DE']['[[/feature/events/feed/label]]'] ], 'de_DE' );
 
 // --- The feed ---------------------------------------------------------------------------------------------
 
@@ -932,8 +939,8 @@ eventsOrganizerListen( $appData, [ 'name' => 'Owner' ], $seen );
 $appData['./nino/locales/current'] = 'en_US';
 $wordEnglish = eventsEvent( eventsServe( $appData, '/.events/soon.ics' )[4], 'soon' );
 $appData['./nino/locales/current'] = 'de_DE';
-check( 'without a word of its own the organizer is named with the word of the unit in front, and that word is the language\'s', in_array( 'DESCRIPTION:Termin bei Owner', eventsEvent( eventsServe( $appData, '/.events/soon.ics' )[4], 'soon' ), true ) === true
-	&& in_array( 'DESCRIPTION:Event at Owner', $wordEnglish, true ) === true );
+check( 'without a word of its own the organizer is named with the word of the unit in front, and that word is the language\'s', in_array( 'DESCRIPTION:'. $unit['de_DE']['[[/feature/events/organizer/at]]']. ' Owner', eventsEvent( eventsServe( $appData, '/.events/soon.ics' )[4], 'soon' ), true ) === true
+	&& in_array( 'DESCRIPTION:'. $unit['en_US']['[[/feature/events/organizer/at]]']. ' Owner', $wordEnglish, true ) === true );
 unset( $appData['./nino/callbacks'][\Nino\Modules\Events::ORGANIZER] );
 
 check( 'the hooks are the feature\'s own and are registered once each: the two routes and the hook of Members that removes an account', \Nino\Callbacks::registered( $appData, '/members/removed' ) === [ [ \Nino\Modules\Events::class, 'callbackRemoved' ] ]
@@ -1089,7 +1096,7 @@ check( '...the class is no longer listed, the routes were never written to confi
 	in_array( '\\Nino\\Modules\\Events', (array) ( \Nino\Filesystem::getFileContent( $appData, '/config.php', [] )['/nino/modules'] ?? [] ), true ) === false
 	&& array_filter( array_keys( (array) ( \Nino\Filesystem::getFileContent( $appData, '/config.php', [] )['/nino/http/routes'] ?? [] ) ), static fn( string $route ): bool => str_contains( $route, '.events' ) ) === []
 	&& (string) file_get_contents( $typeFile ) === $typeBefore && count( (array) \Nino\Elements::queryElements( $appData, '/events', [], 'de_DE', [] ) ) === 15 && eventsData( $appData ) === $dataBefore
-	&& ( \Nino\Filesystem::getFileContent( $appData, '/text/de_DE.php', [] )['[[/feature/events/when/today]]'] ?? '' ) === 'Heute' );
+	&& ( \Nino\Filesystem::getFileContent( $appData, '/text/de_DE.php', [] )['[[/feature/events/when/today]]'] ?? '' ) === $unit['de_DE']['[[/feature/events/when/today]]'] );
 // The feature is off: its names are names nobody registered, and the log says so once for the call
 $off = ninoSandbox( 'events-off' );
 $off['./nino/locales/current'] = 'de_DE';

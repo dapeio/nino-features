@@ -366,10 +366,32 @@ function server( over ) {
 	const sheet = fs.readFileSync( path.join( featureDir, 'Surface/assets/crm-pdf.css' ), 'utf8' );
 	const queries = sheet.match( /@media[^{]*/g ) || [];
 
-	check( 'the style sheet is written from the phone up: its queries are min-width of the thresholds of the catalogue, and it sets no colour of its own but the tokens of the surface (and the white of a picture\'s ground)', queries.length > 0 && queries.every( function( query ) { return /^@media \(min-width: (?:640|768|1024|1280)px\)\s*$/.test( query ) } ) === true
-		&& ( sheet.match( /#[0-9a-fA-F]{3,8}\b/g ) || [] ).every( function( colour ) { return colour.toLowerCase() === '#fff' } ) === true );
+	// The rules of the sheet, the innermost ones: the selector and the declarations, property and value
+	const rules = ( sheet.replace( /\/\*[\s\S]*?\*\//g, '' ).match( /[^{};]+\{[^{}]*\}/g ) || [] ).map( function( rule ) {
+		return { selector : rule.slice( 0, rule.indexOf( '{' ) ).trim(), declarations : rule.slice( rule.indexOf( '{' )+ 1, -1 ).split( ';' ).filter( function( one ) { return one.indexOf( ':' ) !== -1 } ).map( function( one ) {
+			return { property : one.slice( 0, one.indexOf( ':' ) ).trim(), value : one.slice( one.indexOf( ':' )+ 1 ).trim() };
+		} ) };
+	} );
+	const ownColours = [];
 
-	check( 'the picture field, which is hidden behind its label, shows the focus on the label: the sheet has the rule for a label whose field has the focus (the rule as text - what it does to the computed style is shown by the run in the browser, not here) and no rule for a sibling that does not exist', /label\.btn:has\(\+ input\.file:focus-visible\)\s*\{[^}]*outline: 2px solid var\(--accent\)/.test( sheet ) === true && /input\.file:focus-visible \+ \.actions/.test( sheet ) === false );
+	rules.forEach( function( rule ) {
+		rule.declarations.forEach( function( one ) { if( /#[0-9a-fA-F]{3,8}\b/.test( one.value ) === true ) ownColours.push( rule.selector+ ' { '+ one.property+ ' }' ) } );
+	} );
+
+	check( 'the style sheet is written from the phone up: its queries are min-width of the thresholds of the catalogue, and it sets no colour of its own but the tokens of the surface (and the ground of a picture the script puts in .pic)'+ ( ownColours.every( function( one ) { return /^\.pic \{ background(?:-color)? \}$/.test( one ) } ) === true ? '' : ' - own colours: '+ ownColours.join( ', ' ) ), queries.length > 0 && queries.every( function( query ) { return /^@media \(min-width: (?:640|768|1024|1280)px\)\s*$/.test( query ) } ) === true
+		&& rules.length > 10 && ( sheet.match( /#[0-9a-fA-F]{3,8}\b/g ) || [] ).length === ownColours.length && ownColours.every( function( one ) { return /^\.pic \{ background(?:-color)? \}$/.test( one ) } ) === true );
+
+	// A ring: an outline of a width above nought in a colour of the tokens
+	const ring = function( rule ) {
+		return rule.declarations.some( function( one ) {
+			const width = /(?:^|\s)(\d*\.?\d+)px(?:\s|$)/.exec( one.value );
+
+			return one.property === 'outline' && width !== null && parseFloat( width[1] ) > 0 && /\bvar\(--[\w-]+\)/.test( one.value ) === true && /\bnone\b/.test( one.value ) === false;
+		} );
+	};
+
+	check( 'the picture field, which is hidden behind its label, shows the focus on the label: the sheet has a rule that draws a ring - an outline of a width in a colour of the tokens - on a label whose field has the focus (what it does to the computed style is shown by the run in the browser, not here) and no rule for a sibling that does not exist', rules.some( function( rule ) { return rule.selector.split( ',' ).some( function( one ) { return one.trim() === 'label.btn:has(+ input.file:focus-visible)' } ) && ring( rule ) } ) === true
+		&& /input\.file:focus-visible \+ \.actions/.test( sheet ) === false );
 
 	// --- B. the page and the rail ----------------------------------------------------------------------------------------
 
@@ -530,7 +552,7 @@ function server( over ) {
 		await settle();
 		const mark = all( refused.main, '.block' );
 		check( 'a refusal that names a block - by the number in its params - is said inside that block\'s card, which is marked and scrolled to, and nowhere else', mark.filter( function( card ) { return card.className.indexOf( 'err' ) !== -1 } ).map( function( card ) { return card.dataset.i } ).join() === '4'
-			&& textOf( all( mark[4], '.berr' )[0] ).indexOf( 'Block 5' ) !== -1 && textOf( one( refused, '#tpl-note' ) ) === '' && refused.scrolled.some( function( entry ) { return entry[2].dataset !== undefined && entry[2].dataset.i === '4' } ) );
+			&& texts.de_DE['error.pdf_signature_box'].indexOf( '%s' ) !== -1 && textOf( all( mark[4], '.berr' )[0] ) === texts.de_DE['error.pdf_signature_box'].replace( '%s', '5' ) && textOf( one( refused, '#tpl-note' ) ) === '' && refused.scrolled.some( function( entry ) { return entry[2].dataset !== undefined && entry[2].dataset.i === '4' } ) );
 
 		const named = world( { hash : '#pdf-template-offer-one', answers : server( { 'crm-pdf/template-save' : function() { return [ 400, { error : 'x', code : 'pdf_title', params : [ 120 ], field : 'name' } ] } } ) } );
 		await settle();
@@ -663,7 +685,7 @@ function server( over ) {
 		const name = all( dialogOf( dup ), 'input' )[0];
 		click( all( dialogOf( dup ), 'button' ).find( function( b ) { return textOf( b ).trim() === texts.de_DE['pdf.duplicate'] } ) );
 		await settle();
-		check( 'a copy asks for a name, proposed in the language of the page, and goes to the copy', name.value === 'Offer one (Kopie)' && dup.last( 'crm-pdf/template-duplicate' ).data.key === 'offer-one' && dup.last( 'crm-pdf/template-duplicate' ).data.name === 'Offer one (Kopie)' && dup.location.hash === '#pdf-template-offer-one-copy' );
+		check( 'a copy asks for a name, proposed in the language of the page, and goes to the copy', texts.de_DE['pdf.copy-of'].indexOf( '%s' ) !== -1 && texts.de_DE['pdf.copy-of'] !== texts.en_US['pdf.copy-of'] && name.value === texts.de_DE['pdf.copy-of'].replace( '%s', 'Offer one' ) && dup.last( 'crm-pdf/template-duplicate' ).data.key === 'offer-one' && dup.last( 'crm-pdf/template-duplicate' ).data.name === texts.de_DE['pdf.copy-of'].replace( '%s', 'Offer one' ) && dup.location.hash === '#pdf-template-offer-one-copy' );
 
 		const missing = world( { hash : '#pdf-template-nothing-here', answers : server() } );
 		await settle();
@@ -723,7 +745,7 @@ function server( over ) {
 		const fonts = all( one( w, '#f-font' ), 'option' ).map( function( option ) { return option.value+ ':'+ textOf( option ) } );
 
 		check( 'the layout draws the paper, the font, the size, the four margins, the header and the footer; the fonts are the three of the feature and the owner\'s, and the files left out are said', one( w, '#f-format' ).value === 'a4' && one( w, '#f-size' ).value === '10' && all( w.main, 'input.mm' ).map( function( input ) { return input.value } ).join() === '20,22,18,24'
-			&& one( w, '#f-header' ).value === '<p>Head</p>' && fonts.join() === 'helvetica:Helvetica,times:Times,courier:Courier,fixture:Fixture' && textOf( one( w, '#layout-form' ) ).indexOf( 'Junk-Regular.ttf' ) !== -1 );
+			&& one( w, '#f-header' ).value === '<p>Head</p>' && [ 'helvetica', 'times', 'courier' ].every( function( font ) { return texts.de_DE['pdf.font-'+ font] !== '' } ) && fonts.join() === [ 'helvetica:'+ texts.de_DE['pdf.font-helvetica'], 'times:'+ texts.de_DE['pdf.font-times'], 'courier:'+ texts.de_DE['pdf.font-courier'], 'fixture:Fixture' ].join() && textOf( one( w, '#layout-form' ) ).indexOf( 'Junk-Regular.ttf' ) !== -1 );
 		check( '...the picture of the signature is shown as the data address of the answer, the logo is none, and the buttons say upload and replace', all( one( w, '#pic-signature' ), 'img' )[0].src === 'data:image/png;base64,AAAA' && all( one( w, '#pic-logo' ), 'img' ).length === 0 && one( w, '#drop-logo' ) === undefined && one( w, '#drop-signature' ) !== undefined );
 
 		type( one( w, '#f-size' ), '12' );

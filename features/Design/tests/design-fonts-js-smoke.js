@@ -765,8 +765,8 @@ function world( options ) {
 // --- K. the height of a half, where the two lists stand side by side ---------------------------------------------------------------
 
 {
-	// The root font size of the workbench is 15px
-	const REM = 15;
+	// The root font size of the workbench, in px, as its stylesheet sets it on html: set further down, once the sheet is read
+	let REM = NaN;
 
 	// The declarations of a sheet by their selectors, the blocks of an at-rule nested: { head, decls, kids }
 	const blocksOf = function( css ) {
@@ -901,6 +901,19 @@ function world( options ) {
 
 	kernel.replace( /(--nino-admin-[a-z0-9-]+)\s*:\s*([^;]+);/g, function( all, name, value ) { if( vars[name] === undefined ) vars[name] = value.trim(); return all } );
 
+	// The workbench's own sheet: the root font size (html) and a line of the pane (the font size and the line height of body), each from a rule outside a query - in a layer
+	// or none
+	const ownRules = flat( blocksOf( kernel ), [], [] );
+	const ownRule = function( selector, name ) {
+		const rule = ownRules.find( function( one ) { return one.trail.every( function( head ) { return head.indexOf('@layer') === 0 } ) && one.selector === selector && one.decls[name] !== undefined } );
+
+		return rule !== undefined ? rule.decls[name] : undefined;
+	};
+
+	REM = parseFloat( ownRule( 'html', 'font-size' ) ?? 'NaN' );
+
+	const LINE = lengthOf( ownRule( 'body', 'font-size' ) ?? 'NaN', vars, 900 ) * parseFloat( ownRule( 'body', 'line-height' ) ?? 'NaN' );
+
 	const inMedia = function( rule ) { return rule.trail.some( function( head ) { return head.indexOf('@media') === 0 } ) };
 	const inContainer = function( rule ) { return rule.trail.some( function( head ) { return head.indexOf('@container') === 0 } ) };
 	const rulesOf = function( ending ) { return sheet.filter( function( rule ) { return rule.selector.slice( -ending.length ) === ending } ) };
@@ -920,14 +933,30 @@ function world( options ) {
 	const kept = function( space ) { return lengthOf( vars['--nino-admin-actionbar-height'], vars, 900 ) + lengthOf( vars[space], vars, 900 ) };
 
 	check( 'K. the rules of the frame are found: the one beside another and the one below 64rem, and the halves one under the other', stacked !== undefined && wide !== undefined && narrow !== undefined && wide !== narrow );
+	// The floor of a frame: the first length of its max(), a length that does not change with the window
+	const floorOf = function( rule ) {
+		const head = rule !== undefined ? /^max\(\s*([^,]+),/.exec( rule.decls.height ) : null;
+
+		return head !== null && lengthOf( head[1], vars, 300 ) === lengthOf( head[1], vars, 3000 ) ? lengthOf( head[1], vars, 300 ) : NaN;
+	};
+
+	check( 'K. the root font size and a line of the pane are read from the workbench\'s stylesheet', REM > 0 && LINE > 0 );
 	check( 'K. side by side the frame reaches down to the foot of the window - what it leaves below is at most a line of the pane - at the heights of a laptop, a desktop and a tall window',
-		wide !== undefined && [ 700, 900, 1200 ].every( function( vh ) { return left( wide, vh, 0 ) >= 0 && left( wide, vh, 0 ) <= REM } ) );
-	check( 'K. ...and below 64rem, where the rail is a bar of 8rem at the head of the page, the same', narrow !== undefined && [ 700, 900, 1200 ].every( function( vh ) { return left( narrow, vh, 8 * REM ) >= 0 && left( narrow, vh, 8 * REM ) <= REM } ) );
-	check( 'K. the frame is never lower than 26rem, however short the window', wide !== undefined && lengthOf( wide.decls.height, vars, 300 ) === 26 * REM && narrow !== undefined && lengthOf( narrow.decls.height, vars, 300 ) === 26 * REM );
+		wide !== undefined && [ 700, 900, 1200 ].every( function( vh ) { return left( wide, vh, 0 ) >= 0 && left( wide, vh, 0 ) <= LINE } ) );
+	// Where the rail is a bar the frame is the same frame less a room for the bar, one length at every height of the window. That the room is as high as the bar is drawn is
+	// a measure of the browser
+	const room = function( vh ) { return wide !== undefined && narrow !== undefined ? lengthOf( wide.decls.height, vars, vh ) - lengthOf( narrow.decls.height, vars, vh ) : NaN };
+	check( 'K. ...and where the rail is a bar at the head of the page, the frame is that frame less one room for the bar, at every height of the window',
+		room( 700 ) > 0 && [ 900, 1200 ].every( function( vh ) { return Math.abs( room( vh ) - room( 700 ) ) < 0.001 } ) );
+	check( 'K. the frame is never lower than its floor, however short the window: a length of its own, the same side by side and where the rail is a bar',
+		floorOf( wide ) > 0 && floorOf( narrow ) === floorOf( wide ) && lengthOf( wide.decls.height, vars, 300 ) === floorOf( wide ) && lengthOf( narrow.decls.height, vars, 300 ) === floorOf( narrow )
+		&& lengthOf( wide.decls.height, vars, 1200 ) > floorOf( wide ) );
 	check( 'K. the frame takes back the room the pane keeps below its content, the one of the workbench\'s wide pane and the one of its pane below 64rem: it does not stand out of the pane and make it scroll',
 		wide !== undefined && narrow !== undefined && wide.decls['margin-block-end'] !== undefined && narrow.decls['margin-block-end'] !== undefined
 		&& lengthOf( wide.decls['margin-block-end'], vars, 900 ) === -kept('--nino-admin-space-8') && lengthOf( narrow.decls['margin-block-end'], vars, 900 ) === -kept('--nino-admin-space-7') );
-	check( 'K. one under the other, a half is as high as 40rem or nine tenths of the window', stacked !== undefined && lengthOf( stacked.decls['max-height'], vars, 900 ) === 40 * REM && lengthOf( stacked.decls['max-height'], vars, 600 ) === 540 );
+	check( 'K. one under the other, a half is lower than a short window, and in a tall window as high as a length of its own',
+		stacked !== undefined && stacked.decls['max-height'] !== undefined && lengthOf( stacked.decls['max-height'], vars, 300 ) < 300
+		&& lengthOf( stacked.decls['max-height'], vars, 2000 ) === lengthOf( stacked.decls['max-height'], vars, 3000 ) && lengthOf( stacked.decls['max-height'], vars, 2000 ) < 2000 );
 
 	// What stands in the frame is the line that says what was done and the box of the halves, so that the line takes its height from the frame's and not from the window's: the halves are
 	// what is left of it (a flex column that may shrink, and a half as high as its row at most)

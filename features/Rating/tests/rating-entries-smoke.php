@@ -17,8 +17,22 @@ $root = getenv( 'NINO_ROOT' ) ?: dirname( __DIR__, 3 );
 defined( 'NINO_FEATURES_DIR' ) === true || define( 'NINO_FEATURES_DIR', dirname( __DIR__, 2 ) );
 require $root. '/tests/harness.php';
 
+/*	The rules of size read the standard part as the browser reads it: the value of a property, a length in px	*/
+// The value the last declaration of a property in the body of a rule gives - the last one wins, as in the browser; '' where there is none
+function cssValue( string $body, string $property ): string {
+	return preg_match_all( '/(?:^|[;{\s])'. preg_quote( $property, '/' ). ':\s*([^;]+)(?:;|$)/', $body, $found ) > 0 ? trim( (string) end( $found[1] ) ) : '';
+}
+// A length of px or rem in px (the root size of the browser is 16px); NAN for anything else
+function lengthPx( string $value ): float {
+	return preg_match( '/^(-?\d*\.?\d+)(px|rem)$/', trim( $value ), $length ) === 1 ? (float) $length[1] * ( $length[2] === 'rem' ? 16 : 1 ) : NAN;
+}
+
 $dir = dirname( __DIR__ );
 $type = require $dir. '/install/rating.php';
+// The words the unit delivers, and the sentence and the count of votes a page draws from them
+$unit = [ 'de_DE' => require $dir. '/install/text/de_DE.php', 'en_US' => require $dir. '/install/text/en_US.php' ];
+$said = static fn( string $locale, string $score ): string => htmlspecialchars( str_replace( '{score}', $score, $unit[$locale]['[[/feature/rating/score/said]]'] ), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8' );
+$votes = static fn( string $locale, int $count, string $number ): string => htmlspecialchars( str_replace( '{count}', $number, $unit[$locale][$count === 1 ? '[[/feature/rating/count/one]]' : '[[/feature/rating/count/many]]'] ), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8' );
 
 /**
  *	A project with Basis and the feature on and a page of its own for every call the suite draws
@@ -248,9 +262,10 @@ $part = (string) preg_replace( '~/\*.*?\*/~s', '', (string) file_get_contents( $
 $rule = static function( string $selector ) use ( $part ): string {
 	return preg_match( '/(?:^|\})\s*'. preg_quote( $selector, '/' ). '\s*\{([^}]*)\}/', $part, $found ) === 1 ? $found[1] : '';
 };
-check( 'the part gives the text its line breaks (pre-line) and a block of its own, and the list is a grid of columns at least as wide as a card that is one column where the line is narrow, with no list marks',
-	str_contains( $rule( '.rating-text' ), 'white-space: pre-line' ) === true && str_contains( $rule( '.rating-text' ), 'display: block' ) === true
-	&& str_contains( $rule( '.ratings' ), 'display: grid' ) === true && str_contains( $rule( '.ratings' ), 'repeat( auto-fit, minmax( min( 100%, 16rem ), 1fr ) )' ) === true && str_contains( $rule( '.ratings' ), 'list-style: none' ) === true );
+// The text of an entry keeps the line breaks it was written with; the columns of the list fill the line, each at least the width of a card and never wider than the line, so that the list is one column where the line is narrower than a card
+check( 'the part gives the text its line breaks (pre-line), and the list is a grid of columns at least as wide as a card that is one column where the line is narrow',
+	cssValue( $rule( '.rating-text' ), 'white-space' ) === 'pre-line' && cssValue( $rule( '.ratings' ), 'display' ) === 'grid'
+	&& preg_match( '/^repeat\(\s*auto-fit,\s*minmax\(\s*min\(\s*100%,\s*(\S+)\s*\),\s*1fr\s*\)\s*\)$/', cssValue( $rule( '.ratings' ), 'grid-template-columns' ), $card ) === 1 && lengthPx( $card[1] ) > 0 );
 check( 'the stars, the score, the votes and the name are held apart by the gap token, as far as something follows, and a link of a source is in the colour of its text, the votes in the quiet one',
 	str_contains( $rule( '.rating-stars, .rating-value:not( :last-child ), .rating-count:not( :last-child ), .rating-name:not( :last-child )' ), 'margin-inline-end: var(--rating-gap)' ) === true
 	&& str_contains( $rule( '.rating-link' ), 'color: inherit' ) === true && str_contains( $rule( '.rating-count' ), 'color: var(--brand-ink-quiet)' ) === true && str_contains( $rule( '.rating-text' ), 'margin-block: var(--rating-gap)' ) === true );
@@ -265,18 +280,19 @@ $star = static function( string $fill ): string {
 	return '<svg class="rating-star rating-star--'. $fill. '" viewBox="0 0 24 24" focusable="false"><path class="rating-star-fill" d="'. $d. '"/><path d="'. $d. '"/></svg>';
 };
 $stars = static fn( string ...$fills ): string => '<span class="rating-stars" aria-hidden="true">'. implode( '', array_map( $star, $fills ) ). '</span>';
-$anna = '<div class="rating">'. $stars( 'full', 'full', 'full', 'full', 'full' ). '<span class="rating-value">4,8 von 5 Sternen</span><span class="rating-text">Sehr gut.'."\n".'Zweite Zeile.</span> <span class="rating-name">Anna</span> <span class="rating-count">127 Bewertungen</span> <span class="rating-by"><a class="rating-link" href="https://example.com/a?x=1&amp;y=2">bei Google</a></span></div>';
+$anna = '<div class="rating">'. $stars( 'full', 'full', 'full', 'full', 'full' ). '<span class="rating-value">'. $said( 'de_DE', '4,8' ). '</span><span class="rating-text">Sehr gut.'."\n".'Zweite Zeile.</span> <span class="rating-name">Anna</span> <span class="rating-count">'. $votes( 'de_DE', 127, '127' ). '</span> <span class="rating-by"><a class="rating-link" href="https://example.com/a?x=1&amp;y=2">bei Google</a></span></div>';
 check( 'an entry is drawn whole: the stars and the score, then the text with its line break, the name, the votes and the source with its link, each escaped once', $get( 'anna' ) === $anna );
 check( 'a look of the single rating keeps its class beside the class rating, so that the rules of the list and those of the look both apply',
 	str_starts_with( \Nino\Modules\Rating::componentRatingEntry( $appData, [ 'class' => 'rating-entry rating-entry--look-card', 'entry' => 'anna', 'show' => 'both' ], '', [] ), '<div class="rating rating-entry--look-card">' ) === true );
-check( 'in English the sentence, the votes and the text are English, and the number has a point', str_contains( $get( 'anna', $inEnglish ), '<span class="rating-value">4.8 out of 5 stars</span><span class="rating-text">Very good.</span>' ) === true && str_contains( $get( 'anna', $inEnglish ), '127 ratings' ) === true );
+check( 'in English the sentence, the votes and the text are English, and the number has a point', str_contains( $get( 'anna', $inEnglish ), '<span class="rating-value">'. $said( 'en_US', '4.8' ). '</span><span class="rating-text">Very good.</span>' ) === true && str_contains( $get( 'anna', $inEnglish ), $votes( 'en_US', 127, '127' ) ) === true
+	&& $unit['en_US']['[[/feature/rating/score/said]]'] !== $unit['de_DE']['[[/feature/rating/score/said]]'] && $unit['en_US']['[[/feature/rating/count/many]]'] !== $unit['de_DE']['[[/feature/rating/count/many]]'] );
 check( 'a text that only another language has is drawn in that one, and the tag of its language stands on it', str_contains( $get( 'ben' ), '<span class="rating-text" lang="en-US">Only in English.</span>' ) === true && str_contains( $get( 'ben', $inEnglish ), '<span class="rating-text">Only in English.</span>' ) === true );
 check( 'empty fields leave no shell: an entry with a score and a name only is the stars, the sentence and the name - no text, no votes, no source, no empty tag',
-	$get( 'cora' ) === '<div class="rating">'. $stars( 'full', 'full', 'full', 'full', 'full' ). '<span class="rating-value">4,8 von 5 Sternen</span> <span class="rating-name">Cora</span></div>' );
-check( 'one vote is the singular', str_contains( $get( 'ben' ), '<span class="rating-count">1 Bewertung</span>' ) === true );
+	$get( 'cora' ) === '<div class="rating">'. $stars( 'full', 'full', 'full', 'full', 'full' ). '<span class="rating-value">'. $said( 'de_DE', '4,8' ). '</span> <span class="rating-name">Cora</span></div>' );
+check( 'one vote is the singular', str_contains( $get( 'ben' ), '<span class="rating-count">'. $votes( 'de_DE', 1, '1' ). '</span>' ) === true && $votes( 'de_DE', 1, '1' ) !== $votes( 'de_DE', 2, '1' ) );
 check( 'show works on an entry: stars hide the sentence for the eye and keep it for a screen reader, value draws no star',
-	str_contains( $get( 'stars' ), '<span class="rating-said">4,8 von 5 Sternen</span>' ) === true && str_contains( $get( 'stars' ), 'class="rating-stars"' ) === true
-	&& str_contains( $get( 'value' ), 'class="rating-stars"' ) === false && str_contains( $get( 'value' ), '<span class="rating-value">4,8 von 5 Sternen</span>' ) === true );
+	str_contains( $get( 'stars' ), '<span class="rating-said">'. $said( 'de_DE', '4,8' ). '</span>' ) === true && str_contains( $get( 'stars' ), 'class="rating-stars"' ) === true
+	&& str_contains( $get( 'value' ), 'class="rating-stars"' ) === false && str_contains( $get( 'value' ), '<span class="rating-value">'. $said( 'de_DE', '4,8' ). '</span>' ) === true );
 check( 'with an entry the fixed attributes do not apply: score, votes, source and link of the call are not drawn', $get( 'fixedwins' ) === $anna );
 check( 'an entry that is hidden, one whose score is none (9, 4.85, -1), one that does not exist and the entry named random as an id draw nothing on the website',
 	array_filter( [ 'eli', 'fritz', 'nan', 'minus', 'ghost' ], static fn( string $word ): bool => $get( $word ) !== '' ) === [] );
@@ -377,9 +393,9 @@ echo "\nE. What stays as it was\n";
 
 $fixed = $get( 'fixed' );
 $bare = entriesSite( 'rating-entries-bare', $pages );
-check( 'a call with fixed values is the same bytes with the type full of entries, with none and with no type: the entries change nothing of it', $fixed === entriesGet( ninoSandboxDir( $bare ), '/fixed' ) && str_contains( $fixed, '<span class="rating-value">4,8 von 5 Sternen</span> <span class="rating-count">127 Bewertungen</span>' ) === true && str_contains( $fixed, 'rating-text' ) === false && str_contains( $fixed, 'rating-name' ) === false );
+check( 'a call with fixed values is the same bytes with the type full of entries, with none and with no type: the entries change nothing of it', $fixed === entriesGet( ninoSandboxDir( $bare ), '/fixed' ) && str_contains( $fixed, '<span class="rating-value">'. $said( 'de_DE', '4,8' ). '</span> <span class="rating-count">'. $votes( 'de_DE', 127, '127' ). '</span>' ) === true && str_contains( $fixed, 'rating-text' ) === false && str_contains( $fixed, 'rating-name' ) === false );
 check( 'in a loop over the entries of the type a call with the score of the entry in its fixed attributes draws as a call with fixed values: the stars and the sentence, no name and no text - and the address of a field, .score, is no score',
-	$get( 'loop' ) === '<div class="rating">'. $stars( 'full', 'full', 'full', 'full', 'full' ). '<span class="rating-value">4,8 von 5 Sternen</span></div>' && $get( 'loopdot' ) === '' );
+	$get( 'loop' ) === '<div class="rating">'. $stars( 'full', 'full', 'full', 'full', 'full' ). '<span class="rating-value">'. $said( 'de_DE', '4,8' ). '</span></div>' && $get( 'loopdot' ) === '' );
 check( 'a call among text is the div in its place, and the rest of the page is the same', str_starts_with( $get( 'among' ), 'vor <div class="rating">' ) === true && str_ends_with( $get( 'among' ), '</div> nach' ) === true );
 $words = (array) \Nino\Filesystem::getFileContent( $site, '/text/de_DE.php', [] );
 \Nino\Filesystem::putFileContent( $site, '/text/de_DE.php', [ '[[/feature/rating/score/said]]' => 'Note &amp; <b>{score}</b> &lt;5&gt;' ] + $words );

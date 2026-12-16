@@ -19,6 +19,10 @@ declare(strict_types=1);
 $root = getenv( 'NINO_ROOT' ) ?: dirname( __DIR__, 3 );
 $source = dirname( __DIR__ );
 
+// How long a connection of the suite waits for a lock another process holds, in milliseconds: one second, not the five of a site (Db::BUSY). What holds the file for longer than the wait holds it
+// until it is told to let go, not by the clock, so a press that meets the file held answers after this wait
+const DOM_WAIT = 1000;
+
 /**
  *	Copy a folder with what is in it
  *
@@ -86,6 +90,29 @@ function domRemove( string $folder ): void {
 
 	rmdir( $folder );
 }
+
+/**
+ *	A text the feature ships, as its file holds it, with the values put in where it has placeholders: what an answer or a veto of the core carries. A key the file
+ *	does not hold, or holds empty, is a text no answer carries, so that a comparison with it fails
+ *
+ *	@param		string		$file					The file relative to the folder of the feature: text/de_DE.php, install/text/en_US.php, Surface/text/de_DE.php
+ *	@param		string		$key
+ *	@param		string		...$values
+ *
+ *	@return 	string
+ */
+function domText( string $file, string $key, string ...$values ): string {
+
+	$text = (string) ( ( (array) include __DIR__. '/../'. $file )[$key] ?? '' );
+
+	if( trim( $text ) === '' )
+		return "\0". $key;
+
+	return $values === [] ? $text : vsprintf( $text, $values );
+}
+
+// The word the test phase asks for in German, the language of the accounts of the suite, as the texts of the feature hold it
+define( 'DOM_WORD', domText( 'text/de_DE.php', '[[/_admin/crm/wipe/word]]' ) );
 
 /*	The features directory of the suite: a folder of its own, made for the run, with a copy of the feature and the package of the suite (tests/fixtures/CrmProbe) - never the folder of the catalogue.
 	The processes the suite starts are told it	*/
@@ -165,6 +192,8 @@ function domRequest( string $sandbox, array $set = [] ): array {
 	// The record of each feature (the version its activation wrote) is part of what a request has from the start: the kernel keeps the name of an element of an install unit that is deleted for good only for a feature that has one
 	$appData['/nino/features']								= (array) ( $config['/nino/features'] ?? [] );
 	$appData['./nino/test/sandbox']						= $sandbox;
+
+	$appData['./crm/db/wait']									= DOM_WAIT;
 	$appData									= $set + $appData;
 
 	\Nino\Html::init( $appData );
@@ -986,7 +1015,7 @@ function domWorkload( array &$request, array $m ): void {
 	\Nino\Modules\Crm\Erasure::resume( $request, 'K-0001' );
 	domPost( $request, 'crm-clients/delete', [ 'id' => $new, 'confirm' => \Nino\Modules\Crm\Clients::get( $request, $new )['number'] ?? '' ] );
 	$request['/crm-probe-wipe'] = true;
-	domPost( $request, 'crm/wipe', [ 'confirm' => 'LÖSCHEN' ] );
+	domPost( $request, 'crm/wipe', [ 'confirm' => DOM_WORD ] );
 }
 
 /**
@@ -1073,7 +1102,7 @@ if( ( $argv[1] ?? '' ) === 'kill-worker' ) {
 
 	$worker = domRequest( (string) $argv[3], [ './crm-probe/domain' => true, './crm-probe/gather' => $argv[4], (string) $argv[5] => true ] );
 	domSignIn( $worker, 'admin@example.org' );
-	domPost( $worker, 'crm/wipe', [ 'confirm' => 'LÖSCHEN' ] + ( ( $argv[6] ?? '' ) === 'discard' ? [ 'discard' => true ] : [] ) );
+	domPost( $worker, 'crm/wipe', [ 'confirm' => DOM_WORD ] + ( ( $argv[6] ?? '' ) === 'discard' ? [ 'discard' => true ] : [] ) );
 	exit( 0 );
 }
 
@@ -1937,6 +1966,21 @@ check( 'the kernel vetoes the same in the Elements panel itself: a phase with a 
 	return $result !== true && is_array( $result ) === false && count( $errors ) >= 1 && domAnswer( $a, 'elements/save', [ 'type' => 'crm-phases', 'uri' => 'a/b', 'locale' => 'de_DE', 'isNew' => false, 'fields' => [ 'order' => 1 ] ] ) === '400 crm_elements_uri';
 } )() );
 
+// The texts of the feature the suite compares the answers with: each is there and not empty in both languages, the two languages differ, and a sentence has the placeholders of the values put in it
+check( 'the texts of the feature the suite compares with are there in both languages, none is empty, the German one is not the English one, and each sentence has its placeholders', ( static function(): bool {
+	$texts = [ 'Surface/text/%s.php' => [ 'veto.hold' => 2, 'veto.hold-client' => 2, 'veto.hold-unanswered' => 1, 'veto.client-hold-unanswered' => 1, 'veto.busy' => 0 ], 'text/%s.php' => [ '[[/_admin/crm/wipe/word]]' => 0 ],
+		'install/text/%s.php' => [ '[[/_admin/elements/type/crm-projects/title]]' => 0, '[[/_admin/elements/type/crm-phases/title]]' => 0 ] ];
+	$all = true;
+
+	foreach( $texts as $file => $keys )
+		foreach( $keys as $key => $placeholders ) {
+			[ $de, $en ] = [ domText( sprintf( $file, 'de_DE' ), $key ), domText( sprintf( $file, 'en_US' ), $key ) ];
+			$all = $all && str_starts_with( $de, "\0" ) === false && str_starts_with( $en, "\0" ) === false && $de !== $en && substr_count( $de, '%s' ) === $placeholders && substr_count( $en, '%s' ) === $placeholders;
+		}
+
+	return $all;
+} )() );
+
 // A project a package holds is not deleted and keeps its client
 $a['./crm-probe/steer'][\Nino\Modules\Crm\Projects::HOLDS] = [ 'merge' => [ 'holds' => [ [ 'key' => 'crm-probe', 'count' => 2, 'delete' => true, 'client' => true, 'why' => "two things\nname it", 'names' => 'Things', 'delete_code' => 'crm_probe_held', 'client_code' => 'Bad Code' ] ] ] ];
 [ $status, $body ] = domPost( $a, 'elements/delete', [ 'type' => 'crm-projects', 'uri' => $p3, 'locale' => 'de_DE' ] );
@@ -1945,11 +1989,11 @@ check( 'a project a package holds is not deleted: 409, the sentence of the hold 
 check( 'its client does not change while it holds: 409 at the field client, with the code of the core where the package gave none that is one, and the key and the count as parameters', $status === 409 && $body['code'] === 'crm_project_client_held' && $body['params'] === [ 'crm-probe', 2 ] && $body['field'] === 'client' && \Nino\Modules\Crm\Projects::get( $a, $p3 )['client'] === 'K-0002' );
 check( 'other fields of the project change all the same', domAnswer( $a, 'elements/save', [ 'type' => 'crm-projects', 'uri' => $p3, 'locale' => 'de_DE', 'isNew' => false, 'fields' => [ 'title' => 'Third, renamed' ] ] ) === '200 -' );
 $denied = ninoErrors( static function() use ( &$a, $p3, &$result ): void { $result = \Nino\Elements::deleteElement( $a, '/crm-projects/'. $p3, '*' ); } );
-check( 'the kernel vetoes the deletion wherever it is asked, not at the endpoint alone, and the veto names what holds - in the language of the request, from the words of the feature', $result !== true && str_contains( implode( ' ', array_column( $denied, 1 ) ), 'Einträge von Things verweisen noch auf das Projekt' ) === true );
+check( 'the kernel vetoes the deletion wherever it is asked, not at the endpoint alone, and the veto names what holds - in the language of the request, from the words of the feature', $result !== true && str_contains( implode( ' ', array_column( $denied, 1 ) ), domText( 'Surface/text/de_DE.php', 'veto.hold', 'Things', $p3 ) ) === true );
 $a['./crm/surface/texts/locale'] = 'en_US';
 unset( $a['./crm/surface/texts/words'] );
 $denied = ninoErrors( static function() use ( &$a, $p3, &$result ): void { $result = \Nino\Elements::deleteElement( $a, '/crm-projects/'. $p3, '*' ); } );
-check( '...and in English where the request is English', $result !== true && str_contains( implode( ' ', array_column( $denied, 1 ) ), 'Entries of Things still refer to the project' ) === true && str_contains( implode( ' ', array_column( $denied, 1 ) ), 'verweisen' ) === false );
+check( '...and in English where the request is English', $result !== true && str_contains( implode( ' ', array_column( $denied, 1 ) ), domText( 'Surface/text/en_US.php', 'veto.hold', 'Things', $p3 ) ) === true && str_contains( implode( ' ', array_column( $denied, 1 ) ), domText( 'Surface/text/de_DE.php', 'veto.hold', 'Things', $p3 ) ) === false );
 unset( $a['./crm/surface/texts/locale'], $a['./crm/surface/texts/words'] );
 unset( $a['./crm-probe/steer'] );
 check( 'the holds are asked on their own: one listener that answers with nonsense takes nothing from the others, the entries of no form are one hold of the core that keeps the project, after the valid one', ( static function() use ( &$a, $p3 ): bool {
@@ -2009,7 +2053,7 @@ foreach( $flagForms as $label => $flags ) {
 	$kinds = array_column( \Nino\Modules\Crm\Projects::holds( $a, $p3 ), 'key' );
 	[ $delete, $client ] = [ domPost( $a, 'elements/delete', [ 'type' => 'crm-projects', 'uri' => $p3, 'locale' => 'de_DE' ] ), domPost( $a, 'elements/save', [ 'type' => 'crm-projects', 'uri' => $p3, 'locale' => 'de_DE', 'isNew' => false, 'fields' => [ 'client' => 'K-0003' ] ] ) ];
 	$said = ninoWarnings();
-	$flagGot[$label] = $kinds === [ 'crm' ] && $delete[0] === 409 && $delete[1]['code'] === 'crm_project_unanswered' && $delete[1]['params'] === [ 1 ] && str_contains( (string) $delete[1]['error'], 'Paket hat nicht beantwortet' ) === true
+	$flagGot[$label] = $kinds === [ 'crm' ] && $delete[0] === 409 && $delete[1]['code'] === 'crm_project_unanswered' && $delete[1]['params'] === [ 1 ] && str_contains( (string) $delete[1]['error'], domText( 'Surface/text/de_DE.php', 'veto.hold-unanswered', $p3 ) ) === true
 		&& $client[0] === 409 && $client[1]['code'] === 'crm_project_unanswered' && $client[1]['field'] === 'client' && \Nino\Modules\Crm\Projects::get( $a, $p3 )['client'] === 'K-0002' && $said === [] && \Nino\Modules\Crm\Projects::get( $a, $p3 ) !== null;
 	unset( $a['./crm-probe/steer'] );
 }
@@ -2030,7 +2074,7 @@ check( 'a hold of no form for the delete of a project holds the client that it b
 		$stays = \Nino\Modules\Crm\Clients::get( $a, $id ) !== null && \Nino\Modules\Crm\Projects::get( $a, $project ) !== null;
 		unset( $a['./crm-probe/steer'] );
 		$deleted = domAnswer( $a, 'crm-clients/delete', [ 'id' => $id, 'confirm' => $number ] );
-		$all = $all && $status === 409 && ( $body['code'] ?? '' ) === 'crm_clients_delete_projects_held' && str_contains( (string) ( $body['params'][1] ?? '' ), 'Paket hat nicht beantwortet' ) === true && $diff === [] && $stays === true && $deleted === '200 -';
+		$all = $all && $status === 409 && ( $body['code'] ?? '' ) === 'crm_clients_delete_projects_held' && str_contains( (string) ( $body['params'][1] ?? '' ), domText( 'Surface/text/de_DE.php', 'veto.hold-unanswered', $project ) ) === true && $diff === [] && $stays === true && $deleted === '200 -';
 	}
 
 	return $all;
@@ -2079,7 +2123,7 @@ foreach( $unanswers as $label => [ $listeners, $warnings ] ) {
 	[ [ $delete, $client ], $stays ] = $answers;
 	$own = count( $listeners ) > 1 && $listeners[0] === $holders['valid'];
 	$gotHolds[$label] = $delete[0] === 409 && $client[0] === 409 && $client[1]['field'] === 'client' && $stays === 'K-0002' && \Nino\Modules\Crm\Projects::get( $a, $p3 ) !== null
-		&& ( $own === true ? [ $delete[1]['code'], $delete[1]['params'], $client[1]['code'], $client[1]['params'] ] === [ 'crm_probe_held', [ 2 ], 'crm_project_client_held', [ 'crm-probe', 2 ] ] : [ $delete[1]['code'], $delete[1]['params'], $client[1]['code'], $client[1]['params'] ] === [ 'crm_project_unanswered', [ 1 ], 'crm_project_unanswered', [ 1 ] ] && str_contains( (string) $delete[1]['error'], 'Paket hat nicht beantwortet' ) === true && str_contains( (string) $client[1]['error'], $p3 ) === true )
+		&& ( $own === true ? [ $delete[1]['code'], $delete[1]['params'], $client[1]['code'], $client[1]['params'] ] === [ 'crm_probe_held', [ 2 ], 'crm_project_client_held', [ 'crm-probe', 2 ] ] : [ $delete[1]['code'], $delete[1]['params'], $client[1]['code'], $client[1]['params'] ] === [ 'crm_project_unanswered', [ 1 ], 'crm_project_unanswered', [ 1 ] ] && str_contains( (string) $delete[1]['error'], domText( 'Surface/text/de_DE.php', 'veto.hold-unanswered', $p3 ) ) === true && str_contains( (string) $client[1]['error'], $p3 ) === true )
 		&& count( $said ) === $warnings * 2 && str_contains( implode( "\n", $said ), 'secretly' ) === false;
 }
 
@@ -2094,7 +2138,7 @@ check( 'the sentence of the hold of the core is a word of the surface in the lan
 	} );
 	[ $deleted, $changed ] = $said;
 
-	return $deleted[0] !== true && str_contains( $deleted[1], 'Paket hat nicht beantwortet' ) === true && str_contains( $deleted[1], $p3 ) === true && $changed[0] !== true && str_contains( $changed[1], 'Paket hat nicht beantwortet' ) === true && str_contains( $changed[1], $p3 ) === true
+	return $deleted[0] !== true && str_contains( $deleted[1], domText( 'Surface/text/de_DE.php', 'veto.hold-unanswered', $p3 ) ) === true && $changed[0] !== true && str_contains( $changed[1], domText( 'Surface/text/de_DE.php', 'veto.hold-unanswered', $p3 ) ) === true
 		&& \Nino\Modules\Crm\Projects::get( $a, $p3 ) !== null && \Nino\Modules\Crm\Projects::get( $a, $p3 )['client'] === 'K-0002';
 } )() );
 check( 'a listener of the holds that answers nothing - null with the argument as it was - or with an empty list holds nothing', ( static function() use ( &$a, $p3, $holdAsk, $holders ): bool {
@@ -2136,8 +2180,8 @@ check( 'a project whose id is made of digits only - the id is an integer as the 
 		$named = $with( null, static function() use ( $said, &$r ): array { return [ $said( static function() use ( &$r ): void { \Nino\Elements::deleteElement( $r, '/crm-projects/42', '*' ); } ) ]; } );
 		ninoWarnings();
 
-		return $made === true && str_contains( $nobody, '42' ) === true && str_contains( $held[0], 'Einträge von Things verweisen noch auf das Projekt 42' ) === true && str_contains( $held[1], 'Einträge von Things verweisen noch auf das Projekt 42' ) === true
-			&& str_contains( $silent[0], 'Paket hat nicht beantwortet' ) === true && str_contains( $silent[1], 'Paket hat nicht beantwortet' ) === true && str_contains( $named[0], '42' ) === true && \Nino\Modules\Crm\Projects::get( $r, '42' )['client'] === 'K-0002';
+		return $made === true && str_contains( $nobody, '42' ) === true && str_contains( $held[0], domText( 'Surface/text/de_DE.php', 'veto.hold', 'Things', '42' ) ) === true && str_contains( $held[1], domText( 'Surface/text/de_DE.php', 'veto.hold-client', 'Things', '42' ) ) === true
+			&& str_contains( $silent[0], domText( 'Surface/text/de_DE.php', 'veto.hold-unanswered', '42' ) ) === true && str_contains( $silent[1], domText( 'Surface/text/de_DE.php', 'veto.hold-unanswered', '42' ) ) === true && str_contains( $named[0], '42' ) === true && \Nino\Modules\Crm\Projects::get( $r, '42' )['client'] === 'K-0002';
 	}
 	catch( \TypeError ) {
 		return false;
@@ -2655,7 +2699,7 @@ check( 'elements/types is answered in the language the workbench speaks in the s
 
 		$types = array_column( (array) ( domBody( $a, 'elements/types' )['types'] ?? [] ), null, 'type' );
 		$seen[$session] = [ $types['crm-phases']['title'] ?? null, $types['crm-phases']['model']['title']['label'] ?? null, $types['crm-probe-values']['title'] ?? null, $types['crm-probe-values']['model']['title']['label'] ?? null ]
-			=== ( $language === 'en_US' ? [ 'Project phases', 'Title', 'Probe', 'T' ] : [ 'Projektphasen', 'Titel', 'Probe', 'T' ] );
+			=== [ domText( 'install/text/'. $language. '.php', '[[/_admin/elements/type/crm-phases/title]]' ), $language === 'en_US' ? 'Title' : 'Titel', 'Probe', 'T' ];
 	}
 
 	domSignIn( $a, 'admin@example.org' );
@@ -2762,7 +2806,8 @@ check( 'a project that the packages refuse when they are told of it is taken bac
 check( 'the types of the CRM have their title in both languages from an installation from nothing: the text of the unit in the language of the request, not the stored title, the answer of elements/types carries it, and the keys are on the blacklist of the texts', ( static function() use ( &$a ): bool {
 	$titles = [];
 
-	foreach( [ 'de_DE' => [ 'Projekte', 'Projektphasen' ], 'en_US' => [ 'Projects', 'Project phases' ] ] as $locale => $expected ) {
+	foreach( [ 'de_DE', 'en_US' ] as $locale ) {
+		$expected = [ domText( 'install/text/'. $locale. '.php', '[[/_admin/elements/type/crm-projects/title]]' ), domText( 'install/text/'. $locale. '.php', '[[/_admin/elements/type/crm-phases/title]]' ) ];
 		\Nino\Locales::useLocale( $a, $locale );
 		$titles[$locale] = [ \Nino\Elements::typeTitle( $a, \Nino\Modules\Crm\Values::PROJECTS ), \Nino\Elements::typeTitle( $a, \Nino\Modules\Crm\Values::PHASES ) ] === $expected;
 	}
@@ -2773,7 +2818,7 @@ check( 'the types of the CRM have their title in both languages from an installa
 	// The words are the workbench's and not the site's: the activation put their keys on the blacklist, which keeps them out of the Text panel
 	$blacklist = (array) \Nino\Filesystem::getFileContent( $a, '/text/blacklist.php', [] );
 
-	return $titles === [ 'de_DE' => true, 'en_US' => true ] && ( $types['crm-phases']['title'] ?? '' ) === 'Projektphasen'
+	return $titles === [ 'de_DE' => true, 'en_US' => true ] && ( $types['crm-phases']['title'] ?? '' ) === domText( 'install/text/de_DE.php', '[[/_admin/elements/type/crm-phases/title]]' )
 		&& array_diff( [ '/_admin/elements/type/crm-projects/title', '/_admin/elements/type/crm-phases/title' ], $blacklist ) === [];
 } )() );
 }
@@ -3376,7 +3421,7 @@ foreach( $clientCases as $label => [ $listeners, $warnings, $keys, $held ] ) {
 	[ [ [ $status, $body ] ] ] = $held === true ? $clientAsk( $listeners, static function() use ( &$a, $m ): array { return [ domPost( $a, 'crm-clients/delete', [ 'id' => $m['c'], 'confirm' => 'K-0003' ] ) ]; } ) : [ [ [ 0, [] ] ] ];
 	$core = array_values( array_filter( $plan['features'], static fn( array $one ): bool => $one['key'] === 'crm' ) );
 	$clientHeld[$label] = array_column( $plan['features'], 'key' ) === $keys && $plan['deletable'] === ( $held === false ) && $plan['reasons'] === ( $held === true ? [ 'held' ] : [] ) && $same === $plan && count( $said ) === $warnings * 2 && str_contains( implode( "\n", $said ), 'secretly' ) === false
-		&& ( in_array( 'crm', $keys, true ) === false || ( $core[0]['blocks'] === true && $core[0]['count'] === 1 && str_contains( $core[0]['why'], 'Paket hat nicht beantwortet' ) === true && str_contains( $core[0]['why'], 'K-0003' ) === true && end( $plan['features'] )['key'] === 'crm' ) )
+		&& ( in_array( 'crm', $keys, true ) === false || ( $core[0]['blocks'] === true && $core[0]['count'] === 1 && $core[0]['why'] === domText( 'Surface/text/de_DE.php', 'veto.client-hold-unanswered', 'K-0003' ) && end( $plan['features'] )['key'] === 'crm' ) )
 		&& ( $held === false || ( $status === 409 && $body['code'] === 'crm_clients_delete_held' && $body['params'] === [ $plan['features'][0]['why'] ] ) ) && \Nino\Modules\Crm\Clients::get( $a, $m['c'] ) !== null && domDiff( $before, domTables( $a ) ) === [];
 }
 
@@ -3470,7 +3515,7 @@ check( 'a listener of the holds of the projects that does not answer is the hold
 	$diff = domDiff( $before, domTables( $a ) );
 	$answer = domAnswer( $a, 'crm-clients/delete', [ 'id' => $id, 'confirm' => $number ] );
 
-	return domSaw( $result === 'projects-held' && count( $done['kept'] ) === 1 && $done['kept'][0]['project'] === $project && $done['kept'][0]['key'] === 'crm' && str_contains( $done['kept'][0]['why'], 'Paket hat nicht beantwortet' ) === true && $done['clients'] === 0
+	return domSaw( $result === 'projects-held' && count( $done['kept'] ) === 1 && $done['kept'][0]['project'] === $project && $done['kept'][0]['key'] === 'crm' && str_contains( $done['kept'][0]['why'], domText( 'Surface/text/de_DE.php', 'veto.hold-unanswered', $project ) ) === true && $done['clients'] === 0
 		&& $status === 409 && $body['code'] === 'crm_clients_delete_projects_held' && $ended === true && $diff === [] && str_contains( $said, 'secretly' ) === false && $answer === '200 -', [ $result, $done['kept'] ?? null, $status, $body['code'] ?? null, $ended, $diff, $answer ] );
 } )() );
 check( 'the sentence of the hold of the core for a client has a word of the surface in both languages, and neither is the key', ( static function() use ( &$a ): bool {
@@ -3578,13 +3623,14 @@ $a['/crm-probe-wipe'] = true;
 $before = domTables( $a );
 check( 'there is something to wipe: three clients, three projects, the tables of the core and of the package, and the store of the package', $before['clients'] === 3 && $before['projects'] === 3 && $before['crm_probe_items'] === 3 && $before['store'] === 3 && $before['owner_devices'] === 1 && $before['records'] === 2 && $before['sequences'] === 2 );
 
-check( 'the word is the one of the language of the account: the German word in German, the English one in English', \Nino\Modules\Crm\Wipe::word( $a ) === 'LÖSCHEN' && ( static function() use ( &$a ): bool { \Nino\Runtime::setSessionValue( $a, './admin/locale', 'en_US' ); $word = \Nino\Modules\Crm\Wipe::word( $a ); \Nino\Runtime::setSessionValue( $a, './admin/locale', 'de_DE' ); return $word === 'DELETE'; } )() );
-foreach( [ 'nothing' => [], 'the word in small letters' => [ 'confirm' => 'löschen' ], 'the word with a blank' => [ 'confirm' => 'LÖSCHEN ' ], 'the word of the other language' => [ 'confirm' => 'DELETE' ], 'a list' => [ 'confirm' => [ 'LÖSCHEN' ] ], 'a number' => [ 'confirm' => 0 ], 'true' => [ 'confirm' => true ] ] as $label => $data ) {
+check( 'the word is the one of the language of the account: the German word in German, the English one in English', \Nino\Modules\Crm\Wipe::word( $a ) === DOM_WORD && ( static function() use ( &$a ): bool { \Nino\Runtime::setSessionValue( $a, './admin/locale', 'en_US' ); $word = \Nino\Modules\Crm\Wipe::word( $a ); \Nino\Runtime::setSessionValue( $a, './admin/locale', 'de_DE' ); return $word === domText( 'text/en_US.php', '[[/_admin/crm/wipe/word]]' ); } )()
+	&& DOM_WORD !== domText( 'text/en_US.php', '[[/_admin/crm/wipe/word]]' ) && mb_strtolower( DOM_WORD ) !== DOM_WORD );
+foreach( [ 'nothing' => [], 'the word in small letters' => [ 'confirm' => mb_strtolower( DOM_WORD ) ], 'the word with a blank' => [ 'confirm' => DOM_WORD. ' ' ], 'the word of the other language' => [ 'confirm' => domText( 'text/en_US.php', '[[/_admin/crm/wipe/word]]' ) ], 'a list' => [ 'confirm' => [ DOM_WORD ] ], 'a number' => [ 'confirm' => 0 ], 'true' => [ 'confirm' => true ] ] as $label => $data ) {
 	[ $status, $body ] = domPost( $a, 'crm/wipe', $data );
-	check( 'the test phase with '. $label. ' is the 400 crm_wipe_confirm with the word it asks for, and nothing is changed', $status === 400 && $body['code'] === 'crm_wipe_confirm' && $body['params'] === [ 'LÖSCHEN' ] && $body['field'] === 'confirm' && domDiff( $before, domTables( $a ) ) === [] );
+	check( 'the test phase with '. $label. ' is the 400 crm_wipe_confirm with the word it asks for, and nothing is changed', $status === 400 && $body['code'] === 'crm_wipe_confirm' && $body['params'] === [ DOM_WORD ] && $body['field'] === 'confirm' && domDiff( $before, domTables( $a ) ) === [] );
 }
 domSignIn( $a, 'crm@example.org' );
-check( 'an account without the permission of a panel whose data goes along is refused before the word is read: 403 crm_wipe_perm, nothing changes', domAnswer( $a, 'crm/wipe', [ 'confirm' => 'LÖSCHEN' ] ) === '403 crm_wipe_perm' && domDiff( $before, domTables( $a ) ) === [] );
+check( 'an account without the permission of a panel whose data goes along is refused before the word is read: 403 crm_wipe_perm, nothing changes', domAnswer( $a, 'crm/wipe', [ 'confirm' => DOM_WORD ] ) === '403 crm_wipe_perm' && domDiff( $before, domTables( $a ) ) === [] );
 check( 'the method does not trust its caller: nobody, an account without the permission of the CRM and one without that of a panel get denied, and nothing is changed', ( static function() use ( &$a, $before ): bool {
 	$answers = [];
 
@@ -3601,19 +3647,19 @@ domSignIn( $a, 'admin@example.org' );
 
 \Nino\Modules\Crm\Db::exec( $a, 'INSERT INTO settings ( key, value ) VALUES ( \'erasing.K-0099\', \'{}\' )' );
 $a['./crm-probe/leftover-fails'] = true;
-[ $status, $body ] = domPost( $a, 'crm/wipe', [ 'confirm' => 'LÖSCHEN' ] );
+[ $status, $body ] = domPost( $a, 'crm/wipe', [ 'confirm' => DOM_WORD ] );
 $mid = domTables( $a );
 check( 'a step after the database that fails stops the run: 500 crm_wipe_step with the name of the package; the database step is through - it is atomic - and what a package holds outside it waits for the next press', $status === 500 && $body['code'] === 'crm_wipe_step' && $body['params'] === [ 'probe' ] && $mid['clients'] === 0 && $mid['projects'] === 0 && $mid['journal'] === 0 );
 unset( $a['./crm-probe/leftover-fails'] );
-[ $status, $body ] = domPost( $a, 'crm/wipe', [ 'confirm' => 'LÖSCHEN' ] );
+[ $status, $body ] = domPost( $a, 'crm/wipe', [ 'confirm' => DOM_WORD ] );
 $after = domTables( $a );
 check( 'the next press finishes it: the leftover of the package is done, and the answer is the counts of the run - zeros, the database was through already, and the package\'s own count of what its leftover took - in the order of the keys, the package\'s at the end', $status === 200 && $body === [ 'clients' => 0, 'projects' => 0, 'records' => 0, 'logbook' => 0, 'shares' => 0, 'probe' => 3 ] );
 check( 'every table of the movements of the clients is empty, the sequences with them but the counter of the ids of the clients - the numbers of the clients begin anew from the start number, their ids do not - and the store of the package is empty', $after['clients'] === 0 && $after['records'] === 0 && $after['logbook'] === 0 && $after['project_shares'] === 0 && $after['project_states'] === 0 && $after['tasks'] === 0 && $after['sequences'] === 1 && $after['crm_probe_items'] === 0
 	&& $after['journal'] === 0 && $after['projects'] === 0 && $after['store'] === 0 );
 check( 'what is the company\'s stays: the settings of the owner, the devices that stay signed in, the four phases and the account', $after['settings'] === $before['settings'] && $after['owner_devices'] === 1 && \Nino\Modules\Crm\Settings::get( $a, 'seller_name' ) === 'The Owner' && count( \Nino\Modules\Crm\Projects::phaseKeys( $a ) ) === 4 );
 check( 'the projects number again from the start number, the clients too: the next of each is the start number, though numbers went before', \Nino\Modules\Crm\Projects::upcoming( $a ) === '00007' && \Nino\Modules\Crm\Clients::upcoming( $a ) === 'K-0005' && domProject( $a, ( static function() use ( &$a ): string { return (string) domBody( $a, 'crm-clients/save', [ 'name' => 'First again' ] )['client']['number']; } )(), 'Again' ) === '00007' );
-$answer = domBody( $a, 'crm/wipe', [ 'confirm' => 'LÖSCHEN' ] );
-check( 'the second run counts what it took, which is the client and the project just made - and the third finds nothing', ( $answer['clients'] ?? 0 ) === 1 && ( $answer['projects'] ?? 0 ) === 1 && ( domBody( $a, 'crm/wipe', [ 'confirm' => 'LÖSCHEN' ] )['clients'] ?? 9 ) === 0 );
+$answer = domBody( $a, 'crm/wipe', [ 'confirm' => DOM_WORD ] );
+check( 'the second run counts what it took, which is the client and the project just made - and the third finds nothing', ( $answer['clients'] ?? 0 ) === 1 && ( $answer['projects'] ?? 0 ) === 1 && ( domBody( $a, 'crm/wipe', [ 'confirm' => DOM_WORD ] )['clients'] ?? 9 ) === 0 );
 check( 'the packages are told the clients are gone; the line of the log says what was wiped, with counts and never a name', count( $a['./crm-probe/told'][\Nino\Modules\Crm\Wipe::WIPED] ) >= 3 && str_contains( domLog( $a, 3 )[0], 'Wiped the data of the clients: ' ) === true && preg_match( '/Wiped the data of the clients: (?:\d+ [a-z]+(?:, )?)+$/', domLog( $a, 3 )[0] ) === 1 );
 check( 'the second client is the first of the new numbering and the logbook has its line: the ids of the logbook count on, so that a screen that still shows an old one cannot write into a new one', ( static function() use ( &$a ): bool {
 	$id = domClient( $a, [ 'name' => 'Post wipe' ] );
@@ -3655,7 +3701,7 @@ check( 'the data of a package that is off is the reason nothing is deleted: the 
 	return $plan['deletable'] === false && $plan['reasons'] === [ 'orphans' ] && $status === 409 && $body['code'] === 'crm_package_off' && $body['params'] === [ 'crm-probe' ] && $same;
 } )() );
 check( 'the same for the test phase: 409 crm_package_off and nothing is deleted', ( static function() use ( &$off, $offTables ): bool {
-	[ $status, $body ] = domPost( $off, 'crm/wipe', [ 'confirm' => 'LÖSCHEN' ] );
+	[ $status, $body ] = domPost( $off, 'crm/wipe', [ 'confirm' => DOM_WORD ] );
 	$same = true;
 
 	foreach( $offTables as $table => $count )
@@ -3990,7 +4036,7 @@ $tables = static fn(): array => [ domCount( $a, 'clients' ), domCount( $a, 'logb
 $before = $tables();
 $wait = domPressedWhileHeld( $a, $where, static function() use ( &$a, $m ): array { return domPost( $a, 'crm-clients/delete', [ 'id' => $m['a'], 'confirm' => 'K-0001' ] ); } );
 check( 'the deletion of a client while another process holds the whole file for longer than the connection waits is the 503 crm_busy with the time to wait - no failure of the database - and nothing is deleted; the press after it goes through', $wait[0] === 503 && ( $wait[1]['code'] ?? '' ) === 'crm_busy' && ( $wait[2]['/nino/http/response']['header']['Retry-After'] ?? '' ) === '5'
-	&& $wait[3] > 4 && \Nino\Modules\Crm\Clients::get( $a, $m['a'] ) !== null && $tables() === $before && domAnswer( $a, 'crm-clients/delete', [ 'id' => $m['a'], 'confirm' => 'K-0001' ] ) === '200 -' );
+	&& $wait[3] > 0.8 * DOM_WAIT / 1000 && \Nino\Modules\Crm\Clients::get( $a, $m['a'] ) !== null && $tables() === $before && domAnswer( $a, 'crm-clients/delete', [ 'id' => $m['a'], 'confirm' => 'K-0001' ] ) === '200 -' );
 
 $before = $tables();
 $wait = domPressedWhileHeld( $a, $where, static function() use ( &$a ): array { return domPost( $a, 'crm/wipe', [ 'confirm' => \Nino\Modules\Crm\Wipe::word( $a ) ] ); } );
@@ -4002,16 +4048,16 @@ $dbFile = static fn( array &$appData ): string => \Nino\Filesystem::path( $appDa
 $keyRows = static fn( array &$appData, string $key ): int => domCount( $appData, 'settings', 'key = \''. $key. '\'' );
 
 [ , $at, $s, $made ] = domFilled( 'stopped-wipe' );
-$stopped = domPressedAt( $at, 'after', 'crm/wipe', [ 'confirm' => 'LÖSCHEN' ], $dbFile( $s ) );
-check( 'the test phase whose database step is done, with the file then held by another process for longer than the connection waits, is 503 crm_wipe_stopped with the time to wait - not crm_busy, which says nothing was changed, and no failure of the database -: the clients are gone, the row of the run stands, and the log says it', $stopped[0] === [ 503, 'crm_wipe_stopped', '5' ] && $stopped[1] > 4
+$stopped = domPressedAt( $at, 'after', 'crm/wipe', [ 'confirm' => DOM_WORD ], $dbFile( $s ) );
+check( 'the test phase whose database step is done, with the file then held by another process for longer than the connection waits, is 503 crm_wipe_stopped with the time to wait - not crm_busy, which says nothing was changed, and no failure of the database -: the clients are gone, the row of the run stands, and the log says it', $stopped[0] === [ 503, 'crm_wipe_stopped', '5' ] && $stopped[1] > 0.8 * DOM_WAIT / 1000
 	&& domCount( $s, 'clients' ) === 0 && $keyRows( $s, 'wiping.run' ) === 1 && str_contains( implode( ' ', domLog( $s, 3 ) ), 'Stopped wiping' ) === true );
-$stopped = domPressedAt( $at, 'after', 'crm/wipe', [ 'confirm' => 'LÖSCHEN' ], $dbFile( $s ) );
-check( 'the press that finishes a run of the test phase that was begun, with the file held by another process for longer than the connection waits after the press has begun to finish it, is 503 crm_wipe_stopped as well - the database step was done by the press before -, the row of the run stands, and the press after it finishes the run', $stopped[0] === [ 503, 'crm_wipe_stopped', '5' ] && $stopped[1] > 4
-	&& $keyRows( $s, 'wiping.run' ) === 1 && domAnswer( $s, 'crm/wipe', [ 'confirm' => 'LÖSCHEN' ] ) === '200 -' && $keyRows( $s, 'wiping.run' ) === 0 );
+$stopped = domPressedAt( $at, 'after', 'crm/wipe', [ 'confirm' => DOM_WORD ], $dbFile( $s ) );
+check( 'the press that finishes a run of the test phase that was begun, with the file held by another process for longer than the connection waits after the press has begun to finish it, is 503 crm_wipe_stopped as well - the database step was done by the press before -, the row of the run stands, and the press after it finishes the run', $stopped[0] === [ 503, 'crm_wipe_stopped', '5' ] && $stopped[1] > 0.8 * DOM_WAIT / 1000
+	&& $keyRows( $s, 'wiping.run' ) === 1 && domAnswer( $s, 'crm/wipe', [ 'confirm' => DOM_WORD ] ) === '200 -' && $keyRows( $s, 'wiping.run' ) === 0 );
 
 [ , $at, $s, $made ] = domFilled( 'stopped-delete' );
 $stopped = domPressedAt( $at, 'after', 'crm-clients/delete', [ 'id' => $made['a'], 'confirm' => 'K-0001' ], $dbFile( $s ) );
-check( 'the deletion of a client whose database step is done, with the file then held by another process for longer than the connection waits, is 503 crm_clients_delete_stopped with the time to wait - not crm_busy and not crm_database -: the client is gone, the journal stands, the log says it, and the press after it, by the number, finishes the deletion', $stopped[0] === [ 503, 'crm_clients_delete_stopped', '5' ] && $stopped[1] > 4
+check( 'the deletion of a client whose database step is done, with the file then held by another process for longer than the connection waits, is 503 crm_clients_delete_stopped with the time to wait - not crm_busy and not crm_database -: the client is gone, the journal stands, the log says it, and the press after it, by the number, finishes the deletion', $stopped[0] === [ 503, 'crm_clients_delete_stopped', '5' ] && $stopped[1] > 0.8 * DOM_WAIT / 1000
 	&& \Nino\Modules\Crm\Clients::get( $s, $made['a'] ) === null && $keyRows( $s, 'erasing.K-0001' ) === 1 && str_contains( implode( ' ', domLog( $s, 3 ) ), 'Stopped deleting client K-0001' ) === true
 	&& domAnswer( $s, 'crm-clients/delete', [ 'number' => 'K-0001', 'confirm' => 'K-0001' ] ) === '200 -' && $keyRows( $s, 'erasing.K-0001' ) === 0 );
 
@@ -4023,7 +4069,7 @@ $busy = domPressedWhileHeld( $s, $at, static function() use ( &$s ): array { ret
 check( 'the press that finishes the deletion of a client by its number, while another process holds the whole file from before the press, is 503 crm_busy with the time to wait - it has changed nothing - and the journal stands', $begun === '500 crm_clients_delete_step' && $busy[0] === 503 && ( $busy[1]['code'] ?? '' ) === 'crm_busy' && ( $busy[2]['/nino/http/response']['header']['Retry-After'] ?? '' ) === '5'
 	&& $keyRows( $s, 'erasing.K-0001' ) === 1 );
 $stopped = domPressedAt( $at, 'after', 'crm-clients/delete', [ 'number' => 'K-0001', 'confirm' => 'K-0001' ], $dbFile( $s ) );
-check( 'the press that finishes the deletion of a client, with the file held by another process for longer than the connection waits after the press has done a step of a package, is 503 crm_clients_delete_stopped: the deletion was begun by the press before and this one has begun to finish it; the press after it finishes it', $stopped[0] === [ 503, 'crm_clients_delete_stopped', '5' ] && $stopped[1] > 4
+check( 'the press that finishes the deletion of a client, with the file held by another process for longer than the connection waits after the press has done a step of a package, is 503 crm_clients_delete_stopped: the deletion was begun by the press before and this one has begun to finish it; the press after it finishes it', $stopped[0] === [ 503, 'crm_clients_delete_stopped', '5' ] && $stopped[1] > 0.8 * DOM_WAIT / 1000
 	&& $keyRows( $s, 'erasing.K-0001' ) === 1 && domAnswer( $s, 'crm-clients/delete', [ 'number' => 'K-0001', 'confirm' => 'K-0001' ] ) === '200 -' && $keyRows( $s, 'erasing.K-0001' ) === 0 );
 
 // A project that goes with the client or the test phase and that the veto of the kernel finds the file held for: the veto probes the write lock, and nothing else is asked of the file between the database step and it. The file is
@@ -4070,26 +4116,26 @@ check( 'the press that finishes that deletion by its number, and meets the file 
 
 [ , $at, $s, $made ] = domFilled( 'veto-wipe' );
 $vetoHeld( $s, $vetoHolder );
-$pressed = $vetoPress( $s, $vetoHolder, 'crm/wipe', [ 'confirm' => 'LÖSCHEN' ] );
+$pressed = $vetoPress( $s, $vetoHolder, 'crm/wipe', [ 'confirm' => DOM_WORD ] );
 check( 'the test phase whose project the veto of the kernel finds the file held for, after the database step, is 503 crm_wipe_stopped with the time to wait - not the 500 of a project that stays -: the clients are gone, the row of the run stands, the projects stay, and the log says it',
 	domSaw( $pressed === [ true, 503, 'crm_wipe_stopped', '5' ] && domCount( $s, 'clients' ) === 0 && $keyRows( $s, 'wiping.run' ) === 1
 	&& \Nino\Modules\Crm\Projects::get( $s, $made['p1'] ) !== null && str_contains( implode( ' ', domLog( $s, 3 ) ), 'Stopped wiping' ) === true, $pressed ) );
-$pressed = $vetoPress( $s, $vetoHolder, 'crm/wipe', [ 'confirm' => 'LÖSCHEN' ] );
+$pressed = $vetoPress( $s, $vetoHolder, 'crm/wipe', [ 'confirm' => DOM_WORD ] );
 check( 'the press that finishes that run, and meets the file held at the veto of a project as well, is 503 crm_wipe_stopped too, and the press after it finishes the run: the row of the run and the projects are gone',
 	domSaw( $pressed === [ true, 503, 'crm_wipe_stopped', '5' ] && $keyRows( $s, 'wiping.run' ) === 1 && \Nino\Modules\Crm\Projects::get( $s, $made['p1'] ) !== null
-	&& domAnswer( $s, 'crm/wipe', [ 'confirm' => 'LÖSCHEN' ] ) === '200 -' && $keyRows( $s, 'wiping.run' ) === 0
+	&& domAnswer( $s, 'crm/wipe', [ 'confirm' => DOM_WORD ] ) === '200 -' && $keyRows( $s, 'wiping.run' ) === 0
 	&& \Nino\Modules\Crm\Projects::get( $s, $made['p1'] ) === null && \Nino\Modules\Crm\Projects::get( $s, $made['p3'] ) === null, $pressed ) );
 
 // The test phase repeats its question where its write lock is held for longer than the connection waits: the press, in a process of its own, stops before the lock, and another process takes the file
 $before = domCount( $a, 'clients' );
-$stopped = domPressedAt( $where, 'wipe', 'crm/wipe', [ 'confirm' => 'LÖSCHEN' ], $dbFile( $a ) );
-check( 'the test phase whose write lock another process holds for longer than the connection waits - the process of the press stopped before the lock, and the file was taken after the questions that come first - is 503 crm_busy with the time to wait and never 500 crm_database, and no client is deleted', $stopped[0] === [ 503, 'crm_busy', '5' ] && $stopped[1] > 4 && domCount( $a, 'clients' ) === $before && $before > 0 );
+$stopped = domPressedAt( $where, 'wipe', 'crm/wipe', [ 'confirm' => DOM_WORD ], $dbFile( $a ) );
+check( 'the test phase whose write lock another process holds for longer than the connection waits - the process of the press stopped before the lock, and the file was taken after the questions that come first - is 503 crm_busy with the time to wait and never 500 crm_database, and no client is deleted', $stopped[0] === [ 503, 'crm_busy', '5' ] && $stopped[1] > 0.8 * DOM_WAIT / 1000 && domCount( $a, 'clients' ) === $before && $before > 0 );
 
 // A reader that holds a read transaction keeps the commit from going through: the transaction goes back, and what the run counted in it went back with it
 [ , $at, $s, $made ] = domFilled( 'commit-busy' );
 $read = [];
 
-foreach( [ 'the deletion of a client' => [ 'crm-clients/delete', [ 'id' => $made['a'], 'confirm' => 'K-0001' ] ], 'the test phase' => [ 'crm/wipe', [ 'confirm' => 'LÖSCHEN' ] ] ] as $label => [ $action, $data ] ) {
+foreach( [ 'the deletion of a client' => [ 'crm-clients/delete', [ 'id' => $made['a'], 'confirm' => 'K-0001' ] ], 'the test phase' => [ 'crm/wipe', [ 'confirm' => DOM_WORD ] ] ] as $label => [ $action, $data ] ) {
 
 	$holder = domHold( $dbFile( $s ), '$db->exec( "BEGIN" ); $db->query( "SELECT COUNT(*) FROM clients" )->fetchAll();' );
 	[ $status, $body, $request ] = domPost( $s, $action, $data );
@@ -4482,14 +4528,14 @@ check( 'a package writes a line of the activity log in the name of the account t
 check( 'a leftover that counts what it took adds to its own count and to no other: a number that is none, a count of another package and a key nobody has are not taken, and the count of what it took before stays', ( static function() use ( &$a ): bool {
 	$a['./crm-probe/leftover-tamper'] = true;
 	\Nino\Filesystem::putFileContent( $a, '/data/crm-probe-store.php', [ 1, 2 ] );
-	$answer = domBody( $a, 'crm/wipe', [ 'confirm' => 'LÖSCHEN' ] );
+	$answer = domBody( $a, 'crm/wipe', [ 'confirm' => DOM_WORD ] );
 	unset( $a['./crm-probe/leftover-tamper'] );
 
 	return ( $answer['probe'] ?? null ) === ( $answer['probe'] ?? 'x' ) && is_int( $answer['probe'] ?? null ) === true && ( $answer['records'] ?? 0 ) !== 99 && isset( $answer['other'] ) === false && ( $answer['clients'] ?? 0 ) === 3;
 } )() );
 check( 'a leftover that counts what it took is told in the answer, and in the line of the log: the package\'s own count is what it said', ( static function() use ( &$a ): bool {
 	\Nino\Filesystem::putFileContent( $a, '/data/crm-probe-store.php', [ 1, 2, 3, 4 ] );
-	$answer = domBody( $a, 'crm/wipe', [ 'confirm' => 'LÖSCHEN' ] );
+	$answer = domBody( $a, 'crm/wipe', [ 'confirm' => DOM_WORD ] );
 
 	return ( $answer['probe'] ?? null ) === 4 && array_keys( $answer ) === [ 'clients', 'projects', 'records', 'logbook', 'shares', 'probe' ];
 } )() );
@@ -4552,7 +4598,7 @@ check( 'the answer of a busy database to the test phase is 503 crm_busy with Ret
 	$holder = domHold( $file, '$db->exec( "BEGIN EXCLUSIVE" );' );
 
 	try {
-		[ $status, $body, $request ] = domPost( $a, 'crm/wipe', [ 'confirm' => 'LÖSCHEN' ] );
+		[ $status, $body, $request ] = domPost( $a, 'crm/wipe', [ 'confirm' => DOM_WORD ] );
 	}
 	finally {
 		domRelease( $holder );
@@ -4590,11 +4636,11 @@ check( 'what a package gathers is flat: a list in a list is not kept, and the re
 } )() );
 check( 'the test phase does not begin while a deletion is open: 409 crm_wipe_open, nothing is deleted; once it is finished the test phase goes', ( static function() use ( &$a ): bool {
 	$before = domCount( $a, 'clients' );
-	[ $status, $body ] = domPost( $a, 'crm/wipe', [ 'confirm' => 'LÖSCHEN' ] );
+	[ $status, $body ] = domPost( $a, 'crm/wipe', [ 'confirm' => DOM_WORD ] );
 	$refused = $status === 409 && ( $body['code'] ?? '' ) === 'crm_wipe_open' && domCount( $a, 'clients' ) === $before;
 	$finished = domAnswer( $a, 'crm-clients/delete', [ 'number' => 'K-0002', 'confirm' => 'K-0002' ] );
 
-	return $refused && $finished === '200 -' && domAnswer( $a, 'crm/wipe', [ 'confirm' => 'LÖSCHEN' ] ) === '200 -';
+	return $refused && $finished === '200 -' && domAnswer( $a, 'crm/wipe', [ 'confirm' => DOM_WORD ] ) === '200 -';
 } )() );
 
 // The endpoint while the file is held longer than the wait: the places of the owner are shut with 503 and the time to try again, and nothing is run
@@ -5122,7 +5168,7 @@ $ways = static function( string $where, array $m ): array {
 
 	$r = domRequest( $where );
 	domSignIn( $r, 'admin@example.org' );
-	$answer = [ domAnswer( $r, 'crm-clients/delete', [ 'id' => $m['c'], 'confirm' => 'K-0003' ] ), domAnswer( $r, 'crm-clients/delete', [ 'number' => 'K-0001', 'confirm' => 'K-0001' ] ), domAnswer( $r, 'crm/wipe', [ 'confirm' => 'LÖSCHEN' ] ) ];
+	$answer = [ domAnswer( $r, 'crm-clients/delete', [ 'id' => $m['c'], 'confirm' => 'K-0003' ] ), domAnswer( $r, 'crm-clients/delete', [ 'number' => 'K-0001', 'confirm' => 'K-0001' ] ), domAnswer( $r, 'crm/wipe', [ 'confirm' => DOM_WORD ] ) ];
 	ninoWarnings();
 
 	return $answer;
@@ -6308,7 +6354,7 @@ foreach( [ 'a type file that is not there' => null, 'a type file with no model' 
 	check( 'with '. $what. ' nobody knows which projects there are: no row is cleared by anything that clears them - a client deleted, a deletion resumed, the test phase, the button of the status - each says 503 crm_projects_unreadable, and the line of the status says it', ( static function() use ( &$lost, $dora, $start, $rowsOf ): bool {
 
 		ninoWarnings();
-		$answers = [ domAnswer( $lost, 'crm-clients/delete', [ 'id' => $dora, 'confirm' => 'K-0004' ] ), domAnswer( $lost, 'crm-clients/delete', [ 'number' => 'K-0003', 'confirm' => 'K-0003' ] ), domAnswer( $lost, 'crm/wipe', [ 'confirm' => 'LÖSCHEN' ] ), domAnswer( $lost, 'crm/setup', [ 'key' => 'strays' ] ) ];
+		$answers = [ domAnswer( $lost, 'crm-clients/delete', [ 'id' => $dora, 'confirm' => 'K-0004' ] ), domAnswer( $lost, 'crm-clients/delete', [ 'number' => 'K-0003', 'confirm' => 'K-0003' ] ), domAnswer( $lost, 'crm/wipe', [ 'confirm' => DOM_WORD ] ), domAnswer( $lost, 'crm/setup', [ 'key' => 'strays' ] ) ];
 
 		return $answers === array_fill( 0, 4, '503 crm_projects_unreadable' ) && $rowsOf( $lost ) === $start && \Nino\Modules\Crm\Projects::strays( $lost ) === null && \Nino\Modules\Crm\Projects::sweep( $lost ) === 'unreadable'
 			&& \Nino\Modules\Crm\Projects::strayState( $lost ) === [ 'state' => 'unreadable' ] && \Nino\Modules\Crm\Projects::sweepFix( $lost ) === 'unreadable';
@@ -6363,7 +6409,7 @@ check( 'with no type of the projects and no row of a project there is nothing to
 check( 'a deletion that was begun is finished by the next press where the type of the projects is not there and no row of a project is: the journal is gone and the package took what it held', domAnswer( $bare, 'crm-clients/delete', [ 'number' => 'K-0001', 'confirm' => 'K-0001' ] ) === '200 -' && \Nino\Modules\Crm\Erasure::pending( $bare ) === [] );
 $mia = domClient( $bare, [ 'name' => 'Mia' ] );
 check( 'a client is deleted where the type of the projects is not there and no row of a project is, and so is the test phase', domAnswer( $bare, 'crm-clients/delete', [ 'id' => $mia, 'confirm' => 'K-0002' ] ) === '200 -' && domCount( $bare, 'clients' ) === 0
-	&& ( static function() use ( &$bare ): bool { domClient( $bare, [ 'name' => 'Ola' ] ); return domAnswer( $bare, 'crm/wipe', [ 'confirm' => 'LÖSCHEN' ] ) === '200 -' && domCount( $bare, 'clients' ) === 0; } )() );
+	&& ( static function() use ( &$bare ): bool { domClient( $bare, [ 'name' => 'Ola' ] ); return domAnswer( $bare, 'crm/wipe', [ 'confirm' => DOM_WORD ] ) === '200 -' && domCount( $bare, 'clients' ) === 0; } )() );
 
 file_put_contents( $typeFile, "<?php return [];\n" );
 $bare = domRequest( $where, [ './crm-probe/domain' => true ] );
@@ -6391,7 +6437,7 @@ foreach( $rowOf as $what => $insert ) {
 	\Nino\Modules\Crm\Db::exec( $bare, $insert, str_contains( $insert, ':client' ) === true ? [ 'client' => $other ] : [] );
 	ninoWarnings();
 	$before = $projectRows( $bare );
-	$answers = [ domAnswer( $bare, 'crm-clients/delete', [ 'id' => $other, 'confirm' => $number ] ), domAnswer( $bare, 'crm/wipe', [ 'confirm' => 'LÖSCHEN' ] ), domAnswer( $bare, 'crm/setup', [ 'key' => 'strays' ] ) ];
+	$answers = [ domAnswer( $bare, 'crm-clients/delete', [ 'id' => $other, 'confirm' => $number ] ), domAnswer( $bare, 'crm/wipe', [ 'confirm' => DOM_WORD ] ), domAnswer( $bare, 'crm/setup', [ 'key' => 'strays' ] ) ];
 	check( 'with no type of the projects and '. $what. ' of a project in the database nobody knows which projects there are: the deletion of a client, the test phase and the button each say 503 crm_projects_unreadable, and nothing is deleted', $answers === array_fill( 0, 3, '503 crm_projects_unreadable' )
 		&& $projectRows( $bare ) === $before && $before >= 1 && domCount( $bare, 'clients' ) === 1 && \Nino\Modules\Crm\Projects::sweep( $bare ) === 'unreadable' && \Nino\Modules\Crm\Projects::strayState( $bare ) === [ 'state' => 'unreadable' ] );
 	\Nino\Modules\Crm\Db::exec( $bare, 'DELETE FROM project_shares' );
@@ -6534,7 +6580,7 @@ check( 'the test phase over a file that is not a database, and no connection of 
 
 	try {
 		file_put_contents( $fouled2File, str_repeat( 'not a database. ', 1024 ) );
-		[ $status, $body, $request ] = domPost( $fouled2App, 'crm/wipe', [ 'confirm' => 'LÖSCHEN' ] );
+		[ $status, $body, $request ] = domPost( $fouled2App, 'crm/wipe', [ 'confirm' => DOM_WORD ] );
 	}
 	finally {
 		file_put_contents( $fouled2File, $fouled2Bytes );
@@ -6569,7 +6615,7 @@ $stopHolder = [ 'held' => null ];
 }, 0 );
 
 try {
-	[ $stopStatus, $stopBody, $stopRequest ] = domPost( $stopApp, 'crm/wipe', [ 'confirm' => 'LÖSCHEN' ] );
+	[ $stopStatus, $stopBody, $stopRequest ] = domPost( $stopApp, 'crm/wipe', [ 'confirm' => DOM_WORD ] );
 }
 finally {
 	if( $stopHolder['held'] !== null )
@@ -6703,7 +6749,7 @@ check( 'a file that is no database where the clearing of the next project is ask
 [ $atomApp, $atomFile ] = $strays( 'sweepatom' );
 \Nino\Modules\Crm\Db::exec( $atomApp, 'INSERT INTO project_states ( project, phase ) VALUES ( \'99991\', \'\' )' );
 \Nino\Modules\Crm\Db::exec( $atomApp, 'CREATE TRIGGER sweep_atom BEFORE DELETE ON tasks WHEN old.project = \'99991\' BEGIN SELECT RAISE( ABORT, \'refused\' ); END' );
-[ $atomStatus, $atomBody ] = domPost( $atomApp, 'crm/wipe', [ 'confirm' => 'LÖSCHEN' ] );
+[ $atomStatus, $atomBody ] = domPost( $atomApp, 'crm/wipe', [ 'confirm' => DOM_WORD ] );
 ninoWarnings();
 check( 'a clearing of the rows of a project that is gone whose deletion of the tasks fails keeps the state of the project as well - the rows of one project go or stay together -, and the test phase is the 500 crm_database',
 	$atomStatus === 500 && ( $atomBody['code'] ?? '' ) === 'crm_database' && domCount( $atomApp, 'project_states', 'project = \'99991\'' ) === 1 && $strayRows( $atomApp ) === [ 1, 1, 3 ] );
@@ -6755,7 +6801,7 @@ check( 'the workbench\'s own panel of the elements is no other way round: it del
 
 	$said = (string) ( $panel['/nino/http/response']['body']['error'] ?? '' ). ' '. implode( ' ', array_column( $denied, 1 ) );
 
-	return (int) $panel['/nino/http/response']['statusCode'] !== 200 && str_contains( $said, 'Das CRM ist gerade' ) === true && \Nino\Modules\Crm\Projects::get( $a, $m['p3'] ) !== null && $rowsOf( $a, $m['p3'] ) === $was;
+	return (int) $panel['/nino/http/response']['statusCode'] !== 200 && str_contains( $said, domText( 'Surface/text/de_DE.php', 'veto.busy' ) ) === true && \Nino\Modules\Crm\Projects::get( $a, $m['p3'] ) !== null && $rowsOf( $a, $m['p3'] ) === $was;
 } )() );
 check( 'a project the element store refuses to delete after its rows were taken is as it was: the rows are back, the answer is the refusal of the store', ( static function() use ( &$a, $m, $rowsOf, $was ): bool {
 	$a['./crm-probe/steer'][\Nino\Modules\Crm\Projects::HOLDS] = [ 'after' => 2, 'merge' => [ 'holds' => [ [ 'key' => 'crm-probe', 'count' => 1, 'delete' => true, 'why' => 'late', 'names' => 'Things', 'delete_code' => 'crm_probe_held' ] ] ] ];
@@ -6891,7 +6937,7 @@ check( 'the test phase with a listener of the holds that does not answer: the an
 	unset( $r['./nino/callbacks'][\Nino\Modules\Crm\Projects::HOLDS] );
 	\Nino\Callbacks::registerCallback( $r, \Nino\Modules\Crm\Projects::HOLDS, static function( array &$appData, mixed &$argument ): mixed { return 5; } );
 	ninoWarnings();
-	[ $status, $body ] = domPost( $r, 'crm/wipe', [ 'confirm' => 'LÖSCHEN' ] );
+	[ $status, $body ] = domPost( $r, 'crm/wipe', [ 'confirm' => DOM_WORD ] );
 	ninoWarnings();
 	$left = [ \Nino\Modules\Crm\Projects::get( $r, $mr['p1'] ) !== null, \Nino\Modules\Crm\Projects::get( $r, $mr['p3'] ) !== null ];
 	unset( $r['./nino/callbacks'][\Nino\Modules\Crm\Projects::HOLDS] );
@@ -6899,7 +6945,7 @@ check( 'the test phase with a listener of the holds that does not answer: the an
 	if( $kept !== null )
 		$r['./nino/callbacks'][\Nino\Modules\Crm\Projects::HOLDS] = $kept;
 
-	$finished = domAnswer( $r, 'crm/wipe', [ 'confirm' => 'LÖSCHEN' ] );
+	$finished = domAnswer( $r, 'crm/wipe', [ 'confirm' => DOM_WORD ] );
 
 	return $status === 500 && ( $body['code'] ?? '' ) === 'crm_wipe_projects' && $left === [ true, true ] && $finished === '200 -' && \Nino\Modules\Crm\Projects::get( $r, $mr['p1'] ) === null && \Nino\Modules\Crm\Projects::get( $r, $mr['p3'] ) === null;
 } )() );
@@ -6982,7 +7028,10 @@ check( 'a type file that cannot be locked for writing is crm_elements_failed for
 [ $project, $where, $a, $m ] = domFilled( 'retry' );
 check( 'a commit that waits for a reader who lets go after the first wait is tried a second time and goes through: the project is deleted with its rows and the answer is the plain one', ( static function() use ( &$a, $m, $where ): bool {
 	$ready = $where. '/shared-ready';
-	$holder = proc_open( [ PHP_BINARY, __FILE__, 'shared-worker', $GLOBALS['features'], $where, $ready, '7' ], [ 1 => [ 'pipe', 'w' ], 2 => [ 'pipe', 'w' ] ], $held, null, [ 'NINO_ROOT' => $GLOBALS['root'] ] + getenv() );
+
+	// The reader holds the file for three seconds and the connection waits two for it: the first wait ends while the reader holds, the second while it has let go, each with a second to spare
+	\Nino\Modules\Crm\Db::pdo( $a )->exec( 'PRAGMA busy_timeout = 2000' );
+	$holder = proc_open( [ PHP_BINARY, __FILE__, 'shared-worker', $GLOBALS['features'], $where, $ready, '3' ], [ 1 => [ 'pipe', 'w' ], 2 => [ 'pipe', 'w' ] ], $held, null, [ 'NINO_ROOT' => $GLOBALS['root'] ] + getenv() );
 
 	// The holder says it holds by a file; how long it takes to start is the machine's, so the wait ends by the signal, and only a holder that never starts ends it by the clock
 	for( $until = microtime( true ) + 120; microtime( true ) < $until && is_file( $ready ) === false; )
@@ -7008,7 +7057,7 @@ check( 'a step of an open deletion that belongs to a package that is installed i
 [ $project, $where, $a, $m ] = domFilled( 'strays' );
 check( 'a commit that the readers keep off for the whole wait does not leave a naked failure: the project is deleted, the answer says the rest is cleared later, the rows are left as strays that the status shows, the button clears them and the packages are told then - with a reader that is a process of its own, which holds the database for longer than both waits', ( static function() use ( &$a, $m, $where ): bool {
 	$ready = $where. '/shared-ready';
-	$holder = proc_open( [ PHP_BINARY, __FILE__, 'shared-worker', $GLOBALS['features'], $where, $ready, (string) ( 2 * \Nino\Modules\Crm\Db::BUSY / 1000 + 4 ) ], [ 1 => [ 'pipe', 'w' ], 2 => [ 'pipe', 'w' ] ], $held, null, [ 'NINO_ROOT' => $GLOBALS['root'] ] + getenv() );
+	$holder = proc_open( [ PHP_BINARY, __FILE__, 'shared-worker', $GLOBALS['features'], $where, $ready, (string) ( 2 * DOM_WAIT / 1000 + 2 ) ], [ 1 => [ 'pipe', 'w' ], 2 => [ 'pipe', 'w' ] ], $held, null, [ 'NINO_ROOT' => $GLOBALS['root'] ] + getenv() );
 
 	// The holder says it holds by a file; how long it takes to start is the machine's, so the wait ends by the signal, and only a holder that never starts ends it by the clock
 	for( $until = microtime( true ) + 120; microtime( true ) < $until && is_file( $ready ) === false; )
@@ -7058,7 +7107,7 @@ check( 'rows no project holds are cleared at the start of the deletion of a clie
 	$mid = \Nino\Modules\Crm\Projects::strays( $a );
 	\Nino\Modules\Crm\Db::exec( $a, 'INSERT INTO tasks ( project, text, done, position, created_at, updated_at, source, ref ) VALUES ( \'99993\', \'Again\', 0, 1, \'2026-01-01T00:00:00Z\', \'2026-01-01T00:00:00Z\', \'manual\', \'\' )' );
 	$told = count( $a['./crm-probe/told'][\Nino\Modules\Crm\Projects::REMOVED] ?? [] );
-	$wiped = domAnswer( $a, 'crm/wipe', [ 'confirm' => 'LÖSCHEN' ] );
+	$wiped = domAnswer( $a, 'crm/wipe', [ 'confirm' => DOM_WORD ] );
 
 	return in_array( '99993', array_column( array_slice( $a['./crm-probe/told'][\Nino\Modules\Crm\Projects::REMOVED] ?? [], $told ), 'project' ), true ) === true && $before === [ '99991', '99992' ] && $deleted === '200 -' && $mid === [] && $wiped === '200 -' && domCount( $a, 'tasks' ) === 0 && domCount( $a, 'logbook', 'text LIKE \'%Mrs Example%\'' ) === 0;
 } )() );
@@ -7245,10 +7294,10 @@ $wiping = static function( string $name, string $how ): array {
 check( 'a step of the test phase reads what it needs while it is still there: its gather is asked at every run, before any row goes, and what it answered is the third argument of its leftover - the numbers and the addresses of the clients, which are gone when the leftover runs - and a run that is over leaves no row: the next one asks again and is handed what is there then, nothing', ( static function() use ( $wiping, $kept ): bool {
 
 	[ , , $b ] = $wiping( 'wipe-gather', 'ok' );
-	$answer = domAnswer( $b, 'crm/wipe', [ 'confirm' => 'LÖSCHEN' ] );
+	$answer = domAnswer( $b, 'crm/wipe', [ 'confirm' => DOM_WORD ] );
 	$file = $kept( $b );
 	$once = $b['./crm-probe/gathered'] ?? 0;
-	$again = domAnswer( $b, 'crm/wipe', [ 'confirm' => 'LÖSCHEN' ] );
+	$again = domAnswer( $b, 'crm/wipe', [ 'confirm' => DOM_WORD ] );
 
 	return $answer === '200 -' && domCount( $b, 'clients' ) === 0 && $once === 1 && $file === [ 'gathered' => [ 'numbers' => [ 'K-0001', 'K-0002', 'K-0003' ], 'emails' => [ 'ada@example.org' ], 'items' => 3 ], 'clients' => 0 ]
 		&& $again === '200 -' && $b['./crm-probe/gathered'] === 2 && $kept( $b ) === [ 'gathered' => [ 'numbers' => [], 'emails' => [], 'items' => 0 ], 'clients' => 0 ] && domCount( $b, 'settings', 'key = \'wiping.run\'' ) === 0;
@@ -7256,7 +7305,7 @@ check( 'a step of the test phase reads what it needs while it is still there: it
 check( 'a step with no gather is handed an empty list as the third argument of its leftover, and nobody is asked to gather for it', ( static function() use ( $wiping, $kept ): bool {
 
 	[ , , $b ] = $wiping( 'wipe-none', 'none' );
-	$answer = domAnswer( $b, 'crm/wipe', [ 'confirm' => 'LÖSCHEN' ] );
+	$answer = domAnswer( $b, 'crm/wipe', [ 'confirm' => DOM_WORD ] );
 
 	return $answer === '200 -' && $kept( $b ) === [ 'gathered' => [], 'clients' => 0 ] && isset( $b['./crm-probe/gathered'] ) === false && domCount( $b, 'clients' ) === 0;
 } )() );
@@ -7267,12 +7316,12 @@ foreach( [ 'throws' => 'RuntimeException', 'text' => 'no list' ] as $how => $sai
 		[ , , $b ] = $wiping( 'wipe-gather-'. $how, $how );
 		$before = [ domCount( $b, 'clients' ), domCount( $b, 'records' ), domCount( $b, 'logbook' ), domCount( $b, 'crm_probe_items' ), \Nino\Filesystem::getFileContent( $b, '/data/crm-probe-store.php', null ) ];
 		ninoWarnings();
-		[ $status, $body ] = domPost( $b, 'crm/wipe', [ 'confirm' => 'LÖSCHEN' ] );
+		[ $status, $body ] = domPost( $b, 'crm/wipe', [ 'confirm' => DOM_WORD ] );
 		$warnings = array_values( array_filter( ninoWarnings(), static fn( string $line ): bool => str_contains( $line, 'could not read what it keeps' ) === true ) );
 		$after = [ domCount( $b, 'clients' ), domCount( $b, 'records' ), domCount( $b, 'logbook' ), domCount( $b, 'crm_probe_items' ), \Nino\Filesystem::getFileContent( $b, '/data/crm-probe-store.php', null ) ];
 		$none = $kept( $b );
 		$b['./crm-probe/gather'] = 'ok';
-		$next = domAnswer( $b, 'crm/wipe', [ 'confirm' => 'LÖSCHEN' ] );
+		$next = domAnswer( $b, 'crm/wipe', [ 'confirm' => DOM_WORD ] );
 
 		return $status === 500 && ( $body['code'] ?? '' ) === 'crm_wipe_step' && $after === $before && $before[0] === 3 && count( $warnings ) === 1 && str_contains( $warnings[0], 'probeg' ) === true && str_contains( $warnings[0], $said ) === true
 			&& str_contains( $warnings[0], 'hunter2' ) === false && str_contains( $warnings[0], 'cannot read' ) === false && $none === null
@@ -7280,7 +7329,7 @@ foreach( [ 'throws' => 'RuntimeException', 'text' => 'no list' ] as $how => $sai
 	} )() );
 }
 $row = static fn( array &$b ): ?array => ( static function( mixed $value ): ?array { return is_string( $value ) === true ? ( json_decode( $value, true ) ?? [] ) : null; } )( \Nino\Modules\Crm\Db::row( $b, 'SELECT value FROM settings WHERE key = \'wiping.run\'' )['value'] ?? null );
-$press = static fn( array &$b, array $more = [] ): array => domPost( $b, 'crm/wipe', [ 'confirm' => 'LÖSCHEN' ] + $more );
+$press = static fn( array &$b, array $more = [] ): array => domPost( $b, 'crm/wipe', [ 'confirm' => DOM_WORD ] + $more );
 check( 'a run that stops after the database step is finished by the next press with the lists it held, and nothing is read anew or joined to them: its open leftover is given the list as it was held, a client that came since and has a number the old list names keeps what is its - the leftover leaves it, as the contract says - and a new run begins in the same press, which reads the clients there are, deletes them and has the leftover take what is theirs', ( static function() use ( $wiping, $kept, $row, $press, $features ): bool {
 
 	[ , , $b ] = $wiping( 'wipe-kept', 'ok' );
@@ -7303,7 +7352,7 @@ check( 'a run that stops after the database step is finished by the next press w
 	}
 
 	\Nino\Filesystem::putFileContent( $b, '/data/crm-probe-owned.php', [ 'K-0001' => 'later' ] );
-	$next = domAnswer( $b, 'crm/wipe', [ 'confirm' => 'LÖSCHEN' ] );
+	$next = domAnswer( $b, 'crm/wipe', [ 'confirm' => DOM_WORD ] );
 	$handed = $b['./crm-probe/handed'] ?? [];
 	$after = [ $b['./crm-probe/gathered'] ?? 0, $kept( $b ), $row( $b ), domCount( $b, 'clients' ), \Nino\Filesystem::getFileContent( $b, '/data/crm-probe-owned.php', null ), $b['./crm-probe/skipped'] ?? [] ];
 
@@ -7328,7 +7377,7 @@ check( 'while a run of the test phase is open the core makes no client and no pr
 	$project = \Nino\Modules\Crm\Projects::add( $b, $a, [ 'title' => 'During' ], [ 'source' => 'crm-probe', 'text' => 'The probe made it' ] );
 	$still = [ domCount( $b, 'clients' ), domCount( $b, 'logbook' ) ];
 	unset( $b['./crm-probe/leftover-fails'] );
-	$closed = domAnswer( $b, 'crm/wipe', [ 'confirm' => 'LÖSCHEN' ] );
+	$closed = domAnswer( $b, 'crm/wipe', [ 'confirm' => DOM_WORD ] );
 	$now = domClient( $b, [ 'name' => 'After' ] );
 	$made = \Nino\Modules\Crm\Projects::add( $b, $now, [ 'title' => 'After' ], [ 'source' => 'crm-probe', 'text' => 'The probe made it' ] );
 
@@ -7561,7 +7610,7 @@ check( 'a press with discard whose lock comes after the row of the run that cann
 	} );
 
 	try {
-		[ $status, $body, $request ] = domPost( $d, 'crm/wipe', [ 'confirm' => 'LÖSCHEN', 'discard' => true ] );
+		[ $status, $body, $request ] = domPost( $d, 'crm/wipe', [ 'confirm' => DOM_WORD, 'discard' => true ] );
 	}
 	finally {
 		restore_error_handler();
@@ -8321,7 +8370,7 @@ check( 'a deletion that fails in a step of a package and the press that finishes
 [ $project, $where, $a, $m ] = domFilled( 'lock-wipe' );
 domPeerOn( $peer, $a );
 $a['/crm-probe-wipe'] = true;
-[ $seen, $answer ] = domLocked( $a, $peer, static function() use ( &$a ): string { return domAnswer( $a, 'crm/wipe', [ 'confirm' => 'LÖSCHEN' ] ); } );
+[ $seen, $answer ] = domLocked( $a, $peer, static function() use ( &$a ): string { return domAnswer( $a, 'crm/wipe', [ 'confirm' => DOM_WORD ] ); } );
 check( 'the test phase holds the write lock while the package deletes its rows with the core, and the second process is refused it every time it asks ('. count( $seen ). ' times)', domSaw( $answer === '200 -' && domRefused( $seen, 20 ), [ $answer, array_count_values( $seen ) ] ) );
 
 [ $project, $where, $a, $m ] = domFilled( 'lock-project' );
@@ -8389,10 +8438,10 @@ $GLOBALS['domSet'] = [ './crm-probe/gather' => 'ok' ];
 unset( $GLOBALS['domSet'] );
 domPeerOn( $peer, $a );
 $a['./crm-probe/leftover-fails'] = true;
-[ $first, $answer ] = domLocked( $a, $peer, static function() use ( &$a ): string { return domAnswer( $a, 'crm/wipe', [ 'confirm' => 'LÖSCHEN' ] ); } );
+[ $first, $answer ] = domLocked( $a, $peer, static function() use ( &$a ): string { return domAnswer( $a, 'crm/wipe', [ 'confirm' => DOM_WORD ] ); } );
 [ $refusedAdd, $added ] = domLocked( $a, $peer, static function() use ( &$a ): int { return domPost( $a, 'crm-clients/save', [ 'name' => 'While open' ] )[0]; } );
 unset( $a['./crm-probe/leftover-fails'] );
-[ $second, $finished ] = domLocked( $a, $peer, static function() use ( &$a ): string { return domAnswer( $a, 'crm/wipe', [ 'confirm' => 'LÖSCHEN' ] ); } );
+[ $second, $finished ] = domLocked( $a, $peer, static function() use ( &$a ): string { return domAnswer( $a, 'crm/wipe', [ 'confirm' => DOM_WORD ] ); } );
 check( 'the run of the test phase - its gather, the row of the run, the database step and the press that finishes the leftovers - holds the write lock at every row, no client is made while it is open, and no file of the database is opened beside the connection ('. count( $first ). ' and '. count( $second ). ' answers)', domSaw( $answer === '500 crm_wipe_step' && $added === 409 && $finished === '200 -' && domRefused( $first, 20 ) && domRefused( $second, 1 ), [ $answer, $added, $finished, array_count_values( $first ), array_count_values( $second ), $refusedAdd ] ) );
 
 check( 'the steps that make or raise the schema of a package run inside a transaction of the core that keeps the write lock, and the second process is refused it every time it asks ('. count( $seen ). ' times)', $made === 1 && domRefused( $seen, 2 ) && in_array( 'crm-probe', array_keys( \Nino\Modules\Crm\Db::versions( $late ) ), true ) );
@@ -8907,7 +8956,7 @@ foreach( [ 'the test phase' => 'wipe', 'the deletion of a client' => 'erase' ] a
 		ninoWarnings();
 
 		if( $kind === 'wipe' ) {
-			$answer = domAnswer( $b, 'crm/wipe', [ 'confirm' => 'LÖSCHEN' ] );
+			$answer = domAnswer( $b, 'crm/wipe', [ 'confirm' => DOM_WORD ] );
 			$expect = '200 -';
 		}
 		else {
@@ -9552,12 +9601,12 @@ foreach( [ 'a gather' => [ 'wipe-failure-gather', 'failure', null ], 'a leftover
 
 		$before = [ domCount( $b, 'clients' ), domCount( $b, 'crm_probe_items' ) ];
 		ninoWarnings();
-		$ended = $ends( static function() use ( &$b ): void { domPost( $b, 'crm/wipe', [ 'confirm' => 'LÖSCHEN' ] ); } );
+		$ended = $ends( static function() use ( &$b ): void { domPost( $b, 'crm/wipe', [ 'confirm' => DOM_WORD ] ); } );
 		$said = ninoWarnings();
 		$mid = [ domCount( $b, 'clients' ), domCount( $b, 'crm_probe_items' ) ];
 		$b['./crm-probe/gather'] = 'ok';
 		unset( $b['./crm-probe/leftover-failure'] );
-		$next = domAnswer( $b, 'crm/wipe', [ 'confirm' => 'LÖSCHEN' ] );
+		$next = domAnswer( $b, 'crm/wipe', [ 'confirm' => DOM_WORD ] );
 
 		return str_contains( $ended, 'the probe ends the request' ) === true && $said === [] && ( $steer !== null || $mid === $before ) && $before[0] === 3 && $next === '200 -' && domCount( $b, 'clients' ) === 0;
 	} )() );

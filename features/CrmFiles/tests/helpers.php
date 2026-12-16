@@ -133,6 +133,9 @@ function cpRequest( string $where, array $session = [], array $set = [] ): array
 	$_SESSION = $session;
 	$appData = [ './nino/uid' => $where ];
 	\Nino\AppData::prepare( $appData );
+
+	// A connection of the suite waits one second for a lock another process holds, not the five of a site (Db::BUSY): what holds the file for longer than the wait holds it until it is told to let go
+	$appData['./crm/db/wait'] = 1000;
 	$appData['./nino/filesystem/path']				= $where;
 	$appData['./nino/filesystem/configpath']	= $where. '/private';
 	$appData['./nino/filesystem/contentpath']	= $where. '/private';

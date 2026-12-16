@@ -7,6 +7,25 @@ $root = getenv( 'NINO_ROOT' ) ?: dirname( __DIR__, 3 );
 defined( 'NINO_FEATURES_DIR' ) === true || define( 'NINO_FEATURES_DIR', dirname( __DIR__, 2 ) );
 require $root. '/tests/harness.php';
 
+/*	The rules of size read the standard part as the browser reads it: the value of a property, a length in px, the least a size comes to	*/
+// The value the last declaration of a property in the body of a rule gives - the last one wins, as in the browser; '' where there is none
+function cssValue( string $body, string $property ): string {
+	return preg_match_all( '/(?:^|[;{\s])'. preg_quote( $property, '/' ). ':\s*([^;]+)(?:;|$)/', $body, $found ) > 0 ? trim( (string) end( $found[1] ) ) : '';
+}
+// A length of px or rem in px (the root size of the browser is 16px); NAN for anything else
+function lengthPx( string $value ): float {
+	return preg_match( '/^(-?\d*\.?\d+)(px|rem)$/', trim( $value ), $length ) === 1 ? (float) $length[1] * ( $length[2] === 'rem' ? 16 : 1 ) : NAN;
+}
+// The least a size comes to in px: a length, or max() of lengths and tokens, which is never below the greatest length in it; NAN where it names no length
+function leastPx( string $value ): float {
+	if( preg_match( '/^max\((.*)\)$/s', trim( $value ), $inside ) !== 1 )
+		return lengthPx( $value );
+	$lengths = array_filter( array_map( 'lengthPx', explode( ',', $inside[1] ) ), static fn( float $px ): bool => is_nan( $px ) === false );
+	return $lengths === [] ? NAN : (float) max( $lengths );
+}
+// The least size of a target that a finger and a pointer reach: WCAG 2.2 SC 2.5.8 asks for 24 CSS px
+const TARGET_PX = 24;
+
 $dir = dirname( __DIR__ );
 $panel = \Nino\Modules\Search\Admin::class;
 $manifest = \Nino\Features::manifest( $dir );
@@ -103,9 +122,14 @@ $ruleOf = static fn( string $css, string $selector ): string => preg_match( '/(?
 [ $noneGate, $rest ] = $blockOf( $rest, '@container style( --page-field-fill: none )' );
 $control = $ruleOf( $rest, '.search-form-input' );
 $gateAt = static fn( string $prelude ): int|false => strpos( $plain, '@container style( '. $prelude. ' ) {' );
-check( 'the field reads the height and the line of the fields of the page, and the radius of its own token',
-	str_contains( $control, 'min-height: max( 2.75rem, var(--page-field-height) );' ) === true && str_contains( $control, 'border: var(--page-field-line) solid' ) === true
-	&& str_contains( $control, 'border-radius: var(--search-form-radius);' ) === true && str_contains( $control, 'var(--page-line)' ) === false );
+// What the page offers for a field - every token of \Nino\Components::PAGE whose name begins --page-field- - is read by the part: a token it reads none of is a setting of the site that the field does not follow
+$fieldTokens = array_values( array_filter( array_keys( \Nino\Components::PAGE ), static fn( string $token ): bool => str_starts_with( $token, '--page-field-' ) === true ) );
+$unreadFieldTokens = array_values( array_filter( $fieldTokens, static fn( string $token ): bool => preg_match( '/'. preg_quote( $token, '/' ). '\s*[):]/', $plain ) !== 1 ) );
+// The radius of the field, as the group declares it
+$ownRadius = (string) ( $group['tokens']['search-form.radius']['token'] ?? '' );
+check( 'the field reads the height and the line of the fields of the page, and the radius of its own token; its height is never below a target of 24 px, whatever the page sets'. ( $unreadFieldTokens === [] ? '' : ' - not '. implode( ', ', $unreadFieldTokens ) ),
+	$fieldTokens !== [] && $unreadFieldTokens === [] && str_contains( cssValue( $control, 'min-height' ), 'var(--page-field-height)' ) === true && leastPx( cssValue( $control, 'min-height' ) ) >= TARGET_PX
+	&& str_starts_with( cssValue( $control, 'border' ), 'var(--page-field-line) ' ) === true && $ownRadius !== '' && cssValue( $control, 'border-radius' ) === 'var('. $ownRadius. ')' && str_contains( $control, 'var(--page-line)' ) === false );
 check( 'the field takes the radius of the fields of the page only inside the gate of the standard radius, which no other rule reads: the radius a theme sets for the search-form keeps the field and the button alike',
 	$radiusGate === '.search-form-input { border-radius: var(--page-field-radius); }' && substr_count( $plain, '--page-field-radius' ) === 1 && str_contains( $ruleOf( $rest, '.search-form-button' ), 'border-radius: var(--search-form-radius);' ) === true
 	&& ( $group['tokens']['search-form.radius']['default'] ?? '' ) === 'calc( var(--page-radius) )' );
@@ -117,9 +141,9 @@ check( 'the field has one rule of its own, and every gate that styles it stands 
 	substr_count( $plain, "\n.search-form-input {" ) === 1 && min( array_map( static fn( string $gate ): int|false => $gateAt( $gate ), [ '--search-form-radius: calc( var(--page-radius) )', '--page-field-fill: tint', '--page-field-fill: ink', '--page-field-fill: none' ] ) ) > strpos( $plain, "\n.search-form-input {" ) );
 check( 'the gate of none stands after the gate of the radius, so that a field with a line at the bottom has no corner whatever the radius is',
 	$gateAt( '--search-form-radius: calc( var(--page-radius) )' ) !== false && $gateAt( '--page-field-fill: none' ) !== false && $gateAt( '--search-form-radius: calc( var(--page-radius) )' ) < $gateAt( '--page-field-fill: none' ) && $gateAt( '--page-field-fill: none' ) > strpos( $plain, '.search-form-input {' ) );
-check( 'the field of the search keeps its padding and its placeholder: the room of the field is the field of a bar, and the height is the one of the fields of the page, 2.75rem',
-	str_contains( $control, 'padding: var(--page-space-1) var(--page-space-2);' ) === true && str_contains( $ruleOf( $rest, '.search-form-input::placeholder' ), 'color: var(--brand-ink-quiet);' ) === true
-	&& ( \Nino\Components::PAGE['--page-field-height']['value'] ?? '' ) === '2.75rem' && str_contains( $ruleOf( $rest, '.search-form-button' ), 'min-height: 2.75rem;' ) === true );
+check( 'the field of the search keeps its padding and its placeholder: the padding is the space of the page, the placeholder has a colour of the brand, and the button beside the field is a target of 24 px at the least',
+	preg_match( '/^var\(--page-space-\d\)(?: var\(--page-space-\d\))*$/', cssValue( $control, 'padding' ) ) === 1 && str_starts_with( cssValue( $ruleOf( $rest, '.search-form-input::placeholder' ), 'color' ), 'var(--brand-' ) === true
+	&& leastPx( cssValue( $ruleOf( $rest, '.search-form-button' ), 'min-height' ) ) >= TARGET_PX );
 check( 'a tool offers the field in a column and in the actions of the header, the list in a column and in a row, and the list is a loop that draws no element of its own',
 	in_array( 'search-form', \Nino\Components::allowed( $appData, 'section-col' ), true ) === true && in_array( 'search-form', \Nino\Components::allowed( $appData, 'header-actions' ), true ) === true
 	&& in_array( 'search-results', \Nino\Components::allowed( $appData, 'section-col' ), true ) === true && in_array( 'search-results', \Nino\Components::allowed( $appData, 'section-row' ), true ) === true

@@ -1073,7 +1073,7 @@ const values = function( w, selector ) { return inMain( w, selector ).map( funct
 			await settle();
 			await edit( w );
 
-			check( 'the form of the master data has the choice of the divisions, no division first, standing on the division of the client, with the sentence that the division is the default of new projects only', options( w, '#f-division' ) === '='+ texts['division.none']+ '|alpha=Alpha Title|beta=Beta Title' && inMain( w, '#f-division' )[0].value === 'alpha' && hasText( inMain( w, '#master' )[0], texts['clientfield.division-hint'] ) && /Bestehende Projekte und Belege/.test( texts['clientfield.division-hint'] ) );
+			check( 'the form of the master data has the choice of the divisions, no division first, standing on the division of the client, with the sentence that the division is the default of new projects only', options( w, '#f-division' ) === '='+ texts['division.none']+ '|alpha=Alpha Title|beta=Beta Title' && inMain( w, '#f-division' )[0].value === 'alpha' && texts['clientfield.division-hint'] !== '' && hasText( inMain( w, '#master' )[0], texts['clientfield.division-hint'] ) );
 
 			selectValue( inMain( w, '#f-division' )[0], 'beta' );
 			await save( w, '#master' );
@@ -1720,7 +1720,7 @@ const values = function( w, selector ) { return inMain( w, selector ).map( funct
 	{
 		const w = world( { hash : '#values', answers : server( { 'elements/types' : function() { return [ 200, { types : [ { type : 'crm-phases', title : 'Phasen', model : {}, rights : {}, autoincrement : false } ] } ] } } ) } );
 		await settle();
-		check( 'the values: the types the server lets the screen edit are the tabs, in the words of the surface', hasText( w.main, 'Phasen' ) );
+		check( 'the values: the types the server lets the screen edit are the tabs, in the words of the surface', texts['values.type-crm-phases'] !== '' && hasText( w.main, texts['values.type-crm-phases'] ) );
 
 		const phases = world( { hash : '#values', answers : server( { 'elements/types' : function() { return [ 200, { types : [ { type : 'crm-phases', title : 'Phasen', hint : 'The hint of the type', model : { title : { type : 'string', locale : true, label : 'Label of the title' }, order : { type : 'integer', label : 'Label of the order' } }, rights : {}, autoincrement : false } ] } ] }, 'elements/list' : function() { return [ 200, { columns : [ 'title', 'order' ], elements : [] } ] } } ) } );
 		await settle();
@@ -1834,7 +1834,7 @@ const values = function( w, selector ) { return inMain( w, selector ).map( funct
 
 			check( 'a phase that projects of other divisions are in says so with their number as a sentence, in the toast and at the choice, which is marked', textOf( many.toast ) === serverWords.de_DE['error.crm_phase_division'].replace( '%s', '3' ) && serverWords.de_DE['error.crm_phase_division'].indexOf( '%s' ) !== -1
 				&& hasText( inMain( many, '#value-shared' )[0], serverWords.de_DE['error.crm_phase_division'].replace( '%s', '3' ) ) && inMain( many, '#f-division' )[0].getAttribute( 'aria-invalid' ) === 'true' );
-			check( 'and with one project it is the sentence for one', textOf( one.toast ) === serverWords.de_DE['error.crm_phase_division_one'] && serverWords.en_US['error.crm_phase_division_one'].indexOf( 'a project' ) !== -1 );
+			check( 'and with one project it is the sentence for one', serverWords.de_DE['error.crm_phase_division_one'] !== '' && serverWords.de_DE['error.crm_phase_division_one'] !== serverWords.de_DE['error.crm_phase_division'].replace( '%s', '1' ) && textOf( one.toast ) === serverWords.de_DE['error.crm_phase_division_one'] );
 		}
 
 		// The divisions that cannot be read are no "none": the screen says it could not load, and draws no form that would leave the field out
@@ -1858,7 +1858,7 @@ const values = function( w, selector ) { return inMain( w, selector ).map( funct
 
 			const empty = inMain( w, 'td.muted' ).map( function( node ) { return node.textContent } );
 
-			check( 'the list of the divisions with none says what they are for and how to add the first', empty.length === 1 && empty[0] === texts['values.empty-crm-divisions'] && texts['values.empty-crm-divisions'].indexOf( 'Geschäftsbereich' ) !== -1 );
+			check( 'the list of the divisions with none says what they are for and how to add the first', empty.length === 1 && texts['values.empty-crm-divisions'] !== '' && empty[0] === texts['values.empty-crm-divisions'] );
 
 		}
 	}

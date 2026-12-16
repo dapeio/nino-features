@@ -345,6 +345,9 @@ defined( 'NINO_FEATURES_DIR' ) === false || exit( "crm-portal-greeting-division-
 define( 'NINO_FEATURES_DIR', $features );
 require $root. '/tests/harness.php';
 
+// The words of the surface of the package in the language of the project, as its text file ships them: the refusals and the hold are held against them
+$surfaceWords = (array) require dirname( __DIR__ ). '/Surface/text/de_DE.php';
+
 date_default_timezone_set( 'UTC' );
 
 $GLOBALS['ptMails'] = [];
@@ -562,7 +565,7 @@ function gxHeld( string $where, string $id ): string {
 
 $bad = gxDirect( $w, 'd-bad', [ 'division' => 'nope' ] );
 check( 'a division that no division has is refused for a new sentence, nothing is stored, and the refusal is a sentence of the package that names the sentence', $bad['ok'] === false && gxHeld( $w, 'd-bad' ) === '#' && ( $bad['code'] ?? '' ) === 'elements_vetoed'
-	&& (string) ( $bad['error'] ?? $bad['message'] ?? '' ) === 'Die Sparte des Begrüßungssatzes d-bad gibt es nicht.' );
+	&& (string) ( $bad['error'] ?? $bad['message'] ?? '' ) === str_replace( '%s', 'd-bad', (string) ( $surfaceWords['veto.greeting-division'] ?? '' ) ) && str_contains( (string) ( $surfaceWords['veto.greeting-division'] ?? '' ), '%s' ) );
 check( 'a division that is there is taken for a new sentence, and the empty text is none', gxDirect( $w, 'd-a', [ 'division' => 'alpha' ] )['ok'] === true && gxHeld( $w, 'd-a' ) === '"alpha"' && gxDirect( $w, 'd-none', [ 'division' => '' ] )['ok'] === true && gxHeld( $w, 'd-none' ) === '""'
 	&& gxDirect( $w, 'd-bare', [] )['ok'] === true && gxHeld( $w, 'd-bare' ) === '""' );
 check( 'a stored division is changed to another that is there and to none; to one that is not there it is refused and stays', gxDirect( $w, 'd-a', [ 'division' => 'beta' ], false )['ok'] === true && gxHeld( $w, 'd-a' ) === '"beta"' && gxDirect( $w, 'd-a', [ 'division' => 'nope' ], false )['ok'] === false && gxHeld( $w, 'd-a' ) === '"beta"'
@@ -600,7 +603,7 @@ $entry = ptAsk( $w, static function( array &$a ): array {
 } );
 
 check( 'a division that sentences name is not deleted at the endpoint: 409 crm_division_used', gxCode( $held ) === '409 crm_division_used' );
-check( 'the hold of the package is one entry of its key with the count of the sentences and the words of the surface in both parts', ( $entry['count'] ?? 0 ) === 2 && ( $entry['names'] ?? '' ) === 'Begrüßungen' && ( $entry['why'] ?? '' ) !== '' && ( $entry['why'] ?? '' ) !== 'division-hold.why' );
+check( 'the hold of the package is one entry of its key with the count of the sentences and the words of the surface in both parts', ( $entry['count'] ?? 0 ) === 2 && ( $entry['names'] ?? '' ) === ( $surfaceWords['greeting.division-hold-names'] ?? '' ) && ( $entry['why'] ?? '' ) === ( $surfaceWords['greeting.division-hold-why'] ?? '' ) && trim( $entry['names'] ?? '' ) !== '' && trim( $entry['why'] ?? '' ) !== '' );
 check( '...and by the Elements directly, as the panel deletes: the element is still there', ptAsk( $w, static fn( array &$a ): bool => \Nino\Elements::remove( $a, 'crm-divisions', 'gamma', [] )['ok'] === true ) === false
 	&& ptAsk( $w, static fn( array &$a ): bool => Divisions::known( $a, 'gamma' ) ) === true );
 

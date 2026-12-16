@@ -39,6 +39,12 @@ require $root. '/tests/harness.php';
 $featureDir	= dirname( __DIR__ );
 $sandboxes	= [];
 
+// The words of the feature, read from its own files: what a page draws is compared with them (G holds that none is empty)
+$shippedDe	= (array) include __DIR__. '/../install/text/de_DE.php';
+$shippedEn	= (array) include __DIR__. '/../install/text/en_US.php';
+// The table is a part of Basis: the word that names one without a caption is the one Basis delivers
+$basisDe		= (array) include __DIR__. '/../../Basis/install/text/de_DE.php';
+
 // What the feature is made of, in the order of its manifest - the loop, the component collection, is the feature Basis's
 const COLLECTIONS_COMPONENTS = [ 'collection-list', 'collection-filter' ];
 
@@ -513,7 +519,7 @@ check( 'a numbered list is an ol and every other one a ul', str_starts_with( col
 // the table
 $notitles = collectionsDraw( $appData, '[table head="off"][collection /services limit="1"][table-row][table-cell .title][table-cell .price][/table-row][/collection][/table]' );
 check( 'a table with no head row and no caption, and its box is a region a keyboard can reach, named by the word of the feature', str_contains( $notitles, '<thead' ) === false && str_contains( $notitles, '<caption' ) === false
-	&& str_starts_with( $notitles, '<div class="table-wrap" role="region" aria-label="Tabelle" tabindex="0"><table class="table"><tbody>' ) === true );
+	&& str_starts_with( $notitles, '<div class="table-wrap" role="region" aria-label="'. $basisDe['[[/feature/basis/table/label]]']. '" tabindex="0"><table class="table"><tbody>' ) === true && trim( (string) ( $basisDe['[[/feature/basis/table/label]]'] ?? '' ) ) !== '' );
 $cells = collectionsDraw( $appData, '[table][table-row][table-cell text="Name"][table-cell text="Leer"][table-cell text="Kategorie"][/table-row][collection /services limit="2" sort="title"][table-row][table-cell .title][table-cell .nofield][table-cell .category][/table-row][/collection][/table]' );
 check( 'a cell of a field the type has none of is an empty cell, so that every row has as many cells as the head has', substr_count( $cells, '<tr class="table-row">' ) === 3
 	&& substr_count( $cells, '<td class="table-cell"></td>' ) === 2 && preg_match_all( '/<tr class="table-row">((?:<t[dh][^>]*>[^<]*<\/t[dh]>){3})<\/tr>/', $cells ) === 3 );
@@ -533,11 +539,12 @@ check( 'the tokens of the element - [[title]], [[category]], [[.id]] - are read 
 $filtered = collectionsDraw( $appData, '[collection-filter by=".category"][collection-list /services sort="title"][text .title][/collection-list][/collection-filter]' );
 preg_match_all( '/data-collection-value="([^"]*)"><div class="text">([^<]*)</', $filtered, $found );
 check( 'a filter holds what it filters in a box with its words - the name of the buttons, what the status says, the name of the row of buttons - and marks each row with the value of the field, beside its title',
-	str_starts_with( $filtered, '<div class="collection-filter" data-collection-filter data-all="Alle" data-shown="{shown} von {total} angezeigt" data-label="Filter" data-order="&#91;&quot;Bau&quot;,&quot;Fenster&quot;,&quot;Maler&quot;,&quot;Metall&quot;]"><ul class="collection-list">' ) === true && str_ends_with( $filtered, '</ul></div>' ) === true
+	str_starts_with( $filtered, '<div class="collection-filter" data-collection-filter data-all="'. $shippedDe['[[/feature/collections/filter/all]]']. '" data-shown="'. $shippedDe['[[/feature/collections/filter/shown]]']. '" data-label="'. $shippedDe['[[/feature/collections/filter/label]]']. '" data-order="&#91;&quot;Bau&quot;,&quot;Fenster&quot;,&quot;Maler&quot;,&quot;Metall&quot;]"><ul class="collection-list">' ) === true && str_ends_with( $filtered, '</ul></div>' ) === true
 	&& substr_count( $filtered, '<li class="collection-list-row" data-collection-value=' ) === 8
 	&& array_combine( $found[2], $found[1] ) === [ 'Farbe' => 'Maler', 'Glas' => 'Fenster', 'Holz' => 'Bau', 'Nur deutsch' => 'Bau', 'Stahl' => 'Metall', 'Stein' => 'Bau', 'Ziegel' => 'Bau', 'Zink' => 'Metall' ] );
-check( 'the box has an attribute the script finds it by and the words it needs, in the language of the page', collectionsAttribute( $filtered, 'data-all' ) === 'Alle' && collectionsAttribute( $filtered, 'data-label' ) === 'Filter'
-	&& str_contains( collectionsDraw( collectionsSite( 'en_US' ), '[collection-filter by="category"][collection-list /services][text .slug][/collection-list][/collection-filter]' ), 'data-all="All" data-shown="Showing {shown} of {total}" data-label="Filter"' ) === true );
+check( 'the box has an attribute the script finds it by and the words it needs, in the language of the page', collectionsAttribute( $filtered, 'data-all' ) === $shippedDe['[[/feature/collections/filter/all]]'] && collectionsAttribute( $filtered, 'data-label' ) === $shippedDe['[[/feature/collections/filter/label]]']
+	&& $shippedDe['[[/feature/collections/filter/all]]'] !== $shippedEn['[[/feature/collections/filter/all]]']
+	&& str_contains( collectionsDraw( collectionsSite( 'en_US' ), '[collection-filter by="category"][collection-list /services][text .slug][/collection-list][/collection-filter]' ), 'data-all="'. $shippedEn['[[/feature/collections/filter/all]]']. '" data-shown="'. $shippedEn['[[/feature/collections/filter/shown]]']. '" data-label="'. $shippedEn['[[/feature/collections/filter/label]]']. '"' ) === true );
 check( 'the label of the first button is the call\'s own where it says one', str_contains( collectionsDraw( $appData, '[collection-filter by=".category" all="Alles"][collection-list /services][text .slug][/collection-list][/collection-filter]' ), 'data-all="Alles"' ) === true );
 check( 'the label of the first button is a text: a ~name of the section reads its key in the language of the page, and a key written out too',
 	collectionsAttribute( collectionsDraw( $appData, '[collection-filter by=".category" all="~all"][collection-list /services][text .slug][/collection-list][/collection-filter]', [ 'scope' => 'hero' ] ), 'data-all' ) === 'Alles zeigen'
@@ -705,8 +712,12 @@ check( 'a theme is asked for the part - the group, the feature and the file - an
 check( 'the part asks for no width of the page but the print: no media query on a width, so that no threshold of the catalogue is missed', preg_match_all( '/@media\s*([^{]*)\{/', $css, $queries ) === 1 && $queries[1] === [ 'print ' ] );
 check( 'a row the filter hides stays hidden: the row of a list sets no display of its own, and the box of a loop is the part of the loop in Basis (basis-smoke.php), the row of a table the part of the table (basis-table-smoke.php)', preg_match( '/\.collection-item/', $css ) === 0 && preg_match( '/\.collection-empty/', $css ) === 0
 	&& preg_match( '/\.collection-list-row\s*\{[^}]*display\s*:/', $css ) === 0 && preg_match( '/table/', $css ) === 0 );
-check( 'the buttons have a ring for the keyboard and a size above 24 px', preg_match( '/\.collection-filter-button:focus-visible\s*\{[^}]*outline/', $css ) === 1
-	&& preg_match( '/\.collection-filter-button\s*\{[^}]*min-height:\s*2\.25rem/', $css ) === 1 );
+// A ring of the focus is 2 CSS px at least (WCAG 2.2 SC 2.4.13) and a target 24 px at least (SC 2.5.8), each read from what the rule says: the width of an outline of a style that draws, and a length of px or rem
+$ruleOf = static fn( string $selector ): string => preg_match( '/(?:^|\})\s*'. preg_quote( $selector, '/' ). '\s*\{([^}]*)\}/', $css, $found ) === 1 ? $found[1] : '';
+$lengthOf = static fn( string $value ): float => preg_match( '/^(\d*\.?\d+)(px|rem)$/', trim( $value ), $found ) === 1 ? (float) $found[1] * ( $found[2] === 'rem' ? 16 : 1 ) : 0.0;
+$ringOf = static fn( string $body ): float => preg_match( '/(?:^|[\s;])outline:\s*(\S+)\s+(?:solid|dashed|dotted|double|groove|ridge|inset|outset)\s/', $body, $found ) === 1 ? $lengthOf( $found[1] ) : 0.0;
+check( 'the buttons have a ring for the keyboard and a size above 24 px', $ringOf( $ruleOf( '.collection-filter-button:focus-visible' ) ) >= 2
+	&& preg_match( '/(?:^|[\s;])min-height:\s*([^;]+);/', $ruleOf( '.collection-filter-button' ), $height ) === 1 && $lengthOf( $height[1] ) >= 24 );
 
 // --- E. What must never be read ------------------------------------------------------------------------------
 
@@ -959,7 +970,7 @@ collectionsDraw( $tables, '[table head="off"][collection /services limit="1"][ta
 $said = ninoWarnings();
 $two = collectionsDraw( $tables, '[table caption="A" head="off"][collection /services limit="1"][table-row][table-cell .title][/table-row][/collection][/table][table caption="B" head="off"][collection /services limit="1"][table-row][table-cell .title][/table-row][/collection][/table]' );
 preg_match_all( '/aria-labelledby="([^"]*)"[^>]*><table class="table"><caption class="table-caption" id="([^"]*)">/', $two, $found );
-check( 'a table with no caption has the word of the feature for a name and nothing is said; with a caption the box is named by it, and two tables have two ids', str_contains( $one, 'aria-label="Tabelle"' ) === true && $said === []
+check( 'a table with no caption has the word of the feature for a name and nothing is said; with a caption the box is named by it, and two tables have two ids', str_contains( $one, 'aria-label="'. $basisDe['[[/feature/basis/table/label]]']. '"' ) === true && $said === []
 	&& count( $found[1] ) === 2 && $found[1] === $found[2] && $found[1][0] !== $found[1][1] );
 
 // the text of an empty list and the caption are what the register hands over: no bracket of them is changed
@@ -1015,10 +1026,10 @@ $active['/nino/modules'] = [];
 \Nino\AppData::writeContentData( $active, [ '/nino/modules', '/nino/locales/available', '/nino/locales/native' ] );
 $activated = \Nino\Features::activate( $active, 'collections' );
 $de = \Nino\Filesystem::getFileContent( $active, '/text/de_DE.php', [] );
-check( 'activation lists the class, records the version, and puts the three words into the text of both languages', $activated === true && in_array( '\\Nino\\Modules\\Collections', $active['/nino/modules'], true ) === true
-	&& \Nino\Features::get( $active, 'collections' )['installed'] === '1.1.0' && ( $de['[[/feature/collections/filter/all]]'] ?? '' ) === 'Alle'
-	&& count( array_filter( array_keys( (array) $de ), static fn( mixed $key ): bool => str_starts_with( (string) $key, '[[/feature/collections/' ) ) ) === 3
-	&& ( \Nino\Filesystem::getFileContent( $active, '/text/en_US.php', [] )['[[/feature/collections/filter/all]]'] ?? '' ) === 'All' );
+check( 'activation lists the class, records the version, and puts its words into the text of both languages', $activated === true && in_array( '\\Nino\\Modules\\Collections', $active['/nino/modules'], true ) === true
+	&& \Nino\Features::get( $active, 'collections' )['installed'] === '1.1.0' && ( $de['[[/feature/collections/filter/all]]'] ?? '' ) === $shippedDe['[[/feature/collections/filter/all]]']
+	&& count( array_filter( array_keys( (array) $de ), static fn( mixed $key ): bool => str_starts_with( (string) $key, '[[/feature/collections/' ) ) ) === count( $shippedDe ) && $shippedDe !== []
+	&& ( \Nino\Filesystem::getFileContent( $active, '/text/en_US.php', [] )['[[/feature/collections/filter/all]]'] ?? '' ) === $shippedEn['[[/feature/collections/filter/all]]'] );
 $ignored = ninoWarnings();
 
 // sizes

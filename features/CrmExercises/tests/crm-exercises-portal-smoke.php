@@ -12,7 +12,7 @@ declare(strict_types=1);
  *																		three levels up, or the one NINO_ROOT names.
  *
  *	Usage: php features/CrmExercises/tests/crm-exercises-portal-smoke.php
- *	       PE_ROUNDS=5 php features/CrmExercises/tests/crm-exercises-portal-smoke.php      (a probe with fewer rounds of the race; a run for the record has the 200 of the default)
+ *	       PE_ROUNDS=5 php features/CrmExercises/tests/crm-exercises-portal-smoke.php      (a probe with a number of rounds of its own; a run has the 20 of ninoRounds(), and the 200 where NINO_TEST_STRESS is set)
  *	       NINO_ROOT=../nino php features/CrmExercises/tests/crm-exercises-portal-smoke.php
  */
 
@@ -30,6 +30,45 @@ foreach( [ 'Basis', 'Members', 'Events', 'Pdf', 'Crm', 'Files', 'CrmFiles', 'Crm
 defined( 'NINO_FEATURES_DIR' ) === false || exit( "crm-exercises-portal-smoke.php names its own features directory: NINO_FEATURES_DIR is defined already\n" );
 define( 'NINO_FEATURES_DIR', $features );
 require $root. '/tests/harness.php';
+
+/**	The words that ship - of the feature, of the features beside it and of the kernel - as the text files have them: what a page says is held against them, and no wording is spelled out in this suite.
+	shippedWord() is the text of a key with its placeholders filled - a key without a text ends the run -, shippedPiece() the longest run of it between
+	its placeholders and the characters a page writes as entities: what a page shows of it whatever is put in	*/
+function shippedWord( string $key, array $with = [], string $locale = 'de_DE' ): string {
+
+	static $words = [];
+
+	if( isset( $words[$locale] ) === false ) {
+
+		// The files of the feature itself first, then those of the features beside it and of the kernel: a key the feature has is never read from another
+		$root = getenv( 'NINO_ROOT' ) ?: dirname( __DIR__, 3 );
+		$words[$locale] = [];
+
+		foreach( [ dirname( __DIR__ ). '/', dirname( __DIR__, 2 ). '/*/', $root. '/_admin/', $root. '/_admin/Nino/Modules/*/', $root. '/_nino/Nino/Modules/*/' ] as $base )
+			foreach( [ 'install/text', 'text', 'Surface/text' ] as $dir )
+				foreach( glob( $base. $dir. '/'. $locale. '.php' ) ?: [] as $file )
+					$words[$locale] += (array) include $file;
+	}
+
+	$said = $words[$locale]['[['. $key. ']]'] ?? $words[$locale][$key] ?? null;
+
+	if( is_string( $said ) === false || trim( $said ) === '' )
+		throw new \RuntimeException( 'no text for '. $key. ' in '. $locale );
+
+	return strtr( $said, $with );
+}
+
+function shippedPiece( string $key, string $locale = 'de_DE' ): string {
+
+	// A page writes & < > " and ' as entities: a run of the text ends at them as it ends at a placeholder
+	$parts = preg_split( '~\{[a-z-]+\}|%[sdn]|[&<>"\']~', shippedWord( $key, [], $locale ) ) ?: [ '' ];
+	usort( $parts, static fn( string $a, string $b ): int => strlen( $b ) <=> strlen( $a ) );
+
+	if( trim( $parts[0] ) === '' )
+		throw new \RuntimeException( 'no run of text in '. $key. ' in '. $locale );
+
+	return trim( $parts[0] );
+}
 
 date_default_timezone_set( 'UTC' );
 
@@ -199,17 +238,17 @@ echo "The page\n";
 $page = $get( 'ann', '/portal/exercises' );
 $rows = $rowsOf( $page );
 check( 'the page of an account is 200, the page of the portal: its head with the title, the entry of the navigation marked as the page, the style sheet of the package in the bundle, and nothing said to the log',
-	$page[0] === 200 && $has( $page, 'class="crm-head__title">Übungen</h1>' ) && preg_match( '~<a[^>]*href="/portal/exercises"[^>]*aria-current="page"~', (string) $page[2] ) === 1
+	$page[0] === 200 && $has( $page, 'class="crm-head__title">'. shippedWord( '/_nino/webpage/portal/exercises/title' ). '</h1>' ) && preg_match( '~<a[^>]*href="/portal/exercises"[^>]*aria-current="page"~', (string) $page[2] ) === 1
 	&& str_contains( (string) @file_get_contents( $where. '/public/.cache/crm-portal.css' ), '.crm-ex__row' ) && ninoWarnings() === [] );
 check( 'the list has every assignment whose exercise there is, in the order of the plan, and none of the assignment of an exercise that is gone', array_column( $rows, 3 ) === [ 'Scales', 'Arpeggios', 'Metronome', 'Chords '. str_replace( [ '[', '<', '>' ], [ '&#91;', '&lt;', '&gt;' ], PE_WILD ) ] );
 check( 'each row is a link to its assignment with the place of its card, and the first is the current one - and the only one', array_column( $rows, 1 ) === array_map( static fn( int $id ): string => '/portal/exercises?item='. $id. '#exercise-'. $id, [ $item['scales'], $item['arpeggios'], $item['metronome'], $item['wild'] ] ) && array_column( $rows, 2 ) === [ true, false, false, false ] );
 check( 'the card of the first assignment is drawn: its place is the one the link names, and it is the assignment that is shown', $shownOf( $page ) === $item['scales'] && $has( $page, 'id="exercise-'. $item['scales']. '"' ) );
-check( 'the list is a navigation with a name, and an ordered list', $has( $page, '<nav class="crm-ex__nav" aria-label="Deine Übungen">' ) && $has( $page, '<ol class="crm-ex__list">' ) );
+check( 'the list is a navigation with a name, and an ordered list', $has( $page, '<nav class="crm-ex__nav" aria-label="'. shippedWord( '/feature/crm-exercises/portal/list' ). '">' ) && $has( $page, '<ol class="crm-ex__list">' ) );
 check( 'the text of the page for the client is the lead over the list: the line break is a break, and the marks of markup and of a shortcode are text', $has( $page, '<p class="crm-ex__lead">Hello &#91;&#91;lead]] &lt;u&gt;there&lt;/u&gt; {lead}<br>'. "\n". 'Second line</p>' ) && $has( $page, '<u>' ) === false );
 check( 'no raw key of a text and no place of the markup is left in the main part of the page', $mainOf( $page ) !== '' && preg_match( '~\[\[|/feature/crm-exercises/|/_nino/webpage/portal/exercises~', $mainOf( $page ) ) === 0 );
 
 $english = $get( 'ann', '/portal/exercises', [ 'locale' => 'en_US' ] );
-check( 'in English the page has the same list and the English words, no key of a text', $english[0] === 200 && array_column( $rowsOf( $english ), 3 ) === array_column( $rows, 3 ) && $has( $english, 'class="crm-head__title">Exercises</h1>' ) && $has( $english, 'aria-label="Your exercises"' ) && $has( $english, '<span data-ex-label>Mark as done</span>' ) && preg_match( '~\[\[|/feature/crm-exercises/~', $mainOf( $english ) ) === 0 );
+check( 'in English the page has the same list and the English words, no key of a text', $english[0] === 200 && array_column( $rowsOf( $english ), 3 ) === array_column( $rows, 3 ) && $has( $english, 'class="crm-head__title">'. shippedWord( '/_nino/webpage/portal/exercises/title', [], 'en_US' ). '</h1>' ) && $has( $english, 'aria-label="'. shippedWord( '/feature/crm-exercises/portal/list', [], 'en_US' ). '"' ) && shippedWord( '/feature/crm-exercises/portal/list', [], 'en_US' ) !== shippedWord( '/feature/crm-exercises/portal/list' ) && $has( $english, '<span data-ex-label>'. shippedWord( '/feature/crm-exercises/portal/mark-done', [], 'en_US' ). '</span>' ) && preg_match( '~\[\[|/feature/crm-exercises/~', $mainOf( $english ) ) === 0 );
 
 echo "The assignment that is shown\n";
 
@@ -241,8 +280,8 @@ $after = $get( 'ann', '/portal/exercises' );
 check( '...with the first done the second is shown, the first row is dimmed and says Erledigt with its icon - and so does nobody else of the client: the other account has none done', $shownOf( $after ) === $item['arpeggios'] && $rowsOf( $after )[0][0] === 'crm-ex__row--done' && substr_count( (string) $after[2], 'class="crm-ex__done" data-ex-badge' ) === 1
 	&& $shownOf( $get( 'ann2', '/portal/exercises' ) ) === $item['scales'] && substr_count( (string) $get( 'ann2', '/portal/exercises' )[2], 'class="crm-ex__done" data-ex-badge' ) === 0 );
 $firstDone = $get( 'ann', '/portal/exercises?item='. $item['scales'] );
-check( 'the card of a done assignment is on the dimmed surface, with the word and the icon in its head, and its button takes the mark back; a card that is not done has the button that marks', $has( $firstDone, 'crm-ex__card crm-card crm-ex__card--done' ) && substr_count( $cardOf( $firstDone ), 'class="crm-ex__done" data-ex-badge' ) === 1 && str_contains( $cardOf( $firstDone ), '<input type="hidden" name="on" value="0">' ) && str_contains( $cardOf( $firstDone ), 'Markierung zurücknehmen' )
-	&& str_contains( $cardOf( $get( 'ann2', '/portal/exercises?item='. $item['scales'] ) ), '<input type="hidden" name="on" value="1">' ) && str_contains( $cardOf( $get( 'ann2', '/portal/exercises?item='. $item['scales'] ) ), 'Als erledigt markieren' ) );
+check( 'the card of a done assignment is on the dimmed surface, with the word and the icon in its head, and its button takes the mark back; a card that is not done has the button that marks', $has( $firstDone, 'crm-ex__card crm-card crm-ex__card--done' ) && substr_count( $cardOf( $firstDone ), 'class="crm-ex__done" data-ex-badge' ) === 1 && str_contains( $cardOf( $firstDone ), '<input type="hidden" name="on" value="0">' ) && str_contains( $cardOf( $firstDone ), shippedPiece( '/feature/crm-exercises/portal/take-back' ) )
+	&& str_contains( $cardOf( $get( 'ann2', '/portal/exercises?item='. $item['scales'] ) ), '<input type="hidden" name="on" value="1">' ) && str_contains( $cardOf( $get( 'ann2', '/portal/exercises?item='. $item['scales'] ) ), shippedPiece( '/feature/crm-exercises/portal/mark-done' ) ) );
 peRun( $where, 'DELETE FROM exercise_done' );
 peRun( $where, 'INSERT INTO exercise_done ( item, member_id, day, at ) VALUES ( :a, :m, \'\', \'2026-12-12T08:00:00Z\' ), ( :b, :m, \'\', \'2026-12-12T08:00:00Z\' ), ( :c, :m, \'\', \'2026-12-12T08:00:00Z\' ), ( :d, :m, \'\', \'2026-12-12T08:00:00Z\' )', [ 'a' => $item['scales'], 'b' => $item['arpeggios'], 'c' => $item['metronome'], 'd' => $item['wild'], 'm' => (string) $acc['ann']['id'] ] );
 $allDone = $get( 'ann', '/portal/exercises' );
@@ -277,8 +316,8 @@ $sheet = $medium( 'Sheet' );
 check( 'an image is a link to its file with a picture in it that loads lazily, with the size the row has, and the text for a reader that is its label as text', str_contains( $media, '<a class="crm-ex__image-link" href="/.crm/exercises/file/'. $picture. '"><img src="/.crm/exercises/file/'. $picture. '" alt="Picture '. $wildText. '" loading="lazy" decoding="async" width="3" height="2"></a>' ) );
 check( 'a film has its player (controls, nothing loaded before it is played) and the link that saves it; a sound the same', str_contains( $media, '<video class="crm-ex__player" controls playsinline preload="none" src="/.crm/exercises/file/'. $film. '" aria-label="Film"></video>' ) && str_contains( $media, '<audio class="crm-ex__player" controls preload="none" src="/.crm/exercises/file/'. $sound. '" aria-label="Sound"></audio>' )
 	&& str_contains( $media, 'href="/.crm/exercises/file/'. $film. '?download=1"' ) && str_contains( $media, 'href="/.crm/exercises/file/'. $sound. '?download=1"' ) );
-check( 'a pdf is a link to its file that opens in a tab of its own, with the link that saves it', str_contains( $media, '<a class="crm-ex__open" href="/.crm/exercises/file/'. $sheet. '" target="_blank" rel="noopener" aria-label="Sheet '. $wildText. ' (öffnet in einem neuen Tab)"><svg' ) && str_contains( $media, 'href="/.crm/exercises/file/'. $sheet. '?download=1"' ) && str_contains( $media, '<span>Sheet '. $wildText. '</span>' ) );
-check( 'a link opens in a new tab with noopener noreferrer, is never embedded, and its address and label are text: the brackets are entities, the ampersand is one', str_contains( $media, 'href="https://example.org/scales?x=&#91;&#91;y]]&amp;z={w}" target="_blank" rel="noopener noreferrer" aria-label="Link '. $wildText. ' (öffnet in einem neuen Tab)"' ) && str_contains( $media, '<span>Link '. $wildText. '</span>' ) && str_contains( $media, '<iframe' ) === false && str_contains( $media, '<embed' ) === false );
+check( 'a pdf is a link to its file that opens in a tab of its own, with the link that saves it', str_contains( $media, '<a class="crm-ex__open" href="/.crm/exercises/file/'. $sheet. '" target="_blank" rel="noopener" aria-label="'. shippedWord( '/feature/crm-exercises/portal/open-new-tab', [ '{label}' => 'Sheet '. $wildText ] ). '"><svg' ) && str_contains( shippedWord( '/feature/crm-exercises/portal/open-new-tab' ), '{label}' ) && str_contains( $media, 'href="/.crm/exercises/file/'. $sheet. '?download=1"' ) && str_contains( $media, '<span>Sheet '. $wildText. '</span>' ) );
+check( 'a link opens in a new tab with noopener noreferrer, is never embedded, and its address and label are text: the brackets are entities, the ampersand is one', str_contains( $media, 'href="https://example.org/scales?x=&#91;&#91;y]]&amp;z={w}" target="_blank" rel="noopener noreferrer" aria-label="'. shippedWord( '/feature/crm-exercises/portal/open-new-tab', [ '{label}' => 'Link '. $wildText ] ). '"' ) && str_contains( $media, '<span>Link '. $wildText. '</span>' ) && str_contains( $media, '<iframe' ) === false && str_contains( $media, '<embed' ) === false );
 check( 'no raw bracket, tag or place is left of a label, a name or an address of the media', str_contains( $media, '<i>' ) === false && preg_match( '~\[\[y\]\]~', $media ) === 0 && ninoWarnings() === [] );
 $arp = $cardOf( $get( 'ann', '/portal/exercises?item='. $item['arpeggios'] ) );
 check( 'the exercises 00002 and 2 are two exercises with two sets of media: Scales has five, Arpeggios its one picture, and neither shows a medium of the other', substr_count( $media, 'class="crm-ex__file ' ) === 4 && substr_count( $media, 'class="crm-ex__image"' ) === 1 && substr_count( $arp, 'class="crm-ex__image"' ) === 1 && str_contains( $arp, 'alt="Arpeggio picture"' ) && str_contains( $arp, 'crm-ex__file' ) === false
@@ -292,10 +331,10 @@ echo "A file that is gone, a file that is lost, an address that is no link\n";
 $goneFile = (string) peRows( $where, 'SELECT file FROM exercise_media WHERE id = :id', [ 'id' => $sound ] )[0]['file'];
 peTx( $where, static fn( array &$a ): mixed => \Nino\Modules\Files\Store::removeBytes( $a, $goneFile ) );
 $goneCard = $cardOf( $get( 'ann', '/portal/exercises?item='. $item['scales'] ) );
-check( 'a file that Files carries as gone is a sentence in the place of the player and of the link that saves it: the other media stay', str_contains( $goneCard, '<li class="crm-ex__file crm-ex__file--gone">' ) && str_contains( $goneCard, 'Die Datei ist nicht mehr da.' ) && str_contains( $goneCard, '<audio' ) === false && str_contains( $goneCard, '/file/'. $sound ) === false
+check( 'a file that Files carries as gone is a sentence in the place of the player and of the link that saves it: the other media stay', str_contains( $goneCard, '<li class="crm-ex__file crm-ex__file--gone">' ) && str_contains( $goneCard, shippedPiece( '/feature/crm-exercises/portal/gone' ) ) && str_contains( $goneCard, '<audio' ) === false && str_contains( $goneCard, '/file/'. $sound ) === false
 	&& str_contains( $goneCard, '<video' ) && str_contains( $goneCard, '/file/'. $sheet ) );
 $english = $cardOf( $get( 'ann', '/portal/exercises?item='. $item['scales'], [ 'locale' => 'en_US' ] ) );
-check( '...and in English', str_contains( $english, 'This file is gone.' ) );
+check( '...and in English', str_contains( $english, shippedPiece( '/feature/crm-exercises/portal/gone', 'en_US' ) ) );
 $path = peTx( $where, static fn( array &$a ): ?string => \Nino\Modules\Files::path( $a, (string) peRows( $where, 'SELECT file FROM exercise_media WHERE id = :id', [ 'id' => $film ] )[0]['file'] ) );
 rename( (string) $path, $path. '.away' );
 check( 'a file whose bytes are not on the disk is that sentence as well, and no address of it is offered', str_contains( (string) $cardOf( $get( 'ann', '/portal/exercises?item='. $item['scales'] ) ), '/file/'. $film ) === false && substr_count( $cardOf( $get( 'ann', '/portal/exercises?item='. $item['scales'] ) ), 'crm-ex__file--gone' ) === 2 );
@@ -310,7 +349,7 @@ echo "The exercise that is gone, the type that cannot be read\n";
 $type = (string) file_get_contents( $where. '/private/elements/crm-exercises.php' );
 file_put_contents( $where. '/private/elements/crm-exercises.php', "<?php\nreturn 'broken';\n" );
 $broken = $get( 'ann', '/portal/exercises' );
-check( 'a type that cannot be read is said: the exercises cannot be loaded at the moment - never that there are none; no list, no card, no form', $broken[0] === 200 && $has( $broken, 'Die Übungen lassen sich gerade nicht laden.' ) && $has( $broken, 'Im Moment hat' ) === false && $rowsOf( $broken ) === [] && $has( $broken, '<form class="crm-ex__form"' ) === false && ninoWarnings() === [] );
+check( 'a type that cannot be read is said: the exercises cannot be loaded at the moment - never that there are none; no list, no card, no form', $broken[0] === 200 && $has( $broken, shippedPiece( '/feature/crm-exercises/portal/unavailable' ) ) && $has( $broken, shippedPiece( '/feature/crm-exercises/portal/empty' ) ) === false && $rowsOf( $broken ) === [] && $has( $broken, '<form class="crm-ex__form"' ) === false && ninoWarnings() === [] );
 check( '...and the entry of the navigation is there, so that the page can say it', preg_match( '~<a[^>]*href="/portal/exercises"~', (string) $get( 'dan', '/portal' )[2] ) === 1 );
 file_put_contents( $where. '/private/elements/crm-exercises.php', $type );
 $fine = $get( 'ann', '/portal/exercises' );
@@ -319,13 +358,13 @@ $onlyGone = $get( 'ann', '/portal/exercises' );
 peRun( $where, 'DELETE FROM exercise_items WHERE client_id = :c AND exercise <> \'00099\'', [ 'c' => $ids['ada'] ] );
 peRun( $where, 'UPDATE exercise_plans SET text = \'\' WHERE client_id = :c', [ 'c' => $ids['ada'] ] );
 $bare = $get( 'ann', '/portal/exercises' );
-check( 'a plan whose every exercise is gone is the sentence that nothing is assigned, and a 200', $bare[0] === 200 && $has( $bare, 'Im Moment hat' ) && $rowsOf( $bare ) === [] && $onlyGone[0] === 200 );
+check( 'a plan whose every exercise is gone is the sentence that nothing is assigned, and a 200', $bare[0] === 200 && $has( $bare, shippedPiece( '/feature/crm-exercises/portal/empty' ) ) && $rowsOf( $bare ) === [] && $onlyGone[0] === 200 );
 
 echo "No plan, a text only\n";
 
 $dan = $get( 'dan', '/portal/exercises' );
 $cleo = $get( 'cleo', '/portal/exercises' );
-check( 'a client with no plan is told that nothing is assigned yet, in a 200 and with no list; a client with a text and no assignment has the text over that sentence', $dan[0] === 200 && $has( $dan, 'Im Moment hat' ) && $rowsOf( $dan ) === [] && $cleo[0] === 200 && $has( $cleo, '<p class="crm-ex__lead">Only a text</p>' ) && $has( $cleo, 'Im Moment hat' ) );
+check( 'a client with no plan is told that nothing is assigned yet, in a 200 and with no list; a client with a text and no assignment has the text over that sentence', $dan[0] === 200 && $has( $dan, shippedPiece( '/feature/crm-exercises/portal/empty' ) ) && $rowsOf( $dan ) === [] && $cleo[0] === 200 && $has( $cleo, '<p class="crm-ex__lead">Only a text</p>' ) && $has( $cleo, shippedPiece( '/feature/crm-exercises/portal/empty' ) ) );
 $entry = static fn( array $r ): bool => preg_match( '~<a[^>]*href="/portal/exercises"~', (string) $r[2] ) === 1;
 check( 'the entry of the navigation is there for a client who has an assignment whose exercise there is, or a text for the page, and not for one who has neither - nor for one whose every assignment is of an exercise that is gone', $entry( $get( 'bob', '/portal' ) ) === true && $entry( $get( 'cleo', '/portal' ) ) === true && $entry( $get( 'dan', '/portal' ) ) === false && $entry( $get( 'ann', '/portal' ) ) === false );
 
@@ -345,7 +384,7 @@ check( 'a post marks the assignment: a 303 to the page with the assignment, the 
 	$r[0] === 303 && $locate( $r ) === '/portal/exercises?item='. $scales. '&done-state=done#exercise-'. $scales && $marks() === [ [ $scales, 'ann', '' ] ] && $adaLog( 'exercise-done' ) === [ [ 'exercise-done', (string) $scales, 'ann@example.org', [ 'title' => 'Scales', 'day' => '' ] ] ] );
 check( 'the mark is the account\'s own: the other account of the client sees the assignment as not done, and shows it by default', $rowsOf( $get( 'ann2', '/portal/exercises' ) )[0][0] === 'crm-ex__row--current' && $shownOf( $get( 'ann2', '/portal/exercises' ) ) === $scales && str_contains( $cardOf( $get( 'ann2', '/portal/exercises?item='. $scales ) ), 'crm-ex__card--done' ) === false );
 $landed = $get( 'ann', $locate( $r ) );
-check( 'the page it leads to says so in the card of the assignment, and the assignment is done: its row is dimmed, its card too, and the next open one is not the one shown by default', $landed[0] === 200 && str_contains( $cardOf( $landed ), 'Als erledigt markiert.' ) && str_contains( $cardOf( $landed ), 'crm-note--success' ) && $shownOf( $landed ) === $scales && $shownOf( $get( 'ann', '/portal/exercises' ) ) === $item['arpeggios'] );
+check( 'the page it leads to says so in the card of the assignment, and the assignment is done: its row is dimmed, its card too, and the next open one is not the one shown by default', $landed[0] === 200 && str_contains( $cardOf( $landed ), shippedPiece( '/feature/crm-exercises/portal/state-done' ) ) && str_contains( $cardOf( $landed ), 'crm-note--success' ) && $shownOf( $landed ) === $scales && $shownOf( $get( 'ann', '/portal/exercises' ) ) === $item['arpeggios'] );
 $second = $post( 'ann', $on( $scales ) );
 check( 'the same post a second time changes nothing and is answered as the first: one row, one line of the logbook, the same address', $locate( $second ) === $locate( $r ) && $second[0] === 303 && count( $marks() ) === 1 && count( $adaLog( 'exercise-%done' ) ) === 1 );
 $r2 = $post( 'ann2', $on( $scales ) );
@@ -355,7 +394,7 @@ check( 'the other account of the client marks the same assignment as its own: tw
 $undo = $post( 'ann', $off( $scales ) );
 check( 'taking the mark back deletes the row of that account and no other, says so, and writes one line - the second takes nothing back and writes none', $undo[0] === 303 && $locate( $undo ) === '/portal/exercises?item='. $scales. '&done-state=undone#exercise-'. $scales && $marks() === [ [ $scales, 'ann2', '' ] ] && count( $adaLog( 'exercise-undone' ) ) === 1
 	&& $locate( $post( 'ann', $off( $scales ) ) ) === $locate( $undo ) && count( $adaLog( 'exercise-undone' ) ) === 1 && $marks() === [ [ $scales, 'ann2', '' ] ] );
-check( 'the page after it says so, and the assignment is not done for the account that took the mark back', str_contains( $cardOf( $get( 'ann', $locate( $undo ) ) ), 'Markierung zurückgenommen.' ) && $rowsOf( $get( 'ann', '/portal/exercises' ) )[0][0] === 'crm-ex__row--current' );
+check( 'the page after it says so, and the assignment is not done for the account that took the mark back', str_contains( $cardOf( $get( 'ann', $locate( $undo ) ) ), shippedPiece( '/feature/crm-exercises/portal/state-undone' ) ) && $rowsOf( $get( 'ann', '/portal/exercises' ) )[0][0] === 'crm-ex__row--current' );
 peRun( $where, 'DELETE FROM exercise_done' );
 peRun( $where, 'DELETE FROM logbook WHERE source = \'crm-exercises\' AND kind IN ( \'exercise-done\', \'exercise-undone\' )' );
 
@@ -501,14 +540,14 @@ check( 'the lines are about the client of the account and nobody else\'s: the lo
 
 echo "What the page says after a post\n";
 
-$states = [ 'done' => [ 'Als erledigt markiert.', 'Marked as done.', 'success' ], 'undone' => [ 'Markierung zurückgenommen.', 'Mark taken back.', 'success' ], 'expired' => [ 'Die Seite war zu lange geöffnet', 'The page was open too long', 'warning' ], 'limit' => [ 'zu viele Versuche', 'too many attempts', 'warning' ], 'invalid' => [ 'lässt sich so nicht abhaken', 'be marked that way', 'warning' ] ];
+$states = [ 'done' => [ shippedPiece( '/feature/crm-exercises/portal/state-done' ), shippedPiece( '/feature/crm-exercises/portal/state-done', 'en_US' ), 'success' ], 'undone' => [ shippedPiece( '/feature/crm-exercises/portal/state-undone' ), shippedPiece( '/feature/crm-exercises/portal/state-undone', 'en_US' ), 'success' ], 'expired' => [ shippedPiece( '/feature/crm-exercises/portal/state-expired' ), shippedPiece( '/feature/crm-exercises/portal/state-expired', 'en_US' ), 'warning' ], 'limit' => [ shippedPiece( '/feature/crm-exercises/portal/state-limit' ), shippedPiece( '/feature/crm-exercises/portal/state-limit', 'en_US' ), 'warning' ], 'invalid' => [ shippedPiece( '/feature/crm-exercises/portal/state-invalid' ), shippedPiece( '/feature/crm-exercises/portal/state-invalid', 'en_US' ), 'warning' ] ];
 $said = [];
 
 foreach( $states as $state => [ $de, $en, $tone ] ) {
 
 	$one = $cardOf( $get( 'ann', '/portal/exercises?item='. $scales. '&done-state='. $state ) );
 	$two = $cardOf( $get( 'ann', '/portal/exercises?item='. $scales. '&done-state='. $state, [ 'locale' => 'en_US' ] ) );
-	$said[$state] = str_contains( $one, $de ) && str_contains( $two, $en ) && str_contains( $one, 'crm-note--'. $tone );
+	$said[$state] = str_contains( $one, $de ) && str_contains( $two, $en ) && $de !== $en && str_contains( $one, 'crm-note--'. $tone );
 }
 
 check( 'each state of a post is a sentence in the card, in both languages, a success or a warning: '. implode( ', ', array_keys( $states ) ), array_filter( $said, static fn( bool $ok ): bool => $ok === false ) === [] );
@@ -619,7 +658,7 @@ $hostPage = $get( 'ann', '/exercises', [ 'server' => [ 'HTTP_HOST' => 'portal.ex
 $hostPost = $post( 'ann', $on( $scales ), [ 'server' => [ 'HTTP_HOST' => 'portal.example.org' ] ] );
 $hostLanded = $get( 'ann', $locate( $hostPost ), [ 'server' => [ 'HTTP_HOST' => 'portal.example.org' ] ] );
 check( 'on the host of the portal the page is the page of that host: its links are the paths of the host, its form posts to the path the host owns - and the post goes through there and leads back to a page of the host that is there', $hostPage[0] === 200 && str_contains( (string) $hostPage[2], 'href="/exercises?item='. $scales. '#exercise-'. $scales. '"' ) && str_contains( (string) $hostPage[2], '<form class="crm-ex__form" method="post" action="/.crm/exercises/done" data-ex-form>' )
-	&& $hostPost[0] === 303 && str_starts_with( $locate( $hostPost ), '/portal/exercises?item='. $scales ) && $hostLanded[0] === 200 && str_contains( $cardOf( $hostLanded ), 'Als erledigt markiert.' ) );
+	&& $hostPost[0] === 303 && str_starts_with( $locate( $hostPost ), '/portal/exercises?item='. $scales ) && $hostLanded[0] === 200 && str_contains( $cardOf( $hostLanded ), shippedPiece( '/feature/crm-exercises/portal/state-done' ) ) );
 $set( 'portal_host', '' );
 peRun( $where, 'DELETE FROM exercise_done' );
 
@@ -642,7 +681,7 @@ foreach( $matrix as $label => $only ) {
 	$names = array_slice( array_column( $rowsOf( $list ), 3 ), 0, 3 );
 	$marked = $post( 'ann', $on( $item['scales'] ) );
 	$after = $get( 'ann', $locate( $marked ) );
-	check( $label. ': the page is the list of the plan with the exercise of the first assignment and its five media, and the form marks it as done: a 303, a row for the account, and the page says it', $list[0] === 200 && $names === $wanted && $shownOf( $list ) === $item['scales'] && substr_count( $cardOf( $list ), 'class="crm-ex__file ' ) === 4 && $marked[0] === 303 && $marks() === [ [ $item['scales'], 'ann', '' ] ] && str_contains( $cardOf( $after ), 'Als erledigt markiert.' ) && ninoWarnings() === [] );
+	check( $label. ': the page is the list of the plan with the exercise of the first assignment and its five media, and the form marks it as done: a 303, a row for the account, and the page says it', $list[0] === 200 && $names === $wanted && $shownOf( $list ) === $item['scales'] && substr_count( $cardOf( $list ), 'class="crm-ex__file ' ) === 4 && $marked[0] === 303 && $marks() === [ [ $item['scales'], 'ann', '' ] ] && str_contains( $cardOf( $after ), shippedPiece( '/feature/crm-exercises/portal/state-done' ) ) && ninoWarnings() === [] );
 	check( $label. ': the entry of the navigation is there for the client with a plan and for nobody else, and no other package has taken its place or its key', preg_match( '~<a[^>]*href="/portal/exercises"~', (string) $get( 'bob', '/portal' )[2] ) === 1 && preg_match( '~<a[^>]*href="/portal/exercises"~', (string) $get( 'dan', '/portal' )[2] ) === 0 );
 }
 
@@ -688,7 +727,7 @@ $drop( 'Files' );
 $noFiles = $get( 'ann', '/portal/exercises' );
 $noFilesPost = $post( 'ann', $on( $item['arpeggios'] ) );
 $noFilesCard = $cardOf( $noFiles );
-check( 'with Files off the page and the form go: the list, the text, the description, a link and the sentence that the files cannot be loaded - and no player, no image, no address of a file; the mark is written', $noFiles[0] === 200 && array_column( $rowsOf( $noFiles ), 3 ) === array_column( $rowsOf( $beforeOff ), 3 ) && str_contains( $noFilesCard, 'Die Dateien lassen sich gerade nicht laden.' ) && str_contains( $noFilesCard, 'crm-ex__file--link' ) && str_contains( $noFilesCard, '<video' ) === false && str_contains( $noFilesCard, '<img' ) === false && str_contains( $noFilesCard, '/.crm/exercises/file/' ) === false
+check( 'with Files off the page and the form go: the list, the text, the description, a link and the sentence that the files cannot be loaded - and no player, no image, no address of a file; the mark is written', $noFiles[0] === 200 && array_column( $rowsOf( $noFiles ), 3 ) === array_column( $rowsOf( $beforeOff ), 3 ) && str_contains( $noFilesCard, shippedPiece( '/feature/crm-exercises/portal/files-unreadable' ) ) && str_contains( $noFilesCard, 'crm-ex__file--link' ) && str_contains( $noFilesCard, '<video' ) === false && str_contains( $noFilesCard, '<img' ) === false && str_contains( $noFilesCard, '/.crm/exercises/file/' ) === false
 	&& $noFilesPost[0] === 303 && $marks() === [ [ $item['arpeggios'], 'ann', '' ] ] && ninoWarnings() === [] );
 file_put_contents( $where. '/private/config.php', $modulesBefore );
 clearstatcache();
@@ -717,7 +756,7 @@ else {
 	peExercise( $race, $raceOwner, '00009', 'Raced' );
 	$temp = $race. '/race';
 	mkdir( $temp, 0755, true );
-	$rounds = max( 1, (int) ( getenv( 'PE_ROUNDS' ) ?: 200 ) );
+	$rounds = max( 1, (int) ( getenv( 'PE_ROUNDS' ) ?: ninoRounds( 20, 200 ) ) );
 	$broken = [];
 	$orders = [ 'marked' => 0, 'deleted' => 0 ];
 

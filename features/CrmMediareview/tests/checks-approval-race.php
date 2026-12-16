@@ -162,7 +162,7 @@ check( 'a project that is set done while the approval waits for the write lock i
 cfSignIn( $w5, 'admin@example.org' );
 $mails5 = [];
 cfTransport( $w5, $mails5 );
-$rounds = 200;
+$rounds = ninoRounds( 20, 200 );
 $L = $run( 'L', 'loop', [ 'where' => $where5 ] );
 $start( $L );
 $ops = [ 'delete', 'move', 'rename', 'client-delete' ];
@@ -210,7 +210,7 @@ for( $round = 1; $round <= $rounds; $round++ ) {
 touch( $L['go']. '-stop' );
 $loop = $answerOf( $L );
 ksort( $table );
-check( 'in 200 rounds of an approval against the deletion, the move and the renaming of its file and the deletion of its client, each round is either approved with the change refused - the file as it was, its record there - or changed with no record, and a client that is deleted leaves no record: no round had both', $wrong === [] && array_sum( $table ) === $rounds && ( $loop['warnings'] ?? [ 'x' ] ) === [] );
+check( 'in '. $rounds. ' rounds of an approval against the deletion, the move and the renaming of its file and the deletion of its client, each round is either approved with the change refused - the file as it was, its record there - or changed with no record, and a client that is deleted leaves no record: no round had both', $wrong === [] && array_sum( $table ) === $rounds && ( $loop['warnings'] ?? [ 'x' ] ) === [] );
 echo '  rounds: '. json_encode( $table ). "\n";
 
 if( $wrong !== [] )

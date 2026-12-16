@@ -79,6 +79,9 @@ function ptRequest( string $sandbox, ?array $session = null, array $set = [] ): 
 
 	$appData = [ './nino/uid' => $sandbox ];
 	\Nino\AppData::prepare( $appData );
+
+	// A connection of the suite waits one second for a lock another process holds, not the five of a site (Db::BUSY): what holds the file for longer than the wait holds it until it is told to let go
+	$appData['./crm/db/wait'] = 1000;
 	$appData['./nino/filesystem/path']				= $sandbox;
 	$appData['./nino/filesystem/configpath']	= $sandbox. '/private';
 	$appData['./nino/filesystem/contentpath']	= $sandbox. '/private';
@@ -414,6 +417,32 @@ function ptSwitch( string $where, string $key, bool $active ): void {
 	}, [] );
 }
 
+/**
+ *	The colour the first :root rule of a stylesheet says for a token, in the light or the dark palette, followed through its variables: what the standard of the kernel is, read from
+ *	Nino.css, so that the suite holds no value of the stylesheet
+ *
+ *	@param		string		$css
+ *	@param		string		$name					A token, '--brand-accent-base'
+ *	@param		int				$side					0 the light palette, 1 the dark one
+ *	@param		int				$depth
+ *
+ *	@return 	string										'#rrggbb', '' where the rule says no colour
+ */
+function ptSays( string $css, string $name, int $side = 0, int $depth = 0 ): string {
+
+	preg_match( '/:root\s*\{([^}]*)\}/', (string) preg_replace( '~/\*.*?\*/~s', '', $css ), $rule );
+	preg_match_all( '/(--[a-z0-9-]+)\s*:\s*([^;]+);/', $rule[1] ?? '', $found, PREG_SET_ORDER );
+	$value = trim( (string) ( array_column( $found, 2, 1 )[$name] ?? '' ) );
+	$value = preg_match( '/^light-dark\(\s*(.+?)\s*,\s*(.+?)\s*\)$/s', $value, $pair ) === 1 ? $pair[$side + 1] : $value;
+
+	if( preg_match( '/^var\(\s*(--[a-z0-9-]+)\s*\)$/', $value, $var ) === 1 )
+		return $depth < 4 ? ptSays( $css, $var[1], $side, $depth + 1 ) : '';
+
+	$value = preg_match( '/^#([0-9a-f])([0-9a-f])([0-9a-f])$/i', $value, $short ) === 1 ? '#'. $short[1]. $short[1]. $short[2]. $short[2]. $short[3]. $short[3] : $value;
+
+	return preg_match( '/^#[0-9a-f]{6}$/iD', $value ) === 1 ? strtolower( $value ) : '';
+}
+
 $features = sys_get_temp_dir(). '/nino-crm-portal-pages-features-'. bin2hex( random_bytes( 6 ) );
 mkdir( $features, 0755, true );
 register_shutdown_function( static function() use ( $features ): void {
@@ -432,6 +461,45 @@ ptCopy( $catalogue. '/CrmPortal/tests/fixtures/CrmPortalBrand', $features. '/Crm
 defined( 'NINO_FEATURES_DIR' ) === false || exit( "crm-portal-pages-smoke.php names its own features directory: NINO_FEATURES_DIR is defined already\n" );
 define( 'NINO_FEATURES_DIR', $features );
 require $root. '/tests/harness.php';
+
+/**	The words that ship - of the feature, of the features beside it and of the kernel - as the text files have them: what a page says is held against them, and no wording is spelled out in this suite.
+	shippedWord() is the text of a key with its placeholders filled - a key without a text ends the run -, shippedPiece() the longest run of it between
+	its placeholders and the characters a page writes as entities: what a page shows of it whatever is put in	*/
+function shippedWord( string $key, array $with = [], string $locale = 'de_DE' ): string {
+
+	static $words = [];
+
+	if( isset( $words[$locale] ) === false ) {
+
+		// The files of the feature itself first, then those of the features beside it and of the kernel: a key the feature has is never read from another
+		$root = getenv( 'NINO_ROOT' ) ?: dirname( __DIR__, 3 );
+		$words[$locale] = [];
+
+		foreach( [ dirname( __DIR__ ). '/', dirname( __DIR__, 2 ). '/*/', $root. '/_admin/', $root. '/_admin/Nino/Modules/*/', $root. '/_nino/Nino/Modules/*/' ] as $base )
+			foreach( [ 'install/text', 'text', 'Surface/text' ] as $dir )
+				foreach( glob( $base. $dir. '/'. $locale. '.php' ) ?: [] as $file )
+					$words[$locale] += (array) include $file;
+	}
+
+	$said = $words[$locale]['[['. $key. ']]'] ?? $words[$locale][$key] ?? null;
+
+	if( is_string( $said ) === false || trim( $said ) === '' )
+		throw new \RuntimeException( 'no text for '. $key. ' in '. $locale );
+
+	return strtr( $said, $with );
+}
+
+function shippedPiece( string $key, string $locale = 'de_DE' ): string {
+
+	// A page writes & < > " and ' as entities: a run of the text ends at them as it ends at a placeholder
+	$parts = preg_split( '~\{[a-z-]+\}|%[sdn]|[&<>"\']~', shippedWord( $key, [], $locale ) ) ?: [ '' ];
+	usort( $parts, static fn( string $a, string $b ): int => strlen( $b ) <=> strlen( $a ) );
+
+	if( trim( $parts[0] ) === '' )
+		throw new \RuntimeException( 'no run of text in '. $key. ' in '. $locale );
+
+	return trim( $parts[0] );
+}
 require_once $root. '/tests/fixtures/faultfs.php';
 
 date_default_timezone_set( 'UTC' );
@@ -552,9 +620,9 @@ check( '...the bundles of the portal are linked after the bundle of the site, an
 	return $style !== false && $own !== false && $style < $own && strpos( $html, '/.cache/crm-portal.js' ) !== false;
 } )() );
 $dump( 'door', $door );
-check( '...and it is headed with the title of the portal, not with the one of the sign-in page of the site', preg_match( '~<h1 class="crm-head__title">(Dein Kundenportal|Your client portal)</h1>~', (string) $door[2] ) === 1 );
+check( '...and it is headed with the title of the portal, not with the one of the sign-in page of the site', preg_match( '~<h1 class="crm-head__title">('. preg_quote( shippedWord( '/_nino/webpage/portal/title' ), '~' ). '|'. preg_quote( shippedWord( '/_nino/webpage/portal/title', [], 'en_US' ), '~' ). ')</h1>~', (string) $door[2] ) === 1 );
 preg_match( '~<title>([^<]*)</title>~', (string) $door[2], $doorTitle );
-check( '...and the title of the page is the one of the portal too, not the name of the sign-in page of Members', isset( $doorTitle[1] ) && preg_match( '~^(Dein Kundenportal|Your client portal) \\| ~', $doorTitle[1] ) === 1 && str_contains( $doorTitle[1], 'Members' ) === false && str_contains( $doorTitle[1], 'Mitglieder' ) === false );
+check( '...and the title of the page is the one of the portal too, not the name of the sign-in page of Members', isset( $doorTitle[1] ) && preg_match( '~^('. preg_quote( shippedWord( '/_nino/webpage/portal/title' ), '~' ). '|'. preg_quote( shippedWord( '/_nino/webpage/portal/title', [], 'en_US' ), '~' ). ') \\| ~', $doorTitle[1] ) === 1 && str_contains( $doorTitle[1], shippedWord( '/_nino/webpage/.members/title', [], 'en_US' ) ) === false && str_contains( $doorTitle[1], shippedWord( '/_nino/webpage/.members/title' ) ) === false );
 $visit = $get( $visitor, '/portal' );
 check( 'the start page is the door for a visitor as well', $visit[0] === 401 && $has( $visit, 'crm-door__card' ) );
 
@@ -582,7 +650,7 @@ if( ( getenv( 'PT_DUMP' ) ?: '' ) !== '' ) {
 check( 'the bundle of the portal is built where the page links it, holds the sheet of the portal in the layer nino.components and the script of it is built too; the sheet of the site does not hold it',
 	strlen( $bundle ) > 20000 && str_contains( $bundle, 'nino.components' ) && preg_match( '~@layer\\s+nino\\.components\\s*\\{~', $bundle ) === 1 && str_contains( $bundle, '.crm-bar' ) && strlen( $scripts ) > 500 && str_contains( $style, '.crm-bar' ) === false );
 $dataEn = $get( $adaSes, '/portal/my-data' );
-check( 'the page of the data is there in both languages, each with the title of its language', $data[0] === 200 && $dataEn[0] === 200 && $has( $data, 'lang="de' ) && $has( $dataEn, 'lang="en' ) && $has( $data, '<title>Meine Daten' ) && $has( $dataEn, '<title>My data' ) );
+check( 'the page of the data is there in both languages, each with the title of its language', $data[0] === 200 && $dataEn[0] === 200 && $has( $data, 'lang="de' ) && $has( $dataEn, 'lang="en' ) && $has( $data, '<title>'. shippedWord( '/_nino/webpage/portal/my-data/title' ) ) && $has( $dataEn, '<title>'. shippedWord( '/_nino/webpage/portal/my-data/title', [], 'en_US' ) ) && shippedWord( '/_nino/webpage/portal/my-data/title' ) !== shippedWord( '/_nino/webpage/portal/my-data/title', [], 'en_US' ) );
 check( 'the page of the data holds the form of the address, the card of the sign-in address, of the privacy policy and of the language, each form with the token of the session',
 	$has( $data, 'action="/.crm/portal/data"' ) && $has( $data, 'action="/.crm/portal/address"' ) && $has( $data, 'action="/.crm/portal/devices"' ) && $has( $data, 'action="/.crm/portal/language"' ) && $has( $data, 'id="crm-language"' ) && $has( $data, 'crm-data__privacy' )
 	&& $tokens( $data ) >= 5 && $forms( $data ) >= 5 );
@@ -753,7 +821,7 @@ $looseToken = ptAsk( $w, static fn( array &$a ): string => (string) preg_replace
 ptServe( $w, $looseSes, '/.members/login?t='. $looseToken );
 ptServe( $w, $looseSes, '/.members/confirm', 'POST', [ 'token' => $looseToken ] );
 $looseHome = $get( $looseSes, '/portal' );
-check( 'a member that belongs to no client is not offered the way in that leads back to the door: the door says there is nothing to open, with the sign-out of Members left to the account', $looseHome[0] === 200 && preg_match( '~(Dieses Konto gehört zu keinem Kunden|This account does not belong to a client)~', (string) $looseHome[2] ) === 1 );
+check( 'a member that belongs to no client is not offered the way in that leads back to the door: the door says there is nothing to open, with the sign-out of Members left to the account', $looseHome[0] === 200 && preg_match( '~('. preg_quote( shippedPiece( '/feature/crm-portal/door/no-client' ), '~' ). '|'. preg_quote( shippedPiece( '/feature/crm-portal/door/no-client', 'en_US' ), '~' ). ')~', (string) $looseHome[2] ) === 1 );
 $looseBody = (string) $looseHome[2];
 check( '...and no link to the start page in the door', str_contains( $looseBody, 'crm-door' ) && str_contains( $looseBody, 'crm-door__enter' ) === false );
 
@@ -910,11 +978,11 @@ $waitingGate = $gateOf( $tomSes );
 check( 'the gate draws its content for a client that may read it, and for nobody else: a visitor gets the door and a client with data that a package needs gets the sentence that says so - neither gets the content',
 	$readyGate[0] === 200 && $has( $readyGate, 'GATE-SECRET' ) && $has( $readyGate, 'class="crm-area"' )
 	&& $visitorGate[0] === 200 && $has( $visitorGate, 'GATE-SECRET' ) === false && $has( $visitorGate, 'crm-door' )
-	&& $waitingGate[0] === 200 && $has( $waitingGate, 'GATE-SECRET' ) === false && $has( $waitingGate, 'Deine Anschrift für Angebot und Rechnung' ) );
+	&& $waitingGate[0] === 200 && $has( $waitingGate, 'GATE-SECRET' ) === false && $has( $waitingGate, shippedPiece( '/feature/crm-portal/gate/data' ) ) );
 $tomData = ptServe( $w3, $tomSes, '/portal/my-data', 'GET', [], [ 'draw' => true ] );
 $tomOther = ptServe( $w3, $tomSes, '/portal/probe', 'GET', [], [ 'draw' => true ] );
 check( 'a client that has to give data a package needs finds the sentence on the page of the data, where the form is, and is led there from every other page',
-	$tomData[0] === 200 && str_contains( (string) $tomData[2], 'crm-data__gate' ) && preg_match( '~(Anschrift für Angebot und Rechnung|your address for quotes and invoices)~', (string) $tomData[2] ) === 1 && $tomOther[0] === 303 && str_ends_with( (string) ( $tomOther[1]['Location'] ?? '' ), '/portal/meine-daten?next=%2Fportal%2Fprobe' ) );
+	$tomData[0] === 200 && str_contains( (string) $tomData[2], 'crm-data__gate' ) && preg_match( '~('. preg_quote( shippedPiece( '/feature/crm-portal/gate/data' ), '~' ). '|'. preg_quote( shippedPiece( '/feature/crm-portal/gate/data', 'en_US' ), '~' ). ')~', (string) $tomData[2] ) === 1 && $tomOther[0] === 303 && str_ends_with( (string) ( $tomOther[1]['Location'] ?? '' ), '/portal/meine-daten?next=%2Fportal%2Fprobe' ) );
 
 // =====================================================================================================================================================================================================================
 // The start page, the projects, the greeting, the lightbox of the first visit, the app and the foot
@@ -995,7 +1063,7 @@ check( 'a key figure of the point tile is a link in the row over the cards, its 
 	preg_match( '~<li class="crm-kpis__item"><a class="crm-kpi crm-card crm-card--link crm-kpi--warn" href="/portal/probe" data-kpi="probe"><span class="crm-kpi__label">Probe-Zahl</span><span class="crm-kpi__value">7 &lt;b&gt;</span><span class="crm-kpi__sub">things &#91;csrf\]</span></a></li>~', (string) $start[2] ) === 1
 	&& substr_count( (string) $start[2], 'class="crm-kpis__item"' ) === 1 );
 check( 'the rows of the point action stand in the first card, five of them and the line "and three more" that leads to the sixth, each as text with its pill in the tone it says - a row with no title, one that leaves the portal and a pill that is no text are left out with a warning',
-	substr_count( (string) $start[2], 'href="/portal/probe?row=' ) === 6 && $has( $start, 'href="/portal/probe?row=6">… und 3 weitere</a>' ) && $has( $start, 'crm-pill--danger">Important' ) && $has( $start, 'crm-pill--success">neu' )
+	substr_count( (string) $start[2], 'href="/portal/probe?row=' ) === 6 && $has( $start, 'href="/portal/probe?row=6">'. shippedWord( '/feature/crm-portal/start/action-more', [ '{count}' => '3' ] ). '</a>' ) && str_contains( shippedWord( '/feature/crm-portal/start/action-more' ), '{count}' ) && $has( $start, 'crm-pill--danger">Important' ) && $has( $start, 'crm-pill--success">'. shippedWord( '/feature/crm-portal/start/pill-new' ) )
 	&& $has( $start, 'Do &lt;script&gt;alert(1)&lt;/script&gt; 1 &#91;csrf]' ) && $has( $start, 'meta &#91;&#91;/project/company/general/name]]' ) && $has( $start, 'evil.example' ) === false
 	&& count( array_filter( $startWarned, static fn( string $w ): bool => str_contains( $w, 'a row of the start page (probe-bad)' ) ) ) === 4 );
 check( 'what is new is no news at the first visit: the account has no mark, so there is no card of it and no number in the greeting, though a package says two things are new', $has( $start, 'data-card="fresh"' ) === false && $has( $start, 'Probe-Sache' ) === false && $has( $start, 'crm-greeting__facts' ) );
@@ -1004,7 +1072,7 @@ check( 'what is new is no news at the first visit: the account has no mark, so t
 ptAsk( $w4, static fn( array &$a ): mixed => \Nino\Modules\Crm\Db::exec( $a, 'UPDATE client_accounts SET visited_before = :b, visited = :v WHERE member_id = :m', [ 'b' => '2026-03-03T08:00:00Z', 'v' => '2026-03-03T09:00:00Z', 'm' => $annAcc['id'] ] ) );
 $marked = $g4( $annSes, '/portal' );
 check( 'with a visit before, the card of what is new says what the package says - two things, in the words of its number, with the way the package gave - and so does the greeting, after the day of the last visit',
-	preg_match( '~data-card="fresh">.*?<a class="crm-start__link" href="/portal/probe\?new=1">.*?<span class="crm-start__text">2 neue Probe-Sachen</span>~s', (string) $marked[2] ) === 1 && $has( $marked, 'Zuletzt warst Du gestern hier · Für Dich gibt es 2 neue Probe-Sachen' )
+	preg_match( '~data-card="fresh">.*?<a class="crm-start__link" href="/portal/probe\?new=1">.*?<span class="crm-start__text">2 neue Probe-Sachen</span>~s', (string) $marked[2] ) === 1 && $has( $marked, shippedWord( '/feature/crm-portal/greeting/yesterday' ). ' · Für Dich gibt es 2 neue Probe-Sachen' )
 	&& $has( $marked, 'data-card="fresh"' ) && strpos( (string) $marked[2], 'data-card="action"' ) < strpos( (string) $marked[2], 'data-card="fresh"' ) && strpos( (string) $marked[2], 'data-card="fresh"' ) < strpos( (string) $marked[2], 'data-card="probe"' ) );
 $set4( [ './crm-portal-probe/solo' => false ] );
 $notAlone = $g4( $annSes, '/portal' );
@@ -1050,7 +1118,7 @@ $parts = [ 5 => 'early', 9 => 'morning', 12 => 'noon', 15 => 'afternoon', 19 => 
 check( 'the greeting is the one of the hour - early, morning, noon, afternoon, evening, night, in whole hours of the zone of the site - with the name of the account after it as text', ( static function() use ( $phases, $hello, $parts ): bool {
 
 	foreach( $phases as $hour => $answer )
-		if( str_contains( (string) $answer[2], 'data-part="'. $parts[$hour]. '"' ) === false || str_starts_with( $hello( $answer ), 'Hallo' ) === false && str_starts_with( $hello( $answer ), 'Guten' ) === false || str_contains( $hello( $answer ), '<script>alert("name")' ) === false )
+		if( str_contains( (string) $answer[2], 'data-part="'. $parts[$hour]. '"' ) === false || str_starts_with( $hello( $answer ), shippedWord( '/feature/crm-portal/greeting/hello-'. $parts[$hour] ) ) === false || str_contains( $hello( $answer ), '<script>alert("name")' ) === false )
 			return false;
 
 	return true;
@@ -1085,7 +1153,7 @@ for( $at = 0; $at < 24; $at++ )
 	$withoutName[] = $sentence( ptServe( $w4, $noNameSes, '/portal', 'GET', [], [ 'draw' => true ] ) );
 
 $noNameAnswer = $g4( $noNameSes, '/portal' );
-check( 'an account with no name is greeted with the formula alone, with no comma, and none of the sentences it gets says a name (a sentence with %s is not drawn for it)', $hello( $noNameAnswer ) === 'Guten Morgen' && array_filter( $withoutName, static fn( string $text ): bool => in_array( $text, array_filter( $pool( 'daytime', 'morning', 'de_DE' ), static fn( string $t ): bool => str_contains( $t, '%s' ) === false ), true ) === false ) === [] && count( array_filter( $pool( 'daytime', 'morning', 'de_DE' ), static fn( string $t ): bool => str_contains( $t, '%s' ) ) ) > 0 );
+check( 'an account with no name is greeted with the formula alone, with no comma, and none of the sentences it gets says a name (a sentence with %s is not drawn for it)', $hello( $noNameAnswer ) === shippedWord( '/feature/crm-portal/greeting/hello-morning' ) && array_filter( $withoutName, static fn( string $text ): bool => in_array( $text, array_filter( $pool( 'daytime', 'morning', 'de_DE' ), static fn( string $t ): bool => str_contains( $t, '%s' ) === false ), true ) === false ) === [] && count( array_filter( $pool( 'daytime', 'morning', 'de_DE' ), static fn( string $t ): bool => str_contains( $t, '%s' ) ) ) > 0 );
 // The three lines are the owner's: each is drawn until it is switched off, and with all three off there is no card
 $line = static function( string $key, string $value ) use ( $w4 ): void {
 
@@ -1141,7 +1209,7 @@ check( 'the list of the projects: the open ones first, the one that began last a
 check( 'the page of the projects is in the navigation - the list and the page of one project mark it as the current one, in the German and the English route - and the start page does not',
 	preg_match( '~class="crm-nav__link" href="/portal/projekte" aria-current="page"~', (string) $list[2] ) === 1 && preg_match( '~class="crm-nav__link" href="/portal/projekte" aria-current="page"~', (string) $g4( $annSes, '/portal/projekte?project='. $p1 )[2] ) === 1
 	&& preg_match( '~class="crm-nav__link" href="/portal/projects" aria-current="page"~', (string) $g4( $annSes, '/portal/projects' )[2] ) === 1 && preg_match( '~class="crm-nav__link" href="/portal/projekte" aria-current="page"~', (string) $start[2] ) === 0 );
-check( '...the title of a project is text, its row links the page of the project, the name P-0001 leads the line under it and the state is a word', $masked( $list, 'project' ) && $has( $list, 'href="/portal/projekte?project='. $p1. '"' ) && $has( $list, '<span class="crm-projects__no">P-' ) && $has( $list, 'crm-pill--success">läuft' ) );
+check( '...the title of a project is text, its row links the page of the project, the name P-0001 leads the line under it and the state is a word', $masked( $list, 'project' ) && $has( $list, 'href="/portal/projekte?project='. $p1. '"' ) && $has( $list, '<span class="crm-projects__no">P-' ) && $has( $list, 'crm-pill--success">'. shippedWord( '/feature/crm-portal/projects/state-open' ) ) );
 check( '...where there are open and done projects the pills over the list are in the markup, hidden, with the group of each, and the count says how many there are; ?status=done shows the done ones alone and says so',
 	$has( $list, 'class="crm-filter" role="group"' ) && preg_match( '~<div class="crm-filter"[^>]*hidden>~', (string) $list[2] ) === 1 && $has( $list, '<p class="crm-projects__total"' ) && $has( $list, 'data-group="done"' ) );
 $done = $g4( $annSes, '/portal/projekte?status=done' );
@@ -1167,7 +1235,7 @@ check( 'a project of another client and an id that is none are the list with a s
 $page = $g4( $annSes, '/portal/projekte?project='. $p1 );
 $dump( 'project', $page );
 check( 'the page of a project is headed with the path (the list, then the project) and a title for a screen reader, and holds the overview: title, state, description with its breaks, the details',
-	$page[0] === 200 && $has( $page, 'class="crm-head crm-head--path"' ) && preg_match( '~<a class="crm-crumbs__link" href="/portal/projekte">Projekte</a>~', (string) $page[2] ) === 1 && $has( $page, 'class="crm-overview"' ) && $has( $page, 'Line one &#91;csrf]<br />' ) === false
+	$page[0] === 200 && $has( $page, 'class="crm-head crm-head--path"' ) && $has( $page, '<a class="crm-crumbs__link" href="/portal/projekte">'. shippedWord( '/_nino/webpage/portal/projects/name' ). '</a>' ) && $has( $page, 'class="crm-overview"' ) && $has( $page, 'Line one &#91;csrf]<br />' ) === false
 	&& preg_match( '~<p class="crm-project__description">Line one &#91;csrf\]<br>\s*Line two &lt;b&gt;bold&lt;/b&gt;</p>~', (string) $page[2] ) === 1 && $masked( $page, 'project' ) );
 check( '...the facts are the number, the client and the start, and the lines the packages entered; what a package says of a project is drawn after the portal\'s own lines, and what throws is left out with a warning',
 	preg_match_all( '~crm-overview__fact--([a-z-]+)~', (string) $page[2], $facts ) >= 3 && array_slice( $facts[1], 0, 4 ) === [ 'number', 'client', 'started', 'probe' ] && $has( $page, '<span class="probe-fact">fact</span>' ) && $has( $page, 'probe-need">Album' ) && $has( $page, 'class="probe-button"' ) );
@@ -1238,13 +1306,22 @@ $dinaStart = $g4( $dinaSes, '/portal' );
 $dinaProjects = $g4( $dinaSes, '/portal/projekte' );
 check( 'a client that has to give data a package needs is led to the page of the data from the start page and from the projects, and gets none of the cards', $dinaStart[0] === 303 && str_contains( (string) $location( $dinaStart ), '/portal/meine-daten' ) && $dinaProjects[0] === 303 );
 
-// The lightbox of the first visit
+// The lightbox of the first visit, held to the template the feature ships for German (install/templates/portal-welcome.tpl): its title with the name of the account, as many
+// slides as it has sections, and none of the text of its comments
+$welcome = (string) file_get_contents( $catalogue. '/CrmPortal/install/templates/portal-welcome.tpl' );
+preg_match_all( '~<!--(.*?)-->~s', $welcome, $welcomeNotes );
+$welcomeNotes = array_map( static fn( string $note ): string => trim( (string) strtok( trim( $note ), "\n" ) ), $welcomeNotes[1] );
+$welcomeSlides = preg_match_all( '~<section\b~', (string) preg_replace( '~<!--.*?-->~s', '', $welcome ) );
+$welcomeTitle = preg_match( '~<h2>(.*?)</h2>~s', (string) preg_replace( '~<!--.*?-->~s', '', $welcome ), $welcomeHead ) === 1 && str_contains( $welcomeHead[1], '[[name]]' ) === true ? str_replace( '[[name]]', 'Cleo', $welcomeHead[1] ) : '';
 $first = $g4( $cleoSes, '/portal' );
 $dump( 'welcome', $first );
 check( 'at its first visit an account is greeted with the lightbox: a dialog with the title and the slides of the template of the project in the language of the account, the sections the slides, the lead on the first - with the form that keeps that it was closed',
-	$first[0] === 200 && $has( $first, '<dialog class="crm-welcome" id="crm-welcome"' ) && $has( $first, 'data-crm-welcome="first"' ) && $has( $first, 'data-welcome-count="5"' ) && substr_count( (string) $first[2], 'data-welcome-slide="' ) === 5 && $has( $first, 'Hallo Cleo,' )
-	&& $has( $first, 'action="/.crm/portal/welcome"' ) && preg_match( '~id="crm-welcome-form"[^>]*>(?:(?!</form>).)*name="page" value="/portal"~s', (string) $first[2] ) === 1 && $has( $first, 'nino:template-name' ) === false && $has( $first, 'Dieses' ) === false );
-check( '...the comments of the template are not drawn, {owner} is the name of the site, and the dots and the form are there', $has( $first, '<!--' ) === false && $has( $first, 'Example Studio' ) && $has( $first, 'data-welcome-dot="5"' ) && $has( $first, 'id="crm-welcome-form"' ) );
+	$first[0] === 200 && $has( $first, '<dialog class="crm-welcome" id="crm-welcome"' ) && $has( $first, 'data-crm-welcome="first"' ) && $welcomeSlides > 1 && $has( $first, 'data-welcome-count="'. $welcomeSlides. '"' ) && substr_count( (string) $first[2], 'data-welcome-slide="' ) === $welcomeSlides
+	&& $welcomeTitle !== '' && $has( $first, $welcomeTitle )
+	&& $has( $first, 'action="/.crm/portal/welcome"' ) && preg_match( '~id="crm-welcome-form"[^>]*>(?:(?!</form>).)*name="page" value="/portal"~s', (string) $first[2] ) === 1 && $has( $first, 'nino:template-name' ) === false );
+check( '...the comments of the template are not drawn - the first line of none of them is on the page -, {owner} is the name of the site, and the dots and the form are there', $has( $first, '<!--' ) === false
+	&& count( $welcomeNotes ) > 1 && array_filter( $welcomeNotes, static fn( string $line ): bool => $line === '' || $has( $first, $line ) || $has( $first, htmlspecialchars( $line ) ) ) === []
+	&& $has( $first, 'Example Studio' ) && $has( $first, 'data-welcome-dot="'. $welcomeSlides. '"' ) && $has( $first, 'id="crm-welcome-form"' ) );
 $cleoAcc = ptRows( $w4, 'SELECT member_id, welcomed FROM client_accounts WHERE welcomed = \'\' ORDER BY member_id' );
 $closed = $cleoSes;
 $closeIt = ptServe( $w4, $closed, '/.crm/portal/welcome', 'POST', [ 'page' => '/portal' ] );
@@ -1333,7 +1410,7 @@ check( 'the place of the picture of the icon is a place of the project, a square
 $door4 = $g4( [], '/portal' );
 $dump( 'door4', $door4 );
 check( 'the foot of the door has the links of the law of the site - each in a tab of its own, with a word for a screen reader that says so - the picker of the language and the switch between light and dark; the bar of a client has the switch and no foot',
-	$has( $door4, 'class="crm-gate__foot"' ) && $has( $door4, '<a target="_blank" rel="noopener noreferrer" href="/imprint">Imprint <span class="nino-sr-only">öffnet in neuem Tab</span></a>' ) && $has( $door4, 'class="crm-gate__lang"' ) && $has( $door4, 'class="mode-switch' )
+	$has( $door4, 'class="crm-gate__foot"' ) && $has( $door4, '<a target="_blank" rel="noopener noreferrer" href="/imprint">Imprint <span class="nino-sr-only">'. shippedWord( '/feature/crm-portal/legal/new-tab' ). '</span></a>' ) && $has( $door4, 'class="crm-gate__lang"' ) && $has( $door4, 'class="mode-switch' )
 	&& $has( $start, 'class="crm-gate__foot"' ) === false && preg_match( '~class="crm-bar__tools">.*?class="mode-switch~s', (string) $start[2] ) === 1 );
 $line( 'portal_legal', '1' );
 $legalOn = $g4( $annSes, '/portal' );
@@ -1538,7 +1615,18 @@ $brandApp = static function() use ( $wb ): array {
 };
 $sheet = $features. '/CrmPortalBrand/assets/brand.css';
 $brand = static fn( string $extra = '' ): bool => file_put_contents( $sheet, ":root {\n\t--brand-accent-base: light-dark( #9a4b1d, #86b6f6 );\n\t--brand-ground-base: light-dark( #fbf8f4, #1d1612 );\n\t--brand-ink-base: light-dark( #2b1d14, #f3e9e0 );\n". $extra. "}\n" ) !== false;
-$standard = static fn( array $doc, string $svg, array $bars ): bool => $doc['theme_color'] === '#1c5db8' && $doc['background_color'] === '#f6f6f6' && str_contains( $svg, 'fill="#1c5db8"' ) === true && $bars === [ [ '#ffffff', 'light' ], [ '#15171b', 'dark' ] ];
+
+// The standard of the kernel is what Nino.css says: the accent of the light palette, the grounds of the light and the dark one, and the ground of the app, the light ground a hair
+// (4 %) toward the ink - as a sheet of the suite has it below
+$kernel = (string) file_get_contents( $wb. '/_nino/Nino.css' );
+$kernelSays = [ 'accent' => ptSays( $kernel, '--brand-accent-base' ), 'light' => ptSays( $kernel, '--brand-ground-base' ), 'dark' => ptSays( $kernel, '--brand-ground-base', 1 ), 'ink' => ptSays( $kernel, '--brand-ink-base' ) ];
+$kernelPage = '#';
+
+foreach( [ 1, 3, 5 ] as $at )
+	$kernelPage .= sprintf( '%02x', (int) round( hexdec( substr( $kernelSays['light'], $at, 2 ) ) * .96 + hexdec( substr( $kernelSays['ink'], $at, 2 ) ) * .04 ) );
+
+$standard = static fn( array $doc, string $svg, array $bars ): bool => in_array( '', $kernelSays, true ) === false && $doc['theme_color'] === $kernelSays['accent'] && $doc['background_color'] === $kernelPage
+	&& str_contains( $svg, 'fill="'. $kernelSays['accent']. '"' ) === true && $bars === [ [ $kernelSays['light'], 'light' ], [ $kernelSays['dark'], 'dark' ] ];
 
 $brand();
 [ $doc, $svg, $bars ] = $brandApp();

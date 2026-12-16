@@ -47,6 +47,10 @@ register_shutdown_function( static function() use ( $features ): void {
 
 use Nino\Modules\CrmDocuments\Orders;
 
+// The words of the package, as its text files have them: what a mail says is held against them, and no wording is spelled out here
+$words = [ 'de_DE' => include dirname( __DIR__ ). '/install/text/de_DE.php', 'en_US' => include dirname( __DIR__ ). '/install/text/en_US.php' ];
+$word = static fn( string $name, string $locale = 'de_DE' ): string => (string) $words[$locale]['[[/feature/crm-documents/'. $name. ']]'];
+
 echo "The world\n";
 
 [ $project, $where ] = dpWorld( 'dp-days', [ 'basis', 'members', 'crm', 'pdf', 'crm-documents', 'crm-portal' ] );
@@ -150,7 +154,8 @@ foreach( [ 'the release of an offer, the day it is valid until' => $byOffer, 'th
 		check( 'in the mail of '. $what. ' the day is written in the language of the account ('. $language. '): '. $forms[$language]['until'], isset( $by[$name] ) === true && $only( $by[$name], $language, 'until' ) === true );
 }
 
-check( 'the mails of the accounts are in their languages: German, English, English', str_contains( $byOffer['ann'], 'Angebot' ) && str_contains( $byOffer['uma'], 'Offer' ) && str_contains( $byOffer['bri'], 'Offer' ) );
+check( 'the mails of the accounts are in their languages: German, English, English', str_contains( $byOffer['ann'], $word( 'mail-release/detail-offer' ) ) && str_contains( $byOffer['uma'], $word( 'mail-release/detail-offer', 'en_US' ) ) && str_contains( $byOffer['bri'], $word( 'mail-release/detail-offer', 'en_US' ) )
+	&& $word( 'mail-release/detail-offer' ) !== $word( 'mail-release/detail-offer', 'en_US' ) && $word( 'mail-release/detail-offer' ) !== '' && $word( 'mail-release/detail-offer', 'en_US' ) !== '' );
 
 echo "The pages of the portal\n";
 
@@ -235,7 +240,8 @@ foreach( [ 'de' => [ 'ann', 'de_DE' ], 'us' => [ 'uma', 'en_US' ], 'gb' => [ 'br
 	check( 'the mail that confirms the order to the account of '. $language. ' writes the day of the request in its form', str_contains( $confirmed[$language], $todays[$language] ) === true && ( $language === 'de' || str_contains( $confirmed[$language], $todays['de'] ) === false ) );
 }
 
-check( 'the confirmations are in the languages of the accounts: German, English, English', str_contains( $confirmed['de'], 'Angebot' ) && str_contains( $confirmed['us'], 'offer' ) && str_contains( $confirmed['gb'], 'offer' ) );
+check( 'the confirmations are in the languages of the accounts: German, English, English', str_contains( $confirmed['de'], $word( 'mail-order/confirm-title' ) ) && str_contains( $confirmed['us'], $word( 'mail-order/confirm-title', 'en_US' ) ) && str_contains( $confirmed['gb'], $word( 'mail-order/confirm-title', 'en_US' ) )
+	&& $word( 'mail-order/confirm-title' ) !== $word( 'mail-order/confirm-title', 'en_US' ) && $word( 'mail-order/confirm-title' ) !== '' && $word( 'mail-order/confirm-title', 'en_US' ) !== '' );
 
 echo "A language the project has no words of\n";
 
@@ -244,7 +250,7 @@ unlink( $where. '/private/text/en_GB.php' );
 \Nino\Modules\CrmPortal\Accounts::accountSet( $web, $accounts['bri']['id'], [ 'locale' => 'en_GB' ] );
 $bareConfirmed = $order( 'bri', 'en_GB' );
 
-check( 'the confirmation of an order to an account of a language without words is German and writes the German day of the request', $bareConfirmed !== '' && str_contains( $bareConfirmed, 'Angebot' ) && str_contains( $bareConfirmed, $todays['de'] ) );
+check( 'the confirmation of an order to an account of a language without words is German and writes the German day of the request', $bareConfirmed !== '' && str_contains( $bareConfirmed, $word( 'mail-order/confirm-title' ) ) && str_contains( $bareConfirmed, $todays['de'] ) );
 ninoCounterSet( $web, 'ratelimit', [] );
 $other = $final( 'invoice', [ 'due_date' => '2099-03-14', 'title' => 'Days invoice 2' ] );
 dpAnswer( $web, 'crm-documents/release', [ 'id' => $other['id'] ] );
