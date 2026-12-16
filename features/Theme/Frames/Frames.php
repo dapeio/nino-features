@@ -22,7 +22,8 @@ namespace Nino\Modules\Theme {
 	 *										each a template of the project. theme.json says which block of the working theme is the header of the website and which the footer ("frames": { "header": <block>,
 	 *										"footer": <block> }); the build writes the templates from the blocks, and nothing else writes them:
 	 *
-	 *											templates/frame-<side>.tpl				the standard form of the block named for the side
+	 *											templates/frame-<side>.tpl				the standard form of the block named for the side; where that form rests on a feature that is off, the first form of the side that is drawn
+	 *																												and not hidden - the other forms of the block, then those of the other blocks of the side -, and empty where there is none
 	 *											templates/frame-<side>-<word>.tpl	every form of every block of the working theme whose category is the side - the hidden forms too, since a page that
 	 *																												names one keeps it - one file each, with the word the map gives it
 	 *
@@ -44,14 +45,17 @@ namespace Nino\Modules\Theme {
 	 *
 	 *										The texts. The texts of a form are written when the text of the form is not the one that was written last (the stamp in live/frames.php, "stamps"), or
 	 *										when the template is written anew. The texts a person changes in the panel of the texts stay until the form is changed in the Theme lab: a build that
-	 *										changes nothing in the form writes none (every write of the working theme is a build).
+	 *										changes nothing in the form writes none (every write of the working theme is a build). While the standard form of a side rests, the map holds the texts the
+	 *										project had for it ("held"), and the build lays them back when the form draws - each key whose text is still the one the form that stood in wrote.
 	 *
 	 *										live/frames.php returns:
 	 *
-	 *											'header', 'footer'	[ 'standard' => [ 'block', 'variant' ('' for block.tpl), 'own' => whether the file frame-<side>.tpl is the build's ] or null for none - the side is not
-	 *																					named, or the block it names is not there -, 'words' => word => [ 'block', 'variant', 'hidden' ] ]
+	 *											'header', 'footer'	[ 'standard' => [ 'block', 'variant' ('' for block.tpl), 'own' => whether the file frame-<side>.tpl is the build's ] of the form the standard frame
+	 *																					draws, or null for none - the side is not named, or the block it names is not there or rests with no form to draw in its place -, 'words' => word => [ 'block', 'variant', 'hidden' ] ]
 	 *											'files'							the names of the files in templates/ that the build wrote and owns, sorted
 	 *											'stamps'						name of a file without .tpl => the hash of the texts written for it, for the files that have texts
+	 *											'held'							side => [ 'block', 'variant', 'texts' => locale => key => text, 'stamps' => locale => stamp ]: the texts of the standard frame of a side whose standard form
+	 *																					rests, as the project had them when the build drew the form last, with the stamps of that build; [] where no side rests
 	 *
 	 *	@package					Dape/Nino
 	 *	@author						David Perchermeier <mail@dape.io>
@@ -118,6 +122,30 @@ namespace Nino\Modules\Theme {
 						if( is_string( $locale ) === true && is_string( $stamp ) === true )
 							$map['stamps'][$category][$locale] = $stamp;
 
+			$map['held'] = [];
+
+			foreach( Feature::SIDES as $side ) {
+
+				$held = $read['held'][$side] ?? null;
+
+				if( is_array( $held ) === false || is_string( $held['block'] ?? null ) === false || is_string( $held['variant'] ?? null ) === false )
+					continue;
+
+				$keep = [ 'block' => $held['block'], 'variant' => $held['variant'], 'texts' => [], 'stamps' => [] ];
+
+				foreach( (array) ( $held['texts'] ?? [] ) as $locale => $words )
+					if( is_string( $locale ) === true && is_array( $words ) === true )
+						foreach( $words as $key => $text )
+							if( is_string( $key ) === true && str_starts_with( $key, '/template/frame-'. $side. '/' ) === true && ( is_string( $text ) === true || is_array( $text ) === true ) )
+								$keep['texts'][$locale][$key] = $text;
+
+				foreach( (array) ( $held['stamps'] ?? [] ) as $locale => $stamp )
+					if( is_string( $locale ) === true && is_string( $stamp ) === true )
+						$keep['stamps'][$locale] = $stamp;
+
+				$map['held'][$side] = $keep;
+			}
+
 			return $map;
 		}
 
@@ -129,7 +157,8 @@ namespace Nino\Modules\Theme {
 		 *	@param		array			$adopt				The sides whose standard frame the build takes over although the project's own file is there (Theme::adoptFrames() made the backup)
 		 *
 		 *	@return 	array											'map' => the map to write; 'put' => name => bytes of the templates to write; 'gone' => the names of the templates the build wrote that go; 'texts' => [ 'set' => category => key => locale => text,
-		 *																'drop' => the categories whose texts go ]; 'report' => [ 'missing' => side => the block it names that the theme has not, 'images' => the blocks that carry pictures and so are not built, 'foreign' => the sides
+		 *																'drop' => the categories whose texts go ]; 'report' => [ 'missing' => side => the block it names whose standard form the theme has not or that rests, 'replaced' => side => [ 'block', 'variant' (the standard
+		 *																form that rests), 'instead' => [ 'block', 'variant' ] (the form the standard frame draws) ], 'images' => the blocks that carry pictures and so are not built, 'foreign' => the sides
 		 *																whose standard frame is the project's and stays ]
 		 */
 		public static function plan( array &$appData, array $files, array $adopt = [] ): array {
@@ -151,8 +180,8 @@ namespace Nino\Modules\Theme {
 			\Nino\Blocks::forget( $appData );
 			$all = \Nino\Blocks::all( $appData );
 
-			$plan = [ 'map' => [ 'header' => [ 'standard' => null, 'words' => [] ], 'footer' => [ 'standard' => null, 'words' => [] ], 'files' => [], 'stamps' => [] ], 'put' => [], 'gone' => [], 'texts' => [ 'set' => [], 'drop' => [], 'keep' => [] ],
-				'report' => [ 'missing' => [], 'images' => [], 'foreign' => [] ] ];
+			$plan = [ 'map' => [ 'header' => [ 'standard' => null, 'words' => [] ], 'footer' => [ 'standard' => null, 'words' => [] ], 'files' => [], 'stamps' => [], 'held' => [] ], 'put' => [], 'gone' => [], 'texts' => [ 'set' => [], 'drop' => [], 'keep' => [] ],
+				'report' => [ 'missing' => [], 'replaced' => [], 'images' => [], 'foreign' => [] ] ];
 
 			foreach( Feature::SIDES as $side ) {
 
@@ -183,6 +212,19 @@ namespace Nino\Modules\Theme {
 						if( $form['variant'] === (string) ( $all[$block]['standard'] ?? '' ) )
 							$chosen = $form;
 
+				// The standard form rests where the block is a frame of the side in the theme and the form needs a feature that is off: the standard frame is then the first form of the side that
+				// is drawn and not hidden - the other forms of the block in the order of block.json, then the forms of the other blocks in the order of the list. A block the theme has not, or one
+				// with pictures, has no form that rests: its frame stays empty, as does the frame of a side where no form is left to draw. What rests is what the register of this request says:
+				// a request that switched the feature off keeps the register it started with, and the build of the next request finds the form at rest (theme-frames-smoke, L)
+				$instead = null;
+				$rests = $block !== null && $chosen === null && ( $all[$block]['origin'] ?? '' ) === 'theme' && ( $all[$block]['category'] ?? '' ) === $side && ( $all[$block]['images'] ?? [] ) === []
+					&& ( (string) ( $all[$block]['standard'] ?? '' ) === '' ? (array) ( $all[$block]['missing'] ?? [] ) : (array) ( $all[$block]['variants'][(string) $all[$block]['standard']]['missing'] ?? [] ) ) !== [];
+
+				if( $rests === true )
+					foreach( array_merge( $have, array_filter( $forms, static fn( array $form ): bool => $form['block'] !== $block ) ) as $form )
+						if( $instead === null && $form['hidden'] === false )
+							$instead = $form;
+
 				$exists = is_file( $dir. '/'. $standard ) === true && is_link( $dir. '/'. $standard ) === false;
 				$mine = isset( $owned[$standard] ) === true || in_array( $side, $adopt, true ) === true;
 
@@ -193,15 +235,56 @@ namespace Nino\Modules\Theme {
 
 					if( $exists === false || $mine === true ) {
 
-						$plan['put'][$standard] = $chosen === null ? '' : $chosen['source'];
+						$drawn = $chosen ?? $instead;
+						$plan['put'][$standard] = $drawn === null ? '' : $drawn['source'];
 						$plan['map']['files'][] = $standard;
-						$plan['map'][$side]['standard'] = $chosen === null ? null : [ 'block' => $chosen['block'], 'variant' => $chosen['variant'], 'own' => true ];
+						$plan['map'][$side]['standard'] = $drawn === null ? null : [ 'block' => $drawn['block'], 'variant' => $drawn['variant'], 'own' => true ];
 
 						// A side whose block is not there has an empty frame and no words of the frame
-						if( $chosen === null )
+						if( $drawn === null )
 							$plan['texts']['drop'][] = substr( $standard, 0, -4 );
 						else
-							self::_texts( $plan, substr( $standard, 0, -4 ), $chosen, $last, $locales, $native, $exists === false || isset( $owned[$standard] ) === false, $keep );
+							self::_texts( $plan, substr( $standard, 0, -4 ), $drawn, $last, $locales, $native, $exists === false || isset( $owned[$standard] ) === false, $keep );
+
+						if( $instead !== null ) {
+
+							$plan['report']['replaced'][$side] = [ 'block' => $block, 'variant' => (string) ( $all[$block]['standard'] ?? '' ), 'instead' => [ 'block' => $instead['block'], 'variant' => $instead['variant'] ] ];
+							$held = self::_hold( $appData, $side, $block, (string) ( $all[$block]['standard'] ?? '' ), $last, $locales );
+
+							if( $held !== null )
+								$plan['map']['held'][$side] = $held;
+						}
+						elseif( $chosen !== null && ( $last['held'][$side]['block'] ?? null ) === $chosen['block'] && ( $last['held'][$side]['variant'] ?? null ) === $chosen['variant'] ) {
+
+							// The standard form is back: the texts it had when it came to rest are laid where the form says what it said then - the stamp of the form is the one _texts()
+							// gave, so the texts count as the project's and the next build writes none. A language whose text of the form changed in the meantime has the texts of the form
+							$category = substr( $standard, 0, -4 );
+							$stood = null;
+
+							// What the form that stood in wrote: its texts, where their stamp is the one of the last build (the form may have changed with this build)
+							foreach( $forms as $form )
+								if( $stood === null && [ 'block' => $form['block'], 'variant' => $form['variant'], 'own' => true ] === $last[$side]['standard'] )
+									$stood = self::_says( $category, $form, $locales, $native );
+
+							foreach( $last['held'][$side]['texts'] as $locale => $words ) {
+
+								if( in_array( $locale, $locales, true ) === false || isset( $plan['map']['stamps'][$category][$locale] ) === false || ( $last['held'][$side]['stamps'][$locale] ?? '' ) !== $plan['map']['stamps'][$category][$locale] )
+									continue;
+
+								// A key whose text is not what the form that stood in wrote was written by a person while it stood: the newer text stays, as relay() leaves a text that is not the
+								// form's. Where what it wrote is not known (its stamp is not the last one), the held texts are laid. A key of the form that stood in alone goes with the
+								// other keys of the category, as on any change of the form: write() replaces the keys of the category in this language
+								$wrote = $stood !== null && hash( 'sha256', (string) json_encode( $stood[$locale] ) ) === ( $last['stamps'][$category][$locale] ?? '' ) ? $stood[$locale] : null;
+
+								if( $wrote !== null )
+									foreach( (array) \Nino\Filesystem::getFileContent( $appData, '/text/'. $locale. '.php', [] ) as $key => $text )
+										if( str_starts_with( (string) $key, '[[/template/'. $category. '/' ) === true && str_ends_with( (string) $key, ']]' ) === true && array_key_exists( substr( (string) $key, 2, -2 ), $words ) === true
+											&& ( array_key_exists( substr( (string) $key, 2, -2 ), $wrote ) === false || $wrote[substr( (string) $key, 2, -2 )] !== $text ) )
+											$words[substr( (string) $key, 2, -2 )] = $text;
+
+								$plan['texts']['set'][$category][$locale] = $words;
+							}
+						}
 					}
 					else {
 
@@ -320,20 +403,60 @@ namespace Nino\Modules\Theme {
 		}
 
 		/**
-		 *	The texts of a form, for the plan: set where the text of the form is not the one that was written last, or where the template is written anew; the stamp is kept in both cases
+		 *	The texts of the standard frame of a side whose standard form rests, for the map: those the map held at the last build where it held them for the same form, else those the project
+		 *	has under /template/frame-<side>/ where the last build drew that form as the standard frame of the build, with the stamps of that build - the texts a person may have changed in the
+		 *	panel of the texts, which the build gives back when the form draws (see plan())
 		 *
-		 *	@param		array			&$plan				(reference) The plan
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$side
+		 *	@param		string		$block				The block theme.json names for the side
+		 *	@param		string		$variant			Its standard form, '' for block.tpl
+		 *	@param		array			$last					The map the last build wrote
+		 *	@param		array			$locales			The languages of the project
+		 *
+		 *	@return 	array|null								[ 'block', 'variant', 'texts' => locale => key => text, 'stamps' => locale => stamp ], null where there is nothing to hold
+		 */
+		private static function _hold( array &$appData, string $side, string $block, string $variant, array $last, array $locales ): ?array {
+
+			if( ( $last['held'][$side]['block'] ?? null ) === $block && ( $last['held'][$side]['variant'] ?? null ) === $variant )
+				return $last['held'][$side];
+
+			if( $last[$side]['standard'] !== [ 'block' => $block, 'variant' => $variant, 'own' => true ] )
+				return null;
+
+			$held = [ 'block' => $block, 'variant' => $variant, 'texts' => [], 'stamps' => [] ];
+			$prefix = '[[/template/frame-'. $side. '/';
+
+			foreach( $locales as $locale ) {
+
+				if( isset( $last['stamps']['frame-'. $side][$locale] ) === false )
+					continue;
+
+				$words = [];
+
+				foreach( (array) \Nino\Filesystem::getFileContent( $appData, '/text/'. $locale. '.php', [] ) as $key => $text )
+					if( str_starts_with( (string) $key, $prefix ) === true && str_ends_with( (string) $key, ']]' ) === true && ( is_string( $text ) === true || is_array( $text ) === true ) )
+						$words[substr( (string) $key, 2, -2 )] = $text;
+
+				ksort( $words );
+				$held['texts'][$locale] = $words;
+				$held['stamps'][$locale] = $last['stamps']['frame-'. $side][$locale];
+			}
+
+			return $held;
+		}
+
+		/**
+		 *	The texts of a form in each language, under the keys of a template: of the language, else of the native language, else of FALLBACK, else empty
+		 *
 		 *	@param		string		$category			The name of the template without .tpl: the category of its keys
 		 *	@param		array			$form					As _forms() gives it
-		 *	@param		array			$last					The map the last build wrote
-		 *	@param		array			$locales			The languages to write
+		 *	@param		array			$locales			The languages
 		 *	@param		string		$native
-		 *	@param		bool			$fresh				Whether the template is written anew
-		 *	@param		bool			$keep					Whether the texts the project has under the keys of the form stay, and only the missing ones are written
 		 *
-		 *	@return 	void
+		 *	@return 	array											locale => key => text, the keys sorted
 		 */
-		private static function _texts( array &$plan, string $category, array $form, array $last, array $locales, string $native, bool $fresh, bool $keep = false ): void {
+		private static function _says( string $category, array $form, array $locales, string $native ): array {
 
 			$set = [];
 
@@ -359,6 +482,36 @@ namespace Nino\Modules\Theme {
 			}
 
 			ksort( $set );
+			$said = [];
+
+			foreach( $locales as $locale ) {
+
+				$said[$locale] = [];
+
+				foreach( $set as $key => $texts )
+					$said[$locale][$key] = $texts[$locale] ?? '';
+			}
+
+			return $said;
+		}
+
+		/**
+		 *	The texts of a form, for the plan: set where the text of the form is not the one that was written last, or where the template is written anew; the stamp is kept in both cases
+		 *
+		 *	@param		array			&$plan				(reference) The plan
+		 *	@param		string		$category			The name of the template without .tpl: the category of its keys
+		 *	@param		array			$form					As _forms() gives it
+		 *	@param		array			$last					The map the last build wrote
+		 *	@param		array			$locales			The languages to write
+		 *	@param		string		$native
+		 *	@param		bool			$fresh				Whether the template is written anew
+		 *	@param		bool			$keep					Whether the texts the project has under the keys of the form stay, and only the missing ones are written
+		 *
+		 *	@return 	void
+		 */
+		private static function _texts( array &$plan, string $category, array $form, array $last, array $locales, string $native, bool $fresh, bool $keep = false ): void {
+
+			$said = self::_says( $category, $form, $locales, $native );
 
 			// One stamp for each language: the text of the form in that language. A language is written where its text is not the one written last or where it is new to the template;
 			// the texts of the others - a person may have changed them in the panel of the texts - are left as they are
@@ -366,11 +519,7 @@ namespace Nino\Modules\Theme {
 
 			foreach( $locales as $locale ) {
 
-				$says = [];
-
-				foreach( $set as $key => $texts )
-					$says[$key] = $texts[$locale] ?? '';
-
+				$says = $said[$locale];
 				$stamp = hash( 'sha256', (string) json_encode( $says ) );
 				$plan['map']['stamps'][$category][$locale] = $stamp;
 
