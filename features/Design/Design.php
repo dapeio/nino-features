@@ -421,12 +421,62 @@ namespace Nino\Modules {
 		}
 
 		/**
+		 *	What each of the two gradients is: the colours as they stand (the key of the gradient, else the colour the kernel runs it from and to - gradient 1 from
+		 *	the first colour to the second, gradient 2 back, the second colour being the derived one where the brand has one colour), the writing on it, and what
+		 *	Palette::gradient() or Palette::veil() makes of them. The same values the stylesheet is written from, and the panel is told
+		 *
+		 *	A part of a gradient is known where its key names it or where the colour it reads is named by the brand (the first colour named; the second colour named, or
+		 *	following a first one that is named). A colour that is not named may be set by the own css of the project, which Design does not read, so that it
+		 *	is not a colour to work out with: a gradient is corrected only where its start and its end are both known, and a veil is worked out only where its start is
+		 *
+		 *	@param		array			$effective		As Brand::effective() answers it
+		 *	@param		array			$named				As Brand::named() answers it
+		 *
+		 *	@return 	array											'1' and '2' => 'off' => bool, 'start', 'end' => as written (the end moved where it had to), 'chosen' => whether the
+		 *																			brand names the end, 'known' => whether the start and the end (for a veil the start) are known, 'on' => the writing (for a veil
+		 *																			the ink of the page: 'light' and 'dark' => its colour on the ground base), 'adjusted' => whether the end that is written is another one than
+		 *																			the end that was chosen, 'before' and 'after' => the least contrast of the run (the same where nothing is
+		 *																			corrected; null for a veil), 'veil' => null or Palette::veil()
+		 */
+		public static function gradients( array $effective, array $named ): array {
+
+			$gradients = [];
+			$palette = null;
+			$known = static fn( string $color ): bool => $color === 'color-1' ? in_array( 'color-1', $named, true ) : ( in_array( 'color-2', $named, true ) || Brand::follows( $named ) );
+
+			foreach( [ '1' => [ 'color-1', 'color-2' ], '2' => [ 'color-2', 'color-1' ] ] as $number => [ $start, $end ] ) {
+
+				$key = 'gradient-'. $number;
+				$from = $effective[$key. '-from'] ?? $effective[$start];
+				$to = $effective[$key. '-to'] ?? $effective[$end];
+				$knowsStart = isset( $effective[$key. '-from'] ) === true || $known( $start ) === true;
+				$gradient = [ 'off' => ( $effective[$key. '-off'] ?? '' ) === 'none', 'start' => $from, 'end' => $to, 'chosen' => isset( $effective[$key. '-to'] ),
+					'known' => $knowsStart === true && ( isset( $effective[$key. '-to'] ) === true || $known( $end ) === true ), 'on' => Palette::on( $from ), 'adjusted' => false, 'before' => null, 'after' => null, 'veil' => null ];
+
+				if( $gradient['off'] === false && $to === 'transparent' ) {
+					$palette ??= Palette::make( $effective['color-1'], $effective['color-2'], $effective['tone'] );
+					$gradient['veil'] = Palette::veil( $from, $palette );
+					$gradient['known'] = $knowsStart;
+					$gradient['on'] = [ 'light' => $palette['light']['ink'], 'dark' => $palette['dark']['ink'] ];
+				}
+				else if( $gradient['off'] === false ) {
+					$run = Palette::gradient( $from, $to, $gradient['on'] );
+					$gradient = ( $gradient['known'] === true ? [ 'end' => $run['to'], 'adjusted' => $run['adjusted'] ] : [] ) + [ 'before' => $run['before'], 'after' => $gradient['known'] === true ? $run['after'] : $run['before'] ] + $gradient;
+				}
+
+				$gradients[$number] = $gradient;
+			}
+
+			return $gradients;
+		}
+
+		/**
 		 *	The stylesheet of the brand and the sizes: @font-face for each font of public/fonts/ that is named, then a :root rule - the
 		 *	mode (--brand-scheme), the colours, the stacks of the fonts and the factors of the sizes that are not medium. Only what is named is
 		 *	written: a colour has its lines only where it is named - the palette, the eight pairs of the grounds, the ink and the accent, is worked out
 		 *	of the colours as they stand, named or not, where a colour or a tone that is not neutral is named; a second colour that is not named, where the
 		 *	first is, is written as initial in a rule of its own without specificity, so that the page derives it from the first unless the own css of the project sets it - and a font whose folder is gone is
-		 *	the stack of the system, with no face. Only --brand-* tokens and, where a gradient is turned off, its --page-gradient-<n>-on, only on :root and :where( :root ). Nothing is read but the fonts and nothing written: the same
+		 *	the stack of the system, with no face. A gradient whose writing does not hold along its run has its end written, moved until it does (gradients()), and a gradient that ends in transparent has the opacity of its start worked out for the light page and for the dark one. Only --brand-* tokens and, where a gradient is turned off, its --page-gradient-<n>-on, only on :root and :where( :root ). Nothing is read but the fonts and nothing written: the same
 		 *	values and the same fonts give the same bytes
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
@@ -477,26 +527,60 @@ namespace Nino\Modules {
 						$lines[$token] = 'light-dark( '. $palette['light'][$role]. ', '. $palette['dark'][$role]. ' )';
 			}
 
-			/*	A gradient the brand names. The kernel's gradient 1 runs from the first colour to the second and gradient 2 back, and those lines stay with the
-				kernel where the brand names nothing of the gradient. Where it names a part, the other part is written out from the colours as they stand, so that
-				the two lines belong together, and the writing is the one of the start. The colours are the same in a light and a dark page: no light-dark().
-				A no (none) is written with --page-gradient-<n>-on: initial, the one line that is not a --brand-* token: without it a token of a component that reads
-				the writing of the gradient keeps the writing of the colour while the gradient is off, white on the accent (2.09 : 1 measured). A gradient that is
-				off has no colours here */
-			foreach( [ '1' => [ 'color-1', 'color-2' ], '2' => [ 'color-2', 'color-1' ] ] as $number => [ $start, $end ] ) {
+			/*	The gradients. The kernel's gradient 1 runs from the first colour to the second and gradient 2 back, and its lines stay with the kernel where they hold
+				and the brand names nothing of the gradient. Where the brand names a part, the other part is written out from the colours as they stand, so that the
+				lines belong together, and the writing is the one of the start. The colours are the same in a light and a dark page: no light-dark(), but for the
+				veil, whose opacity is worked out for each of the two pages. Where the writing does not hold on the whole run, the end is the one that moves
+				(gradients()), and it is written whether or not the brand named it. A no (none) is written with --page-gradient-<n>-on: initial, the one line that is not
+				a --brand-* token: without it a token of a component that reads the writing of the gradient keeps the writing of the colour while the gradient is off,
+				white on the accent (2.09 : 1 measured). A gradient that is off has no colours here */
+			if( Brand::colours( $effective, $named ) === true || array_intersect( $named, Brand::GRADIENT_KEYS ) !== [] )
+				foreach( self::gradients( $effective, $named ) as $number => $gradient ) {
 
-				$gradient = 'gradient-'. $number;
+					$token = '--brand-gradient-'. $number;
+					$key = 'gradient-'. $number;
 
-				if( ( $effective[$gradient. '-off'] ?? '' ) === 'none' ) {
-					$lines['--brand-'. $gradient. '-off'] = 'none';
-					$lines['--page-'. $gradient. '-on'] = 'initial';
+					if( $gradient['off'] === true ) {
+						$lines[$token. '-off'] = 'none';
+						$lines['--page-gradient-'. $number. '-on'] = 'initial';
+					}
+					else if( $gradient['veil'] !== null ) {
+
+						// An end that is transparent is the brand's own whatever the start is; the opacity needs the start
+						if( $gradient['known'] === true ) {
+							// The ground under a veil is the page's own, so the writing on it is the ink of the page
+							$lines[$token. '-from'] = 'light-dark( '. $gradient['veil']['light']['color']. ', '. $gradient['veil']['dark']['color']. ' )';
+							$lines[$token. '-to'] = 'transparent';
+							$lines[$token. '-under'] = 'var(--brand-ground-base)';
+							$lines['--brand-on-gradient-'. $number] = 'var(--brand-ink-base)';
+						}
+						else
+							$lines[$token. '-to'] = 'transparent';
+					}
+					else {
+
+						// What the brand names is written, and a part that it does not know is left to the kernel, with the writing that depends on the start: a start the
+						// brand does not know has no writing here, and a gradient is corrected only where both of its ends are known, written whole
+						$from = isset( $effective[$key. '-from'] ) === true;
+						$to = isset( $effective[$key. '-to'] ) === true;
+
+						// Both known: the three lines belong together
+						if( $gradient['known'] === true && ( $from === true || $to === true || $gradient['adjusted'] === true ) ) {
+							$lines[$token. '-from'] = $gradient['start'];
+							$lines[$token. '-to'] = $gradient['end'];
+							$lines['--brand-on-gradient-'. $number] = $gradient['on'];
+						}
+						else {
+							if( $from === true ) {
+								$lines[$token. '-from'] = $gradient['start'];
+								$lines['--brand-on-gradient-'. $number] = $gradient['on'];
+							}
+
+							if( $to === true )
+								$lines[$token. '-to'] = $gradient['end'];
+						}
+					}
 				}
-				else if( isset( $effective[$gradient. '-from'] ) === true || isset( $effective[$gradient. '-to'] ) === true ) {
-					$lines['--brand-'. $gradient. '-from'] = $effective[$gradient. '-from'] ?? $effective[$start];
-					$lines['--brand-'. $gradient. '-to'] = $effective[$gradient. '-to'] ?? $effective[$end];
-					$lines['--brand-on-'. $gradient] = Palette::on( $lines['--brand-'. $gradient. '-from'] );
-				}
-			}
 
 			$fonts = null;
 

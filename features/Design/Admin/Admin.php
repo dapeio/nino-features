@@ -237,7 +237,10 @@ namespace Nino\Modules\Design {
 		 *	@param		array			$values				As Design::values() answers it
 		 *	@param		array			$suggestion		As Design::suggestion() answers it
 		 *
-		 *	@return 	array											effective, named, unavailable, palette
+		 *	@return 	array											effective, named, unavailable, palette; palette.gradients is '1' and '2' => off, start, end (as the stylesheet writes it:
+		 *																			the end the brand named or the kernel's, moved where the writing did not hold along the run), chosen (whether the brand named the end),
+		 *																			known (whether the start and the end - for a veil the start - are the brand's own: a gradient is corrected only where they are), on (the writing on the start; for a veil an object light and dark, the ink of that mode on the ground base, which is what the stylesheet writes as the ink of the page), adjusted (whether the end that is written is another one than the end that was chosen), before and after (the least contrast of the writing over the run, with the end as it was and
+		 *																			as it is written; null for a veil and a gradient that is off), veil (null, or the opacity in percent for light and dark)
 		 */
 		private static function _describe( array &$appData, array $values, array $suggestion ): array {
 
@@ -267,6 +270,15 @@ namespace Nino\Modules\Design {
 			$fonts = Brand::fonts( $appData );
 			$unavailable = array_values( array_filter( [ 'font-title', 'font-text', 'font-button', 'font-mono' ], static fn( string $key ): bool => in_array( $key, $named, true ) === true && isset( $fonts[$effective[$key]] ) === false ) );
 
+			// What the writing on each gradient does along its run, and what a veil allows: the figures the stylesheet is written from. Contrast is floored to two places as in 'contrast'
+			$floor = static fn( ?float $ratio ): ?float => $ratio === null ? null : floor( $ratio * 100 + 1e-9 ) / 100;
+			$gradients = [];
+
+			foreach( Feature::gradients( $effective, $named ) as $number => $gradient )
+				$gradients[$number] = [ 'off' => $gradient['off'], 'start' => $gradient['start'], 'end' => $gradient['end'], 'chosen' => $gradient['chosen'], 'known' => $gradient['known'], 'on' => $gradient['on'], 'adjusted' => $gradient['adjusted'],
+					'before' => $floor( $gradient['before'] ), 'after' => $floor( $gradient['after'] ),
+					'veil' => $gradient['veil'] === null ? null : [ 'light' => $gradient['veil']['light']['opacity'], 'dark' => $gradient['veil']['dark']['opacity'] ] ];
+
 			return [
 				'effective'		=> $effective,
 				'named'				=> $named,
@@ -276,6 +288,8 @@ namespace Nino\Modules\Design {
 					'veil'			=> Palette::VEIL,
 					'colors'		=> (object) $palette,
 					'contrast'	=> (object) ( $palette === [] ? [] : array_map( static fn( float $ratio ): float => floor( $ratio * 100 + 1e-9 ) / 100, Palette::pairs( $palette, $palette['color-1'], $palette['color-2'] ) ) ),
+					// The gradients are no pair of 'contrast': the badge of the panel counts those
+					'gradients'	=> (object) $gradients,
 				],
 			];
 		}

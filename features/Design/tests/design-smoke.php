@@ -126,6 +126,70 @@ function designRoot( string $css ): array {
 	return array_column( $lines, 2, 1 );
 }
 
+/** The mix of two colours at a point of a run as the screen draws linear-gradient() with no colour space named: sRGB on the encoded channels, eight bits per channel */
+function designMix( string $a, string $b, float $at ): string {
+
+	$mixed = '#';
+
+	foreach( [ 1, 3, 5 ] as $offset ) {
+
+		$x = (int) hexdec( substr( $a, $offset, 2 ) );
+		$y = (int) hexdec( substr( $b, $offset, 2 ) );
+		$mixed .= sprintf( '%02x', (int) round( $x + ( $y - $x ) * $at ) );
+	}
+
+	return $mixed;
+}
+
+/** The least contrast of a writing over the eleven points of a run */
+function designLeast( string $on, string $from, string $to ): float {
+
+	$least = INF;
+
+	for( $point = 0; $point <= 10; $point++ )
+		$least = min( $least, Palette::contrast( $on, designMix( $from, $to, $point / 10 ) ) );
+
+	return $least;
+}
+
+/** What a page draws of gradient n from a stylesheet that names the first colour: its start, its end and the writing, a line of the brand where there is one, else what the kernel makes of the colours */
+function designRun( array $root, int $number ): array {
+
+	$colour = static fn( int $which ): string => $root['--brand-color-'. $which] ?? Brand::derived( $root['--brand-color-1'] );
+
+	return [ $root['--brand-gradient-'. $number. '-from'] ?? $colour( $number ), $root['--brand-gradient-'. $number. '-to'] ?? $colour( 3 - $number ), $root['--brand-on-gradient-'. $number] ?? $root['--brand-on-color-'. $number] ?? '#ffffff' ];
+}
+
+/** The private colour arithmetic of the palette, reached for what a pin has to see: OKLCH of a colour, and the colour of an OKLCH on the screen */
+function designOklch( string $color ): array {
+	return Closure::bind( static fn(): array => Palette::_oklch( $color ), null, Palette::class )();
+}
+
+function designScreen( float $lightness, float $chroma, float $hue ): string {
+	return Closure::bind( static fn(): string => Palette::_color( $lightness, $chroma, $hue ), null, Palette::class )();
+}
+
+/** An opacity in whole percent as the eight bits of an alpha channel */
+function designAlpha( int $percent ): int {
+	return (int) round( $percent * 255 / 100 );
+}
+
+/** Whether the ink and the quiet ink hold on a colour of an alpha channel laid over a ground, composited in sRGB: the ink 7 : 1, the quiet ink as much as the target */
+function designVeilHolds( string $color, string $ground, string $ink, string $quiet, int $alpha ): bool {
+
+	$over = designMix( $ground, $color, $alpha / 255 );
+
+	return Palette::contrast( $ink, $over ) >= Palette::TARGET_INK && Palette::contrast( $quiet, $over ) >= Palette::TARGET;
+}
+
+/** A light-dark( a, b ) pair of a stylesheet: [ a, b ] */
+function designPair( string $value ): array {
+
+	preg_match( '/^light-dark\( ([^,]+), ([^)]+) \)$/', $value, $pair );
+
+	return [ $pair[1] ?? '', $pair[2] ?? '' ];
+}
+
 // ---------------------------------------------------------------------------------------------------------------------------------
 echo "\nA. The palette\n";
 
@@ -518,21 +582,132 @@ check( 'the mode is a scheme: light dark for auto, and it is written alone where
 // The gradients: what a brand names of one is written, the part it does not name is written out from the colours as they stand, and a gradient that is not named is the kernel's
 $first = designRoot( Design::css( $appData, [ 'gradient-1-from' => '#f2c200' ], [] ) );
 $toOnly = designRoot( Design::css( $appData, [ 'color-1' => '#9a4b1d', 'gradient-2-to' => '#112233' ], [] ) );
-$veil = designRoot( Design::css( $appData, [ 'gradient-1-to' => 'transparent' ], [] ) );
+$veil = array_filter( designRoot( Design::css( $appData, [ 'color-1' => '#9a4b1d', 'gradient-1-to' => 'transparent' ], [] ) ), static fn( string $token ): bool => str_contains( $token, 'gradient' ), ARRAY_FILTER_USE_KEY );
+$lone = designRoot( Design::css( $appData, [ 'gradient-1-to' => 'transparent' ], [] ) );
 $off = designRoot( Design::css( $appData, [ 'gradient-1-off' => 'none', 'gradient-1-from' => '#112233', 'gradient-1-to' => '#445566' ], [] ) );
 $effective = Brand::effective( [ 'color-1' => '#9a4b1d' ], [] );
-check( 'a gradient alone writes its start, its end as the kernel has it - the second colour for gradient 1 - and the colour written on the start, in that order, and no palette, no colour and nothing of the other gradient',
-	array_keys( $first ) === [ '--brand-gradient-1-from', '--brand-gradient-1-to', '--brand-on-gradient-1' ] && $first['--brand-gradient-1-from'] === '#f2c200' && $first['--brand-gradient-1-to'] === Brand::DEFAULTS['color-2']
+check( 'a start alone writes the start and the colour written on it, in that order, and nothing of the end - the brand does not know the second colour, which the own css of the project may set, so that the end is the kernel\'s and is not corrected - no palette, no colour and nothing of the other gradient',
+	array_keys( $first ) === [ '--brand-gradient-1-from', '--brand-on-gradient-1' ] && $first['--brand-gradient-1-from'] === '#f2c200'
 	&& $first['--brand-on-gradient-1'] === Palette::on( '#f2c200' ) && $first['--brand-on-gradient-1'] !== Palette::on( Brand::DEFAULTS['color-2'] ) && designWhere( Design::css( $appData, [ 'gradient-1-from' => '#f2c200' ], [] ) ) === [] );
 check( 'gradient 2 runs from the second colour to the first where its end alone is named, and the second colour that follows the first is the one written; the writing is the one of its start',
 	array_keys( array_filter( $toOnly, static fn( string $token ): bool => str_contains( $token, 'gradient' ), ARRAY_FILTER_USE_KEY ) ) === [ '--brand-gradient-2-from', '--brand-gradient-2-to', '--brand-on-gradient-2' ]
 	&& $toOnly['--brand-gradient-2-from'] === $effective['color-2'] && $toOnly['--brand-gradient-2-to'] === '#112233' && $toOnly['--brand-on-gradient-2'] === Palette::on( $effective['color-2'] ) && isset( $toOnly['--brand-gradient-1-from'] ) === false );
-check( 'an end that is transparent is written as the word, with the start of the kernel written out beside it',
-	$veil['--brand-gradient-1-to'] === 'transparent' && $veil['--brand-gradient-1-from'] === Brand::DEFAULTS['color-1'] && $veil['--brand-on-gradient-1'] === Palette::on( Brand::DEFAULTS['color-1'] ) );
+check( 'an end that is transparent is written as the word, with the start - the first colour, which the brand names - written out beside it as a pair of its colour with an opacity for the light page and the dark one, the page\'s own ground under it and the ink of the page on it; where the brand does not know the start the word is all that is written',
+	$lone === [ '--brand-gradient-1-to' => 'transparent' ] && $veil['--brand-gradient-1-to'] === 'transparent' && array_map( static fn( string $color ): string => substr( $color, 0, 7 ), designPair( $veil['--brand-gradient-1-from'] ) ) === [ '#9a4b1d', '#9a4b1d' ]
+	&& preg_match( '/^#[0-9a-f]{8}$/', designPair( $veil['--brand-gradient-1-from'] )[0] ) === 1 && $veil['--brand-gradient-1-under'] === 'var(--brand-ground-base)' && $veil['--brand-on-gradient-1'] === 'var(--brand-ink-base)'
+	&& array_keys( $veil ) === [ '--brand-gradient-1-from', '--brand-gradient-1-to', '--brand-gradient-1-under', '--brand-on-gradient-1' ] );
 check( 'a gradient that is off writes the two lines - its no and the writing of the page gradient as initial - and no colour of it, whatever else the brand names of that gradient; the other gradient is the kernel\'s',
 	array_keys( $off ) === [ '--brand-gradient-1-off', '--page-gradient-1-on' ] && $off['--brand-gradient-1-off'] === 'none' && $off['--page-gradient-1-on'] === 'initial' );
-check( 'no line of a gradient is a light-dark() pair: its colours are the same in a light and a dark page',
-	str_contains( implode( "\n", array_filter( array_merge( $first, $toOnly, $veil, $off ), static fn( string $token ): bool => str_contains( $token, 'gradient' ), ARRAY_FILTER_USE_KEY ) ), 'light-dark' ) === false );
+check( 'no line of a gradient that has a run of two colours is a light-dark() pair: its colours are the same in a light and a dark page',
+	str_contains( implode( "\n", array_filter( array_merge( $first, $toOnly, $off ), static fn( string $token ): bool => str_contains( $token, 'gradient' ), ARRAY_FILTER_USE_KEY ) ), 'light-dark' ) === false );
+
+// The pins of the end and of the veil work in a function of their own: they name many variables the rest of the suite uses
+( static function() use ( &$appData ): void {
+
+	// The end of a gradient moves until the writing on the start holds along the run. The pairs are inputs: a pair that holds as the kernel has it, and a pair of each kind that does not
+	$ends = [ 'dark and blue' => [ '#1c5db8', '#17233a' ], 'warm' => [ '#9a4b1d', '#e8b04a' ], 'violet' => [ '#7b2ff7', '#f107a3' ], 'one colour' => [ '#1c5db8', null ], 'bright, one colour' => [ '#f2c200', null ], 'bright and dark' => [ '#f2c200', '#17233a' ] ];
+	$holding = [];
+	$moved = [];
+	$grid = [];
+	$stands = [];
+
+	foreach( $ends as $what => [ $colour1, $colour2 ] ) {
+
+		$values = [ 'color-1' => $colour1 ] + ( $colour2 === null ? [] : [ 'color-2' => $colour2 ] );
+		$css = Design::css( $appData, $values, [] );
+		$root = designRoot( $css );
+		$second = $colour2 ?? Brand::derived( $colour1 );
+
+		foreach( [ 1 => [ $colour1, $second ], 2 => [ $second, $colour1 ] ] as $number => [ $start, $end ] ) {
+
+			// The kernel's gradient as it stands: the writing is the one of the start, white or black, whichever carries better
+			$kernel = designLeast( Palette::contrast( '#ffffff', $start ) >= Palette::contrast( '#000000', $start ) ? '#ffffff' : '#000000', $start, $end );
+			[ $from, $to, $on ] = designRun( $root, $number );
+			$token = '--brand-gradient-'. $number. '-to';
+			$stands[$what. ' '. $number] = $from === $start && designLeast( $on, $from, $to ) >= Palette::TARGET && Palette::contrast( $on, $from ) >= Palette::TARGET;
+
+			if( $kernel >= Palette::TARGET )
+				$holding[$what. ' '. $number] = str_contains( $css, 'gradient-'. $number ) === false && isset( $root[$token] ) === false;
+			else {
+
+				// The end is on the grid the search walks - the lightness of the end that was chosen moved by whole steps of .005 away from the writing, its chroma and its hue kept
+				// - and one step back towards the end that was chosen does not hold
+				[ $lightness, $chroma, $hue ] = designOklch( $end );
+				$sign = $on === '#ffffff' ? -1 : 1;
+				$steps = (int) round( ( designOklch( $to )[0] - $lightness ) / ( 0.005 * $sign ) );
+				$grid[$what. ' '. $number] = $steps >= 1 && $to === designScreen( $lightness + $sign * $steps * 0.005, $chroma, $hue )
+					&& designLeast( $on, $from, designScreen( $lightness + $sign * ( $steps - 1 ) * 0.005, $chroma, $hue ) ) < Palette::TARGET;
+			}
+
+			if( $kernel < Palette::TARGET )
+				$moved[$what. ' '. $number] = isset( $root[$token] ) === true && $root[$token] !== $end && $root['--brand-gradient-'. $number. '-from'] === $start && isset( $root['--brand-on-gradient-'. $number] ) === true
+				&& array_keys( array_filter( $root, static fn( string $key ): bool => str_ends_with( $key, 'gradient-'. $number. '-from' ) || str_ends_with( $key, 'gradient-'. $number. '-to' ) || str_ends_with( $key, 'gradient-'. $number ), ARRAY_FILTER_USE_KEY ) ) === [ '--brand-gradient-'. $number. '-from', $token, '--brand-on-gradient-'. $number ];
+		}
+	}
+
+	check( 'the writing on a gradient of the brand holds the target along the whole run - eleven points, the first of them the start - for every pair of '. count( $ends ). ' brands and both gradients, worked out from the stylesheet it writes',
+		count( $stands ) === 12 && array_values( array_unique( $stands ) ) === [ true ] );
+	check( 'the end that is moved is the one the search reaches in whole steps of .005 of lightness from the end that was chosen, away from the writing, with its chroma and its hue, and one step back does not hold: '. count( $grid ). ' ends',
+		count( $grid ) === count( $moved ) && $grid !== [] && array_values( array_unique( $grid ) ) === [ true ] );
+	check( 'a gradient the kernel draws with the writing holding the target along the run is left to the kernel: no line, and one that does not hold has its three lines written whole, the start, the moved end and the writing - at least one of each',
+		$holding !== [] && $moved !== [] && array_values( array_unique( $holding ) ) === [ true ] && array_values( array_unique( $moved ) ) === [ true ] );
+
+	// A start whose writing does not reach the target by itself leaves no end that holds: the end is the extreme, and where that is the end that was chosen nothing moved
+	$lone = Palette::gradient( '#006cff', '#ffffff', Palette::on( '#006cff' ) );
+	$wide = Palette::gradient( '#006cff', '#f0f0f0', Palette::on( '#006cff' ) );
+	check( 'the end is said to be moved only where the end that is answered is another one than the end that was given',
+		Palette::contrast( Palette::on( '#006cff' ), '#006cff' ) < Palette::TARGET && $lone['to'] === '#ffffff' && $lone['adjusted'] === false && $wide['to'] === '#ffffff' && $wide['adjusted'] === true );
+
+	// An end that the brand names moves like the kernel's, the start named moves the writing with it, and a veil has no run of two colours to hold
+	$named = designRoot( Design::css( $appData, [ 'color-1' => '#1c5db8', 'gradient-1-from' => '#f2c200', 'gradient-1-to' => '#222222' ], [] ) );
+	[ $from, $to, $on ] = designRun( $named, 1 );
+	check( 'an end the brand names that does not hold is moved as the end of the kernel is: the start, the end that is written and the writing of the start are all written, and the writing holds along the run',
+		$from === '#f2c200' && $to !== '#222222' && $on === Palette::on( '#f2c200' ) && designLeast( $on, $from, $to ) >= Palette::TARGET && designLeast( $on, $from, '#222222' ) < Palette::TARGET );
+	check( 'the end that is written is one colour, the same for a light and a dark page',
+		preg_match( '/^#[0-9a-f]{6}$/', $to ) === 1 && preg_match( '/^#[0-9a-f]{6}$/', designRun( designRoot( Design::css( $appData, [ 'color-1' => '#f2c200' ], [] ) ), 2 )[1] ) === 1 );
+
+	// The veil: the opacity is the largest one, in whole percent, at which the ink and the quiet ink hold on the ground of the page, for the light mode and for the dark one
+	$veils = [];
+	$limits = [];
+
+	foreach( [ 'dark and blue' => [ '#1c5db8', '#17233a' ], 'warm' => [ '#9a4b1d', '#e8b04a' ], 'violet' => [ '#7b2ff7', '#f107a3' ], 'bright' => [ '#f2c200', null ] ] as $what => [ $colour1, $colour2 ] )
+		foreach( [ 1, 2 ] as $number ) {
+
+			$values = [ 'color-1' => $colour1, 'gradient-'. $number. '-to' => 'transparent' ] + ( $colour2 === null ? [] : [ 'color-2' => $colour2 ] );
+			$root = designRoot( Design::css( $appData, $values, [] ) );
+			$pairs = [ 'light' => [], 'dark' => [] ];
+			[ $pairs['light']['color'], $pairs['dark']['color'] ] = designPair( $root['--brand-gradient-'. $number. '-from'] );
+			[ $pairs['light']['ground'], $pairs['dark']['ground'] ] = designPair( $root['--brand-ground-base'] );
+			[ $pairs['light']['ink'], $pairs['dark']['ink'] ] = designPair( $root['--brand-ink-base'] );
+			[ $pairs['light']['quiet'], $pairs['dark']['quiet'] ] = designPair( $root['--brand-ink-quiet-base'] );
+
+			foreach( $pairs as $mode => $pair ) {
+
+				$alpha = (int) hexdec( substr( $pair['color'], 7, 2 ) );
+				$start = substr( $pair['color'], 0, 7 );
+				$percent = 0;
+
+				// The opacity in percent that the byte of the stylesheet is: the largest one of the whole percents whose byte is not above it
+				for( $step = 0; $step <= 100; $step++ )
+					if( designAlpha( $step ) <= $alpha )
+						$percent = $step;
+
+				$veils[$what. ' '. $number. ' '. $mode] = $start === ( $number === 1 ? $colour1 : ( $colour2 ?? Brand::derived( $colour1 ) ) ) && designVeilHolds( $start, $pair['ground'], $pair['ink'], $pair['quiet'], $alpha ) === true
+					&& ( $percent === 100 || designVeilHolds( $start, $pair['ground'], $pair['ink'], $pair['quiet'], designAlpha( $percent + 1 ) ) === false );
+				$limits[$what. ' '. $mode] = $percent;
+			}
+		}
+
+	check( 'the opacity of a veil holds the ink and the quiet ink over the ground of the page in the light mode and in the dark one, and one percent more does not, unless the whole of it holds: '. count( $veils ). ' veils of 4 brands and both gradients',
+		count( $veils ) === 16 && array_values( array_unique( $veils ) ) === [ true ] );
+	check( 'the opacity is worked out for the brand and the mode: a bright start allows another opacity than a dark one, and the light mode another than the dark one',
+		$limits['bright light'] !== $limits['dark and blue light'] && $limits['bright dark'] !== $limits['dark and blue dark'] && $limits['dark and blue light'] !== $limits['dark and blue dark'] );
+
+	// The kernel's gradient of a brand that names nothing of it, where the writing holds, is not touched; the gradient that is off has no figures
+	check( 'a gradient that is off has no run to hold and a veil has no end to move: neither writes a colour of a run',
+		str_contains( implode( "\n", array_keys( array_filter( designRoot( Design::css( $appData, [ 'color-1' => '#f2c200', 'gradient-1-off' => 'none', 'gradient-2-off' => 'none' ], [] ) ), static fn( string $value, string $token ): bool => str_starts_with( $token, '--brand-gradient' ) && str_ends_with( $token, '-off' ) === false, ARRAY_FILTER_USE_BOTH ) ) ), 'gradient' ) === false );
+
+} )();
 
 // The three sizes: every combination of small, medium and large, each with the factor the one constant has for it - no factor is written here
 $combinations = [];
@@ -630,6 +805,18 @@ Design::restore( $own, [ 'color-1' => '#00aa00', 'color-2' => '#112233' ] );
 check( 'with a value for it, the value of the panel stands against style.css', designLast( designBundle( $own ), '--brand-color-1' ) === '#00aa00' );
 Design::restore( $own, [ 'color-2' => '#112233' ] );
 check( 'and taking it back leaves the colour to style.css', designLast( designBundle( $own ), '--brand-color-1' ) === '#ff0000' );
+// The first colour is the project's, set in its style.css, and the brand names the second one: the first is not known to Design, so that no gradient is worked out with the colour of
+// the standard in its place - the writing on gradient 1 and the ends of both are the kernel's, which read the colour of the project
+Design::restore( $own, [ 'color-2' => '#88b764' ] );
+$text = designBundle( $own );
+$mine = [];
+
+foreach( [ '--brand-gradient-1-from', '--brand-gradient-1-to', '--brand-on-gradient-1', '--brand-gradient-2-from', '--brand-gradient-2-to', '--brand-on-gradient-2' ] as $token )
+	$mine[$token] = designLast( $text, $token ) === designKernel( $token ) && designKernel( $token ) !== null;
+
+check( 'a first colour that style.css sets and the brand does not name is not worked with by a gradient: no gradient line of the brand, and the page keeps the lines of the kernel, which read the first colour of the project',
+	array_values( array_unique( $mine ) ) === [ true ] && designLast( $text, '--brand-color-1' ) === '#ff0000' && array_filter( array_keys( designRoot( Design::css( $own, [ 'color-2' => '#88b764' ], [] ) ) ), static fn( string $token ): bool => str_contains( $token, 'gradient' ) ) === []
+	&& str_contains( implode( "\n", designRoot( Design::css( $own, [ 'color-2' => '#88b764' ], [] ) ) ), Brand::DEFAULTS['color-1'] ) === false );
 Design::restore( $own, [] );
 // Sheet 5.2: what the project did not set stays with its stylesheet - the accent follows the first colour of style.css where only the second colour or only a tone is set
 $followed = [];
@@ -840,10 +1027,52 @@ $gradient = [ 'gradient-2-off' => 'none', 'gradient-1-to' => 'transparent', 'gra
 $sheet = designRoot( (string) file_get_contents( $brandFile ) );
 check( 'a save of the keys of the gradients writes them to design.json, builds their lines and answers them as named; a gradient that is not named has no value in the answer',
 	$status === 200 && array_keys( $kept['values'] ) === array_values( array_intersect( Brand::KEYS, array_keys( $kept['values'] ) ) ) && array_intersect_key( $kept['values'], $gradient ) == $gradient
-	&& json_decode( (string) file_get_contents( $valuesFile ), true ) === $kept['values'] && $sheet['--brand-gradient-1-from'] === '#445566' && $sheet['--brand-gradient-1-to'] === 'transparent' && $sheet['--brand-gradient-2-off'] === 'none' && $sheet['--page-gradient-2-on'] === 'initial'
+	&& json_decode( (string) file_get_contents( $valuesFile ), true ) === $kept['values'] && designPair( $sheet['--brand-gradient-1-from'] )[0] === '#445566'. substr( designPair( $sheet['--brand-gradient-1-from'] )[0], 7 ) && $sheet['--brand-gradient-1-to'] === 'transparent' && $sheet['--brand-gradient-2-off'] === 'none' && $sheet['--page-gradient-2-on'] === 'initial'
 	&& isset( $sheet['--brand-gradient-1-off'] ) === false && isset( $kept['effective']['gradient-2-from'] ) === false && $kept['effective']['gradient-1-from'] === '#445566' && in_array( 'gradient-2-off', $kept['named'], true ) === true );
 [ $status, $back ] = designCall( $site, 'design/save', [ 'values' => $forced['values'], 'base' => $kept['stamp'] ] );
 check( 'a save without the keys of the gradients takes them back: no value, no line', $status === 200 && $back['stamp'] === $forced['stamp'] && str_contains( (string) file_get_contents( $brandFile ), 'gradient' ) === false && str_contains( (string) file_get_contents( $valuesFile ), 'gradient' ) === false );
+( static function() use ( &$site, $open ): void {
+
+	// What the panel is told of the gradients: the figures the stylesheet is written from, and none of them is a pair of the contrast the badge counts
+	[ $status, $told ] = designCall( $site, 'design/preview', [ 'values' => [ 'color-1' => '#f2c200', 'gradient-2-to' => 'transparent' ] ] );
+	$run = designRun( designRoot( Design::css( $site, [ 'color-1' => '#f2c200', 'gradient-2-to' => 'transparent' ], [] ) ), 1 );
+	$gradients = $told['palette']['gradients'] ?? [];
+	[ , $reset ] = designCall( $site, 'design/preview', [ 'values' => [ 'color-1' => '#1c5db8', 'gradient-1-off' => 'none' ] ] );
+	check( 'the answer says for each gradient its start, its end as it is written and whether it was moved, the writing, the least contrast along the run before and after, and for a veil its opacity for the light page and the dark one',
+		$status === 200 && array_keys( $gradients ) === [ 1, 2 ] && $gradients[1]['start'] === $run[0] && $gradients['1']['end'] === $run[1] && $gradients['1']['on'] === $run[2] && $gradients['1']['adjusted'] === true && $gradients['1']['chosen'] === false
+		&& $gradients['1']['before'] < Palette::TARGET && $gradients['1']['after'] >= Palette::TARGET && $gradients['1']['veil'] === null
+		&& $gradients['2']['chosen'] === true && $gradients['2']['end'] === 'transparent' && $gradients['2']['adjusted'] === false && $gradients['2']['after'] === null
+		&& array_keys( $gradients['2']['veil'] ) === [ 'light', 'dark' ] && $gradients['2']['veil']['light'] > 0 && $gradients['2']['veil']['dark'] > 0 && $gradients['2']['veil']['light'] !== $gradients['2']['veil']['dark'] );
+	// The figures of the answer are those of the stylesheet: the opacity of the light page is the one of the first of the pair and of the dark page the second, the writing on a veil is
+	// the ink of each mode, and the contrast is told to two places, rounded down as the pairs of the badge are
+	$written = designRoot( Design::css( $site, [ 'color-1' => '#f2c200', 'gradient-2-to' => 'transparent' ], [] ) );
+	$percents = [];
+
+	foreach( designPair( $written['--brand-gradient-2-from'] ) as $mode => $color ) {
+
+		$percents[$mode] = 0;
+
+		for( $step = 0; $step <= 100; $step++ )
+			if( designAlpha( $step ) <= (int) hexdec( substr( $color, 7, 2 ) ) )
+				$percents[$mode] = $step;
+	}
+
+	$floor = static fn( float $ratio ): float => floor( $ratio * 100 + 1e-9 ) / 100;
+	$chosen = Brand::derived( '#f2c200' );
+	check( 'the opacity of a veil is told for the light page and the dark one as the stylesheet writes them, not the one for the other, and the writing on a veil is the ink of each mode',
+		$percents[0] !== $percents[1] && $gradients[2]['veil'] === [ 'light' => $percents[0], 'dark' => $percents[1] ] && $gradients[2]['on'] === [ 'light' => designPair( $written['--brand-ink-base'] )[0], 'dark' => designPair( $written['--brand-ink-base'] )[1] ] );
+	check( 'the least contrast of a run is told to two places, rounded down: before with the end that was chosen and after with the end that is written',
+		$gradients[1]['before'] === $floor( designLeast( $run[2], $run[0], $chosen ) ) && $gradients[1]['after'] === $floor( designLeast( $run[2], $run[0], $run[1] ) ) && $gradients[1]['known'] === true );
+	$plain = designSite( 'design-unknown' );
+	ninoUser( $plain, 'maker@example.com', [ Design::PERM ] );
+	[ , $unknown ] = designCall( $plain, 'design/preview', [ 'values' => [ 'color-2' => '#88b764' ] ] );
+	check( 'where the brand does not name the first colour it is not known to a gradient of it, which is told: not corrected, though it would not hold with the colour of the standard',
+		$unknown['palette']['gradients'][1]['known'] === false && $unknown['palette']['gradients'][1]['adjusted'] === false && $unknown['palette']['gradients'][1]['end'] === '#88b764' && $unknown['palette']['gradients'][2]['known'] === false );
+	check( 'the gradients are no pair of the contrast the badge counts, and one that is off has no run',
+		array_diff( array_keys( $told['palette']['contrast'] ), array_keys( $open['palette']['contrast'] ) ) === [] && str_contains( implode( ' ', array_keys( $told['palette']['contrast'] ) ), 'gradient' ) === false
+		&& $reset['palette']['gradients']['1']['off'] === true && $reset['palette']['gradients']['1']['after'] === null && $reset['palette']['gradients']['2']['off'] === false && $reset['palette']['gradients']['2']['adjusted'] === false );
+
+} )();
 [ $status, $bad ] = designCall( $site, 'design/save', [ 'values' => [ "lo\x01go" => 'x' ], 'base' => $forced['stamp'] ] );
 [ , $long ] = designCall( $site, 'design/save', [ 'values' => [ str_repeat( 'k', 100 ) => 'x' ], 'base' => $forced['stamp'] ] );
 check( 'a key that is none stands in the sentence of the refusal cut to 60 characters and with no control character', $status === 400 && $bad['params'] === [ 'logo' ] && $long['params'] === [ str_repeat( 'k', 60 ) ] );

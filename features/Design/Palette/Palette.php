@@ -123,6 +123,85 @@ namespace Nino\Modules\Design {
 		}
 
 		/**
+		 *	The end of a gradient moved until the writing on it can be read along the whole of the run
+		 *
+		 *	The writing is the one of the start (the kernel sets --brand-on-gradient-<n> to the writing of the start colour), so it is the end that gives way and
+		 *	not the writing: moving the writing would not help where it holds on the start and fails at the end, and the start is the colour the brand names.
+		 *	The run is eleven points, from the start to the end in steps of a tenth. The mix is that of the screen for a linear-gradient() with no colour space
+		 *	named: sRGB, on the encoded channels, as eight bits per channel (measured in Chromium, the pixel of each point is the mix within one per channel;
+		 *	eleven points are as close as the steps of an eight bit channel and the contrast between two points changes by less than the room TARGET keeps).
+		 *	Where the least contrast of the run is under TARGET the lightness of the end (OKLCH) moves in steps of .005 away from the writing, as _solve()
+		 *	moves a colour, with the chroma and the hue of the end kept, until it holds; the colour is worked out in OKLCH and the contrast in sRGB.
+		 *	Where no end holds, which is where the start does not hold, the end is black or white and the least that is left is told
+		 *
+		 *	@param		string		$from					The start, #rrggbb
+		 *	@param		string		$to						The end, #rrggbb
+		 *	@param		string		$on						The writing, #rrggbb: on( $from ) for the gradient of a brand
+		 *
+		 *	@return 	array											'to' => the end, moved or not, 'on' => the writing, 'adjusted' => whether the end that is answered is another one than the end given,
+		 *																			'before' => the least contrast with the end as it was given, 'after' => with the end that is answered
+		 */
+		public static function gradient( string $from, string $to, string $on ): array {
+
+			$before = self::_least( $from, $to, $on );
+
+			if( $before >= self::TARGET )
+				return [ 'to' => $to, 'on' => $on, 'adjusted' => false, 'before' => $before, 'after' => $before ];
+
+			[ $lightness, $chroma, $hue ] = self::_oklch( $to );
+			$darker = $on === '#ffffff';
+			$end = $darker === true ? '#000000' : '#ffffff';
+
+			for( $l = $lightness; $darker === true ? $l >= 0 : $l <= 1; $l += $darker === true ? -0.005 : 0.005 ) {
+
+				$color = self::_color( $l, $chroma, $hue );
+
+				if( self::_least( $from, $color, $on ) >= self::TARGET ) {
+					$end = $color;
+					break;
+				}
+			}
+
+			return [ 'to' => $end, 'on' => $on, 'adjusted' => $end !== $to, 'before' => $before, 'after' => self::_least( $from, $end, $on ) ];
+		}
+
+		/**
+		 *	The veil of a gradient that ends in nothing: the start colour laid over the ground of the page - base, which is what stands under it - at the
+		 *	largest opacity, in whole percent, at which the ink holds TARGET_INK and the quiet ink TARGET on it, for the light page and for the dark one
+		 *
+		 *	The run goes from the opacity at the start to nothing, so that every opacity below it is passed through and the search stops at the first one that
+		 *	does not hold. The opacity is written as the eight bits of an alpha channel, and the contrast is worked out for that byte, composited in sRGB
+		 *
+		 *	@param		string		$from					The start, #rrggbb
+		 *	@param		array			$palette			As make() answers it
+		 *
+		 *	@return 	array											'light' and 'dark' => [ 'opacity' => percent, 'color' => #rrggbbaa ]
+		 */
+		public static function veil( string $from, array $palette ): array {
+
+			$veil = [];
+
+			foreach( [ 'light', 'dark' ] as $mode ) {
+
+				$opacity = 0;
+
+				for( $percent = 1; $percent <= 100; $percent++ ) {
+
+					$over = self::_over( $from, $palette[$mode]['base'], self::_alpha( $percent ) );
+
+					if( self::contrast( $palette[$mode]['ink'], $over ) < self::TARGET_INK || self::contrast( $palette[$mode]['quiet'], $over ) < self::TARGET )
+						break;
+
+					$opacity = $percent;
+				}
+
+				$veil[$mode] = [ 'opacity' => $opacity, 'color' => $from. sprintf( '%02x', self::_alpha( $opacity ) ) ];
+			}
+
+			return $veil;
+		}
+
+		/**
 		 *	Every pair a part reads, with its contrast: the ink, the quiet ink and the accent on each ground of each mode (the
 		 *	dark mode on the picture under the veil too), the colour on the accent, the colour on the first colour and the colour on the second one (the
 		 *	fill of a button of the weight "second colour" in the light scheme, which the kernel mixes with white in the dark one)
@@ -174,6 +253,44 @@ namespace Nino\Modules\Design {
 
 		private static function _hex( array $channels ): string {
 			return sprintf( '#%02x%02x%02x', ...array_map( static fn( float $x ): int => (int) round( max( 0, min( 1, $x ) ) * 255 ), $channels ) );
+		}
+
+		/**
+		 *	@return 	int												The eight bits of the alpha channel of an opacity in whole percent
+		 */
+		private static function _alpha( int $percent ): int {
+			return (int) round( $percent * 255 / 100 );
+		}
+
+		/**
+		 *	@return 	string										A colour of an alpha channel laid over a ground, composited in sRGB on the encoded channels, as eight bits
+		 */
+		private static function _over( string $color, string $ground, int $alpha ): string {
+			return self::_mix( $ground, $color, $alpha / 255 );
+		}
+
+		/**
+		 *	@return 	string										The mix of two colours in sRGB on the encoded channels as the screen draws it, as eight bits per channel
+		 */
+		private static function _mix( string $a, string $b, float $at ): string {
+
+			$x = self::_rgb( $a );
+			$y = self::_rgb( $b );
+
+			return self::_hex( [ $x[0] + ( $y[0] - $x[0] ) * $at, $x[1] + ( $y[1] - $x[1] ) * $at, $x[2] + ( $y[2] - $x[2] ) * $at ] );
+		}
+
+		/**
+		 *	@return 	float											The least contrast of a writing over the eleven points of the run from one colour to another
+		 */
+		private static function _least( string $from, string $to, string $on ): float {
+
+			$least = INF;
+
+			for( $point = 0; $point <= 10; $point++ )
+				$least = min( $least, self::contrast( $on, self::_mix( $from, $to, $point / 10 ) ) );
+
+			return $least;
 		}
 
 		private static function _luminance( string $hex ): float {
