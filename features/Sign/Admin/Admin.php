@@ -81,7 +81,9 @@ namespace Nino\Modules\Sign {
 		}
 
 		/**
-		 *	The Dashboard's tile: how many requests are open - they wait for a signature, or are changed and wait for the owner to ask again
+		 *	The Dashboard's tile: how many requests are open - they wait for a signature, or are changed and wait for the owner to ask again.
+		 *	The answer holds the tile as a to-do tile of the rich form (`tiles`, linked to the panel) and the number and the word of the
+		 *	tile of the form before it (`value`, `label`), which a Dashboard that reads no rich tiles draws
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *
@@ -89,7 +91,13 @@ namespace Nino\Modules\Sign {
 		 */
 		public static function summary( array &$appData ): array {
 
-			return [ 'value' => count( array_filter( \Nino\Modules\Sign\Store::all( $appData ), static fn( array $request ): bool => in_array( $request['status'], [ 'requested', 'viewed', 'changed' ], true ) ) ), 'label' => '/_admin/sign/label/open' ];
+			$open = count( array_filter( \Nino\Modules\Sign\Store::all( $appData ), static fn( array $request ): bool => in_array( $request['status'], [ 'requested', 'viewed', 'changed' ], true ) ) );
+
+			return [
+				'value'	=> $open,
+				'label'	=> '/_admin/sign/label/open',
+				'tiles'	=> [ [ 'key' => 'open', 'label' => '/_admin/sign/label/open', 'count' => $open, 'kind' => 'todo', 'perm' => self::MANAGE_PERM, 'more' => [ 'label' => '/_admin/dashboard/label/all', 'address' => \Nino\AdminAddress::of( 'sign', [] ) ] ] ]
+			];
 		}
 
 		/**

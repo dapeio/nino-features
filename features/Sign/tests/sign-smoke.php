@@ -2150,6 +2150,27 @@ $forAgain = $spoilt['for the panel'];
 $waiting = $tell() + count( array_filter( \Nino\Modules\Sign::requests( $appData ), static fn( array $request ): bool => $request['status'] === 'changed' ) );
 check( 'the Dashboard tile counts the requests that wait for a signature and the changed ones, which wait for the owner to ask again', \Nino\Modules\Sign\Admin::summary( $appData )['value'] === $waiting && $tell() < $waiting && $waiting > 0 && \Nino\Modules\Sign\Admin::summary( $appData )['label'] === '/_admin/sign/label/open' );
 
+$openTile = static function() use ( &$appData ): ?array {
+
+	$offered = array_column( \Nino\Modules\Dashboard\Admin::offer( $appData ), null, 'name' )['sign:open'] ?? null;
+	$read = \Nino\Modules\Dashboard\Admin::tiles( $appData, [ [ 'name' => 'sign:open', 'options' => [] ] ] )['sign:open'] ?? null;
+
+	return $offered === null && $read === null ? null : [ 'offer' => $offered, 'tile' => $read ];
+};
+$byStatus = array_count_values( array_column( \Nino\Modules\Sign\Store::all( $appData ), 'status' ) );
+$openCount = ( $byStatus['requested'] ?? 0 ) + ( $byStatus['viewed'] ?? 0 ) + ( $byStatus['changed'] ?? 0 );
+$summary = \Nino\Modules\Sign\Admin::summary( $appData );
+signWorkbench( 'admin' );
+$seen = $openTile();
+signWorkbench( 'plain' );
+$hidden = $openTile();
+signWorkbench( 'admin' );
+check( 'the Dashboard offers the open requests as the to-do tile sign:open, and its number is the count of the requests that are requested, viewed or changed - those that are signed or cancelled do not count',
+	$seen !== null && $seen['offer']['kind'] === 'todo' && $seen['tile']['kind'] === 'todo' && $seen['tile']['count'] === (string) $openCount && $openCount > 0
+	&& ( $byStatus['signed'] ?? 0 ) + ( $byStatus['cancelled'] ?? 0 ) > 0 && $summary['value'] === $openCount && $summary['tiles'][0]['count'] === $openCount );
+check( '...it links to the panel, an account without the right to the panel is offered none, and the summary still sends the number and the word of the tile before the rich ones',
+	$seen !== null && ( $seen['tile']['more']['address'] ?? '' ) === \Nino\AdminAddress::of( 'sign', [] ) && $hidden === null && is_int( $summary['value'] ) === true && is_string( $summary['label'] ) === true && count( $summary['tiles'] ) === 1 && $summary['tiles'][0]['perm'] === \Nino\Modules\Sign\Admin::MANAGE_PERM );
+
 $row = array_column( $call( 'sign/list' )[1]['rows'], null, 'id' )[ $forAgain['id'] ] ?? [];
 check( 'sign/list shows a changed request as changed, with the time it was found changed', ( $row['status'] ?? '' ) === 'changed' && ( $row['changed'] ?? '' ) === $forAgain['time'] && ( $row['files'] ?? [] ) === [ 'shown' => true, 'signed' => false ] );
 $remindRefused = $call( 'sign/remind', [ 'id' => $forAgain['id'] ] );
