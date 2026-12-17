@@ -39,9 +39,10 @@ namespace Nino\Modules\ThemeLab {
 	 *										stored, with no looks added (the theme has its own), and says the stamp it was drawn on; theme-lab/demo-tile makes the draft of the demo of a group - or of the page - in the stylesheet of the working
 	 *										theme as it is stored. Both are drafts of the kind of the tiles of the pool and share its budget (TILES)
 	 *
-	 *										The blocks of the header and the footer that the features which are on bring are offered with the pool in the same answer, as the source FEATURES (features()): a feature's block is no block
-	 *										of the pool and none of the website's frames - a frame is a block of the working theme -, and taking it makes a copy of it there, which the lab edits and makes the standard form. They are
-	 *										looked at (pool-tile), taken (pool-take) and duplicated into the own pool (pool-duplicate) as the blocks of the pool are, and are no part of the pool's list, count or download
+	 *										The blocks the features bring in their folders blocks/<key>/ are offered with the pool in the same answer, as the source FEATURES (features()): every block of every feature that is installed, on or off, in every
+	 *										category, each with the feature it belongs to. A feature's block is no block of the pool and none of the website's frames - a frame is a block of the working theme -, and taking it makes a copy of it there, which
+	 *										the lab edits and makes the standard form of a frame. They are looked at (pool-tile), taken (pool-take) and duplicated into the own pool (pool-duplicate) as the blocks of the pool are, and are no part of the pool's
+	 *										list, count or download. A block that calls a component of a feature that is off is listed with 'missing', and the lab greys it; the looks in its parts/ are offered after it is taken, as those of a block of the pool are
 	 *
 	 *										The own pool is written by four actions. theme-lab/pool-copy puts the folder of a block of the working theme (Theme::blockFolder()) into it under the key the block has: where the pool
 	 *										holds that key - an own block or a delivered one - the request has to say that it knows (over), else the answer is theme-lab_pool_ask with the block that would be replaced and the looks
@@ -112,11 +113,10 @@ namespace Nino\Modules\ThemeLab {
 		// The name of the pool as a block takes it for its source, in each language the lab has words in
 		private const array NAME = [ 'en_US' => 'Block pool', 'de_DE' => 'Blockpool' ];
 
-		// The kind and the key of the second source: the blocks of the header and the footer that the features which are on bring (features(), below). It is a kind of its own, so that the pool - its list, its count, its
+		// The kind and the key of the second source: the blocks that the features bring in their folders blocks/, those that are on and those that are off (features(), below). It is a kind of its own, so that the pool - its list, its count, its
 		// delivered and own blocks - is the pool's alone
 		public const string FEATURES = 'features';
 		private const array FEATURES_NAME = [ 'en_US' => 'Blocks of features', 'de_DE' => 'Blöcke der Features' ];
-		private const array FEATURES_SIDES = [ 'header', 'footer' ];
 
 		// What the list says of a form that needs no feature and loops over nothing
 		private const array TOLD = [ 'missing' => [], 'loop' => false ];
@@ -193,55 +193,74 @@ namespace Nino\Modules\ThemeLab {
 		}
 
 		/**
-		 *	The blocks of the header and the footer that the features which are on bring, each as a block of the pool is read: the folder blocks/<key>/ of the feature, the files of the shape a block has in a theme.
-		 *	They are the blocks of the register (\Nino\Blocks::all(), origin a feature that is on - the blocks of the project and of a theme are not of a feature) of the category header or footer, so that a feature that
-		 *	is off brings none and a block the kernel refuses is not listed. A block of a page is none of them: a frame is a block of the working theme (it is the theme's standard that a page shows), and a feature's
-		 *	block of the header or the footer cannot be chosen where it is - taking it is the way: the copy is a block of the working theme, which the lab edits and makes the standard.
-		 *	The key the copy has is free of the register (Theme::takeFolder() counts the keys of \Nino\Blocks::all(): menu-header is taken as menu-header-2), so that the register never holds two blocks of one key,
-		 *	and the register lists the copy with the origin of the theme and the feature's block as it was. A block that calls a component of a feature - menu - is a copy that needs that feature: where it is off the kernel
-		 *	lists the copy with 'missing' and the lab says it is inactive, as for every block of a theme that calls a component of a feature that is off (measured with the copy of menu-header as the header: the page is answered 200 and draws no header at all, the kernel's way with a block that is inactive)
+		 *	The features that bring a block, and for each key the one that has it: the folders blocks/<key>/ of every feature that is installed, on or off, whatever the category of the block. A key that
+		 *	several features bring is the one of \Nino\Features::winner() - the feature the register takes it from where one of them is on. Only the names of the folders are read
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *
-		 *	@return 	array											[ [ 'key', 'folder' => path below the folder of the block => bytes ], ... ] by key; [] where no feature that is on brings one
+		 *	@return 	array														key of the block => [ 'dir' => the folder blocks/ of the feature, 'feature' => [ 'key', 'name' => as the manifest has it ] ], by key
+		 */
+		private static function _claims( array &$appData ): array {
+
+			$claimed = [];
+			$features = \Nino\Features::all( $appData );
+
+			foreach( $features as $fkey => $feature )
+				foreach( self::folders( (string) $feature['dir']. '/blocks' ) as $key )
+					$claimed[$key][] = (string) $fkey;
+
+			ksort( $claimed, SORT_STRING );
+
+			$claims = [];
+
+			foreach( $claimed as $key => $keys ) {
+
+				// winner() weighs only the features that are on: among claimants that are all off the first of Features::all() has the key
+				$fkey = count( $keys ) === 1 ? $keys[0] : ( \Nino\Features::winner( $appData, $keys ) ?? $keys[0] );
+				$claims[(string) $key] = [ 'dir' => (string) $features[$fkey]['dir']. '/blocks', 'feature' => [ 'key' => $fkey, 'name' => $features[$fkey]['name'] ] ];
+			}
+
+			return $claims;
+		}
+
+		/**
+		 *	The blocks of the features, each as a block of the pool is read: the folder blocks/<key>/ of every feature that is installed - on or off - in every category, the files of the shape a block has in a
+		 *	theme, with its parts/. They are read from the folders and not from the register (\Nino\Blocks::all()): once a block is imported the theme's copy has the key of the register and the feature's block
+		 *	is displaced there, so that the register would drop the block from the offer after its import. A block the kernel refuses is listed with the reason, as in the pool, and a block of a feature that is
+		 *	off is listed with the features its forms need that are off ('missing'), which the lab greys. A key several features bring is listed once, as the block of the feature the register takes it from
+		 *	(\Nino\Features::winner()). A feature's block is no block of the pool and none of the website's frames - a frame is a block of the working theme -: taking it makes a copy of it there. At most MOST
+		 *	blocks of all the features are read, by key; the others are counted
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *
+		 *	@return 	array														'more' => how many blocks the features have beyond MOST; 'blocks' => [ [ 'key', 'folder' => path below the folder of the block => bytes, 'feature' => [ 'key', 'name' ] ], ... ] by key
 		 */
 		public static function features( array &$appData ): array {
 
-			$dirs = [];
-
-			foreach( \Nino\Blocks::roots( $appData ) as $root )
-				if( $root['rank'] === 1 )
-					$dirs[(string) $root['origin']] = (string) $root['dir'];
-
+			$claims = self::_claims( $appData );
 			$files = 0;
 			$bytes = 0;
-			$found = [];
+			$blocks = [];
 
-			foreach( \Nino\Blocks::all( $appData ) as $key => $block ) {
-
-				$key = (string) $key;
-
-				if( isset( $dirs[(string) $block['origin']] ) === false || in_array( $block['category'], self::FEATURES_SIDES, true ) === false || count( $found ) >= self::MOST )
-					continue;
+			foreach( array_slice( $claims, 0, self::MOST, true ) as $key => $claim ) {
 
 				$counted = [ $files, $bytes ];
-				$folder = self::folder( $dirs[(string) $block['origin']]. '/'. $key, $key, $files, $bytes );
+				$folder = self::folder( $claim['dir']. '/'. $key, (string) $key, $files, $bytes );
 
+				// A block that passes a limit or has no block.json is none of the offer and does not count: the blocks after it are read
 				if( is_array( $folder ) === false || isset( $folder['block.json'] ) === false ) {
 					[ $files, $bytes ] = $counted;
 					continue;
 				}
 
-				$found[$key] = [ 'key' => $key, 'folder' => $folder ];
+				$blocks[] = [ 'key' => (string) $key, 'folder' => $folder, 'feature' => $claim['feature'] ];
 			}
 
-			ksort( $found, SORT_STRING );
-
-			return array_values( $found );
+			return [ 'more' => max( 0, count( $claims ) - self::MOST ), 'blocks' => $blocks ];
 		}
 
 		/**
-		 *	The folder of one block of the blocks of the features
+		 *	The folder of one block of the blocks of the features: that block alone is read, in the feature the register would take it from
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		string		$key					The key of the source of a request: FEATURES
@@ -251,14 +270,30 @@ namespace Nino\Modules\ThemeLab {
 		 */
 		private static function _ofFeatures( array &$appData, string $key, string $block ): ?array {
 
-			if( $key !== self::FEATURES )
+			if( $key !== self::FEATURES || strlen( $block ) > \Nino\Components::NAME_LENGTH || preg_match( \Nino\Components::NAME, $block ) !== 1 )
 				return null;
 
-			foreach( self::features( $appData ) as $one )
-				if( $one['key'] === $block )
-					return $one['folder'];
+			// The names of the folders are read for the whole offer and one block is read: measured on a project with all 54 features (42 blocks), features() takes 1.35 ms and this 0.20 ms, where the whole offer
+			// read for every block would take the 1.35 ms for each tile, take and duplicate
+			$claim = self::_claims( $appData )[$block] ?? null;
+			$folder = $claim === null ? null : self::folder( $claim['dir']. '/'. $block, $block );
 
-			return null;
+			return is_array( $folder ) === true && isset( $folder['block.json'] ) === true ? $folder : null;
+		}
+
+		/**
+		 *	The folder of one block of a source that brings its looks in the folder of the block: the pool or the features
+		 *
+		 *	@internal		Shared with Take, which lists the looks of a block that was taken from there
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$kind					FEATURES for the blocks of the features, else the pool
+		 *	@param		string		$block				The key of the block
+		 *
+		 *	@return 	array|null								path below the folder of the block => bytes; null where there is none
+		 */
+		public static function folderOf( array &$appData, string $kind, string $block ): ?array {
+			return $kind === self::FEATURES ? self::_ofFeatures( $appData, self::FEATURES, $block ) : ( self::block( $appData, $block )['folder'] ?? null );
 		}
 
 		/**
@@ -930,11 +965,12 @@ namespace Nino\Modules\ThemeLab {
 				return [ 'own' => $block['own'], 'covers' => $block['covers'] ] + self::_row( $appData, $block['key'], $block['folder'], $locale, $loops );
 			}, $pool['blocks'] ), $pool['more'], false );
 
-			// The blocks of the features are told by their source - the kind and the key FEATURES - but the source itself is not in 'sources': the lab (assets/admin-pool.js, rowsOf()) reads a block of a source
-			// that is not listed with the key as its name, as a block of a theme, and the lists of the sources that the suites of the pool hold are the pool and the themes. Listing it is one more $put() of
-			// featuresSource() with these rows
-			foreach( self::features( $appData ) as $block )
-				$answer['blocks'][] = [ 'source' => [ 'kind' => self::FEATURES, 'key' => self::FEATURES ], 'own' => false, 'covers' => false ] + self::_row( $appData, $block['key'], $block['folder'], $locale, $loops );
+			// The blocks of the features: every block of every feature that is installed, each with the feature it belongs to, which the lab says and searches
+			$brought = self::features( $appData );
+
+			$put( self::featuresSource( $appData ), array_map( static function( array $block ) use ( &$appData, $locale, &$loops ): array {
+				return [ 'own' => false, 'covers' => false, 'feature' => [ 'key' => Take::shown( $block['feature']['key'], \Nino\Components::NAME_LENGTH ), 'name' => Take::words( $block['feature']['name'], $locale, 120 ) ] ] + self::_row( $appData, $block['key'], $block['folder'], $locale, $loops );
+			}, $brought['blocks'] ), $brought['more'], false );
 
 			foreach( Theme::takeSources( $appData ) as $theme ) {
 
@@ -1237,7 +1273,7 @@ namespace Nino\Modules\ThemeLab {
 				'as'			=> $done['as'],
 				'named'		=> $done['named'] === '' ? '' : Take::words( $done['named'], $locale ),
 				'taken'		=> [ 'block' => $block, 'as' => $done['as'], 'source' => [ 'key' => Take::shown( $key, \Nino\Components::NAME_LENGTH ), 'name' => Take::words( $done['source']['name'] ?? '', $locale ), 'version' => Take::shown( (string) ( $done['source']['version'] ?? '' ), 32 ) ] ],
-				'looks'		=> Take::looks( $appData, $kind === self::KIND ? '' : $kind, $kind === self::KIND ? '' : $key, $done['as'], $locale, $kind === self::KIND ? $block : '', $forms === null ? null : array_column( $forms, 'as' ) ),
+				'looks'		=> Take::looks( $appData, $kind === self::KIND ? '' : $kind, $kind === self::KIND ? '' : $key, $done['as'], $locale, $kind === self::KIND || $kind === self::FEATURES ? $block : '', $forms === null ? null : array_column( $forms, 'as' ) ),
 			];
 
 			\Nino\Http::ok( $request, $forms === null ? $said : $said + [ 'forms' => $forms, 'joined' => $joined ] );
@@ -1619,14 +1655,15 @@ namespace Nino\Modules\ThemeLab {
 		 *	@param		string		$path					parts/<group>/looks/<component>.<look>.css
 		 *	@param		string		$stamp				As current() or stamp() answered it
 		 *	@param		string		$how					'' or 'replace'
+		 *	@param		string		$kind					FEATURES where the block is one of the blocks of the features, else the pool
 		 *
-		 *	@return 	array											As Theme::take() answers it for a look, with the pool as the source
+		 *	@return 	array											As Theme::take() answers it for a look, with the pool - or the blocks of the features - as the source
 		 */
-		public static function takeLook( array &$appData, string $block, string $path, string $stamp, string $how = '' ): array {
+		public static function takeLook( array &$appData, string $block, string $path, string $stamp, string $how = '', string $kind = self::KIND ): array {
 
-			$source = self::source( $appData );
+			$source = $kind === self::FEATURES ? self::featuresSource( $appData ) : self::source( $appData );
 			$says = [ 'theme' => 'theme-lab', 'name' => $source['name'], 'version' => $source['version'] ];
-			$folder = self::block( $appData, $block )['folder'] ?? [];
+			$folder = self::folderOf( $appData, $kind, $block ) ?? [];
 			$json = json_decode( (string) ( $folder[preg_replace( '#/looks/[^/]+$#D', '/part.json', $path )] ?? '' ), true );
 
 			$entry = is_array( $json ) === true && preg_match( '#^parts/[^/]+/looks/([^/.]+)\.([^/.]+)\.css$#D', $path, $found ) === 1 ? ( $json['looks'][$found[1]][$found[2]] ?? null ) : null;

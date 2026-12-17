@@ -34,6 +34,10 @@ return [
 				'en_US' => 'The work surface for the working theme, with the block pool and a look pool of delivered and own looks, kept in data/theme-lab/; needs /_admin/theme-lab/manage, which no role has by default.',
 				'de_DE' => 'Die Arbeitsfläche für das Arbeits-Theme, mit Blockpool und einem Stilpool aus gelieferten und eigenen Stilen, in data/theme-lab/; braucht /_admin/theme-lab/manage, das keine Rolle von sich aus hat.',
 			],
+			'Blocks of features' => [
+				'en_US' => 'The window Import blocks lists the blocks of every installed feature, on or off, and names the feature on each tile; a form that needs a feature that is off is grey.',
+				'de_DE' => 'Das Fenster „Blocks importieren“ listet die Blocks jedes installierten Features, auch ausgeschaltet, und nennt das Feature auf der Kachel; eine Form, die ein ausgeschaltetes Feature braucht, ist grau.',
+			],
 			'Additions' => [
 				'en_US' => 'Under the looks of a component, the section Additions lists its additions, each a word on an axis with its values; Add addition makes one, Edit sets the values and Delete removes it.',
 				'de_DE' => 'Der Abschnitt „Zusätze“ unter den Stilen einer Komponente listet ihre Zusätze; „Zusatz hinzufügen“ legt einen an (Achse und Wort), „Bearbeiten“ setzt die Werte, „Löschen“ löscht ihn.',
@@ -80,7 +84,7 @@ return [
 		'install' => [],
 	],
 	'category'		=> 'design',
-	'version'			=> '1.2.22',
+	'version'			=> '1.2.23',
 	'nino'				=> '^2.0',					// the kernel with the draft of a preview and the demo of a group of components
 	'requires'		=> [ 'basis', 'theme', 'builder', 'design' ],
 	// The own block pool of the project is the folder data/theme-lab/pool/ and its own look pool data/theme-lab/pool-looks/. A backup holds both and a restore puts back exactly the pools the backup had, with no callback: the working theme is Theme's and the draft is the kernel's preview

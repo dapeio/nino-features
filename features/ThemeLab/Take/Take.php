@@ -46,11 +46,11 @@ namespace Nino\Modules\ThemeLab {
 		 *	look of the working theme stays as it is. The looks its templates name that its parts have none of are listed as a theme's are, with no group
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
-		 *	@param		string		$kind					The kind of the source the block was taken from, '' for a block of the pool
+		 *	@param		string		$kind					The kind of the source the block was taken from, '' for a block of the pool, FEATURES for a block of the features
 		 *	@param		string		$key					The key of the source, '' for a block of the pool
 		 *	@param		string		$block				The key of the block in the working theme
 		 *	@param		string		$locale				The language of the labels
-		 *	@param		string		$from					The key of the block in the pool where it was taken from the pool, else ''
+		 *	@param		string		$from					The key of the block in the pool or in the blocks of the features (the kind says which) where it was taken from there, else ''
 		 *	@param		array|null	$forms				The forms of the block that were taken, '' for block.tpl: the looks of those forms alone are listed - of a pool block the ones its parts bring that those templates do not name are left out. null lists them all
 		 *
 		 *	@return 	array											[ [ 'component', 'look', 'group', 'label', 'fetch' => bool ], ... ] by component and look; for a block of the pool each entry has 'named', 'have', 'room' - how many more looks of the component the part of the working theme can take - and 'limit', the most a part has of one component as well
@@ -77,8 +77,13 @@ namespace Nino\Modules\ThemeLab {
 
 			ksort( $named );
 
-			if( $from !== '' )
-				return self::_poolLooks( $appData, $from, $named, $locale, $forms !== null );
+			if( $from !== '' ) {
+
+				$brought = self::_poolLooks( $appData, $kind, $from, $named, $locale, $forms !== null );
+
+				// A block of the features is offered as a block of a theme is: the looks of its parts that the working theme has stay as they are and are not listed
+				return $kind === BlockPool::FEATURES ? array_values( array_filter( $brought, static fn( array $one ): bool => $one['have'] !== true ) ) : $brought;
+			}
 
 			$source = [];
 
@@ -120,18 +125,19 @@ namespace Nino\Modules\ThemeLab {
 		 *	The looks of a block taken from the pool: those its parts bring, whether its templates name them or not, and those its templates name that its parts have none of and the working theme has not
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
-		 *	@param		string		$from					The key of the block in the pool
+		 *	@param		string		$kind					'' for a block of the pool, FEATURES for a block of the features
+		 *	@param		string		$from					The key of the block in that source
 		 *	@param		array			$named				component => look => true, the looks the templates of the copy name
 		 *	@param		string		$locale				The language of the labels
 		 *	@param		bool			$only					Whether the looks the templates do not name are left out: forms were taken, and the parts of the block are those of all its forms
 		 *
 		 *	@return 	array											As looks() answers it, each entry with 'named' - the templates of the copy name the look -, 'have' - the working theme has the look: it is not fetched and stays as it is -, 'room' and 'limit' (see looks())
 		 */
-		private static function _poolLooks( array &$appData, string $from, array $named, string $locale, bool $only = false ): array {
+		private static function _poolLooks( array &$appData, string $kind, string $from, array $named, string $locale, bool $only = false ): array {
 
 			$carried = [];
 
-			foreach( BlockPool::parts( BlockPool::block( $appData, $from )['folder'] ?? [] ) as $part )
+			foreach( BlockPool::parts( BlockPool::folderOf( $appData, $kind, $from ) ?? [] ) as $part )
 				foreach( $part['looks'] as $look )
 					$carried[$look['component']][$look['look']] = [ 'group' => $part['group'], 'label' => $look['entry']['label'] ];
 

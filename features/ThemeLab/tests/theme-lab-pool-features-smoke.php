@@ -3,16 +3,19 @@ declare(strict_types=1);
 
 /**
  *	Nino features
- *	theme-lab-pool-features-smoke.php		Contract test for the blocks of the header and the footer that features bring, as the block pool of the lab offers them: listed with the pool, drawn as a tile, taken into the working theme
- *																			and made the standard form there, through the real actions of the panel and real requests of the website
+ *	theme-lab-pool-features-smoke.php		Contract test for the blocks that features bring, as the block pool of the lab offers them: listed with the pool, drawn as a tile, taken into the working theme and - a block of the header
+ *																			or the footer - made the standard form there, through the real actions of the panel and real requests of the website
  *
- *																			A. the offer: the blocks of the register of a feature that is on, of the category header or footer - no block of a page, no block of a feature that is off, none of the working theme -,
- *																			   each told by its source; the sources and the blocks of the pool are the pool's as they were
+ *																			A. the offer: every block in the folder blocks/ of every installed feature, on or off, of every category, each told by its source and by its feature; the key several features bring is
+ *																			   the block of the one the register takes it from; at most MOST blocks are listed and the others are counted; the sources and the blocks of the pool are the pool's
  *																			B. the picture of a tile: the block drawn as the pool draws its blocks, and a key or a source that is none refused
  *																			C. taking a block: a copy in the working theme under a key the register does not hold, with its source in block.json, soft; the same block taken a second time is a second copy;
- *																			   the register lists the feature's block and the copy side by side
- *																			D. the copy is the header of the website after "standard form": the page shows its markup in a header; the footer the same
- *																			E. the right: every action asks for it and nothing is written without it
+ *																			   the register lists the feature's block and the copy side by side; a block of a feature that is off is
+ *																			   taken as well; the key requires of block.json is kept; the looks in parts/ are offered after the block is taken and taken one by one, and parts/ is copied nowhere
+ *																			D. the copy is the header of the website after "standard form": the page shows its markup in a header; the footer the same; a block of the working theme that has the key of a
+ *																			   feature's block displaces it in the register and the feature's block is still offered; the looks the working theme has are no more offered after a second take
+ *																			E. a feature that is off: its blocks are offered, and the ones that call a component of it are told as missing
+ *																			F. the right: every action asks for it and nothing is written without it
  *
  *	Usage: php features/ThemeLab/tests/theme-lab-pool-features-smoke.php
  *				 NINO_ROOT=../nino php features/ThemeLab/tests/theme-lab-pool-features-smoke.php
@@ -40,18 +43,46 @@ function pfRemove( string $dir ): void {
 	@rmdir( $dir );
 }
 
-// The features directory of this run: the features the lab asks for and the Menu, which brings a header and calls its own component
+// The features directory of this run: the features the lab asks for, the Menu, which brings a header and calls its own component, and the Slider, which stays off
 $features = sys_get_temp_dir(). '/nino-theme-lab-pool-features-'. bin2hex( random_bytes( 6 ) );
 mkdir( $features, 0755, true );
 register_shutdown_function( static fn() => pfRemove( $features ) );
 
-foreach( [ 'Basis', 'Design', 'Theme', 'Builder', 'ThemeLab', 'Menu' ] as $name ) {
+foreach( [ 'Basis', 'Design', 'Theme', 'Builder', 'ThemeLab', 'Menu', 'Slider' ] as $name ) {
 	pfCopy( dirname( __DIR__, 2 ). '/'. $name, $features. '/'. $name );
 	pfRemove( $features. '/'. $name. '/tests' );
 }
 
 // The delivered pool of this run is none: what the pool holds is held by the suites of the pool
 pfRemove( $features. '/ThemeLab/pool' );
+
+/** A feature of this run that brings blocks: its manifest, its class and the blocks, key => the files of the block, path below the folder => bytes */
+function pfFeature( string $features, string $dir, string $key, array $requires, array $blocks ): void {
+
+	mkdir( $features. '/'. $dir. '/blocks', 0755, true );
+	file_put_contents( $features. '/'. $dir. '/feature.php', "<?php\nreturn [ 'key' => '". $key. "', 'name' => [ 'en_US' => 'Fixture ". $key. "', 'de_DE' => 'Testfeature ". $key. "' ], 'description' => [ 'en_US' => 'Brings blocks.', 'de_DE' => 'Bringt Blöcke.' ],\n"
+		. "\t'manual' => [ 'shortcodes' => [], 'markup' => [], 'routes' => [], 'panel' => [], 'callbacks' => [], 'install' => [] ], 'category' => 'system', 'version' => '1.0.0', 'requires' => ". var_export( $requires, true ). ", 'nino' => '^2.0' ];\n" );
+	file_put_contents( $features. '/'. $dir. '/'. $dir. '.php', "<?php\ndeclare(strict_types=1);\n\nnamespace Nino\\Modules {\n\n\tclass ". $dir. " {\n\t}\n}\n" );
+
+	foreach( $blocks as $block => $files )
+		foreach( $files as $path => $bytes ) {
+			is_dir( dirname( $features. '/'. $dir. '/blocks/'. $block. '/'. $path ) ) === true || mkdir( dirname( $features. '/'. $dir. '/blocks/'. $block. '/'. $path ), 0755, true );
+			file_put_contents( $features. '/'. $dir. '/blocks/'. $block. '/'. $path, $bytes );
+		}
+}
+
+// Two features that are off bring blocks of their own: a block with looks in parts/, a block that names a feature in requires, and the same key twice - the feature that requires the other stands first in the folder and does not have it
+$plain = [];
+
+foreach( glob( $features. '/Basis/blocks/*/block.json' ) ?: [] as $json )
+	if( $plain === [] && ( (array) json_decode( (string) file_get_contents( $json ), true ) )['category'] === 'content' )
+		$plain = pfFilesOf( dirname( $json ) );
+
+$needs = $plain;
+$needs['block.json'] = (string) json_encode( [ 'requires' => [ 'basis' ] ] + (array) json_decode( $plain['block.json'], true ) );
+$dup = static fn( string $name ): array => [ 'block.json' => (string) json_encode( [ 'name' => [ 'en_US' => $name, 'de_DE' => $name ] ] + (array) json_decode( $plain['block.json'], true ) ) ] + $plain;
+pfFeature( $features, 'Pffix', 'pf-fixture', [ 'basis' ], [ 'fx-parts' => pfFilesOf( __DIR__. '/fixtures/pool/seven-forms-header' ), 'fx-requires' => $needs, 'fx-dup' => $dup( 'Held by the feature that is required' ) ] );
+pfFeature( $features, 'Pfa', 'pf-a', [ 'pf-fixture' ], [ 'fx-dup' => $dup( 'Given way by the feature that requires' ) ] );
 
 defined( 'NINO_FEATURES_DIR' ) === true || define( 'NINO_FEATURES_DIR', $features );
 require $root. '/tests/harness.php';
@@ -125,7 +156,7 @@ $dir = ninoSandboxDir( $appData );
 foreach( [ '/private/templates', '/private/text', '/private/assets' ] as $sub )
 	is_dir( $dir. $sub ) === true || mkdir( $dir. $sub, 0777, true );
 
-foreach( [ 'basis', 'design', 'theme', 'builder', 'theme-lab', 'menu' ] as $key )
+foreach( [ 'basis', 'design', 'theme', 'builder', 'theme-lab', 'menu', 'pf-fixture', 'pf-a' ] as $key )
 	if( \Nino\Features::activate( $appData, $key ) !== true )
 		throw new \RuntimeException( 'cannot switch on '. $key );
 
@@ -153,25 +184,73 @@ $rowsOf = static function( array $list, string $kind ): array {
 
 echo "A. The offer\n";
 
+// What the folders hold: every block folder of every feature of this run, by key, with the keys of the features that bring it
+$brought = [];
+$manifests = [];
+
+foreach( glob( $features. '/*/feature.php' ) ?: [] as $file ) {
+
+	$manifest = include $file;
+	$manifests[$manifest['key']] = $manifest;
+
+	foreach( glob( dirname( $file ). '/blocks/*/block.json' ) ?: [] as $json )
+		$brought[basename( dirname( $json ) )][] = $manifest['key'];
+}
+
+ksort( $brought );
+
 $before = pfTree( $dir );
 [ $status, $list ] = pfCall( $appData, 'pool-list' );
 $offered = $rowsOf( $list, 'features' );
-check( 'the blocks of the header and the footer of the features that are on are offered, by key, each told by its source, and no block of a page', $status === 200 && array_keys( $offered ) === [ 'footer-columns', 'header-line', 'menu-header' ]
-	&& array_unique( array_column( array_column( $offered, 'source' ), 'key' ) ) === [ 'features' ] && array_column( $offered, 'side', 'key' ) === [ 'footer-columns' => 'footer', 'header-line' => 'header', 'menu-header' => 'header' ]
-	&& array_filter( $offered, static fn( array $row ): bool => $row['reason'] !== '' || $row['own'] !== false || $row['covers'] !== false ) === [] );
-check( 'the names are the blocks\' own, in both languages', ( $offered['menu-header']['names']['de_DE'] ?? '' ) === 'Kopfbereich mit Menü und Panels' && ( $offered['header-line']['names']['en_US'] ?? '' ) === 'Header in one line' );
-check( 'the pool is as it was: no source of the features among its sources, no block of the pool of them', array_column( $list['sources'] ?? [], 'key' ) === [ 'pool', 'nino' ] && $rowsOf( $list, 'pool' ) === [] && ( array_column( $list['sources'], 'count', 'key' )['pool'] ?? -1 ) === 0 );
+$sources = array_column( $list['sources'] ?? [], null, 'key' );
+ksort( $offered );
+check( 'every block in a folder blocks/ of every feature is offered, by key, whatever its category and whether its feature is on or off, each told by its source', $status === 200 && array_keys( $offered ) === array_keys( $brought )
+	&& array_unique( array_column( array_column( $offered, 'source' ), 'key' ) ) === [ 'features' ] && array_filter( $offered, static fn( array $row ): bool => $row['own'] !== false || $row['covers'] !== false ) === [] );
+check( '...the offer has blocks of the page and of the header and the footer', array_unique( array_column( $offered, 'side' ) ) !== [] && array_diff( [ 'page', 'header', 'footer' ], array_column( $offered, 'side' ) ) === [] );
+check( '...each row says its feature: the key and the name the feature has', array_filter( $offered, static fn( array $row ): bool => in_array( $row['feature']['key'] ?? '', $brought[$row['key']], true ) === false || in_array( $row['feature']['name'] ?? '', $manifests[$row['feature']['key']]['name'], true ) === false || $row['feature']['name'] === '' ) === [] );
+check( '...the key two features bring is listed once, as the block of the one the register takes it from: the feature that is required, though the other stands first in the folder', count( $brought['fx-dup'] ?? [] ) === 2 && ( $offered['fx-dup']['feature']['key'] ?? '' ) === \Nino\Features::winner( $appData, $brought['fx-dup'] ) && ( $offered['fx-dup']['feature']['key'] ?? '' ) === 'pf-fixture'
+	&& count( array_filter( $list['blocks'], static fn( array $row ): bool => $row['key'] === 'fx-dup' ) ) === 1 );
+check( 'the source of the blocks of the features is among the sources, after the pool and before the themes, with the name in the language and as many blocks as it has rows', array_keys( $sources ) === [ 'pool', 'features', 'nino' ] && ( $sources['features']['kind'] ?? '' ) === 'features' && ( $sources['features']['count'] ?? -1 ) === count( $offered )
+	&& ( $sources['features']['more'] ?? -1 ) === 0 && ( $sources['features']['failed'] ?? null ) === false && ( $sources['features']['name'] ?? '' ) !== '' && $sources['features']['name'] !== $sources['pool']['name'] && ( $sources['features']['version'] ?? '' ) === ( $sources['pool']['version'] ?? 'x' ) );
+check( 'the pool is the pool\'s: no block of it is of the features', $rowsOf( $list, 'pool' ) === [] && ( $sources['pool']['count'] ?? -1 ) === 0 );
 check( 'looking changed nothing on the disk of the project', pfTree( $dir ) === $before && \Nino\Modules\Theme\States::ids( $appData ) === [] );
 $origins = array_map( static fn( array $block ): string => $block['origin'], array_intersect_key( \Nino\Blocks::all( $appData ), $offered ) );
-ksort( $origins );
-check( 'the register holds the three blocks, each of its feature', $origins === [ 'footer-columns' => 'basis', 'header-line' => 'basis', 'menu-header' => 'menu' ] );
+check( 'a block of a feature that is on is listed by the register as the block of the feature the offer names, the key two features bring included', $origins !== [] && array_filter( $origins, static fn( string $origin, string $key ): bool => $origin !== $offered[$key]['feature']['key'], ARRAY_FILTER_USE_BOTH ) === [] && isset( $origins['fx-dup'] ) === true );
+
+// A block of a feature that is off is offered and says which feature it needs that is off: the ones that call a component of it
+$offWith = array_filter( $offered, static fn( array $row ): bool => ( $row['feature']['key'] ?? '' ) === 'slider' );
+$needsOff = array_filter( $offWith, static fn( array $row ): bool => array_filter( (array) ( $row['forms'] ?? [] ), static fn( array $form ): bool => in_array( 'slider', array_column( (array) ( $form['missing'] ?? [] ), 'key' ), true ) === true ) !== [] );
+check( 'the blocks of the Slider, which is off, are offered, and the one that calls its component says that its form needs it', \Nino\Features::get( $appData, 'slider' )['active'] === false && $offWith !== [] && $needsOff !== [] && array_filter( $offWith, static fn( array $row ): bool => $row['reason'] !== '' ) === [] );
+
+// More blocks than the pool lists: the features that bring them are read to the most the pool reads, and the others are counted
+pfFeature( $features, 'Pfmany', 'pf-many', [ 'basis' ], [] );
+
+for( $at = 0; $at < ThemeLab\BlockPool::MOST + 5; $at++ )
+	foreach( [ 'block.json' => (string) json_encode( [ 'name' => [ 'en_US' => 'Many', 'de_DE' => 'Viele' ], 'category' => 'content', 'rank' => 1, 'images' => new \stdClass() ] ), 'block.tpl' => $plain['block.tpl'] ] as $name => $bytes ) {
+		is_dir( $features. '/Pfmany/blocks/many-'. $at ) === true || mkdir( $features. '/Pfmany/blocks/many-'. $at, 0755, true );
+		file_put_contents( $features. '/Pfmany/blocks/many-'. $at. '/'. $name, $bytes );
+	}
+
+unset( $appData['./nino/features/all'] );
+[ , $many ] = pfCall( $appData, 'pool-list' );
+$manySource = array_column( $many['sources'] ?? [], null, 'key' )['features'] ?? [];
+check( 'blocks beyond the most the pool reads are not listed and are counted: MOST rows and the others in more, the same as the pool says it', ( $manySource['count'] ?? -1 ) === ThemeLab\BlockPool::MOST && count( $rowsOf( $many, 'features' ) ) === ThemeLab\BlockPool::MOST
+	&& ( $manySource['more'] ?? -1 ) === count( $brought ) + ThemeLab\BlockPool::MOST + 5 - ThemeLab\BlockPool::MOST );
+pfRemove( $features. '/Pfmany' );
+unset( $appData['./nino/features/all'] );
 
 echo "\nB. The picture of a tile\n";
 
 [ $status, $tile ] = pfCall( $appData, 'pool-tile', [ 'kind' => 'features', 'key' => 'features', 'block' => 'menu-header', 'variant' => '', 'token' => '' ] );
 check( 'a block of a feature has a tile like a block of the pool: a draft with a token', $status === 200 && ( $tile['state'] ?? '' ) === 'ok' && is_string( $tile['token'] ?? null ) === true && $tile['token'] !== '' );
-[ $status, $none ] = pfCall( $appData, 'pool-tile', [ 'kind' => 'features', 'key' => 'features', 'block' => 'hero-full', 'variant' => '' ] );
-check( 'a block of a page is no block of the features: 404, theme-lab_take_block', $status === 404 && ( $none['code'] ?? '' ) === 'theme-lab_take_block' );
+$pageBlock = (string) array_key_first( array_filter( $offered, static fn( array $row ): bool => $row['side'] === 'page' && $row['reason'] === '' && array_filter( (array) ( $row['forms'] ?? [] ), static fn( array $form ): bool => ( $form['missing'] ?? [] ) !== [] ) === [] ) );
+[ $status, $page ] = pfCall( $appData, 'pool-tile', [ 'kind' => 'features', 'key' => 'features', 'block' => $pageBlock, 'variant' => '' ] );
+check( 'a block of a page has a tile as well: the folder is read, whatever the category', $pageBlock !== '' && $status === 200 && ( $page['state'] ?? '' ) === 'ok' && is_string( $page['token'] ?? null ) === true );
+$needsSlider = (string) array_key_first( $needsOff );
+[ $status, $off ] = pfCall( $appData, 'pool-tile', [ 'kind' => 'features', 'key' => 'features', 'block' => $needsSlider, 'variant' => (string) ( array_column( (array) ( $needsOff[$needsSlider]['forms'] ?? [] ), 'key' )[0] ?? '' ) ] );
+check( 'a block that calls a component of a feature that is off has no draft: the answer says off', $status === 200 && $off === [ 'state' => 'off' ] );
+[ $status, $none ] = pfCall( $appData, 'pool-tile', [ 'kind' => 'features', 'key' => 'features', 'block' => 'nothing-of-that', 'variant' => '' ] );
+check( 'a block no feature brings is no block of the features: 404, theme-lab_take_block', $status === 404 && ( $none['code'] ?? '' ) === 'theme-lab_take_block' );
 [ $status, $none ] = pfCall( $appData, 'pool-tile', [ 'kind' => 'features', 'key' => 'pool', 'block' => 'menu-header', 'variant' => '' ] );
 check( 'a key of the source that is none: 404', $status === 404 && ( $none['code'] ?? '' ) === 'theme-lab_take_block' );
 [ $status, $none ] = pfCall( $appData, 'pool-tile', [ 'kind' => 'features', 'key' => 'features', 'block' => '../menu-header', 'variant' => '' ] );
@@ -211,8 +290,10 @@ check( 'a form the block of the feature has not is 404 theme-lab_block_variant_u
 
 [ $status, $kept ] = pfCall( $appData, 'pool-take', [ 'kind' => 'features', 'key' => 'features', 'block' => 'menu-header', 'stamp' => $stamp ] );
 check( 'a stamp that is not the working theme\'s is 409 theme-lab_changed', $status === 409 && ( $kept['code'] ?? '' ) === 'theme-lab_changed' );
-[ $status, $kept ] = pfCall( $appData, 'pool-take', [ 'kind' => 'features', 'key' => 'features', 'block' => 'page-header', 'stamp' => Theme::stamp( $appData ) ] );
-check( 'a block that is none of the features\' blocks of the header and the footer is 404 theme-lab_take_block, and nothing is written', $status === 404 && ( $kept['code'] ?? '' ) === 'theme-lab_take_block' && isset( $working()['blocks/page-header-2/block.tpl'] ) === false && isset( $working()['blocks/page-header/block.tpl'] ) === false );
+[ $status, $kept ] = pfCall( $appData, 'pool-take', [ 'kind' => 'features', 'key' => 'features', 'block' => 'nothing-of-that', 'stamp' => Theme::stamp( $appData ) ] );
+check( 'a block no feature brings is 404 theme-lab_take_block, and nothing is written', $status === 404 && ( $kept['code'] ?? '' ) === 'theme-lab_take_block' && array_filter( array_keys( $working() ), static fn( string $path ): bool => str_contains( $path, 'nothing-of-that' ) === true ) === [] );
+[ $status, $pageTaken ] = pfCall( $appData, 'pool-take', [ 'kind' => 'features', 'key' => 'features', 'block' => $pageBlock, 'stamp' => Theme::stamp( $appData ) ] );
+check( 'a block of a page is taken like one of a frame: 200, soft, a copy with the files of the block', $status === 200 && ( $pageTaken['as'] ?? '' ) !== '' && isset( $working()['blocks/'. $pageTaken['as']. '/block.tpl'] ) === true && \Nino\Modules\Theme\States::ids( $appData ) === [] );
 
 // Duplicate: a block of the features into the own pool, under a key the pool and the register hold none of
 $ownPool = $dir. '/private/data/theme-lab/pool';
@@ -223,9 +304,65 @@ $dupJson = (array) json_decode( $dup['block.json'] ?? '', true );
 check( 'a block of the features is duplicated into the own pool: 200, a key of its own, the files of the block there with the names the request gave and the block of the features as the source', $status === 200 && $dupKey !== '' && $dupKey !== 'header-line' && isset( $dup['block.tpl'] ) === true
 	&& ( $dupJson['name'] ?? [] ) === [ 'de_DE' => 'Meine Zeile', 'en_US' => 'My line' ] && ( $dupJson['source']['name'] ?? [] ) === [ 'en_US' => 'Blocks of features', 'de_DE' => 'Blöcke der Features' ] );
 [ , $list ] = pfCall( $appData, 'pool-list' );
-check( '...the pool lists it as an own block, and the blocks of the features are as they were', ( $rowsOf( $list, 'pool' )[$dupKey]['own'] ?? null ) === true && array_keys( $rowsOf( $list, 'features' ) ) === [ 'footer-columns', 'header-line', 'menu-header' ] );
+check( '...the pool lists it as an own block, and the blocks of the features are as they were', ( $rowsOf( $list, 'pool' )[$dupKey]['own'] ?? null ) === true && array_keys( $rowsOf( $list, 'features' ) ) === array_keys( $offered ) );
 [ $status, $none ] = pfCall( $appData, 'pool-duplicate', [ 'kind' => 'features', 'key' => 'pool', 'block' => 'header-line', 'names' => [ 'en_US' => 'X' ] ] );
 check( 'a source that is none duplicates nothing: 404', $status === 404 && ( $none['code'] ?? '' ) === 'theme-lab_take_block' );
+
+echo "\nC2. A block of a feature that is off, one that names a feature in requires, one that is displaced by its copy, one that brings looks\n";
+
+// A block of a feature that is off is taken as every block is: the copy is a block of the theme that rests
+[ $status, $rested ] = pfCall( $appData, 'pool-take', [ 'kind' => 'features', 'key' => 'features', 'block' => $needsSlider, 'stamp' => Theme::stamp( $appData ) ] );
+$restKey = (string) ( $rested['as'] ?? '' );
+$all = \Nino\Blocks::all( $appData );
+check( 'a block of a feature that is off is taken like any other: 200, soft, a copy with the files of the block, which the register lists as a block of the theme that needs the feature', $status === 200 && $restKey !== '' && isset( $working()['blocks/'. $restKey. '/block.tpl'] ) === true && \Nino\Modules\Theme\States::ids( $appData ) === []
+	&& ( $all[$restKey]['origin'] ?? '' ) === 'theme' && in_array( 'slider', (array) ( $all[$restKey]['missing'] ?? [] ), true ) === true );
+
+// The key two features bring is taken from the feature the offer names
+[ $status, $dupTaken ] = pfCall( $appData, 'pool-take', [ 'kind' => 'features', 'key' => 'features', 'block' => 'fx-dup', 'stamp' => Theme::stamp( $appData ) ] );
+check( 'a block that two features bring is taken from the one the offer names: the copy is named after its block, not after the other one', $status === 200 && str_starts_with( (string) ( json_decode( (string) ( $working()['blocks/'. ( $dupTaken['as'] ?? '-' ). '/block.json'] ?? '' ), true )['name']['en_US'] ?? '' ), json_decode( pfFilesOf( $features. '/Pffix/blocks/fx-dup' )['block.json'], true )['name']['en_US'] ) === true );
+
+// requires of block.json stays in the copy, whole block and forms alike
+[ $status, $kept ] = pfCall( $appData, 'pool-take', [ 'kind' => 'features', 'key' => 'features', 'block' => 'fx-requires', 'stamp' => Theme::stamp( $appData ) ] );
+[ $formsStatus, $keptForms ] = pfCall( $appData, 'pool-take', [ 'kind' => 'features', 'key' => 'features', 'block' => 'fx-requires', 'forms' => [ '' ], 'stamp' => Theme::stamp( $appData ) ] );
+$requiresOf = static fn( string $block ): mixed => ( json_decode( (string) ( $working()['blocks/'. $block. '/block.json'] ?? '' ), true ) ?? [] )['requires'] ?? null;
+check( 'the key requires of the block.json of a block of a feature is in the copy, taken whole and taken by its forms', $status === 200 && $formsStatus === 200 && ( json_decode( $needs['block.json'], true )['requires'] ?? [] ) !== [] && $requiresOf( (string) $kept['as'] ) === json_decode( $needs['block.json'], true )['requires']
+	&& $requiresOf( (string) $keptForms['as'] ) === json_decode( $needs['block.json'], true )['requires'] && $kept['as'] !== $keptForms['as'] );
+
+// Looks in parts/: the block is taken without them, and they are offered after it, to take one by one
+$parts = pfFilesOf( __DIR__. '/fixtures/pool/seven-forms-header' );
+[ $status, $withParts ] = pfCall( $appData, 'pool-take', [ 'kind' => 'features', 'key' => 'features', 'block' => 'fx-parts', 'stamp' => Theme::stamp( $appData ) ] );
+$partsAs = (string) ( $withParts['as'] ?? '' );
+$looks = array_combine( array_map( static fn( array $look ): string => $look['component']. '.'. $look['look'], (array) ( $withParts['looks'] ?? [] ) ), (array) ( $withParts['looks'] ?? [] ) );
+$partJson = (array) json_decode( $parts['parts/header/part.json'], true );
+$copied = array_map( static fn( string $path ): string => substr( $path, strlen( 'blocks/'. $partsAs. '/' ) ), array_keys( array_filter( $working(), static fn( string $path ): bool => str_starts_with( $path, 'blocks/'. $partsAs. '/' ), ARRAY_FILTER_USE_KEY ) ) );
+$below = array_values( array_filter( array_keys( $parts ), static fn( string $path ): bool => str_starts_with( $path, 'parts/' ) === false ) );
+sort( $copied );
+sort( $below );
+check( 'a block that has parts/ is taken without them: the copy has the other files of the block below blocks/<key>/, no file of parts/ - and the working theme has none of them either', $status === 200 && $partsAs !== '' && $below !== [] && $copied === $below && array_filter( array_keys( $parts ), static fn( string $path ): bool => str_starts_with( $path, 'parts/' ) === true ) !== []
+	&& array_filter( array_keys( $working() ), static fn( string $path ): bool => str_contains( $path, '/parts/' ) === true || ( str_starts_with( $path, 'parts/header/looks/' ) === true && isset( $parts[$path] ) === true ) ) === [] );
+$fetchable = array_filter( (array) ( $withParts['looks'] ?? [] ), static fn( array $one ): bool => $one['fetch'] === true );
+check( '...the answer offers the looks of its parts, each with its group, and none that the working theme has', $fetchable !== [] && array_filter( $fetchable, static fn( array $one ): bool => isset( $partJson['looks'][$one['component']][$one['look']] ) === false || $one['group'] !== 'header' ) === []
+	&& array_filter( (array) $withParts['looks'], static fn( array $one ): bool => ( $one['have'] ?? false ) === true ) === [] );
+
+// The forms of a block that has parts/: the copy is made of the forms that are named, and parts/ is no file of it; the looks that are offered are those the templates of the forms name
+[ $status, $formsTaken ] = pfCall( $appData, 'pool-take', [ 'kind' => 'features', 'key' => 'features', 'block' => 'fx-parts', 'forms' => [ 'floating' ], 'stamp' => Theme::stamp( $appData ) ] );
+$formsAs = (string) ( $formsTaken['as'] ?? '' );
+$formsLooks = (array) ( $formsTaken['looks'] ?? [] );
+check( 'taking a form of a block that has parts/ makes a copy of that form with no file of parts/, and offers the looks its template names and no other of the block\'s parts', $status === 200 && $formsAs !== '' && count( $formsLooks ) > 0 && count( $formsLooks ) < count( $fetchable ) && array_filter( $formsLooks, static fn( array $look ): bool => $look['named'] !== true ) === []
+	&& array_filter( array_keys( $working() ), static fn( string $path ): bool => str_starts_with( $path, 'blocks/'. $formsAs. '/parts/' ) === true ) === [] && isset( $working()['blocks/'. $formsAs. '/variants/floating.tpl'] ) === true );
+
+$one = (array) reset( $fetchable );
+$path = 'parts/'. $one['group']. '/looks/'. $one['component']. '.'. $one['look']. '.css';
+[ $status, $tookLook ] = pfCall( $appData, 'take', [ 'kind' => 'features', 'key' => 'features', 'block' => 'fx-parts', 'group' => $one['group'], 'component' => $one['component'], 'look' => $one['look'], 'stamp' => Theme::stamp( $appData ) ] );
+$themePart = (array) json_decode( (string) ( $working()['parts/'. $one['group']. '/part.json'] ?? '' ), true );
+check( 'a look of the block is taken into the working theme by its words: its css and its entry in part.json, soft, with the blocks of the features as its source', $status === 200 && ( $working()[$path] ?? '' ) === $parts[$path] && isset( $themePart['looks'][$one['component']][$one['look']] ) === true
+	&& ( $themePart['looks'][$one['component']][$one['look']]['source']['theme'] ?? '' ) === 'theme-lab' && ( $tookLook['taken']['source']['key'] ?? '' ) === 'features' && \Nino\Modules\Theme\States::ids( $appData ) === [] );
+check( '...the look says its source as the list names it: the name of the source of the blocks of the features, in part.json in both languages and in the answer in the language of the session, and not the name of the pool', ( $sources['features']['name'] ?? '' ) !== '' && ( $tookLook['taken']['source']['name'] ?? '' ) === $sources['features']['name']
+	&& ( $themePart['looks'][$one['component']][$one['look']]['source']['name'] ?? [] ) === ThemeLab\BlockPool::featuresSource( $appData )['name'] && ( $themePart['looks'][$one['component']][$one['look']]['source']['name'] ?? [] ) !== ThemeLab\BlockPool::source( $appData )['name'] );
+
+[ $status, $none ] = pfCall( $appData, 'take', [ 'kind' => 'features', 'key' => 'features', 'block' => 'nothing-of-that', 'group' => $one['group'], 'component' => $one['component'], 'look' => $one['look'], 'stamp' => Theme::stamp( $appData ) ] );
+[ $otherStatus ] = pfCall( $appData, 'take', [ 'kind' => 'features', 'key' => 'pool', 'block' => 'fx-parts', 'group' => $one['group'], 'component' => $one['component'], 'look' => 'nothing-of-that', 'stamp' => Theme::stamp( $appData ) ] );
+check( 'a look of a block no feature brings, and a look the block does not bring, are refused', $status >= 400 && $otherStatus >= 400 );
 
 echo "\nD. The copy is the header of the website\n";
 
@@ -246,14 +383,38 @@ pfCall( $appData, 'variant-standard', [ 'key' => $foot, 'variant' => '', 'stamp'
 $html = (string) ( pfAnswer( $appData, '/pf' )['body'] ?? '' );
 check( 'a footer of a feature the same: taken and made the standard form, the website draws a footer with its markup', $foot === 'footer-columns-2' && preg_match( '~<footer[^>]*>.*footer-legal~s', $html ) === 1 && ( (array) json_decode( $working()['theme.json'] ?? '', true ) )['frames']['footer'] === $foot );
 
+echo "\nD2. A block that the working theme has a copy of under its own key, and the looks of a block that was taken\n";
+
+// What an import leaves behind: a block of the working theme of the key of the feature's block, which displaces it in the register. The block stays offered: the offer is read from the folders
+$stamp = Theme::stamp( $appData );
+Theme::write( $appData, array_combine( array_map( static fn( string $path ): string => 'blocks/fx-requires/'. $path, array_keys( $needs ) ), array_values( $needs ) ), $stamp );
+\Nino\Blocks::forget( $appData );
+[ , $listed ] = pfCall( $appData, 'pool-list' );
+check( 'a block of the working theme that has the key of a block of a feature displaces it in the register, and the block of the feature is offered all the same, with its feature', ( \Nino\Blocks::all( $appData )['fx-requires']['origin'] ?? '' ) === 'theme' && array_keys( $rowsOf( $listed, 'features' ) ) === array_keys( $offered )
+	&& ( $rowsOf( $listed, 'features' )['fx-requires']['feature']['key'] ?? '' ) === 'pf-fixture' );
+[ $status, $retaken ] = pfCall( $appData, 'pool-take', [ 'kind' => 'features', 'key' => 'features', 'block' => 'fx-requires', 'stamp' => Theme::stamp( $appData ) ] );
+check( '...and it can be taken once more', $status === 200 && ( $retaken['as'] ?? '' ) !== '' && isset( $working()['blocks/'. $retaken['as']. '/block.tpl'] ) === true );
+
+pfRestart( $appData );
+[ , $second ] = pfCall( $appData, 'pool-take', [ 'kind' => 'features', 'key' => 'features', 'block' => 'fx-parts', 'stamp' => Theme::stamp( $appData ) ] );
+$secondLooks = array_combine( array_map( static fn( array $look ): string => $look['component']. '.'. $look['look'], (array) ( $second['looks'] ?? [] ) ), (array) ( $second['looks'] ?? [] ) );
+check( 'the block taken once more does not offer the look the working theme has already, and offers the others', isset( $secondLooks[$one['component']. '.'. $one['look']] ) === false && count( $secondLooks ) === count( $looks ) - 1);
+
 echo "\nE. A feature that is off\n";
 
 \Nino\Features::deactivate( $appData, 'menu' );
 \Nino\Blocks::forget( $appData );
+
+// The components of the feature that went off are not registered in the next request
+foreach( [ \Nino\Components::REGISTRY, \Nino\Components::OWNERS, \Nino\Components::GROUPS, './nino/features/listed', './nino/features/all', './nino/blocks/state', './nino/blocks/absent' ] as $held )
+	unset( $appData[$held] );
+
+pfRestart( $appData );
 [ , $list ] = pfCall( $appData, 'pool-list' );
-check( 'the block of a feature that is off is not offered, the others are', array_keys( $rowsOf( $list, 'features' ) ) === [ 'footer-columns', 'header-line' ] );
-[ $status, $off ] = pfCall( $appData, 'pool-take', [ 'kind' => 'features', 'key' => 'features', 'block' => 'menu-header', 'stamp' => Theme::stamp( $appData ) ] );
-check( '...and cannot be taken: 404 theme-lab_take_block', $status === 404 && ( $off['code'] ?? '' ) === 'theme-lab_take_block' );
+$menuOff = $rowsOf( $list, 'features' );
+check( 'the block of a feature that went off is offered, as every other block is', array_keys( $menuOff ) === array_keys( $offered ) && ( $menuOff['menu-header']['feature']['key'] ?? '' ) === 'menu' && ( $menuOff['menu-header']['reason'] ?? 'x' ) === '' );
+check( '...its form says that it needs the feature, and the other blocks of the features that are on are as they were', array_unique( array_column( array_column( array_column( (array) ( $menuOff['menu-header']['forms'] ?? [] ), 'missing' ), 0 ), 'key' ) ) === [ 'menu' ]
+	&& array_filter( $menuOff, static fn( array $row, string $key ): bool => $key !== 'menu-header' && $row['feature']['key'] !== 'slider' && $row['forms'] !== ( $offered[$key]['forms'] ), ARRAY_FILTER_USE_BOTH ) === [] );
 
 echo "\nF. The right\n";
 
@@ -271,6 +432,7 @@ foreach( [ 'pool-list' => [], 'pool-tile' => [ 'kind' => 'features', 'key' => 'f
 
 check( 'SAFETY: every action asks for the right of the lab - 401 without an account, 403 with the rights of another panel - and nothing is written', array_filter( $refused, static fn( array $answer ): bool => $answer !== [ 401, 403 ] ) === [] && pfTree( $dir ) === $before );
 
-check( 'it ended without a warning', ninoWarnings() === [] );
+$warned = ninoWarnings();
+check( 'it ended with no warning but the two the register gives for a key that is held already: the one two features bring and the one a feature\'s block has in the theme', count( $warned ) === 2 && str_contains( (string) $warned[0], 'fx-dup' ) === true && str_contains( (string) $warned[1], 'fx-requires' ) === true );
 
 ninoDone( $appData );

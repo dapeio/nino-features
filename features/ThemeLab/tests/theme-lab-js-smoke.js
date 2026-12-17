@@ -7143,6 +7143,57 @@ for( const place of [ 'footer', 'header' ] ) {
 	check( 'the table has a row for each form with its source and its key, and the sources have their own column', rows.length === 6 && rows.filter( function( r ) { return r.dataset.row === 'own|stock|hero-a|' } ).length === 1 && text( rows[0] ).indexOf('Block pool') !== -1 );
 }
 
+// The answer of the list with the blocks of the features as a source of their own: two blocks, each of a feature
+const FEATURE_POOL = function() {
+
+	const FEATURE = { key : 'slider', name : 'Slider feature' };
+	const data = POOL();
+
+	data.sources.splice( 1, 0, { kind : 'features', key : 'features', name : 'Blocks of features', version : '1.0.0', count : 2, more : 0, failed : false } );
+	data.blocks.push(
+		{ source : { kind : 'features', key : 'features' }, own : false, covers : false, key : 'feat-a', names : { en_US : 'Feature block A' }, category : 'intro', side : 'page', variants : 0, reason : '', feature : FEATURE, forms : [ { key : '', label : 'Feature block A' } ] },
+		{ source : { kind : 'features', key : 'features' }, own : false, covers : false, key : 'feat-b', names : { en_US : 'Feature block B' }, category : 'content', side : 'page', variants : 0, reason : '', feature : { key : 'menu', name : 'Menu feature' }, forms : [ { key : '', label : 'Feature block B' } ] } );
+
+	return data;
+};
+
+{
+	// The blocks of the features are a source of their own: an entry of the source select, no theme, an about line that names the feature, and a search that finds the feature by its name
+	const FEATURE = { key : 'slider', name : 'Slider feature' };
+	const data = FEATURE_POOL();
+
+	const w = poolWorld( data );
+	const select = function( id ) { return findAll( poolIn( w ), function( n ) { return n.id === id } )[0] };
+	const options = function( id ) { return Array.from( findAll( select( id ), function( n ) { return n.tagName === 'OPTION' } ) ).map( function( n ) { return n.textContent } ) };
+	const tiles = function() { return findAll( poolIn( w ), function( n ) { return n.tagName === 'LI' && n.dataset !== undefined && n.dataset.poolRow !== undefined } ).map( function( n ) { return n.dataset.poolRow } ) };
+	const fmt = w.h.ui.format;
+
+	check( 'the blocks of the features are an entry of the source select with their name and their number of blocks, after the pool and before the themes, and the themes together count the blocks of the themes alone', options('theme-lab-pool-source').join() === [ fmt( T('pool/source/all'), 8 ), fmt( T('pool/source/choice'), 'Block pool', 2 ),
+		fmt( T('pool/source/choice'), 'Blocks of features', 2 ), fmt( T('pool/source/themes'), 4 ), fmt( T('pool/source/choice'), 'Stock', 3 ), fmt( T('pool/source/choice'), 'Nino', 1 ) ].join() );
+
+	choose( select('theme-lab-pool-source'), '@themes' );
+	w.rest();
+	check( 'the themes together leave the blocks of the features out: four tiles, none of them of the features', tiles().length === 4 && tiles().every( function( one ) { return one.indexOf('features|') !== 0 && one.indexOf('pool|') !== 0 } ) );
+
+	choose( select('theme-lab-pool-source'), 'features|features' );
+	w.rest();
+	check( 'the entry of the features narrows the tiles to their blocks', tiles().join() === 'features|features|feat-a|,features|features|feat-b|' );
+	check( 'the line under the name of a block of the features says the feature and not the source, and the line of a block of another source says the source and its key', text( tileOf( w, 'features|features', 'feat-a' ) ).indexOf( fmt( T('pool/about/feature'), FEATURE.name ) ) !== -1
+		&& text( tileOf( w, 'features|features', 'feat-a' ) ).indexOf( fmt( T('pool/about'), 'Blocks of features', 'feat-a' ) ) === -1 );
+
+	choose( select('theme-lab-pool-source'), '' );
+	w.rest();
+	check( '...and a block of another source keeps the line of the source and its key', text( tileOf( w, 'own|stock', 'hero-a' ) ).indexOf( fmt( T('pool/about'), 'Stock', 'hero-a' ) ) !== -1 );
+
+	const search = findAll( poolIn( w ), function( n ) { return n.tagName === 'INPUT' && n.getAttribute('aria-label') === T('pool/search') } )[0];
+
+	typeInto( search, 'Menu feature' );
+	w.rest();
+	check( 'the search finds a block of the features by the name of its feature', search !== undefined && tiles().join() === 'features|features|feat-b|' );
+	typeInto( search, '' );
+	w.rest();
+}
+
 {
 	// The order of a page: the blocks by the place of their category in the categories of the lab (an unknown category last), then rank, then key, then the place in the answer; the forms of a block stay together, block.tpl first
 	const data = POOL();
@@ -7369,6 +7420,35 @@ const listed = function( w ) { return w.requests.filter( function( r ) { return 
 	check( 'the answer is said with the number of looks that were imported and the step is gone: the tiles are back, the button that downloads the pool too, and the window is open', told[1] === w.h.ui.format( T('take/looks/taken/one'), 'Stock' ) && stepIn( w ) === undefined && bodyOf( w ).hidden === false && downloadOf( w ).hidden === false && lightbox( w ) !== undefined );
 	check( '...the focus is on the tile of the form that was imported, the form says Imported, and the lab is not read anew while the window is open', w.h.doc.activeElement === tileOf( w, 'own|stock', 'hero-a' ) && badgeIn( tileOf( w, 'own|stock', 'hero-a' ) ) !== undefined && listed( w ) === 0 );
 	check( 'the other forms keep their box, and it can be pressed', pickIn( w, 'pool|pool', 'hero-a' ) !== undefined && pickIn( w, 'pool|pool', 'hero-a' ).disabled !== true );
+}
+
+{
+	// The looks of a block of the features are offered after its import as the looks of a block of the pool are
+	const w = poolWorld( FEATURE_POOL() );
+
+	// The looks a block of the features brings are offered after its import as those of a block of the pool are: a list to tick, the ones its templates use ticked. They are imported from the block: the request names
+	// the source and the key the block has there, and the sentence at the end names no source
+	const told = [];
+	const offered = [ { component : 'header-wrap', look : 'one', group : 'header', label : 'One', fetch : true, named : true, have : false, room : 2, limit : 8 }, { component : 'header-wrap', look : 'two', group : 'header', label : 'Two', fetch : true, named : false, have : false, room : 2, limit : 8 } ];
+
+	w.h.ui.say = function( words ) { told.push( words ) };
+	w.requests.length = 0;
+	ready( w, 'features|features', 'feat-a' ).click();
+	w.reply( 'theme-lab/pool-take', 200, TAKE_ANSWER( { as : 'feat-a', taken : { block : 'feat-a', as : 'feat-a', source : { key : 'features', name : 'Blocks of features', version : '1.0.0' } }, looks : offered } ) );
+
+	const step = stepIn( w );
+	const boxes = step === undefined ? [] : findAll( step, function( n ) { return n.tagName === 'INPUT' && n.type === 'checkbox' } );
+
+	check( 'the step of the looks of a block of the features is the one of the pool: its sentence, a box for each look, the one its templates use ticked - and no sentence names the source', step !== undefined && text( step ).indexOf( w.h.ui.format( T('pool/take/looks/message'), 'feat-a' ) ) !== -1
+		&& boxes.map( function( b ) { return b.checked === true ? 'on' : 'off' } ).join() === 'on,off' && text( step ).indexOf( 'Blocks of features' ) === -1 );
+	w.requests.length = 0;
+	w.press( T('take/looks/submit') );
+
+	const look = w.requests.find( function( r ) { return r.action === 'theme-lab/take' } );
+
+	check( 'importing the looks of a block of the features names the source and the block it was taken from, and the looks that are ticked alone', look !== undefined && look.payload.kind === 'features' && look.payload.key === 'features' && look.payload.block === 'feat-a' && look.payload.look === 'one' );
+	w.reply( 'theme-lab/take', 200, { stamp : 'stamp-3', hard : false, taken : { group : 'header', component : 'header-wrap', look : 'one', source : { key : 'features', name : 'Blocks of features', version : '1.0.0' } } } );
+	check( 'the sentence at the end counts the looks and has the words of the blocks of the features, not the name of the source', told[told.length - 1] === T('take/looks/taken/features/one') && T('take/looks/taken/features/one') !== '' && T('take/looks/taken/features/one') !== T('take/looks/taken/one') && stepIn( w ) === undefined );
 }
 
 {

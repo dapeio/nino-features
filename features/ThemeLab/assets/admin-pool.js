@@ -49,7 +49,7 @@
 	const GRACE = 30000;
 	// How long what the list read is trusted
 	const FRESH = 30000;
-	// Whether a row is of the source that is chosen: '' is every source, THEMES the themes - every source but the pool - and any other value one source by its kind and key
+	// Whether a row is of the source that is chosen: '' is every source, THEMES the themes - every source but the pool and the blocks of the features - and any other value one source by its kind and key
 	const THEMES = '@themes';
 
 	const word = function( key, ...params ) {
@@ -1753,6 +1753,8 @@
 					key					: block.key,
 					name				: name,
 					names				: Object.values( block.names ?? {} ).join(' '),
+					// The feature a block of the features belongs to, as the list says it: the name, '' for a block of any other source
+					feature			: typeof block.feature?.name === 'string' ? block.feature.name : '',
 					nameMap			: block.names !== null && typeof block.names === 'object' ? block.names : {},
 					own					: block.own === true,
 					covers			: block.covers === true,
@@ -1780,7 +1782,7 @@
 						// The column of the boxes draws a node, and has a value all the same: a cell with none is empty, and the table shows no empty cell of a card (a window up to 40rem) - the box would be gone
 						pick				: name,
 						title				: forms.length > 1 ? word( 'pool/tile/title', name, label ) : name,
-						searchText	: block.key+ ' '+ common.names+ ' '+ common.sourceName+ ' '+ String( form.label ),
+						searchText	: block.key+ ' '+ common.names+ ' '+ common.sourceName+ ' '+ common.feature+ ' '+ String( form.label ),
 					}, common ) );
 				} );
 
@@ -1840,8 +1842,13 @@
 			return stateOf( row ) === '';
 		};
 
+		// A source that is a theme: the pool and the blocks of the features are no themes
+		const isTheme = function( kind ) {
+			return kind !== 'pool' && kind !== 'features';
+		};
+
 		const inChoice = function( row, value ) {
-			return value === '' || ( value === THEMES ? row.kind !== 'pool' : row.sourceId === value );
+			return value === '' || ( value === THEMES ? isTheme( row.kind ) : row.sourceId === value );
 		};
 
 		// The rows of the source that is chosen
@@ -1883,12 +1890,13 @@
 
 			const sources = P.data.sources;
 			const pool = sources.filter( function( one ) { return one.kind === 'pool' } );
-			const themes = sources.filter( function( one ) { return one.kind !== 'pool' } );
+			const features = sources.filter( function( one ) { return one.kind === 'features' } );
+			const themes = sources.filter( function( one ) { return isTheme( one.kind ) } );
 			const rows = P.rows;
 			const choice = function( one ) { return { value : one.kind+ '|'+ one.key, label : word( 'pool/source/choice', one.name !== '' ? one.name : one.key, rows.filter( function( row ) { return row.sourceId === one.kind+ '|'+ one.key } ).length ) } };
 
-			// All sources, the pool, the themes together, and each theme by its name
-			return [ { value : '', label : word( 'pool/source/all', rows.length ) } ].concat( pool.map( choice ), themes.length > 0 ? [ { value : THEMES, label : word( 'pool/source/themes', rows.filter( function( row ) { return row.kind !== 'pool' } ).length ) } ] : [], themes.map( choice ) );
+			// All sources, the pool, the blocks of the features, the themes together, and each theme by its name
+			return [ { value : '', label : word( 'pool/source/all', rows.length ) } ].concat( pool.map( choice ), features.map( choice ), themes.length > 0 ? [ { value : THEMES, label : word( 'pool/source/themes', rows.filter( function( row ) { return isTheme( row.kind ) } ).length ) } ] : [], themes.map( choice ) );
 		};
 
 		// What the lists say that the rows do not: a source that could not be read, and the blocks of a source that are not listed
@@ -2165,7 +2173,7 @@
 				done		: function( response ) { return typeof response.as === 'string' && Array.isArray( response.forms ) === true },
 				late		: function( row, response ) { return said( row, response ) },
 				said		: said,
-				// Of a block of the pool the offer needs the key it has there: its looks are looked for in that block
+				// Of a block of the pool or of the features the offer needs the key it has there: its looks are looked for in that block
 				offer		: function( row, response, win ) {
 
 					if( response.looks.length === 0 )
@@ -2173,7 +2181,7 @@
 
 					const from = response.taken.source.name !== '' ? response.taken.source.name : row.sourceName;
 
-					panel().take.offer( P.lab, Object.assign( { kind : row.kind, key : row.sourceKey, name : from }, row.kind === 'pool' ? { block : row.key } : {} ), response.as, response.looks, response.stamp, win );
+					panel().take.offer( P.lab, Object.assign( { kind : row.kind, key : row.sourceKey, name : from }, row.kind === 'pool' || row.kind === 'features' ? { block : row.key } : {} ), response.as, response.looks, response.stamp, win );
 
 					return true;
 				},
@@ -2217,8 +2225,8 @@
 			},
 			state		: stateOf,
 			takeable	: takeable,
-			// The line under a name: the source and the key - the same key may be in several sources
-			about		: function( row ) { return word( 'pool/about', row.sourceName, row.key ) },
+			// The line under a name: the source and the key - the same key may be in several sources -, and for a block of a feature the feature
+			about		: function( row ) { return row.kind === 'features' && row.feature !== '' ? word( 'pool/about/feature', row.feature ) : word( 'pool/about', row.sourceName, row.key ) },
 			note		: function() { return '' },
 			badge		: function( row ) { return row.kind === 'pool' ? ( row.own === true ? word('pool/own') : word('pool/delivered') ) : '' },
 			// Only a block of the own pool is deleted: the button is not there for any other, and the server checks it too

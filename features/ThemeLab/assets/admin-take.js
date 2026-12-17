@@ -101,7 +101,7 @@
 	 *	closing the window is on it). A look the working theme has is no fault, and the step is left after the last one with a sentence for the number that was imported
 	 *
 	 *	@param		{Object}		lab						The lab's interface the area was given
-	 *	@param		{Object}		source				{ kind, key, name, block } - the block is the key of the block in the pool where the source is the pool
+	 *	@param		{Object}		source				{ kind, key, name, block } - the block is the key of the block in the pool or in the blocks of the features where the source is one of them
 	 *	@param		{Array}			list					[ { component, look, group, label } ]
 	 *	@param		{string}		stamp					The stamp the import of the block answered
 	 *	@param		{Object}		ctl						The handle of the step
@@ -121,7 +121,7 @@
 				ctl.close();
 
 				if( list.length > 0 )
-					win.say( list.length === 1 ? word( 'take/looks/taken/one', nameOf( source ) ) : word( 'take/looks/taken', list.length, nameOf( source ) ) );
+					win.say( source.kind === 'features' ? ( list.length === 1 ? word('take/looks/taken/features/one') : word( 'take/looks/taken/features', list.length ) ) : ( list.length === 1 ? word( 'take/looks/taken/one', nameOf( source ) ) : word( 'take/looks/taken', list.length, nameOf( source ) ) ) );
 
 				return;
 			}
@@ -278,7 +278,8 @@
 	 */
 	const offer = function( lab, source, block, looks, stamp, win ) {
 
-		if( source.kind === 'pool' ) {
+		// A block of the pool and a block of the features bring their looks in their own folder: the same step lists them to tick
+		if( source.kind === 'pool' || source.kind === 'features' ) {
 			offerPool( lab, source, block, looks, stamp, win );
 			return;
 		}

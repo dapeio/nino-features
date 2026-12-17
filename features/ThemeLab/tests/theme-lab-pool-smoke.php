@@ -216,8 +216,8 @@ $rows = [];
 foreach( $list['blocks'] ?? [] as $row )
 	$rows[$row['source']['key']][$row['key']] = $row;
 
-check( 'one request lists the pool first and each theme after it, the working theme not among them, with the name in the language of the session and the version of the feature for the pool', $status === 200
-	&& array_column( $list['sources'] ?? [], 'key' ) === [ 'pool', 'nino', 'second', 'third' ] && array_column( $list['sources'], 'kind' ) === [ 'pool', 'shipped', 'own', 'own' ] && $sources['pool']['name'] === 'Blockpool'
+check( 'one request lists the pool first, the blocks of the features after it and each theme after them, the working theme not among them, with the name in the language of the session and the version of the feature for the pool', $status === 200
+	&& array_column( $list['sources'] ?? [], 'key' ) === [ 'pool', 'features', 'nino', 'second', 'third' ] && array_column( $list['sources'], 'kind' ) === [ 'pool', 'features', 'shipped', 'own', 'own' ] && $sources['pool']['name'] === 'Blockpool'
 	&& $sources['pool']['version'] === \Nino\Features::get( $appData, 'theme-lab' )['version'] && $sources['second']['name'] === 'Quelle second' );
 check( 'the blocks of the pool are the own ones and the delivered ones by key, each said to be the project\'s own or the feature\'s; the key both is in both and the own block is the one that is listed', array_keys( $rows['pool'] ?? [] ) === [ 'bad-one', 'both', 'del-header', 'hero-launch', 'mine-hero' ]
 	&& $rows['pool']['mine-hero']['own'] === true && $rows['pool']['bad-one']['own'] === true && $rows['pool']['del-header']['own'] === false && $rows['pool']['both']['own'] === true && $rows['pool']['both']['names']['en_US'] === 'Own header'

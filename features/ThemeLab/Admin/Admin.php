@@ -841,8 +841,8 @@ namespace Nino\Modules\ThemeLab {
 				return;
 			}
 
-			$done = $kind === BlockPool::KIND
-				? BlockPool::takeLook( $appData, $key === BlockPool::KEY ? \Nino\Admin\Admin::postString( $data, 'block' ) : '', $path, $stamp, \Nino\Admin\Admin::postString( $data, 'how' ) )
+			$done = $kind === BlockPool::KIND || $kind === BlockPool::FEATURES
+				? BlockPool::takeLook( $appData, $key === ( $kind === BlockPool::KIND ? BlockPool::KEY : BlockPool::FEATURES ) ? \Nino\Admin\Admin::postString( $data, 'block' ) : '', $path, $stamp, \Nino\Admin\Admin::postString( $data, 'how' ), $kind )
 				: Theme::take( $appData, $kind, $key, $path, $stamp, $maintenance, \Nino\Admin\Admin::postString( $data, 'how' ) );
 
 			// A part is a hard change: whatever the failure was - before the state was saved or after - the screen is told the state ('' where none) and the mode, as the removal of a part tells it, and reads the theme anew
