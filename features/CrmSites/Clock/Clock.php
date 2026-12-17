@@ -6,6 +6,7 @@ namespace Nino\Modules\CrmSites {
 	/**
 	 *	Clock		The one place the package asks what day it is: the domains that run out are counted from it. A suite gives the day with the constant NINO_CRM_SITES_DAY (Y-m-d), defined before the package is used, so that it does not
 	 *						depend on the calendar and a run has one day from its start to its end; in a running site the constant is not there, and nothing else of the package reads the day from anywhere but here.
+	 *						The second the status of the websites is asked at is the unix time of the clock method: a suite sets it for a request with the runtime key of the clock in the app data, so that the gaps between the runs are counted on a clock the suite moves.
 	 *
 	 *	@package						Dape/Nino
 	 */
@@ -14,12 +15,27 @@ namespace Nino\Modules\CrmSites {
 		/**	The name of the constant a suite defines	*/
 		public const string DAY = 'NINO_CRM_SITES_DAY';
 
+		/**	The runtime key of app data a suite gives the unix time with	*/
+		public const string NOW = './crm-sites/now';
+
 		/**
 		 *	@return 	string										Y-m-d
 		 */
 		public static function today(): string {
 
 			return defined( self::DAY ) === true && is_string( constant( self::DAY ) ) === true && Sites::day( constant( self::DAY ) ) === true ? constant( self::DAY ) : date( 'Y-m-d' );
+		}
+
+		/**
+		 *	The clock of the polling of the status: the unix time, or the one a suite has set
+		 *
+		 *	@param		array 		&$appData
+		 *
+		 *	@return 	int
+		 */
+		public static function now( array &$appData ): int {
+
+			return is_int( $appData[self::NOW] ?? null ) === true ? $appData[self::NOW] : time();
 		}
 
 		/**

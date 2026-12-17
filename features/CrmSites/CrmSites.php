@@ -20,8 +20,10 @@ namespace Nino\Modules {
 	use Nino\Modules\CrmSites\Admin;
 	use Nino\Modules\CrmSites\Api;
 	use Nino\Modules\CrmSites\Erasure;
+	use Nino\Modules\CrmSites\Findings;
 	use Nino\Modules\CrmSites\Hooks;
 	use Nino\Modules\CrmSites\Overview;
+	use Nino\Modules\CrmSites\Poll;
 	use Nino\Modules\CrmSites\Surface;
 
 	/**
@@ -30,7 +32,7 @@ namespace Nino\Modules {
 	 *										reseller, the day its domain is paid until and a note - and the key the website is asked for its status with. The rows are one table in the database of the CRM (sites, schema.php) and nothing below /data: a website
 	 *										is a client's, and it goes with the client (Erasure) - except while it is live, which holds the deletion of its client. The directory holds what the owner writes down; what a website reports of itself is not kept here.
 	 *
-	 *										WHAT THE OWNER'S SIDE IS: five actions of the endpoint of the CRM (Api) - crm-sites/list and crm-sites/client, which only read, and crm-sites/save, delete and key. The permission of the CRM reads them; to write, delete
+	 *										WHAT THE OWNER'S SIDE IS: six actions of the endpoint of the CRM (Api) - crm-sites/list and crm-sites/client, which only read, and crm-sites/save, delete, key and fetch. The permission of the CRM reads them; to write, delete
 	 *										or make a key an account holds the permission of the panel of this package as well (PERM, Admin): an account with the right of the CRM and none of the panel reads the directory and nothing more. The directory holds
 	 *										LIMIT websites, and the one after them is refused with a code of its own, counted under the write lock.
 	 *
@@ -42,7 +44,11 @@ namespace Nino\Modules {
 	 *										the part of the card and of the list of the clients (Hooks), the need of the overview - a domain that is paid until a day in the next DAYS days or that ran out (Overview), no task: a domain is no work of a project -, the
 	 *										style sheet, script, words and data of the surface, and the panel of the workbench that carries the permission (Admin).
 	 *
-	 *										init() registers behaviour and writes nothing: the database is opened on first use, never in an init().
+	 *										THE STATUS OF THE WEBSITES is fetched by the package itself (Poll): after the response of a request to the CRM, at most one website in two minutes, each at most every quarter of an hour, and where nobody opens the CRM
+	 *										nobody fetches. What a website answers (Answer) is kept in a file of its own (Status), never in the database; a website that stays down, and one that reports a warning or an error, is brought to the report of the Sysadmin
+	 *										feature of this site (Findings). The sixth action, crm-sites/fetch, asks one website at once; the lists carry the status of each website and the versions of this site.
+	 *
+	 *										init() registers behaviour and writes nothing: the database is opened on first use, never in an init(). The one thing it reads is the small file of the time of the last run (Poll).
 	 *
 	 *	@package					Dape/Nino
 	 */
@@ -90,6 +96,10 @@ namespace Nino\Modules {
 			\Nino\Callbacks::registerCallback( $appData, Clients::VIEW, [ Hooks::class, 'callbackClientView' ] );
 			\Nino\Callbacks::registerCallback( $appData, Clients::VIEWS, [ Hooks::class, 'callbackClientsView' ] );
 			\Nino\Callbacks::registerCallback( $appData, CoreOverview::HOOK, [ Overview::class, 'callbackOverview' ] );
+			\Nino\Callbacks::registerCallback( $appData, '/sysadmin/findings', [ Findings::class, 'callbackFindings' ] );
+
+			// The status of the websites is asked for after the response, one website at a time (Poll)
+			Poll::init( $appData );
 		}
 
 		/**

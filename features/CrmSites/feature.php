@@ -24,9 +24,17 @@ return [
 				'en_US' => 'The CRM endpoint actions that create, change and delete a website and make its key, which also need the permission of the CRM websites panel.',
 				'de_DE' => 'Die Aktionen des CRM-Endpunkts, die eine Webseite anlegen, ändern und löschen und ihren Schlüssel erzeugen; sie brauchen zusätzlich die Berechtigung des Panels „CRM-Webseiten“.',
 			],
+			'crm-sites/fetch' => [
+				'en_US' => 'Asks one website for its status at once, with the permission of the CRM websites panel; by itself the CRM asks one website after a request, so nobody asks while nobody opens the CRM.',
+				'de_DE' => 'Fragt eine Webseite sofort nach ihrem Status; von selbst fragt das CRM nach einer Anfrage eine Webseite ab, öffnet also niemand das CRM, ruft niemand ab.',
+			],
 			'/_admin/crm-sites' => [
 				'en_US' => 'The CRM websites panel, which offers the permission that lets an account with the right of the CRM change the websites and says where they are worked on: in the CRM.',
 				'de_DE' => 'Das Panel „CRM-Webseiten“, das die Berechtigung anbietet, mit der ein Konto mit dem Recht des CRM die Webseiten ändern darf, und sagt, wo sie bearbeitet werden: im CRM.',
+			],
+			'/data/crm-sites-status.php, /data/crm-sites-run.php' => [
+				'en_US' => 'Keep what each website reported, signed and without a key, and the time of the last run, in two files of their own that are not in the backup; after a restore the next run asks the websites anew.',
+				'de_DE' => 'Halten, was jede Webseite gemeldet hat (ohne Schlüssel), und die Zeit des letzten Laufs in zwei eigenen Dateien außerhalb des Backups; nach einer Wiederherstellung wird neu abgerufen.',
 			],
 			'sites (table)' => [
 				'en_US' => 'Stores each website with its client in the CRM database, so that the CRM backup carries the directory and the keys.',
@@ -41,6 +49,10 @@ return [
 			'/crm/client/holds' => [
 				'en_US' => 'Prevents a client from being deleted while one of its websites is live; the other websites go with the client.',
 				'de_DE' => 'Verhindert das Löschen eines Kunden, solange eine seiner Webseiten live ist; die übrigen Webseiten werden mit dem Kunden gelöscht.',
+			],
+			'/sysadmin/findings' => [
+				'en_US' => 'Brings a website that stays down, and one that reports a warning or an error, to the report of the Sysadmin feature of this site, which says it in its mail of problems.',
+				'de_DE' => 'Meldet eine Webseite, die nicht erreichbar bleibt, und eine, die selbst eine Warnung oder einen Fehler meldet, im Bericht des Features Sysadmin dieser Website, das sie in seiner Problem-Mail nennt.',
 			],
 			'/crm/overview' => [
 				'en_US' => 'Supplies the domains that are paid until a day in the next 30 days or that have run out, as a need in the overview.',

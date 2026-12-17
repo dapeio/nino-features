@@ -12,18 +12,23 @@ namespace Nino\Modules\CrmSites {
 	/**
 	 *	Api		The actions of the websites behind the endpoint of the CRM (/crm/api):
 	 *
-	 *						crm-sites/list		all websites by host, each with the client it is of (id, number, title, division, active), the most the directory holds (limit) and what the account may do (can.write). It only reads
-	 *						crm-sites/client	the websites of one client (client_id), with the client. It only reads
+	 *						crm-sites/list		all websites by host, each with the client it is of (id, number, title, division, active) and its status (Status::view(): what the website reported of itself, by host, and for each version whether it is older than this
+	 *															site's), the most the directory holds (limit), what the account may do (can.write) and the versions of this site (own: nino, php). It only reads
+	 *						crm-sites/client	the websites of one client (client_id), with the client, the status of each and own. It only reads
 	 *						crm-sites/save		make a website - client_id and host, and any of state (planned by default), golive, package, domain_until and note - or change one (id): only the fields that are sent are changed, a field that is sent
 	 *															is checked whole and a post with one that is not valid changes nothing. The answer is the website, and created
 	 *						crm-sites/delete	delete a website (id)
 	 *						crm-sites/key			make the key of a website (id) and answer it - once: it is the only answer anywhere that carries it (key), with the day it was made (key_set_at). A key that was made before is replaced
+	 *						crm-sites/fetch		ask one website (id) for its status at once, whatever its state, and answer it (status) with own: the button of the owner. It takes the lock of the run, which it does not wait for (503 crm_sites_fetch_busy), refuses a
+	 *															website that was tried less than Poll::GAP_FETCH seconds ago (429 crm_sites_fetch_soon) and one that has no key (409 crm_sites_no_key), and gives the request Poll::TIMEOUT seconds. It writes the file of the
+	 *															status, never the database, and is no read in the sense of the endpoint (the page cache of the site is dropped after it, as after every action that is not said to read)
 	 *
-	 *						The guard of every action is Values::permit() of the core: the permission of the CRM reads, and the actions that write ask the permission of the panel of this package as well (CrmSites::PERM) - an account with the
+	 *						The guard of every action is Values::permit() of the core: the permission of the CRM reads, and the actions that write - fetch among them - ask the permission of the panel of this package as well (CrmSites::PERM) - an account with the
 	 *						first and not the second reads the directory and is refused the rest with 403 not_allowed, before the post is read. Every field is checked before it is used and a refusal is a code and a status, never a partial
 	 *						save: crm_sites_format (a field that is none), crm_sites_id, crm_sites_client (400, the id of a client that is none), crm_sites_host, crm_sites_state, crm_sites_golive, crm_sites_until, crm_sites_package,
 	 *						crm_sites_note (400, the value is not valid), crm_sites_client_unknown and crm_sites_unknown (404, the client or the website is not there), crm_sites_host_taken (409, another website has the host - however
-	 *						it is written: capitals and one dot at the end name the same host), crm_sites_full (409, the directory holds LIMIT websites) and crm_wipe_unfinished (409, a run of the test phase is not finished: nothing is made then).
+	 *						it is written: capitals and one dot at the end name the same host), crm_sites_full (409, the directory holds LIMIT websites), crm_wipe_unfinished (409, a run of the test phase is not finished: nothing is made then) and, of
+	 *						fetch, crm_sites_no_key (409), crm_sites_fetch_soon (429) and crm_sites_fetch_busy (503).
 	 *
 	 *						Concurrency. Every write is one transaction that holds the write lock (Db::transaction()) and asks what decides inside it: that the client is there, that no run of the test phase is open, that the website is there,
 	 *						that no other website has the host, how many websites there are. The orders a save can meet are the ones of its neighbours, and each answer is true of one of them: the client is deleted before it - the save finds
@@ -55,6 +60,7 @@ namespace Nino\Modules\CrmSites {
 				self::KEY. '/save' => [ self::class, 'apiSave' ],
 				self::KEY. '/delete' => [ self::class, 'apiDelete' ],
 				self::KEY. '/key' => [ self::class, 'apiKey' ],
+				self::KEY. '/fetch' => [ self::class, 'apiFetch' ],
 			];
 		}
 
@@ -78,9 +84,9 @@ namespace Nino\Modules\CrmSites {
 				foreach( Clients::list( $appData ) as $client )
 					$clients[(int) $client['id']] = Sites::client( $client );
 
-				$sites = array_map( static fn( array $site ): array => $site + [ 'client' => $clients[$site['client_id']] ?? null ], Sites::all( $appData ) );
+				$sites = array_map( static fn( array $site ): array => $site + [ 'client' => $clients[$site['client_id']] ?? null ], self::withStatus( $appData, Sites::all( $appData ) ) );
 
-				\Nino\Http::ok( $request, [ 'sites' => $sites, 'limit' => \Nino\Modules\CrmSites::LIMIT, 'can' => self::can( $appData ) ] );
+				\Nino\Http::ok( $request, [ 'sites' => $sites, 'limit' => \Nino\Modules\CrmSites::LIMIT, 'can' => self::can( $appData ), 'own' => Status::own() ] );
 			}, true );
 		}
 
@@ -111,7 +117,7 @@ namespace Nino\Modules\CrmSites {
 					return;
 				}
 
-				\Nino\Http::ok( $request, [ 'client' => Sites::client( $found ), 'sites' => Sites::all( $appData, $client ), 'limit' => \Nino\Modules\CrmSites::LIMIT, 'can' => self::can( $appData ) ] );
+				\Nino\Http::ok( $request, [ 'client' => Sites::client( $found ), 'sites' => self::withStatus( $appData, Sites::all( $appData, $client ) ), 'limit' => \Nino\Modules\CrmSites::LIMIT, 'can' => self::can( $appData ), 'own' => Status::own() ] );
 			}, true );
 		}
 
@@ -266,6 +272,38 @@ namespace Nino\Modules\CrmSites {
 		}
 
 		/**
+		 *	Ask one website for its status at once: id
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		array 		&$request
+		 *
+		 *	@return 	void
+		 */
+		public static function apiFetch( array &$appData, array &$request ): void {
+
+			if( self::guard( $appData, $request, true ) === false )
+				return;
+
+			$id = \Nino\Modules\Crm\Api::id( $request, Values::posted(), 'crm_sites_id' );
+
+			if( $id === null )
+				return;
+
+			// A held database is the 503 that says nothing was changed: the one write of the action is the file of the status
+			\Nino\Modules\Crm\Api::run( $request, static function() use ( &$appData, &$request, $id ): void {
+
+				$status = Poll::fetch( $appData, $id );
+
+				if( is_string( $status ) === true ) {
+					self::refuse( $request, $status );
+					return;
+				}
+
+				\Nino\Http::ok( $request, [ 'id' => $id, 'status' => $status, 'own' => Status::own() ] );
+			}, true );
+		}
+
+		/**
 		 *	What the account may do: write is the permission of the panel of the package - the permission of the CRM, which every action asks, is held already
 		 *
 		 *	@param		array 		&$appData
@@ -378,7 +416,7 @@ namespace Nino\Modules\CrmSites {
 		 *	The answer to a write that was refused inside the transaction
 		 *
 		 *	@param		array 		&$request
-		 *	@param		string		$why					wiping, client, unknown, taken or full
+		 *	@param		string		$why					wiping, client, unknown, taken, no-key, soon, busy or full
 		 *
 		 *	@return 	void
 		 */
@@ -389,8 +427,44 @@ namespace Nino\Modules\CrmSites {
 				'client' => \Nino\Http::fail( $request, 404, 'there is no such client', 'crm_sites_client_unknown', [], 'client_id' ),
 				'unknown' => \Nino\Http::fail( $request, 404, 'there is no such website', 'crm_sites_unknown' ),
 				'taken' => \Nino\Http::fail( $request, 409, 'another website has that host', 'crm_sites_host_taken', [], 'host' ),
+				'no-key' => \Nino\Http::fail( $request, 409, 'the website has no key', 'crm_sites_no_key' ),
+				'soon' => self::wait( $request, 429, 'the website was asked a moment ago', 'crm_sites_fetch_soon', (string) Poll::GAP_FETCH ),
+				'busy' => self::wait( $request, 503, 'another fetch of a status is running', 'crm_sites_fetch_busy', '5' ),
 				default => \Nino\Http::fail( $request, 409, 'the directory is full', 'crm_sites_full', [ \Nino\Modules\CrmSites::LIMIT ] ),
 			};
+		}
+
+		/**
+		 *	The websites with the status of each, from the file of the status
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		array 		$sites				A list of rows as Sites::shape() has them
+		 *
+		 *	@return 	array
+		 */
+		private static function withStatus( array &$appData, array $sites ): array {
+
+			$entries = Status::read( $appData );
+			$own = Status::own();
+
+			return array_map( static fn( array $site ): array => $site + [ 'status' => Status::view( $entries[$site['host']] ?? null, $own ) ], $sites );
+		}
+
+		/**
+		 *	A refusal that the person is asked to wait out: the status and the time to wait
+		 *
+		 *	@param		array 		&$request
+		 *	@param		int				$status
+		 *	@param		string		$error
+		 *	@param		string		$code
+		 *	@param		string		$seconds
+		 *
+		 *	@return 	void
+		 */
+		private static function wait( array &$request, int $status, string $error, string $code, string $seconds ): void {
+
+			\Nino\Http::fail( $request, $status, $error, $code );
+			$request['/nino/http/response']['header']['Retry-After'] = $seconds;
 		}
 	}
 }

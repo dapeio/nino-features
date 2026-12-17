@@ -4,7 +4,7 @@ declare(strict_types=1);
 /**
  *	Nino features
  *	crm-sites-smoke.php		The test of the feature CrmSites, the directory of the websites of the clients in the CRM: every request goes the way a request of the site goes - the route, the guard of the token, the session, the
- *												permission, the endpoint /crm/api - and ends in the method that answers it, over a project whose features Basis, Crm and CrmSites are on. The five actions and what each does and refuses (every field and
+ *												permission, the endpoint /crm/api - and ends in the method that answers it, over a project whose features Basis, Crm and CrmSites are on. The actions of the directory and what each does and refuses (every field and
  *												its boundary, a post with one field that is none saves nothing, a host that is there already however it is written, the directory that is full, the ids that are none and the ones that are nobody's),
  *												the two permissions (the CRM reads, the CRM and the panel write), the key that is told once and is in no other answer, no other file and no line of the log, the hold of a live website on the deletion of
  *												its client and the rows that go with a client and with the test phase, the parts of the card and of the list of the clients, the domains that run out on the overview - on a day the suite gives
@@ -568,7 +568,7 @@ $a = csRequest( $where, $s['admin@example.org'] );
 $first = $a;
 
 check( 'the package is on with the core', \Nino\Modules\Crm::featureOn( $a, 'crm-sites' ) === true && \Nino\Modules\CrmSites::KEY === 'crm-sites' );
-check( 'the five actions are entered under the key of the package', array_values( array_filter( array_keys( \Nino\Modules\Crm\Api::actions( $a ) ), static fn( string $action ): bool => str_starts_with( $action, 'crm-sites/' ) ) ) === [ 'crm-sites/list', 'crm-sites/client', 'crm-sites/save', 'crm-sites/delete', 'crm-sites/key' ] );
+check( 'the six actions are entered under the key of the package', array_values( array_filter( array_keys( \Nino\Modules\Crm\Api::actions( $a ) ), static fn( string $action ): bool => str_starts_with( $action, 'crm-sites/' ) ) ) === [ 'crm-sites/list', 'crm-sites/client', 'crm-sites/save', 'crm-sites/delete', 'crm-sites/key', 'crm-sites/fetch' ] );
 $erasure = \Nino\Modules\Crm\Erasure::entered( $a )['sites'] ?? [];
 check( 'the deletion of a client has a step of the package with its count and its rows, and the permission of the panel', ( $erasure['package'] ?? '' ) === 'crm-sites' && ( $erasure['count'] ?? null ) === [ \Nino\Modules\CrmSites\Erasure::class, 'count' ] && ( $erasure['rows'] ?? null ) === [ \Nino\Modules\CrmSites\Erasure::class, 'rows' ]
 	&& ( $erasure['perm'] ?? null ) === '/_admin/crm-sites/manage' && ( $erasure['reason'] ?? null ) === null );
