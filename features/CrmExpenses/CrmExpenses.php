@@ -12,7 +12,15 @@ declare(strict_types=1);
 namespace Nino\Modules {
 
 	use Nino\Modules\Crm\Db;
+	use Nino\Modules\Crm\Sequences;
+	use Nino\Modules\Crm\Surface\Data;
+	use Nino\Modules\Crm\Surface\Texts;
+	use Nino\Modules\Crm\Wipe;
 	use Nino\Modules\CrmExpenses\Admin;
+	use Nino\Modules\CrmExpenses\Api;
+	use Nino\Modules\CrmExpenses\Erasure;
+	use Nino\Modules\CrmExpenses\Hooks;
+	use Nino\Modules\CrmExpenses\Surface;
 
 	/**
 	 *	Nino							A compact filesystembased php framework
@@ -23,7 +31,11 @@ namespace Nino\Modules {
 	 *										WHAT THE PACKAGE HOLDS: the entries, the files that belong to an entry and the handovers, each time the owner hands a year over. The permission of the package (PERM, Admin) is the right to see and to write any of it: the
 	 *										figures are the finances of the owner, so that an account with the right of the CRM and none of the panel sees no menu entry, no page and no number.
 	 *
-	 *										init() registers behaviour and writes nothing: it enters the schema when the core and the package are on, and the database is opened on first use, never in an init().
+	 *										THE RULES: the categories are a fixed list in the code (Categories), an amount is cents in whole numbers (Money), and the entries are made, changed, deleted or cancelled, copied and listed by Entries behind the actions of Api. An entry is numbered 'B<year>-<4 digits>' by
+	 *										the sequences of the core, one counter for each tax year (the category expense-entry). Deleting an entry whose year was handed over cancels it. The test phase takes every row of the three tables (Erasure), and an entry keeps the division it names from
+	 *										being deleted (Hooks). What the page gets of the package is Surface::data(): nothing but allowed: false for an account that lacks the permission of the CRM or of the package.
+	 *
+	 *										init() registers behaviour and writes nothing: it enters the schema, the actions, the numbers, the step of the test phase, the words and the data of the page and the hook when the core and the package are on, and the database is opened on first use, never in an init().
 	 *
 	 *	@package					Dape/Nino
 	 */
@@ -48,6 +60,20 @@ namespace Nino\Modules {
 				return;
 
 			self::schema( $appData );
+
+			$package = [ 'package' => self::KEY ];
+
+			// The numbers of the entries are drawn for each tax year under this category; a package gives the category and the package, nothing of a format or a start (the core refuses both)
+			Sequences::add( $appData, [ 'category' => 'expense-entry' ] + $package );
+			\Nino\Modules\Crm\Api::add( $appData, Api::actions(), $package + [ 'reads' => Api::reads() ] );
+
+			// The test phase takes every entry; the deletion of a client has no step, as no entry names a client
+			Wipe::add( $appData, $package + [ 'key' => Erasure::KEY, 'count' => true, 'rows' => [ Erasure::class, 'rowsAll' ], 'perm' => self::PERM ] );
+
+			Texts::add( $appData, __DIR__. '/Surface/text', $package );
+			Data::add( $appData, [ Surface::class, 'data' ], $package );
+
+			\Nino\Callbacks::registerCallback( $appData, \Nino\Modules\Crm\Divisions::HOLDS, [ Hooks::class, 'callbackDivisionHolds' ] );
 		}
 
 		/**

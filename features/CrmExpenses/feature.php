@@ -16,12 +16,25 @@ return [
 				'en_US' => 'The CRM expenses panel, which offers the permission that lets an account with the right of the CRM work on expenses and income, and says where that is done: in the CRM, on the page Expenses.',
 				'de_DE' => 'Das Panel „CRM-Ausgaben“, das die Berechtigung anbietet, mit der ein Konto mit dem Recht des CRM Ausgaben und Einnahmen bearbeiten darf, und sagt, wo das geschieht: im CRM auf der Seite „Ausgaben“.',
 			],
+			'crm-expenses/list, crm-expenses/get, crm-expenses/suggest' => [
+				'en_US' => 'The CRM endpoint actions that read the entries of a year with their sums, one entry and the names that begin as a typed name does; they need the permission of the CRM and the one of this panel.',
+				'de_DE' => 'Die Aktionen des CRM-Endpunkts, die die Einträge eines Jahres mit ihren Summen, einen Eintrag und die Namen zu einer Eingabe lesen; sie brauchen die Berechtigung des CRM und die dieses Panels.',
+			],
+			'crm-expenses/save, crm-expenses/delete, crm-expenses/restore, crm-expenses/duplicate' => [
+				'en_US' => 'The CRM endpoint actions that make, change, delete, cancel, restore and copy an entry; they need the permission of the CRM and the one of this panel.',
+				'de_DE' => 'Die Aktionen des CRM-Endpunkts, die einen Eintrag anlegen, ändern, löschen, stornieren, zurückholen und duplizieren; sie brauchen die Berechtigung des CRM und die dieses Panels.',
+			],
 			'entries, entry_files, handovers (tables)' => [
 				'en_US' => 'Store the entries, the files that belong to an entry and the handovers of a year in the CRM database, so that the CRM backup carries them; an entry names no client and no project.',
 				'de_DE' => 'Speichern die Einträge, die Dateien eines Eintrags und die Übergaben eines Jahres in der Datenbank des CRM, damit das Backup des CRM sie enthält; ein Eintrag gehört keinem Kunden und keinem Projekt.',
 			],
 		],
-		'callbacks' => [],
+		'callbacks' => [
+			'/crm/division/holds' => [
+				'en_US' => 'Prevents a division from being deleted while an entry, a cancelled one included, names it.',
+				'de_DE' => 'Verhindert das Löschen einer Sparte, solange ein Eintrag, auch ein stornierter, sie verwendet.',
+			],
+		],
 		'install' => [],
 	],
 	'category'		=> 'business',
