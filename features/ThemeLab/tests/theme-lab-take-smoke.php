@@ -276,8 +276,8 @@ $nameOf = static fn( string $key ): string => (string) ( \Nino\Blocks::all( $app
 check( 'the copy of a key that was taken has a name of its own, as the key has a number: the three copies are called Hero mit Vollbild 2, 3 and 4, and the answer of the take says the name it gave - the lab then takes each of them as a block of its own', ( $second['named'] ?? '' ) === 'Hero mit Vollbild 3' && ( $third['named'] ?? '' ) === 'Hero mit Vollbild 4'
 	&& [ $nameOf( 'pic-hero' ), $nameOf( 'pic-hero-2' ), $nameOf( 'pic-hero-3' ) ] === [ 'Hero mit Vollbild 2', 'Hero mit Vollbild 3', 'Hero mit Vollbild 4' ] && count( array_unique( array_map( $nameOf, array_keys( \Nino\Blocks::all( $app ) ) ) ) ) === count( \Nino\Blocks::all( $app ) ) - 0 );
 [ $status, $feature ] = tklCall( $app, 'pool-take', [ 'kind' => 'own', 'key' => 'second', 'block' => 'hero-full', 'stamp' => Theme::stamp( $app ) ] );
-check( 'a key a block of a feature holds is taken as well: hero-full comes as hero-full-2, and the block of the feature is not hidden', $status === 200 && ( $feature['as'] ?? '' ) === 'hero-full-2' && $folder( 'hero-full' ) === []
-	&& ( \Nino\Blocks::all( $app )['hero-full']['origin'] ?? 'theme' ) !== 'theme' );
+check( 'a key that only a block of a feature holds is kept: hero-full comes as hero-full, the block of the theme the register lists, and the block of the feature is the one it refuses', $status === 200 && ( $feature['as'] ?? '' ) === 'hero-full' && $folder( 'hero-full' ) !== []
+	&& ( \Nino\Blocks::all( $app )['hero-full']['origin'] ?? '' ) === 'theme' && isset( \Nino\Blocks::rejected( $app )['basis/hero-full'] ) === true );
 
 echo "\nD. The looks a block names\n";
 
@@ -643,14 +643,14 @@ $formOf = static function( string $block, string $variant ) use ( &$app ): ?arra
 
 	return is_array( $answer ) === true ? $answer['open'] : null;
 };
-$formKept = [ $formOf( '', '' ), $formOf( 'mit-bild', '' ), $formOf( 'mit-bild', 'schmal' ), $formOf( 'mit-bild', 'Gross Klein' ), $formOf( 'kein-solcher', '' ), $formOf( 'hero-full', '' ) ];
+$formKept = [ $formOf( '', '' ), $formOf( 'mit-bild', '' ), $formOf( 'mit-bild', 'schmal' ), $formOf( 'mit-bild', 'Gross Klein' ), $formOf( 'kein-solcher', '' ), $formOf( 'hero-full', '' ), $formOf( 'hero-centered', '' ) ];
 ninoUser( $app, 'builder-only@example.com', [ '/_admin/builder/manage', '/_admin/builder/design/*' ] );
 [ , $listedNoLab ] = tklCall( $app, 'builder/list', [] );
 $formNoLab = $formOf( 'mit-bild', '' );
 ninoUser( $app, 'keeper@example.com', [ '/*' ] );
 
-check( 'the lab answers the hook of the form for an account that holds its right: with no block the lab is there, with a block of the working theme the address is its blocks, the key and the variant - and for a variant that is no word, a block that is none and a block of the catalogue none',
-	( $listedLab['form'] ?? false ) === true && $formKept === [ [ 'panel' => 'theme-lab', 'parts' => [] ], [ 'panel' => 'theme-lab', 'parts' => [ 'blocks', 'mit-bild' ] ], [ 'panel' => 'theme-lab', 'parts' => [ 'blocks', 'mit-bild', 'schmal' ] ], null, null, null ] );
+check( 'the lab answers the hook of the form for an account that holds its right: with no block the lab is there, with a block of the working theme the address is its blocks, the key and the variant - and for a variant that is no word, a block that is none and a block of the catalogue none - a block of a feature that the working theme has taken over is a block of the working theme',
+	( $listedLab['form'] ?? false ) === true && $formKept === [ [ 'panel' => 'theme-lab', 'parts' => [] ], [ 'panel' => 'theme-lab', 'parts' => [ 'blocks', 'mit-bild' ] ], [ 'panel' => 'theme-lab', 'parts' => [ 'blocks', 'mit-bild', 'schmal' ] ], null, null, [ 'panel' => 'theme-lab', 'parts' => [ 'blocks', 'hero-full' ] ], null ] );
 
 check( 'for an account that lacks the right of the lab the list says there is no form to open and the hook gives no place', ( $listedNoLab['form'] ?? true ) === false && $formNoLab === null );
 

@@ -130,7 +130,7 @@ return [
 		],
 	],
 	'category'		=> 'design',
-	'version'			=> '1.0.1',
+	'version'			=> '1.0.2',
 	'nino'				=> '^2.0',					// the kernel with the form of a theme in \Nino\Packages and the looks of the components
 	'requires'		=> [ 'basis', 'design' ],
 	// The working theme, the themes of the project and what is built from them; a backup carries the folder but its dot entries (.git and the like), and a restore leaves those where they are. Theme registers no callback for a backup or a restore: the

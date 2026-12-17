@@ -2164,7 +2164,7 @@
 				key			: function( row ) { return row.id+ '|'+ Nino.admin.workLocale.current },
 				payload	: function( row, token ) { return { kind : row.kind, key : row.sourceKey, block : row.key, variant : row.formKey, locale : Nino.admin.workLocale.current, token : token } },
 			},
-			// The forms that are ticked are imported, block by block: the answer says the key the block has - -2, -3 ... where a block of that key was held by another block than the working theme's -,
+			// The forms that are ticked are imported, block by block: the answer says the key the block has - -2, -3 ... where the project or the working theme holds that key, not where only a feature does -,
 			// the key each form has and what the import leaves to do
 			take		: {
 				action	: 'pool-take',

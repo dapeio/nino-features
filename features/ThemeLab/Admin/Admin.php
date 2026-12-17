@@ -64,7 +64,7 @@ namespace Nino\Modules\ThemeLab {
 	 *
 	 *										The block pool (BlockPool, theme-lab/pool-list, theme-lab/pool-tile and theme-lab/pool-take): the first lists the blocks of every source - the pool and the themes there are to take from - in one
 	 *										answer, each block with the source it is of, the second makes the draft of the tile of one block (the preview of the kernel, drawn live in the stylesheet of the working theme) and the
-	 *										third takes one as a copy, of a theme as Theme::take() does (the form blocks/<key>), of the pool as Theme::takeFolder() does, soft, on the stamp. A key that is taken is taken as -2, -3 ... and
+	 *										third takes one as a copy, of a theme as Theme::take() does (the form blocks/<key>), of the pool as Theme::takeFolder() does, soft, on the stamp. A key that the project or the working theme holds is taken as -2, -3 ... (a key only a feature holds is kept) and
 	 *										the answer says it (as); the answer also lists the looks the copy names that the working theme has not, each with whether the same theme has it - to be fetched with theme-lab/take - or
 	 *										not, when the block draws the standard look; for a block of the pool it is the looks the block brings (parts/), each fetched by theme-lab/take with the kind pool and the block, soft. The own pool of the project is written by theme-lab/pool-copy (a block of the working theme into it, after the
 	 *										question of what it replaces and of the looks it leaves behind), theme-lab/pool-duplicate and theme-lab/pool-remove, and theme-lab/pool-download answers the whole pool as the file that replaces the

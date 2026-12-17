@@ -1186,7 +1186,7 @@ namespace Nino\Modules\ThemeLab {
 
 		/**
 		 *	Take a block of a source as a copy: of a theme as Theme::take() does it (blocks/<key>), of the pool as Theme::takeFolder() does. The request names the source by its kind and key and the block by
-		 *	its key in the source, and the path is made here. Soft, on the stamp the screen read. The answer says the key the copy has (it is -2, -3 ... where the key was taken) and what the copy
+		 *	its key in the source, and the path is made here. Soft, on the stamp the screen read. The answer says the key the copy has (its own key, or -2, -3 ... where the project or the working theme holds it, or a key of either was refused; a key only a feature holds is kept) and what the copy
 		 *	leaves to do: the looks its templates name that the working theme has not, each with whether the same theme has it to be fetched - a block of the pool has none to fetch. A request with forms
 		 *	takes those forms of the block and no others (takeForms())
 		 *
@@ -1304,7 +1304,7 @@ namespace Nino\Modules\ThemeLab {
 
 		/**
 		 *	Take forms of a block, and no more: the block is looked for by its key in the working theme. Where the working theme has no block of that key the block is taken as a copy that has block.tpl - it is the
-		 *	base of every block - and the forms named, with all its texts (the key it has is Theme::takeFolder()'s: -2 where another block holds it). Where it has one, the forms are put to it as variants and the block
+		 *	base of every block - and the forms named, with all its texts (the key it has is Theme::takeFolder()'s: -2 where the project or the working theme holds it, not where only a feature does). Where it has one, the forms are put to it as variants and the block
 		 *	stays what it is: the template of a form has the id of its root, each text name the block has not is added and the ones it has are kept. A form whose key the block has is put under the next key that is free - lite
 		 *	is lite-2, its label gets the number as well - and so is block.tpl, which a block has once: it comes as a variant that has the label of the base form of the source. The block has at most Blocks::MAX_VARIANTS
 		 *	variants: where the forms would be more, nothing is written. Soft, on the stamp, one change. The answer says what was written - for each form of the request the key it has - and whether the block was there
