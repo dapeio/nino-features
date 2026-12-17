@@ -288,6 +288,28 @@ check( 'an album that holds the most pictures takes no more, and nothing is made
 $deleted = galleryAdmin( $appData, 'gallery/album-delete', [ 'album' => 'nothing' ] );
 check( 'a delete of an album that is none is refused', $deleted[0] === 400 && ( $deleted[1]['code'] ?? '' ) === 'gallery_album' );
 
+// --- the Dashboard tile ---------------------------------------------------------------------------------------------------------
+$pictures = static fn( string $album, int $count ): array => array_map( static fn( int $at ): array => [ 'id' => sprintf( '%016x', $at ), 'thumb' => 'gallery/'. $album. '/t'. $at. '.webp', 'large' => 'gallery/'. $album. '/l'. $at. '.webp', 'alt' => '', 'caption' => '' ], range( 0, $count - 1 ) );
+\Nino\Filesystem::putFileContent( $appData, \Nino\Modules\Gallery::ALBUMS, [
+	[ 'key' => 'first', 'name' => 'First', 'images' => $pictures( 'first', 4 ) ],
+	[ 'key' => 'second', 'name' => 'Second', 'images' => [] ],
+	[ 'key' => 'third', 'name' => '[[/_admin/nav/gallery]]', 'images' => $pictures( 'third', 2 ) ],
+	[ 'key' => 'fourth', 'name' => 'Fourth', 'images' => $pictures( 'fourth', 1 ) ],
+] );
+$summary	= \Nino\Modules\Gallery\Admin::summary( $appData );
+$rich			= \Nino\Modules\Dashboard\Admin::answerTiles( $summary, 'gallery' );
+$tile			= $rich[0] ?? [];
+check( 'the plain tile beside the rich one counts the images of every album, as text', ( $summary['value'] ?? null ) === '7' && ( $summary['label'] ?? '' ) === '/_admin/gallery/label/images' && count( $rich ) === 1 );
+check( 'the rich tile is the stock of the panel\'s right: the images as its count, then the images and the albums as figures', ( $tile['key'] ?? '' ) === 'summary' && ( $tile['kind'] ?? '' ) === 'stock' && ( $tile['count'] ?? '' ) === '7' && ( $tile['perm'] ?? '' ) === \Nino\Modules\Gallery\Admin::MANAGE_PERM
+	&& array_column( $tile['figures'] ?? [], 'value' ) === [ '7', '4' ] && ( $tile['figures'][1]['label'] ?? '' ) === '/_admin/gallery/label/albums' );
+check( 'its rows are the three albums made last, newest first, each with the number of its images as the tail and a link to the album; a name is the text it is, never a key',
+	array_column( $tile['rows'] ?? [], 'label' ) === [ 'Fourth', '[[/_admin/nav/gallery]]', 'Second' ] && array_column( $tile['rows'] ?? [], 'tail' ) === [ '1', '2', '0' ]
+	&& array_column( $tile['rows'] ?? [], 'address' ) === [ \Nino\AdminAddress::of( 'gallery', [ 'fourth' ] ), \Nino\AdminAddress::of( 'gallery', [ 'third' ] ), \Nino\AdminAddress::of( 'gallery', [ 'second' ] ) ] );
+check( 'the action is the creation of an album, at the word of the dialog of a new album', ( $tile['action']['address'] ?? '' ) === \Nino\AdminAddress::of( 'gallery', [ \Nino\AdminAddress::word( 'new' ) ] ) && ( $tile['action']['label'] ?? '' ) === '/_admin/gallery/label/create' );
+\Nino\Filesystem::putFileContent( $appData, \Nino\Modules\Gallery::ALBUMS, [] );
+$empty = \Nino\Modules\Dashboard\Admin::answerTiles( $none = \Nino\Modules\Gallery\Admin::summary( $appData ), 'gallery' )[0] ?? [];
+check( 'with no album the tile counts nothing, lists no row and still offers the creation of an album', ( $none['value'] ?? null ) === '0' && ( $empty['rows'] ?? null ) === [] && array_column( $empty['figures'] ?? [], 'value' ) === [ '0', '0' ] && isset( $empty['action'] ) === true );
+
 if( $gd === true ) {
 
 	// --- an upload: what is made, what is not kept, what is refused -----------------------------------------------------------------

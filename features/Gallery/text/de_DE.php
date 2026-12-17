@@ -3,6 +3,7 @@
 return [
 	'[[/_admin/nav/gallery]]'	=> 'Galerie',
 	'[[/_admin/gallery/label/images]]'	=> 'Galeriebilder',
+	'[[/_admin/gallery/label/albums]]'	=> 'Alben',
 	'[[/_admin/gallery/label/search]]'	=> 'Alben suchen',
 	'[[/_admin/gallery/label/new]]'	=> 'Neues Album',
 	'[[/_admin/gallery/label/create]]'	=> 'Album anlegen',

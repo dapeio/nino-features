@@ -8,9 +8,10 @@
  *							of the workbench: panel(), tabs(), table(), cards(), fileField(), formDialog(),
  *							confirm(), actionBar() (see Modules\Gallery\Admin beside this file).
  *
- *							The addresses are #gallery (the albums), #gallery/gallery/<key> (the pictures of an
- *							album) and #gallery/gallery/<key>/@settings (its name and sizes). An album may be
- *							called settings: that is its key, and @settings is the word of the tab.
+ *							The addresses are #gallery (the albums), #gallery/gallery/@new (the albums with the dialog
+ *							of a new album open), #gallery/gallery/<key> (the pictures of an album) and
+ *							#gallery/gallery/<key>/@settings (its name and sizes). An album may be called settings:
+ *							that is its key, and @settings is the word of the tab.
  */
 
 ( function(wn,dc) {
@@ -24,7 +25,7 @@
 	const S = { albums : [], ranges : {}, native : '', maxText : 300, maxKey : 64, maxImages : 200, tab : 'images', open : '', query : '' };
 
 	// What the open album's view holds: the elements that are drawn again when the working language moves
-	const V = { bar : null, cards : null, form : null, context : null, tabs : null, saved : '', read : function() { return '' }, save : function( done ) { done( false ) }, busy : false };
+	const V = { bar : null, cards : null, form : null, context : null, tabs : null, make : null, saved : '', read : function() { return '' }, save : function( done ) { done( false ) }, busy : false };
 
 	// The key of an album, as the server holds it to (Gallery::KEY_PATTERN)
 	const KEY = /^[a-z][a-z0-9-]*$/;
@@ -234,6 +235,8 @@
 			} );
 
 		const make = Nino.adminUi.button( t('/_admin/gallery/label/new'), function() { newAlbum( make ) }, { kind : 'primary' } );
+
+		V.make = make;
 
 		body.appendChild( Nino.adminUi.actionBar( { list : true, primary : make } ).el );
 		mount.appendChild( body );
@@ -711,12 +714,18 @@
 				return;
 			}
 
+			// The word @new is the dialog of a new album over the albums: the address is written over by the albums' own, so a reload leaves the dialog shut
+			const makes = Nino.admin.router.isWord( parts, 0, 'new' ) === true && parts.length === 1;
+
 			S.open = '';
 			V.form = null;
 			V.cards = null;
 			drawList();
 			Nino.adminUi.showLevel( 'gallery-list', options );
 			Nino.admin.router.set( 'gallery', [] );
+
+			if( makes === true )
+				newAlbum( V.make );
 		},
 
 		/**

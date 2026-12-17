@@ -10,6 +10,7 @@
  *											E. an address that moves inside the album that is open keeps what was typed and asks nothing; one that leaves the album asks first
  *											F. the standard actions of a row and of a card are icon buttons that carry their name: Delete of an album, Edit and Delete of a picture
  *											G. an upload is made smaller in the browser for the sizes of the album, and what is sent is what that makes
+ *											H. the word @new is the dialog of a new album over the albums, and the address is the albums' own once it is open
  *
  *											The helpers - check(), done(), findAll(), fire(), element(), documentOf(), load() and shellRouter() - are those of tests/harness.js
  *											of the checkout, three levels up or the one NINO_ROOT names. gallery-smoke.php runs this where node is on the path.
@@ -269,6 +270,37 @@ const SETTINGS = words['/_admin/gallery/tab/settings'] ?? '';
 		const picture = words['/_admin/gallery/label/picture'].replace( '%s', String( index + 1 ) );
 		return own.length === 2 && iconOf( card, words['/_admin/gallery/label/edit'], words['/_admin/gallery/label/edit-of'].replace( '%s', picture ), false, 'pencil' ).length === 1 && iconOf( card, deleteWord, words['/_admin/gallery/label/delete-of'].replace( '%s', picture ), true, 'trash-2' ).length === 1 && own[1].title === deleteWord;
 	} ) && new Set( buttons( w.view ).filter( function( node ) { return node.title === deleteWord } ).map( function( node ) { return node.getAttribute('aria-label') } ) ).size === 2 );
+}
+
+// --- H. @new: the dialog of a new album ---------------------------------------------------------------------------------------------
+
+{
+	// The dialog is the workbench's own formDialog(): what the panel asks of it is what the test keeps
+	const opened = function( hash ) {
+
+		const w = world();
+		const dialogs = [];
+
+		w.Nino.adminUi.formDialog = function( options ) { dialogs.push( options ); return true };
+		w.at( hash );
+
+		return { w : w, dialogs : dialogs };
+	};
+
+	const made = opened('#gallery/gallery/@new');
+
+	check( 'H. the word @new opens the dialog of a new album once, over the albums', made.dialogs.length === 1 && hidden( made.w.list ) === false && hidden( made.w.view ) === true );
+	check( 'H. the dialog asks for the key and the name of the album, as the button of the panel does', made.dialogs[0] !== undefined && made.dialogs[0].fields.map( function( field ) { return field.key } ).join() === 'key,name' && made.dialogs[0].title === words['/_admin/gallery/dialog/create'] && words['/_admin/gallery/dialog/create'] !== '' );
+	check( 'H. the address is written over by the albums\' own, so that a reload leaves the dialog shut', made.w.state.hash === '#gallery' );
+
+	// What the dialog sends is a new album, and the album that is made is opened
+	made.dialogs[0].onSubmit( { key : 'autumn', name : 'Autumn' }, { fail : function() {}, close : function() {} } );
+
+	check( 'H. what the dialog sends is the creation of the album', made.w.requests.length === 1 && made.w.requests[0].action === 'gallery/album-save' );
+
+	check( 'H. the albums as such open no dialog', opened('#gallery').dialogs.length === 0 );
+	check( 'H. a key that reads @new is an album and no dialog: it is written %40new', opened('#gallery/gallery/%40new').dialogs.length === 0 && opened('#gallery/gallery/new').dialogs.length === 0 );
+	check( 'H. the word with a part behind it is no dialog', opened('#gallery/gallery/@new/summer').dialogs.length === 0 );
 }
 
 // --- G. the upload: the photo is made smaller in the browser, and what it makes is what is sent ----------------------------------

@@ -87,13 +87,51 @@ namespace Nino\Modules\Gallery {
 			return \Nino\Admin\Panels::relative( dirname( __DIR__ ). '/text' );
 		}
 
+		/**
+		 *	A Dashboard tile, in two forms in one answer: value and label for the list of the Dashboard and
+		 *	for a kernel that reads nothing else, and tiles for one that offers rich tiles - the images
+		 *	and the albums, the three albums made last with the number of their images, and the action
+		 *	that opens the dialog of a new album. The albums are in the order of the file with the new
+		 *	one at the end, so the last three read backwards are the ones made last. A name is text
+		 *	of a person: it goes out as the text of a row, never as a key
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *
+		 *	@return 	array
+		 */
 		public static function summary( array &$appData ): array {
 
-			$images = 0;
-			foreach( \Nino\Modules\Gallery::albums( $appData ) as $album )
+			$albums	= \Nino\Modules\Gallery::albums( $appData );
+			$images	= 0;
+			$rows		= [];
+
+			foreach( $albums as $album )
 				$images += count( $album['images'] );
 
-			return [ 'value' => $images, 'label' => '/_admin/gallery/label/images' ];
+			foreach( array_reverse( array_slice( $albums, -3 ) ) as $album )
+				$rows[] = [
+					'label'		=> $album['name'] !== '' ? $album['name'] : $album['key'],
+					'tail'		=> (string) count( $album['images'] ),
+					'address'	=> \Nino\AdminAddress::of( 'gallery', [ $album['key'] ] ),
+				];
+
+			return [
+				'value' => (string) $images,
+				'label' => '/_admin/gallery/label/images',
+				'tiles' => [ [
+					'key'			=> 'summary',
+					'label'		=> '/_admin/gallery/label/images',
+					'count'		=> (string) $images,
+					'kind'		=> 'stock',
+					'figures'	=> [
+						[ 'value' => (string) $images, 'label' => '/_admin/gallery/label/images' ],
+						[ 'value' => (string) count( $albums ), 'label' => '/_admin/gallery/label/albums' ],
+					],
+					'rows'		=> $rows,
+					'action'	=> [ 'label' => '/_admin/gallery/label/create', 'address' => \Nino\AdminAddress::of( 'gallery', [ \Nino\AdminAddress::word( 'new' ) ] ) ],
+					'perm'		=> self::MANAGE_PERM,
+				] ],
+			];
 		}
 
 		public static function log( string $action, array $data ): string {
