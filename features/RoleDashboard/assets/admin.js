@@ -9,8 +9,11 @@
  *							server sends the blocks of the list of the role of the account that
  *							may be shown - each tile with the data the account may see - and the
  *							script stands them in a grid in the order of the list. A tile is
- *							drawn by the Dashboard's own Nino.admin.dashboard.tile(); a block of
- *							a kind this script does not know is left out. Where the Dashboard has
+ *							drawn by the Dashboard's own Nino.admin.dashboard.tile(); a row of
+ *							actions is a card of buttons, each the word of the administrator, which
+ *							follows the address the server wrote only where the router of the
+ *							workbench reads it; a note is a card with the text of the administrator;
+ *							a block of a kind this script does not know is left out. Where the Dashboard has
  *							no views - an older workbench - the script registers nothing and the
  *							panel alone is there.
  *
@@ -34,6 +37,78 @@
 			tile : function( block ) {
 				return block.tile !== null && typeof block.tile === 'object' ? Nino.admin.dashboard.tile( block.tile ) : null;
 			},
+
+			/**
+			 *	A card with a row of buttons, one for each action { word, address }. The address is a link only where the
+			 *	Dashboard's own _href() has the router write it as it stands - the way a tile draws its links - and an action
+			 *	without one has no button; a card without a button is none
+			 */
+			actions : function( block ) {
+
+				if( Array.isArray( block.items ) === false )
+					return null;
+
+				const row = Nino.adminUi.el( 'div', 'role-dashboard-actions' );
+
+				block.items.forEach( function( item ) {
+
+					const href = item !== null && typeof item === 'object' && typeof item.word === 'string' && item.word !== '' ? page.href( item.address ) : null;
+
+					if( href !== null )
+						row.appendChild( Nino.adminUi.button( item.word, function() { page.follow( href ) }, { kind : 'secondary' } ) );
+				} );
+
+				if( row.children.length === 0 )
+					return null;
+
+				const card = Nino.adminUi.el( 'div', 'nino-admin-card' );
+				card.dataset.art = 'actions';
+				card.appendChild( row );
+
+				return card;
+			},
+
+			/**
+			 *	A card with the text of the administrator, as text: markup in it is shown as the characters it is made of
+			 */
+			note : function( block ) {
+
+				if( typeof block.text !== 'string' || block.text === '' )
+					return null;
+
+				const card = Nino.adminUi.el( 'div', 'nino-admin-card' );
+				card.dataset.art = 'note';
+				card.appendChild( Nino.adminUi.el( 'p', 'role-dashboard-note', block.text ) );
+
+				return card;
+			},
+		},
+
+		/**
+		 *	The address of an action as the router of the workbench writes it, null where the router does not read it (see
+		 *	Nino.admin.dashboard._href())
+		 *
+		 *	@param		{*}					address
+		 *
+		 *	@return		{string|null}
+		 */
+		href : function( address ) {
+			return typeof Nino.admin.dashboard._href === 'function' ? Nino.admin.dashboard._href( address ) : null;
+		},
+
+		/**
+		 *	Go where a button of an action leads: the address that href() gave, followed as a link is. The router's own go()
+		 *	moves within the screen that is on show and is no way from the Dashboard to another one
+		 *
+		 *	@param		{string}	href
+		 *
+		 *	@return		{void}
+		 */
+		follow : function( href ) {
+
+			const link = dc.createElement('a');
+			link.href = href;
+			link.click();
 		},
 
 		/**

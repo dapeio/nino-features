@@ -24,6 +24,21 @@
 	margin: 0;
 	padding: 0;
 }
+/* A card of actions or of a note is as high as what it holds, not as high as the tile beside it in the row of the grid */
+.role-dashboard-grid > [data-art] {
+	align-self: start;
+}
+/* The buttons of a card of actions stand in a row that wraps, a button as wide as its word needs; the note is a paragraph with the card's own padding
+   around it and no space of its own under it */
+.role-dashboard-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--nino-admin-space-4);
+}
+.role-dashboard-note {
+	margin: 0;
+	overflow-wrap: anywhere;
+}
 @media (min-width: 64rem) {
 	.role-dashboard-grid {
 		grid-template-columns: repeat(2, minmax(0, 1fr));

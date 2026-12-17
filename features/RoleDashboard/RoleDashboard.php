@@ -93,8 +93,8 @@ namespace Nino\Modules {
 		/**
 		 *	The callback of the Dashboard's views: the page of the role of the account, as the first view. There is
 		 *	none - and the Dashboard is as it is without the feature - for an account that has no role, for a role with
-		 *	no list, for a list in which the account may see nothing, and where another feature gave a view already (the
-		 *	Dashboard keeps one view of a feature and names the second in a warning)
+		 *	no list, for a list of which nothing is left for the account (see page()), and where another feature gave a
+		 *	view already (the Dashboard keeps one view of a feature and names the second in a warning)
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		array 		&$views				(reference) The views so far, name => { label, data }
@@ -117,18 +117,25 @@ namespace Nino\Modules {
 
 		/**
 		 *	What the page of a role shows to the account that asks: the blocks of its list that the account may see, in the
-		 *	order of the list, each as it is drawn - { art: 'tile', tile: <the tile as the Dashboard collects it> }. The tile
-		 *	is read with the rights of this account (\Nino\Modules\Dashboard\Admin::tiles()): one that the account may not
+		 *	order of the list, each as it is drawn:
+		 *
+		 *	{ art: 'tile', tile: <the tile as the Dashboard collects it> }
+		 *	{ art: 'actions', items: [ { word, address }, ... ] }
+		 *	{ art: 'note', text }
+		 *
+		 *	A tile is read with the rights of this account (\Nino\Modules\Dashboard\Admin::tiles()): one that the account may not
 		 *	see, one that the offer does not know and one that the time of the collector left out are not there, and no
 		 *	block stands in their place. The list is the role's, the data the account's. A tile that stands twice in a list
 		 *	is shown once, with the options of its first place: the collector reads a name once. The word of a tile for its
 		 *	action is set as its label, as text - blocks() lets no word through that the workbench would read as a key.
-		 *	Blocks of the other kinds are not on the page
+		 *	An action is there where its panel exists and the account may open the screen it names (see _address()), its
+		 *	address written by \Nino\AdminAddress::of(); a block with no action left is not there, and a note always is.
+		 *	So the page holds anything at all of a list - a note alone is a page - or nothing
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		string		$role					The id of a role
 		 *
-		 *	@return 	array										[ { art, tile }, ... ]; empty where there is nothing to show
+		 *	@return 	array										[ block, ... ]; empty where there is nothing to show
 		 */
 		public static function page( array &$appData, string $role ): array {
 
@@ -139,15 +146,27 @@ namespace Nino\Modules {
 				if( $block['art'] === self::TILE && array_key_exists( $block['tile'], $asked ) === false )
 					$asked[$block['tile']] = [ 'name' => $block['tile'], 'options' => $block['options'] ];
 
-			if( $asked === [] )
-				return [];
-
-			$tiles = \Nino\Modules\Dashboard\Admin::tiles( $appData, array_values( $asked ) );
+			$tiles = $asked === [] ? [] : \Nino\Modules\Dashboard\Admin::tiles( $appData, array_values( $asked ) );
 			$page 	= [];
 
 			foreach( $blocks as $block ) {
 
-				if( $block['art'] !== self::TILE || array_key_exists( $block['tile'], $tiles ) === false )
+				if( $block['art'] === self::NOTE ) {
+					$page[] = [ 'art' => self::NOTE, 'text' => $block['text'] ];
+					continue;
+				}
+
+				if( $block['art'] === self::ACTIONS ) {
+
+					$items = self::_items( $appData, $block['items'] );
+
+					if( $items !== [] )
+						$page[] = [ 'art' => self::ACTIONS, 'items' => $items ];
+
+					continue;
+				}
+
+				if( array_key_exists( $block['tile'], $tiles ) === false )
 					continue;
 
 				$tile = $tiles[$block['tile']];
@@ -295,6 +314,72 @@ namespace Nino\Modules {
 				return null;
 
 			return $current['role'];
+		}
+
+		/**
+		 *	The actions of a block that the account may follow, each as { word, address }, in the order of the block;
+		 *	one that it may not follow is left out in silence
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array 		$items				The actions as _actions() keeps them
+		 *
+		 *	@return 	array										[ { word, address }, ... ]
+		 */
+		private static function _items( array &$appData, array $items ): array {
+
+			$panels = \Nino\Admin\Admin::allPanels( $appData );
+			$list 	= [];
+
+			foreach( $items as $item ) {
+
+				$address = self::_address( $appData, $panels, $item );
+
+				if( $address !== null )
+					$list[] = [ 'word' => $item['word'], 'address' => $address ];
+			}
+
+			return $list;
+		}
+
+		/**
+		 *	The address of an action for the account that asks, or null. The panel must be one of the registry and no tab
+		 *	of another panel, and the account must be allowed to open it - and the tab, where one is named: the right of a
+		 *	tab is its own (\Nino\Admin\Admin::mayUse()), which the collector of the Dashboard does not ask of an address
+		 *	that it passes on. The tab is named by its name in an address, as the registry has it (addressTab), or by
+		 *	the name of the panel for its own screen. The address is written by \Nino\AdminAddress::of(), the one writer
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array 		$panels				The registry of the screens (\Nino\Admin\Admin::allPanels())
+		 *	@param		array 		$item					One action as _action() keeps it
+		 *
+		 *	@return 	string|null
+		 */
+		private static function _address( array &$appData, array $panels, array $item ): ?string {
+
+			$panel = $panels[$item['panel']] ?? null;
+
+			if( $panel === null || $panel['parent'] !== '' || \Nino\Admin\Admin::mayUse( $appData, $panel ) === false )
+				return null;
+
+			$tab = '';
+
+			if( $item['tab'] !== null && $item['tab'] !== $panel['addressTab'] ) {
+
+				$found = null;
+
+				foreach( $panel['tabs'] as $entry )
+					if( $entry['addressTab'] === $item['tab'] ) {
+						$found = $entry;
+						break;
+					}
+
+				if( $found === null || \Nino\Admin\Admin::mayUse( $appData, $found ) === false )
+					return null;
+
+				$tab = $found['uri'];
+			}
+
+			return \Nino\AdminAddress::of( $item['panel'], $item['parts'], $tab );
 		}
 
 		/**

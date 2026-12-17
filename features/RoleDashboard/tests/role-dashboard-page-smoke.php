@@ -49,6 +49,8 @@ $declared = static function( array &$appData, array $offered ): array {
 
 \Nino\Auth::insertUser( $appData, 'ed@example.org', $password, [], 'editor' );
 \Nino\Auth::insertUser( $appData, 'edmanage@example.org', $password, [ '/_admin/role-dashboard/manage' ], 'editor' );
+\Nino\Auth::insertUser( $appData, 'edpanel@example.org', $password, [ '/_admin/elements/manage' ], 'editor' );
+\Nino\Auth::insertUser( $appData, 'edtab@example.org', $password, [ '/_admin/elements/manage', '/_admin/types/manage', '/_admin/keys/manage' ], 'editor' );
 \Nino\Auth::insertUser( $appData, 'team@example.org', $password, [], 'team' );
 \Nino\Auth::insertUser( $appData, 'idle@example.org', $password, [], 'idle' );
 \Nino\Auth::insertUser( $appData, 'dev@example.org', $password, [], 'developer' );
@@ -65,6 +67,8 @@ $summary = static function( string $mail ) use ( &$appData, $password ): array {
 };
 /** The names of the tiles on the page of an answer, in order - null where the answer has no page */
 $names = static fn( array $body ): ?array => is_array( $body['viewData'][Store::VIEW]['blocks'] ?? null ) === true ? array_map( static fn( array $block ): string => $block['tile']['name'], $body['viewData'][Store::VIEW]['blocks'] ) : null;
+/** The blocks of the page of an answer by their kind, in order - null where the answer has no page */
+$arts = static fn( array $body ): ?array => is_array( $body['viewData'][Store::VIEW]['blocks'] ?? null ) === true ? array_column( $body['viewData'][Store::VIEW]['blocks'], 'art' ) : null;
 /** The page of an answer, the tile of a name */
 $tileOf = static function( array $body, string $name ): ?array {
 	foreach( $body['viewData'][Store::VIEW]['blocks'] ?? [] as $block )
@@ -128,9 +132,74 @@ check( 'the account that may not open it has no action, so no word of the block 
 
 check( 'a word is set where the tile has an action only: a tile that has none stays without, whatever word its block holds', array_key_exists( 'action', $tileOf( $two, 'probe:n1' ) ?? [] ) === true && $tileOf( $two, 'probe:n1' )['action'] === null );
 
-// The kinds of the later pages are not in the data
-check( 'a block that is no tile is not sent', Store::save( $appData, 'editor', [ [ 'art' => 'note', 'text' => 'A note' ], $tile( 'probe:open' ), [ 'art' => 'actions', 'items' => [ [ 'word' => 'Open it', 'panel' => 'elements', 'tab' => null, 'parts' => [] ] ] ] ] ) === true
-	&& array_column( $summary( 'ed@example.org' )['viewData'][Store::VIEW]['blocks'], 'art' ) === [ 'tile' ] );
+// --- Actions and notes: the blocks between the tiles ---------------------------------------------------------------------------
+
+// The screens the probes name are the workbench's own: a panel that no account is refused (users), a panel behind a right (elements) and a tab of it behind a right of its own (types)
+$panels = \Nino\Admin\Admin::allPanels( $appData );
+check( 'the screens of the probes are as the probes need them: a panel with no right, a panel with a right and a tab of it with another right, and a tab that is a screen of its own',
+	$panels['users']['perm'] === '' && $panels['elements']['perm'] !== '' && $panels['types']['parent'] === 'elements' && $panels['types']['perm'] !== '' && $panels['types']['perm'] !== $panels['elements']['perm']
+	&& $panels['keys']['parent'] !== '' && $panels['keys']['parent'] !== 'elements' && array_key_exists( 'keys', $panels['elements']['tabs'] ) === false );
+
+$act = static fn( string $word, string $panel, ?string $tab = null, array $parts = [] ): array => [ 'word' => $word, 'panel' => $panel, 'tab' => $tab, 'parts' => $parts ];
+$row = static fn( array ...$items ): array => [ 'art' => 'actions', 'items' => $items ];
+$note = static fn( string $text ): array => [ 'art' => 'note', 'text' => $text ];
+$new = \Nino\AdminAddress::word( 'new' );
+/** The words of the actions of the first block of an answer, in order */
+$words = static fn( array $body ): array => array_column( $body['viewData'][Store::VIEW]['blocks'][0]['items'] ?? [], 'word' );
+/** The address of the action of a word in the first block of an answer */
+$addressOf = static function( array $body, string $word ): ?string {
+	foreach( $body['viewData'][Store::VIEW]['blocks'][0]['items'] ?? [] as $item )
+		if( $item['word'] === $word )
+			return $item['address'];
+	return null;
+};
+
+check( 'a list with actions to screens of every kind is saved', Store::save( $appData, 'editor', [ $row(
+	$act( 'Own screen', 'elements', 'elements', [ 'events', $new ] ),
+	$act( 'Tab', 'elements', 'types' ),
+	$act( 'Panel of a right', 'role-dashboard' ),
+	$act( 'No right needed', 'users' ),
+	$act( 'A tab is no panel', 'types' ),
+	$act( 'Tab of another panel', 'elements', 'keys' ),
+), $row( $act( 'No such tab', 'elements', 'nosuch' ), $act( 'No such panel', 'nosuch' ) ) ] ) === true );
+
+$ed 		= $summary( 'ed@example.org' );
+$edPanel = $summary( 'edpanel@example.org' );
+$edTab 	= $summary( 'edtab@example.org' );
+$edDash = $summary( 'edmanage@example.org' );
+$none = [ 'A tab is no panel', 'Tab of another panel' ];
+check( 'an action to a tab given as a panel and to a tab of another panel (one the account may open) falls out in silence, for each account - no gap, no warning; so does a block of actions to a panel and to a tab that do not exist',
+	array_map( static fn( array $body ): array => array_intersect( $none, $words( $body ) ), [ $ed, $edPanel, $edTab, $edDash ] ) === [ [], [], [], [] ] && $arts( $edTab ) === [ 'actions' ] && ninoWarnings() === [] );
+check( 'an action to a panel the account may not open falls out; one to a panel that it may open stays', $words( $ed ) === [ 'No right needed' ] && $words( $edDash ) === [ 'Panel of a right', 'No right needed' ] );
+check( 'an action to a tab the account has no right to falls out where it has the right of the panel, and stays where it has both', $words( $edPanel ) === [ 'Own screen', 'No right needed' ]
+	&& $words( $edTab ) === [ 'Own screen', 'Tab', 'No right needed' ] );
+check( 'the address in the data is what \\Nino\\AdminAddress::of() writes for the panel, the tab and the parts - the word of the workbench among them',
+	$addressOf( $edTab, 'Own screen' ) === \Nino\AdminAddress::of( 'elements', [ 'events', $new ], 'elements' ) && $addressOf( $edTab, 'Tab' ) === \Nino\AdminAddress::of( 'elements', [], 'types' )
+	&& $addressOf( $edTab, 'No right needed' ) === \Nino\AdminAddress::of( 'users' ) && $addressOf( $edTab, 'Own screen' ) !== $addressOf( $edTab, 'Tab' ) );
+check( 'an action that names no tab opens the panel as it starts, one that names the panel\'s own screen opens that screen', ( static function() use ( &$appData, $summary, $row, $act ): bool {
+	Store::save( $appData, 'editor', [ $row( $act( 'Start', 'users' ), $act( 'Screen', 'users', 'users', [ 'ada' ] ) ) ] );
+	$body = $summary( 'ed@example.org' );
+	$items = array_column( $body['viewData'][Store::VIEW]['blocks'][0]['items'], 'address', 'word' );
+	return $items === [ 'Start' => \Nino\AdminAddress::of( 'users' ), 'Screen' => \Nino\AdminAddress::of( 'users', [ 'ada' ] ) ] && $items['Start'] !== $items['Screen'];
+} )() );
+check( 'the word of an action is the text the administrator wrote - markup and keys stay what they are', ( static function() use ( &$appData, $summary, $row, $act ): bool {
+	$word = '<b>Go</b> [[/nino/dir]]';
+	Store::save( $appData, 'editor', [ $row( $act( $word, 'users' ) ) ] );
+	return ( $summary( 'ed@example.org' )['viewData'][Store::VIEW]['blocks'][0]['items'][0]['word'] ?? null ) === $word;
+} )() );
+
+check( 'a block of actions of which the account may follow none is not there, and a list of nothing else gives no view: the Dashboard is as it is without the feature',
+	Store::save( $appData, 'editor', [ $row( $act( 'Panel of a right', 'role-dashboard' ), $act( 'No such panel', 'nosuch' ) ) ] ) === true
+	&& array_column( $summary( 'ed@example.org' )['views'] ?? [], 'name' ) === [ Dashboard::OPERATIONS ] && array_key_exists( 'viewData', $summary( 'ed@example.org' ) ) === false );
+
+$text = 'Photos in landscape, please. <b>Questions</b>: call us.';
+check( 'a list of nothing but a note gives the page, with the text as it was written', Store::save( $appData, 'editor', [ $note( $text ) ] ) === true
+	&& $summary( 'ed@example.org' )['viewData'][Store::VIEW]['blocks'] === [ [ 'art' => 'note', 'text' => $text ] ] );
+check( 'a list of tiles the account may not see, an action it may not follow and a note gives the page with the note alone', Store::save( $appData, 'editor', [ $tile( 'probe:closed' ), $row( $act( 'Panel of a right', 'role-dashboard' ) ), $note( 'Kept' ) ] ) === true
+	&& $arts( $summary( 'ed@example.org' ) ) === [ 'note' ] );
+
+check( 'the blocks stand in the order of the list, the tiles and the blocks of the other kinds among each other', Store::save( $appData, 'editor', [ $note( 'First' ), $tile( 'probe:n1' ), $row( $act( 'Users', 'users' ) ), $tile( 'probe:n2' ), $note( 'Last' ) ] ) === true
+	&& $arts( $summary( 'ed@example.org' ) ) === [ 'note', 'tile', 'actions', 'tile', 'note' ] );
 
 // Twelve blocks, the most a list may hold: all of them are read, in order, inside the time of the collector
 $twelve = array_map( static fn( int $number ): array => $tile( 'probe:n'. $number ), range( 1, 12 ) );

@@ -35,7 +35,17 @@ const mount = element('div');
 mount.id = 'role-dashboard-list';
 const page = documentOf( mount );
 
-const codec = shellRouter( { 'role-dashboard' : [ [ 'role-dashboard', 'role-dashboard' ] ] } );
+// The links that were made and followed: a button of an action follows its address as a link is followed, and the stand-in page has no navigation to show it
+const followed = [];
+const makeElement = page.createElement;
+page.createElement = function( tag ) {
+	const el = makeElement( tag );
+	if( String( tag ).toLowerCase() === 'a' )
+		el.addEventListener( 'click', function() { followed.push( el.href ) } );
+	return el;
+};
+
+const codec = shellRouter( { 'role-dashboard' : [ [ 'role-dashboard', 'role-dashboard' ] ], 'elements' : [ [ 'elements', 'elements' ], [ 'types', 'types' ] ] } );
 
 /** A Nino as the workbench has it: its words, the router that writes the addresses, the requests kept */
 function nino() {
@@ -81,11 +91,52 @@ const kept = ( blocks ) => { const drawn = drawOwn( { blocks : blocks } ); retur
 const good = block( 'events:dates' );
 check( 'a kind named like a property of every object is no kind of block: it is left out and the rest stays', kept( [ { art : 'toString' }, good, { art : '__proto__' }, { art : 'constructor' }, { art : 'valueOf', tile : good.tile } ] ) === 'events:dates' );
 check( 'a block that is no object - null, a number, a text, a list - is left out and the rest stays', kept( [ null, good, 5, 'x', [ good ], undefined, true ] ) === 'events:dates' );
-const unknown = view.render( 'redaktion', { blocks : [ { art : 'note', text : 'later' }, block( 'events:dates' ), { art : 'actions' }, null, 'x', { tile : block( 'a:b' ).tile }, { art : 'tile', tile : null }, { art : 'hasOwnProperty' } ] } );
-check( 'a block of a kind the script does not know, a block that is no object, a block with no kind and a tile with no data are left out, and the rest stays', names( unknown ).join() === 'events:dates' );
+const unknown = kept( [ { art : 'html', text : 'later' }, block( 'events:dates' ), { art : 'actions' }, { art : 'note' }, null, 'x', { tile : block( 'a:b' ).tile }, { art : 'tile', tile : null }, { art : 'hasOwnProperty' } ] );
+check( 'a block of a kind the script does not know, a block that is no object, a block with no kind, a block of a known kind with no data and a tile with no data are left out, and the rest stays', unknown === 'events:dates' );
+check( 'actions with no list of items, or with one that is none, are left out and throw nothing: the rest stays', [ undefined, null, 'x', {}, 5 ].every( items => kept( [ { art : 'actions', items : items }, good ] ) === 'events:dates' ) );
 
-check( 'a page with nothing to draw is no page: null, which the Dashboard shows as an empty state', view.render( 'redaktion', { blocks : [] } ) === null && view.render( 'redaktion', { blocks : [ { art : 'note' } ] } ) === null );
+check( 'a page with nothing to draw is no page: null, which the Dashboard shows as an empty state', view.render( 'redaktion', { blocks : [] } ) === null && view.render( 'redaktion', { blocks : [ { art : 'note' }, { art : 'actions', items : [] } ] } ) === null );
 check( 'data that is no list of blocks is no page and throws nothing', [ null, undefined, 'x', 5, {}, { blocks : 'x' }, { blocks : {} } ].every( data => drawOwn( data ) === null ) );
+
+console.log('\nRole Dashboard - actions and notes\n');
+
+const act = ( word, address ) => ( { word : word, address : address } );
+const row = ( ...items ) => ( { art : 'actions', items : items } );
+const note = ( text ) => ( { art : 'note', text : text } );
+const kind = ( el ) => el.dataset.tile !== undefined ? 'tile' : el.dataset.art;
+const buttonsOf = ( card ) => findAll( card, el => el.tagName === 'BUTTON' );
+const types = codec.router.href( 'types', [] );
+const created = codec.router.href( 'elements', [ 'events', codec.router.word( 'new' ) ] );
+
+const mixed = view.render( 'redaktion', { blocks : [ block( 'events:dates' ), row( act( 'Types', types ) ), note( 'A note' ), block( 'posts:blog' ), note( 'Last' ) ] } );
+check( 'the blocks of every kind stand in the order of the list, the cards of actions and of notes between the tiles', mixed.children.map( kind ).join() === 'tile,actions,note,tile,note' );
+check( 'a card of actions and a card of a note are cards of the design system, as the tiles are', mixed.children.every( el => el.className.split(' ').includes('nino-admin-card') ) );
+
+const actions = view.render( 'redaktion', { blocks : [ row( act( 'Open <b>types</b>', types ), act( 'New event', created ) ) ] } ).children[0];
+const buttons = buttonsOf( actions );
+check( 'a card of actions has one button of the workbench for each action, in the order of the list, with the word of the administrator as its text',
+	buttons.length === 2 && buttons.every( el => el.type === 'button' && el.className.includes('nino-admin-btn-secondary') ) && buttons[0].textContent === 'Open <b>types</b>' && buttons[1].textContent === 'New event' );
+check( 'the word is text: markup in it is no element', findAll( actions, el => el.tagName === 'B' ).length === 0 );
+check( 'the buttons carry no address of their own, so that nothing but the router wrote one', buttons.every( el => el.href === '' && el.attributes.href === undefined ) );
+
+followed.length = 0;
+buttons[0].click();
+buttons[1].click();
+check( 'a button follows the address as the router writes it, as a link is followed', followed.join() === [ types, created ].join() && types !== created );
+
+const rawActions = [ act( 'Wrong', 'javascript:alert(1)' ), act( 'Other screen', '#nosuch' ), act( 'No tab', '#elements/nosuch' ), act( 'Stray', '#elements/types/%zz' ), act( 'No address', null ), act( 'Not text', 7 ), act( '', types ), act( 7, types ), null, 'x' ];
+const mixedUp = view.render( 'redaktion', { blocks : [ row( ...rawActions, act( 'Kept', types ) ) ] } );
+check( 'an address that the router does not read - a screen it has not, a tab it has not, a form of no address - has no button, and the actions beside it stay', mixedUp !== null && buttonsOf( mixedUp ).map( el => el.textContent ).join() === 'Kept' );
+check( 'a card of which no action is left is no card, and the page has none either', view.render( 'redaktion', { blocks : [ row( ...rawActions ) ] } ) === null
+	&& names( view.render( 'redaktion', { blocks : [ row( ...rawActions ), block( 'events:dates' ) ] } ) ).filter( name => name !== undefined ).join() === 'events:dates'
+	&& view.render( 'redaktion', { blocks : [ row( ...rawActions ), block( 'events:dates' ) ] } ).children.length === 1 );
+check( 'actions that are no list draw nothing and throw nothing', [ undefined, null, 'x', {}, 5 ].every( items => drawOwn( { blocks : [ { art : 'actions', items : items } ] } ) === null ) );
+
+const text = 'Photos in landscape, please. <b>Questions</b>: [[/nino/dir]] call us.';
+const noted = view.render( 'redaktion', { blocks : [ note( text ) ] } ).children[0];
+check( 'a note is a card with the text of the administrator as its text: markup and keys in it stay what they are, no element is made of them', noted.dataset.art === 'note'
+	&& findAll( noted, el => el.tagName === 'P' )[0].textContent === text && findAll( noted, el => el.tagName === 'B' ).length === 0 && buttonsOf( noted ).length === 0 );
+check( 'a note with no text, or with text that is none, is no card', [ '', undefined, null, 7, [ 'x' ], {} ].every( value => view.render( 'redaktion', { blocks : [ note( value ), block( 'events:dates' ) ] } ).children.length === 1 ) );
 
 console.log('\nRole Dashboard - a Dashboard without views\n');
 

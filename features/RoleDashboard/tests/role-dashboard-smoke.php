@@ -362,7 +362,7 @@ check( 'deactivation keeps the file as it is, and the backup still carries it', 
 // Nothing of the old components API or the old stylesheet vocabulary is left in the folder
 $oldWorld = [];
 foreach( new \RecursiveIteratorIterator( new \RecursiveDirectoryIterator( $dir, \FilesystemIterator::SKIP_DOTS ) ) as $item )
-	if( str_contains( (string) $item, '/tests/' ) === false && preg_match( '/Feature::shortcode|Modules\\\\Components|(?<![-\w])nino-[a-z]|--(?:space|color|radius|fontsize)-|Nino\.ui\./', (string) file_get_contents( (string) $item ) ) === 1 )
+	if( str_contains( (string) $item, '/tests/' ) === false && preg_match( '/Feature::shortcode|Modules\\\\Components|(?<![-\w])nino-(?!admin-card)[a-z]|--(?:space|color|radius|fontsize)-|Nino\.ui\./', (string) file_get_contents( (string) $item ) ) === 1 )
 		$oldWorld[] = (string) $item;
 check( 'no file of the feature names the vocabulary of Nino 1', $oldWorld === [] );
 
