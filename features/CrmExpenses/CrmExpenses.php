@@ -36,6 +36,12 @@ namespace Nino\Modules {
 	 *										the sequences of the core, one counter for each tax year (the category expense-entry). Deleting an entry whose year was handed over cancels it. The test phase takes every row of the three tables (Erasure), and an entry keeps the division it names from
 	 *										being deleted (Hooks). What the page gets of the package is Surface::data(): nothing but allowed: false for an account that lacks the permission of the CRM or of the package.
 	 *
+	 *										THE SURFACE: the page Expenses of the CRM (#expenses, the form #expense-new, #expense-new-income and #expense-<id>) is Surface/assets/crm-expenses.js, entered after the documents in the menu. Its script reads an amount as the server does, in whole cents, and shows the sums of
+	 *										the answer of crm-expenses/list, never sums of its own.
+	 *
+	 *										WHAT IT CALLS ELSEWHERE: the core alone, through the calls its docblock offers (Api, Db, Sequences, Divisions, Wipe, Values, Surface). The export of a tax year will call two more, each behind Crm::featureOn() and pinned by
+	 *										reflection in the suite of the package: CrmDocuments\Figures::ledger() for the income of the invoices and Pdf::compose() for the overview.
+	 *
 	 *										init() registers behaviour and writes nothing: it enters the schema, the actions, the numbers, the step of the test phase, the words and the data of the page and the hook when the core and the package are on, and the database is opened on first use, never in an init().
 	 *
 	 *	@package					Dape/Nino

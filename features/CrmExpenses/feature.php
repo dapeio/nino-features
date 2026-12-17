@@ -12,6 +12,10 @@ return [
 		'markup' => [],
 		'routes' => [],
 		'panel' => [
+			'/crm#expenses' => [
+				'en_US' => 'The Expenses page of the CRM: the entries of a tax year with their sums, in tabs for expenses, income and cancelled entries, and the form of one entry, amount first.',
+				'de_DE' => 'Die Seite „Ausgaben“ im CRM: die Einträge eines Steuerjahrs mit ihren Summen, in Reitern für Ausgaben, Einnahmen und Storniertes, und das Formular eines Eintrags, Betrag zuerst.',
+			],
 			'/_admin/crm-expenses' => [
 				'en_US' => 'The CRM expenses panel, which offers the permission that lets an account with the right of the CRM work on expenses and income, and says where that is done: in the CRM, on the page Expenses.',
 				'de_DE' => 'Das Panel „CRM-Ausgaben“, das die Berechtigung anbietet, mit der ein Konto mit dem Recht des CRM Ausgaben und Einnahmen bearbeiten darf, und sagt, wo das geschieht: im CRM auf der Seite „Ausgaben“.',
