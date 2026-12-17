@@ -1634,7 +1634,7 @@ namespace Nino\Modules {
 		 *	back with the theme (Design::restore()). The standard frames of the sides that the project owned when the state was saved (States::frames()) are laid back after the build as the
 		 *	project's - byte for byte, not in the map of the build, their texts untouched - and those sides are not taken over (no backup for them); a state that holds none is put back as the theme says, except for a side the theme does not name: the frame the build wrote for it stays, as
 		 *	the project's, with its texts (Frames::release()), where the build would remove it.
-		 *	The texts of the frames the build writes (States::builtTexts()) are laid over what that build wrote, for the frames it owns after the change (Frames::relay()): the texts a person changed in the panel
+		 *	The texts of the frames the build writes (States::builtTexts()) are laid over what that build wrote, for the frames it owns after the change and for the forms with a word that rest (Frames::relay()): the texts a person changed in the panel
 		 *	of the texts before the state was saved are back, and the stamps of the build stay, so that a later build that changes no form writes none. A state that was saved from a change that did not end puts back the folder as it was and sets the mark: nothing is built
 		 *	from it until a whole change has ended it. A state with no theme - the project had none - is refused: it holds only the values of Design
 		 *

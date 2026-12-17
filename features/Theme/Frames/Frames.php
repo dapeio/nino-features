@@ -48,20 +48,21 @@ namespace Nino\Modules\Theme {
 	 *										changes nothing in the form writes none (every write of the working theme is a build). While the standard form of a side rests, the map holds the texts the
 	 *										project had for it ("held"), and the build lays them back when the form draws - each key whose text is still the one the form that stood in wrote.
 	 *										A form with a word that rests on a feature that is off keeps its word and its texts the same way ("resting"): the word is reserved, so that no other form takes it and the
-	 *										page that names it shows the same form when the feature is switched on, and the texts come back with the form where the theme did not change what the form says. A key
+	 *										page that names it shows the same form when the feature is switched on, and the texts come back with the form where the theme did not change what the form says. A state put back
+	 *										while the form rests gives its hold the texts the state held of it (relay()), where the fingerprint of the form of the hold is the one of the form the theme of the state has (see _print()) and the hold has the texts of the form. A key
 	 *										that stands in the texts of the project when the form is back was written while it rested and stays. The hold ends where the form does not come back: its block or variant is
 	 *										not in the theme, the block is of another category or carries pictures, or the project has a template of its own with the word.
 	 *
 	 *										live/frames.php returns:
 	 *
 	 *											'header', 'footer'	[ 'standard' => [ 'block', 'variant' ('' for block.tpl), 'own' => whether the file frame-<side>.tpl is the build's ] of the form the standard frame
-	 *																					draws, or null for none - the side is not named, or the block it names is not there or rests with no form to draw in its place -, 'words' => word => [ 'block', 'variant', 'hidden' ] ]
+	 *																					draws, or null for none - the side is not named, or the block it names is not there or rests with no form to draw in its place -, 'words' => word => [ 'block', 'variant', 'hidden', 'print' => the fingerprint of the block as the build drew it ('' where the map had none) ] ]
 	 *											'files'							the names of the files in templates/ that the build wrote and owns, sorted
 	 *											'stamps'						name of a file without .tpl => the hash of the texts written for it, for the files that have texts
 	 *											'held'							side => [ 'block', 'variant', 'texts' => locale => key => text, 'stamps' => locale => stamp ]: the texts of the standard frame of a side whose standard form
 	 *																					rests, as the project had them when the build drew the form last, with the stamps of that build; [] where no side rests
-	 *											'resting'						side => word => [ 'block', 'variant', 'texts' => locale => key => text, 'stamps' => locale => stamp ]: the word and the texts of each form with a word that rests on a
-	 *																					feature that is off, as the project had them when the build drew the form last; [] where none rests. It is a key of its own and not a part of 'held', which is read by side;
+	 *											'resting'						side => word => [ 'block', 'variant', 'texts' => locale => key => text, 'stamps' => locale => stamp, 'print' => the fingerprint of the form the texts belong to, 'current' => the fingerprint the working theme has of the block of the form, as the last build saw it ('' where there is none) ]: the word and the texts of each form with a word that rests on a
+	 *																					feature that is off, as the project had them when the build drew the form last, or as a state put back while it rests held them; [] where none rests. It is a key of its own and not a part of 'held', which is read by side;
 	 *																					map() reads it, since adopt(), release() and lay() write the map as map() gives it and drop what map() does not read
 	 *
 	 *	@package					Dape/Nino
@@ -112,7 +113,7 @@ namespace Nino\Modules\Theme {
 
 				foreach( (array) ( $read[$side]['words'] ?? [] ) as $word => $form )
 					if( is_string( $word ) === true && is_array( $form ) === true && is_string( $form['block'] ?? null ) === true && is_string( $form['variant'] ?? null ) === true )
-						$words[$word] = [ 'block' => $form['block'], 'variant' => $form['variant'], 'hidden' => ( $form['hidden'] ?? false ) === true ];
+						$words[$word] = [ 'block' => $form['block'], 'variant' => $form['variant'], 'hidden' => ( $form['hidden'] ?? false ) === true, 'print' => is_string( $form['print'] ?? null ) === true ? $form['print'] : '' ];
 
 				$standard = $read[$side]['standard'] ?? null;
 				$map[$side] = [
@@ -162,7 +163,7 @@ namespace Nino\Modules\Theme {
 					if( is_string( $word ) === false || preg_match( '#^[a-z0-9]+(?:-[a-z0-9]+)*$#D', $word ) !== 1 || is_array( $rest ) === false || is_string( $rest['block'] ?? null ) === false || is_string( $rest['variant'] ?? null ) === false )
 						continue;
 
-					$keep = [ 'block' => $rest['block'], 'variant' => $rest['variant'], 'texts' => [], 'stamps' => [] ];
+					$keep = [ 'block' => $rest['block'], 'variant' => $rest['variant'], 'texts' => [], 'stamps' => [], 'print' => is_string( $rest['print'] ?? null ) === true ? $rest['print'] : '', 'current' => is_string( $rest['current'] ?? null ) === true ? $rest['current'] : '' ];
 
 					foreach( (array) ( $rest['texts'] ?? [] ) as $locale => $says )
 						if( is_string( $locale ) === true && is_array( $says ) === true )
@@ -214,7 +215,7 @@ namespace Nino\Modules\Theme {
 			$plan = [ 'map' => [ 'header' => [ 'standard' => null, 'words' => [] ], 'footer' => [ 'standard' => null, 'words' => [] ], 'files' => [], 'stamps' => [], 'held' => [], 'resting' => [] ], 'put' => [], 'gone' => [], 'texts' => [ 'set' => [], 'drop' => [], 'keep' => [] ],
 				'report' => [ 'missing' => [], 'replaced' => [], 'images' => [], 'foreign' => [] ] ];
 
-			foreach( Feature::SIDES as $side ) {
+						foreach( Feature::SIDES as $side ) {
 
 				$block = is_string( $named[$side] ?? null ) === true ? $named[$side] : null;
 				$standard = 'frame-'. $side. '.tpl';
@@ -325,7 +326,7 @@ namespace Nino\Modules\Theme {
 				}
 
 				// The forms with a word that rest on a feature that is off keep word and texts. This is before the check for forms: a side whose forms all rest still holds them
-				$resting = self::_resting( $appData, $side, $all, $last, $locales, $dir, $owned );
+				$resting = self::_resting( $appData, $side, $all, $last, $locales, $dir, $owned, $files );
 
 				if( $resting !== [] )
 					$plan['map']['resting'][$side] = $resting;
@@ -382,7 +383,7 @@ namespace Nino\Modules\Theme {
 					$file = 'frame-'. $side. '-'. $given[$at]. '.tpl';
 					$plan['put'][$file] = $form['source'];
 					$plan['map']['files'][] = $file;
-					$plan['map'][$side]['words'][$given[$at]] = [ 'block' => $form['block'], 'variant' => $form['variant'], 'hidden' => $form['hidden'] ];
+					$plan['map'][$side]['words'][$given[$at]] = [ 'block' => $form['block'], 'variant' => $form['variant'], 'hidden' => $form['hidden'], 'print' => self::_print( $files, $form['block'] ) ];
 					self::_texts( $plan, substr( $file, 0, -4 ), $form, $last, $locales, $native, isset( $owned[$file] ) === false || is_file( $dir. '/'. $file ) === false, $keep );
 
 					if( isset( $returned[$at] ) === true )
@@ -519,7 +520,7 @@ namespace Nino\Modules\Theme {
 		 *
 		 *	@return 	array											word => [ 'block', 'variant', 'texts' => locale => key => text, 'stamps' => locale => stamp ]
 		 */
-		private static function _resting( array &$appData, string $side, array $all, array $last, array $locales, string $dir, array $owned ): array {
+		private static function _resting( array &$appData, string $side, array $all, array $last, array $locales, string $dir, array $owned, array $files ): array {
 
 			$rests = static function( string $block, string $variant ) use ( $all, $side ): bool {
 
@@ -543,7 +544,7 @@ namespace Nino\Modules\Theme {
 					continue;
 
 				$file = 'frame-'. $side. '-'. $word;
-				$held = [ 'block' => $form['block'], 'variant' => $form['variant'], 'texts' => [], 'stamps' => [] ];
+				$held = [ 'block' => $form['block'], 'variant' => $form['variant'], 'texts' => [], 'stamps' => [], 'print' => $form['print'], 'current' => self::_print( $files, $form['block'] ) ];
 				$prefix = '[[/template/'. $file. '/';
 
 				foreach( $locales as $locale ) {
@@ -568,13 +569,13 @@ namespace Nino\Modules\Theme {
 			// A form that rested at the last build and rests still keeps what the map held, byte for byte: no build writes a text for it, so the texts are the ones from the time it rested
 			foreach( (array) ( $last['resting'][$side] ?? [] ) as $word => $held )
 				if( $rests( $held['block'], $held['variant'] ) === true && is_file( $dir. '/frame-'. $side. '-'. $word. '.tpl' ) === false && is_link( $dir. '/frame-'. $side. '-'. $word. '.tpl' ) === false )
-					$resting[(string) $word] = $held;
+					$resting[(string) $word] = array_merge( $held, [ 'current' => self::_print( $files, $held['block'] ) ] );
 
 			return $resting;
 		}
 
 		/**
-		 *	The texts a form that held its word has when it is back, for the plan: where the stamp the hold has of a language is the one _texts() gave, the held texts stand for those of the form, and a key of
+		 *	The texts a form that held its word has when it is back, for the plan: where the stamp the hold has of a language is the one _texts() gave, the held texts - those the hold was made with, or those a state put back while the form rested gave it - stand for those of the form, and a key of
 		 *	the category that the project has in that language is one a person wrote while the form rested - no build writes a text of a form that rests - and stays over the held text. Where the stamps differ,
 		 *	the theme changed the form while it rested, and the texts of the theme stand
 		 *
@@ -930,8 +931,9 @@ namespace Nino\Modules\Theme {
 
 		/**
 		 *	Lay the texts a state held of the frames the build wrote (States::builtTexts()) over what the build of the change that put the state back wrote, for each frame the map lists
-		 *	after that build. The map is not touched: its stamps are those of the build, which are the texts of the forms, so that a later build that changes no form writes none and the
-		 *	texts laid stay
+		 *	after that build. The stamps of the map are not touched: they are those of the build, which are the texts of the forms, so that a later build that changes no form writes none and the
+		 *	texts laid stay. The hold of a form with a word that rests ('resting') takes the texts of the state the same way, for the keys it has, and is stored once; its stamps stay, so that _recall() lays them
+		 *	when the form is back
 		 *
 		 *	What is laid, where the state and the build differ: the build says which keys a frame has and the state says what stands in them. A key the state holds that the form of the
 		 *	frame has not (the file of the word holds another form after the build) is not laid, so no key stands in the text files that no template reads; a key of the form that the state does not hold
@@ -949,12 +951,51 @@ namespace Nino\Modules\Theme {
 			$map = self::map( $appData );
 			$owned = array_map( static fn( string $name ): string => substr( $name, 0, -4 ), $map['files'] );
 			$back = [];
+			$rested = false;
 
-			foreach( $texts as $category => $perLocale )
-				if( in_array( (string) $category, $owned, true ) === true )
+			foreach( $texts as $category => $perLocale ) {
+
+				if( in_array( (string) $category, $owned, true ) === true ) {
+
 					foreach( $perLocale as $locale => $words )
 						if( $words !== [] )
 							$back[(string) $locale][(string) $category] = $words;
+
+					continue;
+				}
+
+				// A form with a word that rests: no file of it is the build's, the hold of the map stands for its texts. Where the hold has the texts of the form in a language - its stamp is the
+				// hash of them, as for the file of a frame below - the texts of the state replace those of the hold, key by key for the keys the hold has, and the stamp stays: the form comes
+				// back with them (_recall()), and they count as the project's once it is drawn. A hold that does not hold the texts of the form any more has a text a person wrote, which stays.
+				// Only a hold of the same form: a form that rests shows no slots and no texts to the kernel, so the one proof is the fingerprint of its block (_print()) - the hold has the one of the form it was
+				// drawn from, and the build that put the state back wrote the one of the form the theme of the state has. A hold of another theme, of an older state of the same theme, or one written before
+				// the fingerprints (none) takes nothing: its stamp is the stamp of a form that is not the one that comes back
+				if( preg_match( self::FILE, (string) $category. '.tpl', $found ) !== 1 || str_starts_with( (string) $category, 'frame-'. $found[1]. '-' ) === false )
+					continue;
+
+				$side = $found[1];
+				$word = substr( (string) $category, strlen( 'frame-'. $side. '-' ) );
+
+				if( isset( $map['resting'][$side][$word] ) === false || $map['resting'][$side][$word]['print'] === '' || $map['resting'][$side][$word]['print'] !== $map['resting'][$side][$word]['current'] )
+					continue;
+
+				foreach( $perLocale as $locale => $words ) {
+
+					$hold = $map['resting'][$side][$word];
+
+					if( isset( $hold['stamps'][$locale], $hold['texts'][$locale] ) === false || hash( 'sha256', (string) json_encode( $hold['texts'][$locale] ) ) !== $hold['stamps'][$locale] )
+						continue;
+
+					foreach( $words as $key => $text )
+						if( str_starts_with( (string) $key, '[[/template/'. $category. '/' ) === true && str_ends_with( (string) $key, ']]' ) === true && array_key_exists( substr( (string) $key, 2, -2 ), $hold['texts'][$locale] ) === true ) {
+							$map['resting'][$side][$word]['texts'][$locale][substr( (string) $key, 2, -2 )] = $text;
+							$rested = true;
+						}
+				}
+			}
+
+			if( $rested === true && self::_store( $appData, $map ) === false )
+				return false;
 
 			$laid = false;
 
@@ -999,6 +1040,32 @@ namespace Nino\Modules\Theme {
 				\Nino\Modules\Cache::drop( $appData );
 
 			return true;
+		}
+
+		/**
+		 *	The fingerprint of a block of the working theme: the hash of the names and the bytes of every file of its folder. A form that rests on a feature that is off is hidden from the kernel (no
+		 *	slots, no texts), so what tells one form of a word from another is what the theme holds of its block; key and version of a theme do not (a change of a form in the Theme lab keeps both)
+		 *
+		 *	@param		array			$files				The files of the working theme, path => bytes
+		 *	@param		string		$block				The key of the block
+		 *
+		 *	@return 	string											The hash, '' where the theme has no file of the block
+		 */
+		private static function _print( array $files, string $block ): string {
+
+			$below = 'blocks/'. $block. '/';
+			$found = [];
+
+			foreach( $files as $path => $bytes )
+				if( is_string( $bytes ) === true && str_starts_with( (string) $path, $below ) === true )
+					$found[(string) $path] = $bytes;
+
+			if( $found === [] )
+				return '';
+
+			ksort( $found );
+
+			return hash( 'sha256', (string) json_encode( $found ) );
 		}
 
 		/**
