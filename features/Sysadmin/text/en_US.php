@@ -42,6 +42,17 @@ return [
 	'[[/_admin/sysadmin/confirm/test]]'				=> 'Send a test mail with the report to %s?',
 	'[[/_admin/sysadmin/error/load]]'					=> 'Couldn\'t load the report. Try again in a moment.',
 	'[[/_admin/sysadmin/error/send]]'					=> 'Couldn\'t send the test mail.',
+	'[[/_admin/sysadmin/errors/nav]]'					=> 'Errors',
+	'[[/_admin/sysadmin/errors/cell]]'					=> 'Errors',
+	'[[/_admin/sysadmin/errors/when]]'					=> 'Time',
+	'[[/_admin/sysadmin/errors/kind]]'					=> 'Kind',
+	'[[/_admin/sysadmin/errors/message]]'				=> 'Message',
+	'[[/_admin/sysadmin/errors/place]]'					=> 'Place',
+	'[[/_admin/sysadmin/errors/search]]'				=> 'Search entries',
+	'[[/_admin/sysadmin/errors/empty]]'					=> 'The error log is empty. Errors, warnings and notices of the website appear here as they occur.',
+	'[[/_admin/sysadmin/errors/nomatch]]'				=> 'No entries found.',
+	'[[/_admin/sysadmin/errors/more]]'					=> 'Showing the newest %s of %s entries.',
+	'[[/_admin/sysadmin/errors/error/load]]'			=> 'Couldn\'t load the error log. Try again in a moment.',
 
 	// The sentences of the codes the actions answer with
 	'[[/_admin/error/sysadmin_none]]'					=> 'There is no recipient address. Enter one on the Settings tab.',

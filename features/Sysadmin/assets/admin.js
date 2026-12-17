@@ -4,7 +4,8 @@
  *							status has a key and when it was last read, and what the report finds as dense lists, and the test mail as an action of its own
  *							whose answer is a toast. The recipients, the distance of two problem mails and the
  *							rhythm of the sign of life are the Settings tab's - the kernel adds it beside this
- *							screen. See Modules\Sysadmin\Admin beside this file.
+ *							screen. The Errors tab lists the error log as a directory. See Modules\Sysadmin\Admin
+ *							and Modules\Sysadmin\Errors beside this file.
  */
 
 ( function(wn,dc) {
@@ -165,6 +166,55 @@
 			mount.appendChild( facts( data ) );
 			mount.appendChild( findings( data.findings ) );
 			mount.appendChild( test( data, panel ) );
+		},
+	} );
+
+	// One entry of the error log as a row: the kind as a badge - the word says it and the sign agrees, the colour only agrees -, the rest as text
+	const errorRow = function( entry, at ) {
+
+		const level = STATES[ entry.level ] === undefined ? 'notice' : entry.level;
+
+		return {
+			key			: String( at ),
+			date		: entry.date,
+			kind		: { text : ( level === 'notice' ? '\u25cf ' : '\u25b2 ' )+ word( 'rank/'+ level ), state : STATES[level] },
+			message	: entry.message,
+			place		: entry.place,
+		};
+	};
+
+	// The error log, newest first: the table of the workbench with a search, and a line over it where the log holds more than the list shows
+	Nino.admin['sysadmin-errors'] = Nino.adminUi.panel( {
+		uri		: 'sysadmin-errors',
+		mount	: 'sysadmin-errors-list',
+		action	: 'list',
+		show	: 'always',
+		error	: '/_admin/sysadmin/errors/error/load',
+		render	: function( data, panel ) {
+
+			const mount = panel.mount();
+
+			mount.innerHTML = '';
+
+			if( data.total > data.entries.length )
+				mount.appendChild( Nino.adminUi.notice( Nino.adminUi.format( word('errors/more'), String( data.entries.length ), String( data.total ) ) ) );
+
+			const holder = el( 'div' );
+
+			mount.appendChild( holder );
+
+			Nino.adminUi.directory( {
+				mount		: holder,
+				rowKey	: 'key',
+				rows		: data.entries.map( errorRow ),
+				columns	: [
+					{ key : 'date', label : word('errors/when'), type : 'date', cell : 'date', narrow : 'second' },
+					{ key : 'kind', label : word('errors/kind'), cell : 'badge' },
+					{ key : 'message', label : word('errors/message'), type : 'string', primary : true },
+					{ key : 'place', label : word('errors/place'), type : 'string' },
+				],
+				labels	: { search : word('errors/search'), empty : word('errors/empty'), noMatch : word('errors/nomatch') },
+			} );
 		},
 	} );
 

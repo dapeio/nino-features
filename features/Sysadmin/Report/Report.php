@@ -240,6 +240,29 @@ namespace Nino\Modules\Sysadmin {
 		}
 
 		/**
+		 *	What an entry of the error log is, by its type: an 'error' is what ended a request - the kernel answers 500 for every level
+		 *	but the four it lets the request survive -, a 'warning' is an E_USER_WARNING, a 'notice' is one of the other three. A type
+		 *	that is none of them - the file is written by hand too - is null
+		 *
+		 *	@param		mixed			$type					The 'type' of an entry: a php level or 'Exception'
+		 *
+		 *	@return 	string|null								'error', 'warning', 'notice' or null
+		 */
+		public static function level( mixed $type ): ?string {
+
+			if( $type === E_USER_WARNING )
+				return 'warning';
+
+			if( $type === 'Exception' )
+				return 'error';
+
+			if( is_int( $type ) === false )
+				return null;
+
+			return in_array( $type, [ E_USER_NOTICE, E_USER_DEPRECATED, E_DEPRECATED ], true ) === true ? 'notice' : 'error';
+		}
+
+		/**
 		 *	The error log since a time: how many errors and how many warnings, and the messages that come up
 		 *	most often, each cleaned (see clean()) and with its count. An error is what ended a request - the
 		 *	kernel answers 500 for every level but the four it lets the request survive - a warning a
@@ -275,11 +298,11 @@ namespace Nino\Modules\Sysadmin {
 					if( is_array( $entry ) === false || is_string( $entry['date'] ?? null ) === false || $entry['date'] < $from || $entry['date'] > $to )
 						continue;
 
-					$type = $entry['type'] ?? null;
+					$level = self::level( $entry['type'] ?? null );
 
-					if( $type === E_USER_WARNING )
+					if( $level === 'warning' )
 						$warnings++;
-					else if( $type === 'Exception' || ( is_int( $type ) === true && in_array( $type, [ E_USER_NOTICE, E_USER_DEPRECATED, E_DEPRECATED ], true ) === false ) )
+					else if( $level === 'error' )
 						$errors++;
 					else
 						continue;

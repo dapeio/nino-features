@@ -8,7 +8,7 @@ namespace Nino\Modules\Sysadmin {
 	 *												the two mails, and one button that sends a test mail to the saved recipients. The
 	 *												recipients, the distance of two problem mails and the rhythm of the sign of life are
 	 *												settings of the feature: the Settings tab the kernel puts beside this panel is
-	 *												their form
+	 *												their form. The Errors tab lists the error log (see \Nino\Modules\Sysadmin\Errors)
 	 */
 	class Admin {
 
@@ -24,6 +24,11 @@ namespace Nino\Modules\Sysadmin {
 
 		public static function nav(): array {
 			return [ 'sysadmin', '/_admin/sysadmin/nav', 36 ];
+		}
+
+		// The tab beside the panel's own screen; the Settings tab the registry attaches comes after it
+		public static function tabs(): array {
+			return [ \Nino\Modules\Sysadmin\Errors::class ];
 		}
 
 		public static function icon(): string {

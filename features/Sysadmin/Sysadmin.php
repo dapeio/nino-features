@@ -60,6 +60,11 @@ namespace Nino\Modules {
 			// The status is answered whether there is an address or not: it is no mail. Nothing is read here, the key is the callback's
 			\Nino\Modules\Sysadmin\Status::init( $appData );
 
+			// The cell Errors of the Dashboard's state row. A kernel that has no such row has no constant to name: nothing is registered there.
+			// Asking for the constant loads the Dashboard's class on a page request too (1.1 ms measured on the command line without opcache), and registering the callback loads Errors as well (the kernel asks is_callable())
+			if( defined( '\\Nino\\Modules\\Dashboard\\Admin::STATE' ) === true )
+				\Nino\Callbacks::registerCallback( $appData, \Nino\Modules\Dashboard\Admin::STATE, [ \Nino\Modules\Sysadmin\Errors::class, 'callbackState' ] );
+
 			// The cost of a request that has nothing to do: the stored settings, which are in memory - read as they are
 			// stored, since \Nino\Features::setting() reads every manifest of the catalogue on the first call of a request, which
 			// is more than a page may pay - and where there is an address, one read of a small file. What is stored is

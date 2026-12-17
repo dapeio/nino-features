@@ -19,11 +19,20 @@ return [
 		],
 		'panel' => [
 			'Sysadmin' => [
-				'en_US' => 'Lists who is told, the two clocks, the key of the status and when it was last read, and the findings, and sends a test mail; the settings are on the Settings tab.',
-				'de_DE' => 'Listet, wer Bescheid bekommt, die beiden Uhren, den Schlüssel und den letzten Abruf des Status und die Befunde, und schickt eine Testmail; die Einstellungen stehen im Reiter Einstellungen.',
+				'en_US' => 'Lists who is told, the two clocks, the key of the status and when it was last read, and the findings, and sends a test mail; the errors and the settings have tabs of their own.',
+				'de_DE' => 'Listet, wer Bescheid bekommt, die beiden Uhren, den Schlüssel und den letzten Abruf des Status und die Befunde, und schickt eine Testmail; Fehler und Einstellungen haben eigene Reiter.',
+			],
+			'Errors' => [
+				'en_US' => 'Lists the entries of the error log, newest first, with time, kind, message and place, and only reads; the Dashboard shows the errors of the last day as a cell that leads here.',
+				'de_DE' => 'Listet die Einträge des Fehlerprotokolls, die neuesten zuerst, mit Zeit, Art, Meldung und Ort, und liest nur; das Dashboard zeigt die Fehler des letzten Tages als Zelle, die hierher führt.',
 			],
 		],
-		'callbacks' => [],
+		'callbacks' => [
+			'/nino/admin/dashboard/state' => [
+				'en_US' => 'Answered, so the state row of the Dashboard shows a cell with the number of errors of the last day, which leads to the Errors tab; a Nino that has no such row is not asked.',
+				'de_DE' => 'Wird beantwortet, damit die Zeile Zustand des Dashboards eine Zelle mit der Zahl der Fehler des letzten Tages zeigt, die zum Reiter Fehler führt; ein Nino ohne diese Zeile fragt nicht.',
+			],
+		],
 		'install' => [
 			'text/<locale>.php' => [
 				'en_US' => 'The words of the mail, under /feature/sysadmin, in the native language of the site; the project may change them.',
