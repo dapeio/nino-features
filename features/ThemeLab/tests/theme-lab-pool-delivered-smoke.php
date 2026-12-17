@@ -838,7 +838,7 @@ check( 'with a feature never switched on, the list says of each form of every bl
 \Nino\Filesystem::removeDir( ninoSandboxDir( $quiet ) );
 
 // A form taken from the pool brings the features its block requires: into a theme that has no such block, into a block that has no requires, and not for a form that needs none. The block this is shown
-// on is the first of the pool that names a feature in requires, has a form that calls a component of it and a standard form and another form that call none; the pool says which that is
+// on is the first of the pool that names a feature in requires, has a form that calls a component of it and a standard form and two other forms that call none; the pool says which that is
 $owner = [];
 
 foreach( \Nino\Features::all( $appData ) as $key => $feature )
@@ -858,12 +858,13 @@ foreach( $names as $name ) {
 	$with = array_keys( array_filter( $needs, static fn( array $features ): bool => $features !== [] ) );
 	$without = array_values( array_diff( array_keys( array_filter( $needs, static fn( array $features ): bool => $features === [] ) ), [ '' ] ) );
 
-	if( $probe === null && $requires !== [] && $with !== [] && $without !== [] && $needs[''] === [] )
+	// A block with one plain form shows the take of a form, not that a second plain form leaves requires out: the probe waits for a block with two
+	if( $probe === null && $requires !== [] && $with !== [] && count( $without ) >= 2 && $needs[''] === [] )
 		$probe = [ 'block' => $name, 'requires' => $requires, 'form' => (string) $with[0], 'needs' => $needs[$with[0]], 'plain' => array_map( 'strval', $without ) ];
 }
 
 if( $probe === null )
-	echo "  --  no block of the pool names a feature in requires and has a form with a component of it beside forms without: there is none to show on what a form brings\n";
+	echo "  --  no block of the pool names a feature in requires and has a form with a component of it beside two forms without: there is none to show on what a form brings\n";
 
 $every = array_keys( \Nino\Features::all( $appData ) );
 
@@ -885,11 +886,9 @@ if( $probe !== null ) {
 	$has = [ $probe['plain'][0] ];
 	check( 'a block of the pool is made by hand in the working theme with one form that needs no feature, and has no requires', $made === true && array_key_exists( 'requires', dlvWorkingJson( $work, $block ) ) === false );
 
-	if( isset( $probe['plain'][1] ) === true ) {
-		[ $olderStatus ] = dlvCall( $work, 'pool-take', [ 'kind' => 'pool', 'key' => 'pool', 'block' => $block, 'forms' => [ $probe['plain'][1] ], 'stamp' => Theme::stamp( $work ) ] );
-		$has[] = $probe['plain'][1];
-		check( 'a form that needs no feature put to a block that has no requires leaves it without', $olderStatus === 200 && array_key_exists( 'requires', dlvWorkingJson( $work, $block ) ) === false );
-	}
+	[ $olderStatus ] = dlvCall( $work, 'pool-take', [ 'kind' => 'pool', 'key' => 'pool', 'block' => $block, 'forms' => [ $probe['plain'][1] ], 'stamp' => Theme::stamp( $work ) ] );
+	$has[] = $probe['plain'][1];
+	check( 'a form that needs no feature put to a block that has no requires leaves it without', $olderStatus === 200 && array_key_exists( 'requires', dlvWorkingJson( $work, $block ) ) === false );
 
 	[ $neededStatus ] = dlvCall( $work, 'pool-take', [ 'kind' => 'pool', 'key' => 'pool', 'block' => $block, 'forms' => [ $form ], 'stamp' => Theme::stamp( $work ) ] );
 	$has[] = $form;

@@ -4,8 +4,8 @@
 		"en_US": "Brand and contact"
 	},
 	"description": {
-		"de_DE": "Fußbereich mit Logo und Beschreibung links, Kontaktdaten und Menü daneben und den Rechtstexten auf eigenem Grund darunter. „Lite“ lässt die Kontaktdaten weg.",
-		"en_US": "Footer with the logo and a description on the left, contact details and the menu beside them and the legal links on a ground of their own below. Lite leaves out the contact details."
+		"de_DE": "Fußbereich mit Logo und Beschreibung links, Kontaktdaten und Menü daneben und den Rechtstexten auf eigenem Grund darunter. „Lite“ lässt die Kontaktdaten weg. Eine Form zeigt die Social-Links unter der Beschreibung.",
+		"en_US": "Footer with the logo and a description on the left, contact details and the menu beside them and the legal links on a ground of their own below. Lite leaves out the contact details. One form shows the social links below the description."
 	},
 	"category": "footer",
 	"rank": 40,
@@ -20,6 +20,13 @@
 				"de_DE": "Lite",
 				"en_US": "Lite"
 			}
+		},
+		"social": {
+			"label": {
+				"de_DE": "Mit Social-Links",
+				"en_US": "With social links"
+			}
 		}
-	}
+	},
+	"requires": [ "social" ]
 }

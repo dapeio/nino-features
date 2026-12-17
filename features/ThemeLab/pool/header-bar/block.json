@@ -4,8 +4,8 @@
 		"en_US": "Bar with a rule"
 	},
 	"description": {
-		"de_DE": "Logo, Menü und Button auf einer Leiste, die unten eine Linie abschließt. Die Grundform hat oben eine Kontaktzeile, Lite nur Logo und Menü.",
-		"en_US": "Logo, menu and button on a bar with a rule under it. The base form has a contact strip above it, Lite only the logo and the menu."
+		"de_DE": "Logo, Menü und Button auf einer Leiste, die unten eine Linie abschließt. Die Grundform hat oben eine Kontaktzeile, Lite nur Logo und Menü. Eine weitere Form zeigt die Social-Links neben dem Button.",
+		"en_US": "Logo, menu and button on a bar with a rule under it. The base form has a contact strip above it, Lite only the logo and the menu. A further form shows the social links beside the button."
 	},
 	"category": "header",
 	"rank": 40,
@@ -20,6 +20,13 @@
 				"de_DE": "Lite",
 				"en_US": "Lite"
 			}
+		},
+		"social": {
+			"label": {
+				"de_DE": "Mit Social-Links",
+				"en_US": "With social links"
+			}
 		}
-	}
+	},
+	"requires": [ "social" ]
 }

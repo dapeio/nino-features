@@ -4,8 +4,8 @@
 		"en_US": "Centred stack"
 	},
 	"description": {
-		"de_DE": "Fußbereich, in dem alles mittig steht: Logo, Menü, bei „Mit Kontakt“ Telefon und E-Mail, dann die Rechtstexte. „Lite“ zeigt keine Kontaktdaten.",
-		"en_US": "Footer with everything in the middle: the logo, the menu, with contact the phone and the mail, then the legal links. Lite shows no contact details."
+		"de_DE": "Fußbereich, in dem alles mittig steht: Logo, Menü, bei „Mit Kontakt“ Telefon und E-Mail, dann die Rechtstexte. „Lite“ zeigt keine Kontaktdaten. Eine Form zeigt die Social-Links unter dem Menü.",
+		"en_US": "Footer with everything in the middle: the logo, the menu, with contact the phone and the mail, then the legal links. Lite shows no contact details. One form shows the social links below the menu."
 	},
 	"category": "footer",
 	"rank": 42,
@@ -20,6 +20,13 @@
 				"de_DE": "Lite",
 				"en_US": "Lite"
 			}
+		},
+		"social": {
+			"label": {
+				"de_DE": "Mit Social-Links",
+				"en_US": "With social links"
+			}
 		}
-	}
+	},
+	"requires": [ "social" ]
 }
