@@ -59,7 +59,13 @@ namespace Nino\Modules\Redirects {
 		/**
 		 *	A Dashboard tile: how many addresses are still being asked for that
 		 *	nothing answers. Not the number of rules - a rule that works is not
-		 *	news, and a tile is for what somebody should look at
+		 *	news, and a tile is for what somebody should look at.
+		 *
+		 *	Two forms in one answer: value and label for the list of the
+		 *	Dashboard and for a kernel that reads nothing else, and tiles for one
+		 *	that offers rich tiles - a todo with the addresses asked for most, in
+		 *	the order the panel lists them (Rules::trimMisses()). An address is a
+		 *	path a visitor typed: it goes out as the text of a row, never as a key
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *
@@ -72,9 +78,25 @@ namespace Nino\Modules\Redirects {
 			if( $file['misses'] === [] )
 				return null;
 
+			$count		= (string) count( $file['misses'] );
+			$missing	= \Nino\AdminAddress::of( 'redirects', [ \Nino\AdminAddress::word( 'missing' ) ] );
+			$rows			= [];
+
+			foreach( array_slice( $file['misses'], 0, 3, true ) as $path => $miss )
+				$rows[] = [ 'label' => (string) $path, 'tail' => (string) $miss['count'], 'address' => $missing ];
+
 			return [
-				'value' => (string) count( $file['misses'] ),
+				'value' => $count,
 				'label' => '/_admin/redirects/label/tile',
+				'tiles' => [ [
+					'key'		=> 'summary',
+					'label'	=> '/_admin/redirects/label/tile',
+					'count'	=> $count,
+					'kind'	=> 'todo',
+					'rows'	=> $rows,
+					'more'	=> [ 'label' => '/_admin/dashboard/label/all', 'address' => $missing ],
+					'perm'	=> self::MANAGE_PERM,
+				] ],
 			];
 		}
 

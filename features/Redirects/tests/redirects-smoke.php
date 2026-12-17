@@ -1073,6 +1073,24 @@ redirectsStore( $appData, [ 'rules' => [], 'misses' => [ '/tile' => [ 'count' =>
 check( 'the Dashboard tile says how many addresses nothing answered, with a word in both languages',
 	( ( \Nino\Modules\Redirects\Admin::summary( $appData ) ?? [] )['label'] ?? '' ) === '/_admin/redirects/label/tile' && isset( $words['de_DE']['[[/_admin/redirects/label/tile]]'], $words['en_US']['[[/_admin/redirects/label/tile]]'] ) === true );
 
+redirectsStore( $appData, [ 'rules' => [], 'misses' => [
+	'/rare'		=> [ 'count' => 1, 'last' => '2026-09-03 10:00:00' ],
+	'/often'	=> [ 'count' => 9, 'last' => '2026-09-01 10:00:00' ],
+	'/[[x]]'	=> [ 'count' => 4, 'last' => '2026-09-02 10:00:00' ],
+	'/mid'		=> [ 'count' => 5, 'last' => '2026-09-02 10:00:00' ],
+] ] );
+$summary	= \Nino\Modules\Redirects\Admin::summary( $appData ) ?? [];
+$rich			= \Nino\Modules\Dashboard\Admin::answerTiles( $summary, 'redirects' );
+$tile			= $rich[0] ?? [];
+check( 'the plain tile beside the rich one counts every address nothing answered', ( $summary['value'] ?? null ) === '4' && count( $rich ) === 1 );
+check( 'the rich tile is a todo of the panel\'s right, counting every address', ( $tile['key'] ?? '' ) === 'summary' && ( $tile['kind'] ?? '' ) === 'todo' && ( $tile['count'] ?? '' ) === '4' && ( $tile['perm'] ?? '' ) === \Nino\Modules\Redirects\Admin::MANAGE_PERM );
+check( 'its rows are the three addresses asked for most, most first, each with its count, as text',
+	array_column( $tile['rows'] ?? [], 'label' ) === [ '/often', '/mid', '/[[x]]' ] && array_column( $tile['rows'] ?? [], 'tail' ) === [ '9', '5', '4' ] );
+check( 'a row and the link below the tile lead to the tab of the addresses nothing answered',
+	array_unique( array_column( $tile['rows'] ?? [], 'address' ) ) === [ \Nino\AdminAddress::of( 'redirects', [ \Nino\AdminAddress::word( 'missing' ) ] ) ] && ( $tile['more']['address'] ?? '' ) === \Nino\AdminAddress::of( 'redirects', [ \Nino\AdminAddress::word( 'missing' ) ] ) );
+redirectsStore( $appData, [ 'rules' => [], 'misses' => [] ] );
+check( 'with nothing unanswered there is no tile', \Nino\Modules\Redirects\Admin::summary( $appData ) === null );
+
 echo "\n";
 
 // Nothing of the old components API or the old stylesheet vocabulary is left in the folder
