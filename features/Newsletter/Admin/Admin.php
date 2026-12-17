@@ -57,8 +57,59 @@ namespace Nino\Modules\Newsletter {
 			return \Nino\Admin\Panels::relative( dirname( __DIR__ ). '/text' );
 		}
 
+		/**
+		 *	A Dashboard tile, in two forms in one answer: value and label for the list of the Dashboard and
+		 *	for a kernel that reads nothing else, and tiles for one that offers rich tiles - the confirmed
+		 *	subscribers, those who wait for their confirmation and the day of the last signup, with a link
+		 *	to the panel. Counts and a date, never an address or an ip: no entry is listed as a row, and
+		 *	the date is the newest of every entry, a signup that is still pending and a confirmation alike
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *
+		 *	@return 	array
+		 */
 		public static function summary( array &$appData ): array {
-			return [ 'value' => self::count( $appData ), 'label' => '/_admin/dashboard/label/newsletter' ];
+
+			$subscribed	= 0;
+			$pending		= 0;
+			$latest			= '';
+
+			foreach( \Nino\Filesystem::getFileContent( $appData, \Nino\Modules\Newsletter::PATH, [] ) as $entry ) {
+
+				if( is_array( $entry ) === false )
+					continue;
+
+				self::_status( $entry ) === 'pending' ? $pending++ : $subscribed++;
+
+				$date = $entry['date'] ?? null;
+
+				// Y-m-d first, so that the newest of the strings is the newest day
+				if( is_string( $date ) === true && preg_match( '/^\d{4}-\d{2}-\d{2}/', $date ) === 1 && $date > $latest )
+					$latest = $date;
+			}
+
+			$figures = [
+				[ 'value' => (string) $subscribed, 'label' => '/_admin/newsletter/label/subscribers' ],
+				[ 'value' => (string) $pending, 'label' => '/_admin/newsletter/label/waiting' ],
+			];
+			$day = $latest === '' ? null : \Nino\Format::date( $appData, $latest );
+
+			if( $day !== null )
+				$figures[] = [ 'value' => $day, 'label' => '/_admin/newsletter/label/last' ];
+
+			return [
+				'value' => (string) $subscribed,
+				'label' => '/_admin/dashboard/label/newsletter',
+				'tiles' => [ [
+					'key'			=> 'summary',
+					'label'		=> '/_admin/dashboard/label/newsletter',
+					'count'		=> (string) $subscribed,
+					'kind'		=> 'stock',
+					'figures'	=> $figures,
+					'more'		=> [ 'label' => '/_admin/dashboard/label/all', 'address' => \Nino\AdminAddress::of( 'newsletter' ) ],
+					'perm'		=> self::MANAGE_PERM,
+				] ],
+			];
 		}
 
 		public static function log( string $action, array $data ): string {
@@ -66,9 +117,9 @@ namespace Nino\Modules\Newsletter {
 		}
 
 		/**
-		 *	How many subscribers are currently on file - the confirmed ones,
-		 *	which summary() puts on the Dashboard's tile. A pending signup has
-		 *	not agreed to anything yet and is not a subscriber
+		 *	How many subscribers are currently on file - the confirmed ones.
+		 *	A pending signup has not agreed to anything yet and is not a
+		 *	subscriber
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *

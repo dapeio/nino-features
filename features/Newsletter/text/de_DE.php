@@ -14,6 +14,8 @@ return [
 	'[[/_admin/newsletter/nomatch]]'					=> 'Keine Anmeldungen gefunden.',
 
 	'[[/_admin/newsletter/label/subscribers]]'	=> 'Abonnenten',
+	'[[/_admin/newsletter/label/waiting]]'	=> 'Wartet auf Bestätigung',
+	'[[/_admin/newsletter/label/last]]'	=> 'Letzte Anmeldung',
 	'[[/_admin/newsletter/label/search]]'			=> 'Abonnenten suchen',
 	'[[/_admin/newsletter/label/mail]]'				=> 'E-Mail',
 	'[[/_admin/newsletter/label/delete-of]]'				=> '„%s“ löschen',

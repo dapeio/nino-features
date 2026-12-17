@@ -14,6 +14,8 @@ return [
 	'[[/_admin/newsletter/nomatch]]'					=> 'No signups found.',
 
 	'[[/_admin/newsletter/label/subscribers]]'	=> 'Subscribers',
+	'[[/_admin/newsletter/label/waiting]]'	=> 'Waiting for confirmation',
+	'[[/_admin/newsletter/label/last]]'	=> 'Last signup',
 	'[[/_admin/newsletter/label/search]]'			=> 'Search subscribers',
 	'[[/_admin/newsletter/label/mail]]'				=> 'Email',
 	'[[/_admin/newsletter/label/delete-of]]'				=> 'Delete "%s"',

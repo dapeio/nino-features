@@ -647,6 +647,20 @@ check( 'the list answers the newest first with the status of each, an entry from
 	$listed === 200 && array_column( $body['entries'], 'email' ) === [ 'p@example.com', 'old@example.com', 'a@example.com' ] && $body['counts'] === [ 'subscribed' => 2, 'pending' => 1 ] && $body['entries'][1]['status'] === 'subscribed'
 	&& $body['unsubscribeUrl'] === $siteUrl. '/.newsletter/unsubscribe' && str_contains( json_encode( $body ), 'secret' ) === false );
 check( 'the date and the ip are the record of a consent and are what is stored', $body['entries'][2]['ip'] === '203.0.113.7' && $body['entries'][2]['date'] === '2026-01-02 03:04:05' );
+// The Dashboard tile: counts and one date, nothing a person could be found by
+$summary	= $panel::summary( $appData );
+$rich			= \Nino\Modules\Dashboard\Admin::answerTiles( $summary, 'newsletter' );
+$tile			= $rich[0] ?? [];
+check( 'the plain tile beside the rich one counts the confirmed subscribers as text, an entry from before the double opt-in among them', ( $summary['value'] ?? null ) === '2' && count( $rich ) === 1 && ( $tile['count'] ?? '' ) === '2' && ( $tile['kind'] ?? '' ) === 'stock' && ( $tile['perm'] ?? '' ) === $panel::MANAGE_PERM );
+check( 'its figures are the subscribers, those waiting for their confirmation by the rule of the panel, and the day of the newest signup of every entry, a pending one too, written as a date',
+	array_column( $tile['figures'] ?? [], 'value' ) === [ '2', '1', \Nino\Format::date( $appData, '2026-02-02 03:04:05' ) ] && \Nino\Format::date( $appData, '2026-02-02 03:04:05' ) !== null
+	&& count( array_unique( array_column( $tile['figures'] ?? [], 'label' ) ) ) === 3 && ( $tile['figures'][1]['label'] ?? '' ) === '/_admin/newsletter/label/waiting' && ( $tile['figures'][2]['label'] ?? '' ) === '/_admin/newsletter/label/last' );
+check( 'the link below the tile leads to the panel', ( $tile['more']['address'] ?? '' ) === \Nino\AdminAddress::of( 'newsletter' ) && ( $tile['rows'] ?? [] ) === [] );
+check( 'SAFETY: no field of the answer carries an address, an ip or a token of an entry', array_filter( [ 'a@example.com', 'old@example.com', 'p@example.com', '203.0.113.7', 'secret' ], static fn( string $leak ): bool => str_contains( (string) json_encode( [ $summary, $rich ] ), $leak ) === true ) === [] );
+$write( [] );
+$bare = \Nino\Modules\Dashboard\Admin::answerTiles( $nothing = $panel::summary( $appData ), 'newsletter' )[0] ?? [];
+check( 'with no entry the tile counts nothing and has no third figure', ( $nothing['value'] ?? null ) === '0' && array_column( $bare['figures'] ?? [], 'value' ) === [ '0', '0' ] );
+$write( [ $entry( 'a@example.com', 'subscribed', '2026-01-02 03:04:05', 'secret-a' ), [ 'email' => 'old@example.com', 'token' => 'secret-old', 'date' => '2020-01-01 00:00:00' ], $entry( 'p@example.com', 'pending', '2026-02-02 03:04:05', 'secret-p' ) ] );
 [ $deleted ] = ninoCall( $appData, [ $panel, 'apiDelete' ], [ 'email' => 'a@example.com' ] );
 check( 'a delete removes the address and records the removal by its hash', $deleted === 200 && array_column( $read(), 'email' ) === [ 'old@example.com', 'p@example.com' ] && in_array( hash( 'sha256', 'a@example.com' ), \Nino\Filesystem::getFileContent( $appData, $removedList, [] ), true ) === true );
 $missing = [ ninoCall( $appData, [ $panel, 'apiDelete' ], [ 'email' => 'nobody@example.com' ] ), ninoCall( $appData, [ $panel, 'apiDelete' ], [] ) ];
