@@ -30,9 +30,11 @@ return [
 		],
 		// The date is the publishing decision: a post dated in the future is
 		// not published (see Posts::published()), a post without a date is a
-		// draft and not published either, and the default order is newest first
+		// draft and not published either, and the default order is newest first.
+		// The hint says so under the field, where the date is left out
 		'date' => [
 			'label' 		=> [ 'de_DE' => 'Datum', 'en_US' => 'Date' ],
+			'hint' 			=> [ 'de_DE' => 'Ohne Datum bleibt der Beitrag ein Entwurf.', 'en_US' => 'Without a date the post stays a draft.' ],
 			'type' 			=> 'date',
 		],
 		'author' => [

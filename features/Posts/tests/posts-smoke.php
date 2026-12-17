@@ -430,6 +430,10 @@ foreach( [ 'de_DE' => 0, 'en_US' => 1 ] as $locale => $at ) {
 $installed = \Nino\Elements::getElementModel( $appData, '/posts' );
 check( 'the installed type names its eight fields in German and in English, and its text is blocks up to 20000 characters',
 	$wrong === [] && count( $labels ) === 8 && ( $installed['body']['blocks'] ?? false ) === true && ( $installed['body']['maxlength'] ?? 0 ) === 20000 && isset( $installed['date']['required'] ) === false );
+// The words are the type file's own: compared with what it ships, so a change of wording changes no check
+$shippedHint = ( include __DIR__. '/../install/posts.php' )['model']['date']['hint'] ?? [];
+check( 'the installed type carries a hint at the field date, in German and in English, as the feature ships it',
+	is_array( $shippedHint ) === true && ( $shippedHint['de_DE'] ?? '' ) !== '' && ( $shippedHint['en_US'] ?? '' ) !== '' && ( $installed['date']['hint'] ?? null ) === $shippedHint );
 
 
 // --- The menu: what the unit offers the main menu of the project -------------------------------------------------------------------------
