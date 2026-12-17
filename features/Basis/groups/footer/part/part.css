@@ -28,9 +28,9 @@
 .footer-col--size-33 { --footer-col--n: 3; }
 .footer-col--size-25 { --footer-col--n: 4; }
 .footer-logo img { width: auto; height: var(--footer-logo-height); }
-.footer-nav ul, .footer-legal ul { display: flex; flex-wrap: wrap; gap: var(--page-space-1) var(--page-space-4); }
-.footer-nav a, .footer-legal a { display: inline-block; padding-block: var(--page-space-1); color: inherit; }
-.footer-nav a[aria-current], .footer-legal a[aria-current] { font-weight: 700; text-decoration: none; }
+.footer-nav ul, .footer-legal-pages { display: flex; flex-wrap: wrap; gap: var(--page-space-1) var(--page-space-4); }
+.footer-nav a, .footer-legal-pages a { display: inline-block; padding-block: var(--page-space-1); color: inherit; }
+.footer-nav a[aria-current], .footer-legal-pages a[aria-current] { font-weight: 700; text-decoration: none; }
 .footer-legal { align-items: center; margin-top: var(--footer-col-gap); padding-top: var(--footer-col-gap); border-top: var(--page-line) solid var(--brand-line); color: var(--brand-ink-quiet); overflow-wrap: anywhere; }
 .footer-legal-copyright { margin-inline-end: auto; }
 @media (min-width: 768px) {

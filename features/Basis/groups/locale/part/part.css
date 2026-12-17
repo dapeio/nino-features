@@ -4,7 +4,7 @@
 }
 .locale-switch-list { display: flex; flex-wrap: wrap; gap: var(--page-space-1) var(--locale-switch-gap); }
 .locale-switch-link, .locale-switch-current, .locale-switch-button { display: inline-block; padding-block: var(--page-space-1); }
-.locale-switch-link { color: inherit; }
+.locale-switch-link { color: inherit; text-decoration-thickness: from-font; }
 .locale-switch-current { font-weight: 700; }
 .locale-switch-menu { position: relative; }
 .locale-switch-button { padding-inline: var(--page-space-3); border: var(--page-line) solid var(--brand-line); border-radius: var(--page-radius); list-style: none; cursor: pointer; }

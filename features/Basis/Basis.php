@@ -56,12 +56,9 @@ namespace Nino\Modules {
 			'entry'				=> '<li><a href="[[href]]"[[current]]>[[title]]</a></li>',
 			'entry-text'	=> '<li><span>[[title]]</span></li>',
 			'page'				=> ' aria-current="page"',
-			'language'		=> ' aria-current="true"',
 			'open'				=> ' open',
 			'name'				=> ' name="[[name]]"',
 			'legal'				=> '<ul class="footer-legal-pages">[[entries]]</ul>',
-			'locales'			=> '<ul class="footer-legal-locales">[[entries]]</ul>',
-			'locale'			=> '<li><a href="[[href]]" lang="[[lang]]" hreflang="[[lang]]"[[current]]>[[name]]</a></li>',
 			'switch-list'	=> '<ul class="locale-switch-list"[[label]]>[[items]]</ul>',
 			// A folded switch is a details of its own and carries no data-header-menu: the part of the header turns a details with that mark into an overlay of the whole window
 			'switch-menu'	=> '<details class="locale-switch-menu"><summary class="locale-switch-button">[[button]]</summary>[[list]]</details>',
@@ -449,7 +446,7 @@ namespace Nino\Modules {
 
 		/**
 		 *	Replace footer-legal: the copyright line, the legal pages (the menu legal) and - where the site has more than
-		 *	one - the languages, as the modules of the kernel list them
+		 *	one - the languages, drawn by the language switch
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		array			$args					The arguments made ready by the register
@@ -461,21 +458,16 @@ namespace Nino\Modules {
 		public static function componentFooterLegal( array &$appData, array $args, string $content, array $context ): string {
 
 			$legal = self::_entries( $appData, 'legal' );
-			$languages = '';
-			$entries = class_exists( Localepicker::class ) === true ? Localepicker::entries( $appData ) : [];
 
-			if( count( $entries ) > 1 )
-				foreach( $entries as $entry )
-					$languages .= strtr( self::$html['locale'], [
-						'[[href]]'		=> self::_text( $entry['href'] ),
-						'[[lang]]'		=> self::_text( $entry['lang'] ),
-						'[[current]]'	=> $entry['current'] === true ? self::$html['language'] : '',
-						'[[name]]'		=> self::_text( $entry['name'] ),
-					] );
+			// The languages are the language switch with its defaults, drawn by the register as a call of its own: the register is re-entered
+			// from its own renderer, with the context of this call and no trace (a preview marks the calls of a source, and this one is in none).
+			// Measured on a site of one and of two languages - the pages of a one-language site are the same bytes, and the footer of two holds what
+			// the switch draws. So a look the theme gives the group locale reaches the footer as well, which a list written here would not have
+			$languages = \Nino\Components::render( $appData, [ [ 'n' => 'locale-switch', 'a' => [] ] ], [ 'trace' => false, 'place' => 'footer-legal' ] + $context );
 
 			return \Nino\Components::fill( $appData, 'footer-legal', $args, $content, [
 				'[[legal]]'		=> $legal === '' ? '' : str_replace( '[[entries]]', $legal, self::$html['legal'] ),
-				'[[locales]]'	=> $languages === '' ? '' : str_replace( '[[entries]]', $languages, self::$html['locales'] ),
+				'[[locales]]'	=> $languages,
 			] );
 		}
 

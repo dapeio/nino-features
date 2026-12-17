@@ -68,6 +68,7 @@ echo json_encode( [
 	'registered'	=> isset( \Nino\Components::components( $appData )['footer-legal'], \Nino\Components::components( $appData )['header-nav'] ),
 	'header'		=> $draw( '[header-wrap][header-nav][header-nav menu="footer"][/header-wrap]' ),
 	'footer'		=> $draw( '[footer-wrap][footer-nav][footer-legal][/footer-wrap]' ),
+	'switch'		=> $draw( '[locale-switch]' ),
 ] );
 PHP );
 
@@ -86,7 +87,7 @@ check( 'a menu component draws nothing where the module of the menus is not ther
 	is_array( $drawn ) === true && str_contains( $drawn['header'], 'header-wrap' ) === true && str_contains( $drawn['header'], '<nav' ) === false && str_contains( $drawn['header'], '<details' ) === false );
 check( 'the footer is drawn without a list of menu entries and without a list of languages: the line of the law stays, and nothing is said in the error output of the process',
 	is_array( $drawn ) === true && str_contains( $drawn['footer'], 'footer-legal-copyright' ) === true && str_contains( $drawn['footer'], 'footer-legal-pages' ) === false
-	&& str_contains( $drawn['footer'], 'footer-legal-locales' ) === false && str_contains( $drawn['footer'], '<nav' ) === false && $err === '' );
+	&& str_contains( $drawn['footer'], 'locale-switch' ) === false && $drawn['switch'] === '' && str_contains( $drawn['footer'], '<nav' ) === false && $err === '' );
 
 // --- The words of Basis ------------------------------------------------------------------------------------------------
 

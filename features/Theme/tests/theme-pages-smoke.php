@@ -682,13 +682,13 @@ foreach( [ 'de_DE', 'en_US' ] as $one ) {
 	$ignored = ninoWarnings();
 	$other = $one === 'de_DE' ? 'en_US' : 'de_DE';
 
-	// What a project of one language does not have is the list of the languages in the footer: a footer-legal-locales without it
+	// What a project of one language does not have is the list of the languages in the footer: a language switch without it
 	$differing = [];
 
 	foreach( $drawn as $name => $body ) {
 
 		$expected = wsStamps( (string) file_get_contents( $fixtures. '/drawn/'. $name ) );
-		$expected = (string) preg_replace( '#<ul class="footer-legal-locales">.*?</ul>#s', '', $expected );
+		$expected = (string) preg_replace( '#<div class="locale-switch">.*?</div>#s', '', $expected );
 
 		if( wsSame( wsWithoutFrames( wsStamps( $body ) ), wsWithoutFrames( $expected ), $words ) === false || wsSame( wsStamps( wsHeaderOf( $body ) ), wsStamps( wsDirectHeader( $expected ) ), $words ) === false || wsDirectHeader( $expected ) === ''
 			|| wsSame( wsFooterParts( wsStamps( $body ) ), wsFooterParts( $expected ), $words ) === false || wsFooterParts( $body ) === '' )
@@ -696,7 +696,7 @@ foreach( [ 'de_DE', 'en_US' ] as $one ) {
 	}
 
 	check( $one. ': the pages are drawn as the fixtures hold them, but for the stamps of the bundles, the delivered words, the header in direct form, the footer and the list of languages, which a project with one language does not have'. ( $differing === [] ? '' : ' - '. implode( ', ', $differing ) ),
-		$status === 200 && $differing === [] && count( $drawn ) === 4 && str_contains( $drawn['home.'. $one. '.html'], 'footer-legal-locales' ) === false );
+		$status === 200 && $differing === [] && count( $drawn ) === 4 && str_contains( $drawn['home.'. $one. '.html'], 'locale-switch' ) === false );
 
 	$text = \Nino\Filesystem::getFileContent( $app, '/text/'. $one. '.php', [] );
 	check( $one. ': the words of the pages are written for this language, and no file is written for the other: '. $other, isset( $text['[[/template/page-home/hero/title]]'], $text['[[/_nino/webpage/404/description]]'] ) === true

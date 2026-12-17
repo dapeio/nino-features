@@ -918,8 +918,9 @@ check( 'a menu with no entry draws nothing - no list, no button - in the header 
 check( 'the menu of the footer is a list named by the word of the feature, or by the label the call gives it - a key, ~name or a text - so that two of them have two names', $draw( '[footer-nav menu="footer"]' ) === '<nav class="footer-nav" aria-label="'. $basisWord( 'navigation/footer' ). '"><ul class="footer-nav-list"><li><a href="/contact">Kontakt</a></li><li><a href="/about">Über uns</a></li></ul></nav>'
 	&& str_contains( $draw( '[footer-nav menu="main" label="Seiten &quot;x&quot;"]' ), '<nav class="footer-nav" aria-label="Seiten &quot;x&quot;">' ) && str_contains( $draw( '[footer-nav label="/template/page-basis/top/signin"]' ), 'aria-label="Anmelden"' )
 	&& str_contains( $draw( '[header-nav label="Haupt"]' ), 'aria-label="Haupt"' ) && str_contains( $draw( '[header-nav]' ), 'aria-label="'. $basisWord( 'navigation/primary' ). '"' ) );
-check( 'the foot of the page: the year and the company, the legal pages, the languages with the current one marked and each one in its own', $draw( '[footer-legal]' )
-	=== '<div class="footer-legal"><p class="footer-legal-copyright">&copy; 2026 Muster &amp; Söhne</p><ul class="footer-legal-pages"><li><a href="/imprint">Impressum</a></li><li><a href="/privacy">Datenschutz</a></li></ul><ul class="footer-legal-locales"><li><a href="?/_nino/localepicker/current=de_DE" lang="de-DE" hreflang="de-DE" aria-current="true">Deutsch</a></li><li><a href="?/_nino/localepicker/current=en_US" lang="en-US" hreflang="en-US">English</a></li></ul></div>' );
+check( 'the foot of the page: the year and the company, the legal pages and - after them - the languages, which are what the language switch draws with its defaults', $draw( '[footer-legal]' )
+	=== '<div class="footer-legal"><p class="footer-legal-copyright">&copy; 2026 Muster &amp; Söhne</p><ul class="footer-legal-pages"><li><a href="/imprint">Impressum</a></li><li><a href="/privacy">Datenschutz</a></li></ul>'. $draw( '[locale-switch]' ). '</div>'
+	&& str_contains( $draw( '[locale-switch]' ), 'locale-switch-current' ) === true && $draw( '[locale-switch]' ) !== '' );
 
 // The markup stored before the wraps took rows - the parts of a header directly in the header, the columns of the footer - is drawn byte for byte as it was: each source with the output the kernel before the rows gave it
 $stored = [
@@ -930,11 +931,11 @@ $stored = [
 	'header-empty' => [ "[header-wrap][/header-wrap]",
 		"<header class=\"header-wrap\"><div class=\"header-wrap-inner\"></div></header>" ],
 	'footer' => [ "[footer-wrap id=\"footer\"]\n\t[footer-col size=\"100 m:50\"]\n\t\t[footer-logo /logo alt=\"L\"]\n\t\t[text text=\"Hallo\" format=\"inline\" size=\"s\"]\n\t[/footer-col]\n\t[footer-col size=\"100 m:50\"]\n\t\t[footer-nav menu=\"footer\"]\n\t[/footer-col]\n\t[footer-legal]\n[/footer-wrap]",
-		"<footer id=\"footer\" class=\"footer-wrap\"><div class=\"footer-wrap-inner\">\n\t<div class=\"footer-col footer-col--m-size-50\">\n\t\t<span class=\"footer-logo\"><img src=\"/public/images/logo.png\" width=\"160\" height=\"48\" alt=\"L\" loading=\"lazy\" decoding=\"async\"></span>\n\t\t<div class=\"text text--size-s\">Hallo</div>\n\t</div>\n\t<div class=\"footer-col footer-col--m-size-50\">\n\t\t<nav class=\"footer-nav\" aria-label=\"". $basisWord( 'navigation/footer' ). "\"><ul class=\"footer-nav-list\"><li><a href=\"/contact\">Kontakt</a></li><li><a href=\"/about\">Über uns</a></li></ul></nav>\n\t</div>\n\t\n</div><div class=\"footer-legal\"><p class=\"footer-legal-copyright\">&copy; 2026 Muster &amp; Söhne</p><ul class=\"footer-legal-pages\"><li><a href=\"/imprint\">Impressum</a></li><li><a href=\"/privacy\">Datenschutz</a></li></ul><ul class=\"footer-legal-locales\"><li><a href=\"?/_nino/localepicker/current=de_DE\" lang=\"de-DE\" hreflang=\"de-DE\" aria-current=\"true\">Deutsch</a></li><li><a href=\"?/_nino/localepicker/current=en_US\" lang=\"en-US\" hreflang=\"en-US\">English</a></li></ul></div></footer>" ],
+		"<footer id=\"footer\" class=\"footer-wrap\"><div class=\"footer-wrap-inner\">\n\t<div class=\"footer-col footer-col--m-size-50\">\n\t\t<span class=\"footer-logo\"><img src=\"/public/images/logo.png\" width=\"160\" height=\"48\" alt=\"L\" loading=\"lazy\" decoding=\"async\"></span>\n\t\t<div class=\"text text--size-s\">Hallo</div>\n\t</div>\n\t<div class=\"footer-col footer-col--m-size-50\">\n\t\t<nav class=\"footer-nav\" aria-label=\"". $basisWord( 'navigation/footer' ). "\"><ul class=\"footer-nav-list\"><li><a href=\"/contact\">Kontakt</a></li><li><a href=\"/about\">Über uns</a></li></ul></nav>\n\t</div>\n\t\n</div><div class=\"footer-legal\"><p class=\"footer-legal-copyright\">&copy; 2026 Muster &amp; Söhne</p><ul class=\"footer-legal-pages\"><li><a href=\"/imprint\">Impressum</a></li><li><a href=\"/privacy\">Datenschutz</a></li></ul><div class=\"locale-switch\"><ul class=\"locale-switch-list\"><li class=\"locale-switch-item\"><span class=\"locale-switch-current\" aria-current=\"true\" lang=\"de-DE\">Deutsch</span></li><li class=\"locale-switch-item\"><a class=\"locale-switch-link\" href=\"?/_nino/localepicker/current=en_US\" lang=\"en-US\" hreflang=\"en-US\">English</a></li></ul></div></div></footer>" ],
 	'footer-empty' => [ "[footer-wrap][/footer-wrap]",
 		"<footer class=\"footer-wrap\"><div class=\"footer-wrap-inner\"></div></footer>" ],
 	'footer-legal-only' => [ "[footer-wrap][footer-legal][/footer-wrap]",
-		"<footer class=\"footer-wrap\"><div class=\"footer-wrap-inner\"></div><div class=\"footer-legal\"><p class=\"footer-legal-copyright\">&copy; 2026 Muster &amp; Söhne</p><ul class=\"footer-legal-pages\"><li><a href=\"/imprint\">Impressum</a></li><li><a href=\"/privacy\">Datenschutz</a></li></ul><ul class=\"footer-legal-locales\"><li><a href=\"?/_nino/localepicker/current=de_DE\" lang=\"de-DE\" hreflang=\"de-DE\" aria-current=\"true\">Deutsch</a></li><li><a href=\"?/_nino/localepicker/current=en_US\" lang=\"en-US\" hreflang=\"en-US\">English</a></li></ul></div></footer>" ],
+		"<footer class=\"footer-wrap\"><div class=\"footer-wrap-inner\"></div><div class=\"footer-legal\"><p class=\"footer-legal-copyright\">&copy; 2026 Muster &amp; Söhne</p><ul class=\"footer-legal-pages\"><li><a href=\"/imprint\">Impressum</a></li><li><a href=\"/privacy\">Datenschutz</a></li></ul><div class=\"locale-switch\"><ul class=\"locale-switch-list\"><li class=\"locale-switch-item\"><span class=\"locale-switch-current\" aria-current=\"true\" lang=\"de-DE\">Deutsch</span></li><li class=\"locale-switch-item\"><a class=\"locale-switch-link\" href=\"?/_nino/localepicker/current=en_US\" lang=\"en-US\" hreflang=\"en-US\">English</a></li></ul></div></div></footer>" ],
 ];
 $storedWrong = [];
 
@@ -985,6 +986,14 @@ check( 'the ground of a header is the section\'s ground: the default writes no c
 	&& array_diff_key( $schemas['section-wrap']['attributes'], [ 'id' => 1, 'ground' => 1 ] ) === array_diff_key( $schemas['header-wrap']['attributes'], [ 'id' => 1, 'sticky' => 1, 'ground' => 1 ] )
 	&& array_diff_key( $schemas['section-wrap']['attributes'], [ 'id' => 1, 'ground' => 1 ] ) === array_diff_key( $schemas['footer-wrap']['attributes'], [ 'id' => 1, 'ground' => 1 ] )
 	&& array_diff_key( $schemas['section-wrap']['attributes']['ground'], [ 'default' => 1 ] ) === array_diff_key( $schemas['footer-wrap']['attributes']['ground'], [ 'default' => 1 ] ) );
+
+// a preview marks each call of the source it draws, and the switch the foot draws for itself is in no source: it carries no mark of its own, whichever place the foot stands in
+$marked = basisSite();
+$marked['./nino/preview/held'] = [];
+$marked['./nino/preview/trace'] = true;
+$markedTree = \Nino\Markup::parse( '[footer-wrap][footer-legal][/footer-wrap]', \Nino\Components::containers( $marked ) );
+$markedHtml = \Nino\Components::render( $marked, $markedTree, [ 'template' => 'page-x' ] );
+check( 'the foot in a preview has one mark for the foot and one for its line of the law, and none for the languages it draws itself: the switch is there and no mark names it', str_contains( $markedHtml, 'locale-switch-list' ) === true && substr_count( $markedHtml, '<!--nino:n ' ) === 2 );
 
 // where the project says nothing: the right to see it
 $one = basisSite();
@@ -1242,8 +1251,8 @@ check( 'the weight of a title and of the text are --page-weight-title (700) and 
 	, preg_match( '/^\s*--page-weight-title:\s*700;/m', $nino ) === 1 && preg_match( '/^\s*--page-weight-text:\s*400;/m', $nino ) === 1
 	&& preg_match( '/h1, h2, h3, h4, h5, h6 \{[^}]*font-weight: var\(--page-weight-title\);/', $nino ) === 1 && str_contains( basisBody( array_filter( basisRules( $nino ), static fn( array $rule ): bool => $rule['selector'] === 'body' ), 'body', '@layer nino.reset' ), 'font-weight: var(--page-weight-text);' ) === true
 	&& str_contains( basisBody( basisRules( $partOf( 'header' ) ), '.header-logo' ), 'font-weight: var(--page-weight-title);' ) === true && str_contains( $formCss, '.nino-forms-check { display: flex; align-items: center; gap: var(--page-space-2); font-weight: var(--page-weight-text); }' ) === true
-	&& preg_match( '/font-weight:\s*(?:700|400|normal|bold)\b/', $nino. $partOf( 'header' ). $imageCss. $partOf( 'text' ). $partOf( 'section' ). $partOf( 'button' ). str_replace( '.footer-nav a[aria-current], .footer-legal a[aria-current] { font-weight: 700; text-decoration: none; }', '', $partOf( 'footer' ) ). $formCss ) !== 1
-	&& str_contains( $partOf( 'footer' ), '.footer-legal a[aria-current] { font-weight: 700; text-decoration: none; }' ) === true
+	&& preg_match( '/font-weight:\s*(?:700|400|normal|bold)\b/', $nino. $partOf( 'header' ). $imageCss. $partOf( 'text' ). $partOf( 'section' ). $partOf( 'button' ). str_replace( '.footer-nav a[aria-current], .footer-legal-pages a[aria-current] { font-weight: 700; text-decoration: none; }', '', $partOf( 'footer' ) ). $formCss ) !== 1
+	&& str_contains( $partOf( 'footer' ), '.footer-legal-pages a[aria-current] { font-weight: 700; text-decoration: none; }' ) === true
 	&& str_contains( basisBody( array_filter( basisRules( $partOf( 'section' ) ), static fn( array $rule ): bool => $rule['selector'] === '.section-title' ), '.section-title' ), 'font-family: var(--brand-font-title); font-size: var(--section-title-size); font-weight: var(--section-title-weight);' ) === true
 	&& $weightOf( 'section', 'section-title.weight' ) === 'var(--page-weight-title)' && $weightOf( 'section', 'section-subtitle.weight' ) === 'var(--page-weight-text)' && $weightOf( 'header', 'header-nav.weight' ) === 'var(--page-weight-text)'
 	&& str_contains( basisBody( basisRules( $partOf( 'section' ) ), '.section-subtitle' ), 'font-weight: var(--section-subtitle-weight);' ) === true && str_contains( basisBody( basisRules( $partOf( 'header' ) ), '.header-nav a' ), 'font-weight: var(--header-nav-weight);' ) === true );
@@ -1258,6 +1267,9 @@ $alignReaders = array_values( array_filter( basisRules( $partOf( 'header' ) ), s
 check( 'the token header-nav.align is read by the one rule of the list of the menu that stands from 768 px with ::details-content, as the value of justify-content - no other rule of the part reads it'
 	, count( $alignReaders ) === 1 && $alignReaders[0]['at'] === '@media (min-width: 768px) @supports selector( ::details-content )'
 	&& $alignReaders[0]['selector'] === '.header-nav:not( .header-nav--collapse-always ) .header-nav-list' && str_contains( $alignReaders[0]['body'], ' justify-content: var(--header-nav-align);' ) === true );
+// the part of the footer speaks of the legal pages by their own class: a rule for the lists and links below .footer-legal would reach the list of the language switch as well, with a higher weight than the one-class rules of its own part
+$reaching = array_filter( basisRules( $partOf( 'footer' ) ), static fn( array $rule ): bool => preg_match( '/\.footer-legal\s+(?:ul|a|li|span)\b/', $rule['selector'] ) === 1 );
+check( 'no rule of the footer part reaches a list, a link or a span below the line of the law by the element: the legal pages have a class of their own, and the language switch keeps its own part', $reaching === [] && array_filter( basisRules( $partOf( 'footer' ) ), static fn( array $rule ): bool => str_contains( $rule['selector'], '.footer-legal-pages' ) === true ) !== [] );
 // the tokens of basis are the ones the group.php files hold, eighty-three of them: a custom property, a kind and the default the kernel reports from the part, each
 $rows = [];
 
@@ -2196,7 +2208,7 @@ $control = basisSite();
 $control['/nino/html/images']['/logo']['alt'] = [ 'de_DE' => "L\0o\x01go<b>" ];
 \Nino\Html::addFills( $control, [ '/_nino/locale/de_DE/name' => "De\0ut\x07sch" ], '*' );
 $written = basisDraw( $control, '[image /logo][footer-logo /logo][footer-legal]' );
-check( 'the alt text stored for a picture and the name of a language are written with no null byte and no control character, and what is left of them is text', preg_match( '/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', $written ) !== 1 && substr_count( $written, 'alt="Logo&lt;b&gt;"' ) === 2 && str_contains( $written, '>Deutsch</a>' ) );
+check( 'the alt text stored for a picture and the name of a language are written with no null byte and no control character, and what is left of them is text', preg_match( '/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', $written ) !== 1 && substr_count( $written, 'alt="Logo&lt;b&gt;"' ) === 2 && str_contains( $written, '>Deutsch</span>' ) );
 
 // an address that is none is no link: the button is a span, the title and the image have no anchor
 $addresses = [ 'javascript:alert(1)', '//evil.test/x', '/\\evil.test', "java\tscript:alert(1)", "/ok\x01", "data:text/html,x", 'vbscript:x' ];
@@ -2444,7 +2456,7 @@ check( '...and a boot with Basis off lists it nowhere, and the bundle of that li
 // sizes
 $total = $bytes;
 $parts = array_map( static fn( string $group ): int => (int) filesize( $basisDir. '/groups/'. $group. '/part/part.css' ), array_keys( $read['groups'] ) );
-// The twelve parts measure 44433 bytes (the sum of the sizes in the label, read with filesize()), 1195 of them the part of the quote, 1189 the part of the table (the print rule for a row a filter hides and the class of the caption included), 1070 the part of the locale switch (the folded list over the page included) and 509 the part of the loop; the limit is 45440: the next group of the feature adds its own part
+// The twelve parts measure 44486 bytes (the sum of the sizes in the label, read with filesize()), 1195 of them the part of the quote, 1189 the part of the table (the print rule for a row a filter hides and the class of the caption included), 1108 the part of the locale switch (the folded list over the page included) and 509 the part of the loop; the limit is 45440: the next group of the feature adds its own part
 check( 'the twelve standard parts are 45440 bytes together at most ('. $total. ' bytes: '. implode( ', ', $parts ). ')', $total <= 45440 && count( $parts ) === 12 );
 
 $listing = [];
