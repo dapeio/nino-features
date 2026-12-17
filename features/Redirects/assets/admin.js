@@ -22,6 +22,13 @@
 
 	let tabs = null;
 
+	// The tables as the screen holds them - the handle that setRows() is called on, so that what a run of several deletions leaves chosen stays chosen - and the
+	// elements that hold them. draw() makes new ones, so a handle that is not the one in the screen any more belongs to a screen that is gone
+	const T = { rules : null, missing : null, rulesMount : null, missingMount : null };
+
+	// True while a run of several requests is out: the bar of the chosen rows is locked, and a request of one row waits for it
+	const RUN = { on : false };
+
 
 	// A time the way the workbench writes a date: the German way round in German, the year first in any other language, no seconds
 	const dateOf = function( value ) {
@@ -145,11 +152,11 @@
 		return { from : row.from, to : row.to, status : row.status, subtree : row.subtree === true, was : row.from };
 	};
 
-	// What a deletion leaves the focus on: the next row of the table, else the one before, else the sentence that says there is none
-	const focusAround = function( mount, keys, gone ) {
+	// What a deletion leaves the focus on: the row that follows the first of the rows that went, else the last that is left, else the sentence that says there is none
+	const focusNear = function( mount, keys, gone ) {
 
-		const at = keys.indexOf( gone );
-		const around = keys.filter( function( key ) { return key !== gone } );
+		const at = keys.findIndex( function( key ) { return gone.indexOf( key ) !== -1 } );
+		const around = keys.filter( function( key ) { return gone.indexOf( key ) === -1 } );
 		const key = around[ Math.min( at, around.length - 1 ) ];
 		const target = key === undefined ? mount.querySelector('.nino-admin-empty') : mount.querySelector( '[data-row="'+ CSS.escape( key ) +'"] button, [data-row="'+ CSS.escape( key ) +'"]' );
 
@@ -162,33 +169,201 @@
 		target.focus();
 	};
 
-	const removeRule = function( rule, opener ) {
+	const focusAround = function( mount, keys, gone ) { focusNear( mount, keys, [ gone ] ) };
+
+	// --- several rows at once --------------------------------------------------------------------------------------------------------
+
+	// Whether an address is one the server's forget would take for a path: an empty path there empties the whole list, so a row without one is never sent
+	const isPath = function( value ) {
+
+		if( typeof value !== 'string' || value.length < 2 || value[0] !== '/' || value[1] === '/' || value[value.length - 1] === '/' || value.indexOf('..') !== -1 || /[\s?#\\]/.test( value ) === true )
+			return false;
+
+		return Array.from( value ).every( function( char ) { return char.charCodeAt( 0 ) > 32 && char.charCodeAt( 0 ) !== 127 } );
+	};
+
+	// The buttons of the bar of the chosen rows (the opener is one of them): locked while the run is out
+	const lock = function( opener, on ) {
+
+		if( opener === null || opener === undefined || opener.parentNode === null || opener.parentNode === undefined )
+			return;
+
+		Array.prototype.forEach.call( opener.parentNode.querySelectorAll('button'), function( button ) { button.disabled = on } );
+	};
+
+	// What an answer to the request of one row means: the row is gone (200, or the one 404 that says it was gone already), the server
+	// refuses this row and the run goes on (403), or the run stops - no net, no session, a failed write, an answer with no code
+	const verdictOf = function( status, response, goneCode ) {
+
+		if( status === 200 && response !== null )
+			return 'gone';
+
+		if( status === 404 && goneCode !== '' && response !== null && typeof response === 'object' && response.code === goneCode )
+			return 'gone';
+
+		return status === 403 ? 'refused' : 'stop';
+	};
+
+	/**
+	 *	One request for each of the keys, one after the other. A row the server refuses stays and the run goes on, any other failure ends it.
+	 *	Nothing is drawn until the end: finish( gone, why ) is told which keys went and the sentence of the first thing that kept a row
+	 *
+	 *	@param		{Element}		opener				The button of the bar the run was started from
+	 *	@param		{Array}			keys					The keys of the chosen rows, in the order of the rows
+	 *	@param		{Object}		spec					{ action, payload( key ) (null for a row that is not sent), goneCode, fallback, skipped( key ), took( key, response ), finish( gone, why ) }
+	 *
+	 *	@return		void
+	 */
+	const runMany = function( opener, keys, spec ) {
+
+		const gone = [];
+		let why = null;
+
+		RUN.on = true;
+		lock( opener, true );
+
+		const next = function( at ) {
+
+			if( at >= keys.length ) {
+				RUN.on = false;
+				lock( opener, false );
+				spec.finish( gone, why );
+				return;
+			}
+
+			const payload = spec.payload( keys[at] );
+
+			if( payload === null ) {
+				why = why ?? spec.skipped( keys[at] );
+				next( at + 1 );
+				return;
+			}
+
+			Nino.admin.redirects.call( spec.action, payload, function( status, response ) {
+
+				const verdict = verdictOf( status, response, spec.goneCode );
+
+				if( verdict === 'gone' ) {
+					gone.push( keys[at] );
+					spec.took( keys[at], response );
+				}
+				else
+					why = why ?? Nino.adminUi.api.errorText( status, response, spec.fallback );
+
+				next( verdict === 'stop' ? keys.length : at + 1 );
+			} );
+		};
+
+		next( 0 );
+	};
+
+	// What a run says at its end: one sentence that holds the number that really went, and where a row was kept the reason, over the table as well
+	const said = function( pane, mount, gone, total, whole, partial, why, single ) {
+
+		Array.prototype.forEach.call( pane.querySelectorAll('.redirects-bulk-note'), function( old ) { old.parentNode.removeChild( old ) } );
+
+		if( gone === total ) {
+			Nino.adminUi.say( total === 1 ? single : Nino.adminUi.format( whole, total ) );
+			return;
+		}
+
+		// Of one row that stayed the reason says it all - "0 of 1" adds nothing
+		const text = total === 1 ? String( why ) : Nino.adminUi.format( partial, gone, total, why );
+		const note = Nino.adminUi.notice( text );
+
+		note.className = String( note.className )+ ' redirects-bulk-note';
+		pane.insertBefore( note, mount );
+		Nino.adminUi.say( text );
+	};
+
+	// How many names the question of several rules lists: the rest is one line that says how many more
+	const NAMES = 10;
+
+	// The one question of every deletion of rules: for one rule its address, for several the number and the addresses under it
+	const askDelete = function( keys, opener, proceed ) {
+
+		const one = keys.length === 1;
+		const names = keys.slice( 0, NAMES );
+
+		if( one === false && keys.length > NAMES )
+			names.push( Nino.adminUi.format( t('/_admin/redirects/confirm/more'), keys.length - NAMES ) );
 
 		Nino.adminUi.confirm( 'destructive', {
-			title		: t('/_admin/redirects/confirm/delete-title'),
-			message	: Nino.adminUi.format( t('/_admin/redirects/confirm/delete'), rule.from ),
-			yes			: t('/_admin/redirects/confirm/delete-title'),
+			title		: t( one === true ? '/_admin/redirects/confirm/delete-title' : '/_admin/redirects/confirm/delete-many-title' ),
+			message	: one === true ? Nino.adminUi.format( t('/_admin/redirects/confirm/delete'), keys[0] ) : Nino.adminUi.format( t('/_admin/redirects/confirm/delete-many'), keys.length ),
+			details	: one === true ? [] : names,
+			yes			: t( one === true ? '/_admin/redirects/confirm/delete-title' : '/_admin/redirects/confirm/delete-many-title' ),
 			no			: t('/_admin/common/label/cancel'),
 			opener	: opener,
 			onChoose : function( ok ) {
 
-				if( ok !== true )
-					return;
-
-				Nino.admin.redirects.call( 'delete', { from : rule.from }, function( status, response ) {
-
-					if( status !== 200 || response === null )
-						return Nino.adminUi.showError( dc.getElementById('redirects-rules'), status, response, '/_admin/redirects/error/save' );
-
-					const keys = S.rules.map( function( row ) { return row.from } );
-
-					S.rules = response.rules || [];
-					S.warned = [];
-					draw();
-					focusAround( dc.getElementById('redirects-rules'), keys, rule.from );
-					Nino.adminUi.say( t('/_admin/common/msg/deleted') );
-				} );
+				if( ok === true )
+					proceed();
 			},
+		} );
+	};
+
+	const removeRule = function( rule, opener ) {
+
+		if( RUN.on === true )
+			return;
+
+		askDelete( [ rule.from ], opener, function() {
+
+			Nino.admin.redirects.call( 'delete', { from : rule.from }, function( status, response ) {
+
+				if( status !== 200 || response === null )
+					return Nino.adminUi.showError( dc.getElementById('redirects-rules'), status, response, '/_admin/redirects/error/save' );
+
+				const keys = S.rules.map( function( row ) { return row.from } );
+
+				S.rules = response.rules || [];
+				S.warned = [];
+				draw();
+				focusAround( dc.getElementById('redirects-rules'), keys, rule.from );
+				Nino.adminUi.say( t('/_admin/common/msg/deleted') );
+			} );
+		} );
+	};
+
+	// The chosen rules: one question for all of them, then the delete of each - the request of one rule, as the row has it - one after the other.
+	// The table is read once, at the end, with what the server says is left; a rule that stayed is still chosen
+	const removeRules = function( keys, opener ) {
+
+		if( RUN.on === true || keys.length === 0 )
+			return;
+
+		askDelete( keys, opener, function() {
+
+			const table = T.rules;
+			const before = table === null ? [] : table.rows().map( function( row ) { return row.from } );
+
+			runMany( opener, keys, {
+				action		: 'delete',
+				goneCode	: 'redirects_unknown',
+				fallback	: '/_admin/redirects/error/delete',
+				payload		: function( key ) { return { from : key } },
+				skipped		: function() { return '' },
+				// The answer to a delete is the list the server holds; a rule that was gone already has no answer of that kind, and goes from the list here
+				took			: function( key, response ) {
+					S.rules = response !== null && Array.isArray( response.rules ) === true ? response.rules : S.rules.filter( function( rule ) { return rule.from !== key } );
+				},
+				finish		: function( gone, why ) {
+
+					if( gone.length > 0 )
+						S.warned = [];
+
+					if( T.rules !== table || S.rules.length === 0 )
+						draw();
+					else
+						table.setRows( S.rules, { keep : true } );
+
+					const mount = dc.getElementById('redirects-rules');
+
+					said( mount, T.rulesMount, gone.length, keys.length, t('/_admin/redirects/msg/deleted-many'), t('/_admin/redirects/bulk/partial-rules'), why, t('/_admin/common/msg/deleted') );
+					focusNear( mount, before, gone );
+				},
+			} );
 		} );
 	};
 
@@ -263,10 +438,13 @@
 
 		pane.appendChild( mount );
 
+		T.rules = null;
+		T.rulesMount = mount;
+
 		if( S.rules.length === 0 )
 			mount.appendChild( Nino.adminUi.emptyState( t('/_admin/redirects/empty/rules') ) );
 		else
-			Nino.adminUi.table( {
+			T.rules = Nino.adminUi.table( {
 				mount		: mount,
 				rowKey	: 'from',
 				search	: true,
@@ -275,6 +453,12 @@
 				rows		: S.rules,
 				labels	: { search : t('/_admin/redirects/label/search'), empty : t('/_admin/redirects/empty/rules'), noMatch : t('/_admin/redirects/empty/nomatch') },
 				searchText : function( row ) { return t( '/_admin/redirects/status/'+ row.status ) },
+				// clearOnChange: a search gives the choice up, so that the delete never gets a rule the search hides
+				select	: {
+					label : t('/_admin/redirects/select/rules-page'), clearOnChange : true,
+					rowLabel : function( row ) { return Nino.adminUi.format( t('/_admin/redirects/select/row'), row.from ) },
+					actions : [ { key : 'delete', label : t('/_admin/common/label/delete'), danger : true, run : removeRules } ],
+				},
 				columns	: [
 					{ key : 'from', label : t('/_admin/redirects/label/from'), type : 'string', render : fromCell },
 					{ key : 'to', label : t('/_admin/redirects/label/to'), type : 'string', wrap : true, render : toCell },
@@ -307,6 +491,9 @@
 
 	const removeMisses = function( opener ) {
 
+		if( RUN.on === true )
+			return;
+
 		Nino.adminUi.confirm( 'destructive', {
 			title		: t('/_admin/redirects/confirm/forget-title'),
 			message	: t('/_admin/redirects/confirm/forget'),
@@ -327,6 +514,45 @@
 					draw();
 					Nino.adminUi.say( t('/_admin/redirects/msg/removed-all') );
 				} );
+			},
+		} );
+	};
+
+	// The chosen addresses are taken out of the list one request after the other, with no question: the one button of a row has none either. A forget with no path
+	// empties the whole list (Admin::apiForget), so a row that has no path the server would read as one is never sent
+	const forgetMisses = function( keys, opener ) {
+
+		if( RUN.on === true || keys.length === 0 )
+			return;
+
+		const table = T.missing;
+		const before = table === null ? [] : table.rows().map( function( row ) { return row.path } );
+
+		runMany( opener, keys, {
+			action		: 'forget',
+			goneCode	: '',
+			fallback	: '/_admin/redirects/error/remove',
+			payload		: function( key ) { return isPath( key ) === true ? { path : key } : null },
+			skipped		: function( key ) { return Nino.adminUi.format( t('/_admin/redirects/bulk/not-a-path'), key ) },
+			took			: function( key ) { S.misses = S.misses.filter( function( miss ) { return miss.path !== key } ) },
+			finish		: function( gone, why ) {
+
+				if( T.missing !== table || S.misses.length === 0 )
+					draw();
+				else {
+					table.setRows( S.misses, { keep : true } );
+
+					// The count at the tab is part of the strip, not of the table
+					const badge = tabs === null ? null : tabs.tabs.missing.querySelector('.nino-admin-tab-badge');
+
+					if( badge !== null )
+						badge.textContent = String( S.misses.length );
+				}
+
+				const mount = dc.getElementById('redirects-missing');
+
+				said( mount, T.missingMount, gone.length, keys.length, t('/_admin/redirects/msg/removed-many'), t('/_admin/redirects/bulk/partial-missing'), why, t('/_admin/redirects/msg/removed') );
+				focusNear( mount, before, gone );
 			},
 		} );
 	};
@@ -353,11 +579,14 @@
 
 		pane.appendChild( mount );
 
+		T.missing = null;
+		T.missingMount = mount;
+
 		if( S.misses.length === 0 )
 			mount.appendChild( Nino.adminUi.emptyState( t('/_admin/redirects/empty/missing') ) );
 		else {
 
-			Nino.adminUi.table( {
+			T.missing = Nino.adminUi.table( {
 				mount		: mount,
 				rowKey	: 'path',
 				search	: true,
@@ -365,6 +594,11 @@
 				onQuery	: function( value ) { S.query.missing = value },
 				rows		: S.misses,
 				labels	: { search : t('/_admin/redirects/label/search-missing'), empty : t('/_admin/redirects/empty/missing'), noMatch : t('/_admin/redirects/empty/nomatch-missing') },
+				select	: {
+					label : t('/_admin/redirects/select/missing-page'), clearOnChange : true,
+					rowLabel : function( row ) { return Nino.adminUi.format( t('/_admin/redirects/select/row'), row.path ) },
+					actions : [ { key : 'forget', label : t('/_admin/common/label/remove'), danger : true, run : forgetMisses } ],
+				},
 				columns	: [
 					{ key : 'path', label : t('/_admin/redirects/label/path'), type : 'string' },
 					{ key : 'count', label : t('/_admin/redirects/label/count'), type : 'integer' },
@@ -378,6 +612,9 @@
 					}, { small : true } );
 
 					const drop = Nino.adminUi.iconButton( 'trash-2', t('/_admin/common/label/remove'), function() {
+
+						if( RUN.on === true )
+							return;
 
 						Nino.admin.redirects.call( 'forget', { path : row.path }, function( status, response ) {
 
