@@ -9,10 +9,10 @@
  *											stylesheet of the working theme, from the pool of the project (its own looks and the ones the feature delivers) - there is no choice of a source, and the choice over the tiles is the component.
  *
  *											One request (theme-lab/pool-list, theme-lab/lookpool-list) reads every row; it is made when the window is opened and the list is older than half a minute. The directory (Nino.adminUi.directory with views)
- *											has two shapes of tiles - three and four to a row, both with the bar under the picture - and the table; over them stand the choice of the category, the search and, in the
- *											block pool, the choice of the source, and the choice of the shape (the block pool starts with three to a row, the look pool with four). A block is a block of its source and its key: the same key in the pool and in two themes are three
+ *											has two shapes of tiles - three and four to a row, both with the bar under the picture - and the table; over them stand the search and the choice of the shape (the block pool starts with three to a row, the look pool with four) and, in the
+ *											look pool, the choice of the category; in the block pool the choice of the source, and over the directory a line of chips: the categories, one of them pressed, and the two switches Compatible and With loop. A block is a block of its source and its key: the same key in the pool and in two themes are three
  *											blocks, and each says its source and its key. The block pool has one tile and one row of the table for each form - block.tpl and each variant - in its own style, the forms of a block together, each with a box to tick (a press on the picture ticks it too). The bar over them says how many
- *											forms are ticked, whatever the search, the category, the source, the page or the shape hides, and its button Import takes exactly those. Opened from the forms of a block in Blocks, the window holds the forms of the blocks of that key from every source and has the button Select all besides. A tile of the look pool is a look of a component, and so is a row of its table. What the hand chose - the shape, the source, the category, the search - is kept when the window is closed and is there when it is opened; the block pool is opened for a kind of call - the blocks of the pages from Blocks, the headers or the footers from the list of a place - which holds the blocks of that side alone, and what the hand chose is kept for each kind.
+ *											forms are ticked, whatever the search, the category, the source, the page or the shape hides, and its button Import takes exactly those. Opened from the forms of a block in Blocks, the window holds the forms of the blocks of that key from every source and has the button Select all besides. A tile of the look pool is a look of a component, and so is a row of its table. What the hand chose - the shape, the source, the category, the switches, the search - is kept when the window is closed and is there when it is opened; the block pool is opened for a kind of call - the blocks of the pages from Blocks, the headers or the footers from the list of a place - which holds the blocks of that side alone, and what the hand chose is kept for each kind.
  *
  *											The picture of a tile is a page of the website in the stylesheet of the working theme (a frame the browser draws as a picture): the form of a block alone on it (theme-lab/pool-tile), the demo of the group of a
  *											component with the look as the look of that component (theme-lab/lookpool-tile). It is asked for when the tile is on screen and not before, once for as long as the draft the server keeps for it holds, and the server keeps the newest 192 (TILES), which the tiles of the blocks, the tiles of the looks of the look pool and the two pictures of the area Header & footer share: one ledger holds them in the order they were asked for. A block the kernel does not read says why in its
@@ -436,6 +436,9 @@
 		const P = {
 			lab : null, data : null, rows : [], extra : [], after : null, at : 0, wait : false, failed : '', held : {}, source : '', view : '', tiles : DRAFTS.tiles, marks : {}, table : null, sight : null,
 			focus : '', focusRow : '', entry : false, taking : false, copying : false, scope : '', memory : {},
+			// What the chips over the directory say, where the pool has them (K.visible): the category, and the switches that narrow the rows to the forms that can be imported and to the ones that loop over elements. It is not in P.held:
+			// the directory hands P.held back at every search, and with no category of its own it says ''. chips is the line that shows it
+			pick : { category : '', takeable : false, loop : false }, chips : null,
 			dialog : null, done : null, mount : null, line : null, body : null, step : null, scroll : 0, pressed : '', imported : {}, touched : false, stamp : '',
 			// Of a pool that has a choice of its rows (K.pick): the key of the block the window was opened for - only, '' for every block -, the forms that are ticked, and the row the focus goes to once the
 			// forms that were ticked are imported
@@ -1211,6 +1214,112 @@
 			return ( P.scope === '' || P.scope === 'page' ? id : id+ '-'+ P.scope )+ ( P.only === '' ? '' : '-forms' );
 		};
 
+		// The line of chips over the directory of a pool that narrows its rows by them (K.visible): the categories - one of them is pressed, always - and, set apart, the switches. A chip is one button
+		// that turns over (Nino.adminUi.chip): the line makes the categories a choice of one - a press on the one that is pressed leaves it pressed - and gives the directory the rows that are left. The counts of
+		// the categories are those of the source and of the switches, never of the search. The rows go back to the first page, as a choice of the directory's own does; the search and the shape stay
+		const chipsOf = function() {
+
+			const line = el( 'div', 'theme-lab-pool-chips' );
+			const kinds = [];
+			const switches = [];
+
+			// The browser leaves a chip that is partly in view where it is, and the ring of its focus is cut by the line that scrolls: a chip that gets the focus is brought wholly into the line, with the room scroll-padding gives it
+			const seen = function( chip ) {
+
+				chip.addEventListener( 'focus', function() {
+
+					if( typeof chip.scrollIntoView === 'function' )
+						chip.scrollIntoView( { block : 'nearest', inline : 'nearest' } );
+				} );
+
+				return chip;
+			};
+
+			const group = function( label ) {
+
+				const box = el( 'div', 'theme-lab-pool-chip-group' );
+
+				box.setAttribute( 'role', 'group' );
+				box.setAttribute( 'aria-label', label );
+				line.appendChild( box );
+
+				return box;
+			};
+
+			// The state of every chip is the state of P.pick, and the counts are what K.categories() says
+			const paint = function() {
+
+				const options = K.categories() ?? [];
+
+				kinds.forEach( function( one ) {
+
+					const option = options.find( function( found ) { return found.value === one.value } );
+
+					if( option !== undefined )
+						one.chip.textContent = option.label;
+
+					one.chip.setAttribute( 'aria-pressed', one.value === P.pick.category ? 'true' : 'false' );
+				} );
+
+				switches.forEach( function( one ) { one.chip.setAttribute( 'aria-pressed', P.pick[one.key] === true ? 'true' : 'false' ) } );
+			};
+
+			const refresh = function() {
+
+				paint();
+				P.table?.setRows( K.visible() );
+			};
+
+			const options = K.categories();
+
+			if( options !== null ) {
+
+				const kindsBox = group( w('category') );
+
+				options.forEach( function( option ) {
+
+					const chip = Nino.adminUi.chip( option.label, {
+						id				: PREFIX+ 'category-'+ ( option.value === '' ? 'all' : option.value ),
+						pressed		: option.value === P.pick.category,
+						onToggle	: function() {
+
+							// The chip that is pressed stays pressed: nothing changes
+							if( P.pick.category === option.value ) {
+								paint();
+								return;
+							}
+
+							P.pick = Object.assign( {}, P.pick, { category : option.value } );
+							refresh();
+						},
+					} );
+
+					kinds.push( { value : option.value, chip : seen( chip ) } );
+					kindsBox.appendChild( chip );
+				} );
+			}
+
+			const box = group( word('pool/filter') );
+
+			[ { key : 'takeable', text : word('pool/filter/takeable') }, { key : 'loop', text : word('pool/filter/loop') } ].forEach( function( one ) {
+
+				const chip = Nino.adminUi.chip( one.text, {
+					id				: PREFIX+ one.key,
+					pressed		: P.pick[one.key] === true,
+					onToggle	: function( pressed ) {
+
+						P.pick = Object.assign( {}, P.pick, { [one.key] : pressed } );
+						refresh();
+					},
+				} );
+
+				switches.push( { key : one.key, chip : seen( chip ) } );
+				box.appendChild( chip );
+			} );
+
+			return { el : line };
+		};
+
 		const draw = function() {
 
 			if( P.mount === null )
@@ -1257,20 +1366,31 @@
 			const categories = K.categories();
 
 			// A category the rows have none of is not kept: the choice goes back to all
-			if( categories !== null && categories.some( function( one ) { return one.value === ( P.held.category ?? '' ) } ) === false )
+			if( categories !== null && typeof K.visible !== 'function' && categories.some( function( one ) { return one.value === ( P.held.category ?? '' ) } ) === false )
 				P.held = Object.assign( {}, P.held, { category : '' } );
 
 			P.held = K.keep( P.held );
+
+			// The chips say the category and the switches; the directory is given the rows they leave. A place and the forms of one block have no choice of the category
+			if( typeof K.visible === 'function' ) {
+
+				if( categories === null || categories.some( function( one ) { return one.value === P.pick.category } ) === false )
+					P.pick = Object.assign( {}, P.pick, { category : '' } );
+
+				P.chips = chipsOf();
+				P.body.appendChild( P.chips.el );
+			}
+
 			P.body.appendChild( mount );
 
 			P.table = Nino.adminUi.directory( {
 				mount		: mount,
-				rows		: P.rows,
+				rows		: typeof K.visible === 'function' ? K.visible() : P.rows,
 				rowKey	: 'id',
 				columns	: K.columns( nameCell, pickOf ),
 				labels	: { search : w('search'), get empty() { return K.empty() }, noMatch : w('nomatch') },
 				// The rows of a place are of one category: there is no choice of it
-				category	: categories === null ? undefined : {
+				category	: categories === null || typeof K.visible === 'function' ? undefined : {
 					id			: PREFIX+ 'category',
 					label		: w('category'),
 					value		: P.held.category ?? '',
@@ -1418,6 +1538,7 @@
 			P.line = null;
 			P.body = null;
 			P.step = null;
+			P.chips = null;
 			P.dialog = null;
 			P.pressed = '';
 			P.entry = false;
@@ -1459,6 +1580,7 @@
 			P.held = kept === undefined ? {} : kept.held;
 			P.source = kept === undefined ? '' : kept.source;
 			P.view = kept === undefined ? K.view : kept.view;
+			P.pick = Object.assign( { category : '', takeable : false, loop : false }, kept?.pick );
 			arrange();
 
 			// The component of a view is chosen for this opening alone: what the hand had chosen is back at the next opening, unless the hand chose in the window
@@ -1523,7 +1645,7 @@
 
 					P.before = null;
 					if( P.only === '' )
-						P.memory[P.scope] = { held : P.held, source : P.source, view : P.view };
+						P.memory[P.scope] = { held : P.held, source : P.source, view : P.view, pick : P.pick };
 
 					P.done = null;
 					teardown();
@@ -1652,6 +1774,9 @@
 						formKey			: String( form.key ),
 						formText		: forms.length > 1 ? label : name,
 						formHidden	: form.hidden === true,
+						// The features the form needs that are off - [ { key, name } ] - and whether it loops over elements: the list says it, and the picture does not have to
+						missing			: Array.isArray( form.missing ) === true ? form.missing : [],
+						loop				: form.loop === true,
 						// The column of the boxes draws a node, and has a value all the same: a cell with none is empty, and the table shows no empty cell of a card (a window up to 40rem) - the box would be gone
 						pick				: name,
 						title				: forms.length > 1 ? word( 'pool/tile/title', name, label ) : name,
@@ -1693,6 +1818,10 @@
 		// What stands of a form that has no picture: the kernel does not read its block, a picture of the block said that it is refused, or a feature the form needs is off. One that is none of these has no word here
 		const stateOf = function( row ) {
 
+			// The list says which features a form needs that are off: the tile is grey as it is drawn and says them, and its picture is never asked for
+			if( row.missing.length > 0 )
+				return word( 'pool/tile/needs', row.missing.map( function( one ) { return one.name !== '' ? one.name : one.key } ).join(', ') );
+
 			if( row.reason !== '' )
 				return word( 'blocks/state/refused', row.reason );
 
@@ -1720,7 +1849,18 @@
 			return P.rows.filter( function( row ) { return inChoice( row, P.source ) } );
 		};
 
-		// The categories of the rows of the source with how many each has: the ones of the lab first, in its order, then what else is there
+		// Whether the switches leave a row. Compatible: no feature is missing, the kernel reads the block and no picture refused it (takeable() says all three). A picture that refuses a form after the switch is on does not
+		// take its tile away under the pointer: the row is gone with the next choice of a chip or of the source, which is when the rows are chosen anew
+		const switched = function( row ) {
+			return ( P.pick.takeable !== true || takeable( row ) === true ) && ( P.pick.loop !== true || row.loop === true );
+		};
+
+		// The rows the chips leave, for the directory, which narrows them further by the source and the search
+		const visible = function() {
+			return P.rows.filter( function( row ) { return switched( row ) === true && ( P.pick.category === '' || row.category === P.pick.category ) } );
+		};
+
+		// The categories of the rows of the source: the ones of the lab first, in its order, then what else is there. Each has the number of its forms that the switches leave, and a category with none stays with 0
 		const categoryOptions = function() {
 
 			// A place has one category: its rows are the header or the footer, and there is nothing to choose; nor have the forms of one block
@@ -1731,11 +1871,12 @@
 			const known = Array.isArray( P.lab.data.blockMeta?.categories ) === true ? P.lab.data.blockMeta.categories : [];
 			const counts = {};
 
-			rows.forEach( function( row ) { counts[row.category] = ( counts[row.category] ?? 0 ) + 1 } );
+			rows.forEach( function( row ) { counts[row.category] = counts[row.category] ?? 0 } );
+			rows.filter( switched ).forEach( function( row ) { counts[row.category]++ } );
 
 			const keys = known.filter( function( key ) { return counts[key] !== undefined } ).concat( Object.keys( counts ).filter( function( key ) { return known.indexOf( key ) === -1 } ).sort() );
 
-			return [ { value : '', label : word( 'pool/category/all', rows.length ) } ].concat( keys.map( function( key ) { return { value : key, label : word( 'pool/category/choice', categoryText( key ), counts[key] ) } } ) );
+			return [ { value : '', label : word( 'pool/category/all', rows.filter( switched ).length ) } ].concat( keys.map( function( key ) { return { value : key, label : word( 'pool/category/choice', categoryText( key ), counts[key] ) } } ) );
 		};
 
 		const sourceOptions = function() {
@@ -2083,6 +2224,7 @@
 			// Only a block of the own pool is deleted: the button is not there for any other, and the server checks it too
 			removable	: function( row ) { return row.kind === 'pool' && row.own === true },
 			categories	: categoryOptions,
+			visible		: visible,
 			filters	: function() {
 
 				return [ {
@@ -2104,7 +2246,8 @@
 					{ key : 'sourceName', label : word('pool/col/source'), render : sourceCell },
 				];
 			},
-			empty		: function() { return word( P.source === 'pool|pool' || P.rows.length === 0 ? 'pool/empty' : 'pool/none' ) },
+			// The directory says this where no row is left: the chips may leave none of a source that has some
+			empty		: function() { return inSource().length > 0 ? word('pool/nomatch') : word( P.source === 'pool|pool' || P.rows.length === 0 ? 'pool/empty' : 'pool/none' ) },
 			notes		: notesOf,
 			copy		: copy,
 			duplicate	: duplicate,

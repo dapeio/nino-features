@@ -6868,6 +6868,13 @@ const placeWorld = function( place, data ) {
 const poolTiles = function( w ) { return findAll( poolIn( w ), function( n ) { return n.tagName === 'LI' && n.dataset !== undefined && n.dataset.poolRow !== undefined } ).map( function( n ) { return n.dataset.poolRow } ).sort() };
 const poolField = function( w, id ) { return findAll( poolIn( w ), function( n ) { return n.id === id } )[0] };
 const poolOptions = function( w, id ) { return Array.from( findAll( poolField( w, id ), function( n ) { return n.tagName === 'OPTION' } ) ).map( function( n ) { return n.textContent } ) };
+// The chips over the directory: the group a line has by its name, its buttons, their texts, and the ones that are pressed
+const poolGroup = function( w, key ) { return findAll( poolIn( w ), function( n ) { return n.tagName === 'DIV' && n.getAttribute('role') === 'group' && n.getAttribute('aria-label') === T( key ) } )[0] };
+const poolChips = function( w, key ) { const group = poolGroup( w, key ); return group === undefined ? [] : findAll( group, function( n ) { return n.tagName === 'BUTTON' } ) };
+const chipTexts = function( w, key ) { return poolChips( w, key ).map( function( n ) { return n.textContent } ) };
+const chipsPressed = function( w, key ) { return poolChips( w, key ).filter( function( n ) { return n.getAttribute('aria-pressed') === 'true' } ).map( function( n ) { return n.textContent } ) };
+const categoryChip = function( w, value ) { return poolField( w, 'theme-lab-pool-category-'+ ( value === '' ? 'all' : value ) ) };
+const pressCategory = function( w, value ) { fire( categoryChip( w, value ), 'click' ) };
 const poolSearch = function( w ) { return findAll( poolIn( w ), function( n ) { return n.tagName === 'INPUT' && n.type === 'search' } )[0] };
 const poolShapes = function( w ) { return findAll( poolIn( w ), function( n ) { return n.tagName === 'BUTTON' && String( n.className ).split(' ').indexOf('nino-admin-views-button') !== -1 } ) };
 const poolPicture = function( w, source, key, form = '' ) { return findAll( tileOf( w, source, key, form ), function( n ) { return String( n.className ).split(' ').indexOf('theme-lab-pool-picture') !== -1 } )[0] };
@@ -6877,7 +6884,7 @@ const shutPool = function( w ) { fire( findAll( lightbox( w ), function( n ) { r
 	// From Blocks the window holds the blocks of the pages: no tile of a header or a footer, no choice of the category for them, and the counts are those of the pages
 	const w = poolWorld( PLACE_POOL() );
 	const f = w.h.ui.format;
-	const labels = poolOptions( w, 'theme-lab-pool-category' );
+	const labels = chipTexts( w, 'pool/category' );
 
 	check( 'from Blocks the window is titled Import blocks and has no tile of a header or a footer, whichever source it is of', text( lightbox( w ) ).indexOf( T('pool/title') ) !== -1 && poolTiles( w ).length === 6
 		&& [ 'bar-foot', 'plain-foot', 'head-line' ].every( function( key ) { return tileOf( w, 'pool|pool', key ) === undefined } ) && [ 'stock-foot', 'stock-head' ].every( function( key ) { return tileOf( w, 'own|stock', key ) === undefined } ) );
@@ -6893,7 +6900,7 @@ for( const place of [ 'footer', 'header' ] ) {
 	const wanted = place === 'footer' ? [ 'own|stock|stock-foot|', 'pool|pool|bar-foot|', 'pool|pool|bar-foot|wide', 'pool|pool|plain-foot|' ] : [ 'own|stock|stock-head|', 'pool|pool|head-line|', 'pool|pool|head-line|lite' ];
 
 	check( 'from the list of the '+ place+ ' the window is titled '+ T( 'pool/title/'+ place )+ ' and has a tile for each form of each block of that place, the forms of a block together, and no other', text( lightbox( w ) ).indexOf( T( 'pool/title/'+ place ) ) !== -1 && poolTiles( w ).join() === wanted.join() );
-	check( '...there is one category and so no choice of it, the source and the search are there, and the request has no word of the place: the server does not choose', poolField( w, 'theme-lab-pool-category' ) === undefined && poolField( w, 'theme-lab-pool-source' ) !== undefined && poolSearch( w ) !== undefined
+	check( '...there is one category and so no choice of it, the source and the search are there, and the request has no word of the place: the server does not choose', poolGroup( w, 'pool/category' ) === undefined && poolGroup( w, 'pool/filter' ) !== undefined && poolField( w, 'theme-lab-pool-source' ) !== undefined && poolSearch( w ) !== undefined
 		&& w.asked.length === 1 && w.asked[0].action === 'theme-lab/pool-list' && JSON.stringify( w.asked[0].payload ) === '{}' );
 	check( '...the source counts the forms of the place alone', poolOptions( w, 'theme-lab-pool-source' )[0] === f( T('pool/source/all'), wanted.length ) );
 	check( '...Download pool is there as it is in every window of the pool', findAll( lightbox( w ), function( n ) { return n.tagName === 'BUTTON' && n.textContent.trim() === T('pool/download') } ).length === 1 );
@@ -7095,28 +7102,28 @@ for( const place of [ 'footer', 'header' ] ) {
 	const tiles = function() { return findAll( poolIn( w ), function( n ) { return n.tagName === 'LI' && n.dataset !== undefined && n.dataset.poolRow !== undefined } ) };
 	const fmt = w.h.ui.format;
 
-	check( 'the categories are listed with how many blocks each has, all of them first, the categories of the lab in its order and then what else there is', labels('theme-lab-pool-category').join() === [ fmt( T('pool/category/all'), 6 ), fmt( T('pool/category/choice'), T('blocks/category/intro'), 3 ), fmt( T('pool/category/choice'), T('blocks/category/content'), 2 ), fmt( T('pool/category/choice'), T('blocks/category/trust'), 1 ) ].join() );
+	check( 'the categories are listed with how many blocks each has, all of them first, the categories of the lab in its order and then what else there is', chipTexts( w, 'pool/category' ).join() === [ fmt( T('pool/category/all'), 6 ), fmt( T('pool/category/choice'), T('blocks/category/intro'), 3 ), fmt( T('pool/category/choice'), T('blocks/category/content'), 2 ), fmt( T('pool/category/choice'), T('blocks/category/trust'), 1 ) ].join() );
 	check( '...the sources are listed with the name and the number of their blocks: all of them, the pool, the themes together and each theme by its name', labels('theme-lab-pool-source').join() === [ fmt( T('pool/source/all'), 6 ), fmt( T('pool/source/choice'), 'Block pool', 2 ), fmt( T('pool/source/themes'), 4 ), fmt( T('pool/source/choice'), 'Stock', 3 ), fmt( T('pool/source/choice'), 'Nino', 1 ) ].join() && tiles().length === 6 );
 
 	choose( select('theme-lab-pool-source'), 'own|stock' );
 	w.rest();
 
-	check( 'a source that is chosen narrows the tiles to its blocks and gives the categories the counts of that source', tiles().length === 3 && labels('theme-lab-pool-category').join() === [ fmt( T('pool/category/all'), 3 ), fmt( T('pool/category/choice'), T('blocks/category/intro'), 1 ), fmt( T('pool/category/choice'), T('blocks/category/content'), 1 ), fmt( T('pool/category/choice'), T('blocks/category/trust'), 1 ) ].join() );
+	check( 'a source that is chosen narrows the tiles to its blocks and gives the categories the counts of that source', tiles().length === 3 && chipTexts( w, 'pool/category' ).join() === [ fmt( T('pool/category/all'), 3 ), fmt( T('pool/category/choice'), T('blocks/category/intro'), 1 ), fmt( T('pool/category/choice'), T('blocks/category/content'), 1 ), fmt( T('pool/category/choice'), T('blocks/category/trust'), 1 ) ].join() );
 
-	choose( select('theme-lab-pool-category'), 'trust' );
+	pressCategory( w, 'trust' );
 	check( 'a category narrows the tiles of the source', tiles().length === 1 && tiles()[0].dataset.poolRow === 'own|stock|top-bar|' );
 
 	choose( select('theme-lab-pool-source'), '@themes' );
 	w.rest();
-	check( 'the themes together are every source but the pool: the counts of the categories are those of the four blocks of the themes, and the category that is chosen narrows them', labels('theme-lab-pool-category')[0] === fmt( T('pool/category/all'), 4 ) && tiles().length === 1 && tiles()[0].dataset.poolRow === 'own|stock|top-bar|' );
-	choose( select('theme-lab-pool-category'), '' );
+	check( 'the themes together are every source but the pool: the counts of the categories are those of the four blocks of the themes, and the category that is chosen narrows them', chipTexts( w, 'pool/category' )[0] === fmt( T('pool/category/all'), 4 ) && tiles().length === 1 && tiles()[0].dataset.poolRow === 'own|stock|top-bar|' );
+	pressCategory( w, '' );
 	check( '...without a category they are four tiles and none of them is of the pool', tiles().length === 4 && tiles().every( function( one ) { return one.dataset.poolRow.indexOf('pool|') !== 0 } ) );
-	choose( select('theme-lab-pool-category'), 'trust' );
+	pressCategory( w, 'trust' );
 
 	choose( select('theme-lab-pool-source'), '' );
 	w.rest();
-	check( 'all sources once more: the category stays, with the counts of all of them', tiles().length === 1 && labels('theme-lab-pool-category')[0] === fmt( T('pool/category/all'), 6 ) );
-	choose( select('theme-lab-pool-category'), '' );
+	check( 'all sources once more: the category stays, with the counts of all of them', tiles().length === 1 && chipTexts( w, 'pool/category' )[0] === fmt( T('pool/category/all'), 6 ) );
+	pressCategory( w, '' );
 
 	const shapes = findAll( poolIn( w ), function( n ) { return n.tagName === 'BUTTON' && String( n.className ).split(' ').indexOf('nino-admin-views-button') !== -1 } );
 	const grid = function() { return findAll( poolIn( w ), function( n ) { return n.tagName === 'UL' && String( n.className ).indexOf('nino-admin-tiles') !== -1 } )[0] };
@@ -7231,7 +7238,7 @@ for( const place of [ 'footer', 'header' ] ) {
 	const labels = function( id ) { return Array.from( findAll( select( id ), function( n ) { return n.tagName === 'OPTION' } ) ).map( function( n ) { return n.textContent } ) };
 	const fmt = w.h.ui.format;
 	const counted = function() {
-		return labels('theme-lab-pool-category').join() === [ fmt( T('pool/category/all'), 8 ), fmt( T('pool/category/choice'), T('blocks/category/intro'), 5 ), fmt( T('pool/category/choice'), T('blocks/category/content'), 2 ), fmt( T('pool/category/choice'), T('blocks/category/trust'), 1 ) ].join()
+		return chipTexts( w, 'pool/category' ).join() === [ fmt( T('pool/category/all'), 8 ), fmt( T('pool/category/choice'), T('blocks/category/intro'), 5 ), fmt( T('pool/category/choice'), T('blocks/category/content'), 2 ), fmt( T('pool/category/choice'), T('blocks/category/trust'), 1 ) ].join()
 			&& labels('theme-lab-pool-source').join() === [ fmt( T('pool/source/all'), 8 ), fmt( T('pool/source/choice'), 'Block pool', 2 ), fmt( T('pool/source/themes'), 6 ), fmt( T('pool/source/choice'), 'Stock', 5 ), fmt( T('pool/source/choice'), 'Nino', 1 ) ].join();
 	};
 
@@ -7485,7 +7492,7 @@ const listed = function( w ) { return w.requests.filter( function( r ) { return 
 	const rowIds = function() { return findAll( lightbox( w ), function( n ) { return n.tagName === 'LI' && n.dataset !== undefined && n.dataset.poolRow !== undefined } ).map( function( n ) { return n.dataset.poolRow } ).sort() };
 
 	check( 'from the forms of a block the window holds the forms of that key alone: Select all and Import are in the bar, Import waits, and the title says forms', allOf( w ) !== undefined && importOf( w ) !== undefined && importOf( w ).disabled === true && text( lightbox( w ) ).indexOf( T('pool/title/forms') ) !== -1 );
-	check( '...the source and the search are there, and no choice of the category: the forms have one', poolField( w, 'theme-lab-pool-source' ) !== undefined && poolSearch( w ) !== undefined && poolField( w, 'theme-lab-pool-category' ) === undefined && w.h.doc.activeElement === poolSearch( w ) );
+	check( '...the source and the search are there, and no choice of the category: the forms have one', poolField( w, 'theme-lab-pool-source' ) !== undefined && poolSearch( w ) !== undefined && poolGroup( w, 'pool/category' ) === undefined && poolGroup( w, 'pool/filter' ) !== undefined && w.h.doc.activeElement === poolSearch( w ) );
 	check( '...it holds the forms of the blocks of that key from every source - three sources - and of no other block', rowIds().join() === [ 'own|stock|preise|', 'own|stock|preise|vier', 'own|stock|preise|wide', 'pool|pool|preise|', 'pool|pool|preise|lite', 'shipped|nino|preise|' ].sort().join() );
 	check( '...each form has a box, and the forms of a source are named with it', rowIds().every( function( id ) { return pickIn( w, id.split('|').slice( 0, 2 ).join('|'), 'preise', id.split('|')[3] ) !== undefined } ) && text( tileOf( w, 'pool|pool', 'preise', 'lite' ) ).indexOf( 'Block pool' ) !== -1 );
 	tickBox( pickIn( w, 'pool|pool', 'preise', 'lite' ) );
@@ -7609,10 +7616,10 @@ const listed = function( w ) { return w.requests.filter( function( r ) { return 
 	w.rest();
 	check( '...the choice is back in the boxes when the search is cleared, and counts three', pickIn( w, 'pool|pool', 'b-00' ).checked === true && pickIn( w, 'pool|pool', 'b-02' ).checked === true && ticked() === fmt( T('pool/forms/ticked'), 3 ) );
 
-	choose( select('theme-lab-pool-category'), 'content' );
+	pressCategory( w, 'content' );
 	w.rest();
 	check( 'a category that hides the forms leaves the choice: the two forms of the other category are hidden, and the count stays three', tileOf( w, 'pool|pool', 'b-00' ) === undefined && ticked() === fmt( T('pool/forms/ticked'), 3 ) && pickIn( w, 'own|stock', 'b-29' ).checked === true );
-	choose( select('theme-lab-pool-category'), '' );
+	pressCategory( w, '' );
 	w.rest();
 	choose( select('theme-lab-pool-source'), 'own|stock' );
 	w.rest();
@@ -7759,6 +7766,227 @@ const listed = function( w ) { return w.requests.filter( function( r ) { return 
 	shutPool( w );
 	reopen( { scope : 'page' } );
 	check( 'the window of the forms leaves its search and its source out of the window of the blocks: it is as the hand left it', poolSearch( w ).value === 'solo' && poolField( w, 'theme-lab-pool-source' ).value === '' && poolTiles( w ).join() === 'pool|pool|solo|' );
+}
+
+// The forms of the pool as the list of the server says them: the features a form needs that are off, and whether it loops over elements
+const FILTER_POOL = function() {
+
+	const data = POOL();
+	const form = function( key, label, missing, loop ) { return { key : key, label : label, missing : missing, loop : loop } };
+	const slider = { key : 'slider', name : 'Slider' };
+	const gallery = { key : 'gallery', name : 'Gallery' };
+
+	data.blocks[1].forms = [ form( '', 'Solo', [], false ), form( 'wide', 'Wide', [ slider, gallery ], false ) ];
+	data.blocks[2].forms = [ form( '', 'Hero A', [], true ), form( 'wide', 'Wide', [], false ) ];
+	data.blocks[3].forms = [ form( '', 'Top bar', [ slider ], true ) ];
+
+	return data;
+};
+
+{
+	// The chips over the directory: the categories - one is pressed - and, in a group of their own, the two switches Compatible and With loop
+	// Rows: pool hero-a (intro), pool solo (content) and its form wide (content, needs Slider and Gallery), stock hero-a (intro, loops) and its form wide (intro), stock top-bar (trust, needs Slider, loops),
+	// stock broken (content, the kernel does not read it), nino hero-a (intro)
+	const w = poolWorld( FILTER_POOL() );
+	const fmt = w.h.ui.format;
+	const cats = function( all, intro, content, trust ) {
+		return [ fmt( T('pool/category/all'), all ), fmt( T('pool/category/choice'), T('blocks/category/intro'), intro ), fmt( T('pool/category/choice'), T('blocks/category/content'), content ), fmt( T('pool/category/choice'), T('blocks/category/trust'), trust ) ];
+	};
+	const flip = function( key ) { fire( poolField( w, 'theme-lab-pool-'+ key ), 'click' ) };
+
+	check( 'the line has two groups with a name each - the categories and the filters - and the filters are two chips, Compatible and With loop, none of them pressed', poolGroup( w, 'pool/category' ) !== undefined && poolGroup( w, 'pool/filter' ) !== undefined
+		&& chipTexts( w, 'pool/filter' ).join() === [ T('pool/filter/takeable'), T('pool/filter/loop') ].join() && chipsPressed( w, 'pool/filter' ).length === 0 && T('pool/filter/takeable') !== T('pool/filter/loop') && T('pool/filter/takeable') !== '' );
+	check( '...exactly one category is pressed, all of them, and it counts every form', chipTexts( w, 'pool/category' ).join() === cats( 8, 4, 3, 1 ).join() && chipsPressed( w, 'pool/category' ).join() === cats( 8, 4, 3, 1 )[0] && poolTiles( w ).length === 8 );
+
+	pressCategory( w, 'intro' );
+	check( 'a press on a category presses it and lets go of the one that was pressed: the tiles are the forms of that category', chipsPressed( w, 'pool/category' ).join() === cats( 8, 4, 3, 1 )[1] && poolTiles( w ).length === 4 && poolTiles( w ).every( function( id ) { return id.split('|')[2] === 'hero-a' } ) );
+	pressCategory( w, 'intro' );
+	check( 'a press on the category that is pressed leaves it pressed and changes nothing', chipsPressed( w, 'pool/category' ).join() === cats( 8, 4, 3, 1 )[1] && poolTiles( w ).length === 4 && categoryChip( w, 'intro' ).getAttribute('aria-pressed') === 'true' );
+	pressCategory( w, '' );
+
+	flip( 'takeable' );
+	check( 'Compatible leaves the forms that can be imported: none that needs a feature, none of a block the kernel does not read', poolTiles( w ).join() === [ 'own|stock|hero-a|', 'own|stock|hero-a|wide', 'pool|pool|hero-a|', 'pool|pool|solo|', 'shipped|nino|hero-a|' ].join() && chipsPressed( w, 'pool/filter' ).join() === T('pool/filter/takeable') );
+	check( '...the counts of the categories are those of the forms it leaves, and a category with none stays, with 0, and can be pressed', chipTexts( w, 'pool/category' ).join() === cats( 5, 4, 1, 0 ).join() );
+	pressCategory( w, 'trust' );
+	check( '...a category that nothing is left of shows the sentence of the directory, and the chips stay', poolTiles( w ).length === 0 && text( poolIn( w ) ).indexOf( T('pool/nomatch') ) !== -1 && chipsPressed( w, 'pool/category' ).join() === cats( 5, 4, 1, 0 )[3] );
+	pressCategory( w, '' );
+	flip( 'takeable' );
+	check( 'a second press turns the switch off: every form is back', poolTiles( w ).length === 8 && chipsPressed( w, 'pool/filter' ).length === 0 && chipTexts( w, 'pool/category' ).join() === cats( 8, 4, 3, 1 ).join() );
+
+	flip( 'loop' );
+	check( 'With loop leaves the forms that loop over elements, and the counts follow', poolTiles( w ).join() === [ 'own|stock|hero-a|', 'own|stock|top-bar|' ].join() && chipTexts( w, 'pool/category' ).join() === cats( 2, 1, 0, 1 ).join() && chipsPressed( w, 'pool/filter' ).join() === T('pool/filter/loop') );
+	flip( 'takeable' );
+	check( 'both switches narrow together: a form that loops and can be imported', poolTiles( w ).join() === 'own|stock|hero-a|' && chipTexts( w, 'pool/category' ).join() === cats( 1, 1, 0, 0 ).join() );
+	flip( 'loop' );
+	flip( 'takeable' );
+
+	typeInto( poolSearch( w ), 'wide' );
+	w.rest();
+	check( 'the counts of the categories are not those of the search', poolTiles( w ).join() === [ 'own|stock|hero-a|wide', 'pool|pool|solo|wide' ].join() && chipTexts( w, 'pool/category' ).join() === cats( 8, 4, 3, 1 ).join() );
+	typeInto( poolSearch( w ), '' );
+	w.rest();
+	choose( poolField( w, 'theme-lab-pool-source' ), 'own|stock' );
+	w.rest();
+	flip( 'takeable' );
+	check( 'the counts are those of the source and of the switches: one source with Compatible', chipTexts( w, 'pool/category' ).join() === cats( 2, 2, 0, 0 ).join() && poolTiles( w ).join() === [ 'own|stock|hero-a|', 'own|stock|hero-a|wide' ].join() );
+	choose( poolField( w, 'theme-lab-pool-source' ), '' );
+	w.rest();
+	flip( 'takeable' );
+	check( 'the counts are those of all the sources with the switch turned off and the source left', chipTexts( w, 'pool/category' ).join() === cats( 8, 4, 3, 1 ).join() && poolTiles( w ).length === 8 );
+}
+
+{
+	// Compatible also leaves out a block that a picture refused, but takes no tile away under the hand: the form is gone with the next choice of a filter
+	const w = poolWorld( FILTER_POOL() );
+	const pictureOf = function( source, key, form ) { return findAll( tileOf( w, source, key, form ), function( n ) { return String( n.className ).split(' ').indexOf('theme-lab-pool-picture') !== -1 } )[0] };
+
+	fire( poolField( w, 'theme-lab-pool-takeable' ), 'click' );
+	w.see( [ pictureOf( 'pool|pool', 'hero-a', '' ) ] );
+	w.reply( 'theme-lab/pool-tile', 200, { state : 'refused', reason : 'the block names no place' } );
+	check( 'a picture that refuses a form while Compatible is on leaves its tile where it is, grey', tileOf( w, 'pool|pool', 'hero-a', '' ) !== undefined && String( tileOf( w, 'pool|pool', 'hero-a', '' ).className ).indexOf('theme-lab-pool-tile--off') !== -1 );
+	pressCategory( w, 'intro' );
+	check( '...and the next choice of a chip leaves it out', tileOf( w, 'pool|pool', 'hero-a', '' ) === undefined && poolTiles( w ).join() === [ 'own|stock|hero-a|', 'own|stock|hero-a|wide', 'shipped|nino|hero-a|' ].join() );
+}
+
+{
+	// A form that needs a feature that is off is grey as it is drawn, says which, and its picture is never asked for
+	const w = poolWorld( FILTER_POOL() );
+	const fmt = w.h.ui.format;
+	const pictureOf = function( source, key, form ) { return findAll( tileOf( w, source, key, form ), function( n ) { return String( n.className ).split(' ').indexOf('theme-lab-pool-picture') !== -1 } )[0] };
+	const off = tileOf( w, 'pool|pool', 'solo', 'wide' );
+
+	check( 'the tile of a form that needs features is grey in its first drawing, with its sentence and the names of the features in it, and has no box and no button over the picture', String( off.className ).split(' ').indexOf('theme-lab-pool-tile--off') !== -1
+		&& text( pictureOf( 'pool|pool', 'solo', 'wide' ) ).indexOf( fmt( T('pool/tile/needs'), 'Slider, Gallery' ) ) !== -1 && pickIn( w, 'pool|pool', 'solo', 'wide' ) === undefined && quietIn( off ) === undefined );
+	check( '...the sentence takes the names - it is not the sentence of a form that says nothing - and the tiles of the other forms are not grey', T('pool/tile/needs').indexOf('%s') !== -1 && T('pool/tile/needs') !== T('pool/tile/off')
+		&& String( tileOf( w, 'pool|pool', 'solo', '' ).className ).indexOf('theme-lab-pool-tile--off') === -1 && pickIn( w, 'pool|pool', 'solo', '' ) !== undefined );
+	check( '...its picture is not looked at, the pictures of the others are', w.looked.indexOf( pictureOf( 'pool|pool', 'solo', 'wide' ) ) === -1 && w.looked.indexOf( pictureOf( 'pool|pool', 'solo', '' ) ) !== -1 );
+
+	w.see( Array.from( w.looked ) );
+	check( 'the pictures that are seen are asked for, and none of the forms that need features', w.requests.filter( function( r ) { return r.action === 'theme-lab/pool-tile' } ).length > 0
+		&& w.requests.every( function( r ) { return r.action !== 'theme-lab/pool-tile' || ( r.payload.block !== 'top-bar' && ( r.payload.block !== 'solo' || r.payload.variant !== 'wide' ) ) } ) );
+	check( '...a form that needs a feature has no box to tick, and the bar does not count it', pickIn( w, 'own|stock', 'top-bar', '' ) === undefined && countOf( w ).textContent.trim() === T('pool/forms/ticked/none') );
+}
+
+{
+	// The table says it too, from the first drawing: nothing was asked of a picture before
+	const w = poolWorld( FILTER_POOL() );
+	const fmt = w.h.ui.format;
+
+	fire( poolShapes( w )[2], 'click' );
+	w.rest();
+
+	const row = function( source, key, form ) { return findAll( poolIn( w ), function( n ) { return n.tagName === 'TR' && n.dataset !== undefined && n.dataset.row === source+ '|'+ key+ '|'+ form } )[0] };
+
+	check( 'a row of the table of a form that needs features says which, with no picture asked for', text( row( 'pool|pool', 'solo', 'wide' ) ).indexOf( fmt( T('pool/tile/needs'), 'Slider, Gallery' ) ) !== -1 && text( row( 'own|stock', 'top-bar', '' ) ).indexOf( fmt( T('pool/tile/needs'), 'Slider' ) ) !== -1
+		&& text( row( 'pool|pool', 'solo', '' ) ).indexOf( T('pool/tile/needs').split('%s')[0] ) === -1 && none( w, 'theme-lab/pool-tile' ) );
+}
+
+{
+	// What is ticked stays ticked where a switch or a chip hides it, and counts
+	const w = poolWorld( FILTER_POOL() );
+	const fmt = w.h.ui.format;
+	const ticked = function() { return countOf( w ).textContent.trim() };
+
+	w.h.ui.say = function() {};
+	tickBox( pickIn( w, 'own|stock', 'hero-a', 'wide' ) );
+	tickBox( pickIn( w, 'pool|pool', 'hero-a', '' ) );
+	fire( poolField( w, 'theme-lab-pool-loop' ), 'click' );
+	check( 'With loop hides the forms that are ticked: the count stays two', tileOf( w, 'own|stock', 'hero-a', 'wide' ) === undefined && tileOf( w, 'pool|pool', 'hero-a', '' ) === undefined && ticked() === fmt( T('pool/forms/ticked'), 2 ) );
+	pressCategory( w, 'trust' );
+	check( '...and a category that has none of them leaves them in the count too', ticked() === fmt( T('pool/forms/ticked'), 2 ) );
+	fire( poolField( w, 'theme-lab-pool-takeable' ), 'click' );
+	check( '...and Compatible as well', ticked() === fmt( T('pool/forms/ticked'), 2 ) );
+	fire( poolField( w, 'theme-lab-pool-loop' ), 'click' );
+	fire( poolField( w, 'theme-lab-pool-takeable' ), 'click' );
+	pressCategory( w, '' );
+	check( 'the boxes are ticked when the forms are back', pickIn( w, 'own|stock', 'hero-a', 'wide' ).checked === true && pickIn( w, 'pool|pool', 'hero-a', '' ).checked === true && ticked() === fmt( T('pool/forms/ticked'), 2 ) );
+
+	// Import takes the forms that are ticked while the chips hide them
+	fire( poolField( w, 'theme-lab-pool-loop' ), 'click' );
+	pressCategory( w, 'trust' );
+	w.requests.length = 0;
+	importOf( w ).click();
+	check( 'Import takes the forms that are ticked where the chips hide them: the first block is sent with its form', w.requests.length === 1 && w.requests[0].action === 'theme-lab/pool-take' && w.requests[0].payload.kind === 'pool' && w.requests[0].payload.block === 'hero-a' && JSON.stringify( w.requests[0].payload.forms ) === JSON.stringify( [ '' ] ) );
+}
+
+{
+	// The category and the switches are kept for each kind of call, as the source and the search are; a window for the forms of one block starts with the switches off and keeps nothing
+	const w = poolWorld( FILTER_POOL() );
+	const reopen = function( options ) { w.h.admin['theme-lab'].pool.open( idOf( w, 'theme-lab-bar-import' ), function() {}, options ) };
+
+	pressCategory( w, 'intro' );
+	fire( poolField( w, 'theme-lab-pool-takeable' ), 'click' );
+	shutPool( w );
+	reopen( { scope : 'page' } );
+	check( 'the category and the switch are there when the window is opened next', chipsPressed( w, 'pool/category' ).length === 1 && categoryChip( w, 'intro' ).getAttribute('aria-pressed') === 'true' && chipsPressed( w, 'pool/filter' ).join() === T('pool/filter/takeable')
+		&& poolTiles( w ).join() === [ 'own|stock|hero-a|', 'own|stock|hero-a|wide', 'pool|pool|hero-a|', 'shipped|nino|hero-a|' ].join() );
+	shutPool( w );
+	reopen( { scope : 'page', block : 'hero-a' } );
+	check( 'the window for the forms of a block starts with the switches off, and has no categories', chipsPressed( w, 'pool/filter' ).length === 0 && poolGroup( w, 'pool/category' ) === undefined );
+	fire( poolField( w, 'theme-lab-pool-loop' ), 'click' );
+	shutPool( w );
+	reopen( { scope : 'page' } );
+	check( '...and takes nothing into the window of the blocks and leaves nothing in it', chipsPressed( w, 'pool/filter' ).join() === T('pool/filter/takeable') && categoryChip( w, 'intro' ).getAttribute('aria-pressed') === 'true' );
+	shutPool( w );
+	reopen( { scope : 'footer' } );
+	check( 'the window of another kind of call has its own, and the switches that work there are the same two', chipsPressed( w, 'pool/filter' ).length === 0 && poolGroup( w, 'pool/filter' ) !== undefined && poolGroup( w, 'pool/category' ) === undefined );
+}
+
+{
+	// A header and a footer: no categories, the switches there and at work
+	const data = PLACE_POOL();
+	const head = data.blocks.find( function( block ) { return block.side === 'header' && block.key === 'head-line' } );
+
+	head.forms = head.forms.map( function( one, at ) { return Object.assign( one, at === 0 ? { missing : [ { key : 'slider', name : 'Slider' } ], loop : false } : { missing : [], loop : true } ) } );
+
+	const w = placeWorld( 'header', data );
+	const before = poolTiles( w ).length;
+
+	check( 'in the window of the headers there are the switches and no categories', poolGroup( w, 'pool/filter' ) !== undefined && poolGroup( w, 'pool/category' ) === undefined && before === 3 );
+	fire( poolField( w, 'theme-lab-pool-takeable' ), 'click' );
+	check( '...Compatible leaves out the form that needs a feature', poolTiles( w ).length === before - 1 && tileOf( w, 'pool|pool', 'head-line', '' ) === undefined );
+	fire( poolField( w, 'theme-lab-pool-takeable' ), 'click' );
+	fire( poolField( w, 'theme-lab-pool-loop' ), 'click' );
+	check( '...and With loop the forms that loop', poolTiles( w ).join() === 'pool|pool|head-line|lite' );
+}
+
+{
+	// A choice of a chip is a new set of rows: it starts on the first page, and a press on the category that is pressed changes nothing - not the page either. Sixty forms: fifty of one category, ten of the other
+	const data = { sources : [ { kind : 'pool', key : 'pool', name : 'Block pool', version : '1.0.0', count : 60, more : 0, failed : false } ], blocks : [] };
+
+	for( let i = 0; i < 60; i++ )
+		data.blocks.push( { source : { kind : 'pool', key : 'pool' }, own : false, key : 'b-'+ ( i < 10 ? '0' : '' )+ i, names : { en_US : 'B '+ i }, category : i < 50 ? 'intro' : 'content', side : 'page', variants : 0, reason : '', forms : [ { key : '', label : 'B '+ i, missing : [], loop : false } ] } );
+
+	const w = poolWorld( data );
+	const step = function( at ) { fire( findAll( poolIn( w ), function( n ) { return String( n.className ).split(' ').indexOf('nino-admin-table-step') !== -1 } )[at], 'click' ); w.rest() };
+	const first = function() { return poolTiles( w )[0] };
+
+	step( 1 );
+	step( 1 );
+	const third = poolTiles( w ).join();
+
+	check( 'the third page of sixty forms has the last twelve', poolTiles( w ).length === 12 );
+	pressCategory( w, '' );
+	check( 'a press on the category that is pressed leaves the page too', poolTiles( w ).join() === third );
+	pressCategory( w, 'intro' );
+	check( 'a new category starts on the first page, though the page it was on exists in the new rows', poolTiles( w ).length === 24 && first() === 'pool|pool|b-00|' );
+	step( 1 );
+	step( 1 );
+	fire( poolField( w, 'theme-lab-pool-takeable' ), 'click' );
+	check( 'a switch starts on the first page as well', poolTiles( w ).length === 24 && first() === 'pool|pool|b-00|' );
+	check( 'the blocks window has the chips and no select of the category beside them; the directory has none of its own', poolField( w, 'theme-lab-pool-category' ) === undefined && poolGroup( w, 'pool/category' ) !== undefined );
+}
+
+{
+	// A category that the source that is chosen has none of is not kept: All is pressed and the rows are those of the source
+	const w = poolWorld( FILTER_POOL() );
+
+	pressCategory( w, 'trust' );
+	check( 'a category of one source is chosen: its form is the only one', poolTiles( w ).join() === 'own|stock|top-bar|' );
+	choose( poolField( w, 'theme-lab-pool-source' ), 'pool|pool' );
+	w.rest();
+	check( '...the source that has none of it: the category is gone from the line, All is pressed and the rows are the source\'s', categoryChip( w, 'trust' ) === undefined && chipsPressed( w, 'pool/category' ).length === 1 && categoryChip( w, '' ).getAttribute('aria-pressed') === 'true'
+		&& poolTiles( w ).join() === [ 'pool|pool|hero-a|', 'pool|pool|solo|', 'pool|pool|solo|wide' ].join() );
 }
 
 {
