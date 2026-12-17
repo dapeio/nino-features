@@ -1305,18 +1305,32 @@ check( 'D. a field of the element is a source in a loop only: the loop is the ne
 } )() );
 
 // The pattern a collection has once it is put into a container of a block of the library, as one line: its type, then each call with its source, attributes and children
-const loopPatternIn = function( container, sheet, name = 'collection' ) {
+// An outer container, where one is named, holds the container as its only call - a list of them holds each the next, the outermost first: a collection put into a container that passes its
+// children through is asked what is around that
+const loopPatternIn = function( container, sheet, name = 'collection', outer = null ) {
 
 	extended();
-	S.schemas = Object.assign( {}, schemas, { collection : Object.assign( {}, schemas['section-col'], { loop : true } ), 'collection-list' : Object.assign( {}, schemas['section-col'], { loop : true } ), slider : schemas['section-col'], tabs : schemas['section-col'], accordion : schemas['section-col'], table : schemas['section-col'] } );
+	S.schemas = Object.assign( {}, schemas, { collection : Object.assign( {}, schemas['section-col'], { loop : true } ), 'collection-list' : Object.assign( {}, schemas['section-col'], { loop : true } ), slider : schemas['section-col'], slide : schemas['section-col'], posts : Object.assign( {}, schemas['section-col'], { through : true } ), 'collection-filter' : Object.assign( {}, schemas['section-col'], { through : true } ), 'section-row' : schemas['section-col'], tabs : schemas['section-col'], accordion : schemas['section-col'], table : schemas['section-col'] } );
 	S.sheet = sheet;
-	S.top[3].c[1].n = container;
-	S.top[3].c[1].c = [ { t : '\n' } ];
 
-	builder.addComponent( '1', { name : name, node : { n : name, s : '', a : {}, c : null } }, '\n' );
+	const chain = ( outer === null ? [] : [].concat( outer ) ).concat( [ container ] );
+	let holder = S.top[3].c[1];
+	let rel = '1';
+
+	holder.n = chain[0];
+	holder.c = [ { t : '\n' } ];
+
+	chain.slice( 1 ).forEach( function( inner ) {
+		const node = { n : inner, s : '', a : {}, c : [ { t : '\n' } ] };
+		holder.c = [ { t : '\n' }, node, { t : '\n' } ];
+		holder = node;
+		rel += '.1';
+	} );
+
+	builder.addComponent( rel, { name : name, node : { n : name, s : '', a : {}, c : null } }, '\n' );
 	S.sheet = 'page';
 
-	const made = S.top[3].c[1].c.find( function( node ) { return node.n === name } );
+	const made = holder.c.find( function( node ) { return node.n === name } );
 	const shape = function( node ) { return node.n+ '['+ node.s+ ']'+ JSON.stringify( node.a )+ ( Array.isArray( node.c ) === true ? '('+ node.c.map( shape ).join() + ')' : '' ) };
 
 	return made.s+ ' '+ ( made.c ?? [] ).map( shape ).join();
@@ -1326,7 +1340,11 @@ check( 'D. a loop put into a slider of a block of the library has a slide as its
 check( 'D. a loop put into tabs of a block of the library has a tab as its pattern, titled by the title of the element, with the text of the element', loopPatternIn( 'tabs', 'block' ) === '/_placeholder tab[]{"title":".title"}(text[.text]{})' );
 check( 'D. a loop put into an accordion of a block of the library has an entry as its pattern, titled by the title of the element, with the text of the element', loopPatternIn( 'accordion', 'block' ) === '/_placeholder accordion-item[]{"title":".title"}(text[.text]{})' );
 check( 'D. a loop put into a table of a block of the library has a row as its pattern, with the title and the text of the element in its two cells', loopPatternIn( 'table', 'block' ) === '/_placeholder table-row[]{}(table-cell[.title]{},table-cell[.text]{})' );
-check( 'D. a loop put into a column of a block of the library has the card as its pattern, and into a slider of a page none', loopPatternIn( 'section-col', 'block' ) === '/_placeholder section-col[]{"size":"100 m:50","look":"card"}(section-title[.title]{"tag":"h3","size":"s"},text[.text]{})' && loopPatternIn( 'slider', 'page' ) === ' ' );
+check( 'D. a loop put into a column of a block of the library has the title and the text of the element as two texts, the way a slide has them, and into a slider of a page none', loopPatternIn( 'section-col', 'block' ) === '/_placeholder text[.title]{"format":"inline","size":"l"},text[.text]{}' && loopPatternIn( 'slide', 'block' ) === '/_placeholder text[.title]{"format":"inline","size":"l"},text[.text]{}' && loopPatternIn( 'slider', 'page' ) === ' ' );
+check( 'D. a loop put into a row of sections of a block of the library has the card as its pattern: the register takes a column only there', loopPatternIn( 'section-row', 'block' ) === '/_placeholder section-col[]{"size":"100 m:50","look":"card"}(section-title[.title]{"tag":"h3","size":"s"},text[.text]{})' );
+check( 'D. a loop put into a container that passes its children through takes the pattern of the container around it: the card in a row of sections, the two texts in a column, the child of a slider', loopPatternIn( 'posts', 'block', 'collection', 'section-row' ) === loopPatternIn( 'section-row', 'block' ) && loopPatternIn( 'posts', 'block', 'collection', 'section-col' ) === loopPatternIn( 'section-col', 'block' ) && loopPatternIn( 'posts', 'block', 'collection', 'slider' ) === loopPatternIn( 'slider', 'block' ) && loopPatternIn( 'posts', 'block', 'collection', 'section-row' ).indexOf( 'section-col' ) !== -1 );
+check( 'D. a loop put into a container that passes its children through, inside another such container, takes the pattern of the first container around them that does not: the card in a row of sections, the two texts in a column', loopPatternIn( 'collection-filter', 'block', 'collection', [ 'section-row', 'posts' ] ) === loopPatternIn( 'section-row', 'block' ) && loopPatternIn( 'collection-filter', 'block', 'collection', [ 'section-col', 'posts' ] ) === loopPatternIn( 'section-col', 'block' ) );
+check( 'D. a loop put into a column of a page has no pattern', loopPatternIn( 'section-col', 'page' ) === ' ' );
 
 check( 'D. a list put into a slider of a block of the library keeps the pattern of a list: only a collection takes the child of its container', loopPatternIn( 'slider', 'block', 'collection-list' ) === '/_placeholder text[.title]{}' );
 

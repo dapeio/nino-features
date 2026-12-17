@@ -397,7 +397,7 @@ namespace Nino\Modules\Builder {
 		 *	@param		array			$registry
 		 *	@param		string		$name
 		 *
-		 *	@return 	array											'label', 'group', 'icon', 'container', 'markup', 'side', 'loop', 'source', 'format', 'id', 'attributes', 'looks', 'lookLabels', 'standard', 'mods', 'modAxes'
+		 *	@return 	array											'label', 'group', 'icon', 'container', 'markup', 'side', 'loop', 'through', 'source', 'format', 'id', 'attributes', 'looks', 'lookLabels', 'standard', 'mods', 'modAxes'
 		 */
 		public static function schema( array &$appData, array $registry, string $name ): array {
 
@@ -432,6 +432,8 @@ namespace Nino\Modules\Builder {
 				// The side of a page a block with this component as its root stands on - page, header or footer - and '' for a component that is no root: the screen asks it of the schema, no name
 				'side'				=> \Nino\Blocks::wraps( $appData )[$name] ?? '',
 				'loop'				=> self::_loops( $schema ),
+				// Whether the component draws no element of its own and what it holds is taken as held by the container around it: the screen goes up past it to choose what a collection in it takes
+				'through'			=> ( $schema['through'] ?? false ) === true,
 				'preview'			=> (string) ( $schema['preview'] ?? '' ),
 				'source'			=> (string) ( $schema['source'] ?? 'none' ),
 				'format'			=> (string) ( $schema['format'] ?? '' ),

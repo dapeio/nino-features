@@ -304,6 +304,9 @@ $flags = array_map( static fn( array $schema ): bool => $schema['loop'], \Nino\M
 
 check( 'the design chooses the type of a loop and a field of its elements without the development - and a request that chooses a source and writes markup is a 403 - while the content step is refused each source, and nothing is written for it',
 	$designs === [ 200, 403 ] && $content === [ 403, 403, 403 ] && sourceSnapshot( $site ) === $beforeContent );
+$through = array_map( static fn( array $schema ): bool => ( $schema['through'] ?? null ) === true, \Nino\Modules\Builder\Tree::schemas( $site, [], $registryNow, [ 'collection', 'collection-list', 'section-col' ] ) );
+check( 'the schema tells which components pass what they hold through to the container around them: the collection does, the list and the column do not',
+	$through === [ 'collection' => true, 'collection-list' => false, 'section-col' => false ] );
 check( 'a loop is a component that holds nodes and says which elements by its sort, its window and its query: the collection and the list are loops, and the filter and the table, which hold one, are none',
 	$flags === [ 'collection' => true, 'collection-list' => true, 'table' => false, 'collection-filter' => false ] );
 

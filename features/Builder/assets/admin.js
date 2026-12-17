@@ -7203,15 +7203,19 @@
 	const FRAME_CALLS = [ '/templates/html-header', '/templates/html-footer' ];
 	// A loop that is put into a block of the library is complete at once: the placeholder type of the kernel and a pattern that shows its elements - what the blocks of the collections
 	// have as theirs: a list with the title of an element, a collection with a card of a title and a text.
-	// A collection in a slider, in tabs, in an accordion or in a table has the child of that container as its pattern (LOOP_CHILDREN): the register takes no card there, and the library
-	// refuses a block that holds one - measured on the block sheet of the Theme lab: preview and save answer 403
+	// The card is a column, and the register takes a column only in a row of sections: a collection in a slider, in tabs, in an accordion or in a table has the child of that container
+	// as its pattern (LOOP_CHILDREN), and one in any other container the register lets a collection into - a column, a slide, a tab, an entry of an accordion - has the title and the
+	// text of the element as two texts (LOOP_TEXTS). A container that passes its children through (posts, events, a filter, another collection) is looked past: what counts is the
+	// first container around it that does not. The library refuses a block that holds a card anywhere else - measured on the block sheet of the Theme lab: preview and save answer 403
 	const LOOP_PATTERNS = {
 		'collection-list'		: { a : { sort : 'title' }, c : [ { n : 'text', s : '.title', a : {}, c : null } ], words : {} },
 		'collection'				: { a : {}, c : [ { n : 'section-col', s : '', a : { size : '100 m:50', look : 'card' }, c : [ { n : 'section-title', s : '.title', a : { tag : 'h3', size : 's' }, c : null }, { n : 'text', s : '.text', a : {}, c : null } ] } ], words : {} },
 	};
+	// The title and the text of an element as two texts: what a container that holds flow takes of a collection
+	const LOOP_TEXTS = [ { n : 'text', s : '.title', a : { format : 'inline', size : 'l' }, c : null }, { n : 'text', s : '.text', a : {}, c : null } ];
 	// The pattern of a collection by the container it is put into: the one child that container takes, with the title and the text of the element
 	const LOOP_CHILDREN = {
-		'slider'		: [ { n : 'slide', s : '', a : {}, c : [ { n : 'text', s : '.title', a : { format : 'inline', size : 'l' }, c : null }, { n : 'text', s : '.text', a : {}, c : null } ] } ],
+		'slider'		: [ { n : 'slide', s : '', a : {}, c : LOOP_TEXTS } ],
 		'tabs'		: [ { n : 'tab', s : '', a : { title : '.title' }, c : [ { n : 'text', s : '.text', a : {}, c : null } ] } ],
 		'accordion'	: [ { n : 'accordion-item', s : '', a : { title : '.title' }, c : [ { n : 'text', s : '.text', a : {}, c : null } ] } ],
 		'table'		: [ { n : 'table-row', s : '', a : {}, c : [ { n : 'table-cell', s : '.title', a : {}, c : null }, { n : 'table-cell', s : '.text', a : {}, c : null } ] } ],
@@ -7419,7 +7423,16 @@
 
 			fresh.s = '/_placeholder';
 			fresh.a = clone( LOOP_PATTERNS[offer.name].a );
-			fresh.c = clone( offer.name === 'collection' && LOOP_CHILDREN[container.n] !== undefined ? LOOP_CHILDREN[container.n] : LOOP_PATTERNS[offer.name].c );
+			let around = container;
+			let at = rel;
+
+			while( at !== 'root' && ( S.schemas[around.n] ?? {} ).through === true ) {
+
+				at = parentOf( at );
+				around = relNode( at );
+			}
+
+			fresh.c = clone( offer.name !== 'collection' || around.n === 'section-row' ? LOOP_PATTERNS[offer.name].c : LOOP_CHILDREN[around.n] ?? LOOP_TEXTS );
 		}
 
 		change( function() {
