@@ -19,6 +19,8 @@ declare(strict_types=1);
  *													J. the way back brings the header of the project
  *													K. a state that holds no frame leaves the header and the footer of the project in place; a header of more than 16 KiB is held and laid
  *													L. a footer whose standard form rests on a feature that is off: the first form of the side that draws stands for it, and its texts come back with the feature
+ *													M. a form that a page names by its word and that rests on a feature that is off keeps its word and its texts: no other form takes the word, a text a person writes while it rests stays,
+ *														a change of the theme and a template of the project with the word are heard, and the hold passes a map that is rewritten
  *
  *	Usage: php features/Theme/tests/theme-frames-smoke.php
  *				 NINO_ROOT=../nino php features/Theme/tests/theme-frames-smoke.php
@@ -204,6 +206,41 @@ function ftRest( bool $plain = true, bool $alt = true, bool $altRests = false, s
 			'blocks/ft-alt/variants/quiet.tpl'	=> ftFooter(),
 			'blocks/ft-alt/text/de_DE.json'	=> $json( [ 'title' => 'Anderer Titel' ] ),
 			'blocks/ft-alt/text/en_US.json'	=> $json( [ 'title' => 'Other title' ] ),
+		];
+
+	return $files;
+}
+
+/**
+ *	The files of a theme whose footer ft-foot draws without a feature (block.tpl) and has a form greet that calls [hello], and whose second footer ft-alt calls [hello] in block.tpl: the words
+ *	of the two forms that rest while Hello is off are ft-foot-greet (a form that is not the standard form of its block) and ft-alt
+ *
+ *	@param		string		$alt					The German text title of ft-alt
+ *	@param		string		$greet				The German text title of ft-foot
+ *	@param		bool			$new					Whether a third footer ft-foot-greet, whose key is the word of the form greet, is there
+ *	@param		string		$newTitle			The German text title of that footer
+ *
+ *	@return 	array
+ */
+function ftWords( string $alt = 'Anderer Titel', string $greet = 'Titel des Blocks', bool $new = false, string $newTitle = 'Neuer Block' ): array {
+
+	global $json, $words;
+
+	$hello = "[footer-wrap id=\"footer\"]\n\t[footer-col size=\"100\"]\n\t\t[hello]\n\t\t[text ~title]\n\t[/footer-col]\n\t[footer-legal]\n[/footer-wrap]\n";
+	$files = ftRest( true, true, true );
+	$files['blocks/ft-foot/block.json'] = $json( [ 'name' => $words( 'Fuß', 'Foot' ), 'description' => $words( 'Ein Fuß.', 'A foot.' ), 'category' => 'footer', 'rank' => 10, 'images' => [], 'label' => $words( 'Gruß', 'Hello' ),
+		'variants' => [ 'secret' => [ 'label' => $words( 'Geheim', 'Secret' ), 'hidden' => true ], 'plain' => [ 'label' => $words( 'Schlicht', 'Plain' ) ], 'greet' => [ 'label' => $words( 'Grüßen', 'Greet' ) ] ] ] );
+	$files['blocks/ft-foot/block.tpl'] = ftPlain();
+	$files['blocks/ft-foot/variants/greet.tpl'] = $hello;
+	$files['blocks/ft-foot/text/de_DE.json'] = $json( [ 'title' => $greet ] );
+	$files['blocks/ft-alt/text/de_DE.json'] = $json( [ 'title' => $alt ] );
+
+	if( $new === true )
+		$files += [
+			'blocks/ft-foot-greet/block.json'	=> $json( [ 'name' => $words( 'Neu', 'New' ), 'description' => $words( 'Ein Fuß.', 'A foot.' ), 'category' => 'footer', 'rank' => 30, 'images' => [] ] ),
+			'blocks/ft-foot-greet/block.tpl'	=> ftPlain(),
+			'blocks/ft-foot-greet/text/de_DE.json'	=> $json( [ 'title' => $newTitle ] ),
+			'blocks/ft-foot-greet/text/en_US.json'	=> $json( [ 'title' => $newTitle. ' EN' ] ),
 		];
 
 	return $files;
@@ -667,5 +704,303 @@ $put = Theme::write( $appData, ftRest( false, true, true ), Theme::stamp( $appDa
 $report = Theme::report( $appData );
 check( 'where no form of the side draws that is not hidden - the standard forms rest, the others are hidden - the frame is empty, the report names the block as missing and replaces nothing', $put['problem'] === null && $footer() === ''
 	&& ( $report['frames']['missing'] ?? [] ) === [ 'footer' => 'ft-foot' ] && ( $report['frames']['replaced'] ?? null ) === [] && str_contains( ftVisit( $sandbox, '/ft' ), '<footer' ) === false );
+
+echo "\nM. A form that a page names by its word and that rests on a feature that is off\n";
+
+// A page that names a word of the footer: the form behind the word needs Hello, which goes off and on
+$wordKey = static fn( string $word ): string => '[[/template/frame-footer-'. $word. '/footer/title]]';
+$readMap = static fn(): array => (array) @include $mapFile;
+$said = 'Text der Redaktion';
+$later = 'Text aus der Ruhe';
+$changed = 'Text des Themes';
+$mine = 'Eigener Fuß des Projekts';
+$fresh = 'Text des neuen Blocks';
+
+\Nino\Filesystem::mutate( $appData, '/config.php', static function( array $content ): array {
+
+	foreach( [ 'ft-foot', 'ft-foot-greet', 'ft-alt' ] as $word )
+		$content['/nino/http/routes']['GET://fw-'. $word] = [ 'uri' => '/fw-'. $word, 'body' => '[frame /templates/frame-header]<main>FW-PAGE</main>[frame /templates/frame-footer-'. $word. ']' ];
+
+	return $content;
+} );
+
+// Hello on and a theme built: where every case starts
+$begin = static function( array $files ) use ( &$appData, $sandbox ): array {
+
+	\Nino\Features::activate( $appData, 'hello' );
+	$appData = ftFresh( $sandbox );
+
+	return Theme::write( $appData, $files, Theme::stamp( $appData ) );
+};
+$off = static function() use ( &$appData, $sandbox ): array {
+
+	\Nino\Features::deactivate( $appData, 'hello' );
+	$appData = ftFresh( $sandbox );
+
+	return Theme::build( $appData );
+};
+$on = static function() use ( &$appData, $sandbox ): array {
+
+	\Nino\Features::activate( $appData, 'hello' );
+	$appData = ftFresh( $sandbox );
+
+	return Theme::build( $appData );
+};
+
+// The sections above left a template with the word of the form ft-foot that the build does not own (its map was replaced) and a form that holds another word: the footers go from the theme,
+// so that every case here starts from words that nothing holds
+unlink( $templates. '/frame-footer-ft-foot.tpl' );
+$bare = ftRest();
+
+foreach( array_keys( ftWords( 'Anderer Titel', 'Titel des Blocks', true ) + $bare ) as $path )
+	if( str_starts_with( $path, 'blocks/ft-foot/' ) === true || str_starts_with( $path, 'blocks/ft-alt/' ) === true || str_starts_with( $path, 'blocks/ft-foot-greet/' ) === true )
+		$bare[$path] = null;
+
+$begin( $bare );
+
+// A case starts from the theme without footers and then from the theme it names, so that the words of the forms are the ones their names give and nothing holds one
+$start = static function( array $files ) use ( $begin, $bare ): array {
+
+	$begin( $bare );
+
+	return $begin( $files );
+};
+
+// The form is the standard form of its block: its word is the key of the block
+$put = $begin( ftRest() );
+\Nino\Features::mergeText( $appData, '/text/de_DE.php', [ $wordKey( 'ft-foot' ) => $said ], true );
+$built = $off();
+$map = $readMap();
+check( 'a word form that is the standard form of its block rests: the map holds its word with its form and the text a person wrote, and the page that names the word draws a footer',
+	$put['problem'] === null && $built['problem'] === null && ( $map['resting']['footer']['ft-foot']['block'] ?? null ) === 'ft-foot' && ( $map['resting']['footer']['ft-foot']['variant'] ?? null ) === ''
+	&& ( $map['resting']['footer']['ft-foot']['texts']['de_DE']['/template/frame-footer-ft-foot/footer/title'] ?? null ) === $said && isset( $map['footer']['words']['ft-foot'] ) === false
+	&& is_file( $templates. '/frame-footer-ft-foot.tpl' ) === false && str_contains( ftVisit( $sandbox, '/fw-ft-foot' ), '<footer' ) === true );
+$back = $on();
+$map = $readMap();
+check( 'the form is back under the same word with the text the person wrote, in the language it was written for and with the text of the form in the other; the page shows it, and the map holds nothing',
+	$back['problem'] === null && ( $map['footer']['words']['ft-foot']['block'] ?? null ) === 'ft-foot' && ( ftText( $appData, 'de_DE' )[$wordKey( 'ft-foot' )] ?? null ) === $said
+	&& ( ftText( $appData, 'en_US' )[$wordKey( 'ft-foot' )] ?? null ) !== null && ( ftText( $appData, 'en_US' )[$wordKey( 'ft-foot' )] ?? null ) !== $said
+	&& str_contains( ftVisit( $sandbox, '/fw-ft-foot' ), $said ) === true && ( $map['resting'] ?? null ) === [] );
+
+// The form is not the standard form: the standard frame draws while it rests
+$put = $start( ftWords() );
+\Nino\Features::mergeText( $appData, '/text/de_DE.php', [ $wordKey( 'ft-foot-greet' ) => $said ], true );
+$built = $off();
+$map = $readMap();
+$textsRest = [ ftText( $appData, 'de_DE' ), ftText( $appData, 'en_US' ) ];
+$second = Theme::build( $appData, true );
+check( 'a word form that is not the standard form of its block rests the same way, and a second build while it rests changes neither the map nor the texts',
+	$put['problem'] === null && $built['problem'] === null && ( $map['resting']['footer']['ft-foot-greet']['variant'] ?? null ) === 'greet' && ( $map['resting']['footer']['ft-alt']['block'] ?? null ) === 'ft-alt'
+	&& $second['problem'] === null && $readMap() === $map && [ ftText( $appData, 'de_DE' ), ftText( $appData, 'en_US' ) ] === $textsRest );
+$on();
+check( 'with the feature on that form is back with its word and its text, the other form too',
+	( $readMap()['footer']['words']['ft-foot-greet']['variant'] ?? null ) === 'greet' && ( ftText( $appData, 'de_DE' )[$wordKey( 'ft-foot-greet' )] ?? null ) === $said && str_contains( ftVisit( $sandbox, '/fw-ft-foot-greet' ), $said ) === true
+	&& isset( $readMap()['footer']['words']['ft-alt'] ) === true );
+
+// A new form would take the word while the old one rests
+$start( ftWords() );
+\Nino\Features::mergeText( $appData, '/text/de_DE.php', [ $wordKey( 'ft-foot-greet' ) => $said ], true );
+$off();
+$put = Theme::write( $appData, ftWords( 'Anderer Titel', 'Titel des Blocks', true, $fresh ), Theme::stamp( $appData ) );
+$map = $readMap();
+$took = null;
+
+foreach( (array) ( $map['footer']['words'] ?? [] ) as $word => $form )
+	if( $form['block'] === 'ft-foot-greet' )
+		$took = $word;
+
+check( 'a form that is new while a word rests does not get the word: the word stays with the form that rests, and the new form gets another',
+	$put['problem'] === null && $took !== null && $took !== 'ft-foot-greet' && ( $map['resting']['footer']['ft-foot-greet']['block'] ?? null ) === 'ft-foot' );
+$on();
+$map = $readMap();
+$page = ftVisit( $sandbox, '/fw-ft-foot-greet' );
+check( 'when the feature is on the form is back under its word, the page that names the word shows that form with the text of the person and not the new block, and the new block keeps its word',
+	( $map['footer']['words']['ft-foot-greet']['block'] ?? null ) === 'ft-foot' && ( $map['footer']['words']['ft-foot-greet']['variant'] ?? null ) === 'greet' && str_contains( $page, $said ) === true && str_contains( $page, $fresh ) === false
+	&& ( $map['footer']['words'][$took]['block'] ?? null ) === 'ft-foot-greet' );
+
+// A person writes while the form rests
+$start( ftWords() );
+\Nino\Features::mergeText( $appData, '/text/de_DE.php', [ $wordKey( 'ft-alt' ) => $said ], true );
+$off();
+\Nino\Features::mergeText( $appData, '/text/de_DE.php', [ $wordKey( 'ft-alt' ) => $later ], true );
+Theme::build( $appData, true );
+$on();
+check( 'a text a person writes for the key of the form while it rests stays over the held text; the text of the language the person did not write is the held one',
+	( ftText( $appData, 'de_DE' )[$wordKey( 'ft-alt' )] ?? null ) === $later && ( ftText( $appData, 'en_US' )[$wordKey( 'ft-alt' )] ?? null ) !== null && ( ftText( $appData, 'en_US' )[$wordKey( 'ft-alt' )] ?? null ) !== $later );
+
+// The theme changes the form while it rests
+$start( ftWords() );
+\Nino\Features::mergeText( $appData, '/text/de_DE.php', [ $wordKey( 'ft-alt' ) => $said ], true );
+$off();
+$put = Theme::write( $appData, ftWords( $changed ), Theme::stamp( $appData ) );
+$on();
+check( 'a text of the form that the theme changes while it rests: the form comes back under its word with the text of the theme, not the held one',
+	$put['problem'] === null && isset( $readMap()['footer']['words']['ft-alt'] ) === true && ( ftText( $appData, 'de_DE' )[$wordKey( 'ft-alt' )] ?? null ) === $changed );
+
+// A map that has no key resting
+$start( ftWords() );
+$map = $readMap();
+unset( $map['resting'] );
+file_put_contents( $mapFile, '<?php return '. var_export( $map, true ). ';' );
+$read = \Nino\Modules\Theme\Frames::map( $appData );
+$built = Theme::build( $appData, true );
+check( 'a map without the key resting reads as a map where nothing rests, and the next build runs and writes the key', ( $read['resting'] ?? null ) === [] && $built['problem'] === null && ( $readMap()['resting'] ?? null ) === [] );
+
+// The project puts a template of its own with the word while the form rests
+$start( ftWords() );
+\Nino\Features::mergeText( $appData, '/text/de_DE.php', [ $wordKey( 'ft-alt' ) => $said ], true );
+$off();
+file_put_contents( $templates. '/frame-footer-ft-alt.tpl', '<footer>'. $mine. '</footer>' );
+Theme::build( $appData, true );
+$map = $readMap();
+check( 'a template of the project with the word ends the hold: the map holds nothing for it and the page shows the file of the project', ( $map['resting']['footer']['ft-alt'] ?? null ) === null && str_contains( ftVisit( $sandbox, '/fw-ft-alt' ), $mine ) === true );
+$on();
+$map = $readMap();
+check( 'when the feature is on the form gets another word, and the file of the project is as it was', isset( $map['footer']['words']['ft-alt'] ) === false && (string) file_get_contents( $templates. '/frame-footer-ft-alt.tpl' ) === '<footer>'. $mine. '</footer>'
+	&& in_array( 'frame-footer-ft-alt.tpl', $map['files'], true ) === false );
+unlink( $templates. '/frame-footer-ft-alt.tpl' );
+
+// The same where no build runs while the template of the project is there: the build that finds the form back finds the file
+$start( ftWords() );
+\Nino\Features::mergeText( $appData, '/text/de_DE.php', [ $wordKey( 'ft-alt' ) => $said ], true );
+$off();
+file_put_contents( $templates. '/frame-footer-ft-alt.tpl', '<footer>'. $mine. '</footer>' );
+$on();
+$map = $readMap();
+check( 'a template of the project that is there when the form is back keeps its word too: the form gets another word, the file is as it was and the page that names the word shows it',
+	isset( $map['footer']['words']['ft-alt'] ) === false && (string) file_get_contents( $templates. '/frame-footer-ft-alt.tpl' ) === '<footer>'. $mine. '</footer>' && str_contains( ftVisit( $sandbox, '/fw-ft-alt' ), $mine ) === true );
+unlink( $templates. '/frame-footer-ft-alt.tpl' );
+
+// The map is rewritten by a takeover
+$start( ftWords() );
+\Nino\Features::mergeText( $appData, '/text/de_DE.php', [ $wordKey( 'ft-alt' ) => $said ], true );
+$off();
+$before = $readMap()['resting'] ?? null;
+$stored = \Nino\Modules\Theme\Frames::adopt( $appData, [] );
+$after = $readMap();
+$on();
+check( 'the hold passes Frames::adopt(), which rewrites the map from what map() reads: the word and the text are there and come back with the form',
+	$stored === true && ( $before['footer']['ft-alt']['texts']['de_DE']['/template/frame-footer-ft-alt/footer/title'] ?? null ) === $said && ( $after['resting'] ?? null ) === $before && ( ftText( $appData, 'de_DE' )[$wordKey( 'ft-alt' )] ?? null ) === $said );
+
+// A map spoilt by hand: an entry with a word that is no word, and keys of the entry that are not keys of its template, are dropped and never reach the texts of the project
+$start( ftWords() );
+\Nino\Features::mergeText( $appData, '/text/de_DE.php', [ $wordKey( 'ft-alt' ) => $said ], true );
+$off();
+$good = $readMap();
+$entry = $good['resting']['footer']['ft-alt'];
+$spoilt = $entry;
+$spoilt['texts']['de_DE']['/project/company/general/name'] = $mine;
+$spoilt['texts']['de_DE']['/template/frame-footer-ft-alt-quiet/footer/title'] = $mine;
+$good['resting']['footer'] = [ 'ft-alt' => $spoilt, '../../x' => $entry, 'Ft_Alt' => $entry ];
+file_put_contents( $mapFile, '<?php return '. var_export( $good, true ). ';' );
+$read = \Nino\Modules\Theme\Frames::map( $appData )['resting'];
+$on();
+check( 'an entry of the hold with a word that is no word is dropped, and the keys of an entry that are not keys of its template are dropped: no foreign key is written into the texts',
+	array_keys( $read['footer'] ?? [] ) === [ 'ft-alt' ] && array_keys( $read['footer']['ft-alt']['texts']['de_DE'] ?? [] ) === [ '/template/frame-footer-ft-alt/footer/title' ]
+	&& array_key_exists( '[[/project/company/general/name]]', ftText( $appData, 'de_DE' ) ) === false && array_key_exists( '[[/template/frame-footer-ft-alt-quiet/footer/title]]', ftText( $appData, 'de_DE' ) ) === false
+	&& ( ftText( $appData, 'de_DE' )[$wordKey( 'ft-alt' )] ?? null ) === $said );
+
+// The build that finds the form back finds a new block whose key is the held word
+$start( ftWords() );
+\Nino\Features::mergeText( $appData, '/text/de_DE.php', [ $wordKey( 'ft-foot-greet' ) => $said ], true );
+$off();
+\Nino\Features::activate( $appData, 'hello' );
+$appData = ftFresh( $sandbox );
+$put = Theme::write( $appData, ftWords( 'Anderer Titel', 'Titel des Blocks', true, $fresh ), Theme::stamp( $appData ) );
+$map = $readMap();
+$page = ftVisit( $sandbox, '/fw-ft-foot-greet' );
+check( 'a new block whose key is the held word and that comes in the build that finds the form back does not take the word: the form has it, the page shows the form with the text of the person',
+	$put['problem'] === null && ( $map['footer']['words']['ft-foot-greet']['block'] ?? null ) === 'ft-foot' && ( $map['footer']['words']['ft-foot-greet']['variant'] ?? null ) === 'greet' && str_contains( $page, $said ) === true && str_contains( $page, $fresh ) === false
+	&& array_keys( array_filter( (array) $map['footer']['words'], static fn( array $form ): bool => $form['block'] === 'ft-foot-greet' ) ) !== [] );
+
+// A word whose template the last build did not own holds no texts
+$start( ftWords() );
+\Nino\Features::mergeText( $appData, '/text/de_DE.php', [ $wordKey( 'ft-alt' ) => $said ], true );
+$map = $readMap();
+$map['files'] = array_values( array_diff( $map['files'], [ 'frame-footer-ft-alt.tpl' ] ) );
+file_put_contents( $mapFile, '<?php return '. var_export( $map, true ). ';' );
+$off();
+$map = $readMap();
+check( 'a form whose template the last build did not own rests with its word and holds none of the texts', isset( $map['resting']['footer']['ft-alt'] ) === true && ( $map['resting']['footer']['ft-alt']['texts'] ?? null ) === [] );
+unlink( $templates. '/frame-footer-ft-alt.tpl' );
+
+// What holds: a block of the theme, of the category of the side, with no pictures. A block of the project with the key, a block of another category and a block with pictures do not
+$start( ftWords() );
+$off();
+$project = $private. '/blocks/ft-alt';
+
+foreach( array_filter( ftWords(), static fn( string $path ): bool => str_starts_with( $path, 'blocks/ft-alt/' ), ARRAY_FILTER_USE_KEY ) as $path => $bytes ) {
+	@mkdir( dirname( $private. '/'. $path ), 0755, true );
+	file_put_contents( $private. '/'. $path, $bytes );
+}
+
+$built = Theme::build( $appData, true );
+$map = $readMap();
+check( 'a block of the project that takes the key of the block of a resting form ends the hold: the form is no form of the theme', $built['problem'] === null && isset( $map['resting']['footer']['ft-alt'] ) === false && isset( $map['resting']['footer']['ft-foot-greet'] ) === true );
+ftRemove( $project );
+
+$start( ftWords() );
+$off();
+$other = ftWords();
+$other['blocks/ft-alt/block.json'] = str_replace( '"category": "footer"', '"category": "header"', (string) $other['blocks/ft-alt/block.json'] );
+$other['blocks/ft-alt/block.tpl'] = "[header-wrap id=\"header\"]\n\t[header-logo]\n\t[header-actions]\n\t\t[hello]\n\t\t[button ~title href=\"page:/\" size=\"s\"]\n\t[/header-actions]\n[/header-wrap]\n";
+$other['blocks/ft-alt/variants/quiet.tpl'] = ftSlim();
+$put = Theme::write( $appData, $other, Theme::stamp( $appData ) );
+$map = $readMap();
+check( 'a block that is of another category when the build finds it ends the hold', $put['problem'] === null && isset( $map['resting']['footer']['ft-alt'] ) === false && isset( $map['resting']['footer']['ft-foot-greet'] ) === true );
+
+$start( ftWords() );
+$off();
+$other = ftWords();
+$block = (array) json_decode( (string) $other['blocks/ft-alt/block.json'], true );
+$block['images'] = [ 'background' => [ 'placeholder' => '/nino/placeholder/landscape', 'width' => 1920, 'height' => 1080, 'label' => $words( 'Bild', 'Picture' ) ] ];
+$other['blocks/ft-alt/block.json'] = $json( $block );
+$other['blocks/ft-alt/block.tpl'] = "[footer-wrap id=\"footer\" image=\"~background\"]\n\t[footer-col size=\"100\"]\n\t\t[hello]\n\t\t[text ~title]\n\t[/footer-col]\n[/footer-wrap]\n";
+$put = Theme::write( $appData, $other, Theme::stamp( $appData ) );
+$map = $readMap();
+check( 'a block that carries pictures when the build finds it ends the hold', $put['problem'] === null && isset( $map['resting']['footer']['ft-alt'] ) === false && isset( $map['resting']['footer']['ft-foot-greet'] ) === true );
+
+// A variant that is no more in block.json ends the hold of its form, the rest of the holds stays
+$start( ftWords() );
+$off();
+$other = ftWords();
+$block = (array) json_decode( (string) $other['blocks/ft-foot/block.json'], true );
+unset( $block['variants']['greet'] );
+$other['blocks/ft-foot/block.json'] = $json( $block );
+$other['blocks/ft-foot/variants/greet.tpl'] = null;
+$put = Theme::write( $appData, $other, Theme::stamp( $appData ) );
+$map = $readMap();
+check( 'a variant that is out of block.json while its form rests ends the hold of that form, and the hold of the other form stays', $put['problem'] === null && isset( $map['resting']['footer']['ft-foot-greet'] ) === false && isset( $map['resting']['footer']['ft-alt'] ) === true );
+
+// A footer of one form only, which needs the feature: the side has no form while it rests
+$solo = ftRest( false, false );
+$solo['blocks/ft-foot/block.json'] = $json( [ 'name' => $words( 'Fuß', 'Foot' ), 'description' => $words( 'Ein Fuß.', 'A foot.' ), 'category' => 'footer', 'rank' => 10, 'images' => [] ] );
+$solo['blocks/ft-foot/variants/secret.tpl'] = null;
+$put = $start( $solo );
+\Nino\Features::mergeText( $appData, '/text/de_DE.php', [ $wordKey( 'ft-foot' ) => $said ], true );
+$off();
+$map = $readMap();
+$held = isset( $map['resting']['footer']['ft-foot'] ) === true;
+$on();
+check( 'a footer whose only form needs the feature that is off, so that no form of the side draws, keeps its word and its text', $put['problem'] === null && $held === true && ( ftText( $appData, 'de_DE' )[$wordKey( 'ft-foot' )] ?? null ) === $said && ( $readMap()['resting'] ?? null ) === [] );
+
+// A language goes while the form rests: the held text of that language is not laid
+$start( ftWords() );
+\Nino\Features::mergeText( $appData, '/text/de_DE.php', [ $wordKey( 'ft-alt' ) => $said ], true );
+$off();
+ninoUser( $appData, 'dev@example.com' );
+[ $added ] = ninoCall( $appData, [ \Nino\Modules\Language\Admin::class, 'apiAddLocale' ], [ 'locale' => 'it_IT' ] );
+[ $saved ] = ninoCall( $appData, [ \Nino\Modules\Language\Admin::class, 'apiSave' ], [ 'fields' => [ '/nino/locales/available' => [ 'de_DE', 'it_IT' ] ] ] );
+unlink( $private. '/text/en_US.php' );
+$appData = ftFresh( $sandbox );
+$built = Theme::build( $appData, true );
+\Nino\Features::activate( $appData, 'hello' );
+$appData = ftFresh( $sandbox );
+// What the build would write is asked of the plan: the writer visits the languages of the project only, so that a file says nothing of a language the plan names
+$plan = \Nino\Modules\Theme\Frames::plan( $appData, [ 'theme.json' => (string) ftWords()['theme.json'] ] );
+$on();
+check( 'a language that the project has not when the form is back gets no text of the hold: the plan names the languages of the project only, and the other languages have the held text', $added === 200 && $saved === 200 && $built['problem'] === null
+	&& array_keys( $plan['texts']['set']['frame-footer-ft-alt'] ?? [] ) !== [] && array_diff( array_keys( $plan['texts']['set']['frame-footer-ft-alt'] ?? [] ), [ 'de_DE', 'it_IT' ] ) === []
+	&& ( ftText( $appData, 'de_DE' )[$wordKey( 'ft-alt' )] ?? null ) === $said );
 
 ninoDone( $appData );
