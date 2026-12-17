@@ -544,9 +544,10 @@
 			set.appendChild( legend );
 			Nino.adminUi.sectionHelp( legend, set, w( 'hint/'+ kind ) );
 
-			// No maxBytes: the field would refuse a large phone photo before fitImage() sees it. want is null: the copy
-			// is at most 3000 px on the long edge, under the 4000 px the server takes, and the server scales to 2000 px anyway
-			// (measured: a noisy 5000x4000 JPEG gives 3000x2400 at 1.7 MB)
+			// No maxBytes: the field would refuse a large phone photo before fitImage() sees it. want is only an edge: the
+			// server refuses a picture over 4000 px on a side (Image::MAX_SIDE) though it is within the bytes and the pixels
+			// (a phone photo of 4032x3024 under 2 MB), so a photo over 3000 px goes as a copy of at most 3000 px, and the
+			// server scales to 2000 px anyway (measured: a noisy 5000x4000 JPEG gives 3000x2400 at 1.7 MB)
 			const hint = Nino.adminUi.uploadHint( { scaled : true } );
 
 			pickers[kind] = Nino.adminUi.fileField( {
@@ -559,7 +560,7 @@
 					if( file === null )
 						return;
 
-					Nino.adminUi.fitImage( file, null, function( sent, rejection ) {
+					Nino.adminUi.fitImage( file, { edge : 3000 }, function( sent, rejection ) {
 
 						// An answer for an older choice is no news: only the file chosen last is sent
 						if( chosen[kind] !== file )

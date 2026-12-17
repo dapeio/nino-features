@@ -301,7 +301,8 @@ const field = function( root, key ) { return findAll( root, function( node ) { r
 
 	check( 'A3. the note of a picture says the photos are scaled down, not the limits', words['/_admin/common/hint/upload-scaled'] === undefined && workbench['/_admin/common/hint/upload-scaled'] !== undefined && workbench['/_admin/common/hint/upload-scaled'] !== '' && text( mount ).indexOf( workbench['/_admin/common/hint/upload-scaled'] ) !== -1 );
 	check( 'A3. a file larger than any limit of the server reaches fitImage(), no field of the panel turns it away first, and nothing is sent before the answer', calls.length === 1 && calls[0].file === huge && w.requests.length === 0 && findAll( mount, function( node ) { return node.getAttribute('aria-invalid') === 'true' } ).length === 0 );
-	check( 'A3. ... and the place asks for no size of its own: the copy is the one fitImage() makes without a want', calls[0].want === null );
+	// 4000 is the longest side the server takes (Image::MAX_SIDE): a phone photo of 4032 x 3024 fits the bytes and the pixels, not the side
+	check( 'A3. ... and the place asks for no size of its own, only a longest edge the server takes: a larger picture goes as a copy', calls[0].want !== null && calls[0].want.width === undefined && calls[0].want.height === undefined && calls[0].want.edge >= 1 && calls[0].want.edge <= 4000 );
 
 	waiting.shift()( copy1, null );
 
