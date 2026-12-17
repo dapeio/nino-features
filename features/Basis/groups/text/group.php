@@ -9,5 +9,6 @@ return [
 		'text.size-s' => [ 'token' => '--text-size-s', 'kind' => 'text', 'label' => [ 'de_DE' => 'Schriftgröße klein', 'en_US' => 'Font size, small' ] ],
 		'text.size-l' => [ 'token' => '--text-size-l', 'kind' => 'text', 'label' => [ 'de_DE' => 'Schriftgröße groß', 'en_US' => 'Font size, large' ] ],
 		'text.measure' => [ 'token' => '--text-measure', 'kind' => 'length', 'label' => [ 'de_DE' => 'Größte Breite einer Zeile', 'en_US' => 'Widest line' ] ],
+		'text.columns' => [ 'token' => '--text-columns', 'kind' => 'number', 'min' => 0, 'max' => 2, 'step' => 1, 'label' => [ 'de_DE' => 'Spalten ab 768 px (0: keine)', 'en_US' => 'Columns from 768 px (0: none)' ] ],
 	],
 ];

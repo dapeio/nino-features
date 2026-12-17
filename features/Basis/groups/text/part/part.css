@@ -7,6 +7,7 @@
 	--text-size-l: calc( var(--text-size) * 1.125 );
 	--text-gap: var(--page-space-3);
 	--text-measure: 70ch;
+	--text-columns: 0;
 }
 .text { font-size: var(--text-size); max-width: var(--text-measure); overflow-wrap: anywhere; }
 /*	A fixed size is a token of its own, whose value is the factor of the size token that the default of the token says; a size token set below :root moves the m step only: the s and l steps read their own tokens, which are worked out on :root: smaller by an eighth, larger by an eighth	*/
@@ -23,6 +24,10 @@
 .spacer--size-5 { height: var(--page-space-6); }
 .spacer--size-6 { height: calc( var(--page-space-6) * 1.5 ); }
 .html { align-self: stretch; }
+@media (min-width: 768px) {
+	/*	0 is no column count: the declaration is void and column-count stays auto. A count of 1 makes a multi-column box, which prints on fewer sheets (A4, margin 0)	*/
+	.text { column-count: var(--text-columns); column-gap: var(--page-space-4); }
+}
 
 /*	On paper a link is in the ink of the paper	*/
 @media print {

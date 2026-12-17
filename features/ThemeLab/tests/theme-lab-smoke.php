@@ -408,7 +408,7 @@ check( 'a number says its limits and its step, a time none; the label is in the 
 $sectionGroup = array_values( array_filter( $answer['tokens'], static fn( array $group ): bool => $group['group'] === 'section' ) )[0];
 $byComponent = array_column( $sectionGroup['components'], null, 'component' );
 check( 'a group is its components, each with its tokens, in the order the group says them, the label of the component in the language of the session', array_keys( $byComponent ) === [ 'section-wrap', 'section-row', 'section-col', 'section-title', 'section-subtitle' ]
-	&& $byComponent['section-title']['label'] !== '' && $sectionGroup['label'] === 'Sektion' && array_column( $byComponent['section-wrap']['tokens'], 'key' ) === [ 'section-wrap.space' ] );
+	&& $byComponent['section-title']['label'] !== '' && $sectionGroup['label'] === 'Sektion' && array_column( $byComponent['section-wrap']['tokens'], 'key' ) === [ 'section-wrap.space', 'section-wrap.rule', 'section-wrap.rule-colour' ] );
 $titleTokens = array_column( $byComponent['section-title']['tokens'], null, 'key' );
 check( 'a signed length says so, one that is not signed does not; a choice has its words with their labels, a colour the roles of the brand, a number its limits', ( $titleTokens['section-title.tracking']['signed'] ?? false ) === true && isset( array_column( $byComponent['section-col']['tokens'], null, 'key' )['section-col.radius']['signed'] ) === false
 	&& $titleTokens['section-title.transform']['options'][0] === [ 'none', 'Wie geschrieben' ] && array_column( $titleTokens['section-title.colour']['options'], 0 ) === \Nino\Components::COLOURS

@@ -1278,7 +1278,7 @@ foreach( $read['groups'] as $declared )
 		$rows[] = '| `'. $tokenKey. '` | `'. $tokenOf['token']. '` | '. ( $tokenOf['kind'] ?? '' ). ' | `'. ( $tokenOf['default'] ?? '' ). '` |';
 
 check( 'the groups hold '. count( $rows ). ' tokens of basis, each with a custom property, a kind of space, text, length, number, choice, colour or font and a default',
-	count( $rows ) === 83 && count( array_filter( $rows, static fn( string $row ): bool => preg_match( '/^\| `[a-z-]+\.[a-z-]+` \| `--[a-z-]+` \| (?:space|text|length|number|choice|colour|font) \| `[^`]+` \|$/', $row ) === 1 ) ) === 83 );
+	count( $rows ) === 89 && count( array_filter( $rows, static fn( string $row ): bool => preg_match( '/^\| `[a-z-]+\.[a-z-]+` \| `--[a-z-]+` \| (?:space|text|length|number|choice|colour|font) \| `[^`]+` \|$/', $row ) === 1 ) ) === 89 );
 
 // the tokens that carry the size, the weight, the case, the spacing and the lines of the writing and of the controls: each with its kind, a number with its bounds, a choice with its options.
 // What the default is, is the part's to say (that it is set in the part, the check of every group holds); the heights of a button and of the button of the menu are targets, held to 24 px
@@ -1360,13 +1360,50 @@ foreach( $read['groups'] as $declared )
 
 $leading = $numbers['section-title.leading'] ?? [];
 $stroke = $numbers['icon.stroke'] ?? [];
-$weights = array_diff_key( $numbers, [ 'section-title.leading' => 1, 'icon.stroke' => 1 ] );
+$weights = array_diff_key( $numbers, [ 'section-title.leading' => 1, 'icon.stroke' => 1, 'section-col.shadow' => 1, 'section-wrap.rule' => 1, 'text.columns' => 1 ] );
 check( 'the leading of a title is a number from 0.8 to 2.4 in steps of 0.05, the stroke of an icon one from 0.5 to 3 in steps of 0.25, and the '. count( $weights ). ' weights are numbers from 100 to 900 in steps of 100',
 	( $leading['min'] ?? null ) === 0.8 && ( $leading['max'] ?? null ) === 2.4 && ( $leading['step'] ?? null ) === 0.05
 	&& \Nino\Components::validValue( $leading, '1.2' ) === true && \Nino\Components::validValue( $leading, '2.5' ) === false && \Nino\Components::validValue( $leading, '1.22' ) === false
 	&& ( $stroke['min'] ?? null ) === 0.5 && ( $stroke['max'] ?? null ) === 3 && ( $stroke['step'] ?? null ) === 0.25
 	&& \Nino\Components::validValue( $stroke, '1.75' ) === true && \Nino\Components::validValue( $stroke, '3.25' ) === false && \Nino\Components::validValue( $stroke, '1.6' ) === false
 	&& count( $weights ) === 5 && array_filter( $weights, static fn( array $weight ): bool => $weight['min'] !== 100 || $weight['max'] !== 900 || $weight['step'] !== 100 ) === [] );
+
+// the six tokens of the style of a title and a subtitle, of the shadow of a column, of the rule above a section and of the columns of a text: each with its kind, its grid and its default, and the rule of the part that reads it -
+// the default draws what the part drew before the token, so that a page that sets none is drawn as it was
+$styleTokens = [ 'section-title.style' => 'section-title', 'section-subtitle.style' => 'section-subtitle' ];
+$styleBad = [];
+
+foreach( $styleTokens as $styleKey => $styleSelector ) {
+
+	$styleToken = $read['groups']['section']['tokens'][$styleKey] ?? [];
+
+	if( ( $styleToken['kind'] ?? '' ) !== 'choice' || array_keys( $styleToken['options'] ?? [] ) !== [ 'normal', 'italic' ] || ( $styleToken['default'] ?? '' ) !== 'normal'
+		|| basisDeclared( basisRules( $partOf( 'section' ) ), '.'. $styleSelector )['font-style'] !== 'var('. ( $styleToken['token'] ?? '' ). ')' )
+		$styleBad[] = $styleKey;
+}
+
+$shadow = $read['groups']['section']['tokens']['section-col.shadow'] ?? [];
+$rule = $read['groups']['section']['tokens']['section-wrap.rule'] ?? [];
+$ruleColour = $read['groups']['section']['tokens']['section-wrap.rule-colour'] ?? [];
+$columns = $read['groups']['text']['tokens']['text.columns'] ?? [];
+$sectionRules = basisRules( $partOf( 'section' ) );
+$columnRule = basisDeclared( $sectionRules, '.section-col' );
+$wrapRule = basisDeclared( $sectionRules, '.section-wrap' );
+$textRules = basisRules( $partOf( 'text' ) );
+$textColumns = basisDeclared( $textRules, '.text', '@media (min-width: 768px)' );
+$countRules = array_filter( $textRules, static fn( array $rule ): bool => str_contains( $rule['body'], 'column-count' ) === true );
+check( 'a title and a subtitle say a font style of normal or italic, a choice that the rule of each reads, normal where none is set',
+	$styleBad === [] );
+check( 'the shadow of a column is a number from 0 to 1 in steps of a twentieth, 0 where none is set, and the rule of the column works the offset, the blur and the strength of the shadow and its radius out of it',
+	( $shadow['kind'] ?? '' ) === 'number' && ( $shadow['min'] ?? null ) === 0 && ( $shadow['max'] ?? null ) === 1 && ( $shadow['step'] ?? null ) === 0.05 && ( $shadow['default'] ?? '' ) === '0'
+	&& substr_count( $columnRule['box-shadow'] ?? '', 'var(--section-col-shadow)' ) === 3 && preg_match( '/^calc\(var\(--section-col-radius\)\*min\(1,var\(--section-col-shadow\)\*\d+\)\)$/', $columnRule['border-radius'] ?? '' ) === 1 );
+check( 'the rule above a section is a number from 0 to 8 in steps of one, 0 where none is set, and its colour a colour of the brand; the border above the section is the line of the page times the number, in that colour',
+	( $rule['kind'] ?? '' ) === 'number' && ( $rule['min'] ?? null ) === 0 && ( $rule['max'] ?? null ) === 8 && ( $rule['step'] ?? null ) === 1 && ( $rule['default'] ?? '' ) === '0'
+	&& ( $ruleColour['kind'] ?? '' ) === 'colour' && ( $ruleColour['default'] ?? '' ) === 'var(--brand-line)'
+	&& preg_match( '/^calc\(var\(--page-line\)\*var\(--section-wrap-rule\)\)solidvar\(--section-wrap-rule-colour\)$/', $wrapRule['border-top'] ?? '' ) === 1 );
+check( 'the columns of a text are a number from 0 to 2 in steps of one, 0 where none is set (0 is no column count: a box with one, 1 too, prints on fewer sheets), and the one rule of the part that sets a column count reads it, from 768 px up',
+	( $columns['kind'] ?? '' ) === 'number' && ( $columns['min'] ?? null ) === 0 && ( $columns['max'] ?? null ) === 2 && ( $columns['step'] ?? null ) === 1 && ( $columns['default'] ?? '' ) === '0'
+	&& count( $countRules ) === 1 && ( $textColumns['column-count'] ?? '' ) === 'var(--text-columns)' && isset( $textColumns['column-gap'] ) === true );
 
 // every token of a group is read by a rule of its part that is no :root rule, and only the rule of the roles sets one below :root: the colours of a title and of a subtitle, said where a ground stands
 $unread = [];
@@ -2456,7 +2493,7 @@ check( '...and a boot with Basis off lists it nowhere, and the bundle of that li
 // sizes
 $total = $bytes;
 $parts = array_map( static fn( string $group ): int => (int) filesize( $basisDir. '/groups/'. $group. '/part/part.css' ), array_keys( $read['groups'] ) );
-// The twelve parts measure 44486 bytes (the sum of the sizes in the label, read with filesize()), 1195 of them the part of the quote, 1189 the part of the table (the print rule for a row a filter hides and the class of the caption included), 1108 the part of the locale switch (the folded list over the page included) and 509 the part of the loop; the limit is 45440: the next group of the feature adds its own part
+// The twelve parts measure 44923 bytes (the sum of the sizes in the label, read with filesize()), 1195 of them the part of the quote, 1189 the part of the table (the print rule for a row a filter hides and the class of the caption included), 1108 the part of the locale switch (the folded list over the page included) and 509 the part of the loop; the limit is 45440: the next group of the feature adds its own part
 check( 'the twelve standard parts are 45440 bytes together at most ('. $total. ' bytes: '. implode( ', ', $parts ). ')', $total <= 45440 && count( $parts ) === 12 );
 
 $listing = [];

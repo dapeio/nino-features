@@ -230,20 +230,20 @@ return [
 				'de_DE' => 'Die Tokens von image: radius, height, caption-size.',
 			],
 			'Tokens: section-wrap / section-row / section-col' => [
-				'en_US' => 'The tokens of section-wrap: space; of section-row: gap, narrow, wide; of section-col: pad, radius, line.',
-				'de_DE' => 'Die Tokens von section-wrap: space; von section-row: gap, narrow, wide; von section-col: pad, radius, line.',
+				'en_US' => 'The tokens of section-wrap: space, rule, rule-colour; of section-row: gap, narrow, wide; of section-col: pad, radius, line, shadow.',
+				'de_DE' => 'Die Tokens von section-wrap: space, rule, rule-colour; von section-row: gap, narrow, wide; von section-col: pad, radius, line, shadow.',
 			],
 			'Tokens: section-title' => [
-				'en_US' => 'The tokens of section-title: space, size-s, size, size-l, size-xl, weight, leading, transform, tracking (signed: may be negative), colour, rule.',
-				'de_DE' => 'Die Tokens von section-title: space, size-s, size, size-l, size-xl, weight, leading, transform, tracking (signed: darf negativ sein), colour, rule.',
+				'en_US' => 'The tokens of section-title: space, size-s, size, size-l, size-xl, weight, leading, transform, tracking (signed: may be negative), colour, rule, style.',
+				'de_DE' => 'Die Tokens von section-title: space, size-s, size, size-l, size-xl, weight, leading, transform, tracking (signed: darf negativ sein), colour, rule, style.',
 			],
 			'Tokens: section-subtitle' => [
-				'en_US' => 'The tokens of section-subtitle: size, weight, transform, tracking (signed: may be negative), colour.',
-				'de_DE' => 'Die Tokens von section-subtitle: size, weight, transform, tracking (signed: darf negativ sein), colour.',
+				'en_US' => 'The tokens of section-subtitle: size, weight, transform, tracking (signed: may be negative), colour, style.',
+				'de_DE' => 'Die Tokens von section-subtitle: size, weight, transform, tracking (signed: darf negativ sein), colour, style.',
 			],
 			'Tokens: text' => [
-				'en_US' => 'The tokens of text: size, size-s, size-l, gap, measure.',
-				'de_DE' => 'Die Tokens von text: size, size-s, size-l, gap, measure.',
+				'en_US' => 'The tokens of text: size, size-s, size-l, gap, measure, columns.',
+				'de_DE' => 'Die Tokens von text: size, size-s, size-l, gap, measure, columns.',
 			],
 			'Tokens: quote' => [
 				'en_US' => 'The tokens of quote: size, line, gap.',
