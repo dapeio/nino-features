@@ -3141,9 +3141,9 @@ $probe = Theme::take( $tk, 'own', 'tk-blocks', 'blocks/hero-probe', $tkStamp() )
 check( 'the block the working theme has under the key is taken as -2 as well', $probe['problem'] === null && $probe['as'] === 'hero-probe-2' && ( \Nino\Blocks::all( $tk )['hero-probe-2']['origin'] ?? '' ) === 'theme' );
 $feature = Theme::take( $tk, 'own', 'tk-blocks', 'blocks/hero-full', $tkStamp() );
 $displaced = array_values( array_filter( \Nino\Blocks::rejected( $tk ), static fn( string $why ): bool => str_contains( $why, '"theme"' ) === true ) );
-check( 'a key that only a block of a feature holds is kept: the copy is hero-full, the block of the theme the register lists, and the block of the feature is the one the kernel refuses for the key of the block of "theme" - which it says once', $feature['problem'] === null && $feature['as'] === 'hero-full'
+check( 'a key that only a block of a feature holds is kept: the copy is hero-full, the block of the theme the register lists, and the block of the feature is the one the kernel refuses for the key of the block of "theme" - which it does not say, the key is the theme\'s by intent', $feature['problem'] === null && $feature['as'] === 'hero-full'
 	&& ( \Nino\Blocks::all( $tk )['hero-full']['origin'] ?? '' ) === 'theme' && isset( \Nino\Blocks::all( $tk )['hero-full-2'] ) === false && count( $displaced ) === 1 && array_keys( \Nino\Blocks::rejected( $tk ) ) === [ 'basis/hero-full' ]
-	&& ninoWarnings() === [ 'Blocks: block "hero-full" of "basis": the key is the one of the block of "theme" already - not listed' ] );
+	&& ninoWarnings() === [] && ( \Nino\Blocks::rejected( $tk )['basis/hero-full'] ?? '' ) === 'the key is the one of the block of "theme" already' );
 check( 'a key the working theme has a folder of that the kernel does not list as a block - a block of the project of that key hides it - and a folder of the project hold it as well', ( static function() use ( &$tk, $tkStamp, $tkPrivate ): bool {
 
 	mkdir( $tkPrivate. '/blocks/hero-free-4', 0755, true );
@@ -3203,7 +3203,14 @@ check( 'a copy of a key the working theme holds does not take the numbered key t
 
 check( 'a key that a block of the project holds, one that a folder of the project holds which is no block, and one that the block of the working theme holds which the block of the project displaces, are numbered: the copy is -2 of each - the kernel refused the folder under project/ and the block under theme/',
 	$tkHeld['problem'] === null && ( \Nino\Blocks::all( $tk )['pj-listed']['origin'] ?? '' ) === 'project' && $refusedBy === [ 'project', 'theme' ] && $keptKeys === [ 'pj-listed' => 'pj-listed-2', 'pj-bad' => 'pj-bad-2', 'th-bad' => 'th-bad-2' ]
-	&& count( array_filter( ninoWarnings(), static fn( string $line ): bool => str_starts_with( $line, 'Blocks: block "pj-bad" of "project": ' ) === true || $line === 'Blocks: block "th-bad" of "theme": the key is the one of the block of "project" already - not listed' ) ) === 2 );
+	&& ( static function(): bool {
+
+		$said = ninoWarnings();
+
+		// The folder of the project that is no block is said once; the block of the theme that the block of the project displaces is the project's by intent and is not said
+		return count( array_filter( $said, static fn( string $line ): bool => str_starts_with( $line, 'Blocks: block "pj-bad" of "project": ' ) === true ) ) === 1
+			&& array_filter( $said, static fn( string $line ): bool => str_contains( $line, 'block "th-bad"' ) === true ) === [];
+	} )() );
 
 $tkBefore = $tkDigest();
 $tkIds = States::ids( $tk );

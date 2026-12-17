@@ -466,15 +466,15 @@ foreach( [ 'pool-list' => [], 'pool-tile' => [ 'kind' => 'features', 'key' => 'f
 check( 'SAFETY: every action asks for the right of the lab - 401 without an account, 403 with the rights of another panel - and nothing is written', array_filter( $refused, static fn( array $answer ): bool => $answer !== [ 401, 403 ] ) === [] && pfTree( $dir ) === $before );
 
 $warned = ninoWarnings();
-// The kernel says it once for each block that is refused: the one two features bring, and the block of a feature that a copy in the theme displaces - each of the blocks taken whole, which the copy keeps the key of
+// The kernel says it once for the block that two features bring; the blocks of a feature that a copy in the theme displaces are the theme's by intent and are not said
 $expected = [];
 
-foreach( [ [ 'fx-dup', 'pf-a', 'pf-fixture' ], [ 'menu-header', 'menu', 'theme' ], [ 'fx-dup', 'pf-fixture', 'theme' ], [ 'fx-requires', 'pf-fixture', 'theme' ], [ 'fx-parts', 'pf-fixture', 'theme' ], [ 'footer-columns', 'basis', 'theme' ], [ 'header-line', 'basis', 'theme' ], [ 'fx-form', 'pf-fixture', 'theme' ] ] as [ $key, $of, $by ] )
+foreach( [ [ 'fx-dup', 'pf-a', 'pf-fixture' ] ] as [ $key, $of, $by ] )
 	$expected[] = 'Blocks: block "'. $key. '" of "'. $of. '": the key is the one of the block of "'. $by. '" already - not listed';
 
 sort( $expected );
 $warned = array_map( 'strval', $warned );
 sort( $warned );
-check( 'it ended with no warning but the ones the register gives for a key that is held already: the one two features bring, and one for each block of a feature that its copy in the theme displaces', $warned === $expected );
+check( 'it ended with no warning but the one the register gives for a key that two features hold, and none for a block of a feature that its copy in the theme displaces', $warned === $expected );
 
 ninoDone( $appData );
