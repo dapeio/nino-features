@@ -102,7 +102,7 @@ namespace Nino\Modules\Files {
 			$files = Store::read( $appData )['files'];
 			$kept = array_filter( $files, static fn( array $file ): bool => isset( $file['gone'] ) === false );
 
-			return [ 'value' => count( $files ). ' ('. Store::size( (int) array_sum( array_column( $kept, 'size' ) ), $words ). ')', 'label' => '/_admin/files/label/count' ];
+			return [ 'value' => count( $files ). ' ('. Store::size( (int) array_sum( array_column( $kept, 'size' ) ), $words ). ')', 'label' => '/_admin/files/label/files' ];
 		}
 
 		/**

@@ -2095,6 +2095,15 @@ $keptBytes = static fn(): int => (int) array_sum( array_column( array_filter( fi
 $entries = count( filesIndex( $appData )['files'] );
 check( 'the tile of the dashboard counts the entries and the bytes that are on the server: removing a file of 3 MB leaves the number and takes the size off',
 	$tileFull === $entries. ' ('. \Nino\Modules\Files\Store::size( $keptBytes() + 3 * 1048576, $unitWords ). ')' && $tileTaken === $entries. ' ('. \Nino\Modules\Files\Store::size( $keptBytes(), $unitWords ). ')' && $tileFull !== $tileTaken );
+// The dashboard fills nothing into the label of a tile, so the key it names has a word in every language of the panel and that word carries no placeholder
+$tileLabel = \Nino\Modules\Files\Admin::summary( $appData )['label'];
+$tileWords = [];
+
+foreach( glob( dirname( __DIR__ ). '/text/*.php' ) ?: [] as $textFile )
+	$tileWords[basename( $textFile, '.php' )] = ( (array) include $textFile )['[['. $tileLabel. ']]'] ?? null;
+
+check( 'the label of the dashboard tile is a key of the panel\'s text in every language it ships, and its word has no placeholder in any of them',
+	$tileWords !== [] && array_filter( $tileWords, static fn( mixed $word ): bool => is_string( $word ) === false || trim( $word ) === '' || str_contains( $word, '%' ) === true ) === [] );
 $deletedAfter = ninoCall( $appData, $panel, [ 'id' => $taking['id'] ], 'files/delete' );
 check( '...and a file that was removed is deleted by the panel whole, with the callback told of it as it was', $deletedAfter[0] === 200 && \Nino\Modules\Files::file( $appData, $taking['id'] ) === null && count( $told ) === 1 && $told[0][0] === '/files/delete' && ( $told[0][1]['gone'] ?? '' ) !== '' );
 
