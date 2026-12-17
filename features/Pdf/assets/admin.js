@@ -528,6 +528,7 @@
 			};
 		};
 		const pickers = {};
+		const chosen = {};
 
 		mount.innerHTML = '';
 		holder.className = 'pdf-pictures';
@@ -543,22 +544,33 @@
 			set.appendChild( legend );
 			Nino.adminUi.sectionHelp( legend, set, w( 'hint/'+ kind ) );
 
+			// No maxBytes: the field would refuse a large phone photo before fitImage() sees it. want is null: the copy
+			// is at most 3000 px on the long edge, under the 4000 px the server takes, and the server scales to 2000 px anyway
+			// (measured: a noisy 5000x4000 JPEG gives 3000x2400 at 1.7 MB)
+			const hint = Nino.adminUi.uploadHint( { scaled : true } );
+
 			pickers[kind] = Nino.adminUi.fileField( {
-				key : kind, label : w('label/file'), accept : 'image/png,image/jpeg', maxBytes : Nino.adminUi.limits().bytes,
-				note : Nino.adminUi.uploadHint() === null ? undefined : Nino.adminUi.uploadHint().textContent,
+				key : kind, label : w('label/file'), accept : 'image/png,image/jpeg',
+				note : hint === null ? undefined : hint.textContent,
 				onChange : function( file ) {
+
+					chosen[kind] = file;
 
 					if( file === null )
 						return;
 
-					Nino.adminUi.checkImage( file, function( refusal ) {
+					Nino.adminUi.fitImage( file, null, function( sent, rejection ) {
 
-						if( refusal !== null ) {
-							pickers[kind].error( said( 400, refusal, '/_admin/pdf/error/image' ) );
+						// An answer for an older choice is no news: only the file chosen last is sent
+						if( chosen[kind] !== file )
+							return;
+
+						if( rejection !== null ) {
+							pickers[kind].error( typeof rejection.error === 'string' && rejection.error !== '' ? rejection.error : said( 400, rejection, '/_admin/pdf/error/image' ) );
 							return;
 						}
 
-						call( 'layout/image', { kind : kind }, done( kind, t('/_admin/common/msg/saved') ), { file : file } );
+						call( 'layout/image', { kind : kind }, done( kind, t('/_admin/common/msg/saved') ), { file : sent } );
 					} );
 				},
 			} );

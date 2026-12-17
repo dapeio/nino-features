@@ -107,7 +107,7 @@ return [
 		'install' => [],
 	],
 	'category'		=> 'content',
-	'version'			=> '2.0.0',
+	'version'			=> '2.0.1',
 	'nino'				=> '^2.0',
 	// gd decodes a picture that is no JPEG, dom reads the HTML of a document and zlib compresses every stream of the file;
 	// mbstring, which writes the text in the code page of the fonts, is one the kernel names and is left out here

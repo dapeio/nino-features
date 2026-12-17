@@ -266,6 +266,72 @@ const field = function( root, key ) { return findAll( root, function( node ) { r
 	check( 'A2. a picture that was put in is said as saved, and the focus is on the choice of that picture', w.toasts.pop() === workbench['/_admin/common/msg/saved'] && findAll( mount, function( node ) { return node.focused === true && node.tagName === 'BUTTON' } ).length === 1 );
 }
 
+// --- A3. a chosen picture goes through fitImage() ----------------------------------------------------------------------------------
+
+{
+	const w = world();
+
+	// The page tells the limits of the server, as it does where a limit is set
+	const wrap = w.h.doc.getElementById('admin-page-wrap');
+
+	wrap.dataset.uploadBytes = '2097152';
+	wrap.dataset.uploadPixels = '16000000';
+
+	w.open( 'pdf-pictures', LAYOUT );
+
+	const mount = w.mounts['pdf-pictures'];
+	const pick = function( kind, chosen ) {
+		const input = findAll( mount, function( node ) { return node.tagName === 'INPUT' && node.type === 'file' && node.dataset.key === kind } )[0];
+
+		input.files = [ chosen ];
+		( input.listeners.change || [] ).forEach( function( listener ) { listener( { target : input } ) } );
+	};
+	const calls = [];
+	const waiting = [];
+
+	// fitImage() is held back by the test: it answers when the test says so
+	w.Nino.adminUi.fitImage = function( file, want, done ) { calls.push( { file : file, want : want } ); waiting.push( done ) };
+
+	const huge = { name : 'huge.jpg', size : 100 * 1024 * 1024 * 1024, type : 'image/jpeg' };
+	const small = { name : 'small.jpg', size : 10, type : 'image/jpeg' };
+	const copy1 = { name : 'copy1.jpg', size : 11, type : 'image/jpeg' };
+	const copy2 = { name : 'copy2.jpg', size : 12, type : 'image/jpeg' };
+
+	pick( 'signature', huge );
+
+	check( 'A3. the note of a picture says the photos are scaled down, not the limits', words['/_admin/common/hint/upload-scaled'] === undefined && workbench['/_admin/common/hint/upload-scaled'] !== undefined && workbench['/_admin/common/hint/upload-scaled'] !== '' && text( mount ).indexOf( workbench['/_admin/common/hint/upload-scaled'] ) !== -1 );
+	check( 'A3. a file larger than any limit of the server reaches fitImage(), no field of the panel turns it away first, and nothing is sent before the answer', calls.length === 1 && calls[0].file === huge && w.requests.length === 0 && findAll( mount, function( node ) { return node.getAttribute('aria-invalid') === 'true' } ).length === 0 );
+	check( 'A3. ... and the place asks for no size of its own: the copy is the one fitImage() makes without a want', calls[0].want === null );
+
+	waiting.shift()( copy1, null );
+
+	check( 'A3. the file fitImage() gives is the one that is sent, with its kind - not the file that was chosen', w.requests.length === 1 && w.requests[0].action === 'pdf/layout/image' && w.requests[0].file === copy1 && w.requests[0].payload.kind === 'signature' );
+
+	w.requests.length = 0;
+	calls.length = 0;
+
+	// Two quick choices of the same picture: the answer for the older one comes last
+	pick( 'logo', huge );
+	pick( 'logo', small );
+	waiting.shift()( copy1, null );
+
+	check( 'A3. the late answer for an older choice of a picture is not sent', calls.length === 2 && w.requests.length === 0 );
+
+	waiting.shift()( copy2, null );
+
+	check( 'A3. ... and the answer for the choice made last is', w.requests.length === 1 && w.requests[0].file === copy2 && w.requests[0].payload.kind === 'logo' );
+
+	w.requests.length = 0;
+
+	// A refusal that carries its own sentence is said as it stands, with no status before it
+	pick( 'signature', huge );
+	waiting.shift()( null, { code : 'image_heic', params : [], error : 'A sentence of its own.' } );
+
+	const said = findAll( mount, function( node ) { return node.className === 'nino-admin-field-error' } );
+
+	check( 'A3. a refusal with a sentence of its own shows exactly that sentence at the field, with no status before it, and sends nothing', w.requests.length === 0 && said.length === 1 && said[0].textContent === 'A sentence of its own.' );
+}
+
 // --- B. a refusal ------------------------------------------------------------------------------------------------------------------
 
 {

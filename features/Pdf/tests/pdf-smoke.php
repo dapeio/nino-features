@@ -82,8 +82,8 @@ check( '...it names the data it owns, the extensions it needs, the kernel it is 
 check( '...and the six sections of its manual, in both languages', array_keys( $manifest['manual'] ) === [ 'shortcodes', 'markup', 'routes', 'panel', 'callbacks', 'install' ] && \Nino\Features::manualSections( $manifest['manual'], 'de_DE' ) !== null
 	&& count( array_filter( $manifest['manual']['panel'], static fn( array $line ): bool => isset( $line['en_US'], $line['de_DE'] ) ) ) === 18 );
 
-check( '...the manual has the entries Design, Fonts, Font limits and Placeholders, in both languages, and the feature is version 2.0.0', isset( $manifest['manual']['panel']['Design']['en_US'], $manifest['manual']['panel']['Design']['de_DE'], $manifest['manual']['panel']['Placeholders']['en_US'], $manifest['manual']['panel']['Placeholders']['de_DE'] )
-	&& isset( $manifest['manual']['panel']['Fonts']['de_DE'], $manifest['manual']['panel']['Font limits']['en_US'] ) === true && $manifest['version'] === '2.0.0' );
+check( '...the manual has the entries Design, Fonts, Font limits and Placeholders, in both languages, and the feature is version 2.0.1', isset( $manifest['manual']['panel']['Design']['en_US'], $manifest['manual']['panel']['Design']['de_DE'], $manifest['manual']['panel']['Placeholders']['en_US'], $manifest['manual']['panel']['Placeholders']['de_DE'] )
+	&& isset( $manifest['manual']['panel']['Fonts']['de_DE'], $manifest['manual']['panel']['Font limits']['en_US'] ) === true && $manifest['version'] === '2.0.1' );
 
 // A file system that folds case holds one of two names that differ by case alone: the tree of the feature has no such pair
 $folded = [];
@@ -92,8 +92,8 @@ foreach( new \RecursiveIteratorIterator( new \RecursiveDirectoryIterator( dirnam
 check( 'no two files or folders of the feature have names that differ by the case of their letters alone, and the templates stand in templates/', array_filter( $folded, static fn( array $names ): bool => count( $names ) > 1 ) === []
 	&& is_file( dirname( __DIR__ ). '/templates/panel.tpl' ) === false && is_file( dirname( __DIR__ ). '/templates/preview-sample.tpl' ) === true && is_file( dirname( __DIR__ ). '/templates/preview-slot.tpl' ) === true );
 
-check( 'activation lists the class and records 2.0.0', \Nino\Features::activate( $appData, 'pdf' ) === true
-	&& in_array( '\\Nino\\Modules\\Pdf', $appData['/nino/modules'], true ) === true && \Nino\Features::get( $appData, 'pdf' )['installed'] === '2.0.0' );
+check( 'activation lists the class and records 2.0.1', \Nino\Features::activate( $appData, 'pdf' ) === true
+	&& in_array( '\\Nino\\Modules\\Pdf', $appData['/nino/modules'], true ) === true && \Nino\Features::get( $appData, 'pdf' )['installed'] === '2.0.1' );
 check( '...and copies nothing: the feature has no unit', glob( \Nino\Filesystem::path( $appData, '/templates' ). '/*' ) === [] || is_dir( \Nino\Filesystem::path( $appData, '/templates' ) ) === false );
 
 \Nino\Html::init( $appData );
