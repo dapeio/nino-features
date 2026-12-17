@@ -155,7 +155,7 @@ function world() {
 		asked.add( key );
 		return own.en[key] ?? themeWords[key] ?? workbench[key] ?? '';
 	};
-	h.Nino.http = { sendRequest : function( uri, method, callback, data ) { requests.push( { action : data.action, payload : JSON.parse( data.data ), callback : callback } ) } };
+	h.Nino.http = { sendRequest : function( uri, method, callback, data ) { requests.push( { action : data.action, payload : JSON.parse( data.data ), file : data.file, callback : callback } ) } };
 	h.Nino.dir = '/site';
 
 	// The shell switches panels with pushState and fires no hashchange: what takes the lab off the screen is the element that has no box any more, which a ResizeObserver tells
@@ -1712,6 +1712,52 @@ const buttonOf = function( root, label ) { return findAll( root, function( n ) {
 	field.files = [ file ];
 	( field.listeners.change || [] ).forEach( function( listener ) { listener( { target : field } ) } );
 	check( 'a picture the browser can tell is too large is not sent', w.requests.length === 1 );
+}
+
+{
+	// The picture goes through fitImage(): what it gives is what is sent, a photo larger than the limit reaches it, the place it is given is the one of the lab, and a refusal is said as it stands
+	const w = world();
+	const calls = [];
+	const waiting = [];
+
+	// The limits of the server are known, and the file is larger than they say: the field must not refuse it before fitImage() has seen it
+	w.h.Nino.adminUi.limits = function() { return { bytes : 1000, pixels : 1000000 } };
+	w.h.Nino.adminUi.fitImage = function( chosen, want, then ) { calls.push( { file : chosen, want : want } ); waiting.push( then ) };
+
+	w.open( FULL(), [ 'details' ] );
+	w.rest();
+	w.requests.length = 0;
+
+	const field = findAll( w.mount, function( n ) { return n.tagName === 'INPUT' && n.type === 'file' } )[0];
+	const choose = function( chosen ) {
+		field.files = [ chosen ];
+		( field.listeners.change || [] ).forEach( function( listener ) { listener( { target : field } ) } );
+	};
+	const big = { name : 'big.png', size : 5000000, type : 'image/png' };
+	const small = { name : 'small.png', size : 400, type : 'image/png' };
+	const first = { name : 'first.png', size : 900000, type : 'image/png' };
+
+	choose( big );
+	check( 'a file larger than the limit of the server reaches fitImage()', calls.length === 1 && calls[0].file === big );
+	check( 'the place fitImage() is given is 800 x 500', calls[0].want !== null && calls[0].want.width === 800 && calls[0].want.height === 500 );
+	check( 'nothing is sent before fitImage() has answered', w.requests.length === 0 );
+
+	waiting[0]( small, null );
+	check( 'the file fitImage() gives is the one that is sent, and not the one that was chosen', w.requests.length === 1 && w.requests[0].action === 'theme-lab/picture' && w.requests[0].file === small );
+
+	w.answer( 200, { stamp : 'stamp-7', picture : 'data:image/webp;base64,AAAA' } );
+	w.requests.length = 0;
+	choose( big );
+	choose( first );
+	waiting[1]( small, null );
+	check( 'an answer for a file that is not the one the field holds is dropped', w.requests.length === 0 );
+	waiting[2]( first, null );
+	check( '...and the answer for the chosen one is sent', w.requests.length === 1 && w.requests[0].file === first );
+	w.answer( 200, { stamp : 'stamp-8', picture : 'data:image/webp;base64,AAAA' } );
+
+	choose( big );
+	waiting[3]( null, { code : 'image_heic', params : [], error : 'Convert the picture to JPEG first.' } );
+	check( 'a refusal with its own sentence is said as it stands, with no status before it', w.requests.length === 0 && findAll( w.mount, function( n ) { return n.textContent === 'Convert the picture to JPEG first.' } ).length > 0 );
 }
 
 {

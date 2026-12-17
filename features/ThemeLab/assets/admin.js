@@ -6456,28 +6456,37 @@
 			}, { file : file } );
 		};
 
-		const limits = Nino.adminUi.limits();
+		// The field sets no maxBytes: a photo larger than the server takes must reach fitImage(), which scales it down. The place is 800 x 500 because that brings a PNG
+		// screenshot with photo content (1280 x 800) to 1.6 - 2.0 MB, measured; no place (null) or 1600 x 1000 leave it over the limit and the file is refused as too large
+		const want = { width : 800, height : 500 };
+		const hint = Nino.adminUi.uploadHint( { scaled : true } );
+
 		const field = Nino.adminUi.fileField( {
 			key			: 'theme-picture',
 			label		: word('details/picture'),
 			help		: word('details/picture/help'),
-			note		: limits.bytes > 0 ? word( 'details/picture/note', Nino.adminUi.megabytes( limits.bytes ) ) : '',
+			note		: hint === null ? '' : hint.textContent,
 			accept	: '.png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp',
-			maxBytes: limits.bytes,
 			button	: word('details/picture/button'),
 			onChange : function( file ) {
 
 				if( file === null )
 					return;
 
-				Nino.adminUi.checkImage( file, function( problem ) {
+				Nino.adminUi.fitImage( file, want, function( sent, rejection ) {
 
-					if( problem !== null ) {
-						field.error( Nino.adminUi.api.errorText( 0, problem, '/_admin/theme-lab/error/picture' ) );
+					// The field holds what the hand chose last: an answer for another file is no news, and send() clears the field
+					if( field.value() !== file )
+						return;
+
+					if( rejection !== null ) {
+
+						// A HEIC is refused with a sentence of its own, which is no server code: said as it stands
+						field.error( typeof rejection.error === 'string' ? rejection.error : Nino.adminUi.api.errorText( 0, rejection, '/_admin/theme-lab/error/picture' ) );
 						return;
 					}
 
-					send( file );
+					send( sent );
 				} );
 			},
 		} );

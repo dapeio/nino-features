@@ -180,7 +180,6 @@ return [
 	'[[/_admin/theme-lab/details/picture]]'	=> 'Image',
 	'[[/_admin/theme-lab/details/picture/help]]'	=> 'A screenshot of the website with this theme, for the list of themes. It\'s saved as WebP right away, independently of the draft.',
 	'[[/_admin/theme-lab/details/picture/button]]'	=> 'Choose screenshot',
-	'[[/_admin/theme-lab/details/picture/note]]'	=> 'PNG, JPEG or WebP, up to %s MB.',
 	'[[/_admin/theme-lab/details/picture/none]]'	=> 'The theme has no image yet.',
 	'[[/_admin/theme-lab/details/picture/saved]]'	=> 'Image saved.',
 	'[[/_admin/theme-lab/details/picture/make]]'	=> 'Create image from preview',

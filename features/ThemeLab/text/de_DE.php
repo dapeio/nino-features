@@ -180,7 +180,6 @@ return [
 	'[[/_admin/theme-lab/details/picture]]'	=> 'Bild',
 	'[[/_admin/theme-lab/details/picture/help]]'	=> 'Ein Bildschirmfoto der Website mit diesem Theme für die Liste der Themes. Es wird als WebP gespeichert, und zwar sofort, unabhängig vom Entwurf.',
 	'[[/_admin/theme-lab/details/picture/button]]'	=> 'Bildschirmfoto wählen',
-	'[[/_admin/theme-lab/details/picture/note]]'	=> 'PNG, JPEG oder WebP, höchstens %s MB.',
 	'[[/_admin/theme-lab/details/picture/none]]'	=> 'Das Theme hat noch kein Bild.',
 	'[[/_admin/theme-lab/details/picture/saved]]'	=> 'Bild wurde gespeichert.',
 	'[[/_admin/theme-lab/details/picture/make]]'	=> 'Bild aus der Vorschau erstellen',
