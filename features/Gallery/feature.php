@@ -81,7 +81,7 @@ return [
 	// It brings content an editor maintains, which is what puts it here
 	// rather than with the effects that only change how a page behaves
 	'category'		=> 'content',
-	'version'			=> '2.0.0',
+	'version'			=> '2.0.1',
 	'nino'				=> '^2.0',
 	'requires'		=> [ 'basis' ],
 	// The albums with their alt texts and captions. The images themselves live under

@@ -386,9 +386,9 @@
 
 	const uploadNote = function( album ) {
 
-		const limits = Nino.adminUi.limits();
+		const scaled = Nino.adminUi.uploadHint( { scaled : true } );
 
-		return ( limits.bytes > 0 && limits.pixels > 0 ? Nino.adminUi.format( t('/_admin/common/hint/upload'), Nino.adminUi.megabytes( limits.bytes ), limits.pixels / 1000000 )+ ' ' : '' )
+		return ( scaled !== null ? scaled.textContent+ ' ' : '' )
 			+ Nino.adminUi.format( t('/_admin/gallery/note/upload'), album.images.length, S.maxImages );
 	};
 
@@ -429,11 +429,16 @@
 
 			progress.textContent = Nino.adminUi.format( t('/_admin/gallery/msg/uploading'), file.name );
 
-			// What cannot work is found out here, in words, before megabytes are sent; the server stays the authority
-			Nino.adminUi.checkImage( file, function( problem ) {
+			// The sizes are those of the album as the last answer left it. The server keeps a thumbnail and a large picture only, so a photo is scaled down in the browser
+			// towards, never below, the bigger of the two, and what is sent is the picture fitImage hands back (measured: a 13 MB photo of 5000 x 4000
+			// goes out as 2880 x 2304 at 1.4 MB for 1800 x 1800)
+			const set = album.settings;
+			const want = { width : Math.max( set.largeWidth, set.thumbWidth ), height : Math.max( set.largeHeight, set.thumbHeight ) };
 
-				if( problem !== null )
-					return refuse( file, Nino.adminUi.api.errorText( 400, problem, '/_admin/gallery/error/upload' ) );
+			Nino.adminUi.fitImage( file, want, function( sent, rejection ) {
+
+				if( rejection !== null )
+					return refuse( file, rejection.error ?? Nino.adminUi.api.errorText( 400, rejection, '/_admin/gallery/error/upload' ) );
 
 				Nino.admin.gallery.call( 'upload', { album : album.key }, function( status, response ) {
 
@@ -444,7 +449,7 @@
 					S.albums = response.albums || [];
 					album = albumOf( album.key ) ?? album;
 					next();
-				}, { file : file } );
+				}, { file : sent } );
 			} );
 		};
 
@@ -464,8 +469,8 @@
 			label		: t('/_admin/gallery/label/upload'),
 			help		: sizesHelp( album ),
 			note		: uploadNote( album ),
+			// No maxBytes: a field that refuses a large photo never lets fitImage see it, and a refusal of the first file drops the whole selection
 			accept	: 'image/jpeg,image/png,image/gif,image/webp',
-			maxBytes: Nino.adminUi.limits().bytes,
 			button	: t('/_admin/gallery/label/choose'),
 		} );
 

@@ -9,6 +9,7 @@
  *											D. saving the name and the sizes of an album says "Saved." once
  *											E. an address that moves inside the album that is open keeps what was typed and asks nothing; one that leaves the album asks first
  *											F. the standard actions of a row and of a card are icon buttons that carry their name: Delete of an album, Edit and Delete of a picture
+ *											G. an upload is made smaller in the browser for the sizes of the album, and what is sent is what that makes
  *
  *											The helpers - check(), done(), findAll(), fire(), element(), documentOf(), load() and shellRouter() - are those of tests/harness.js
  *											of the checkout, three levels up or the one NINO_ROOT names. gallery-smoke.php runs this where node is on the path.
@@ -26,7 +27,7 @@ const path = require('path');
 const vm = require('vm');
 
 const root = fs.realpathSync( process.env.NINO_ROOT || path.join( __dirname, '../../..' ) );
-const { check, done, fills, load, element, findAll, documentOf, shellRouter } = require( path.join( root, 'tests/harness.js' ) );
+const { check, done, fills, fire, load, element, findAll, documentOf, shellRouter } = require( path.join( root, 'tests/harness.js' ) );
 
 const featureDir = path.join( __dirname, '..' );
 const relative = path.relative( root, path.join( featureDir, 'assets/admin.js' ) );
@@ -36,6 +37,8 @@ const workbench = fills('_admin/text/en_US.php');
 const album = function( key ) {
 	return { key : key, name : 'Album '+ key, images : [], settings : { thumbWidth : 500, thumbHeight : 500, largeWidth : 1600, largeHeight : 1600, columns : 3, keepRatio : false } };
 };
+
+const LIMIT_BYTES = 2097152;
 
 const LIST = {
 	albums : [ album( 'summer' ), album( 'settings' ), album( 'new' ) ],
@@ -67,6 +70,12 @@ function world( hash ) {
 	doc.activeElement = null;
 	doc.createElement = function( tag ) { return element( tag ) };
 
+	// The limits the page carries for an upload: the field of the pictures has to be one that a large photo can pass
+	const wrap = element('div');
+
+	wrap.dataset = { uploadBytes : String( LIMIT_BYTES ), uploadPixels : '20000000' };
+	doc.getElementById = function( id ) { return id === 'admin-page-wrap' ? wrap : ( id === list.id ? list : ( id === view.id ? view : null ) ) };
+
 	// The router of the workbench itself, over the panes this panel has: what the panel writes is read back by it
 	const codec = shellRouter( { gallery : [ [ 'gallery', 'gallery' ], [ 'gallery-settings', 'settings' ] ] } );
 	const router = codec.stub( {
@@ -92,7 +101,7 @@ function world( hash ) {
 		dir : '/site',
 		events : { bindCallback : function() {} },
 		content : { getText : function( key ) { return words[key] ?? workbench[key] ?? '' } },
-		http : { sendRequest : function( uri, method, callback, data ) { requests.push( { action : data.action, callback : callback } ) } },
+		http : { sendRequest : function( uri, method, callback, data ) { requests.push( { action : data.action, file : data.file, callback : callback } ) } },
 		admin : { router : router, dirty : dirty, workLocale : { current : 'en_US', native : 'en_US' } },
 	};
 
@@ -260,6 +269,104 @@ const SETTINGS = words['/_admin/gallery/tab/settings'] ?? '';
 		const picture = words['/_admin/gallery/label/picture'].replace( '%s', String( index + 1 ) );
 		return own.length === 2 && iconOf( card, words['/_admin/gallery/label/edit'], words['/_admin/gallery/label/edit-of'].replace( '%s', picture ), false, 'pencil' ).length === 1 && iconOf( card, deleteWord, words['/_admin/gallery/label/delete-of'].replace( '%s', picture ), true, 'trash-2' ).length === 1 && own[1].title === deleteWord;
 	} ) && new Set( buttons( w.view ).filter( function( node ) { return node.title === deleteWord } ).map( function( node ) { return node.getAttribute('aria-label') } ) ).size === 2 );
+}
+
+// --- G. the upload: the photo is made smaller in the browser, and what it makes is what is sent ----------------------------------
+
+{
+	// The files of an input as a person chose them, the answer of fitImage as the test gives it, and what fitImage was asked
+	const run = function( chosen, fit, sizes ) {
+
+		const w = world();
+		const asks = [];
+
+		w.Nino.adminUi.fitImage = function( file, want, done ) { asks.push( { file : file, want : want } ); fit( file, done, asks.length ) };
+
+		if( sizes !== undefined )
+			Object.assign( LIST.albums[0].settings, sizes );
+
+		w.at('#gallery/gallery/summer');
+		Object.assign( LIST.albums[0].settings, { thumbWidth : 500, thumbHeight : 500, largeWidth : 1600, largeHeight : 1600 } );
+
+		const input = findAll( w.view, function( node ) { return node.tagName === 'INPUT' && node.type === 'file' } )[0];
+
+		// As in a page: setting the value to nothing empties the files the input holds
+		input.files = chosen;
+		Object.defineProperty( input, 'value', { configurable : true, get : function() { return '' }, set : function() { input.files = [] } } );
+		fire( input, 'change' );
+
+		return { w : w, asks : asks, input : input };
+	};
+
+	const photo = function( name, size ) { return { name : name, size : size, type : 'image/jpeg' } };
+	const made = function( name ) { return { name : name, size : 1000, type : 'image/jpeg' } };
+
+	// (a) and (b): a photo above what the server takes reaches fitImage, and what fitImage hands back is what goes out
+	{
+		const big = photo( 'big.jpg', LIMIT_BYTES * 6 );
+		const copy = made( 'big-copy.jpg' );
+		const r = run( [ big ], function( file, done ) { done( copy, null ) } );
+
+		check( 'G. a photo above the limit of the server is not refused by the field: fitImage is asked for it', r.asks.length === 1 && r.asks[0].file === big && r.w.requests.length === 1 );
+		check( 'G. what is sent is the file fitImage handed back, not the one chosen', r.w.requests[0].action === 'gallery/upload' && r.w.requests[0].file === copy && r.w.requests[0].file !== big );
+	}
+
+	// (c): a refusal that brings its own sentence shows exactly that, after the name of the file and without a status
+	{
+		const sentence = 'The sentence of the refusal.';
+		const r = run( [ photo( 'odd.jpg', 1000 ) ], function( file, done ) { done( null, { code : 'image_heic', params : [], error : sentence } ) } );
+		const errors = findAll( r.w.view, function( node ) { return typeof node.textContent === 'string' && node.textContent.indexOf( sentence ) !== -1 && node.children.length === 0 } );
+
+		check( 'G. a refusal with its own sentence says that sentence at the field, with the name of the file and nothing else in front, and sends nothing', r.w.requests.length === 0 && errors.length > 0 && errors.every( function( node ) { return node.textContent === 'odd.jpg: '+ sentence } ) );
+	}
+
+	// (d): the size asked for is the bigger of the large picture and the thumbnail, side by side, of the album as it is
+	{
+		const r = run( [ photo( 'one.jpg', 1000 ) ], function( file, done ) { done( file, null ) }, { thumbWidth : 1400, thumbHeight : 200, largeWidth : 1200, largeHeight : 900 } );
+
+		check( 'G. the size asked of fitImage is the bigger width and the bigger height of the thumbnail and the large picture of the album', r.asks.length === 1 && r.asks[0].want !== null && r.asks[0].want !== undefined && r.asks[0].want.width === 1400 && r.asks[0].want.height === 900 && Object.keys( r.asks[0].want ).length === 2 );
+	}
+
+	// The note of the field says that large photos are scaled down, in the words the workbench ships
+	{
+		const r = run( [], function() {} );
+		const hint = workbench['/_admin/common/hint/upload-scaled'] ?? '';
+		const rest = ( words['/_admin/gallery/note/upload'] ?? '' ).replace( '%s', '0' ).replace( '%s', String( LIST.maxImages ) );
+		const whole = hint+ ' '+ rest;
+
+		check( 'G. the note of the field is the sentence that large photos are scaled down, then the types and the count of the album, and nothing else', hint !== '' && rest !== '' && rest.indexOf('%s') === -1 && findAll( r.w.view, function( node ) { return node.children.length === 0 && node.textContent === whole } ).length === 1 );
+	}
+
+	// A refusal stops the rest: the files behind it are neither made nor sent
+	{
+		const r = run( [ photo( 'bad.jpg', 1000 ), photo( 'next.jpg', 1000 ) ], function( file, done ) { done( null, { code : 'image_heic', params : [], error : 'No.' } ) } );
+
+		check( 'G. after a refusal the files that follow are not given to fitImage and not sent', r.asks.length === 1 && r.asks[0].file.name === 'bad.jpg' && r.w.requests.length === 0 );
+	}
+
+	// The size is read from the album for every file: the answer to an upload can bring other sizes
+	{
+		const r = run( [ photo( 'a.jpg', 1000 ), photo( 'b.jpg', 1000 ) ], function( file, done ) { done( file, null ) } );
+		const body = JSON.parse( JSON.stringify( LIST ) );
+
+		Object.assign( body.albums[0].settings, { thumbWidth : 300, thumbHeight : 300, largeWidth : 2000, largeHeight : 1900 } );
+		answer( r.w, body );
+
+		check( 'G. the first file is asked for with the sizes the album had, the second with those the answer to the first brought', r.asks.length === 2 && r.asks[0].want.width === 1600 && r.asks[0].want.height === 1600 && r.asks[1].want.width === 2000 && r.asks[1].want.height === 1900 );
+	}
+
+	// Several files: one after the other, the one that is sent is the one that was made, in the order they were chosen
+	{
+		const first = photo( 'a.jpg', 1000 ), second = photo( 'b.jpg', LIMIT_BYTES * 3 );
+		const copies = [ made( 'a2.jpg' ), made( 'b2.jpg' ) ];
+		const r = run( [ first, second ], function( file, done, n ) { done( copies[n - 1], null ) } );
+
+		check( 'G. the second file waits for the answer to the first: one request in flight, fitImage asked once so far', r.asks.length === 1 && r.w.requests.length === 1 && r.w.requests[0].file === copies[0] );
+
+		answer( r.w, { albums : JSON.parse( JSON.stringify( LIST.albums ) ) } );
+
+		check( 'G. then the second is made and sent, a large one among the files included', r.asks.length === 2 && r.asks[1].file === second && r.w.requests.length === 1 && r.w.requests[0].file === copies[1] );
+	}
 }
 
 done();
