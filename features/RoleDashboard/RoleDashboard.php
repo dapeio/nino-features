@@ -53,6 +53,10 @@ namespace Nino\Modules {
 		public const int MAX_PARTS 		= 8;
 		public const int MAX_PART 		= 200;
 
+		// The view of the Dashboard this feature gives: its name, and the key of its label
+		public const string VIEW 			= 'redaktion';
+		public const string VIEW_LABEL = '/_admin/role-dashboard/view/label';
+
 		// The longest name of a tile, as the Dashboard takes it (\Nino\Modules\Dashboard\Admin::NAME)
 		private const int MAX_TILE = 200;
 
@@ -68,6 +72,95 @@ namespace Nino\Modules {
 		public const string REFUSED_BLOCKS 	= 'blocks';
 		public const string REFUSED_FILE 		= 'file';
 		public const string REFUSED_WRITE 	= 'write';
+
+		/**
+		 *	The callback of the Dashboard's views, registered as a string: a kernel before the views of the
+		 *	Dashboard has no \Nino\Modules\Dashboard\Admin::VIEWS, and naming the constant throws there. Such a
+		 *	kernel never fires it
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *
+		 *	@return 	void
+		 */
+		public static function init( array &$appData ): void {
+			\Nino\Callbacks::registerCallback( $appData, '/nino/admin/dashboard/views', [ self::class, 'views' ] );
+		}
+
+		public static function adminPanels( array &$appData ): array {
+			return [ \Nino\Modules\RoleDashboard\Admin::class ];
+		}
+
+		/**
+		 *	The callback of the Dashboard's views: the page of the role of the account, as the first view. There is
+		 *	none - and the Dashboard is as it is without the feature - for an account that has no role, for a role with
+		 *	no list, for a list in which the account may see nothing, and where another feature gave a view already (the
+		 *	Dashboard keeps one view of a feature and names the second in a warning)
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array 		&$views				(reference) The views so far, name => { label, data }
+		 *
+		 *	@return 	array										The views, the page among them where there is one
+		 */
+		public static function views( array &$appData, array &$views ): array {
+
+			if( $views !== [] )
+				return $views;
+
+			$role = self::roleOf( $appData );
+			$page = $role === null ? [] : self::page( $appData, $role );
+
+			if( $page !== [] )
+				$views[self::VIEW] = [ 'label' => self::VIEW_LABEL, 'data' => [ 'blocks' => $page ] ];
+
+			return $views;
+		}
+
+		/**
+		 *	What the page of a role shows to the account that asks: the blocks of its list that the account may see, in the
+		 *	order of the list, each as it is drawn - { art: 'tile', tile: <the tile as the Dashboard collects it> }. The tile
+		 *	is read with the rights of this account (\Nino\Modules\Dashboard\Admin::tiles()): one that the account may not
+		 *	see, one that the offer does not know and one that the time of the collector left out are not there, and no
+		 *	block stands in their place. The list is the role's, the data the account's. A tile that stands twice in a list
+		 *	is shown once, with the options of its first place: the collector reads a name once. The word of a tile for its
+		 *	action is set as its label, as text - blocks() lets no word through that the workbench would read as a key.
+		 *	Blocks of the other kinds are not on the page
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$role					The id of a role
+		 *
+		 *	@return 	array										[ { art, tile }, ... ]; empty where there is nothing to show
+		 */
+		public static function page( array &$appData, string $role ): array {
+
+			$blocks = self::blocks( $appData, $role );
+			$asked 	= [];
+
+			foreach( $blocks as $block )
+				if( $block['art'] === self::TILE && array_key_exists( $block['tile'], $asked ) === false )
+					$asked[$block['tile']] = [ 'name' => $block['tile'], 'options' => $block['options'] ];
+
+			if( $asked === [] )
+				return [];
+
+			$tiles = \Nino\Modules\Dashboard\Admin::tiles( $appData, array_values( $asked ) );
+			$page 	= [];
+
+			foreach( $blocks as $block ) {
+
+				if( $block['art'] !== self::TILE || array_key_exists( $block['tile'], $tiles ) === false )
+					continue;
+
+				$tile = $tiles[$block['tile']];
+				unset( $tiles[$block['tile']] );
+
+				if( is_array( $tile['action'] ?? null ) === true && isset( $block['words']['action'] ) === true )
+					$tile['action']['label'] = $block['words']['action'];
+
+				$page[] = [ 'art' => self::TILE, 'tile' => $tile ];
+			}
+
+			return $page;
+		}
 
 		/**
 		 *	The list of blocks of a role, as it is stored, each block in its fixed form. Reading

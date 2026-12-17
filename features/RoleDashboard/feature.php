@@ -5,16 +5,26 @@ return [
 	'key'					=> 'role-dashboard',
 	'name'				=> [ 'en_US' => 'Role Dashboard', 'de_DE' => 'Dashboard je Rolle' ],
 	'description'	=> [
-		'en_US' => 'Role Dashboard keeps for each role of the website an ordered list of blocks for the Dashboard: tiles of the workbench, a row of up to six actions and notes in the words of the administrator. The lists are stored in one file that the backup carries, and a role without a list gets nothing from it. A block that is broken or of a kind this version does not know is left out when a list is read.',
-		'de_DE' => 'Dashboard je Rolle speichert für jede Rolle der Website eine geordnete Liste von Blöcken für das Dashboard: Kacheln der Workbench, eine Reihe von bis zu sechs Aktionen und Hinweise in den Worten der Administration. Die Listen liegen in einer Datei, die das Backup enthält, und eine Rolle ohne Liste bekommt nichts davon. Ein Block, der fehlerhaft ist oder von einer Art, die diese Version nicht kennt, wird beim Lesen der Liste ausgelassen.',
+		'en_US' => 'Role Dashboard keeps for each role of the website an ordered list of blocks for the Dashboard: tiles of the workbench, a row of up to six actions and notes in the words of the administrator. The lists are stored in one file that the backup carries, and a role without a list gets nothing from it. A block that is broken or of a kind this version does not know is left out when a list is read. The Dashboard opens with the page of the role of the account: the tiles of its list that the account may see.',
+		'de_DE' => 'Dashboard je Rolle speichert für jede Rolle der Website eine geordnete Liste von Blöcken für das Dashboard: Kacheln der Workbench, eine Reihe von bis zu sechs Aktionen und Hinweise in den Worten der Administration. Die Listen liegen in einer Datei, die das Backup enthält, und eine Rolle ohne Liste bekommt nichts davon. Ein Block, der fehlerhaft ist oder von einer Art, die diese Version nicht kennt, wird beim Lesen der Liste ausgelassen. Das Dashboard beginnt mit der Seite der Rolle des Kontos: den Kacheln seiner Liste, die das Konto sehen darf.',
 	],
 	// All six sections, the empty ones too
 	'manual'			=> [
 		'shortcodes' => [],
 		'markup' => [],
 		'routes' => [],
-		'panel' => [],
-		'callbacks' => [],
+		'panel' => [
+			'Role Dashboard' => [
+				'en_US' => 'Lists the roles that have a list of blocks and how many blocks each list holds, behind the permission /_admin/role-dashboard/manage.',
+				'de_DE' => 'Zeigt die Rollen, die eine Liste von Blöcken haben, und wie viele Blöcke jede Liste enthält, hinter dem Recht /_admin/role-dashboard/manage.',
+			],
+		],
+		'callbacks' => [
+			'/nino/admin/dashboard/views' => [
+				'en_US' => 'Gives the Dashboard the page of the role of the account as its first view, with the tiles of the list that the account may see, and gives an account with no such list none.',
+				'de_DE' => 'Gibt dem Dashboard die Seite der Rolle des Kontos als erste Ansicht, mit den Kacheln der Liste, die das Konto sehen darf, und einem Konto ohne eine solche Liste keine.',
+			],
+		],
 		'install' => [
 			'/data/pages.php' => [
 				'en_US' => 'The list of blocks of each role, kept in one file that the backup carries; it is written whole and under a lock, one role at a time.',
@@ -24,7 +34,8 @@ return [
 	],
 	'category'		=> 'system',
 	'version'			=> '2.0.0',
-	// The kernel with the tiles of the Dashboard (\Nino\Modules\Dashboard\Admin::offer()) and the permission of each screen of the workbench
+	// The kernel with the tiles of the Dashboard (\Nino\Modules\Dashboard\Admin::offer(), ::tiles()) and the permission of each screen of the workbench. A kernel without the views of the Dashboard
+	// never fires the callback and the script registers no view: the feature gives such a Dashboard nothing and breaks nothing
 	'nino'				=> '^2.0',
 	'requires'		=> [],
 	'data'				=> [ '/data/pages.php' ],

@@ -52,10 +52,10 @@ $full = static fn( array $block ): array => $block['art'] === 'tile' ? [ 'art' =
 // --- The manifest and the switch --------------------------------------------------------------------------------------------
 
 $manifest = \Nino\Features::manifest( $dir );
-check( 'the manifest validates for this kernel without a warning, names the file of the lists under data and has no setting, no component and no panel',
+check( 'the manifest validates for this kernel without a warning, names the file of the lists under data and has no setting and no component',
 	is_array( $manifest ) === true && ninoWarnings() === [] && \Nino\Features::satisfies( (string) $manifest['nino'] ) === true && isset( $manifest['components'] ) === false
 	&& $manifest['data'] === [ Store::STORAGE ] && $manifest['settings'] === [] && $manifest['key'] === 'role-dashboard' && $manifest['category'] === 'system'
-	&& str_ends_with( Store::STORAGE, '.php' ) === true && method_exists( Store::class, 'adminPanels' ) === false && is_dir( $dir. '/Admin' ) === false );
+	&& str_ends_with( Store::STORAGE, '.php' ) === true );
 
 check( 'activation lists the class and makes no file of lists', \Nino\Features::activate( $appData, 'role-dashboard' ) === true && in_array( '\\Nino\\Modules\\RoleDashboard', $appData['/nino/modules'], true ) === true
 	&& bytes( $file ) === null );

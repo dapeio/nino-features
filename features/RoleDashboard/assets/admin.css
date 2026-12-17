@@ -1,0 +1,33 @@
+@layer nino.system, nino.tool, nino.local;
+
+/**
+ *	Nino features
+ *	admin.css		What the page of the role on the Dashboard needs beyond the design
+ *							system in _admin/assets/style.css: the grid its tiles stand in, one
+ *							column on a narrow screen and two from 64rem, the width at which the
+ *							workbench puts its rail beside the page. The tile itself is the
+ *							Dashboard's (Nino.admin.dashboard.tile()). Bundled while the feature
+ *							is on (see the panel's assets()), so the same layer rules apply - the
+ *							shell's stylesheet fixes the layer order, this one only ever adds to
+ *							nino.tool, scoped to the page's own class.
+ */
+
+@layer nino.tool {
+
+/* The tiles of the list in the order of the list, row by row. A column may shrink below what its tile would like, so that
+   a long word in a tile breaks inside it and the page never scrolls sideways. The space under a card is the card's own margin,
+   the same as between the cards of the rest of the Dashboard, so the grid adds the space between the columns only */
+.role-dashboard-grid {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	column-gap: var(--nino-admin-space-5);
+	margin: 0;
+	padding: 0;
+}
+@media (min-width: 64rem) {
+	.role-dashboard-grid {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+
+}

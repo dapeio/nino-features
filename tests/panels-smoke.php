@@ -380,7 +380,7 @@ $locales = [ 'de_DE', 'en_US' ];
 	preview that is saved as a whole; 'reading' is a panel that saves nothing, so that there is no success to say	*/
 const PANELS_RELEASED = [
 	'surface' => [ 'Builder', 'ThemeLab' ],
-	'reading' => [ 'Greeting', 'Stats' ],
+	'reading' => [ 'Greeting', 'RoleDashboard', 'Stats' ],
 ];
 
 /**
