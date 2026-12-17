@@ -438,7 +438,7 @@ foreach( $names as $name ) {
 
 	$forms = array_column( (array) ( $rows[$name]['forms'] ?? [] ), null, 'key' );
 
-	if( array_keys( $forms ) !== array_keys( $expect ) || array_filter( $forms, static fn( array $form ): bool => array_diff_key( $form, [ 'key' => 1, 'label' => 1, 'standard' => 1, 'hidden' => 1 ] ) !== [] || array_keys( $form ) !== [ 'key', 'label', 'standard', 'hidden' ] ) !== [] )
+	if( array_keys( $forms ) !== array_keys( $expect ) || array_filter( $forms, static fn( array $form ): bool => array_diff_key( $form, [ 'key' => 1, 'label' => 1, 'standard' => 1, 'hidden' => 1, 'missing' => 1, 'loop' => 1 ] ) !== [] || array_keys( $form ) !== [ 'key', 'label', 'standard', 'hidden', 'missing', 'loop' ] ) !== [] )
 		$told[$name] = 'forms';
 	else
 		foreach( $expect as $key => $flags )
@@ -808,7 +808,12 @@ foreach( $answer['blocks'] ?? [] as $row )
 
 check( 'with only the features of the lab on, no block of the pool is refused'. ( $refused !== [] ? ': '. json_encode( $refused ) : '' ), $status === 200 && $refused === [] && $seen === count( $names ) );
 
-$tiles = [ 'ok' => 0, 'off' => 0, 'wrong' => [] ];
+$tiles = [ 'ok' => 0, 'off' => 0, 'wrong' => [], 'told' => [] ];
+$said = [];
+
+foreach( $answer['blocks'] ?? [] as $row )
+	if( $row['source']['key'] === 'pool' )
+		$said[$row['key']] = array_column( (array) $row['forms'], null, 'key' );
 
 foreach( $names as $name )
 	foreach( dlvForms( $folders[$name] ) as $form => $source ) {
@@ -816,6 +821,10 @@ foreach( $names as $name )
 		$rests = dlvAbsent( $quiet, $source ) !== [];
 		[ $tileStatus, $tile ] = dlvCall( $quiet, 'pool-tile', [ 'kind' => 'pool', 'key' => 'pool', 'block' => $name, 'variant' => (string) $form, 'token' => '' ] );
 		$tiles[$rests === true ? 'off' : 'ok']++;
+
+		// The list says of the form what the tile says of it: it misses a feature where the tile says off, and it names the features the tile of the form lacks the components of
+		if( ( ( $said[$name][(string) $form]['missing'] ?? null ) !== [] ) !== ( ( $tile['state'] ?? '' ) === 'off' ) || isset( $said[$name][(string) $form]['loop'] ) === false )
+			$tiles['told'][] = $name. ' "'. $form. '"';
 
 		if( $tileStatus !== 200 || ( $tile['state'] ?? '' ) !== ( $rests === true ? 'off' : 'ok' ) || ( $rests === true && isset( $tile['reason'] ) === true ) )
 			$tiles['wrong'][] = $name. ' "'. $form. '" '. json_encode( [ $tileStatus, $tile['state'] ?? null ] );
@@ -825,6 +834,7 @@ if( $tiles['off'] === 0 )
 	echo "  --  no form of the pool calls a component of a feature that is none of the lab, so there is none to rest\n";
 
 check( 'with a feature never switched on, each form that calls a component of it rests - its tile says off and has no sentence of the kernel - and the tile of every other form is drawn: '. $tiles['ok']. ' drawn, '. $tiles['off']. ' at rest'. ( $tiles['wrong'] !== [] ? ' - NOT: '. implode( ', ', array_slice( $tiles['wrong'], 0, 8 ) ) : '' ), $tiles['wrong'] === [] && $tiles['ok'] > 0 );
+check( 'with a feature never switched on, the list says of each form of every block of the pool that it misses a feature exactly where its tile says off, and says whether it loops'. ( $tiles['told'] !== [] ? ' - NOT: '. implode( ', ', array_slice( $tiles['told'], 0, 8 ) ) : '' ), $tiles['told'] === [] && $tiles['off'] > 0 && $tiles['ok'] > 0 );
 \Nino\Filesystem::removeDir( ninoSandboxDir( $quiet ) );
 
 // A form taken from the pool brings the features its block requires: into a theme that has no such block, into a block that has no requires, and not for a form that needs none. The block this is shown

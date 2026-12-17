@@ -52,7 +52,7 @@ $features = sys_get_temp_dir(). '/nino-theme-lab-pool-'. bin2hex( random_bytes( 
 mkdir( $features, 0755, true );
 register_shutdown_function( static fn() => poolRemove( $features ) );
 
-foreach( [ 'Basis', 'Design', 'Theme', 'Builder', 'ThemeLab', 'Countdown' ] as $name ) {
+foreach( [ 'Basis', 'Design', 'Theme', 'Builder', 'ThemeLab', 'Countdown', 'Posts', 'Collections' ] as $name ) {
 	poolCopy( dirname( __DIR__, 2 ). '/'. $name, $features. '/'. $name );
 	poolRemove( $features. '/'. $name. '/tests' );
 }
@@ -145,7 +145,7 @@ $dir = ninoSandboxDir( $appData );
 foreach( [ '/private/templates', '/private/text', '/private/assets' ] as $sub )
 	is_dir( $dir. $sub ) === true || mkdir( $dir. $sub, 0777, true );
 
-foreach( [ 'basis', 'design', 'theme', 'builder', 'theme-lab' ] as $key )
+foreach( [ 'basis', 'design', 'theme', 'builder', 'theme-lab', 'posts', 'collections' ] as $key )
 	if( \Nino\Features::activate( $appData, $key ) !== true )
 		throw new \RuntimeException( 'cannot switch on '. $key );
 
@@ -564,7 +564,7 @@ foreach( [ 'en_US', 'de_DE' ] as $locale ) {
 
 	$forms = $formsOf( $locale, 'pool', 'look-header' );
 	check( 'the list gives a block of the pool every form it has, in the order of block.json - block.tpl first, with the key \'\' - and the label of each in the language of the session: '. $locale,
-		$forms !== null && $forms['keys'] === $classicKeys && $forms['labels'] === $classicWords[$locale] && array_unique( $forms['shape'], SORT_REGULAR ) === [ [ 'key', 'label', 'standard', 'hidden' ] ] );
+		$forms !== null && $forms['keys'] === $classicKeys && $forms['labels'] === $classicWords[$locale] && array_unique( $forms['shape'], SORT_REGULAR ) === [ [ 'key', 'label', 'standard', 'hidden', 'missing', 'loop' ] ] );
 }
 
 // What block.json says of the standard form and of the hidden forms is in the list for each form: the pool lists a hidden form all the same (it is no choice of a page, and still a picture of the pool)
@@ -706,6 +706,141 @@ check( 'a variant whose template needs a feature that is off says off for itself
 	'pool form-off ' => 'ok', 'pool form-off image-compact' => 'ok', 'pool form-off plain' => 'off', 'pool form-off-base ' => 'off', 'pool form-off-base calm' => 'ok',
 	'own form-off ' => 'ok', 'own form-off image-compact' => 'ok', 'own form-off plain' => 'off', 'own form-off-base ' => 'off', 'own form-off-base calm' => 'ok',
 ] );
+
+// What the list says of each form - the features it needs that are off, and whether it loops over elements - comes from the answer that makes the tile say off, for the pool and for a theme alike. The checks
+// are in a function of their own: their names are theirs
+( static function() use ( &$appData, $features, $ownLooks, $ownTheme, $under ): void {
+
+	$listed = static function( string $source, string $block, string &$reason = '' ) use ( &$appData ): array {
+
+		foreach( poolCall( $appData, 'pool-list' )[1]['blocks'] ?? [] as $row )
+			if( $row['source']['key'] === $source && $row['key'] === $block ) {
+
+				$reason = (string) $row['reason'];
+
+				return array_column( (array) $row['forms'], null, 'key' );
+			}
+
+		$reason = 'not listed';
+
+		return [];
+	};
+	$agree = [];
+	$seenOff = 0;
+	$seenOn = 0;
+
+	foreach( [ [ 'pool', 'pool' ], [ 'own', 'forms' ] ] as [ $kind, $key ] )
+		foreach( [ 'form-off', 'form-off-base' ] as $block )
+			foreach( $listed( $key, $block ) as $form => $told ) {
+
+				$off = ( poolCall( $appData, 'pool-tile', [ 'kind' => $kind, 'key' => $key, 'block' => $block, 'variant' => (string) $form ] )[1]['state'] ?? '' ) === 'off';
+				$off === true ? $seenOff++ : $seenOn++;
+
+				if( ( $told['missing'] !== [] ) !== $off )
+					$agree[] = $kind. ' '. $block. ' "'. $form. '"';
+			}
+
+	check( 'the list says of each form that it misses a feature exactly where the tile says off, for a block of the pool and for a block of a theme'. ( $agree !== [] ? ': '. implode( ', ', $agree ) : '' ), $agree === [] && $seenOff > 0 && $seenOn > 0 );
+
+	// The feature a form misses is told by its key and by its name in the language of the session, as the features of the project have it: the one whose folder holds the component the form calls
+	$owner = '';
+
+	foreach( \Nino\Features::all( $appData ) as $name => $feature )
+		if( is_dir( $feature['dir']. '/components/countdown' ) === true )
+			$owner = (string) $name;
+
+	$says = [];
+	$session = \Nino\Admin\Admin::sessionLocale( $appData );
+
+	foreach( [ 'en_US', 'de_DE' ] as $locale ) {
+
+		\Nino\Runtime::setSessionValue( $appData, './admin/locale', $locale );
+		$says[$locale] = array_values( array_filter( array_column( $listed( 'pool', 'form-off' ), 'missing' ), static fn( array $missing ): bool => $missing !== [] ) );
+	}
+
+	\Nino\Runtime::setSessionValue( $appData, './admin/locale', $session );
+	$name = static fn( string $locale ): string => \Nino\Features::localized( \Nino\Features::all( $appData )[$owner]['name'] ?? '', $locale );
+	check( 'a form that misses a feature says its key and its name in the language of the session, taken from the features of the project: one form of the block says it, the others say none',
+		$owner !== '' && $name( 'en_US' ) !== '' && $name( 'de_DE' ) !== '' && $says['en_US'] === [ [ [ 'key' => $owner, 'name' => $name( 'en_US' ) ] ] ] && $says['de_DE'] === [ [ [ 'key' => $owner, 'name' => $name( 'de_DE' ) ] ] ] );
+
+	// Whether a form loops: the blocks of this check call a component that is 'through' without the attributes of a loop (posts), one that has the attributes and is not 'through' (collection-list), the filter of a
+	// collection - 'through' as well, and no loop - or nothing of them. What each form is expected to say is read from the register, for the components its template calls
+	$list = poolFilesOf( $features. '/Collections/blocks/list-over-elements' );
+	$plain = "[section-wrap id=\"list\" ground=\"base\"]\n\t[section-row]\n\t\t[section-col]\n\t\t\t[section-title ~title tag=\"h2\" size=\"m\"]\n\t\t[/section-col]\n\t[/section-row]\n[/section-wrap]";
+	$filtered = "[section-wrap id=\"filter\" ground=\"base\"]\n\t[section-row]\n\t\t[section-col]\n\t\t\t[section-title ~title tag=\"h2\" size=\"m\"]\n\t\t[/section-col]\n\t[/section-row]\n\t[section-row]\n\t\t[collection-filter][/collection-filter]\n\t[/section-row]\n[/section-wrap]";
+	$single = (array) json_decode( $list['block.json'], true );
+	unset( $single['variants'], $single['label'] );
+	$single = [ 'block.json' => (string) json_encode( $single ), 'variants/offset.tpl' => '' ];
+	$blocks = [
+		'loop-through'	=> poolFilesOf( $features. '/Posts/blocks/posts-list' ),
+		'loop-attrs'		=> $list,
+		'loop-some'			=> [ 'block.tpl' => $plain ] + $list,
+		'loop-filter'		=> [ 'block.tpl' => $filtered ] + array_diff_key( $single, [ 'variants/offset.tpl' => 1 ] ) + $list,
+		'loop-none'			=> [ 'block.tpl' => $plain ] + array_diff_key( $single, [ 'variants/offset.tpl' => 1 ] ) + $list,
+	];
+
+	// The files of a block without variants hold no variants/
+	foreach( [ 'loop-filter', 'loop-none' ] as $block )
+		$blocks[$block] = array_filter( $blocks[$block], static fn( string $path ): bool => str_starts_with( $path, 'variants/' ) === false, ARRAY_FILTER_USE_KEY );
+
+	foreach( $blocks as $block => $files )
+		poolPut( $ownLooks. '/'. $block, $files );
+
+	$ownTheme( 'loops', array_merge( ...array_map( static fn( string $block ): array => $under( $block, $blocks[$block] ), array_keys( $blocks ) ) ) );
+	$registry = \Nino\Components::components( $appData );
+
+	// Whether a component is a loop by what the register says of it: 'through', or the nodes it holds and the attributes of a loop; the filter is none
+	$loops = static fn( string $name ): bool => $name !== 'collection-filter' && ( ( $registry[$name]['through'] ?? false ) === true
+		|| ( ( $registry[$name]['children'] ?? '' ) === 'nodes' && array_diff( [ 'sort', 'limit', 'offset', 'query' ], array_keys( (array) ( $registry[$name]['attributes'] ?? [] ) ) ) === [] ) );
+	$wrong = [];
+	$kinds = [];
+	$reason = '';
+
+	foreach( [ 'pool', 'loops' ] as $key )
+		foreach( $blocks as $block => $files ) {
+
+			$forms = [ '' => $files['block.tpl'] ];
+
+			foreach( array_keys( (array) ( ( (array) json_decode( $files['block.json'], true ) )['variants'] ?? [] ) ) as $variant )
+				$forms[(string) $variant] = $files['variants/'. $variant. '.tpl'];
+
+			$told = $listed( $key, $block, $reason );
+
+			if( $reason !== '' )
+				$wrong[] = $key. ' '. $block. ' is refused: '. $reason;
+
+			if( array_keys( $told ) !== array_map( 'strval', array_keys( $forms ) ) )
+				$wrong[] = $key. ' '. $block. ' has not the forms of its files';
+
+			foreach( $forms as $form => $text ) {
+
+				preg_match_all( '/\[([a-z][a-z0-9-]*)(?=[\s\]])/', $text, $found );
+				$calls = array_values( array_intersect( array_unique( $found[1] ), array_keys( $registry ) ) );
+				$expected = array_filter( $calls, $loops ) !== [];
+				$kinds[] = [
+					$expected,
+					array_filter( $calls, static fn( string $call ): bool => $call !== 'collection-filter' && ( $registry[$call]['through'] ?? false ) === true && isset( $registry[$call]['attributes']['sort'] ) === false ) !== [],
+					array_filter( $calls, static fn( string $call ): bool => ( $registry[$call]['through'] ?? false ) !== true && $loops( $call ) === true ) !== [],
+					in_array( 'collection-filter', $calls, true ),
+				];
+
+				if( ( $told[(string) $form]['loop'] ?? null ) !== $expected )
+					$wrong[] = $key. ' '. $block. ' "'. $form. '"';
+			}
+		}
+
+	check( 'the list says of each form whether its template loops over elements, as the register knows the components it calls - posts (through, not the four attributes) and collection-list (the four, not through) do, the filter of a collection alone does not -, for the pool and for a theme'. ( $wrong !== [] ? ': '. implode( ', ', $wrong ) : '' ),
+		$wrong === [] && in_array( [ true, true, false, false ], $kinds, true ) === true && in_array( [ true, false, true, false ], $kinds, true ) === true && in_array( [ false, false, false, true ], $kinds, true ) === true && in_array( [ false, false, false, false ], $kinds, true ) === true );
+	check( 'the form is told, not the block: a block whose block.tpl has no loop and whose variant has one says false for the one and true for the other', ( $listed( 'pool', 'loop-some' )['']['loop'] ?? null ) === false && count( array_filter( $listed( 'pool', 'loop-some' ), static fn( array $form ): bool => $form['loop'] === true ) ) > 0 );
+
+	// A block the kernel refuses has the one form block.tpl, which misses no feature and loops over nothing
+	$refused = [];
+
+	foreach( [ [ 'pool', 'look-broken' ], [ 'refused', 'refused-hero' ] ] as [ $key, $block ] )
+		$refused[] = array_map( static fn( array $form ): array => [ $form['key'], $form['missing'], $form['loop'] ], array_values( $listed( $key, $block ) ) );
+
+	check( 'a block that the kernel refuses has one form that misses no feature and does not loop, for the pool and for a theme', $refused === [ [ [ '', [], false ] ], [ [ '', [], false ] ] ] );
+} )();
 
 echo "\nB2. The drafts a session keeps\n";
 

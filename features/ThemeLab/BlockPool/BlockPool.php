@@ -118,6 +118,12 @@ namespace Nino\Modules\ThemeLab {
 		private const array FEATURES_NAME = [ 'en_US' => 'Blocks of features', 'de_DE' => 'Blöcke der Features' ];
 		private const array FEATURES_SIDES = [ 'header', 'footer' ];
 
+		// What the list says of a form that needs no feature and loops over nothing
+		private const array TOLD = [ 'missing' => [], 'loop' => false ];
+
+		// The filter of a collection is 'through' - it holds a loop - and is none: a form that has a filter and no loop of its own is no loop
+		private const string FILTER = 'collection-filter';
+
 		public static function actions(): array {
 
 			return [
@@ -538,9 +544,9 @@ namespace Nino\Modules\ThemeLab {
 		 *	@param		array			$folder				path below the folder of the block => bytes
 		 *	@param		string		$locale				The language of the labels of the forms
 		 *
-		 *	@return 	array											[ 'key', 'names' => locale => text, 'category', 'rank' => 0 to 999 as the kernel reads it from block.json, 999 for a block it refuses, 'side', 'variants' => how many, 'unlisted' => whether block.json leaves the block out of the choice of the pages, 'forms', 'reason' ]
+		 *	@return 	array											[ 'key', 'names' => locale => text, 'category', 'rank' => 0 to 999 as the kernel reads it from block.json, 999 for a block it refuses, 'side', 'variants' => how many, 'unlisted' => whether block.json leaves the block out of the choice of the pages, 'forms' => [ [ 'key', 'label', 'standard', 'hidden', 'missing' => [ [ 'key', 'name' ], ... ], 'loop' => bool ], ... ] (_forms()), 'reason' ]
 		 */
-		private static function _row( array &$appData, string $key, array $folder, string $locale ): array {
+		private static function _row( array &$appData, string $key, array $folder, string $locale, array &$loops ): array {
 
 			$json = json_decode( (string) ( $folder['block.json'] ?? '' ), true );
 			$json = is_array( $json ) === true ? $json : [];
@@ -548,6 +554,7 @@ namespace Nino\Modules\ThemeLab {
 			$why = is_string( $read ) === true ? $read : self::partsProblem( $appData, $key, $folder );
 			$category = is_string( $json['category'] ?? null ) === true ? $json['category'] : '';
 			$names = self::_names( $json['name'] ?? null, $key );
+			$sheets = is_array( $read ) === true && $why === '' ? Theme::sheets( $read ) : [];
 
 			return [
 				'key'				=> $key,
@@ -557,7 +564,7 @@ namespace Nino\Modules\ThemeLab {
 				'side'			=> is_array( $read ) === true && in_array( $read['side'] ?? '', [ 'page', 'header', 'footer' ], true ) === true ? (string) $read['side'] : ( in_array( $category, [ 'header', 'footer' ], true ) === true ? $category : 'page' ),
 				'variants'	=> is_array( $json['variants'] ?? null ) === true ? count( $json['variants'] ) : 0,
 				'unlisted'	=> ( $json['unlisted'] ?? false ) === true,
-				'forms'			=> self::_forms( $key, $names, is_array( $read ) === true && $why === '' ? $read['form'] : null, is_array( $read ) === true ? array_map( static fn( array $one ): mixed => $one['label'] ?? '', (array) $read['variants'] ) : [], $locale, is_array( $read ) === true && $why === '' ? (string) $read['standard'] : '', is_array( $read ) === true && $why === '' ? self::_hidden( $read ) : [] ),
+				'forms'			=> self::_forms( $key, $names, is_array( $read ) === true && $why === '' ? $read['form'] : null, is_array( $read ) === true ? array_map( static fn( array $one ): mixed => $one['label'] ?? '', (array) $read['variants'] ) : [], $locale, is_array( $read ) === true && $why === '' ? (string) $read['standard'] : '', is_array( $read ) === true && $why === '' ? self::_hidden( $read ) : [], self::_told( $appData, $sheets, $locale, $loops ) ),
 				'reason'		=> Take::shown( $why, 300 ),
 			];
 		}
@@ -574,22 +581,91 @@ namespace Nino\Modules\ThemeLab {
 		 *	@param		string		$locale
 		 *	@param		string		$standard			The key of the standard form, '' for block.tpl
 		 *	@param		array			$hidden				The keys of the hidden forms
+		 *	@param		array			$needs				What _told() says of each form, by the key of the form; a form that has no entry needs no feature and loops over nothing
 		 *
-		 *	@return 	array											[ [ 'key', 'label', 'standard' => bool, 'hidden' => bool ], ... ]
+		 *	@return 	array											[ [ 'key', 'label', 'standard' => bool, 'hidden' => bool, 'missing' => [ [ 'key', 'name' ], ... ] the features the form needs that are off, 'loop' => bool whether the form loops over elements ], ... ]
 		 */
-		private static function _forms( string $key, array $names, ?array $form, array $labels, string $locale, string $standard = '', array $hidden = [] ): array {
+		private static function _forms( string $key, array $names, ?array $form, array $labels, string $locale, string $standard = '', array $hidden = [], array $needs = [] ): array {
 
 			$label = Take::words( $form ?? [], $locale );
 			$label = $label === '' ? Take::words( $names, $locale ) : $label;
-			$forms = [ [ 'key' => '', 'label' => $label === '' ? $key : $label, 'standard' => $standard === '', 'hidden' => in_array( '', $hidden, true ) ] ];
+			$forms = [ [ 'key' => '', 'label' => $label === '' ? $key : $label, 'standard' => $standard === '', 'hidden' => in_array( '', $hidden, true ) ] + ( $needs[''] ?? self::TOLD ) ];
 
 			foreach( $form === null ? [] : $labels as $variant => $text ) {
 
 				$label = Take::words( $text, $locale );
-				$forms[] = [ 'key' => (string) $variant, 'label' => $label === '' ? (string) $variant : $label, 'standard' => $standard === (string) $variant, 'hidden' => in_array( (string) $variant, $hidden, true ) ];
+				$forms[] = [ 'key' => (string) $variant, 'label' => $label === '' ? (string) $variant : $label, 'standard' => $standard === (string) $variant, 'hidden' => in_array( (string) $variant, $hidden, true ) ] + ( $needs[(string) $variant] ?? self::TOLD );
 			}
 
 			return $forms;
+		}
+
+		/**
+		 *	What the list says of each form that the tile says too, and what the window filters by: the features it needs that are off - from the same answer of \Nino\Blocks::validate() that makes the tile say
+		 *	off (apiTile()), so that the list and the tile cannot differ - and whether its template loops over elements. A feature is told by its key and its name in the language of the session, the key where
+		 *	the feature has no name
+		 *
+		 *	A form loops where its template calls a component whose schema is 'through' - but not the filter of a collection, which holds a loop and is none - or one that the Builder knows as a loop
+		 *	(Tree::schema(): it holds nodes and has the sort, limit, offset and query of a loop), the way Library::group() recognises it. A component the register does not know is none of them: a form
+		 *	that rests because the feature of a component is off has no schema to ask, so it loops 'false' here whatever it would be with the feature on. Its template is read as it is written and no
+		 *	file of a component is read past the register
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array			$sheets				As Theme::sheets() gives it
+		 *	@param		string		$locale				The language of the names of the features
+		 *	@param		array			&$loops				(reference) Whether a component is a loop, by its name: filled as the components are asked, for the rows of one answer
+		 *
+		 *	@return 	array											form key => [ 'missing' => [ [ 'key', 'name' ], ... ], 'loop' => bool ]
+		 */
+		private static function _told( array &$appData, array $sheets, string $locale, array &$loops ): array {
+
+			$features = \Nino\Features::all( $appData );
+			$registry = \Nino\Components::components( $appData );
+			$needs = [];
+
+			foreach( $sheets as $form => $sheet ) {
+
+				$missing = [];
+
+				foreach( $sheet['missing'] as $feature ) {
+
+					$name = Take::words( $features[$feature]['name'] ?? '', $locale );
+					$missing[] = [ 'key' => Take::shown( $feature ), 'name' => $name === '' ? Take::shown( $feature ) : $name ];
+				}
+
+				$needs[(string) $form] = [ 'missing' => $missing, 'loop' => self::_loops( $appData, $registry, Tree::read( $appData, $sheet['source'] ), $loops ) ];
+			}
+
+			return $needs;
+		}
+
+		/**
+		 *	Whether a tree calls a component that is a loop, at any depth
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array			$registry			The components of the register
+		 *	@param		array			$nodes				The nodes of a template, as Tree::read() answers them
+		 *	@param		array			&$loops				(reference) As _told() has it
+		 *
+		 *	@return 	bool
+		 */
+		private static function _loops( array &$appData, array $registry, array $nodes, array &$loops ): bool {
+
+			foreach( $nodes as $node ) {
+
+				if( isset( $node['n'] ) === false )
+					continue;
+
+				$name = (string) $node['n'];
+
+				if( isset( $registry[$name] ) === true )
+					$loops[$name] ??= $name !== self::FILTER && ( ( $registry[$name]['through'] ?? false ) === true || ( Tree::schema( $appData, $registry, $name )['loop'] ?? false ) === true );
+
+				if( ( $loops[$name] ?? false ) === true || ( is_array( $node['c'] ?? null ) === true && self::_loops( $appData, $registry, $node['c'], $loops ) === true ) )
+					return true;
+			}
+
+			return false;
 		}
 
 		/**
@@ -819,7 +895,8 @@ namespace Nino\Modules\ThemeLab {
 
 		/**
 		 *	The sources and the blocks of every source, in one answer: the pool first, then each theme there is to take from, each block with the source it is of and its rank (the blocks of a theme have 999). Looking changes nothing. A source
-		 *	that cannot be read is listed with failed and no blocks; the others are listed as they are
+		 *	that cannot be read is listed with failed and no blocks; the others are listed as they are. Each block has its forms (_forms()), and each form says which features it misses - the answer that makes pool-tile say off - and whether
+		 *	its template loops over elements, for a block of the pool, of the features and of a theme alike; a block the kernel refuses has the one form block.tpl, with no feature missing and no loop
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		array 		&$request			(reference) Current server request
@@ -836,6 +913,9 @@ namespace Nino\Modules\ThemeLab {
 			$source = self::source( $appData );
 			$answer = [ 'sources' => [], 'blocks' => [] ];
 
+			// Whether a component is a loop, asked of the register once for the whole answer
+			$loops = [];
+
 			$put = static function( array $source, array $rows, int $more, bool $failed ) use ( &$answer, $locale ): void {
 
 				$named = [ 'kind' => Take::shown( $source['kind'], 20 ), 'key' => Take::shown( $source['key'], \Nino\Components::NAME_LENGTH ) ];
@@ -846,19 +926,21 @@ namespace Nino\Modules\ThemeLab {
 				$answer['sources'][] = $named + [ 'name' => Take::words( $source['name'], $locale ), 'version' => Take::shown( $source['version'], 32 ), 'count' => count( $rows ), 'more' => $more, 'failed' => $failed ];
 			};
 
-			$put( $source, array_map( static fn( array $block ): array => [ 'own' => $block['own'], 'covers' => $block['covers'] ] + self::_row( $appData, $block['key'], $block['folder'], $locale ), $pool['blocks'] ), $pool['more'], false );
+			$put( $source, array_map( static function( array $block ) use ( &$appData, $locale, &$loops ): array {
+				return [ 'own' => $block['own'], 'covers' => $block['covers'] ] + self::_row( $appData, $block['key'], $block['folder'], $locale, $loops );
+			}, $pool['blocks'] ), $pool['more'], false );
 
 			// The blocks of the features are told by their source - the kind and the key FEATURES - but the source itself is not in 'sources': the lab (assets/admin-pool.js, rowsOf()) reads a block of a source
 			// that is not listed with the key as its name, as a block of a theme, and the lists of the sources that the suites of the pool hold are the pool and the themes. Listing it is one more $put() of
 			// featuresSource() with these rows
 			foreach( self::features( $appData ) as $block )
-				$answer['blocks'][] = [ 'source' => [ 'kind' => self::FEATURES, 'key' => self::FEATURES ], 'own' => false, 'covers' => false ] + self::_row( $appData, $block['key'], $block['folder'], $locale );
+				$answer['blocks'][] = [ 'source' => [ 'kind' => self::FEATURES, 'key' => self::FEATURES ], 'own' => false, 'covers' => false ] + self::_row( $appData, $block['key'], $block['folder'], $locale, $loops );
 
 			foreach( Theme::takeSources( $appData ) as $theme ) {
 
 				$read = Theme::sourceBlocks( $appData, (string) $theme['kind'], (string) $theme['key'] );
 
-				$put( $theme, array_map( static function( array $block ) use ( $locale, $theme ): array {
+				$put( $theme, array_map( static function( array $block ) use ( &$appData, $locale, $theme, &$loops ): array {
 
 					$names = self::_names( $block['name'], $block['key'] );
 
@@ -872,7 +954,7 @@ namespace Nino\Modules\ThemeLab {
 						'side'			=> $block['side'],
 						'variants'	=> count( $block['variants'] ),
 						'unlisted'	=> self::_unlistedIn( (string) $theme['dir'], $block['key'] ),
-						'forms'			=> self::_forms( $block['key'], $names, $block['reason'] === '' ? $block['form'] : null, $block['variants'], $locale, (string) $block['standard'], (array) $block['hidden'] ),
+						'forms'			=> self::_forms( $block['key'], $names, $block['reason'] === '' ? $block['form'] : null, $block['variants'], $locale, (string) $block['standard'], (array) $block['hidden'], self::_told( $appData, $block['sheets'], $locale, $loops ) ),
 						'reason'		=> Take::shown( $block['reason'], 300 ),
 					];
 				}, $read['blocks'] ), $read['more'], $read['problem'] !== null );

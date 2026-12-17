@@ -1008,6 +1008,23 @@ namespace Nino\Modules {
 		}
 
 		/**
+		 *	What the kernel has read of each form of a block it reads: the features that are off and whose components the template of the form calls, and the template as it is written - block.tpl and each variant
+		 *
+		 *	@param		array			$read					What \Nino\Blocks::validate() answered for a block it reads
+		 *
+		 *	@return 	array											'' for block.tpl and the name of each variant => [ 'missing' => the keys of the features, 'source' => the template ]
+		 */
+		public static function sheets( array $read ): array {
+
+			$sheets = [ '' => [ 'missing' => (array) $read['missing'], 'source' => (string) $read['source'] ] ];
+
+			foreach( (array) $read['variants'] as $name => $one )
+				$sheets[(string) $name] = [ 'missing' => (array) $one['missing'], 'source' => (string) $one['source'] ];
+
+			return $sheets;
+		}
+
+		/**
 		 *	What a source has of blocks to take: for each folder blocks/<key>/ of it that holds a block.json - its key, name and description as the source writes them, its category and the side of the
 		 *	page the block is of, the names and labels of its variants, the looks its templates name (block.tpl and every variant) and the slots that have a picture of their own. The kernel reads the
 		 *	parts as it reads the folder of a block (\Nino\Blocks::validate()); a block it refuses is listed with its reason and no looks. Only words: no path and no bytes are in the answer, and nothing
@@ -1020,7 +1037,7 @@ namespace Nino\Modules {
 		 *	@return 	array											'problem' => null, or source (there is no such theme) or a fault of the folder; 'source' => [ 'kind', 'key', 'version', 'name' ]; 'more' => how many blocks are left out of the
 		 *																list (it has at most SOURCE_BLOCKS); 'blocks' => [ [ 'key', 'name', 'description' => text or locale => text, 'category', 'side' => page, header or footer, 'form' => the label of block.tpl as the kernel
 		 *																reads it, locale => text, [] where it has none (and for a block the kernel refuses), 'variants' => name => the label as the
-		 *																source writes it, 'standard' => the name of the standard form, '' for block.tpl (and for a block the kernel refuses), 'hidden' => the keys of the hidden forms, '' for block.tpl ([] for a block the kernel refuses), 'looks' => component => [ look, ... ], 'pictures' => [ slot, ... ], 'reason' => '' or what the kernel refuses of the block ], ... ] by key
+		 *																source writes it, 'standard' => the name of the standard form, '' for block.tpl (and for a block the kernel refuses), 'hidden' => the keys of the hidden forms, '' for block.tpl ([] for a block the kernel refuses), 'sheets' => '' for block.tpl and the name of each variant => [ 'missing' => the keys of the features that are off and whose components the template calls, 'source' => the template as it is written ] ([] for a block the kernel refuses), 'looks' => component => [ look, ... ], 'pictures' => [ slot, ... ], 'reason' => '' or what the kernel refuses of the block ], ... ] by key
 		 */
 		public static function sourceBlocks( array &$appData, string $kind, string $key ): array {
 
@@ -1082,6 +1099,7 @@ namespace Nino\Modules {
 					'variants'		=> $variants,
 					'standard'		=> is_array( $read ) === true ? (string) ( $read['standard'] ?? '' ) : '',
 					'hidden'			=> $hidden,
+					'sheets'			=> is_array( $read ) === true ? self::sheets( $read ) : [],
 					'looks'				=> $looks,
 					'pictures'		=> $pictures,
 					'reason'			=> is_string( $read ) === true ? $read : '',
