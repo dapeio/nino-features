@@ -61,8 +61,8 @@ return [
 				'de_DE' => 'Wird gefragt, sooft das Stylesheet gebaut wird: ein Feature, das ihn beantwortet, gibt eine Karte der Werte der Marke oder nichts, und ein Wert gilt nur, wo das Projekt keinen gesetzt hat.',
 			],
 			'/design/roles' => [
-				'en_US' => 'Asked whenever the panel opens: an answer lists the brand roles a feature uses; the second colour is offered where nobody answers, an answer or the custom CSS uses it, or the project set it.',
-				'de_DE' => 'Beim Öffnen des Panels: Eine Antwort nennt die Markenrollen eines Features; die zweite Farbe erscheint, wenn niemand antwortet, eine Antwort oder das eigene CSS sie nutzt oder sie gesetzt ist.',
+				'en_US' => 'Asked when the panel opens: an answer lists the brand roles and gradients a feature uses; colour 2 and each gradient are offered where nobody answers or an answer, the CSS or a template uses them.',
+				'de_DE' => 'Beim Öffnen des Panels: Eine Antwort nennt Markenrollen und Verläufe eines Features; Farbe 2 und jeder Verlauf erscheinen, wenn niemand antwortet oder Antwort, CSS oder Vorlage sie nutzen.',
 			],
 		],
 		'install' => [

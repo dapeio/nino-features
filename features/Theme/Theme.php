@@ -353,43 +353,64 @@ namespace Nino\Modules {
 		/**
 		 *	The roles of the brand the working theme paints, for the hook of Design: 'second' where the stylesheet the website reads (SHEET) has a var() of the second
 		 *	colour - which holds the css of the theme, of its parts and looks and the colour tokens set to a role - or where a block of the working theme draws a
-		 *	component of the tone secondary, which the part of Basis paints with the second colour. Worked out at every answer from the files as they are; nothing is kept
+		 *	component of the tone secondary, which the part of Basis paints with the second colour; 'gradient-1' and 'gradient-2' where that stylesheet paints the gradient
+		 *	(a var() of --page-gradient-<n>, which a token of the kind gradient set to it writes, or a class --ground-gradient-<n> of a component) or a block of the theme
+		 *	draws a component on the ground gradient-<n>. Worked out at every answer from the files as they are; nothing is kept
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		mixed			$args					What the callbacks before this one answered: a list of roles
 		 *
-		 *	@return 	array											The list, with 'second' added where the theme paints it
+		 *	@return 	array											The list, with the roles added that the theme paints
 		 */
 		public static function roles( array &$appData, mixed $args = null ): array {
 
 			$roles = is_array( $args ) === true ? $args : [];
+			$sheet = (string) \Nino\Filesystem::getFileContent( $appData, self::SHEET, '' );
+			$blocks = self::_blocksRoles( $appData );
 
-			if( in_array( 'second', $roles, true ) === false && ( Design::usesSecond( (string) \Nino\Filesystem::getFileContent( $appData, self::SHEET, '' ) ) === true || self::_blocksSecond( $appData ) === true ) )
+			if( in_array( 'second', $roles, true ) === false && ( Design::usesSecond( $sheet ) === true || in_array( 'second', $blocks, true ) === true ) )
 				$roles[] = 'second';
+
+			foreach( array_merge( Design::usesGradients( $sheet ), $blocks ) as $role )
+				if( $role !== 'second' && in_array( $role, $roles, true ) === false )
+					$roles[] = $role;
 
 			return $roles;
 		}
 
 		/**
-		 *	Whether a block of the working theme names the tone secondary: block.tpl or a variant of a folder of blocks/. A block has no css of its own; it paints the second
-		 *	colour through a component of that tone. A folder or a file that is a link is not read, as blocks() does not read it
+		 *	Which roles a block of the working theme names: block.tpl or a variant of a folder of blocks/. A block has no css of its own; it paints the second colour through a
+		 *	component of the tone secondary, and a gradient through a component on the ground gradient-<n>. A folder or a file that is a link is not read, as blocks() does not read it
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *
-		 *	@return 	bool
+		 *	@return 	array											'second', 'gradient-1' and 'gradient-2', those the blocks name, in that order
 		 */
-		private static function _blocksSecond( array &$appData ): bool {
+		private static function _blocksRoles( array &$appData ): array {
 
 			$dir = Store::dir( $appData ). '/blocks';
 
 			if( is_dir( $dir ) === false || is_link( $dir ) === true )
-				return false;
+				return [];
 
-			foreach( array_merge( glob( $dir. '/*/block.tpl' ) ?: [], glob( $dir. '/*/variants/*.tpl' ) ?: [] ) as $file )
-				if( is_file( $file ) === true && is_link( $file ) === false && preg_match( '/\btone\s*=\s*(["\']?)secondary\1(?![\w-])/', (string) @file_get_contents( $file ) ) === 1 )
-					return true;
+			$found = [];
 
-			return false;
+			foreach( array_merge( glob( $dir. '/*/block.tpl' ) ?: [], glob( $dir. '/*/variants/*.tpl' ) ?: [] ) as $file ) {
+
+				if( is_file( $file ) === false || is_link( $file ) === true )
+					continue;
+
+				$text = (string) @file_get_contents( $file );
+
+				if( preg_match( '/\btone\s*=\s*(["\']?)secondary\1(?![\w-])/', $text ) === 1 )
+					$found['second'] = true;
+
+				if( preg_match_all( '/\bground\s*=\s*(["\']?)gradient-([12])\1(?![\w-])/', $text, $grounds ) > 0 )
+					foreach( $grounds[2] as $number )
+						$found['gradient-'. $number] = true;
+			}
+
+			return array_values( array_filter( [ 'second', ...Design::GRADIENT_ROLES ], static fn( string $role ): bool => isset( $found[$role] ) ) );
 		}
 
 		/**

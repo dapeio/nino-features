@@ -240,7 +240,7 @@ namespace Nino\Modules\Design {
 		 *	@return 	array											effective, named, unavailable, palette; palette.gradients is '1' and '2' => off, start, end (as the stylesheet writes it:
 		 *																			the end the brand named or the kernel's, moved where the writing did not hold along the run), chosen (whether the brand named the end),
 		 *																			known (whether the start and the end - for a veil the start - are the brand's own: a gradient is corrected only where they are), on (the writing on the start; for a veil an object light and dark, the ink of that mode on the ground base, which is what the stylesheet writes as the ink of the page), adjusted (whether the end that is written is another one than the end that was chosen), before and after (the least contrast of the writing over the run, with the end as it was and
-		 *																			as it is written; null for a veil and a gradient that is off), veil (null, or the opacity in percent for light and dark)
+		 *																			as it is written; null for a veil and a gradient that is off), veil (null, or the opacity in percent for light and dark; null for a veil whose start the brand does not know, whose on is then null as well)
 		 */
 		private static function _describe( array &$appData, array $values, array $suggestion ): array {
 

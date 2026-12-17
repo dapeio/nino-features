@@ -30,8 +30,10 @@ namespace Nino\Modules {
 	 *										without specificity, and the page derives it from the first (Nino.css) unless the own css of the project sets it.
 	 *
 	 *										Which roles of the brand a feature paints is asked by the hook /design/roles: an answer is a list of the words of
-	 *										\Nino\Components::COLOURS. The panel offers the second colour where nobody answers, where an answer names it, where
-	 *										the own css of the project reads it or where the project set a value for it (see roles()).
+	 *										\Nino\Components::COLOURS and of its gradients (gradient-1, gradient-2). The panel offers the second colour where nobody
+	 *										answers, where an answer names it, where the own css of the project reads it or where the project set a value for it,
+	 *										and each gradient the same way - an answer that names it, the own css of the project or a template of a page that uses
+	 *										it, or a value of its own (see roles()).
 	 *
 	 *										The stylesheet is private/assets/brand.css, built from the values and the suggestion and put at the end of the
 	 *										bundle of the site, behind the stylesheet of the project, so that a value set here is the one that counts.
@@ -59,6 +61,9 @@ namespace Nino\Modules {
 		public const string SHEET = '/assets/brand.css';
 		public const string SUGGESTION = '/design/suggestion';
 		public const string ROLES = '/design/roles';
+
+		// The words of the gradients an answer to the hook ROLES may carry besides the colours of \Nino\Components::COLOURS (the words of \Nino\Components::GRADIENTS but none)
+		public const array GRADIENT_ROLES = [ 'gradient-1', 'gradient-2' ];
 
 		// The right to work in the panel and through its actions: the values of the brand and the three sizes. No role gets it by itself
 		public const string PERM = '/_admin/design/manage';
@@ -377,13 +382,15 @@ namespace Nino\Modules {
 		}
 
 		/**
-		 *	Which roles of the brand the website paints: the answer of the hook ROLES, a list of the words of \Nino\Components::COLOURS, and 'second' as well where the own
-		 *	css of the project (PROJECT_SHEET) reads the second colour. Null where nobody answers the hook: then nothing is known of what paints the brand, and the panel
-		 *	offers every colour. An answer that is no list of those words is no answer, and is said in a warning - the same as nobody
+		 *	Which roles of the brand the website paints: the answer of the hook ROLES, a list of the words of \Nino\Components::COLOURS and of its two gradients (gradient-1,
+		 *	gradient-2), and 'second' as well where the own css of the project (PROJECT_SHEET) reads the second colour, and the gradient that the own css of the project reads
+		 *	(usesGradients()) or that a template of a page of the project paints as a ground (ground="gradient-1"). Null where nobody answers the hook: then nothing is known
+		 *	of what paints the brand, and the panel offers every colour and gradient. An answer that is no list of those words is no answer, and is said in a warning - the same
+		 *	as nobody
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *
-		 *	@return 	array|null								The roles, in the order of the words; null where nobody answers
+		 *	@return 	array|null								The roles, in the order of the words of the colours and then the gradients; null where nobody answers
 		 */
 		public static function roles( array &$appData ): ?array {
 
@@ -392,16 +399,24 @@ namespace Nino\Modules {
 
 			$args = [];
 			$asked = \Nino\Callbacks::doCallbacks( $appData, self::ROLES, $args );
+			$words = array_merge( \Nino\Components::COLOURS, self::GRADIENT_ROLES );
 
-			if( is_array( $asked ) === false || array_is_list( $asked ) === false || array_filter( $asked, static fn( mixed $role ): bool => is_string( $role ) === false || in_array( $role, \Nino\Components::COLOURS, true ) === false ) !== [] ) {
+			if( is_array( $asked ) === false || array_is_list( $asked ) === false || array_filter( $asked, static fn( mixed $role ): bool => is_string( $role ) === false || in_array( $role, $words, true ) === false ) !== [] ) {
 				trigger_error( 'Design: the answer to '. self::ROLES. ' is no list of the roles of the brand and counts as no answer', E_USER_WARNING );
 				return null;
 			}
 
-			if( in_array( 'second', $asked, true ) === false && self::usesSecond( (string) \Nino\Filesystem::getFileContent( $appData, self::PROJECT_SHEET, '' ) ) === true )
+			$project = (string) \Nino\Filesystem::getFileContent( $appData, self::PROJECT_SHEET, '' );
+
+			if( in_array( 'second', $asked, true ) === false && self::usesSecond( $project ) === true )
 				$asked[] = 'second';
 
-			return array_values( array_filter( \Nino\Components::COLOURS, static fn( string $role ): bool => in_array( $role, $asked, true ) ) );
+			$asked = array_merge( $asked, self::usesGradients( $project ) );
+
+			if( array_diff( self::GRADIENT_ROLES, $asked ) !== [] )
+				$asked = array_merge( $asked, self::_grounds( $appData ) );
+
+			return array_values( array_filter( $words, static fn( string $role ): bool => in_array( $role, $asked, true ) ) );
 		}
 
 		/**
@@ -421,6 +436,67 @@ namespace Nino\Modules {
 		}
 
 		/**
+		 *	Which of the two gradients a stylesheet paints: a var() of --page-gradient-<n>, the gradient of the page, or a class of the ground of a component,
+		 *	--ground-gradient-<n>, outside a comment. A definition reads nothing, and neither does a longer name (--page-gradient-1-off, --ground-gradient-12). An unclosed
+		 *	comment runs to the end
+		 *
+		 *	@param		string		$css
+		 *
+		 *	@return 	array											The words of the gradients it paints (gradient-1, gradient-2), in that order
+		 */
+		public static function usesGradients( string $css ): array {
+
+			$css = (string) preg_replace( '~/\*.*?(?:\*/|$)~s', '', $css );
+			$used = [];
+
+			if( preg_match_all( '/var\(\s*--page-gradient-([12])\s*[,)]|--ground-gradient-([12])(?![\w-])/i', $css, $found, PREG_SET_ORDER ) > 0 )
+				foreach( $found as $one )
+					$used[] = 'gradient-'. ( $one[2] ?? $one[1] );
+
+			return array_values( array_filter( self::GRADIENT_ROLES, static fn( string $word ): bool => in_array( $word, $used, true ) ) );
+		}
+
+		/**
+		 *	The gradients that a template of a page paints as the ground of a component: ground="gradient-<n>", in every template of the project's templates folder, in any
+		 *	folder of it. A link is not followed, and a file that cannot be read is no template
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *
+		 *	@return 	array											The words of the gradients, in the order of GRADIENT_ROLES
+		 */
+		private static function _grounds( array &$appData ): array {
+
+			$root = \Nino\Filesystem::path( $appData, '/templates' );
+
+			if( is_dir( $root ) === false )
+				return [];
+
+			$used = [];
+
+			try {
+
+				foreach( new \RecursiveIteratorIterator( new \RecursiveDirectoryIterator( $root, \FilesystemIterator::SKIP_DOTS ) ) as $file ) {
+
+					if( $file->isFile() === false || $file->isLink() === true || $file->getExtension() !== 'tpl' )
+						continue;
+
+					// The text of a template is read once per file: ground="gradient-1", with or without quotes, and not a longer word (gradient-12)
+					if( preg_match_all( '/\bground\s*=\s*(["\']?)gradient-([12])\1(?![\w-])/', (string) @file_get_contents( $file->getPathname() ), $found ) > 0 )
+						foreach( $found[2] as $number )
+							$used['gradient-'. $number] = true;
+
+					if( count( $used ) === count( self::GRADIENT_ROLES ) )
+						break;
+				}
+			}
+			catch( \UnexpectedValueException ) {
+				// A folder that cannot be opened is no template
+			}
+
+			return array_keys( $used );
+		}
+
+		/**
 		 *	What each of the two gradients is: the colours as they stand (the key of the gradient, else the colour the kernel runs it from and to - gradient 1 from
 		 *	the first colour to the second, gradient 2 back, the second colour being the derived one where the brand has one colour), the writing on it, and what
 		 *	Palette::gradient() or Palette::veil() makes of them. The same values the stylesheet is written from, and the panel is told
@@ -434,9 +510,9 @@ namespace Nino\Modules {
 		 *
 		 *	@return 	array											'1' and '2' => 'off' => bool, 'start', 'end' => as written (the end moved where it had to), 'chosen' => whether the
 		 *																			brand names the end, 'known' => whether the start and the end (for a veil the start) are known, 'on' => the writing (for a veil
-		 *																			the ink of the page: 'light' and 'dark' => its colour on the ground base), 'adjusted' => whether the end that is written is another one than
+		 *																			the ink of the page: 'light' and 'dark' => its colour on the ground base; null for a veil whose start is not known, as the writing depends on it), 'adjusted' => whether the end that is written is another one than
 		 *																			the end that was chosen, 'before' and 'after' => the least contrast of the run (the same where nothing is
-		 *																			corrected; null for a veil), 'veil' => null or Palette::veil()
+		 *																			corrected; null for a veil), 'veil' => null or Palette::veil() - null for a veil whose start is not known
 		 */
 		public static function gradients( array $effective, array $named ): array {
 
@@ -454,10 +530,17 @@ namespace Nino\Modules {
 					'known' => $knowsStart === true && ( isset( $effective[$key. '-to'] ) === true || $known( $end ) === true ), 'on' => Palette::on( $from ), 'adjusted' => false, 'before' => null, 'after' => null, 'veil' => null ];
 
 				if( $gradient['off'] === false && $to === 'transparent' ) {
-					$palette ??= Palette::make( $effective['color-1'], $effective['color-2'], $effective['tone'] );
-					$gradient['veil'] = Palette::veil( $from, $palette );
 					$gradient['known'] = $knowsStart;
-					$gradient['on'] = [ 'light' => $palette['light']['ink'], 'dark' => $palette['dark']['ink'] ];
+
+					// A start the brand does not know may be set by the own css: there is no veil to work out and no writing to tell - the page runs from the colour the kernel
+					// has to nothing, with the writing of that colour
+					if( $knowsStart === true ) {
+						$palette ??= Palette::make( $effective['color-1'], $effective['color-2'], $effective['tone'] );
+						$gradient['veil'] = Palette::veil( $from, $palette );
+						$gradient['on'] = [ 'light' => $palette['light']['ink'], 'dark' => $palette['dark']['ink'] ];
+					}
+					else
+						$gradient['on'] = null;
 				}
 				else if( $gradient['off'] === false ) {
 					$run = Palette::gradient( $from, $to, $gradient['on'] );

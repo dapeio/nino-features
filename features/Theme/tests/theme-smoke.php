@@ -32,7 +32,7 @@ declare(strict_types=1);
  *										   a look taken soft, a taken word, replace, a copy that stays whatever happens to its source, a source the kernel refuses
  *
  *										T. the roles of the brand the working theme paints: nobody answers where there is no working theme, the empty list for a theme that reads no second colour, second for a rule,
- *										   a token or a block that does, and not for a comment or a definition
+ *										   a token or a block that does, the two gradients by a rule, a token of the kind gradient, a class of a ground or a block, and not for a comment or a definition
  *
  *										U. the looks of the page: the compiler writes the values of each look under :root.page--look-<look> and its css after the theme.css, looks.php and the answer of the kernel
  *										   hold them (live and in a draft), a page of the website has its class by a request, a css that breaks the rule of the kernel is refused, the pages the cache keeps go with a
@@ -3324,6 +3324,41 @@ check( 'and a var() of it that stands in a sheet that was changed by hand is one
 
 check( 'a block of the working theme that names tone="secondary" - in block.tpl - answers second, although a block has no css', $roles( [ 'blocks/hero-probe/block.tpl' => $tone( 'secondary' ) ] ) === [ 'second' ] );
 check( 'so does a variant of a block', $roles( [ 'blocks/hero-probe/variants/plain.tpl' => $plain( 'secondary' ) ] ) === [ 'second' ] );
+
+// The gradients: the word of a gradient is answered where the sheet the website reads paints it, or a block of the theme puts a component on it
+// Basis offers no gradient as the ground of a component yet, so that the checker of a theme refuses a block that names one: the file is put there by hand, as a theme of a
+// newer Basis would have it, after a valid theme was written - what the answer reads is the file as it stands
+$byHand = static function( string $path, string $bytes ) use ( &$ro, $design ): ?array {
+	file_put_contents( ninoSandboxDir( $ro ). '/private/data/theme/current/'. $path, $bytes );
+	clearstatcache();
+
+	return $design::roles( $ro );
+};
+$ground = static fn( string $name ): string => str_replace( 'ground="dark"', 'ground="'. $name. '"', (string) file_get_contents( $features. '/Basis/blocks/hero-full/block.tpl' ) );
+$groundPlain = static fn( string $name ): string => str_replace( 'ground="dark"', 'ground="'. $name. '"', (string) file_get_contents( $features. '/Basis/blocks/hero-full/variants/plain.tpl' ) );
+
+check( 'a rule in the css of the theme that has a var() of --page-gradient-1 answers gradient-1, and one of --page-gradient-2 answers gradient-2', $roles( [ 'theme.css' => ".theme-note { background: var(--page-gradient-1); }\n" ] ) === [ 'gradient-1' ]
+	&& $roles( [ 'theme.css' => ".theme-note { background: var(--page-gradient-2, none); }\n" ] ) === [ 'gradient-2' ] );
+check( 'a class of the ground of a component, --ground-gradient-<n>, in the css of the theme is a use of that gradient', $roles( [ 'theme.css' => ".card--ground-gradient-2 { color: red; }\n" ] ) === [ 'gradient-2' ] );
+check( 'a token of the kind gradient that a part sets to gradient-1 is a use: the compiler writes var(--page-gradient-1) for it', $roles( [ 'parts/probe/part.json' => str_replace( '"probe-box.ink": "accent"', '"probe-box.ink": "accent", "probe-box.fill": "gradient-1"', themeFiles( 'probe-one' )['parts/probe/part.json'] ) ] ) === [ 'gradient-1' ] );
+$roles( [ 'blocks/hero-probe/block.tpl' => $tone( 'quiet' ), 'blocks/hero-probe/variants/plain.tpl' => $plain( 'primary' ) ] );
+check( 'a block of the working theme that names ground="gradient-2" answers gradient-2, in block.tpl and in a variant', $byHand( 'blocks/hero-probe/block.tpl', $ground( 'gradient-2' ) ) === [ 'gradient-2' ]
+	&& $byHand( 'blocks/hero-probe/block.tpl', $ground( 'dark' ) ) === [] && $byHand( 'blocks/hero-probe/variants/plain.tpl', $groundPlain( 'gradient-1' ) ) === [ 'gradient-1' ] );
+$byHand( 'blocks/hero-probe/block.tpl', $ground( 'gradient-2' ) );
+file_put_contents( ninoSandboxDir( $ro ). '/private/assets/theme.css', (string) file_get_contents( ninoSandboxDir( $ro ). '/private/assets/theme.css' ). ".theme-note { background: var(--page-gradient-1); }\n" );
+check( 'the second colour and the gradients are answered together: behind the colours, in the order of the words, and the answers of the others stay', $byHand( 'blocks/hero-probe/variants/plain.tpl', $plain( 'secondary' ) ) === [ 'second', 'gradient-1', 'gradient-2' ] );
+$roles( [] );
+
+$noGradient = [
+	'a comment'								=> [ 'theme.css' => "/* .theme-note { background: var(--page-gradient-1); } */\n.theme-note { color: var(--brand-ink); }\n" ],
+	'the switch of a gradient'	=> [ 'theme.css' => ".theme-note { background: var(--page-gradient-1-off); }\n" ],
+];
+$silent = [];
+
+foreach( $noGradient as $what => $changes )
+	$silent[$what] = $roles( $changes ) === [];
+
+check( 'a comment and the switch of a gradient are no use of a gradient: '. implode( ', ', array_keys( $silent ) ), array_values( array_unique( $silent ) ) === [ true ] && ninoWarnings() === [] );
 
 // The answer is made at each asking: the theme that painted it and the one that does not, one after the other, from the same working theme
 $roles( [ 'theme.css' => ".theme-note { color: var(--brand-second); }\n" ] );

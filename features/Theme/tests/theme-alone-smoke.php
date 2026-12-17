@@ -145,7 +145,7 @@ check( 'the first request of the workbench built the stylesheet, the looks and t
 	&& ( Theme::report( $appData )['stamp'] ?? '' ) === Theme::stamp( $appData ) && Theme::report( $appData )['problem'] === null && Theme::report( $appData )['theme']['key'] === 'nino'
 	&& in_array( Theme::SHEET, \Nino\Html::getAssets( $appData, '/.cache/style.css' ), true ) === true );
 
-check( 'the theme Nino answers the roles of the brand it paints with the empty list: Design says [], and the second colour is not offered for it', \Nino\Modules\Design::roles( $appData ) === [] );
+check( 'the theme Nino answers the roles of the brand it paints with the empty list: Design says [], and neither the second colour nor a gradient is offered for it', \Nino\Modules\Design::roles( $appData ) === [] );
 
 check( 'the same request had Design build the stylesheet of the brand with the suggestion of the theme Nino: the three system fonts and both schemes, which a new website has without anyone saving the Design panel', is_file( $sandbox. '/private/assets/brand.css' ) === true
 	&& str_contains( (string) file_get_contents( $sandbox. '/private/assets/brand.css' ), '--brand-scheme: light dark;' ) === true && str_contains( (string) file_get_contents( $sandbox. '/private/assets/brand.css' ), '--brand-font-title: system-ui' ) === true );

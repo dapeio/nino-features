@@ -307,7 +307,7 @@ The four `field-` tokens are how every field of the site looks - the contact for
 
 The Theme lab shows these with the labels of the kernel, for example **Corner radius**.
 
-The brand proposal in `theme.json` names `color-1` and `color-2` as six-digit colours (`#a8542b`), `tone` as one of the tones, `mode` as one of the modes and `font-title`, `font-text`, `font-button` and `font-mono` as a font of the system or of the project; a theme without `font-mono` has the font of the system for it:
+The brand proposal in `theme.json` names `color-1` and `color-2` as six-digit colours (`#a8542b`), `tone` as one of the tones, `mode` as one of the modes and `font-title`, `font-text`, `font-button` and `font-mono` as a font of the system or of the project; a theme without `font-mono` has the font of the system for it. For each of the two gradients it may name the start (`gradient-1-from`, `gradient-2-from`) as a colour, the end (`gradient-1-to`, `gradient-2-to`) as a colour or `transparent`, and `gradient-1-off`, `gradient-2-off` as `none` for a brand that has no such gradient; a gradient that is not named runs from colour 1 to colour 2, and gradient 2 back:
 
 <!-- table: constants -->
 | Of the brand | Constant | Words |
@@ -318,7 +318,7 @@ The brand proposal in `theme.json` names `color-1` and `color-2` as six-digit co
 
 A theme never carries the three sizes of the project (the size of the page, of the text, of the spaces) and never a logo.
 
-Design offers the field Brand colour 2 only where the second colour is used - where the built stylesheet of the theme has a `var()` of `--brand-second`, `--brand-on-second`, `--brand-color-2`, `--brand-on-color-2`, `--brand-second-base` or `--brand-on-second-base` outside a comment (a token of the kind `colour` set to the role `second` writes one), where a block of the theme names `tone="secondary"`, where the project's own `style.css` reads one of them, or where the project has a value of its own for it - and where colour 1 is set and colour 2 is not, the second colour follows colour 1: a button of the tone `secondary` is drawn in the light scheme in 35 % of colour 1 mixed with the ink, unless the own `style.css` of the project sets `--brand-color-2`, which then wins.
+Design offers the section Gradients, and in it each gradient, only where it is used - where the built stylesheet of the theme has a `var()` of `--page-gradient-1` or `--page-gradient-2` or a class `--ground-gradient-<n>` outside a comment, where a block of the theme names `ground="gradient-<n>"`, where the project's own `style.css` or a template of a page does, or where the project has a value of its own for it. It offers the field Brand colour 2 only where the second colour is used - where the built stylesheet of the theme has a `var()` of `--brand-second`, `--brand-on-second`, `--brand-color-2`, `--brand-on-color-2`, `--brand-second-base` or `--brand-on-second-base` outside a comment (a token of the kind `colour` set to the role `second` writes one), where a block of the theme names `tone="secondary"`, where the project's own `style.css` reads one of them, or where the project has a value of its own for it - and where colour 1 is set and colour 2 is not, the second colour follows colour 1: a button of the tone `secondary` is drawn in the light scheme in 35 % of colour 1 mixed with the ink, unless the own `style.css` of the project sets `--brand-color-2`, which then wins.
 
 ## Looks, grounds and the standard look
 

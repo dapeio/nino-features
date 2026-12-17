@@ -307,7 +307,7 @@ Die vier `field-`-Tokens sagen, wie jedes Feld der Website aussieht – das Kont
 
 Das Theme-Lab zeigt sie mit den Bezeichnungen des Kernels, zum Beispiel **Rundung**.
 
-Der Markenvorschlag in `theme.json` nennt `color-1` und `color-2` als sechsstellige Farben (`#a8542b`), `tone` als eine der Tönungen, `mode` als einen der Modi und `font-title`, `font-text`, `font-button` und `font-mono` als eine Schrift des Systems oder des Projekts; fehlt `font-mono`, gilt die Schrift des Systems:
+Der Markenvorschlag in `theme.json` nennt `color-1` und `color-2` als sechsstellige Farben (`#a8542b`), `tone` als eine der Tönungen, `mode` als einen der Modi und `font-title`, `font-text`, `font-button` und `font-mono` als eine Schrift des Systems oder des Projekts; fehlt `font-mono`, gilt die Schrift des Systems. Für jeden der beiden Verläufe nennt er den Start (`gradient-1-from`, `gradient-2-from`) als Farbe, das Ende (`gradient-1-to`, `gradient-2-to`) als Farbe oder `transparent` und mit `gradient-1-off`, `gradient-2-off` als `none`, dass die Marke diesen Verlauf nicht hat; ein Verlauf, der nicht genannt ist, läuft von Farbe 1 zu Farbe 2, Verlauf 2 zurück:
 
 <!-- table: constants -->
 | Der Marke | Konstante | Worte |
@@ -318,7 +318,7 @@ Der Markenvorschlag in `theme.json` nennt `color-1` und `color-2` als sechsstell
 
 Ein Theme trägt nie die drei Größen des Projekts (die Größe der Seite, des Textes, der Abstände) und nie ein Logo.
 
-Design bietet das Feld Markenfarbe 2 nur an, wo die zweite Farbe verwendet wird - wo das gebaute Stylesheet des Themes außerhalb eines Kommentars ein `var()` von `--brand-second`, `--brand-on-second`, `--brand-color-2`, `--brand-on-color-2`, `--brand-second-base` oder `--brand-on-second-base` hat (ein Token der Art `colour`, das auf die Rolle `second` gesetzt ist, schreibt eines), wo ein Block des Themes `tone="secondary"` nennt, wo das eigene `style.css` des Projekts eines davon liest oder wo das Projekt einen eigenen Wert dafür hat - und wo Farbe 1 gesetzt ist und Farbe 2 nicht, folgt die zweite Farbe der Farbe 1: ein Knopf im Ton `secondary` wird im hellen Modus in 35 % der Farbe 1, gemischt mit der Tinte, gezeichnet, es sei denn, das eigene `style.css` des Projekts setzt `--brand-color-2`; das gilt dann.
+Design bietet den Abschnitt Verläufe, und darin jeden Verlauf, nur an, wo er verwendet wird - wo das gebaute Stylesheet des Themes außerhalb eines Kommentars ein `var()` von `--page-gradient-1` oder `--page-gradient-2` oder eine Klasse `--ground-gradient-<n>` hat, wo ein Block des Themes `ground="gradient-<n>"` nennt, wo das eigene `style.css` des Projekts oder eine Seitenvorlage es tut oder wo das Projekt einen eigenen Wert dafür hat. Das Feld Markenfarbe 2 bietet es nur an, wo die zweite Farbe verwendet wird - wo das gebaute Stylesheet des Themes außerhalb eines Kommentars ein `var()` von `--brand-second`, `--brand-on-second`, `--brand-color-2`, `--brand-on-color-2`, `--brand-second-base` oder `--brand-on-second-base` hat (ein Token der Art `colour`, das auf die Rolle `second` gesetzt ist, schreibt eines), wo ein Block des Themes `tone="secondary"` nennt, wo das eigene `style.css` des Projekts eines davon liest oder wo das Projekt einen eigenen Wert dafür hat - und wo Farbe 1 gesetzt ist und Farbe 2 nicht, folgt die zweite Farbe der Farbe 1: ein Knopf im Ton `secondary` wird im hellen Modus in 35 % der Farbe 1, gemischt mit der Tinte, gezeichnet, es sei denn, das eigene `style.css` des Projekts setzt `--brand-color-2`; das gilt dann.
 
 ## Stile, Gründe und der Standardstil
 

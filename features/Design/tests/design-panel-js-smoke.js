@@ -19,6 +19,9 @@
  *														   its pair, the count and the verdict - where not; it follows the first colour where it is not set
  *														I. one section of the panel is open at a time; the reset button of the workbench stands in the line of the label of a value
  *														   - no value has a chip - and the button is disabled, in its place, where the value is not the project's own
+ *														K. the gradients: the section is drawn where nobody says which roles are painted, an answer names a gradient or the project has a value
+ *														   of its key - each gradient by itself - and left out where not; the switch writes and takes back "none", Reset takes a key back, the end
+ *														   is a colour or the word transparent, the sentence that the end was moved, the two strips of each gradient and the count of the pairs
  *
  *														The helpers - check(), done(), findAll(), fire(), element() and load() - are those of tests/harness.js of the checkout, three
  *														levels up or the one NINO_ROOT names. design-smoke.php runs this where node is on the path.
@@ -68,6 +71,8 @@ const OPEN = {
 	fonts : [ { key : 'system-sans', name : 'system-sans', system : true, mono : false }, { key : 'system-serif', name : 'system-serif', system : true, mono : false }, { key : 'system-mono', name : 'system-mono', system : true, mono : true }, { key : 'open-sans', name : 'Open Sans', system : false, mono : false }, { key : 'zeta-mono', name : 'Zeta Mono', system : false, mono : true } ],
 	pages : [ { path : '/', title : 'Home' }, { path : '/about', title : '' } ],
 	effective : DEFAULTS, named : [], unavailable : [], palette : palette( '#1c5db8' ),
+	// Somebody answers and paints the second colour: no gradient is offered, as nobody asked for one
+	roles : [ 'second' ],
 };
 
 /** The answer of the server to a draft: the token and what the palette of the draft is */
@@ -248,8 +253,9 @@ const wanted = new Set();
 
 	// What the script puts together: a word for each value, section, tone, mode, size, font of the system and role of the palette, the hint of each section, and the load of the panel
 	[ 'color-1', 'color-2', 'tone', 'mode', 'font-title', 'font-text', 'font-button', 'font-mono', 'size', 'text', 'space' ].forEach( function( key ) { wanted.add( 'label/'+ key ) } );
-	[ 'colours', 'type', 'mode', 'sizes', 'logo' ].forEach( function( key ) { wanted.add( 'word/'+ key ) } );
-	[ 'colour', 'type', 'mode', 'sizes' ].forEach( function( key ) { wanted.add( 'hint/'+ key ) } );
+	[ 'colours', 'gradients', 'type', 'mode', 'sizes', 'logo' ].forEach( function( key ) { wanted.add( 'word/'+ key ) } );
+	[ 'colour', 'type', 'mode', 'sizes', 'gradients' ].forEach( function( key ) { wanted.add( 'hint/'+ key ) } );
+	[ 'from', 'to' ].forEach( function( key ) { wanted.add( 'label/gradient-'+ key ) } );
 	[ 'warm', 'neutral', 'cool' ].forEach( function( key ) { wanted.add( 'word/tone-'+ key ) } );
 	[ 'light', 'dark', 'auto' ].forEach( function( key ) { wanted.add( 'word/mode-'+ key ) } );
 	[ 'sans', 'serif', 'mono' ].forEach( function( key ) { wanted.add( 'word/font-system-'+ key ) } );
@@ -1034,6 +1040,253 @@ const wanted = new Set();
 	third.open( Object.assign( copy( OPEN ), { palette : copy( ok ) } ) );
 	third.preview( undefined, { palette : copy( ok ) } );
 	check( 'J. a screen that is opened anew starts with the palette closed, whatever was pressed on the screen before', colourPart( third ).open === false );
+}
+
+// --- K. the gradients ---------------------------------------------------------------------------------------------------------
+
+{
+	const run = function( more ) {
+		return Object.assign( { off : false, known : true, start : '#1c5db8', end : '#17233a', chosen : false, on : '#ffffff', adjusted : false, before : 6.35, after : 6.35, veil : null }, more );
+	};
+	const palettes = function( first, second ) {
+
+		const one = copy( OPEN.palette );
+
+		// Every pair of the palette reaches, so that what the gradients bring is what the verdict is made of
+		one.contrast['dark quiet/picture'] = 4.6;
+		one.gradients = { 1 : run( first ), 2 : run( Object.assign( { start : '#17233a', end : '#1c5db8' }, second ) ) };
+
+		return one;
+	};
+	const opened = function( more ) {
+
+		const w = world();
+
+		w.open( Object.assign( copy( OPEN ), { palette : palettes( {}, {} ) }, more ) );
+		// The first draft is answered with the palette that was opened: the loop takes no answer to a draft that a newer one has taken the place of
+		w.preview( undefined, { palette : copy( Object.assign( copy( OPEN ), { palette : palettes( {}, {} ) }, more ).palette ) } );
+
+		return w;
+	};
+	const heads = function( w ) { return findAll( w.mount, function( node ) { return node.tagName === 'BUTTON' && String( node.id ).indexOf('design-acc-') === 0 } ).map( function( head ) { return findAll( head, function( node ) { return node.className === 'nino-admin-accordion-label' } )[0].textContent } ) };
+	const group = function( w, number ) { return findAll( w.mount, function( node ) { return node.className === 'design-gradient-fields' } )[number - 1] ?? null };
+	const strips = function( w ) { return findAll( w.mount, function( node ) { return node.className === 'design-strip' } ) };
+	const pairs = function( w ) { return findAll( w.mount, function( node ) { return node.className === 'design-pair' } ) };
+	const tick = function( w, number ) { return byId( w.mount, 'design-gradient-'+ number+ '-to-transparent' ) };
+	const flip = function( input, checked ) { input.checked = checked; fire( input, 'change' ) };
+	// The draft is answered with the palette of the screen, which carries the gradients
+	const answer = function( w, first, second ) { w.preview( undefined, { palette : palettes( first ?? {}, second ?? {} ) } ) };
+	// The values the draft holds once the hand has rested; the preview is answered, as the loop sends no second one before it is
+	const own = function( w ) {
+
+		w.rest();
+
+		const values = draft( w ).payload.values;
+
+		// What the loop has out is answered, and the next one that it sends for the answer as well
+		for( let round = 0; round < 4 && w.requests.some( function( request ) { return request.action === 'design/preview' } ); round++ )
+			answer( w );
+
+		return values;
+	};
+	// Another draft: a colour is typed, the hand rests, and the preview is answered with the palette that is given
+	let hue = 10;
+	const redraft = function( w, first, second ) { type( w, 'design-color-1', '#0000'+ ( hue++ ) ); w.rest(); answer( w, first, second ) };
+	const openPairs = function( w ) { if( pairsPart( w ).open === false ) fire( pairsPart( w ).head, 'click' ) };
+	const sent = function( w, action ) { return w.requests.filter( function( request ) { return request.action === action } ).pop() };
+	const summary = function( w, at ) { return findAll( findAll( w.mount, function( node ) { return node.tagName === 'BUTTON' && String( node.id ).indexOf('design-acc-') === 0 } )[at], function( node ) { return node.className === 'nino-admin-accordion-summary' } )[0].textContent };
+
+	// Which gradients are drawn: where nobody says, where an answer names it, where the project has a value of one of its keys - and not where none of them is so
+	const none = opened( { roles : [ 'second' ] } );
+	const nobody = opened( { roles : null } );
+	const second = opened( { roles : [ 'ink', 'gradient-2' ] } );
+	const value = opened( { roles : [], values : { 'gradient-1-to' : 'transparent' }, stamp : 'stamp-2' } );
+
+	check( 'K. where an answer names no gradient and the project has no value of one, the section is not drawn: no switch, no field, no word of it', heads( none ).join() === heads( opened( { roles : [ 'second' ] } ) ).join() && heads( none ).indexOf( W('word/gradients') ) === -1
+		&& byId( none.mount, 'design-gradient-1-off' ) === null && byId( none.mount, 'design-gradient-2-off' ) === null && byId( none.mount, 'design-gradient-1-from' ) === null && strips( none ).length === 0 );
+	check( 'K. where nobody answers, both gradients are offered, in a section after the colours that has its own word', heads( nobody ).slice( 0, 2 ).join() === [ W('word/colours'), W('word/gradients') ].join()
+		&& [ 1, 2 ].every( function( number ) { return [ 'off', 'from', 'to' ].every( function( part ) { return byId( nobody.mount, 'design-gradient-'+ number+ '-'+ part ) !== null } ) } ) );
+	check( 'K. an answer that names one gradient offers that one alone', byId( second.mount, 'design-gradient-2-from' ) !== null && byId( second.mount, 'design-gradient-1-from' ) === null && heads( second ).indexOf( W('word/gradients') ) === 1 );
+	check( 'K. a value of the project for a key of a gradient offers that gradient, with the end as the word transparent: the tick is on, the field of the colour is off', byId( value.mount, 'design-gradient-1-from' ) !== null && byId( value.mount, 'design-gradient-2-from' ) === null
+		&& tick( value, 1 ).checked === true && byId( value.mount, 'design-gradient-1-to' ).disabled === true && rowOf( value, 'gradient-1-to' ).reset.disabled === false && byId( value.mount, 'design-gradient-1-off' ).checked === true );
+
+	// What is shown where nothing is set: the colours of the brand, the way the kernel runs the gradients, and no Reset
+	check( 'K. a gradient that is not named runs from the first colour to the second and the other from the second to the first: the fields say so, none is the project\'s own',
+		byId( nobody.mount, 'design-gradient-1-from' ).value === '#1c5db8' && byId( nobody.mount, 'design-gradient-1-to' ).value === '#17233a' && byId( nobody.mount, 'design-gradient-2-from' ).value === '#17233a' && byId( nobody.mount, 'design-gradient-2-to' ).value === '#1c5db8'
+		&& [ 1, 2 ].every( function( number ) { return [ 'off', 'from', 'to' ].every( function( part ) { return rowOf( nobody, 'gradient-'+ number+ '-'+ part ).reset.disabled === true } ) } ) );
+	check( 'K. the head of the section counts what is the project\'s own', summary( nobody, 1 ) === W('msg/own-none') && summary( value, 1 ) === W('msg/own-one') );
+
+	// The two names of every control are told by the number of the gradient
+	check( 'K. each field is named by its part and the number of its gradient, and a reset names the field and the colour it goes back to',
+		findAll( nobody.mount, function( node ) { return node.tagName === 'LABEL' } ).some( function( node ) { return text( node ).indexOf( W('label/gradient-to').replace( '%d', '2' ) ) !== -1 } )
+		&& rowOf( nobody, 'gradient-2-from' ).reset.getAttribute('aria-label') === W('label/reset-standard').replace( '%s', W('label/gradient-from').replace( '%d', '2' ) ).replace( '%s', '#17233a' ) );
+
+	// The switch: off is the key -off with none, on is no key
+	{
+		const w = opened( { roles : null } );
+		const off = byId( w.mount, 'design-gradient-1-off' );
+
+		check( 'K. a gradient the brand has is a switch that is on, with its fields in view and its Reset off', off.checked === true && group( w, 1 ).hidden !== true && strips( w ).length === 4 );
+		flip( off, false );
+		check( 'K. the switch turned off writes the key -off with the word none - and no other key - into the draft that goes to the preview', JSON.stringify( own( w ) ) === '{"gradient-1-off":"none"}' && rowOf( w, 'gradient-1-off' ).reset.disabled === false );
+		check( 'K. ...takes the fields and the strips of that gradient out of view, those of the other stay, and the state word of the switch follows', group( w, 1 ).hidden === true && group( w, 2 ).hidden !== true && strips( w ).length === 2
+			&& findAll( off.parentNode, function( node ) { return node.className === 'nino-admin-switch-state' } )[0].textContent === workbench['/_admin/common/label/off'] );
+		check( 'K. ...and the section counts it as a value of the project', summary( w, 1 ) === W('msg/own-one') );
+		fire( rowOf( w, 'gradient-1-off' ).reset, 'click' );
+		check( 'K. Reset of the switch takes the key away - the kernel\'s gradient is the standard -, puts the switch on and the fields back', off.checked === true && group( w, 1 ).hidden !== true && rowOf( w, 'gradient-1-off' ).reset.disabled === true && JSON.stringify( own( w ) ) === '{}'
+			&& findAll( off.parentNode, function( node ) { return node.className === 'nino-admin-switch-state' } )[0].textContent === workbench['/_admin/common/label/on'] );
+		flip( off, false );
+		flip( off, true );
+		check( 'K. the switch turned off and then on leaves no key: the brand has the gradient, as the kernel gives it', JSON.stringify( own( w ) ) === '{}' && w.dirty.entries.design.isDirty() === false );
+
+		// Where a gradient is off the others are not touched and the draft is saved as it stands
+		flip( byId( w.mount, 'design-gradient-2-off' ), false );
+		fire( byId( w.mount, 'design-bar-save' ), 'click' );
+		check( 'K. a save sends the key of the gradient that is off', JSON.stringify( sent( w, 'design/save' ).payload.values ) === '{"gradient-2-off":"none"}' );
+	}
+
+	// The start and the end: a colour typed is the project's own, a field emptied is the standard, and the ones that follow the colours of the brand follow them
+	{
+		const w = opened( { roles : null } );
+
+		type( w, 'design-gradient-1-from', '#336699' );
+		type( w, 'design-gradient-2-to', '#996633' );
+		check( 'K. a start and an end that are typed are written to the draft under their keys, and their Reset is on', JSON.stringify( own( w ) ) === '{"gradient-1-from":"#336699","gradient-2-to":"#996633"}'
+			&& rowOf( w, 'gradient-1-from' ).reset.disabled === false && rowOf( w, 'gradient-2-to' ).reset.disabled === false );
+		type( w, 'design-gradient-1-from', '' );
+		check( 'K. a field that is emptied takes the key back and shows the colour the kernel runs the gradient from', JSON.stringify( own( w ) ) === '{"gradient-2-to":"#996633"}' && byId( w.mount, 'design-gradient-1-from' ).value === '#1c5db8' && rowOf( w, 'gradient-1-from' ).reset.disabled === true );
+		type( w, 'design-gradient-1-from', '#336699' );
+		fire( rowOf( w, 'gradient-1-from' ).reset, 'click' );
+		check( 'K. the Reset of a colour takes the key back and puts the colour of the brand in the field', byId( w.mount, 'design-gradient-1-from' ).value === '#1c5db8' && JSON.stringify( own( w ) ) === '{"gradient-2-to":"#996633"}' );
+		type( w, 'design-color-1', '#aa0000' );
+		type( w, 'design-color-2', '#00aa11' );
+		check( 'K. the start and the end that are not the project\'s own follow the colours of the brand, as it is typed; the ones that are stay',
+			byId( w.mount, 'design-gradient-1-from' ).value === '#aa0000' && byId( w.mount, 'design-gradient-1-to' ).value === '#00aa11' && byId( w.mount, 'design-gradient-2-from' ).value === '#00aa11' && byId( w.mount, 'design-gradient-2-to' ).value === '#996633' );
+		type( w, 'design-gradient-1-from', 'zz' );
+		check( 'K. a start that is typed and is no colour keeps the last one and keeps the draft from being saved', w.dirty.entries.design.isDirty() === true && byId( w.mount, 'design-bar-save' ).disabled === true && own( w )['gradient-1-from'] === undefined );
+	}
+
+	// The end that is the word transparent
+	{
+		const w = opened( { roles : null } );
+		const end = byId( w.mount, 'design-gradient-1-to' );
+
+		flip( tick( w, 1 ), true );
+		check( 'K. the tick Transparent writes the word transparent as the value of the end, no key of its own, and puts the field of the colour out of use', JSON.stringify( own( w ) ) === '{"gradient-1-to":"transparent"}' && end.disabled === true && rowOf( w, 'gradient-1-to' ).reset.disabled === false );
+		check( 'K. ...and the line of the contrast under the field is not told while the end is nothing, and is told once it is a colour', byId( w.mount, 'design-gradient-1-to-contrast' ).hidden === true && ( flip( tick( w, 1 ), false ), byId( w.mount, 'design-gradient-1-to-contrast' ).hidden === false ) );
+		check( 'K. ...and taken back it leaves the standard where there was no colour before', JSON.stringify( own( w ) ) === '{}' && end.disabled === false && end.value === '#17233a' );
+		type( w, 'design-gradient-1-to', '#445566' );
+		flip( tick( w, 1 ), true );
+		flip( tick( w, 1 ), false );
+		check( 'K. ...and the colour that was the end before where there was one', JSON.stringify( own( w ) ) === '{"gradient-1-to":"#445566"}' && end.disabled === false && end.value === '#445566' );
+		flip( tick( w, 1 ), true );
+		fire( rowOf( w, 'gradient-1-to' ).reset, 'click' );
+		check( 'K. Reset of the end that is transparent takes the key back, the tick off and the field of the colour in use', JSON.stringify( own( w ) ) === '{}' && tick( w, 1 ).checked === false && end.disabled === false && end.value === '#17233a' );
+	}
+
+	// Where the end was moved the person is told, with the colour it was moved to - under the field of that end, and not under the other
+	{
+		const w = opened( { roles : null, palette : palettes( { start : '#9a4b1d', end : '#9a6d06', adjusted : true, before : 1.96, after : 4.6, on : '#ffffff' }, {} ) } );
+		const note = function( number ) { return byId( w.mount, 'design-gradient-'+ number+ '-to-adjusted' ) };
+
+		check( 'K. where the end was moved, a sentence under its field says to which colour, and the field of the colour is described by it', note( 1 ).hidden === false && note( 1 ).textContent === W('msg/gradient-adjusted').replace( '%s', '#9a6d06' )
+			&& String( byId( w.mount, 'design-gradient-1-to' ).getAttribute('aria-describedby') ).split(' ').indexOf( note( 1 ).id ) !== -1 && note( 2 ).hidden === true && note( 2 ).textContent === '' );
+		redraft( w, { start : '#9a4b1d', end : '#9a6d06', adjusted : false } );
+		check( 'K. ...and the sentence goes where the draft needs no change', note( 1 ).hidden === true && note( 1 ).textContent === '' );
+		redraft( w, { off : true, adjusted : true, end : '#112233' } );
+		check( 'K. ...and is not said of a gradient that is off', note( 1 ).hidden === true );
+		check( 'K. the sentence is a sentence of the panel, not the colour alone: different from the other and with the colour in it', W('msg/gradient-adjusted').indexOf('%s') !== -1 && W('msg/gradient-adjusted') !== W('msg/adjust-darker') );
+	}
+
+	// The strips: the gradient with its writing, over the light page and the dark one
+	{
+		const veil = { light : 17, dark : 59 };
+		const w = opened( { roles : null, palette : palettes( {}, { start : '#9a4b1d', end : 'transparent', veil : veil, on : { light : '#111111', dark : '#eeeeee' }, after : null, before : null } ) } );
+		const all = strips( w );
+
+		check( 'K. each gradient has two strips, the light and the dark, each with the word of the gradient and the word of its mode', all.length === 4
+			&& all.every( function( strip, at ) { return text( strip ).indexOf( W('label/gradient').replace( '%d', String( at < 2 ? 1 : 2 ) ) ) !== -1 && text( strip ).indexOf( W( at % 2 === 0 ? 'word/mode-light' : 'word/mode-dark' ) ) !== -1 } ) );
+		check( 'K. the strip of a gradient is its run from the start to the end, in the writing of the gradient, over the ground of its mode', all[0].style.backgroundImage.indexOf('#1c5db8') !== -1 && all[0].style.backgroundImage.indexOf('#17233a') !== -1 && all[0].style.color === '#ffffff'
+			&& all[0].style.backgroundColor === OPEN.palette.colors.light.base && all[1].style.backgroundColor === OPEN.palette.colors.dark.base );
+		check( 'K. a gradient that ends in transparent is a veil: its start at the opacity of the mode, the light and the dark one not the same, over the ground, in the ink of the mode the answer gives',
+			all[2].style.backgroundImage.indexOf( veil.light+ '%' ) !== -1 && all[3].style.backgroundImage.indexOf( veil.dark+ '%' ) !== -1 && all[2].style.backgroundImage !== all[3].style.backgroundImage
+			&& all[2].style.color === '#111111' && all[3].style.color === '#eeeeee' && '#111111' !== OPEN.palette.colors.light.ink );
+		redraft( w, { start : '#445566' } );
+		check( 'K. the strips follow the palette of the draft', strips( w )[0].style.backgroundImage.indexOf('#445566') !== -1 );
+	}
+
+	// The count of the pairs: the least of the writing along each gradient that is on and offered, with the other pairs
+	{
+		const weak = palettes( { after : 3.2 }, { start : '#9a4b1d', end : 'transparent', veil : { light : 17, dark : 59 }, after : null, before : null } );
+		const shortOf = function( count ) { return W('state/pairs-short').replace( '%d', String( count ) ) };
+		const w = opened( { roles : null, palette : weak } );
+
+		openPairs( w );
+		check( 'K. the writing on a gradient that falls short is a pair that is counted: the chip says one, the sentence of the least names it, and the pair is told with its gradient', pairsPart( w ).chip === shortOf( 1 )
+			&& within( pairsPart( w ), 'design-least' )[0].textContent.indexOf('3.2') !== -1 && pairs( w ).filter( function( node ) { return node.dataset.state === 'error' && text( node ).indexOf( W('role/on-gradient').replace( '%d', '1' ) ) !== -1 } ).length === 1 );
+		check( 'K. a gradient that is a veil has no pair: it holds by the way its opacity is worked out', pairs( w ).filter( function( node ) { return text( node ).indexOf( W('role/on-gradient').replace( '%d', '2' ) ) !== -1 } ).length === 0 );
+
+		const reached = opened( { roles : null, palette : palettes( { after : 5.1 }, { after : 6.2 } ) } );
+
+		openPairs( reached );
+		check( 'K. a gradient whose writing holds along the run says so: the two pairs are there and the chip says OK', pairsPart( reached ).chip === W('state/pairs-ok') && pairs( reached ).filter( function( node ) { return node.dataset.state === 'ok' && text( node ).indexOf( W('role/on-gradient').replace( '%d', '1' ) ) !== -1 } ).length === 1 );
+
+		const off = opened( { roles : null, palette : palettes( { off : true, after : null }, { after : 6.2 } ) } );
+
+		openPairs( off );
+		check( 'K. a gradient that is off has no pair, and one that is not offered has none either', pairs( off ).filter( function( node ) { return text( node ).indexOf( W('role/on-gradient').replace( '%d', '1' ) ) !== -1 } ).length === 0
+			&& pairs( opened( { roles : [ 'second' ], palette : weak } ) ).every( function( node ) { return text( node ).indexOf( W('role/on-gradient').replace( '%d', '1' ) ) === -1 } ) && pairsPart( opened( { roles : [ 'second' ], palette : weak } ) ).chip === W('state/pairs-ok') );
+	}
+
+	// A saved end that is transparent: the field of the colour holds a colour and says no error, the tick says transparent
+	{
+		const w = opened( { roles : [], values : { 'gradient-1-to' : 'transparent' }, stamp : 'stamp-5' } );
+		const end = byId( w.mount, 'design-gradient-1-to' );
+
+		check( 'K. a saved end that is transparent is shown with the colour the end follows in its field, no error under it and the field not marked invalid - and the tick on',
+			end.value === '#17233a' && end.getAttribute('aria-invalid') === null && findAll( w.mount, function( node ) { return String( node.className ).indexOf('nino-admin-field-error') !== -1 } ).length === 0 && tick( w, 1 ).checked === true && end.disabled === true );
+		check( 'K. the tick is named by its gradient as well as by its word', String( tick( w, 1 ).getAttribute('aria-label') ).indexOf( W('label/gradient-transparent-of').replace( '%d', '1' ) ) !== -1 && W('label/gradient-transparent-of').indexOf('%d') !== -1
+			&& String( tick( opened( { roles : null } ), 2 ).getAttribute('aria-label') ) === W('label/gradient-transparent-of').replace( '%d', '2' ) );
+	}
+
+	// A gradient whose colours Design does not know: no sentence of a moved end, no pair, no count - and the sentence that it cannot be checked, for that gradient alone
+	{
+		const unknown = palettes( { known : false, adjusted : true, end : '#9a6d06', after : 1.2, before : 1.2 }, { after : 5 } );
+		const w = opened( { roles : null, palette : unknown } );
+		const said = function( number ) { return byId( w.mount, 'design-gradient-'+ number+ '-unchecked' ) };
+
+		openPairs( w );
+		check( 'K. where Design does not know the colours of a gradient it says so under that gradient alone, and says nothing of a moved end', said( 1 ).hidden === false && said( 1 ).textContent === W('msg/gradient-unchecked') && said( 2 ).hidden === true
+			&& W('msg/gradient-unchecked').trim() !== '' && byId( w.mount, 'design-gradient-1-to-adjusted' ).hidden === true );
+		check( 'K. ...and the writing on it is no pair, no count and no least: its figure is of the standard colours', pairsPart( w ).chip === W('state/pairs-ok') && within( pairsPart( w ), 'design-least' )[0].textContent.indexOf('1.2') === -1
+			&& pairs( w ).filter( function( node ) { return text( node ).indexOf( W('role/on-gradient').replace( '%d', '1' ) ) !== -1 } ).length === 0 && pairs( w ).filter( function( node ) { return text( node ).indexOf( W('role/on-gradient').replace( '%d', '2' ) ) !== -1 } ).length === 1 );
+		// A veil whose start Design does not know: the answer has no opacity and no writing, and no strip is drawn for it - the one that is known keeps its strips
+		const lone = opened( { roles : null, palette : palettes( { known : false, end : 'transparent', veil : null, on : null, after : null, before : null }, {} ) } );
+
+		check( 'K. a gradient whose colours Design does not know draws no strip, a veil without an opacity included - the gradient that it knows draws its two - and says it cannot check the writing',
+			strips( lone ).length === 2 && text( strips( lone )[0] ).indexOf( W('label/gradient').replace( '%d', '2' ) ) !== -1 && byId( lone.mount, 'design-gradient-1-unchecked' ).hidden === false );
+		check( 'K. a gradient that Design knows has no such sentence', said( 1 ) !== null && opened( { roles : null } ) !== null && byId( opened( { roles : null } ).mount, 'design-gradient-1-unchecked' ).hidden === true );
+	}
+
+	// The conflict: the keys of the gradients are kept by Overwrite, and the question names the one both tabs changed
+	{
+		const w = opened( { roles : null } );
+
+		type( w, 'design-gradient-1-from', '#112233' );
+		type( w, 'design-gradient-2-from', '#223344' );
+		w.requests.length = 0;
+		fire( byId( w.mount, 'design-bar-save' ), 'click' );
+		w.answer( 409, { error : 'x', code : 'design_changed', field : 'values' } );
+		w.answer( 200, Object.assign( copy( OPEN ), { roles : null, palette : palettes( {}, {} ), values : { 'gradient-1-to' : 'transparent', 'gradient-1-off' : 'none', 'gradient-2-from' : '#778899' }, stamp : 'stamp-9' } ) );
+
+		check( 'K. the question names a gradient that both tabs changed, by the name of its field, and not the one only this tab changed', text( w.dialog() ).indexOf( W('msg/both').replace( '%s', W('label/gradient-from').replace( '%d', '2' ) ) ) !== -1 && text( w.dialog() ).indexOf( W('label/gradient-from').replace( '%d', '1' ) ) === -1 );
+		w.press( workbench['/_admin/common/conflict/overwrite'] );
+
+		const values = w.requests[0].payload.values;
+
+		check( 'K. Overwrite sends this tab\'s keys and takes the other tab\'s keys of the gradients - the end that is transparent and the switch that is off - as they were saved',
+			JSON.stringify( Object.keys( values ).sort() ) === '["gradient-1-from","gradient-1-off","gradient-1-to","gradient-2-from"]' && values['gradient-1-from'] === '#112233' && values['gradient-2-from'] === '#223344' && values['gradient-1-to'] === 'transparent' && values['gradient-1-off'] === 'none' );
+	}
 }
 
 // --- G. every word the screens asked for ---------------------------------------------------------------------------------------

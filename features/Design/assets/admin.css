@@ -119,6 +119,67 @@
 	font-weight: 600;
 }
 
+/* A gradient: its switch, then its start, its end and the two strips that show it, set off from the one before by a line */
+#design-list .design-gradient + .design-gradient {
+	margin-block-start: 1rem;
+	padding-block-start: 1rem;
+	border-block-start: 1px solid var(--editor-border);
+}
+
+/* The row of a switch: the switch takes the room, and the button to take its value back stands at the end */
+#design-list .design-inline {
+	display: flex;
+	align-items: center;
+	gap: .5rem;
+}
+
+#design-list .design-inline > .nino-admin-switch {
+	flex: 1 1 auto;
+	min-inline-size: 0;
+}
+
+#design-list .design-inline .design-labelend {
+	float: none;
+	margin: 0;
+}
+
+/* The field of the colour of an end that is nothing is out of use */
+#design-list .design-gradient-fields .nino-admin-color:has( .nino-admin-color-hex:disabled ) {
+	opacity: .5;
+}
+
+#design-list .design-gradient-fields {
+	margin-block-start: .75rem;
+}
+
+#design-list .design-gradient-fields[hidden] {
+	display: none;
+}
+
+/* The gradient with the writing on it, over the ground of the light page and of the dark one: two strips side by side where there is room, one over the other where not */
+#design-list .design-strips {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+	gap: .5rem;
+}
+
+#design-list .design-strip {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: .5rem;
+	min-block-size: 3rem;
+	padding: .5rem .75rem;
+	border: 1px solid var(--editor-border);
+	border-radius: 4px;
+	font-weight: 600;
+}
+
+#design-list .design-strip-mode {
+	font-size: max(.75rem, 12px);
+	font-weight: normal;
+}
+
 #design-list .design-pair-name {
 	flex: 1 1 8rem;
 	min-width: 0;

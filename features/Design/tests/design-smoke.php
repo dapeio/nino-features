@@ -1068,6 +1068,13 @@ check( 'a save without the keys of the gradients takes them back: no value, no l
 	[ , $unknown ] = designCall( $plain, 'design/preview', [ 'values' => [ 'color-2' => '#88b764' ] ] );
 	check( 'where the brand does not name the first colour it is not known to a gradient of it, which is told: not corrected, though it would not hold with the colour of the standard',
 		$unknown['palette']['gradients'][1]['known'] === false && $unknown['palette']['gradients'][1]['adjusted'] === false && $unknown['palette']['gradients'][1]['end'] === '#88b764' && $unknown['palette']['gradients'][2]['known'] === false );
+	// A veil whose start the brand does not know is no veil: the opacity needs the start, and the writing is the one of a colour that may be set by the own css
+	[ , $lonely ] = designCall( $plain, 'design/preview', [ 'values' => [ 'gradient-1-to' => 'transparent' ] ] );
+	[ , $named ] = designCall( $plain, 'design/preview', [ 'values' => [ 'color-1' => '#9a4b1d', 'gradient-1-to' => 'transparent' ] ] );
+	check( 'a veil whose start is not known has no opacity and no writing in the answer, and its stylesheet is the one line of the end; with a start that is named it has both',
+		$lonely['palette']['gradients'][1]['known'] === false && $lonely['palette']['gradients'][1]['veil'] === null && $lonely['palette']['gradients'][1]['on'] === null && $lonely['palette']['gradients'][1]['end'] === 'transparent'
+		&& designRoot( Design::css( $plain, [ 'gradient-1-to' => 'transparent' ], [] ) ) === [ '--brand-gradient-1-to' => 'transparent' ]
+		&& $named['palette']['gradients'][1]['known'] === true && is_array( $named['palette']['gradients'][1]['veil'] ) === true && is_array( $named['palette']['gradients'][1]['on'] ) === true );
 	check( 'the gradients are no pair of the contrast the badge counts, and one that is off has no run',
 		array_diff( array_keys( $told['palette']['contrast'] ), array_keys( $open['palette']['contrast'] ) ) === [] && str_contains( implode( ' ', array_keys( $told['palette']['contrast'] ) ), 'gradient' ) === false
 		&& $reset['palette']['gradients']['1']['off'] === true && $reset['palette']['gradients']['1']['after'] === null && $reset['palette']['gradients']['2']['off'] === false && $reset['palette']['gradients']['2']['adjusted'] === false );
@@ -1633,7 +1640,8 @@ check( 'an answerer that answers null leaves the answer of the others, and is no
 $bad = designSite( 'design-roles-bad' );
 $answer = [ 'value' => [] ];
 \Nino\Callbacks::registerCallback( $bad, Design::ROLES, static function( array &$appData, mixed &$args ) use ( &$answer ): mixed { return $answer['value']; } );
-$notRoles = [ 'a string' => 'second', 'a number' => 7, 'a map' => [ 'second' => true ], 'a map of the words' => [ 'x' => 'second' ], 'a word that is no role' => [ 'second', 'primary' ], 'a role that is no word' => [ 'second', 7 ], 'a list in a list' => [ [ 'second' ] ], 'a word of the brand that is no role' => [ 'color-2' ] ];
+$notRoles = [ 'a string' => 'second', 'a number' => 7, 'a map' => [ 'second' => true ], 'a map of the words' => [ 'x' => 'second' ], 'a word that is no role' => [ 'second', 'primary' ], 'a role that is no word' => [ 'second', 7 ], 'a list in a list' => [ [ 'second' ] ], 'a word of the brand that is no role' => [ 'color-2' ],
+	'the word of no gradient' => [ 'none' ], 'a gradient there is not' => [ 'gradient-3' ], 'a gradient that is written otherwise' => [ 'gradient1' ] ];
 $counted = [];
 
 foreach( $notRoles as $what => $wrong ) {
@@ -1669,6 +1677,79 @@ check( 'an answer that names second names it once', Design::roles( $site ) === [
 \Nino\Filesystem::putFileContent( $site, '/assets/style.css', '' );
 unset( $answer );
 check( 'nothing of it was a warning', ninoWarnings() === [] );
+
+// The gradients: the words of the two gradients are roles of the brand, and what paints them is read from the same places as the second colour - and from the templates of the pages
+check( 'the words of the gradients an answer may carry are those of the kernel\'s gradients but none', Design::GRADIENT_ROLES === array_values( array_diff( \Nino\Components::GRADIENTS, [ 'none' ] ) ) && Design::GRADIENT_ROLES !== [] );
+
+$paints = [
+	'--page-gradient-1' => [ 'a { background: var(--page-gradient-1); }', [ 'gradient-1' ] ], '--page-gradient-2 with a fallback and spaces' => [ 'a { background: var( --page-gradient-2 , none ); }', [ 'gradient-2' ] ],
+	'a class of the ground' => [ '.card--ground-gradient-2 { color: red; }', [ 'gradient-2' ] ], 'both' => [ ".a--ground-gradient-2 { color: red; }\nb { background: var(--page-gradient-1); }", [ 'gradient-1', 'gradient-2' ] ],
+	'a rule after a comment' => [ "/* var(--page-gradient-1) */\na { background: var(--page-gradient-2); }", [ 'gradient-2' ] ], 'VAR' => [ 'a { background: VAR(--page-gradient-1); }', [ 'gradient-1' ] ],
+	'a class and a selector list' => [ '.x--ground-gradient-1, .y { color: red; }', [ 'gradient-1' ] ],
+];
+$silent = [
+	'nothing' => '', 'a comment' => '/* a { background: var(--page-gradient-1); } */ a { color: red; }', 'a comment that is not closed' => "a { color: red; }\n/* var(--page-gradient-1)",
+	'a definition' => ':root { --page-gradient-1: none; --page-gradient-2: red; }', 'the switch of a gradient' => 'a { background: var(--page-gradient-1-off); }', 'a longer name' => 'a { background: var(--page-gradient-12); } .x--ground-gradient-12 { color: red; }',
+	'a gradient there is not' => 'a { background: var(--page-gradient-3); } .x--ground-gradient-0 { color: red; }', 'the colours of the brand' => 'a { color: var(--brand-gradient-1-from); }',
+];
+$seen = [];
+
+foreach( $paints as $what => [ $css, $words ] )
+	$seen['paints '. $what] = Design::usesGradients( $css ) === $words;
+
+foreach( $silent as $what => $css )
+	$seen['no use: '. $what] = Design::usesGradients( $css ) === [];
+
+check( 'a stylesheet paints a gradient where it has a var() of --page-gradient-<n> or a class --ground-gradient-<n> outside a comment, in the order of the gradients, and not for a comment, a definition, the switch of a gradient or another name: '. count( $seen ). ' cases',
+	array_values( array_unique( $seen ) ) === [ true ] && count( $seen ) === 15 );
+
+$site = designSite( 'design-roles-gradients' );
+ninoUser( $site, 'maker@example.com', [ Design::PERM ] );
+$answer = [ 'value' => [] ];
+\Nino\Callbacks::registerCallback( $site, Design::ROLES, static function( array &$appData, mixed &$args ) use ( &$answer ): mixed { return $answer['value']; } );
+$page = static function( string $name, string $markup ) use ( &$site ): void {
+	\Nino\Filesystem::putFileContent( $site, '/templates/'. $name, $markup );
+};
+
+$answer['value'] = [ 'gradient-2', 'second', 'gradient-1' ];
+[ , $open ] = designCall( $site, 'design/open' );
+check( 'an answer may name the gradients: they are kept, behind the colours, in the order of the gradients, and open carries them', Design::roles( $site ) === [ 'second', 'gradient-1', 'gradient-2' ] && $open['roles'] === [ 'second', 'gradient-1', 'gradient-2' ] && ninoWarnings() === [] );
+
+$answer['value'] = [];
+$page( 'page-none.tpl', "<h1>[section-wrap ground=\"gradient-3\"]</h1>\n[section-wrap ground=\"gradient-12\"][section-wrap ground=\"base\"] a ground=gradient-1x\n" );
+check( 'a template that names no gradient ground adds nothing: no ground of a gradient there is not, a longer word, other grounds', Design::roles( $site ) === [] );
+
+$page( 'page-one.tpl', "<main>\n[section-wrap ground=\"gradient-1\" id=\"hero\"]x[/section-wrap]\n</main>\n" );
+[ , $open ] = designCall( $site, 'design/open' );
+check( 'a template of a page that has a component on the ground gradient-1 adds that gradient to the answer - the templates are read at every opening - and not the other', $open['roles'] === [ 'gradient-1' ] );
+
+$page( 'page-quotes.tpl', "[section-wrap ground = 'gradient-2']x[/section-wrap]" );
+check( 'the value may stand in single quotes and the sign of equality between spaces', Design::roles( $site ) === [ 'gradient-1', 'gradient-2' ] );
+
+// A template in a folder counts, a link does not lead out of the folder
+\Nino\Filesystem::putFileContent( $site, '/templates/page-quotes.tpl', '' );
+$page( 'sub/deep/page-deep.tpl', '[section-wrap ground=gradient-2]x[/section-wrap]' );
+check( 'a template in a folder of the templates counts, the value without quotes as well', Design::roles( $site ) === [ 'gradient-1', 'gradient-2' ] );
+
+$outside = ninoSandboxDir( $site ). '/outside';
+mkdir( $outside, 0755, true );
+file_put_contents( $outside. '/page-linked.tpl', '[section-wrap ground="gradient-2"]x[/section-wrap]' );
+\Nino\Filesystem::putFileContent( $site, '/templates/sub/deep/page-deep.tpl', '' );
+symlink( $outside, ninoSandboxDir( $site ). '/private/templates/linked-folder' );
+symlink( $outside. '/page-linked.tpl', ninoSandboxDir( $site ). '/private/templates/page-link.tpl' );
+check( 'a link to a folder and a link to a file lead out of the templates and are not followed', Design::roles( $site ) === [ 'gradient-1' ] );
+
+\Nino\Filesystem::putFileContent( $site, '/templates/page-one.tpl', '' );
+$answer['value'] = [ 'ink' ];
+\Nino\Filesystem::putFileContent( $site, '/assets/style.css', "a { background: var(--page-gradient-2); }\n" );
+check( 'the own css of the project that paints a gradient adds it, behind the colours of the answer', Design::roles( $site ) === [ 'ink', 'gradient-2' ] );
+
+\Nino\Filesystem::putFileContent( $site, '/assets/style.css', '' );
+
+$bare = designSite( 'design-roles-gradients-none' );
+\Nino\Filesystem::putFileContent( $bare, '/templates/page-one.tpl', '[section-wrap ground="gradient-1"]x[/section-wrap]' );
+check( 'where nobody answers the hook the templates change nothing: nothing is known of what paints the brand, null', Design::roles( $bare ) === null );
+check( 'nothing of the gradients was a warning', ninoWarnings() === [] );
 
 // The second colour follows the first: the stylesheet sets it to initial, the panel shows what the page shows for it
 $site = designSite( 'design-second-follows' );

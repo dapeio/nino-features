@@ -1,6 +1,7 @@
 /**
  *	Nino features
- *	Design						The panel "Design" (#design, see Modules\Design\Admin): the colours, the tone, the mode and the four fonts of the brand, the three
+ *	Design						The panel "Design" (#design, see Modules\Design\Admin): the colours, the tone, the mode and the four fonts of the brand, the gradients where the website
+ *										paints one (start, end or transparent, and a switch for a brand that has none), the three
  *										sizes, the way to the image places of the logo and the palette that is worked out of the colours - beside the website as the draft
  *										would draw it, and the bar of a work surface that saves it as a whole.
  *
@@ -23,9 +24,12 @@
 	const FOLLOWING		= [ 'font-text', 'font-button' ];
 	const BRAND_KEYS	= [ 'color-1', 'color-2', 'tone', 'mode', 'font-title', 'font-text', 'font-button', 'font-mono', 'gradient-1-from', 'gradient-1-to', 'gradient-1-off', 'gradient-2-from', 'gradient-2-to', 'gradient-2-off' ];
 	const SIZE_KEYS		= [ 'size', 'text', 'space' ];
+	// The keys of the two gradients, and the number each belongs to
+	const GRADIENTS		= [ 1, 2 ];
+	const GRADIENT_KEYS	= [ 'gradient-1-from', 'gradient-1-to', 'gradient-1-off', 'gradient-2-from', 'gradient-2-to', 'gradient-2-off' ];
 	// The sentence behind the (?) of a section, where it has one: the key of the hint
-	const HELP				= { colours : 'colour', type : 'type', mode : 'mode', sizes : 'sizes' };
-	const SECTIONS		= [ [ 'colours', [ 'color-1', 'color-2', 'tone' ] ], [ 'type', [ 'font-title', 'font-text', 'font-button', 'font-mono' ] ], [ 'mode', [ 'mode' ] ], [ 'sizes', SIZE_KEYS ], [ 'logo', [] ] ];
+	const HELP				= { colours : 'colour', gradients : 'gradients', type : 'type', mode : 'mode', sizes : 'sizes' };
+	const SECTIONS		= [ [ 'colours', [ 'color-1', 'color-2', 'tone' ] ], [ 'gradients', GRADIENT_KEYS ], [ 'type', [ 'font-title', 'font-text', 'font-button', 'font-mono' ] ], [ 'mode', [ 'mode' ] ], [ 'sizes', SIZE_KEYS ], [ 'logo', [] ] ];
 	const TONES				= [ 'warm', 'neutral', 'cool' ];
 	const MODES				= [ 'light', 'dark', 'auto' ];
 	const SIZES				= [ 'small', 'medium', 'large' ];
@@ -41,18 +45,19 @@
 	const ENTRY = 'design';
 
 	// What the screen holds: the answer it was drawn from, the values as they are typed and as they are saved, the stamp of the saved ones, what the draft says (the palette),
-	// the colours that are no colour yet, the page the preview shows, whether the second colour is offered and the parts of the screen
+	// the colours that are no colour yet, the page the preview shows, whether the second colour is offered, which gradients are offered and the parts of the screen
 	const S = {
 		data		: null,
 		values	: {},
 		saved		: {},
 		stamp		: '',
-		described	: { effective : {}, named : [], unavailable : [], palette : { source : 'reset', colors : {}, contrast : {}, veil : '' } },
+		described	: { effective : {}, named : [], unavailable : [], palette : { source : 'reset', colors : {}, contrast : {}, veil : '', gradients : {} } },
 		invalid	: {},
 		page		: '/',
 		rows		: {},
 		made		: {},
 		second	: true,
+		gradients	: [],
 		view		: null,
 		loop		: null,
 		// What the person did with the two accordions of the palette, kept over a redraw of them: the palette is closed at the start, and the pairs are
@@ -102,6 +107,42 @@
 		return SIZE_KEYS.indexOf( key ) !== -1;
 	};
 
+	const isGradient = function( key ) {
+		return GRADIENT_KEYS.indexOf( key ) !== -1;
+	};
+
+	// The number of the gradient a key belongs to, and which part of it the key is: from, to or off
+	const numberOf = function( key ) {
+		return Number( key.charAt( 9 ) );
+	};
+
+	const partOf = function( key ) {
+		return key.slice( 11 );
+	};
+
+	// The name of a value as the person reads it: the word of its key, and for a part of a gradient the word of the part with the number of the gradient
+	const labelOf = function( key ) {
+		return isGradient( key ) === true ? word( partOf( key ) === 'off' ? 'label/gradient' : 'label/gradient-'+ partOf( key ), numberOf( key ) ) : word( 'label/'+ key );
+	};
+
+	// What the draft says of a gradient: off, start, end, on, adjusted, veil - nothing where the answer holds none
+	const gradientOf = function( number ) {
+		return ( S.described.palette.gradients ?? {} )[number];
+	};
+
+	// The gradient as css: the run from the start to the end with the writing on it laid over nothing - or, where it ends in nothing, the start as a veil of the opacity of the
+	// mode over the ground of that mode. The same run as the stylesheet of the brand writes
+	const gradientCss = function( gradient, mode ) {
+
+		if( gradient.veil === null || gradient.veil === undefined )
+			return 'linear-gradient( 90deg, '+ gradient.start+ ', '+ gradient.end+ ' )';
+
+		const channel = function( at ) { return parseInt( gradient.start.substr( at, 2 ), 16 ) };
+		const rgb = channel( 1 )+ ' '+ channel( 3 )+ ' '+ channel( 5 );
+
+		return 'linear-gradient( 90deg, rgb( '+ rgb+ ' / '+ gradient.veil[mode]+ '% ), rgb( '+ rgb+ ' / 0% ) )';
+	};
+
 	// The second colour where it follows the first: Brand::derived() of the server - 35 % of the first colour and 65 % of the ink #1b1d21 of Nino.css, each channel
 	// rounded - which is what a page shows for a second colour that is not set where the first one is
 	const derived = function( color ) {
@@ -111,6 +152,19 @@
 		return '#'+ [ 1, 3, 5 ].map( function( at, channel ) {
 			return ( '0'+ Math.floor( ( 35 * parseInt( color.substr( at, 2 ), 16 ) + 65 * ink[channel] + 50 ) / 100 ).toString( 16 ) ).slice( -2 );
 		} ).join('');
+	};
+
+	// The colour a start or an end of a gradient runs from or to where nothing names it: gradient 1 from the first colour to the second, gradient 2 back
+	const followedColour = function( key ) {
+		return valueOf( ( partOf( key ) === 'from' ) === ( numberOf( key ) === 1 ) ? 'color-1' : 'color-2' );
+	};
+
+	// The colour a field of a colour holds for a key: the word transparent is no colour, the field then holds the colour the end follows
+	const colourOf = function( key ) {
+
+		const value = valueOf( key );
+
+		return value === 'transparent' ? followedColour( key ) : value;
 	};
 
 	// What a value is where the project set none: what is suggested for it, else the standard of the page
@@ -123,6 +177,15 @@
 
 		if( suggested !== undefined )
 			return suggested;
+
+		// A gradient the brand does not name is the kernel's: gradient 1 runs from the first colour to the second and gradient 2 back, and the brand has it
+		if( isGradient( key ) === true ) {
+
+			if( partOf( key ) === 'off' )
+				return 'on';
+
+			return followedColour( key );
+		}
 
 		// Where the first colour is the project's own or suggested and the second is neither, the page derives the second from the first (see Design::css(), which writes
 		// it as initial), and so the standard of the second is that colour
@@ -158,6 +221,20 @@
 		}
 	};
 
+	// The start and the end of a gradient are the colours of the brand until they have a value of their own: they show the colour they follow
+	const followGradients = function() {
+
+		GRADIENT_KEYS.forEach( function( key ) {
+
+			if( partOf( key ) !== 'off' && isOwn( key ) === false && S.made[key] !== undefined ) {
+				S.made[key].set( standardOf( key ) );
+
+				if( S.rows[key] !== undefined )
+					S.rows[key]();
+			}
+		} );
+	};
+
 	const valueOf = function( key ) {
 		return S.values[key] ?? standardOf( key );
 	};
@@ -188,6 +265,9 @@
 		if( isSize( key ) === true )
 			return word( 'word/'+ value );
 
+		if( isGradient( key ) === true )
+			return partOf( key ) === 'off' ? Nino.content.getText( value === 'none' ? '/_admin/common/label/off' : '/_admin/common/label/on' ) : ( value === 'transparent' ? word('label/gradient-transparent') : String( value ) );
+
 		return key.indexOf('font-') === 0 ? fontName( value ) : String( value );
 	};
 
@@ -208,6 +288,11 @@
 		return Object.keys( S.invalid ).length > 0 ? word('msg/colour-bad') : '';
 	};
 
+	// Whether a section is on the screen: all are, but the gradients, which are where one of them is offered
+	const drawn = function( set ) {
+		return set[0] !== 'gradients' || S.gradients.length > 0;
+	};
+
 	// The bar says what is the case; the heads of the sections say how many values in them are the project's own and which are changed
 	const changed = function() {
 
@@ -216,7 +301,7 @@
 
 		S.view.bar.set( { dirty : isDirty(), blocked : blockedBy() } );
 
-		SECTIONS.forEach( function( set ) {
+		SECTIONS.filter( drawn ).forEach( function( set ) {
 
 			const own = set[1].filter( isOwn ).length;
 			const differs = set[1].some( function( key ) { return S.values[key] !== S.saved[key] } );
@@ -250,6 +335,9 @@
 
 		if( key === 'color-1' )
 			followColour();
+
+		if( key === 'color-1' || key === 'color-2' )
+			followGradients();
 
 		changed();
 		S.loop.schedule();
@@ -300,7 +388,7 @@
 
 			const suggested = isSize( key ) === false && ( S.data.suggested ?? {} )[key] !== undefined;
 
-			return word( suggested === true ? 'label/reset-suggested' : 'label/reset-standard', word( 'label/'+ key ), valueName( key, standardOf( key ) ) );
+			return word( suggested === true ? 'label/reset-suggested' : 'label/reset-standard', labelOf( key ), valueName( key, standardOf( key ) ) );
 		};
 
 		const paint = function() {
@@ -328,6 +416,13 @@
 			if( key === 'color-1' )
 				followColour();
 
+			if( key === 'color-1' || key === 'color-2' )
+				followGradients();
+
+			// A gradient that is switched on has its fields and its strips back
+			if( isGradient( key ) === true && typeof S.view.gradients === 'function' )
+				S.view.gradients();
+
 			paint();
 			changed();
 			S.loop.schedule();
@@ -339,12 +434,20 @@
 			root.appendChild( made.head );
 
 		root.appendChild( made.control );
-		// The button stands in a box in front of the words of the label, floated to its right end, so that the words wrap beside it. The box is no part of the
-		// label's words, so that the name of the control is the words alone (aria-labelledby): the button is a control of its own
-		root.classList.toggle( 'design-wide', made.wide === true );
-		made.name.classList.add('design-labelrow');
 		end.appendChild( reset );
-		made.name.parentNode.insertBefore( end, made.name );
+
+		// A switch has no line of a label over its control: its button stands at the end of the row of the switch
+		if( made.inline === true ) {
+			root.classList.add('design-inline');
+			root.appendChild( end );
+		}
+		else {
+			// The button stands in a box in front of the words of the label, floated to its right end, so that the words wrap beside it. The box is no part of the
+			// label's words, so that the name of the control is the words alone (aria-labelledby): the button is a control of its own
+			root.classList.toggle( 'design-wide', made.wide === true );
+			made.name.classList.add('design-labelrow');
+			made.name.parentNode.insertBefore( end, made.name );
+		}
 
 		if( made.input !== null ) {
 			made.name.id = 'design-name-'+ key;
@@ -367,13 +470,23 @@
 	// a field that is no colour at the end puts the draft back to it, and cannot be saved
 	const colourField = function( key ) {
 
-		const on = function() { return ( S.described.palette.colors ?? {} )['on-'+ key] };
-		let confirmed = S.values[key];
+		// The writing the contrast is measured against: the one on the colour of the brand, or the one on the gradient the value is a part of
+		const on = function() {
+
+			if( isGradient( key ) === false )
+				return ( S.described.palette.colors ?? {} )['on-'+ key];
+
+			// A veil has the ink of each mode: no one writing to measure a colour against
+			const writing = ( gradientOf( numberOf( key ) ) ?? {} ).on;
+
+			return typeof writing === 'string' ? writing : undefined;
+		};
+		let confirmed = S.values[key] === 'transparent' ? undefined : S.values[key];
 
 		const field = Nino.adminUi.color( {
-			label			: word( 'label/'+ key ),
+			label			: labelOf( key ),
 			id				: 'design-'+ key,
-			value			: valueOf( key ),
+			value			: colourOf( key ),
 			// The first colour is the brand's; the second is optional - a field left empty is the standard, as the way back sets it
 			required	: key === 'color-1',
 			against		: on(),
@@ -388,6 +501,9 @@
 
 				delete S.values[key];
 				field.set( standardOf( key ) );
+
+				if( key === 'color-1' || key === 'color-2' )
+					followGradients();
 
 				if( S.rows[key] !== undefined )
 					S.rows[key]();
@@ -428,8 +544,115 @@
 			control	: field.el,
 			set			: function( value ) { field.set( value ) },
 			focus		: function() { return field.input },
-			against	: function() { field.against( on() ) },
-			confirm	: function() { confirmed = S.values[key]; delete S.invalid[key]; },
+			// None: the end is nothing, which has no contrast to tell
+			against	: function( none ) { field.against( none === true ? '' : on() ) },
+			confirm	: function() { confirmed = S.values[key] === 'transparent' ? undefined : S.values[key]; delete S.invalid[key]; },
+		};
+	};
+
+	// The end of a gradient: a colour, or nothing - transparent, which lets the gradient run out into the page. The word is kept as the value of the end, not as a key of its own:
+	// the colour stays in the field, off, while the word is the value, and is the value once the word is taken back
+	const gradientEnd = function( key ) {
+
+		const colour = colourField( key );
+		const box = el('div');
+		const note = el( 'p', 'nino-admin-hint design-adjusted' );
+		let last = S.values[key] === 'transparent' ? undefined : S.values[key];
+
+		const tick = Nino.adminUi.checkField( {
+			key			: key+ '-transparent',
+			id			: 'design-'+ key+ '-transparent',
+			label		: word('label/gradient-transparent'),
+			help		: word('hint/gradient-transparent'),
+			checked	: valueOf( key ) === 'transparent',
+			onChange	: function( on ) {
+
+				if( on === true ) {
+
+					last = isOwn( key ) === true && S.values[key] !== 'transparent' ? S.values[key] : last;
+					setValue( key, 'transparent' );
+				}
+				else if( last !== undefined )
+					setValue( key, last );
+				else {
+					delete S.values[key];
+					colour.set( standardOf( key ) );
+					S.rows[key]();
+					changed();
+					S.loop.schedule();
+				}
+
+				enable();
+			},
+		} );
+		const check = tick.fieldControl;
+
+		// Named by its gradient as every field of the gradients is; the visible word stands in the name
+		check.setAttribute( 'aria-label', word( 'label/gradient-transparent-of', numberOf( key ) ) );
+		const picker = colour.control.querySelector('.nino-admin-color-picker');
+
+		// The field of the colour is off while the end is nothing
+		const enable = function() {
+
+			const off = valueOf( key ) === 'transparent';
+
+			check.checked = off;
+			colour.input.disabled = off;
+			colour.against( off );
+
+			if( picker !== null )
+				picker.disabled = off;
+		};
+
+		note.hidden = true;
+		note.id = 'design-'+ key+ '-adjusted';
+		colour.input.setAttribute( 'aria-describedby', note.id );
+		box.appendChild( colour.control );
+		box.appendChild( tick );
+		box.appendChild( note );
+		enable();
+
+		return Object.assign( {}, colour, {
+			control	: box,
+			note		: note,
+			against	: function() { colour.against( valueOf( key ) === 'transparent' ) },
+			set			: function( value ) {
+
+				if( value !== 'transparent' ) {
+					last = undefined;
+					colour.set( value );
+				}
+
+				enable();
+			},
+			confirm	: function() { colour.confirm(); enable(); },
+		} );
+	};
+
+	// A gradient: the switch "the brand has it", and - where it has - the start, the end and the strips that show it in the light page and in the dark one
+	const gradientSwitch = function( number ) {
+
+		const key = 'gradient-'+ number+ '-off';
+		const on = Nino.content.getText('/_admin/common/label/on') || 'On';
+		const off = Nino.content.getText('/_admin/common/label/off') || 'Off';
+		const field = Nino.adminUi.switchField( { key : key, checked : valueOf( key ) !== 'none', label : word( 'label/gradient-off', number ), on : on, off : off } );
+		const input = field.querySelector('input');
+		const state = field.querySelector('.nino-admin-switch-state');
+
+		input.id = 'design-'+ key;
+
+		return {
+			head		: null,
+			name		: field.querySelector('.nino-admin-switch-copy').children[0],
+			input		: input,
+			inline	: true,
+			wide		: false,
+			control	: field,
+			set			: function( value ) {
+				input.checked = value !== 'none';
+				state.textContent = input.checked === true ? on : off;
+			},
+			focus		: function() { return input },
 		};
 	};
 
@@ -532,7 +755,13 @@
 
 		swatch.setAttribute( 'aria-hidden', 'true' );
 		swatch.style.color = ink;
-		swatch.style.backgroundColor = ground;
+
+		// The ground of a pair is a colour, and for the writing on a gradient the gradient
+		if( ground.indexOf('linear-gradient') === 0 )
+			swatch.style.backgroundImage = ground;
+		else
+			swatch.style.backgroundColor = ground;
+
 		mark.setAttribute( 'aria-hidden', 'true' );
 		item.dataset.state = enough === true ? 'ok' : 'error';
 		item.appendChild( swatch );
@@ -564,6 +793,12 @@
 
 		// The pair on the second colour is told where the colour is offered; where it is not, no pair, no count and no verdict is made of it
 		const ratios = Object.keys( palette.contrast ).filter( function( pair ) { return pair !== 'second' || S.second === true } ).map( function( pair ) { return palette.contrast[pair] } );
+
+		// The writing on each gradient that is offered and is on, the least of it along the whole run (the gradient that ends in nothing is a veil, which holds by itself): it
+		// counts with the other pairs, and so does the number of those that fall short
+		const runs = S.gradients.filter( function( number ) { return gradientOf( number ) !== undefined && gradientOf( number ).off === false && gradientOf( number ).known === true && gradientOf( number ).after !== null } );
+
+		runs.forEach( function( number ) { ratios.push( gradientOf( number ).after ) } );
 		const least = Math.min( ...ratios );
 		const short = ratios.filter( function( ratio ) { return ratio < Nino.adminUi.colorModel.ENOUGH } ).length;
 		const list = el('div');
@@ -618,6 +853,16 @@
 				primary.appendChild( pairItem( word('role/on-second'), palette.contrast.second, colors['on-color-2'], colors['color-2'] ) );
 
 			list.appendChild( primary );
+		}
+
+		if( runs.length > 0 ) {
+
+			const onGradient = el( 'ul', 'design-pairs' );
+
+			runs.forEach( function( number ) {
+				onGradient.appendChild( pairItem( word( 'role/on-gradient', number ), gradientOf( number ).after, gradientOf( number ).on, gradientCss( gradientOf( number ), 'light' ) ) );
+			} );
+			list.appendChild( onGradient );
 		}
 
 		// Two accordions of one section each, the second in step with the verdict: its head says in a word whether every pair reaches, or how many fall short,
@@ -702,6 +947,108 @@
 		return Array.isArray( data.roles ) === false || data.roles.indexOf('second') !== -1 || plain( data.values )['color-2'] !== undefined;
 	};
 
+	// Whether a gradient is offered: nobody says which roles of the brand are painted, a feature or the own css or a template of the project paints it, or the project set a value
+	// for one of its keys. Decided when the screen is drawn, from the values that are saved, as for the second colour
+	const offersGradient = function( data, number ) {
+		return Array.isArray( data.roles ) === false || data.roles.indexOf( 'gradient-'+ number ) !== -1 || GRADIENT_KEYS.some( function( key ) { return numberOf( key ) === number && plain( data.values )[key] !== undefined } );
+	};
+
+	// The two strips of a gradient, light and dark: the gradient with the writing on it, over the ground of the mode
+	const paintStrips = function( box, number, off ) {
+
+		const gradient = gradientOf( number );
+		const colors = S.described.palette.colors ?? {};
+
+		box.innerHTML = '';
+
+		// A gradient with a colour the brand does not know is drawn by the page from colours that Design does not have: no strip is drawn for it, the sentence under it says why
+		if( off === true || gradient === undefined || gradient.off === true || gradient.known === false )
+			return;
+
+		[ 'light', 'dark' ].forEach( function( mode ) {
+
+			if( colors[mode] === undefined )
+				return;
+
+			const strip = el( 'div', 'design-strip' );
+
+			strip.setAttribute( 'aria-hidden', 'true' );
+			strip.style.backgroundColor = colors[mode].base;
+			strip.style.backgroundImage = gradientCss( gradient, mode );
+			strip.style.color = typeof gradient.on === 'object' && gradient.on !== null ? gradient.on[mode] : gradient.on;
+			strip.appendChild( el( 'span', 'design-strip-text', word( 'label/gradient', number ) ) );
+			strip.appendChild( el( 'span', 'design-strip-mode', word( 'word/mode-'+ mode ) ) );
+			box.appendChild( strip );
+		} );
+	};
+
+	// The gradients: for each the switch "the brand has it", and where it has, its start, its end, what was done to the end and the strips
+	const gradientsOne = function() {
+
+		const body = el('div');
+		const parts = {};
+
+		S.gradients.forEach( function( number ) {
+
+			const keys = { from : 'gradient-'+ number+ '-from', to : 'gradient-'+ number+ '-to', off : 'gradient-'+ number+ '-off' };
+			const group = el( 'div', 'design-gradient' );
+			const fields = el( 'div', 'design-gradient-fields' );
+			const strips = el( 'div', 'design-strips' );
+			const unchecked = el( 'p', 'nino-admin-hint design-unchecked', word('msg/gradient-unchecked') );
+			const off = gradientSwitch( number );
+			const from = colourField( keys.from );
+			const to = gradientEnd( keys.to );
+
+			// The switch is off as the key says none; on, the key is not there - the brand has what the kernel gives it
+			off.input.addEventListener( 'change', function() {
+
+				if( off.input.checked === true )
+					delete S.values[keys.off];
+				else
+					S.values[keys.off] = 'none';
+
+				S.rows[keys.off]();
+				S.view.gradients();
+				changed();
+				S.loop.schedule();
+			} );
+
+			group.appendChild( row( keys.off, off ) );
+			fields.appendChild( row( keys.from, from ) );
+			fields.appendChild( row( keys.to, to ) );
+			fields.appendChild( strips );
+			unchecked.hidden = true;
+			unchecked.id = 'design-gradient-'+ number+ '-unchecked';
+			fields.appendChild( unchecked );
+			group.appendChild( fields );
+			body.appendChild( group );
+			parts[number] = { fields : fields, strips : strips, unchecked : unchecked, from : from, to : to };
+		} );
+
+		// What the draft says of the gradients: a gradient that is off has no fields, the contrast of the colours is the one of the writing on the gradient, and where the end
+		// was moved the person is told to what
+		S.view.gradients = function() {
+
+			S.gradients.forEach( function( number ) {
+
+				const part = parts[number];
+				const gradient = gradientOf( number );
+				const said = gradient !== undefined && gradient.off === false && gradient.known === true && gradient.adjusted === true ? word( 'msg/gradient-adjusted', gradient.end ) : '';
+
+				part.fields.hidden = valueOf( 'gradient-'+ number+ '-off' ) === 'none';
+				part.from.against();
+				part.to.against();
+				part.to.note.textContent = said;
+				part.to.note.hidden = said === '';
+				part.unchecked.hidden = gradient === undefined || gradient.off === true || gradient.known !== false;
+				paintStrips( part.strips, number, part.fields.hidden );
+			} );
+		};
+		S.view.gradients();
+
+		return body;
+	};
+
 	// The content of a section
 	const section = function( key ) {
 
@@ -709,6 +1056,9 @@
 
 		if( key === 'logo' )
 			return logoOne();
+
+		if( key === 'gradients' )
+			return gradientsOne();
 
 		if( key === 'colours' ) {
 
@@ -734,6 +1084,9 @@
 
 				if( two !== null )
 					two.against();
+
+				if( typeof S.view.gradients === 'function' )
+					S.view.gradients();
 			};
 			S.view.repaint();
 
@@ -802,7 +1155,7 @@
 
 			Nino.adminUi.conflict( {
 				opener			: bar.save,
-				message			: Nino.adminUi.api.errorText( status, response, '/_admin/design/error/save' )+ ' '+ word('msg/merge')+ ( both.length === 0 ? '' : ' '+ word( 'msg/both', both.map( function( key ) { return word( 'label/'+ key ) } ).join(', ') ) ),
+				message			: Nino.adminUi.api.errorText( status, response, '/_admin/design/error/save' )+ ' '+ word('msg/merge')+ ( both.length === 0 ? '' : ' '+ word( 'msg/both', both.map( labelOf ).join(', ') ) ),
 				onCancel		: function() { done( false ) },
 				onReload		: function() {
 					Nino.admin.design.data = latest;
@@ -918,6 +1271,7 @@
 		S.stamp = data.stamp;
 		S.described = describedOf( data );
 		S.second = offersSecond( data );
+		S.gradients = GRADIENTS.filter( function( number ) { return offersGradient( data, number ) } );
 		S.invalid = {};
 		S.page = data.pages.some( function( page ) { return page.path === '/' } ) === true ? '/' : ( data.pages[0] !== undefined ? data.pages[0].path : '/' );
 
@@ -938,14 +1292,14 @@
 			},
 		} );
 
-		S.view = { level : level, bar : bar, accordion : null, repaint : null, split : null, tools : null };
+		S.view = { level : level, bar : bar, accordion : null, repaint : null, gradients : null, split : null, tools : null };
 
 		const accordion = Nino.adminUi.accordion( {
 			id				: 'design-acc',
 			level			: 4,
 			collapsible	: true,
 			open			: [ 'colours' ],
-			sections	: SECTIONS.map( function( set ) {
+			sections	: SECTIONS.filter( drawn ).map( function( set ) {
 				return { key : set[0], label : word( 'word/'+ set[0] ), help : HELP[set[0]] === undefined ? '' : word( 'hint/'+ HELP[set[0]] ), summary : summary( set[0], set[1].filter( isOwn ).length ), badge : '', content : section( set[0] ) };
 			} ),
 		} );

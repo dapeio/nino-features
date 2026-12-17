@@ -82,8 +82,8 @@ return [
 				'de_DE' => 'Antwortet mit der Marke aus der theme.json des Arbeits-Themes, als Vorschlag für die Werte der Marke, die das Projekt nicht gesetzt hat.',
 			],
 			'/design/roles' => [
-				'en_US' => 'Answers second where the built stylesheet of the working theme uses the second colour or one of its blocks shows a component in the tone secondary, so that Design offers that colour.',
-				'de_DE' => 'Antwortet second, wo das erstellte Stylesheet des Arbeits-Themes die zweite Farbe verwendet oder ein Block davon eine Komponente im Ton secondary anzeigt, damit Design diese Farbe anbietet.',
+				'en_US' => 'Answers second where the theme stylesheet or a block uses the second colour (tone secondary), and gradient-1 or gradient-2 where it uses that gradient, so that Design offers them.',
+				'de_DE' => 'Antwortet second, wo Stylesheet oder Block des Themes die zweite Farbe (Ton secondary) verwenden, und gradient-1 oder gradient-2, wo sie diesen Verlauf verwenden, damit Design sie anbietet.',
 			],
 			'/theme/uses' => [
 				'en_US' => 'Asked after activating a theme and by the lab: returns the blocks, variants and looks that pages use and the calls without a look, each with a count; the report lists what the new theme lacks.',
