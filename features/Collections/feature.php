@@ -37,8 +37,8 @@ return [
 				'de_DE' => 'Gelesen wie bei [elements], aber ein Feldname oder ein Zeichen, das der Kernel nie nutzt, beendet die Liste: Eine Abfrage, die sich nicht lesen lässt, wählt nichts aus.',
 			],
 			'Tokens: collection-list' => [
-				'en_US' => 'The tokens of collection-list: gap.',
-				'de_DE' => 'Die Tokens von collection-list: gap.',
+				'en_US' => 'The tokens of collection-list: gap, columns, display.',
+				'de_DE' => 'Die Tokens von collection-list: gap, columns, display.',
 			],
 			'Tokens: collection-filter' => [
 				'en_US' => 'The tokens of collection-filter: gap, radius.',

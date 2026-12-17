@@ -670,7 +670,7 @@ if( array_diff( $sets[1], $groupTokens ) !== [] || array_diff( $groupTokens, $se
 	$problems[] = 'the tokens of :root and the tokens of the group are not the same list';
 
 check( 'the group: a name in both languages, tokens of its components with their custom property, a kind and a label in both, the default the kernel reports set in the part, at most the limit for a component, a part that keeps the rule of mixing and reads only what Nino.css sets'
-	. ( $problems === [] ? '' : ' - '. implode( '; ', array_slice( $problems, 0, 4 ) ) ), $problems === [] && count( $declared['tokens'] ) === 3 );
+	. ( $problems === [] ? '' : ' - '. implode( '; ', array_slice( $problems, 0, 4 ) ) ), $problems === [] && count( $declared['tokens'] ) === 5 );
 
 // Mutations of the rule, in the suite: the check has to see a foreign class, a foreign token and an important - and an unknown key of a token, a component with more tokens than the limit
 check( 'T3 sees a class that is no component of the group\'s, one of another feature\'s, a token that is none of the brand, the page or the group\'s - read or set -, an important, an @import and a url()',
@@ -687,6 +687,35 @@ for( $more = 0; $more <= \Nino\Components::TOKENS; $more++ )
 check( 'an unknown key of a token is refused, and so is a component with more tokens than the limit, and a token of a component that is in no such group', is_string( \Nino\Components::validateGroup( 'collection', $six, COLLECTIONS_COMPONENTS ) ) === true
 	&& is_string( \Nino\Components::validateGroup( 'collection', $seven, COLLECTIONS_COMPONENTS ) ) === true && is_string( \Nino\Components::validateGroup( 'collection', $group, [ 'collection' ] ) ) === true
 	&& is_array( \Nino\Components::validateGroup( 'collection', $group, COLLECTIONS_COMPONENTS ) ) === true );
+
+// the tokens that let the rows flow into columns: their kinds, grid and options, the standard in the first :root rule, and the one rule that reads them
+$cssBare = (string) preg_replace( '~/\*.*?\*/~s', '', $css );
+$flat = static fn( string $text ): string => trim( (string) preg_replace( '/\s+/', ' ', $text ) );
+$columns = $declared['tokens']['collection-list.columns'] ?? [];
+$display = $declared['tokens']['collection-list.display'] ?? [];
+check( 'the columns of a list are a number of one to two in steps of one, its flow a choice of the flex list and the block list, each labelled in both languages and with the standard the part sets in :root',
+	( $columns['kind'] ?? '' ) === 'number' && [ $columns['min'] ?? null, $columns['max'] ?? null, $columns['step'] ?? null ] === [ 1, 2, 1 ] && ( $display['kind'] ?? '' ) === 'choice' && array_keys( $display['options'] ?? [] ) === [ 'flex', 'block' ]
+	&& isset( $columns['label']['de_DE'], $columns['label']['en_US'], $display['label']['de_DE'], $display['label']['en_US'] ) === true
+	&& str_contains( $flat( $firstRoot ), '--collection-list-columns: 1;' ) === true && str_contains( $flat( $firstRoot ), '--collection-list-display: flex;' ) === true
+	&& count( array_filter( $display['options'] ?? [], static fn( array $option ): bool => isset( $option['de_DE'], $option['en_US'] ) === false ) ) === 0 );
+preg_match( '/@media \(min-width: 768px\) \{(.*?)\n\}/s', $cssBare, $wide );
+$wideBody = $flat( $wide[1] ?? '' );
+$rowsGate = '@container style( --collection-list-display: block ) {';
+$rowsAt = strpos( $wideBody, $rowsGate );
+$listRule = $rowsAt === false ? '' : substr( $wideBody, 0, $rowsAt );
+$rowsRule = $rowsAt === false ? '' : trim( substr( $wideBody, $rowsAt + strlen( $rowsGate ) ) );
+// The column gap is worked out, not read: the expression is evaluated with the row gap, the space of the page and each count of columns, and has to give the row gap for one column and the space of the page for two
+$gapOf = static function( int $count ) use ( $listRule ): ?float {
+	if( preg_match( '/column-gap:\s*calc\(([^;]*)\);/', $listRule, $found ) !== 1 )
+		return null;
+	$sum = strtr( $found[1], [ 'var(--collection-list-columns)' => (string) $count, 'var(--collection-list-gap)' => '10', 'var(--page-space-5)' => '50' ] );
+	return preg_match( '/^[\d\s().+*\/-]+$/', $sum ) === 1 ? (float) eval( 'return '. $sum. ';' ) : null;
+};
+check( 'from 768 px the list reads the flow as its display and the columns as its column count; the gap between columns is the row gap for one column and the space of the page for two; a row is kept whole and keeps the row gap below it only where the flow is the block',
+	preg_match( '/^\.collection-list \{[^}]*display: var\(--collection-list-display\);[^}]*column-count: var\(--collection-list-columns\);[^}]*column-gap: calc\([^;]*\);[^}]*\}\s*$/', $listRule ) === 1
+	&& $gapOf( 1 ) === 10.0 && $gapOf( 2 ) === 50.0
+	&& preg_match( '/^\.collection-list-row \{[^}]*break-inside:\s*[a-z-]+;[^}]*margin-block-end: var\(--collection-list-gap\);[^}]*\} \}$/', $rowsRule ) === 1
+	&& preg_match( '/@container[^{]*\{[^{}]*\.collection-list-row[^}]*break-inside/', $wideBody ) === 1 && preg_match( '/^[^@]*break-inside/', $wideBody ) === 0 );
 
 // the part in the bundle
 $bundle = $appData['/nino/html/assets']['/.cache/style.css'] ?? [];
@@ -709,7 +738,11 @@ check( 'a theme is asked for the part - the group, the feature and the file - an
 	&& ( $themed['/nino/html/assets']['/.cache/style.css'] ?? [] ) === [] );
 
 // the stylesheet's own rules: widths the catalogue answers to, and what a hidden row stays
-check( 'the part asks for no width of the page but the print: no media query on a width, so that no threshold of the catalogue is missed', preg_match_all( '/@media\s*([^{]*)\{/', $css, $queries ) === 1 && $queries[1] === [ 'print ' ] );
+// the one width the part asks for is a threshold of the catalogue (640, 768, 1024, 1280 px, min-width), and no other width is asked
+preg_match_all( '/@media\s*([^{]*)\{/', $css, $queries );
+$asked768 = array_values( array_filter( array_map( 'trim', $queries[1] ), static fn( string $query ): bool => $query !== 'print' ) );
+check( 'the part asks for no width of the page but one threshold of the catalogue, from a width, and the print', count( $queries[1] ) === 2 && in_array( 'print', array_map( 'trim', $queries[1] ), true ) === true
+	&& count( $asked768 ) === 1 && preg_match( '/^\(min-width:\s*(640|768|1024|1280)px\)$/', $asked768[0] ) === 1 );
 check( 'a row the filter hides stays hidden: the row of a list sets no display of its own, and the box of a loop is the part of the loop in Basis (basis-smoke.php), the row of a table the part of the table (basis-table-smoke.php)', preg_match( '/\.collection-item/', $css ) === 0 && preg_match( '/\.collection-empty/', $css ) === 0
 	&& preg_match( '/\.collection-list-row\s*\{[^}]*display\s*:/', $css ) === 0 && preg_match( '/table/', $css ) === 0 );
 // A ring of the focus is 2 CSS px at least (WCAG 2.2 SC 2.4.13) and a target 24 px at least (SC 2.5.8), each read from what the rule says: the width of an outline of a style that draws, and a length of px or rem

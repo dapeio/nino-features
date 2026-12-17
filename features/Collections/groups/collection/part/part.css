@@ -4,6 +4,8 @@
 	--collection-list-gap: var(--page-space-2);
 	--collection-filter-gap: var(--page-space-2);
 	--collection-filter-radius: var(--page-radius);
+	--collection-list-columns: 1;
+	--collection-list-display: flex;
 }
 
 /*	The list: a bullet, as a list has it, or a check, a number or nothing	*/
@@ -32,6 +34,16 @@
 .collection-filter-button[aria-pressed="true"] { border-color: var(--brand-accent); background-color: var(--brand-accent); color: var(--brand-on-accent); }
 .collection-filter-button:focus-visible { outline: 2px solid var(--brand-accent); outline-offset: 2px; }
 .collection-filter-status { flex: 0 0 auto; width: 100%; margin: 0; font-size: var(--page-text-1); color: var(--brand-ink-quiet); }
+
+/*	From 768 px the rows may flow into columns, which only a block list does (a flex list ignores column-count). The gap between columns is the row
+	gap for one column and the space of the page for two, so that a list of one column keeps the row gap in both directions (measured on the
+	inline and tag tiles, which are flex lists)	*/
+@media (min-width: 768px) {
+	.collection-list { display: var(--collection-list-display); column-count: var(--collection-list-columns); column-gap: calc( var(--collection-list-gap) + ( var(--collection-list-columns) - 1 ) * ( var(--page-space-5) - var(--collection-list-gap) ) ); }
+	@container style( --collection-list-display: block ) {
+		.collection-list-row { break-inside: avoid; margin-block-end: var(--collection-list-gap); }
+	}
+}
 
 /*	On paper there is nothing to press: the buttons and what they say are left out, every row is printed, the ones a filter hides too	*/
 @media print {
