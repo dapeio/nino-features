@@ -29,7 +29,7 @@ namespace Nino\Modules\Builder {
 		 *	@param		bool			$sees					Whether the account sees what is left out of the choice of a page: the blocks that block.json marks unlisted and the forms it hides. A block of that kind carries 'unlisted' => true and a form of
 		 *																	that kind a fourth item, true; for an account that does not see them they are left out and the answer has no such mark
 		 *
-		 *	@return 	array											[ 'blocks' => [ key, name, description, category, origin, own, source, variants, off ], 'categories' => the words of the categories, in the order of the dialog ] - variants: [ [ name, label, missing ], ... ], the name '' for block.tpl, [] for a block without a choice
+		 *	@return 	array											[ 'blocks' => [ key, name, description, category, origin, own, source, variants, off ], 'categories' => the words of the categories, in the order of the dialog, 'note' => a word of Builder::NOTES, only where a feature took blocks out of the dialog of a page ] - variants: [ [ name, label, missing ], ... ], the name '' for block.tpl, [] for a block without a choice
 		 */
 		public static function all( array &$appData, string $side = self::PAGE, bool $sees = false ): array {
 
@@ -70,7 +70,13 @@ namespace Nino\Modules\Builder {
 				] + ( $side === self::PAGE && $sees === true && ( $block['unlisted'] ?? false ) === true ? [ 'unlisted' => true ] : [] );
 			}
 
-			return [ 'blocks' => $list, 'categories' => self::GROUPS ];
+			// What a feature takes out of the dialog of a page (see Builder::OFFER): the entries that stay, and the word that says why where something is gone
+			if( $side === self::PAGE ) {
+				$offer = \Nino\Modules\Builder::offer( $appData, $side, $list );
+				$list = $offer['blocks'];
+			}
+
+			return [ 'blocks' => $list, 'categories' => self::GROUPS ] + ( ( $offer['note'] ?? '' ) === '' ? [] : [ 'note' => $offer['note'] ] );
 		}
 
 		/**

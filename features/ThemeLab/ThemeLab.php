@@ -155,7 +155,7 @@ namespace Nino\Modules {
 		private static bool $_page = false;
 
 		/**
-		 *	Says the kind and the right of the draft to Theme, watches the first stage of a request for a demo and answers the hook of the Builder for the blocks that are kept
+		 *	Says the kind and the right of the draft to Theme, watches the first stage of a request for a demo and answers the hooks of the Builder for the blocks that are kept and offered
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *
@@ -177,6 +177,10 @@ namespace Nino\Modules {
 			// The Builder shows "Save as block" where somebody answers this hook, and the lab keeps the block in the working theme
 			if( in_array( [ \Nino\Modules\ThemeLab\Keep::class, 'listen' ], \Nino\Callbacks::registered( $appData, \Nino\Modules\Builder::KEEP ), true ) === false )
 				\Nino\Callbacks::registerCallback( $appData, \Nino\Modules\Builder::KEEP, [ \Nino\Modules\ThemeLab\Keep::class, 'listen' ] );
+
+			// The dialog "Insert block" of a page offers the blocks of the project and of the working theme where somebody answers this hook: the lab takes the blocks of the features out of it on a theme website
+			if( in_array( [ \Nino\Modules\ThemeLab\Offer::class, 'listen' ], \Nino\Callbacks::registered( $appData, \Nino\Modules\Builder::OFFER ), true ) === false )
+				\Nino\Callbacks::registerCallback( $appData, \Nino\Modules\Builder::OFFER, [ \Nino\Modules\ThemeLab\Offer::class, 'listen' ] );
 
 			// The Builder shows the way from the header or the footer of a page to the form in the lab where somebody answers this hook
 			if( in_array( [ self::class, 'form' ], \Nino\Callbacks::registered( $appData, \Nino\Modules\Builder::FORM ), true ) === false )

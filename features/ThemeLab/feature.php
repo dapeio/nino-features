@@ -72,6 +72,10 @@ return [
 				'en_US' => 'Answers the hook of the Builder for saving a block: allows it with the lab permission on a website that uses a theme and saves the block of a page with its images.',
 				'de_DE' => 'Beantwortet den Hook des Builders zum Speichern eines Blocks: erlaubt es mit der Berechtigung für das Lab auf einer Website mit Theme und speichert den Block samt Bildern im Arbeits-Theme.',
 			],
+			'/builder/offer' => [
+				'en_US' => 'Answers the hook of the Builder for the dialog Insert block: on a website that uses a theme it takes the blocks of the features out of the list and says that they are imported in the lab.',
+				'de_DE' => 'Beantwortet den Hook des Builders für den Dialog „Block einfügen“: Auf einer Website mit Theme nimmt es die Blocks der Features aus der Liste und sagt, dass sie im Lab importiert werden.',
+			],
 			'/builder/form' => [
 				'en_US' => 'Answers the hook of the Builder for the place of a form: with the lab permission on a website that uses a theme it names the lab and the address of the form of a block of the working theme.',
 				'de_DE' => 'Beantwortet den Hook des Builders für den Ort einer Form: mit der Berechtigung für das Lab auf einer Website mit Theme nennt es das Lab und die Adresse der Form eines Blocks im Arbeits-Theme.',

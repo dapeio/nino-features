@@ -113,6 +113,10 @@ return [
 				'en_US' => 'A feature that makes the forms of the header and the footer answers it: it names the panel and the address where the form is made, for the accounts it lets in.',
 				'de_DE' => 'Ein Feature, das die Formen von Kopf- und Fußbereich erstellt, beantwortet ihn: Es nennt das Panel und die Adresse, wo die Form erstellt wird, für die Konten, die es zulässt.',
 			],
+			'/builder/offer' => [
+				'en_US' => 'A feature may take blocks out of the dialog Insert block of a page by answering it with the entries that stay; a block that is not offered can still be put in a page.',
+				'de_DE' => 'Ein Feature kann Blocks aus dem Dialog „Block einfügen“ einer Seite nehmen, indem es mit den bleibenden Einträgen antwortet; ein nicht angebotener Block lässt sich trotzdem einfügen.',
+			],
 			'/theme/uses' => [
 				'en_US' => 'Answers what the pages use: the blocks, variants and styles they write, the calls with no style and the forms of the header and the footer they choose, each counted; the theme says which it lacks.',
 				'de_DE' => 'Beantwortet, was die Seiten verwenden: Blocks, Varianten und Stile, Aufrufe ohne Stil und die gewählten Formen von Kopf- und Fußbereich, je gezählt; das aktive Theme sagt, welche ihm fehlen.',
@@ -134,7 +138,7 @@ return [
 		],
 	],
 	'category'		=> 'content',
-	'version'			=> '1.2.1',
+	'version'			=> '1.2.2',
 	'nino'				=> '^2.0',					// the kernel with the draft of a preview, the trace of the drawing, the words put in one step and the bars of the workbench
 	'php'					=> [],
 	'requires'		=> [ 'basis' ],

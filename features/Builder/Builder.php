@@ -57,6 +57,14 @@ namespace Nino\Modules {
 		// answers, the Builder offers no way to keep a block
 		public const string KEEP = '/builder/keep';
 
+		// The hook the Builder asks of what it offers in the dialog "Insert block" of a page: the event is [ 'side' => the side, 'blocks' => the entries of the dialog ]. A listener may only take entries away: it
+		// answers 'blocks' with the entries it leaves, and the Builder keeps its own entries whose key is still among them - an entry, a field or an order of the answer is never taken. It may add 'note', a
+		// word of NOTES that says why the dialog offers less; the note counts only where an entry is gone. The hook is no lock: a block that is not offered is still put in a page, changed and saved
+		public const string OFFER = '/builder/offer';
+
+		// The words a listener of OFFER may give as its note, which the dialog turns into a sentence: import says that the blocks of the features come into the theme through the lab
+		public const array NOTES = [ 'import' ];
+
 		// The hook that asks what the pages name, which Theme asks after a theme is activated; the Builder answers it with the blocks and variants its pages carry the marks of and with the forms of
 		// the header and the footer they choose
 		public const string USES = '/theme/uses';
@@ -239,6 +247,59 @@ namespace Nino\Modules {
 			}
 
 			return $answer;
+		}
+
+		/**
+		 *	What the dialog of a page offers once the listeners of OFFER have taken their entries away: each of them is asked one by one, and a listener that threw or answered with no array has taken nothing and
+		 *	is told in a warning. Only entries of $blocks are returned, in their order and as they are - what a listener answers decides which of them stay, never what they hold
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$side					The side of the dialog
+		 *	@param		array			$blocks				The entries of the dialog, each with its 'key'
+		 *
+		 *	@return 	array											[ 'blocks' => the entries that stay, 'note' => a word of NOTES a listener gave where it took an entry away, or '' ]
+		 */
+		public static function offer( array &$appData, string $side, array $blocks ): array {
+
+			$note = '';
+			$kept = $blocks;
+
+			foreach( \Nino\Callbacks::registered( $appData, self::OFFER ) as $callback ) {
+
+				$event = [ 'side' => $side, 'blocks' => $kept ];
+
+				try {
+					$answer = call_user_func_array( $callback, [ &$appData, &$event ] ) ?? $event;
+				}
+				catch( \Throwable $e ) {
+
+					if( $e instanceof \Nino\Failure )
+						throw $e;
+
+					trigger_error( 'Builder: a listener of \''. self::OFFER. '\' ('. (string) \Nino\Callbacks::owner( $callback ). ') threw a '. $e::class. ': it has taken nothing', E_USER_WARNING );
+					continue;
+				}
+
+				if( is_array( $answer ) === false || is_array( $answer['blocks'] ?? null ) === false ) {
+					trigger_error( 'Builder: a listener of \''. self::OFFER. '\' ('. (string) \Nino\Callbacks::owner( $callback ). ') answered with something that holds no list of blocks: it has taken nothing', E_USER_WARNING );
+					continue;
+				}
+
+				$stay = [];
+
+				foreach( $answer['blocks'] as $entry )
+					if( is_array( $entry ) === true && is_string( $entry['key'] ?? null ) === true )
+						$stay[$entry['key']] = true;
+
+				$rest = array_values( array_filter( $kept, static fn( array $entry ): bool => isset( $stay[$entry['key']] ) ) );
+
+				if( count( $rest ) < count( $kept ) && $note === '' && is_string( $answer['note'] ?? null ) === true && in_array( $answer['note'], self::NOTES, true ) === true )
+					$note = $answer['note'];
+
+				$kept = $rest;
+			}
+
+			return [ 'blocks' => $kept, 'note' => $note ];
 		}
 
 		/**

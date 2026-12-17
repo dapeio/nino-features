@@ -777,6 +777,13 @@ namespace Nino\Modules\Builder {
 
 			$parts['variants'] = isset( $parts['variants'] ) === true ? (array) $parts['variants'] : self::variants( $dir );
 
+			// The features the old block says it needs stay with it where the new block.json says none: parts() makes no such key, and the block would be offered on a website that lacks them
+			$old = json_decode( (string) @file_get_contents( $dir. '/block.json' ), true );
+			$new = json_decode( (string) ( $parts['json'] ?? '' ), true );
+
+			if( is_array( $old ) === true && is_array( $new ) === true && array_key_exists( 'requires', $new ) === false && is_array( $old['requires'] ?? null ) === true && $old['requires'] !== [] )
+				$parts['json'] = json_encode( $new + [ 'requires' => $old['requires'] ], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ). "\n";
+
 			if( is_string( \Nino\Blocks::validate( $appData, $key, $parts ) ) === true )
 				return self::_fail( 400, 'invalid', 'at' );
 

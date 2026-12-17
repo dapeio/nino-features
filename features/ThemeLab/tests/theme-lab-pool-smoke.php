@@ -238,7 +238,8 @@ $all = \Nino\Blocks::all( $appData );
 [ $ownStatus ] = poolCall( $appData, 'builder/tile', [ 'template' => 'page-home', 'key' => 'hero-full' ] );
 [ $poolStatus ] = poolCall( $appData, 'builder/tile', [ 'template' => 'page-home', 'key' => 'mine-hero' ] );
 [ $deliveredStatus ] = poolCall( $appData, 'builder/tile', [ 'template' => 'page-home', 'key' => 'del-header' ] );
-check( 'the Builder offers the blocks of the project - a block of a feature is among them - and draws one: 200', $offerStatus === 200 && str_contains( (string) json_encode( $offered ), 'hero-full' ) === true && $ownStatus === 200 );
+check( 'on a theme website the Builder offers no block of a feature - the Basis included - and says that they are imported, and it still draws the picture of one: 200', $offerStatus === 200 && in_array( 'hero-full', array_column( $offered['blocks'] ?? [], 'key' ), true ) === false
+	&& array_diff( array_column( $offered['blocks'] ?? [], 'source' ), [ 'project', 'theme' ] ) === [] && ( $offered['note'] ?? '' ) === 'import' && $ownStatus === 200 );
 check( 'no block of the pool is a block of the project: not among the blocks the kernel lists, not offered by the Builder, not drawn by its tile - 404 -, not in the folders of the working theme or of the project', array_intersect( array_keys( $all ), [ 'mine-hero', 'bad-one', 'both', 'del-header', 'hero-launch' ] ) === []
 	&& str_contains( (string) json_encode( $offered ), 'mine-hero' ) === false && str_contains( (string) json_encode( $offered ), 'del-header' ) === false && $poolStatus === 404 && $deliveredStatus === 404 && $folder( 'mine-hero' ) === [] && is_dir( $dir. '/private/blocks' ) === false );
 ninoUser( $appData, 'maker@example.com', [ ThemeLab::PERM ] );

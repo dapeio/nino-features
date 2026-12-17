@@ -1168,6 +1168,89 @@ check( 'the dialog lists each block that the kernel offers for a page, in its or
 	&& array_diff( array_column( $dialog['blocks'], 'category' ), $dialog['categories'] ) === [] && array_unique( array_column( array_column( $dialog['blocks'], 'origin' ), 'kind' ) ) === [ 'basis' ]
 	&& array_column( array_column( $dialog['blocks'], 'origin' ), 'label' ) === array_column( $offered, 'label' ) && array_filter( array_column( array_column( $dialog['blocks'], 'origin' ), 'label' ), static fn( mixed $label ): bool => $label === '' || $label === null ) === [] );
 
+// a feature may take entries out of the dialog by answering the hook OFFER, and nothing else: the Builder keeps its own entries whose key is in the answer, in its own order and as they are
+$offerMode = '';
+$offerNote = 'import';
+\Nino\Callbacks::registerCallback( $site, \Nino\Modules\Builder::OFFER, static function( array &$appData, array &$event ) use ( &$offerMode, &$offerNote ): mixed {
+
+	$blocks = $event['blocks'];
+
+	if( $offerMode === 'throw' )
+		throw new \RuntimeException( 'the listener broke' );
+
+	if( $offerMode === 'text' )
+		return 'no list';
+
+	if( $offerMode === 'no-blocks' )
+		return [ 'note' => 'import' ];
+
+	if( $offerMode === 'drop' ) {
+		array_shift( $blocks );
+		return [ 'blocks' => $blocks, 'note' => $offerNote ];
+	}
+
+	if( $offerMode === 'drop-no-note' ) {
+		array_shift( $blocks );
+		return [ 'blocks' => $blocks ];
+	}
+
+	if( $offerMode === 'drop-all' )
+		return [ 'blocks' => [], 'note' => 'import' ];
+
+	if( $offerMode === 'note-only' )
+		return [ 'blocks' => $blocks, 'note' => 'import' ];
+
+	if( $offerMode === 'tamper' ) {
+
+		// What a listener must not do: change an entry, add one, turn the order round - and take one away
+		array_pop( $blocks );
+		$blocks[0]['name'] = 'Changed by the listener';
+		$blocks[0]['source'] = 'intruder';
+		$blocks[] = [ 'key' => 'intruder-block', 'name' => 'Added by the listener', 'description' => '', 'category' => 'content', 'group' => 'content', 'origin' => [ 'kind' => 'basis', 'label' => 'x' ], 'own' => false, 'source' => 'basis', 'variants' => [], 'off' => null ];
+
+		return [ 'blocks' => array_reverse( $blocks ), 'note' => $offerNote ];
+	}
+
+	return null;
+} );
+$offerAsk = static function( string $mode, string $note = 'import' ) use ( &$site, &$offerMode, &$offerNote ): array {
+
+	$offerMode = $mode;
+	$offerNote = $note;
+	ninoWarnings();
+	[ $status, $answer ] = builderCall( $site, 'builder/blocks' );
+	$warned = ninoWarnings();
+	$offerMode = '';
+
+	return [ $status, $answer, $warned ];
+};
+$whole = $dialog;
+
+[ $dropStatus, $dropped, $dropWarned ] = $offerAsk( 'drop' );
+[ $quietStatus, $quiet ] = $offerAsk( 'drop-no-note' );
+[ $freeStatus, $free ] = $offerAsk( 'drop', 'a <b>sentence</b> of its own' );
+[ , $emptied ] = $offerAsk( 'drop-all' );
+[ , $noteOnly ] = $offerAsk( 'note-only' );
+[ $tamperStatus, $tampered ] = $offerAsk( 'tamper' );
+[ , $thrown, $thrownWarned ] = $offerAsk( 'throw' );
+[ , $texted, $textedWarned ] = $offerAsk( 'text' );
+[ , $listless, $listlessWarned ] = $offerAsk( 'no-blocks' );
+[ , $after ] = $offerAsk( '' );
+
+check( 'a listener of OFFER that answers with fewer entries takes them out of the dialog: the others stay as they are and in their order, and the note is the word it gave',
+	$dropStatus === 200 && count( $whole['blocks'] ) > 2 && $dropped['blocks'] === array_slice( $whole['blocks'], 1 ) && ( $dropped['note'] ?? null ) === 'import' && $dropped['categories'] === $whole['categories'] && $dropWarned === [] );
+check( 'the dialog has no note where nothing was taken, where the listener gave none, or where the word is none of the Builder\'s: an answer without a note carries no field, and a word of the listener\'s own never reaches the page',
+	$quietStatus === 200 && $quiet['blocks'] === array_slice( $whole['blocks'], 1 ) && array_key_exists( 'note', $quiet ) === false
+	&& $freeStatus === 200 && $free['blocks'] === array_slice( $whole['blocks'], 1 ) && array_key_exists( 'note', $free ) === false
+	&& array_key_exists( 'note', $noteOnly ) === false && $noteOnly['blocks'] === $whole['blocks'] && array_key_exists( 'note', $whole ) === false && array_key_exists( 'note', $after ) === false );
+check( 'a listener that takes every entry leaves an empty list with the note; the dialog after the listener has been quiet is the whole list',
+	$emptied['blocks'] === [] && ( $emptied['note'] ?? null ) === 'import' && $after === $whole );
+check( 'a listener of OFFER takes nothing but entries away: an entry it adds is absent, an entry it changes stays as the Builder made it, and the order is the Builder\'s - only the entry it left out of its answer is gone',
+	$tamperStatus === 200 && $tampered['blocks'] === array_slice( $whole['blocks'], 0, -1 ) && in_array( 'intruder-block', array_column( $tampered['blocks'], 'key' ), true ) === false && ( $tampered['note'] ?? null ) === 'import' );
+check( 'a listener of OFFER that throws, that answers with no array or with no list of blocks leaves the dialog whole with no note, and each is told in a warning that names the hook',
+	$thrown === $whole && $texted === $whole && $listless === $whole && count( $thrownWarned ) === 1 && count( $textedWarned ) === 1 && count( $listlessWarned ) === 1
+	&& str_contains( (string) $thrownWarned[0], \Nino\Modules\Builder::OFFER ) === true && str_contains( (string) $textedWarned[0], \Nino\Modules\Builder::OFFER ) === true && str_contains( (string) $listlessWarned[0], \Nino\Modules\Builder::OFFER ) === true );
+
 // every block of the dialog is put in, one after the other, into one page: the ids of the rule, the words in each language, a slot of its own for each picture
 $at = builderAt( $page['tree'], 'start' ) + 2;
 $inserted = [];

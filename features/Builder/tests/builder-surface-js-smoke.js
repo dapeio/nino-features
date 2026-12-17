@@ -3169,4 +3169,46 @@ check( 'the words of the panel and of the workbench the checks compare with are 
 	} )() );
 }
 
+// --- the dialog Insert block: the note a feature leaves where it took blocks out of the list -----------------------
+{
+	const entry = function( key ) { return { key : key, name : key, description : key, group : 'content', origin : { label : 'x' }, own : false, variants : [], hint : null, off : null } };
+	const dialogOf = function( catalog ) {
+
+		const w = opened();
+
+		w.panel.model.insertDialog( catalog, { b : 0 }, element('button'), 'outline' );
+
+		return w.dialogs[w.dialogs.length - 1];
+	};
+	const withClass = function( node, name ) { return findAll( node, function( el ) { return String( el.className || '' ).split(/\s+/).indexOf( name ) !== -1 } ) };
+	const full = { categories : [ 'content' ], blocks : [ entry('one'), entry('two') ] };
+
+	check( 'K. the dialog Insert block has one line of the note it always has, and no line of a note and no empty card where the answer has no note and has blocks', ( function() {
+		const dialog = dialogOf( full );
+
+		return withClass( dialog, 'builder-insert-note' ).length === 1 && withClass( dialog, 'builder-insert-offer' ).length === 0 && withClass( dialog, 'nino-admin-empty' ).length === 0 && withClass( dialog, 'builder-tile' ).length > 0;
+	} )() );
+	check( 'K. the word import of the answer is a line below the note of the dialog that is not empty - with the sentence of the panel for it, and the tiles are still there', ( function() {
+		const dialog = dialogOf( Object.assign( { note : 'import' }, full ) );
+		const lines = withClass( dialog, 'builder-insert-note' );
+		const offer = withClass( dialog, 'builder-insert-offer' );
+
+		return lines.length === 2 && offer.length === 1 && lines[1] === offer[0] && W('insert/note-import').length > 0 && W('insert/note-import') !== W('insert/note') && offer[0].textContent === W('insert/note-import') && withClass( dialog, 'builder-tile' ).length > 0;
+	} )() );
+	check( 'K. with no block left and a note the dialog says the way to the blocks and has no empty card of a category; with no block and no note it is the empty card, whose sentence is the other one', ( function() {
+		const noted = dialogOf( { categories : [ 'content' ], blocks : [], note : 'import' } );
+		const bare = dialogOf( { categories : [ 'content' ], blocks : [] } );
+
+		return withClass( noted, 'builder-insert-offer' ).length === 1 && withClass( noted, 'builder-insert-offer' )[0].textContent === W('insert/note-import') && withClass( noted, 'nino-admin-empty' ).length === 0 && withClass( noted, 'builder-cats' ).length === 0
+			&& withClass( bare, 'builder-insert-offer' ).length === 0 && withClass( bare, 'nino-admin-empty' ).length === 1 && W('insert/empty') !== W('insert/note-import');
+	} )() );
+	check( 'K. a word the panel does not know is no line - a note of free text or a name of the prototype of an object adds nothing, whatever the answer says', ( function() {
+		return [ 'free text', 'constructor', '__proto__', '', 7, null ].every( function( note ) {
+			const dialog = dialogOf( Object.assign( { note : note }, full ) );
+
+			return withClass( dialog, 'builder-insert-offer' ).length === 0 && withClass( dialog, 'builder-insert-note' ).length === 1;
+		} );
+	} )() );
+}
+
 done();

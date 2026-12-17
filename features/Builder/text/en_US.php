@@ -206,6 +206,7 @@ return [
 	'[[/_admin/builder/label/insert-after]]'	=> 'Insert block after “%s”',
 	'[[/_admin/builder/insert/title]]'	=> 'Insert block',
 	'[[/_admin/builder/insert/note]]'	=> 'The block is inserted as a copy and belongs to the page afterwards. The images show it in the active theme.',
+	'[[/_admin/builder/insert/note-import]]'	=> 'You import blocks from features into the theme in the theme lab, under “Blocks” with “Import from pool”.',
 	'[[/_admin/builder/insert/categories]]'	=> 'Block categories',
 	'[[/_admin/builder/insert/cat-all]]'	=> 'All',
 	'[[/_admin/builder/insert/cat-intro]]'	=> 'Titles',

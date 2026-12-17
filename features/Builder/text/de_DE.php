@@ -206,6 +206,7 @@ return [
 	'[[/_admin/builder/label/insert-after]]'	=> 'Block nach „%s“ einfügen',
 	'[[/_admin/builder/insert/title]]'	=> 'Block einfügen',
 	'[[/_admin/builder/insert/note]]'	=> 'Der Block wird als Kopie eingefügt und gehört danach zur Seite. Die Bilder zeigen ihn im aktiven Theme.',
+	'[[/_admin/builder/insert/note-import]]'	=> 'Blocks aus Features importierst Du im Theme-Lab unter „Blocks“ mit „Aus Pool importieren“ in das Theme.',
 	'[[/_admin/builder/insert/categories]]'	=> 'Kategorien der Blocks',
 	'[[/_admin/builder/insert/cat-all]]'	=> 'Alle',
 	'[[/_admin/builder/insert/cat-intro]]'	=> 'Titel',

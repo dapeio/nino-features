@@ -10,7 +10,8 @@ declare(strict_types=1);
  *													   is the design, and the roles tab offers the three steps and no other; no address of the header and the footer is there
  *													C. keeping a block as a block of the project is the answer of whoever answers the hook /builder/keep: with nobody the way is not offered and the action answers with a code
  *													   of its own; with an answerer the way is offered to the account it allows, the action writes the block and a page stays as it is
- *													D. the pictures a person chooses for the places of a block of the project are put aside by the Builder, for the session and the block they were made for
+ *													D. the dialog Insert block is the whole list of the blocks of a page where nobody answers the hook /builder/offer
+ *													E. the pictures a person chooses for the places of a block of the project are put aside by the Builder, for the session and the block they were made for
  *
  *	Usage: php features/Builder/tests/builder-alone-smoke.php
  *				 NINO_ROOT=../nino php features/Builder/tests/builder-alone-smoke.php
@@ -308,7 +309,17 @@ check( 'a key that a block has is refused - 409 - and a request without the toke
 	$taken === 409 && $untokened === 403 && aloneSnapshot( $site ) === $before );
 
 // ---------------------------------------------------------------------------------------------------------------------------------
-echo "\nD. The pictures that are put aside\n";
+echo "\nD. The dialog Insert block with nobody answering OFFER\n";
+
+ninoUser( $site, 'designer@example.com', $DESIGN );
+[ $listed, $dialog ] = aloneCall( $site, 'builder/blocks' );
+$register = array_keys( array_filter( \Nino\Blocks::all( $site ), static fn( array $block ): bool => $block['side'] === \Nino\Modules\Builder\Library::PAGE && ( $block['unlisted'] ?? false ) !== true ) );
+
+check( 'with the Basis and the Builder alone nobody answers OFFER, and the dialog is the whole list of the blocks of a page, in the order of the register, with no note',
+	\Nino\Callbacks::registered( $site, \Nino\Modules\Builder::OFFER ) === [] && $listed === 200 && $register !== [] && array_column( $dialog['blocks'] ?? [], 'key' ) === $register && array_key_exists( 'note', $dialog ) === false );
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+echo "\nE. The pictures that are put aside\n";
 
 if( function_exists( 'imagecreatetruecolor' ) === false ) {
 

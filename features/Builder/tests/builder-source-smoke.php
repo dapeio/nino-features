@@ -1912,6 +1912,23 @@ check( 'a block of the project with a variant is written with the template of th
 		return isset( $kept['key'] ) === true && isset( $given['key'] ) === true && \Nino\Modules\Builder\Custom::variants( $vFolder ) === [ 'bare' => $new ] && $left === [];
 	} )() );
 
+// a block that names the features it needs keeps them where it is written over with a block.json that names none, and takes the ones the new block.json names
+$needs = $varied;
+$needs['json'] = json_encode( json_decode( $varied['json'], true ) + [ 'requires' => [ 'slider' ] ], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE ). "\n";
+$needFolder = $sandbox. '/private/blocks/needy';
+$needWrote = \Nino\Modules\Builder\Custom::write( $site, 'needy', $needs );
+$needRequires = static function() use ( $needFolder ): mixed { return ( json_decode( (string) @file_get_contents( $needFolder. '/block.json' ), true ) ?? [] )['requires'] ?? null; };
+\Nino\Blocks::forget( $site );
+$needAt = $needRequires();
+$needOver = \Nino\Modules\Builder\Custom::replace( $site, 'needy', array_diff_key( $varied, [ 'variants' => 1 ] ) );
+$needKept = $needRequires();
+\Nino\Blocks::forget( $site );
+$needOwn = \Nino\Modules\Builder\Custom::replace( $site, 'needy', [ 'json' => json_encode( json_decode( $varied['json'], true ) + [ 'requires' => [ 'basis' ] ], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE ). "\n" ] + array_diff_key( $varied, [ 'variants' => 1 ] ) );
+$needTaken = $needRequires();
+
+check( 'a block of the project that is written over with a block.json without requires keeps the features it needs, and the requires of the new block.json are the ones that stand',
+	isset( $needWrote['key'] ) === true && $needAt === [ 'slider' ] && isset( $needOver['key'] ) === true && $needKept === [ 'slider' ] && isset( $needOwn['key'] ) === true && $needTaken === [ 'basis' ] );
+
 // the page that has the block in its first form: the words and the pictures it reads, in both languages, and a slot for its picture
 \Nino\Blocks::forget( $site );
 unset( $site['./nino/blocks/state'] );

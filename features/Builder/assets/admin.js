@@ -4710,6 +4710,9 @@
 		return item;
 	};
 
+	// The words a list of blocks may carry as its note (Builder::NOTES), each with the sentence of the dialog that says it
+	const OFFER_NOTES = { 'import' : 'insert/note-import' };
+
 	/**
 	 *	The dialog: the categories as tabs - the arrows walk them - and the blocks of the one that is chosen, each as a tile. A block that is chosen closes the dialog,
 	 *	is asked for and put in; Cancel and Escape give the focus back to what opened it
@@ -4782,8 +4785,17 @@
 
 		body.appendChild( el( 'p', 'nino-admin-hint builder-insert-note', word('insert/note') ) );
 
-		if( by.all.length === 0 )
-			body.appendChild( Nino.adminUi.emptyState( word('insert/empty') ) );
+		// Where a feature took blocks out of the dialog, the answer says why in a word the panel knows: the sentence says where the blocks are to be had, and with no block left it stands for the empty state of a category
+		const offered = typeof catalog.note === 'string' && Object.prototype.hasOwnProperty.call( OFFER_NOTES, catalog.note ) === true ? OFFER_NOTES[catalog.note] : '';
+
+		if( offered !== '' )
+			body.appendChild( el( 'p', 'nino-admin-hint builder-insert-note builder-insert-offer', word( offered ) ) );
+
+		if( by.all.length === 0 ) {
+
+			if( offered === '' )
+				body.appendChild( Nino.adminUi.emptyState( word('insert/empty') ) );
+		}
 		else {
 
 			strip.setAttribute( 'role', 'tablist' );
@@ -12028,7 +12040,7 @@
 			addComponent : addComponent, relNode : relNode, sourceOf : sourceOf, setAttr : setAttr, widthsOf : widthsOf, widthsWritten : widthsWritten, fixAttrs : fixAttrs, hintOf : hintOf, partsOf : partsOf,
 			slugOf : slugOf, loopOf : loopOf, keyOf : keyOf, applySource : applySource, fallbackText : fallbackText, picturesNow : picturesNow, pictureTargets : pictureTargets, layoutsOf : layoutsOf, freshText : freshText, backOf : backOf, paintBar : paintBar, api : api, save : save,
 			build : build, keyAt : keyAt, atOf : atOf, rowOf : rowOf, outlineItems : outlineItems, leaveExtended : leaveExtended, penOf : penOf, iconOf : iconOf, activeOf : activeOf, lookOf : lookOf,
-			glyphOf : glyphOf, glyph : glyph, DEVICES : DEVICES, selectBlock : selectBlock, variantOfBlock : variantOfBlock, stepOver : stepOver, chooseVariant : chooseVariant, modAxesOf : modAxesOf, modWritten : modWritten, setMod : setMod, modFits : modFits, modRoom : modRoom, modRows : modRows, blockVariantField : blockVariantField, heldForm : heldForm, tileOf : tileOf, typeTitle : typeTitle, loopElements : loopElements, pageDrawn : pageDrawn, instrument : instrument, seatAfter : seatAfter, roveTo : roveTo, tileTo : tileTo, markedFrame : markedFrame, shownOf : shownOf, rowAction : rowAction, redrawBox : redrawBox, focusWork : focusWork, sortSteps : sortSteps, sortWritten : sortWritten, sortSentence : sortSentence, directionWord : directionWord, sortKind : sortKind, penSpot : penSpot, PEN_INSET : PEN_INSET, PEN_SIZE : PEN_SIZE, markBox : markBox, boxOf : boxOf, aimFor : aimFor, seamAt : seamAt, renameBlock : renameBlock, setFrames : setFrames, lookOfCall : lookOfCall, lookGroups : lookGroups, sideOfCall : sideOfCall, choiceOfCall : choiceOfCall, frameWord : frameWord, frameGroups : frameGroups, frameValues : frameValues, frameTileChoice : frameTileChoice, legacyTiles : legacyTiles, identProblem : identProblem, identWhy : identWhy, sectionPen : sectionPen, carrierOf : carrierOf, seatOf : seatOf, stopsOf : stopsOf, loopStopsOf : loopStopsOf, openProperties : openProperties, readsOf : readsOf, frameCss : frameCss, paintOutline : paintOutline, elementsOfKey : elementsOfKey, keyInPage : keyInPage,
+			glyphOf : glyphOf, glyph : glyph, DEVICES : DEVICES, selectBlock : selectBlock, variantOfBlock : variantOfBlock, stepOver : stepOver, chooseVariant : chooseVariant, modAxesOf : modAxesOf, modWritten : modWritten, setMod : setMod, modFits : modFits, modRoom : modRoom, modRows : modRows, blockVariantField : blockVariantField, heldForm : heldForm, tileOf : tileOf, insertDialog : insertDialog, typeTitle : typeTitle, loopElements : loopElements, pageDrawn : pageDrawn, instrument : instrument, seatAfter : seatAfter, roveTo : roveTo, tileTo : tileTo, markedFrame : markedFrame, shownOf : shownOf, rowAction : rowAction, redrawBox : redrawBox, focusWork : focusWork, sortSteps : sortSteps, sortWritten : sortWritten, sortSentence : sortSentence, directionWord : directionWord, sortKind : sortKind, penSpot : penSpot, PEN_INSET : PEN_INSET, PEN_SIZE : PEN_SIZE, markBox : markBox, boxOf : boxOf, aimFor : aimFor, seamAt : seamAt, renameBlock : renameBlock, setFrames : setFrames, lookOfCall : lookOfCall, lookGroups : lookGroups, sideOfCall : sideOfCall, choiceOfCall : choiceOfCall, frameWord : frameWord, frameGroups : frameGroups, frameValues : frameValues, frameTileChoice : frameTileChoice, legacyTiles : legacyTiles, identProblem : identProblem, identWhy : identWhy, sectionPen : sectionPen, carrierOf : carrierOf, seatOf : seatOf, stopsOf : stopsOf, loopStopsOf : loopStopsOf, openProperties : openProperties, readsOf : readsOf, frameCss : frameCss, paintOutline : paintOutline, elementsOfKey : elementsOfKey, keyInPage : keyInPage,
 		},
 
 		/**
