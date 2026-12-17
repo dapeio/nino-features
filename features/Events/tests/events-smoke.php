@@ -1085,6 +1085,207 @@ check( '...the feature asks the Features whether Members is on, and the class of
 check( '...every component answers finished markup through the register: the templates are in the folders, and the class puts no tag of its own into a string', array_filter( [ 'events', 'event-when', 'event-ics', 'event-feed' ], static fn( string $name ): bool => is_file( $dir. '/components/'. $name. '/template.tpl' ) === false ) === []
 	&& preg_match( '/[\'"]<[a-z\/]/i', $code ) === 0 );
 
+// --- The tile of the Dashboard ---------------------------------------------------------------------------------------------------
+
+echo "\nThe tile of the Dashboard\n";
+
+/**
+ *	The tile events:dates as the Dashboard of the account that is signed in asks for it
+ *
+ *	@param		array 		&$appData
+ *	@param		int				$rows					The option rows
+ *
+ *	@return 	array|null								The tile, null where the account is not given it
+ */
+function eventsTile( array &$appData, int $rows = 3 ): ?array {
+
+	return \Nino\Modules\Dashboard\Admin::tiles( $appData, [ [ 'name' => 'events:dates', 'options' => [ 'rows' => $rows ] ] ] )['events:dates'] ?? null;
+}
+
+/**
+ *	The dates of the tile: around noon of the 17th of December 2026. Each is [ start, end, group, title ]
+ *
+ *	@return 	array
+ */
+function eventsTileSeed(): array {
+
+	return [
+		'day-today'		=> [ '2026-12-17T00:00', '', '', 'Ganztags heute' ],
+		'began-today'	=> [ '2026-12-17T09:00', '', '', 'Heute begonnen' ],
+		'span'				=> [ '2026-12-16T10:00', '2026-12-18T10:00', '', 'Gestern bis morgen' ],
+		'overnight'		=> [ '2026-12-17T22:00', '2026-12-18T02:00', '', 'Über Mitternacht' ],
+		'hour-ago'		=> [ '2026-12-17T11:00', '', '', 'Vor einer Stunde' ],
+		'untitled'		=> [ '2026-12-17T23:00', '', '', 'Ohne' ],
+		'board'				=> [ '2026-12-21T19:00', '', 'vorstand', 'Vorstand' ],
+		'strange'			=> [ '2026-12-22T19:00', '', '***', 'Seltsam' ],
+		'old'					=> [ '2026-12-01T10:00', '2026-12-01T12:00', '', 'Alt' ],
+		'far'					=> [ '2028-01-01T10:00', '', '', 'Fern' ],
+		'broken'			=> [ 'not a date', '', '', 'Kaputt' ],
+	];
+}
+
+date_default_timezone_set( 'Europe/Berlin' );
+$tile = eventsBoot( 'events-tile' );
+$tile['./nino/locales/current'] = 'de_DE';
+eventsClock( $tile, '2026-12-17 12:00' );
+
+foreach( eventsTileSeed() as $slug => [ $start, $end, $group, $title ] )
+	\Nino\Elements::insertElement( $tile, '/events/'. $slug, [ 'title' => $title, 'start' => $start, 'end' => $end, 'group' => $group ], 'de_DE' );
+
+// The Elements panel makes no date without a title: one that has none is a type file that was edited by hand
+$file = \Nino\Filesystem::getFileContent( $tile, '/elements/events.php', [] );
+$file['de_DE']['untitled']['title'] = '';
+\Nino\Filesystem::putFileContent( $tile, '/elements/events.php', $file );
+unset( $tile['./nino/elements/cache'] );
+$door = \Nino\Modules\Elements\Admin::MANAGE_PERM;
+$accounts = [
+	'door'			=> [ $door ],
+	'full'			=> [ $door, '/_admin/elements/events/*' ],
+	'update'		=> [ $door, '/_admin/elements/events/update/*' ],
+	'posts'			=> [ $door, '/_admin/elements/posts/*' ],
+	'nodoor'		=> [ '/_admin/elements/events/*' ],
+	'nobody'		=> [ '/_admin/something/else' ],
+];
+
+foreach( $accounts as $name => $perms )
+	ninoUser( $tile, $name. '@x.example', $perms );
+
+$login = static function( string $name ) use ( &$tile ): void {
+
+	\Nino\Auth::loginUser( $tile, $name. '@x.example', 'correct horse battery staple' );
+};
+$date = static fn( string $day ): string => (string) \Nino\Format::date( $tile, $day );
+$login( 'door' );
+ninoWarnings();
+
+$offered = array_column( \Nino\Modules\Dashboard\Admin::offer( $tile ), null, 'name' );
+$shown = eventsTile( $tile );
+check( 'the tile events:dates is offered with the option rows, an int from 0 to 5 with the default 3, and answers without a warning', isset( $offered['events:dates'] ) === true && $shown !== null && ninoWarnings() === []
+	&& ( $offered['events:dates']['options']['rows']['default'] ?? null ) === 3 && ( $offered['events:dates']['options']['rows']['min'] ?? null ) === 0 && ( $offered['events:dates']['options']['rows']['max'] ?? null ) === 5 );
+check( '...it stands in for the tile of the Elements panel: that one is not offered', isset( $offered['elements:events'] ) === false );
+check( '...the label, the figures and the action are the words of the file of the interface language, in both languages', ( static function() use ( &$tile, $dir ): bool {
+
+	foreach( [ 'de_DE', 'en_US' ] as $locale ) {
+
+		$words = (array) include $dir. '/text/'. $locale. '.php';
+		$word = static fn( string $name ): string => (string) ( $words['[[/_admin/events/dashboard/'. $name. ']]'] ?? '' );
+		\Nino\Runtime::setSessionValue( $tile, './admin/locale', $locale );
+		$answered = eventsTile( $tile ) ?? [];
+
+		if( $word( 'label' ) === '' || ( $answered['label'] ?? null ) !== $word( 'label' ) || ( $answered['action']['label'] ?? null ) !== $word( 'add' )
+			|| array_column( $answered['figures'] ?? [], 'label' ) !== [ $word( 'upcoming' ), $word( 'next' ), $word( 'past' ) ] )
+			return false;
+	}
+
+	\Nino\Runtime::unsetSessionValue( $tile, './admin/locale' );
+
+	return true;
+} )() );
+
+// Six are upcoming (the one that runs, the day, the one over midnight, the one without a title, and the two of a group), three are
+// past (one that began this morning without an end, one an hour ago, one of this month); 'far' lies outside the days ahead
+check( 'the count is the upcoming dates of every group: six, a date with a group - and one whose group is no slug - counted as the others', $shown !== null && (string) $shown['count'] === '6' );
+$values = array_column( $shown['figures'] ?? [], 'value' );
+check( '...the figures are the upcoming, the next and the past ones, in that order: 6, a date, 3', count( $values ) === 3 && $values[0] === '6' && $values[2] === '3' );
+check( '...the next is the first that has not begun - the one over midnight, the 17th - and not the one that is running since yesterday, the 16th', ( $values[1] ?? '' ) === $date( '2026-12-17' ) && ( $values[1] ?? '' ) !== $date( '2026-12-16' ) );
+
+$rows = $shown['rows'] ?? [];
+check( 'the rows are the first three upcoming in the order of the website: the one that runs since yesterday comes first, then the day, then the one over midnight',
+	array_column( $rows, 'address' ) === array_map( static fn( string $slug ): string => \Nino\AdminAddress::of( 'elements', [ 'events', $slug ] ), [ 'span', 'day-today', 'overnight' ] ) );
+check( '...a row is the title of the date and the moment it begins: a day by its date, a date with a time by date and time', ( $rows[0]['label'] ?? '' ) === 'Gestern bis morgen' && ( $rows[1]['tail'] ?? '' ) === $date( '2026-12-17' )
+	&& ( $rows[2]['tail'] ?? '' ) === (string) \Nino\Format::datetime( $tile, '2026-12-17T22:00' ) && ( $rows[2]['tail'] ?? '' ) !== $date( '2026-12-17' ) );
+$five = eventsTile( $tile, 5 );
+check( '...the option rows sets how many: five show five, none shows none, and the count and the figures stay', count( $five['rows'] ?? [] ) === 5 && ( eventsTile( $tile, 0 )['rows'] ?? [ 'x' ] ) === [] && ( eventsTile( $tile, 0 )['count'] ?? '' ) === $shown['count'] && ( eventsTile( $tile, 0 )['figures'] ?? [] ) === $shown['figures'] );
+check( '...a date without a title is its slug with a slash in front', ( $five['rows'][3]['label'] ?? '' ) === '/untitled' && ( $five['rows'][3]['address'] ?? '' ) === \Nino\AdminAddress::of( 'elements', [ 'events', 'untitled' ] ) );
+check( '...a date with a start that is none is no date: it is in no count and no row', array_filter( $five['rows'], static fn( array $row ): bool => str_contains( $row['address'], 'broken' ) === true ) === [] );
+check( '...the link to all is the list of the type, the action is the blank form', ( $shown['more']['address'] ?? '' ) === \Nino\AdminAddress::of( 'elements', [ 'events' ] ) && ( $shown['action']['address'] ?? '' ) === \Nino\AdminAddress::of( 'elements', [ 'events', \Nino\AdminAddress::word( 'new' ) ] ) );
+check( '...no word of the tile - label, figures, action, link - is empty or a fill key, which the workbench would show as it stands', array_filter( array_merge( [ $shown['label'], $shown['action']['label'], $shown['more']['label'] ], array_column( $shown['figures'], 'label' ) ),
+	static fn( string $word ): bool => $word === '' || str_contains( $word, '[[' ) === true || ( $word[0] === '/' && str_starts_with( $word, '/_admin/dashboard/' ) === false ) ) === [] );
+
+// The days of the settings are the windows of the list: 2 days ahead take the date of the 21st out, 10 days back the date of the 1st
+\Nino\Features::saveSettings( $tile, 'events', [ 'ahead' => '2', 'past' => '10' ] );
+$window = eventsTile( $tile );
+check( '...the days ahead and back are the windows of the website: with 2 and 10 the count is 4 and the past ones are 2', $window !== null && (string) $window['count'] === '4' && ( $window['figures'][2]['value'] ?? '' ) === '2' );
+\Nino\Features::saveSettings( $tile, 'events', [ 'ahead' => '365', 'past' => '0' ] );
+
+// The clock moves what is next: with the one over midnight running and the last of the 17th begun, the next is the date of the 21st
+eventsClock( $tile, '2026-12-17 23:30' );
+$later = eventsTile( $tile );
+check( '...at 23:30 the one over midnight is running and is upcoming, but the next is the first that has not begun: the 21st', $later !== null && (string) $later['count'] === '5' && ( $later['figures'][1]['value'] ?? '' ) === $date( '2026-12-21' ) );
+eventsClock( $tile, '2026-12-23 12:00' );
+$none = eventsTile( $tile );
+check( '...where no upcoming date is left the next is no figure, and the count is 0', $none !== null && (string) $none['count'] === '0' && count( $none['figures'] ) === 2 && $none['rows'] === [] );
+eventsClock( $tile, '2026-12-17 12:00' );
+
+// Who sees what
+$seen = static function( string $name ) use ( $login, &$tile ): array {
+
+	$login( $name );
+	$names = array_column( \Nino\Modules\Dashboard\Admin::offer( $tile ), 'name' );
+	$asked = \Nino\Modules\Dashboard\Admin::tiles( $tile, [ [ 'name' => 'events:dates' ], [ 'name' => 'elements:events' ] ] );
+
+	return [ in_array( 'events:dates', $names, true ), in_array( 'elements:events', $names, true ), array_keys( $asked ), $asked['events:dates']['action'] ?? null ];
+};
+$door = $seen( 'door' );
+$full = $seen( 'full' );
+check( 'an account with the door of the Elements panel is offered and answered the tile, and not the tile of the kernel for the type', $door[0] === true && $door[1] === false && $door[2] === [ 'events:dates' ] && $full[0] === true && $full[1] === false && $full[2] === [ 'events:dates' ] );
+check( '...with the door alone, and with all rights of the type, it carries the action to add a date', $door[3] !== null && $full[3] !== null );
+$update = $seen( 'update' );
+$posts = $seen( 'posts' );
+check( '...an account that may change a date and not add one, and one that may add to another type, get the tile without the action', $update[0] === true && $update[2] === [ 'events:dates' ] && $update[3] === null && $posts[0] === true && $posts[3] === null );
+$nodoor = $seen( 'nodoor' );
+$nobody = $seen( 'nobody' );
+check( '...without the door there is no tile, neither this nor the kernel\'s, however fine the rights of the type are', $nodoor[0] === false && $nodoor[1] === false && $nodoor[2] === [] && $nobody[0] === false && $nobody[1] === false && $nobody[2] === [] );
+$login( 'nodoor' );
+$declared = \Nino\Modules\Events::callbackTiles( $tile, [] )['events:dates'] ?? [];
+$direct = is_callable( $declared['data'] ?? null ) === true ? $declared['data']( $tile, [ 'rows' => 3 ] ) : [ 'action' => 'no data' ];
+check( '...the data of the tile gives no action to an account that has the rights of the type and not the door, where it is asked for directly', ( $direct['action'] ?? null ) === null && isset( $direct['count'] ) === true );
+check( '...none of this wrote a warning', ninoWarnings() === [] );
+
+// The type is gone: the tile is nothing
+$login( 'door' );
+$typePath = \Nino\Filesystem::path( $tile, '/elements/events.php' );
+
+if( str_starts_with( $typePath, ninoSandboxDir( $tile ). '/' ) === true )
+	unlink( $typePath );
+
+unset( $tile['./nino/elements/cache'], $tile['./nino/elements/types'] );
+$answered = eventsTile( $tile );
+$warned = ninoWarnings();
+check( '...where the type is gone the tile has no data: nothing is answered and nothing is thrown, and the one warning is that its tile replaces a tile the kernel does not have', is_file( $typePath ) === false && $answered === null
+	&& count( $warned ) === 1 && str_contains( json_encode( $warned ), 'events:dates' ) === true && str_contains( json_encode( $warned ), 'replaces' ) === true );
+\Nino\Filesystem::removeDir( ninoSandboxDir( $tile ) );
+
+// The zone of the site is not the zone php runs in, and the interface speaks another language: php runs in UTC, the site in
+// Auckland (13 hours ahead in December), so that the day of a date in the zone of the site is another than its day in UTC
+date_default_timezone_set( 'UTC' );
+$zone = eventsBoot( 'events-tile-zone' );
+\Nino\Features::saveSettings( $zone, 'events', [ 'timezone' => 'Pacific/Auckland' ] );
+$zone[\Nino\Modules\Events::CLOCK] = ( new DateTimeImmutable( '2026-12-17 12:00', new DateTimeZone( 'Pacific/Auckland' ) ) )->getTimestamp();
+
+foreach( [ 'zone-next' => [ '2026-12-18T08:00', 'Am Morgen' ], 'zone-day' => [ '2026-12-19T00:00', 'Ein Tag' ] ] as $slug => [ $start, $title ] )
+	\Nino\Elements::insertElement( $zone, '/events/'. $slug, [ 'title' => $title, 'start' => $start ], 'de_DE' );
+
+unset( $zone['./nino/elements/cache'] );
+ninoUser( $zone, 'zone@x.example', [ \Nino\Modules\Elements\Admin::MANAGE_PERM ] );
+$inZone = true;
+
+foreach( [ 'en_US', 'de_DE' ] as $locale ) {
+
+	$zone['./nino/locales/current'] = $locale;
+	\Nino\Runtime::setSessionValue( $zone, './admin/locale', $locale );
+	$zoned = eventsTile( $zone ) ?? [];
+	$inZone = $inZone && ( $zoned['figures'][1]['value'] ?? '' ) === (string) \Nino\Format::date( $zone, '2026-12-18' )
+		&& ( $zoned['rows'][0]['tail'] ?? '' ) === (string) \Nino\Format::datetime( $zone, '2026-12-18T08:00' )
+		&& ( $zoned['rows'][1]['tail'] ?? '' ) === (string) \Nino\Format::date( $zone, '2026-12-19' );
+}
+
+check( 'the dates of the tile are written by the kernel in the interface language and carry the day of the zone of the site: with php in UTC and the site in Auckland, the next one is the 18th and not the 17th, in en_US and in de_DE', $inZone === true
+	&& date_default_timezone_get() === 'UTC' && \Nino\Modules\Events::now( $zone )->format( 'Y-m-d' ) === '2026-12-17' && ( new DateTimeImmutable( '@'. $zone[\Nino\Modules\Events::CLOCK] ) )->format( 'Y-m-d' ) === '2026-12-16' );
+date_default_timezone_set( 'Europe/Berlin' );
+check( '...and nothing of it wrote a warning', ninoWarnings() === [] );
+\Nino\Filesystem::removeDir( ninoSandboxDir( $zone ) );
+
 // --- Deactivation ----------------------------------------------------------------------------------------------------------------
 
 echo "\nDeactivation\n";

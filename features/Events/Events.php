@@ -39,6 +39,11 @@ namespace Nino\Modules {
 	 *										language of the page with the fallback to another, and hands them to dates() with a scope and a
 	 *										group - the same two calls the feed makes.
 	 *
+	 *										The Dashboard of the workbench is offered the tile events:dates through the hook
+	 *										'/nino/admin/dashboard/tiles' (callbackTiles()): the upcoming dates, the next one that has not
+	 *										begun, the past ones and the first upcoming ones, of every group, for the account that holds the
+	 *										door of the Elements panel. It stands in for the kernel's tile of the type.
+	 *
 	 *										Two routes: /.events.ics, the feed of the public dates (and, with
 	 *										the token of a member in ?k=, of the dates of their group as well,
 	 *										see Events\Tokens), and /.events/<slug>.ics, one date. The file
@@ -75,6 +80,10 @@ namespace Nino\Modules {
 		public const string CLOCK = './events/now';
 		public const string ORGANIZER = '/events/organizer';
 
+		// The hook the Dashboard of the workbench asks for tiles, and the rows its tile shows by default
+		public const string TILES = '/nino/admin/dashboard/tiles';
+		public const int ROWS = 3;
+
 		// The slug of a date, which is the name of its element, as an address and a calendar file name have it: lower case
 		// letters, digits and hyphens - what the editor of the Elements panel has to type for a date to have a file
 		public const string NAME = '[a-z0-9-]+';
@@ -109,6 +118,138 @@ namespace Nino\Modules {
 			\Nino\Callbacks::registerCallback( $appData, '/nino/http/response/GET://.events.ics', [ self::class, 'callbackFeed' ] );
 			\Nino\Callbacks::registerCallback( $appData, '/nino/http/response/GET://.events/*', [ self::class, 'callbackEvent' ] );
 			\Nino\Callbacks::registerCallback( $appData, self::REMOVED, [ self::class, 'callbackRemoved' ] );
+
+			// The hook is named by its word and not by \Nino\Modules\Dashboard\Admin::TILES: the constant is missing on a kernel
+			// that predates the tiles of features, and reading it there fails every request
+			\Nino\Callbacks::registerCallback( $appData, self::TILES, [ self::class, 'callbackTiles' ] );
+		}
+
+		// --- The tile of the Dashboard ---------------------------------------------------
+
+		/**
+		 *	The hook '/nino/admin/dashboard/tiles': the declaration of the tile events:dates, which stands in for the kernel's
+		 *	tile of the type for every account that sees it
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array 		$handed				The declarations so far
+		 *
+		 *	@return 	array									$handed and 'events:dates'
+		 */
+		public static function callbackTiles( array &$appData, array $handed ): array {
+
+			$words = self::_tileWords( $appData );
+
+			return $handed + [ 'events:dates' => [
+				'label'			=> $words['label'] !== '' ? $words['label'] : \Nino\Elements::typeTitle( $appData, substr( self::TYPE, 1 ), \Nino\Admin\Admin::sessionLocale( $appData ) ),
+				'perm'			=> \Nino\Modules\Elements\Admin::MANAGE_PERM,
+				'replaces'	=> 'elements:'. substr( self::TYPE, 1 ),
+				'kind'			=> 'stock',
+				'options'		=> [ 'rows' => [ 'label' => '/_admin/dashboard/option/rows', 'kind' => 'int', 'default' => self::ROWS, 'min' => 0, 'max' => 5 ] ],
+				'data'			=> static fn( array &$appData, array $options ): ?array => self::_tileData( $appData, is_int( $options['rows'] ?? null ) === true ? $options['rows'] : self::ROWS ),
+			] ];
+		}
+
+		/**
+		 *	The data of the tile: how many dates are upcoming, the next one that has not begun, how many are past and the first
+		 *	$rows upcoming ones in the order of the website (start, then uri - one that is running comes first). Every date of
+		 *	the type is counted, whatever its group: the workbench sees them all, which dates() - made for a visitor - does not.
+		 *	The dates are read as the website reads them (elements(), record(), selects() with the days ahead and back of the
+		 *	settings), 12 ms for 300 dates. A date is written from its moment, not from the text an editor typed
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		int				$rows					How many rows, 0 for none
+		 *
+		 *	@return 	array|null								count, figures, rows, action, more - null where the type is gone
+		 */
+		private static function _tileData( array &$appData, int $rows ): ?array {
+
+			$type = substr( self::TYPE, 1 );
+
+			if( in_array( $type, \Nino\Elements::types( $appData ), true ) === false )
+				return null;
+
+			$words	= self::_tileWords( $appData );
+			$now		= self::now( $appData );
+			$ahead	= (int) \Nino\Features::setting( $appData, self::KEY, 'ahead', 365 );
+			$past		= (int) \Nino\Features::setting( $appData, self::KEY, 'past', 0 );
+			$coming	= [];
+			$gone		= 0;
+
+			foreach( self::elements( $appData ) as $element ) {
+
+				$record = self::record( $appData, $element );
+
+				if( $record === null )
+					continue;
+
+				if( self::selects( $record, 'upcoming', $now, $ahead, $past ) === true )
+					$coming[] = $record;
+				elseif( self::selects( $record, 'past', $now, $ahead, $past ) === true )
+					$gone++;
+			}
+
+			usort( $coming, static fn( array $a, array $b ): int => [ $a['start'], $a['uri'] ] <=> [ $b['start'], $b['uri'] ] );
+
+			// One that is running is upcoming and is not the next: the next is the first that has not begun
+			$next		= null;
+
+			foreach( $coming as $record )
+				if( $record['start'] > $now ) {
+					$next = $record;
+					break;
+				}
+
+			$figures = [ [ 'label' => $words['upcoming'], 'value' => (string) count( $coming ) ] ];
+
+			if( $next !== null )
+				$figures[] = [ 'label' => $words['next'], 'value' => (string) \Nino\Format::date( $appData, $next['start']->format( 'Y-m-d' ) ) ];
+
+			$figures[] = [ 'label' => $words['past'], 'value' => (string) $gone ];
+
+			$tile = [
+				'count'		=> count( $coming ),
+				// A figure without its word is left out: the Dashboard would show the key
+				'figures'	=> array_values( array_filter( $figures, static fn( array $figure ): bool => $figure['label'] !== '' ) ),
+				'rows'		=> [],
+				'more'		=> [ 'label' => '/_admin/dashboard/label/all', 'address' => \Nino\AdminAddress::of( 'elements', [ $type ] ) ],
+			];
+
+			foreach( array_slice( $coming, 0, max( 0, $rows ) ) as $record )
+				$tile['rows'][] = [
+					'label'		=> $record['title'] !== '' ? $record['title'] : '/'. $record['slug'],
+					'tail'		=> (string) ( $record['allDay'] === true ? \Nino\Format::date( $appData, $record['start']->format( 'Y-m-d' ) ) : \Nino\Format::datetime( $appData, $record['start']->format( 'Y-m-d\TH:i' ) ) ),
+					'address'	=> \Nino\AdminAddress::of( 'elements', [ $type, $record['slug'] ] ),
+				];
+
+			// The door is the collector's check; it is made here as well, as the rights of the type say nothing of it
+			if( $words['add'] !== '' && \Nino\Elements::rights( $appData, $type )['insert'] === true && \Nino\Admin\Admin::permitted( $appData, \Nino\Modules\Elements\Admin::MANAGE_PERM ) === true )
+				$tile['action'] = [ 'label' => $words['add'], 'address' => \Nino\AdminAddress::of( 'elements', [ $type, \Nino\AdminAddress::word( 'new' ) ] ) ];
+
+			return $tile;
+		}
+
+		/**
+		 *	The words of the tile in the interface language. The workbench loads the text of a panel and this feature has none,
+		 *	so the words are read here and handed over as text; a word the language lacks is read in English, and one that is
+		 *	missing there is '' - never the key
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *
+		 *	@return 	array									label, upcoming, next, past, add
+		 */
+		private static function _tileWords( array &$appData ): array {
+
+			$dir		= '/features/Events/text';
+			$fills	= \Nino\Admin\Admin::textFills( $appData, $dir, \Nino\Admin\Admin::sessionLocale( $appData ) ) + \Nino\Admin\Admin::textFills( $appData, $dir, 'en_US' );
+			$words	= [];
+
+			foreach( [ 'label', 'upcoming', 'next', 'past', 'add' ] as $name ) {
+
+				$word = $fills['[[/_admin/events/dashboard/'. $name. ']]'] ?? '';
+				$words[$name] = is_string( $word ) === true && str_starts_with( $word, '/' ) === false ? $word : '';
+			}
+
+			return $words;
 		}
 
 		// --- Who sees what -------------------------------------------------------------

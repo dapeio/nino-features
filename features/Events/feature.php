@@ -98,6 +98,10 @@ return [
 				'en_US' => 'Called once per calendar file with name, email, phone, address, url and the account the file is for, to say who the events are with; a listener fills in what it knows.',
 				'de_DE' => 'Wird je Kalenderdatei einmal aufgerufen, mit name, email, phone, address, url und dem Konto, für das die Datei ist, um anzugeben, bei wem die Termine sind; ein Listener füllt aus, was er weiß.',
 			],
+			'/nino/admin/dashboard/tiles' => [
+				'en_US' => 'Offers the Dashboard the tile Dates, with the upcoming, the next and the past events of every group; it replaces the tile of the Elements panel.',
+				'de_DE' => 'Bietet dem Dashboard die Kachel „Termine“ an, mit den kommenden, dem nächsten und den vergangenen Terminen jeder Gruppe; sie ersetzt die Kachel des Panels „Elemente“.',
+			],
 			'/members/removed' => [
 				'en_US' => 'Listened to, so that the feed token of a deleted account is dropped and its link stops working.',
 				'de_DE' => 'Reagiert auf das Löschen eines Kontos: Events verwirft dessen Feed-Token, und sein Link funktioniert nicht mehr.',
