@@ -1,10 +1,32 @@
-/* The websites on the surface of the CRM: the badge of a domain that has run out, the buttons of a row and the rows of their lists as cards on the phone, in the places the core names the cells of a card */
+/* The websites on the surface of the CRM: the badge of a domain that has run out, the badge of a status with its sign, a version that is older than this site's, the buttons of a row and the rows of their lists as cards on the phone, in the places the core names the cells of a card */
 .b-bad { background: var(--bad-soft); color: var(--bad) }
+.badge.st { gap: 4px }
+.badge.st .st-sign { font-size: 10px; line-height: 1 }
+.tbl td time { white-space: nowrap }
+.ver { position: relative }
+.ver.older { font-weight: 600; color: var(--warn) }
+.ver-note { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
+.status-about { margin: 6px 0 0 }
+#site-status-head { margin-bottom: 12px }
+#site-status .kv { grid-template-columns: 200px minmax(0, 1fr) }
+.status-list { margin: 6px 0 0; padding-left: 18px }
+.card h3.sub { margin-top: 16px }
+.tbl td.until, .tbl td.acts { white-space: normal }
+#sites th button.th { white-space: normal; text-align: left }
+.tbl td .seen { margin-top: 2px; color: var(--fg-2); font-size: 12px }
 .tbl td.acts { text-align: right }
 .tbl td.acts .btn { margin-left: 4px }
 @media (max-width: 759px) {
-	.tbl.cards[data-cards="websites"] tbody tr { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; grid-template-areas: "id id state" "who who who" "date sub sub" }
-	.tbl.cards[data-cards="client-websites"] tbody tr { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; grid-template-areas: "id id state" "date sub sub" "key key key" "acts acts acts" }
+	#site-status .kv { grid-template-columns: minmax(0, 1fr); gap: 0 }
+	#site-status .kv dd { margin-bottom: 8px }
+	.tbl.cards[data-cards="websites"] tbody tr { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; grid-template-areas: "id id state" "who who who" "status status seen" "nino nino php" "date sub sub" }
+	.tbl.cards[data-cards="client-websites"] tbody tr { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; grid-template-areas: "id id state" "status status status" "ver ver ver" "date sub sub" "key key key" "acts acts acts" }
+	.tbl.cards td[data-col="status"] { grid-area: status; justify-self: start }
+	.tbl.cards td[data-col="seen"] { grid-area: seen; justify-self: end; color: var(--fg-2); font-size: 12.5px }
+	.tbl.cards td[data-col="nino"] { grid-area: nino; font-size: 12.5px }
+	.tbl.cards td[data-col="php"] { grid-area: php; font-size: 12.5px }
+	.tbl.cards td[data-col="ver"] { grid-area: ver; display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: 12.5px }
+	.tbl.cards td[data-col="status"] .seen { display: inline; margin: 0 0 0 8px }
 	.tbl.cards td[data-col="key"] { grid-area: key; color: var(--fg-2); font-size: 12.5px }
 	.tbl.cards td[data-col="acts"] { grid-area: acts; display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px }
 	.tbl.cards td[data-col="acts"] .btn { margin-left: 0; min-height: 44px; min-width: 44px }

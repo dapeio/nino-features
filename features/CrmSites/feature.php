@@ -4,8 +4,8 @@ return [
 	'key'					=> 'crm-sites',
 	'name'				=> [ 'en_US' => 'CRM websites', 'de_DE' => 'CRM-Webseiten' ],
 	'description'	=> [
-		'en_US' => 'A directory of the websites of each client in the CRM: the host, whether the website is planned, live or ended, the day it goes live, the package it runs on, the day its domain is paid until and a note. Each website has a key that is shown once, when it is made. A domain that runs out within 30 days is a need on the overview, and a live website keeps its client from being deleted.',
-		'de_DE' => 'Ein Verzeichnis der Webseiten jedes Kunden im CRM: der Host, ob die Webseite geplant, live oder beendet ist, der Tag des Go-live, das Paket, auf dem sie läuft, der Tag, bis zu dem die Domain bezahlt ist, und eine Notiz. Jede Webseite hat einen Schlüssel, der nur einmal angezeigt wird, wenn er erzeugt wird. Eine Domain, die in 30 Tagen abläuft, steht als Hinweis in der Übersicht, und eine Webseite, die live ist, verhindert das Löschen ihres Kunden.',
+		'en_US' => 'A directory of the websites of each client in the CRM: the host, whether the website is planned, live or ended, the day it goes live, the package it runs on, the day its domain is paid until and a note. Each website has a key that is shown once, when it is made. With the key the CRM fetches the status of the website and its versions of Nino and PHP and shows them in the list and on the client card, but only while someone has the CRM open; the owner can fetch it at once. A domain that runs out within 30 days is a need on the overview, and a live website keeps its client from being deleted.',
+		'de_DE' => 'Ein Verzeichnis der Webseiten jedes Kunden im CRM: der Host, ob die Webseite geplant, live oder beendet ist, der Tag des Go-live, das Paket, auf dem sie läuft, der Tag, bis zu dem die Domain bezahlt ist, und eine Notiz. Jede Webseite hat einen Schlüssel, der nur einmal angezeigt wird, wenn er erzeugt wird. Mit dem Schlüssel holt das CRM den Status der Webseite und ihre Versionen von Nino und PHP ab und zeigt sie in der Liste und auf der Kundenkarte, aber nur, solange jemand das CRM geöffnet hat; der Inhaber kann ihn sofort abrufen. Eine Domain, die in 30 Tagen abläuft, steht als Hinweis in der Übersicht, und eine Webseite, die live ist, verhindert das Löschen ihres Kunden.',
 	],
 	'manual'			=> [
 		'shortcodes' => [],
@@ -13,8 +13,8 @@ return [
 		'routes' => [],
 		'panel' => [
 			'/crm#websites' => [
-				'en_US' => 'The Websites page of the CRM: all websites, the form for a new one and one website with its key, shown once; the Websites tab is on every client card.',
-				'de_DE' => 'Die Seite „Webseiten“ im CRM: alle Webseiten, das Formular für eine neue und eine Webseite mit ihrem Schlüssel, der einmal angezeigt wird; der Reiter „Webseiten“ steht auf jeder Kundenkarte.',
+				'en_US' => 'The Websites page of the CRM: all websites with their status and versions, the form for a new one and one website with its status and its key, shown once; the Websites tab is on every client card.',
+				'de_DE' => 'Die Seite „Webseiten“ im CRM: alle Webseiten mit Status und Versionen, das Formular für eine neue und eine Webseite mit Status und Schlüssel; der Reiter „Webseiten“ steht auf jeder Kundenkarte.',
 			],
 			'crm-sites/list, crm-sites/client' => [
 				'en_US' => 'The CRM endpoint actions that read the websites of all clients and of one client; the permission of the CRM is enough.',

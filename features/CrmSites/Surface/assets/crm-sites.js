@@ -1,7 +1,11 @@
 /**
  *	CrmSites		The websites of the clients on the surface of the CRM, the script of the package crm-sites. It docks to the places the surface offers and to no other: an entry of the rail and the page Websites behind it - the
  *					list of all websites (#websites), the form of a new one (#websites-new, #websites-new-k<id> with the client chosen) and one website (#website-<id>) -, the tab Websites on the card of a client, a need of the
- *					overview (the domains that run out) and the line of the test phase. What is drawn is the answer of the actions of the package (crm-sites/list, save, delete, key) and of the core (crm-clients/list).
+ *					overview (the domains that run out) and the line of the test phase. What is drawn is the answer of the actions of the package (crm-sites/list, client, save, delete, key, fetch) and of the core (crm-clients/list).
+ *
+ *					The status of each website - what the website reported of itself - stands in the list, in the tab of the card of a client and, with everything it reported, on the page of the website: the badge of its state (a word and a sign
+ *					as well as the colour), when the website was reached last, its versions of Nino and PHP, and those that are older than the ones of this site marked. The button Jetzt abrufen asks one website at once (crm-sites/fetch) for
+ *					the owner who may write and for a website that has a key. A text of the website is in none of it: its findings are keys, and a key the package has no sentence for is shown as it is.
  *
  *					The list follows the division of the switch of the rail (Nino.crm.division): a website is of the division of its client. Whether the account may change anything is the page data of the package (write):
  *					without it every screen reads and none has a button that writes.
@@ -104,6 +108,252 @@
 		return client === null || client === undefined ? '' : ( client.title !== '' ? client.title : client.number );
 	};
 
+	// --- The status a website reported ----------------------------------------------------------------------------------
+
+	// The states of the status in the order of how bad they are, each with the look of its badge: ok is green, a notice neutral, a warning and the maintenance mode yellow, an error and every try that got no answer red. A website that was never asked is
+	// grey and not in the list: it has no place in the order of the bad and is last in every sort. The word of a state is in its badge - the colour is never the only sign
+	const STATUSES = [ [ 'ok', 'ok' ], [ 'notice', 'info' ], [ 'maintenance', 'warn' ], [ 'warning', 'warn' ], [ 'error', 'bad' ], [ 'not-public', 'bad' ], [ 'no-name', 'bad' ], [ 'unknown-format', 'bad' ], [ 'too-big', 'bad' ], [ 'http', 'bad' ], [ 'redirect', 'bad' ], [ 'invalid', 'bad' ], [ 'unreachable', 'bad' ] ];
+
+	// The sign before the word of a badge, by its look: a shape each, so that a person who does not see the colours tells them apart too
+	const SIGNS = { ok : '✓', info : '○', warn : '▲', bad : '✕', muted : '–' };
+
+	// What a status that reads none is: a website that was never asked
+	const NEVER = { state : 'never', since : 0, tried : 0, success : 0, detail : '', nino : null, php : null, findings : [], facts : {}, older : { nino : false, php : false } };
+
+	// The causes of an answer that is none (invalid), the words of each
+	const CAUSES = [ 'sites.cause-key', 'sites.cause-clock', 'sites.cause-nino', 'sites.cause-sysadmin' ];
+
+	// The findings of a website that have a sentence of the package, by key; the sentence of a key that begins with one of the others is too, with the key beside it. Any other key is shown as it is, with the note that it is the website's
+	const FINDINGS = { 'backup-failed' : 'sites.finding-backup-failed', 'backup-stopped' : 'sites.finding-backup-stopped', 'run-aborted' : 'sites.finding-run-aborted', disk : 'sites.finding-disk' };
+	const FINDING_BEGINS = [ [ 'manifest:', 'sites.finding-manifest' ], [ 'form-cap:', 'sites.finding-form-cap' ] ];
+
+	// The last day of the years a time can be drawn for: a unix time beyond it is no time the page writes
+	const LATEST = 253402300799;
+
+	/**
+	 *	@param		{*}				at
+	 *
+	 *	@return		{boolean}									Whether it is a unix time the page can write
+	 */
+	const timed = function( at ) {
+		return Number.isInteger( at ) === true && at > 0 && at < LATEST;
+	};
+
+	/**
+	 *	The status of a website as the page reads it: a field that is not what it should be is as if it were not there, a website with no status (an answer that has none) was never asked
+	 *
+	 *	@param		{Object}	site						As crm-sites/list has it
+	 *
+	 *	@return		{Object}									state, since, tried, success, detail, nino, php, findings, facts, older
+	 */
+	const statusOf = function( site ) {
+
+		const raw = site.status;
+
+		if( raw === null || typeof raw !== 'object' )
+			return NEVER;
+
+		const older = raw.older !== null && typeof raw.older === 'object' ? raw.older : {};
+		const text = function( value ) { return typeof value === 'string' && value !== '' ? value : null };
+		const time = function( value ) { return timed( value ) === true ? value : 0 };
+
+		return {
+			state : STATUSES.some( function( one ) { return one[0] === raw.state } ) === true ? raw.state : 'never',
+			since : time( raw.since ), tried : time( raw.tried ), success : time( raw.success ),
+			detail : typeof raw.detail === 'string' ? raw.detail : '',
+			nino : text( raw.nino ), php : text( raw.php ),
+			findings : Array.isArray( raw.findings ) === true ? raw.findings.filter( function( key ) { return typeof key === 'string' && key !== '' } ) : [],
+			facts : raw.facts !== null && typeof raw.facts === 'object' ? raw.facts : {},
+			older : { nino : older.nino === true, php : older.php === true },
+		};
+	};
+
+	/**
+	 *	@param		{string}	state
+	 *
+	 *	@return		{string}									The look of the badge of a state of the status
+	 */
+	const lookOf = function( state ) {
+
+		const found = STATUSES.find( function( one ) { return one[0] === state } );
+
+		return found === undefined ? 'muted' : found[1];
+	};
+
+	/**
+	 *	@param		{Object}	status					As statusOf() has it
+	 *
+	 *	@return		{Object}									The badge of its state: the sign, the word - and the state for a script that asks
+	 */
+	const statusBadge = function( status ) {
+
+		const look = lookOf( status.state );
+
+		return kit.el( 'span', { class : 'badge st b-'+ look, dataset : { status : status.state } }, kit.el( 'span', { class : 'st-sign', 'aria-hidden' : 'true', text : SIGNS[look] } ), kit.t( 'sites.status-'+ status.state ) );
+	};
+
+	/**
+	 *	@param		{number}	at							A unix time
+	 *
+	 *	@return		{string}									Y-m-dTH:i:sZ
+	 */
+	const isoOf = function( at ) {
+		return new Date( at * 1000 ).toISOString().replace( /\.[0-9]{3}Z$/, 'Z' );
+	};
+
+	/**
+	 *	How long ago a time was, in the unit that fits: the clock is the browser's, since the answers carry no time of the server - a time that lies ahead of it counts as no time ago
+	 *
+	 *	@param		{number}	at							A unix time
+	 *
+	 *	@return		{string}
+	 */
+	const ago = function( at ) {
+
+		const seconds = Math.max( 0, Math.floor( Date.now() / 1000 ) - at );
+		const unit = function( size, one, many ) {
+
+			const count = Math.floor( seconds / size );
+
+			return count === 1 ? kit.t( one ) : kit.t( many, count );
+		};
+
+		if( seconds < 60 )
+			return kit.t( 'sites.ago-moment' );
+
+		if( seconds < 3600 )
+			return unit( 60, 'sites.ago-minute', 'sites.ago-minutes' );
+
+		return seconds < 86400 ? unit( 3600, 'sites.ago-hour', 'sites.ago-hours' ) : unit( 86400, 'sites.ago-day', 'sites.ago-days' );
+	};
+
+	/**
+	 *	@param		{number}	at							A unix time, 0 for none
+	 *
+	 *	@return		{Object|string}						How long ago it was, with the day and the time of day as its title; '' for none
+	 */
+	const seenOf = function( at ) {
+
+		if( timed( at ) !== true )
+			return '';
+
+		const iso = isoOf( at );
+
+		return kit.el( 'time', { datetime : iso, title : kit.stamp( iso ), text : ago( at ) } );
+	};
+
+	/**
+	 *	@param		{number}	at							A unix time, 0 for none
+	 *
+	 *	@return		{Array|string}						The day and the time of day, and how long ago; '' for none
+	 */
+	const timeOf = function( at ) {
+
+		if( timed( at ) !== true )
+			return '';
+
+		const iso = isoOf( at );
+
+		return [ kit.el( 'time', { datetime : iso, text : kit.stamp( iso ) } ), ' (', ago( at ), ')' ];
+	};
+
+	/**
+	 *	A version as the status has it. One that is older than the version of this site is marked by more than its colour: a sign, and a sentence that is read where the sign is not seen
+	 *
+	 *	@param		{string|null}	version
+	 *	@param		{boolean}		older				Whether the website runs an older version than this site
+	 *	@param		{string}		own					The version of this site
+	 *
+	 *	@return		{Object|string}
+	 */
+	const versionOf = function( version, older, own ) {
+
+		if( version === null || version === '' )
+			return '';
+
+		if( older !== true )
+			return version;
+
+		const said = kit.t( 'sites.older', own );
+
+		return kit.el( 'span', { class : 'ver older', title : said }, version, kit.el( 'span', { class : 'ver-sign', 'aria-hidden' : 'true', text : ' ↓' } ), kit.el( 'span', { class : 'ver-note', text : said } ) );
+	};
+
+	/**
+	 *	@param		{*}				body						The answer of an action that has the versions of this site
+	 *
+	 *	@return		{Object}									nino and php of this site, '' for one that the answer does not have
+	 */
+	const ownOf = function( body ) {
+
+		const own = body !== null && typeof body === 'object' && body.own !== null && typeof body.own === 'object' ? body.own : {};
+
+		return { nino : typeof own.nino === 'string' ? own.nino : '', php : typeof own.php === 'string' ? own.php : '' };
+	};
+
+	/**
+	 *	A line of the versions in a cell that has both: the name of the version and the version - nothing for a version the website did not report
+	 *
+	 *	@param		{string}	word						The key of the word of the version, Nino or PHP
+	 *	@param		{string|null}	version
+	 *	@param		{boolean}		older
+	 *	@param		{string}		own
+	 *
+	 *	@return		{Object|null}
+	 */
+	const versionLine = function( word, version, older, own ) {
+		return version === null ? null : kit.el( 'div', {}, kit.el( 'span', { class : 'muted', text : kit.t( word )+ ' ' } ), versionOf( version, older, own ) );
+	};
+
+	// The ranks of the forms of a version, as the order of the versions of PHP has them: a form that is none is below them all, a number counts as the plain release
+	const FORMS = { dev : 0, alpha : 1, a : 1, beta : 2, b : 2, RC : 3, rc : 3, '#' : 4, pl : 5, p : 5 };
+
+	/**
+	 *	@param		{string}	part
+	 *
+	 *	@return		{number}									The rank of a part that is no number
+	 */
+	const formOf = function( part ) {
+		return /^[0-9]+$/.test( part ) === true ? FORMS['#'] : ( Object.hasOwn( FORMS, part ) === true ? FORMS[part] : -1 );
+	};
+
+	/**
+	 *	The order of two versions by the sequence of their numbers, as PHP's version_compare() has it: 2.0.9 is before 2.0.10, and 2.0.0-dev before 2.0.0
+	 *
+	 *	@param		{string}	x
+	 *	@param		{string}	y
+	 *
+	 *	@return		{number}									-1, 0 or 1
+	 */
+	const versionOrder = function( x, y ) {
+
+		const split = function( text ) {
+			return text.replace( /[-_+]/g, '.' ).replace( /([0-9])([^0-9.])/g, '$1.$2' ).replace( /([^0-9.])([0-9])/g, '$1.$2' ).split( '.' ).filter( function( part ) { return part !== '' } );
+		};
+		const a = split( x );
+		const b = split( y );
+
+		for( let at = 0; at < Math.max( a.length, b.length ); at++ ) {
+
+			// One goes on and the other does not: more numbers are more, a form (2.0.0-dev) is less than the plain release and a patch level (2.0.0-pl1) more
+			if( a[at] === undefined || b[at] === undefined ) {
+
+				const rest = a[at] === undefined ? b[at] : a[at];
+				const sign = /^[0-9]+$/.test( rest ) === true || formOf( rest ) >= FORMS['#'] ? 1 : -1;
+
+				return a[at] === undefined ? -sign : sign;
+			}
+
+			const numbers = /^[0-9]+$/.test( a[at] ) === true && /^[0-9]+$/.test( b[at] ) === true;
+			const diff = numbers === true ? Number( a[at] ) - Number( b[at] ) : formOf( a[at] ) - formOf( b[at] );
+
+			if( diff !== 0 )
+				return diff < 0 ? -1 : 1;
+		}
+
+		return 0;
+	};
+
 	// --- The actions: the key and the deletion ---------------------------------------------------------------------------
 
 	/**
@@ -167,17 +417,51 @@
 		} );
 	};
 
+	/**
+	 *	Ask a website for its status at once. A refusal is said in a toast with the sentence of its code (the website was asked a moment ago, another fetch runs, the website has no key) and nothing is asked a second time: the person presses the button once more
+	 *
+	 *	@param		{Object}	inner
+	 *	@param		{Object}	site						As crm-sites/list has it
+	 *
+	 *	@return		{Promise}									The answer of the action (status, own); null where it was refused
+	 */
+	const fetchNow = function( inner, site ) {
+
+		return inner.api( 'crm-sites/fetch', { id : site.id } ).then( function( answer ) {
+
+			if( answer.ok !== true ) {
+				kit.failed( answer, 'sites.error-fetch' );
+				return null;
+			}
+
+			return answer.body;
+		} );
+	};
+
 	// --- The list of all websites ---------------------------------------------------------------------------------------
 
 	/**
 	 *	@param		{string}	key
 	 *
-	 *	@return		{Function}								The order of the list by a column: a day or a text that is empty comes last, whichever way the list runs
+	 *	@return		{Function}								The order of the list by a column: a day, a version or a text that is empty comes last, whichever way the list runs; the status is ordered by how bad it is, the versions by the sequence of their numbers
 	 */
 	const order = function( key ) {
 
 		const value = function( site ) {
-			return key === 'client' ? clientName( site.client ).toLowerCase() : ( key === 'host' ? site.host : ( key === 'state' ? String( STATES.indexOf( site.state ) ) : ( key === 'golive' ? site.golive : site.domain_until ) ) );
+
+			const status = statusOf( site );
+
+			switch( key ) {
+				case 'client' : return clientName( site.client ).toLowerCase();
+				case 'host' : return site.host;
+				case 'state' : return STATES.indexOf( site.state );
+				case 'golive' : return site.golive;
+				case 'status' : return status.state === 'never' ? '' : STATUSES.findIndex( function( one ) { return one[0] === status.state } );
+				case 'seen' : return status.success === 0 ? '' : status.success;
+				case 'nino' : return status.nino ?? '';
+				case 'php' : return status.php ?? '';
+				default : return site.domain_until;
+			}
 		};
 
 		return function( a, b ) {
@@ -188,7 +472,14 @@
 			if( x === '' || y === '' )
 				return x === y ? 0 : ( x === '' ? 1 : -1 );
 
-			return x.localeCompare( y ) * own.dir || a.host.localeCompare( b.host );
+			let diff;
+
+			if( typeof x === 'number' )
+				diff = x - y;
+			else
+				diff = key === 'nino' || key === 'php' ? versionOrder( x, y ) : x.localeCompare( y );
+
+			return diff * own.dir || a.host.localeCompare( b.host );
 		};
 	};
 
@@ -235,7 +526,9 @@
 			return query === '' || ( site.host+ ' '+ clientName( site.client )+ ' '+ ( site.client === null ? '' : site.client.number )+ ' '+ site.package ).toLowerCase().includes( query );
 		} ).sort( order( own.sort ) );
 		const redraw = function( typing ) { inner.keepSearch( shown.draw, typing ) };
-		const heading = function( key, label ) { return inner.sortHead( own, key, label, false, redraw, 1 ) };
+		// The status is first sorted the worst first: what needs a look is on top
+		const heading = function( key, label ) { return inner.sortHead( own, key, label, false, redraw, key === 'status' ? -1 : 1 ) };
+		const mine = ownOf( body );
 		const stop = function( event ) { event.stopPropagation() };
 
 		inner.reveal();
@@ -252,17 +545,25 @@
 			inner.main.appendChild( kit.el( 'p', { class : 'state-note', id : 'sites-division', text : kit.t( division === '' ? 'sites.division-none' : 'sites.division-some' ) } ) );
 
 		kit.append( inner.main, [ inner.cardList( kit.el( 'div', { class : 'card wrap-x' }, kit.el( 'table', { class : 'tbl', id : 'sites' },
-			kit.el( 'thead', {}, kit.el( 'tr', {}, heading( 'client', kit.t( 'column.client' ) ), heading( 'host', kit.t( 'sites.column-host' ) ), heading( 'state', kit.t( 'sites.column-state' ) ), heading( 'golive', kit.t( 'sites.column-golive' ) ), heading( 'until', kit.t( 'sites.column-until' ) ) ) ),
+			kit.el( 'thead', {}, kit.el( 'tr', {}, heading( 'client', kit.t( 'column.client' ) ), heading( 'host', kit.t( 'sites.column-host' ) ), heading( 'state', kit.t( 'sites.column-state' ) ), heading( 'status', kit.t( 'sites.column-status' ) ), heading( 'seen', kit.t( 'sites.column-seen' ) ), heading( 'nino', kit.t( 'sites.column-nino' ) ), heading( 'php', kit.t( 'sites.column-php' ) ),
+				heading( 'golive', kit.t( 'sites.column-golive' ) ), heading( 'until', kit.t( 'sites.column-until' ) ) ) ),
 			kit.el( 'tbody', {}, rows.length === 0
-				? kit.el( 'tr', { class : 'plain' }, kit.el( 'td', { colspan : '5', class : 'muted', text : kit.t( body.sites.length === 0 ? ( writes() === true ? 'sites.empty-new' : 'sites.empty' ) : 'sites.none' ) } ) )
+				? kit.el( 'tr', { class : 'plain' }, kit.el( 'td', { colspan : '9', class : 'muted', text : kit.t( body.sites.length === 0 ? ( writes() === true ? 'sites.empty-new' : 'sites.empty' ) : 'sites.none' ) } ) )
 				: rows.map( function( site ) {
+
+					const status = statusOf( site );
+
 					return kit.el( 'tr', { dataset : { id : site.id }, on : { click : function() { wn.location.hash = '#website-'+ site.id } } },
-						kit.el( 'td', {}, site.client === null ? '' : kit.link( '#client-'+ site.client.id, clientName( site.client ), { on : { click : stop } } ) ),
+						kit.el( 'td', { class : 'wrap' }, site.client === null ? '' : kit.link( '#client-'+ site.client.id, clientName( site.client ), { on : { click : stop } } ) ),
 						kit.el( 'td', { class : 'wrap' }, kit.link( '#website-'+ site.id, site.host ) ),
 						kit.el( 'td', {}, stateBadge( site ) ),
+						kit.el( 'td', {}, statusBadge( status ) ),
+						kit.el( 'td', {}, seenOf( status.success ) ),
+						kit.el( 'td', { class : 'num' }, versionOf( status.nino, status.older.nino, mine.nino ) ),
+						kit.el( 'td', { class : 'num' }, versionOf( status.php, status.older.php, mine.php ) ),
 						kit.el( 'td', { class : 'num', text : site.golive === '' ? '' : kit.dmy( site.golive ) } ),
-						kit.el( 'td', { class : 'num' }, untilOf( site ) ) );
-				} ) ) ) ), 'websites', [ 'who', 'id', 'state', 'date:l', 'sub:l' ], own, redraw ) ] );
+						kit.el( 'td', { class : 'num until' }, untilOf( site ) ) );
+				} ) ) ) ), 'websites', [ 'who', 'id', 'state', 'status', 'seen', 'nino:l', 'php:l', 'date:l', 'sub:l' ], own, redraw ) ] );
 	};
 
 	// A change of the division of the rail draws the list that is open once more: the rail's switch is the filter
@@ -491,7 +792,7 @@
 				return;
 			}
 
-			drawOne( inner, { site : site, clients : answers[1].body.clients, editing : false, info : null } );
+			drawOne( inner, { site : site, clients : answers[1].body.clients, own : ownOf( answers[0].body ), editing : false, info : null, status : null } );
 		} );
 	};
 
@@ -511,12 +812,34 @@
 
 			kit.unsaver( 'site' );
 
+			// The button asks the website for its status at once, and is shut while the question is asked: a second press is not a second question. A website with no key cannot be asked
+			const fetching = writes() !== true || site.key_set !== true ? null : kit.el( 'button', { type : 'button', class : 'btn', id : 'site-fetch', text : kit.t( 'sites.fetch' ), on : { click : function() {
+
+				fetching.disabled = true;
+
+				fetchNow( inner, site ).then( function( body ) {
+
+					if( inner.alive() !== true )
+						return;
+
+					fetching.disabled = false;
+
+					if( body === null )
+						return;
+
+					site.status = body.status;
+					view.own = ownOf( body );
+					view.status.replaceWith( view.status = statusCard( view ) );
+					kit.toast( kit.t( 'sites.fetched' ) );
+				} );
+			} } } );
 			const buttons = writes() !== true ? null : kit.el( 'div', { class : 'actions top' },
 				kit.el( 'button', { type : 'button', class : 'btn', id : 'site-edit', text : kit.t( 'sites.edit' ), on : { click : function() {
 					view.editing = true;
 					view.info.replaceWith( view.info = infoCard( inner, view ) );
 					view.info.querySelector( 'input' ).focus();
 				} } } ),
+				fetching,
 				kit.el( 'button', { type : 'button', class : 'btn', id : 'site-key', text : kit.t( 'sites.key-make' ), on : { click : function() {
 					makeKey( inner, site ).then( function( at ) {
 
@@ -586,6 +909,9 @@
 
 				if( inner.alive() === true ) {
 					view.site = answer.body.site;
+
+					// The answer of a save is the website as the directory has it, with no status: what the website reported stays
+					view.site.status = site.status;
 					view.site.client = view.clients.find( function( client ) { return client.id === view.site.client_id } ) ?? site.client;
 					view.editing = false;
 					drawOne( inner, view );
@@ -605,6 +931,129 @@
 	};
 
 	/**
+	 *	@param		{number}	bytes
+	 *
+	 *	@return		{string}									The size in the unit that fits, with the decimal sign of the language
+	 */
+	const sizeOf = function( bytes ) {
+
+		const units = [ 'B', 'KB', 'MB', 'GB', 'TB' ];
+		let value = bytes;
+		let at = 0;
+
+		while( value >= 1024 && at < units.length - 1 ) {
+			value /= 1024;
+			at++;
+		}
+
+		const text = at === 0 ? String( value ) : ( Math.round( value * 10 ) / 10 ).toFixed( 1 );
+
+		return ( kit.format.locale() === 'de_DE' ? text.replace( '.', ',' ) : text )+ ' '+ units[at];
+	};
+
+	/**
+	 *	One finding of a website. A sentence is the package's own, where it has one; the key stands beside it where the key says more (the directory of a manifest), and alone with a note that it is the website's where the package has no sentence - the
+	 *	sentence of the website itself is never in the status, and never shown
+	 *
+	 *	@param		{string}	key
+	 *
+	 *	@return		{Object}
+	 */
+	const findingOf = function( key ) {
+
+		const begun = FINDING_BEGINS.find( function( one ) { return key.startsWith( one[0] ) } );
+		const word = Object.hasOwn( FINDINGS, key ) === true ? FINDINGS[key] : ( begun === undefined ? null : begun[1] );
+
+		if( word === null )
+			return kit.el( 'li', { dataset : { finding : key } }, kit.el( 'code', { text : key } ), ' ', kit.el( 'span', { class : 'muted', text : kit.t( 'sites.finding-note' ) } ) );
+
+		return kit.el( 'li', { dataset : { finding : key } }, kit.t( word ), begun === undefined ? null : [ ' ', kit.el( 'code', { text : key } ) ] );
+	};
+
+	/**
+	 *	The facts a website reported, each as a line: a number, or - where the website had none - that it is not known
+	 *
+	 *	@param		{Object}	facts
+	 *
+	 *	@return		{Array}										Pairs for kit.kv()
+	 */
+	const factsOf = function( facts ) {
+
+		const known = function( value ) { return Number.isInteger( value ) === true && value >= 0 };
+		const number = function( name ) { return known( facts[name] ) === true ? String( facts[name] ) : kit.t( 'sites.fact-unknown' ) };
+		const age = facts.backupAge;
+		const days = known( age ) === false ? kit.t( 'sites.fact-unknown' ) : ( age === 0 ? kit.t( 'sites.fact-today' ) : ( age === 1 ? kit.t( 'sites.ago-day' ) : kit.t( 'sites.ago-days', age ) ) );
+
+		return [
+			[ kit.t( 'sites.fact-backup' ), days ],
+			[ kit.t( 'sites.fact-log' ), number( 'logErrors' ) ],
+			[ kit.t( 'sites.fact-mail' ), known( facts.mailFailed ) === false ? kit.t( 'sites.fact-unknown' ) : kit.t( facts.mailFailed > 0 ? 'sites.fact-yes' : 'sites.fact-no' ) ],
+			[ kit.t( 'sites.fact-locked' ), number( 'locked' ) ],
+			[ kit.t( 'sites.fact-refused' ), number( 'refused' ) ],
+			[ kit.t( 'sites.fact-disk' ), known( facts.diskFree ) === true && known( facts.diskTotal ) === true ? kit.t( 'sites.fact-disk-of', sizeOf( facts.diskFree ), sizeOf( facts.diskTotal ) ) : kit.t( 'sites.fact-unknown' ) ],
+		];
+	};
+
+	/**
+	 *	The key of the sentence for the state of a website. A website that was never asked has three: the run asks only websites that are live and have a key, so the sentence says what the person waits for - the key to be made, or the
+	 *	website to go live, which the button of the owner does not wait for
+	 *
+	 *	@param		{Object}	site
+	 *	@param		{Object}	status					As statusOf() has it
+	 *
+	 *	@return		{string}
+	 */
+	const aboutKey = function( site, status ) {
+
+		if( status.state !== 'never' )
+			return 'sites.about-'+ status.state;
+
+		if( site.key_set !== true )
+			return 'sites.about-never-keyless';
+
+		return site.state === 'live' ? 'sites.about-never' : 'sites.about-never-idle';
+	};
+
+	/**
+	 *	The status of one website: the state with a sentence of its own, what it comes from (an answer that is none has its causes, a redirect what to do), when it began and was tried and reached, the versions, and - of an answer that the website gave
+	 *	once - the findings and the facts it reported. A text of the website is in none of it
+	 *
+	 *	@param		{Object}	view						site and own
+	 *
+	 *	@return		{Object}
+	 */
+	const statusCard = function( view ) {
+
+		const status = statusOf( view.site );
+		const mine = view.own ?? ownOf( null );
+		const answered = status.success > 0;
+		const about = [ kit.el( 'p', { class : 'status-about', id : 'site-status-about', text : kit.t( aboutKey( view.site, status ) ) } ) ];
+
+		if( status.state === 'invalid' )
+			about.push( kit.el( 'p', { class : 'status-about' }, kit.t( 'sites.causes' ) ), kit.el( 'ul', { class : 'status-list', id : 'site-status-causes' }, CAUSES.map( function( key ) { return kit.el( 'li', { text : kit.t( key ) } ) } ) ) );
+
+		const kids = [
+			kit.el( 'h3', { text : kit.t( 'sites.column-status' ) } ),
+			kit.el( 'div', { id : 'site-status-head' }, statusBadge( status ), about ),
+			kit.kv( [
+				[ kit.t( status.state === 'unreachable' ? 'sites.s-detail' : 'sites.s-code' ), status.state === 'unreachable' || status.state === 'http' || status.state === 'redirect' ? status.detail : '' ],
+				[ kit.t( 'sites.s-since' ), timeOf( status.since ) ],
+				[ kit.t( 'sites.s-tried' ), timeOf( status.tried ) ],
+				[ kit.t( 'sites.column-seen' ), timeOf( status.success ) ],
+				[ kit.t( 'sites.column-nino' ), versionOf( status.nino, status.older.nino, mine.nino ) ],
+				[ kit.t( 'sites.column-php' ), versionOf( status.php, status.older.php, mine.php ) ],
+			] ),
+		];
+
+		// What a website reported is shown once it has reported: findings and facts are what it said last
+		if( answered === true )
+			kids.push( kit.el( 'h3', { class : 'sub', text : kit.t( 'sites.findings' ) } ), status.findings.length === 0 ? kit.el( 'p', { class : 'state-note', id : 'site-findings-none', text : kit.t( 'sites.findings-none' ) } ) : kit.el( 'ul', { class : 'status-list', id : 'site-findings' }, status.findings.map( findingOf ) ),
+				kit.el( 'h3', { class : 'sub', text : kit.t( 'sites.facts' ) } ), kit.el( 'div', { id : 'site-facts' }, kit.kv( factsOf( status.facts ) ) ) );
+
+		return kit.el( 'div', { class : 'card pad', id : 'site-status' }, kids );
+	};
+
+	/**
 	 *	@param		{Object}	inner
 	 *	@param		{Object}	view
 	 *
@@ -621,6 +1070,8 @@
 
 		view.info = infoCard( inner, view );
 		inner.main.appendChild( view.info );
+		view.status = statusCard( view );
+		inner.main.appendChild( view.status );
 	};
 
 	// --- The tab of the card of a client --------------------------------------------------------------------------------
@@ -655,12 +1106,31 @@
 
 				const can = writes() === true;
 				const sites = answer.body.sites;
+				const mine = ownOf( answer.body );
 				const rows = sites.map( function( site ) {
+
+					const status = statusOf( site );
 
 					const name = function( word ) { return word+ ' '+ site.host };
 					const edit = kit.iconButton( 'pencil', kit.t( 'sites.edit' ), { class : 'btn sm quiet', id : 'site-edit-'+ site.id, on : { click : function() { wn.location.hash = '#website-'+ site.id } } } );
 					const key = kit.el( 'button', { type : 'button', class : 'btn sm', id : 'site-key-'+ site.id, text : kit.t( 'sites.key-make' ), 'aria-label' : name( kit.t( 'sites.key-make' ) ), on : { click : function() {
 						makeKey( inner, site ).then( function( at ) { if( at !== '' && inner.alive() === true ) fill( '#site-key-'+ site.id ) } );
+					} } } );
+					// A website with no key cannot be asked; the button is shut while the question is asked, and the list is drawn anew with the new status after it
+					const get = kit.el( 'button', { type : 'button', class : 'btn sm', id : 'site-fetch-'+ site.id, text : kit.t( 'sites.fetch' ), 'aria-label' : name( kit.t( 'sites.fetch' ) ), on : { click : function() {
+
+						get.disabled = true;
+
+						fetchNow( inner, site ).then( function( body ) {
+
+							if( inner.alive() !== true )
+								return;
+
+							if( body === null )
+								get.disabled = false;
+							else
+								fill( '#site-fetch-'+ site.id );
+						} );
 					} } } );
 					const remove = kit.iconButton( 'trash-2', kit.t( 'sites.delete' ), { class : 'btn sm quiet', danger : true, id : 'site-delete-'+ site.id, on : { click : function() {
 						erase( inner, site ).then( function( gone ) { if( gone === true && inner.alive() === true ) fill( '' ) } );
@@ -672,20 +1142,22 @@
 					return kit.el( 'tr', { dataset : { id : site.id }, on : { click : function() { wn.location.hash = '#website-'+ site.id } } },
 						kit.el( 'td', { class : 'wrap' }, kit.link( '#website-'+ site.id, site.host ) ),
 						kit.el( 'td', {}, stateBadge( site ) ),
+						kit.el( 'td', {}, statusBadge( status ), status.success > 0 ? kit.el( 'div', { class : 'seen' }, seenOf( status.success ) ) : null ),
+						kit.el( 'td', { class : 'num' }, versionLine( 'sites.column-nino', status.nino, status.older.nino, mine.nino ), versionLine( 'sites.column-php', status.php, status.older.php, mine.php ) ),
 						kit.el( 'td', { class : 'num', text : site.golive === '' ? '' : kit.dmy( site.golive ) } ),
-						kit.el( 'td', { class : 'num' }, untilOf( site ) ),
+						kit.el( 'td', { class : 'num until' }, untilOf( site ) ),
 						kit.el( 'td', { class : 'wrap', text : keyOf( site ) } ),
-						kit.el( 'td', { class : 'acts', on : { click : function( event ) { event.stopPropagation() } } }, can === true ? [ edit, ' ', key, ' ', remove ] : null ) );
+						kit.el( 'td', { class : 'acts', on : { click : function( event ) { event.stopPropagation() } } }, can === true ? [ edit, ' ', site.key_set === true ? [ get, ' ' ] : null, key, ' ', remove ] : null ) );
 				} );
 
 				kit.append( box, [
 					can === true && client.active === true ? kit.el( 'div', { class : 'actions top' }, kit.link( '#websites-new-k'+ client.id, kit.t( 'sites.new' ), { class : 'btn primary', id : 'client-site-new' } ) ) : null,
 					kit.cardList( kit.el( 'div', { class : 'card wrap-x' }, kit.el( 'table', { class : 'tbl', id : 'client-sites-list' },
-						kit.el( 'thead', {}, kit.el( 'tr', {}, kit.el( 'th', { scope : 'col', text : kit.t( 'sites.column-host' ) } ), kit.el( 'th', { scope : 'col', text : kit.t( 'sites.column-state' ) } ), kit.el( 'th', { scope : 'col', text : kit.t( 'sites.column-golive' ) } ),
+						kit.el( 'thead', {}, kit.el( 'tr', {}, kit.el( 'th', { scope : 'col', text : kit.t( 'sites.column-host' ) } ), kit.el( 'th', { scope : 'col', text : kit.t( 'sites.column-state' ) } ), kit.el( 'th', { scope : 'col', text : kit.t( 'sites.column-status' ) } ), kit.el( 'th', { scope : 'col', text : kit.t( 'sites.column-versions' ) } ), kit.el( 'th', { scope : 'col', text : kit.t( 'sites.column-golive' ) } ),
 							kit.el( 'th', { scope : 'col', text : kit.t( 'sites.column-until' ) } ), kit.el( 'th', { scope : 'col', text : kit.t( 'sites.column-key' ) } ), kit.el( 'th', { scope : 'col' } ) ) ),
 						kit.el( 'tbody', {}, rows.length === 0
-							? kit.el( 'tr', { class : 'plain' }, kit.el( 'td', { colspan : '6', class : 'muted', text : kit.t( 'sites.client-empty' ) } ) )
-							: rows ) ) ), 'client-websites', [ 'id', 'state', 'date:l', 'sub:l', 'key', 'acts' ] ) ] );
+							? kit.el( 'tr', { class : 'plain' }, kit.el( 'td', { colspan : '8', class : 'muted', text : kit.t( 'sites.client-empty' ) } ) )
+							: rows ) ) ), 'client-websites', [ 'id', 'state', 'status', 'ver', 'date:l', 'sub:l', 'key', 'acts' ] ) ] );
 
 				if( typeof focus === 'string' ) {
 

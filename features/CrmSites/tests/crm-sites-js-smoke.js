@@ -1,7 +1,7 @@
 /**
  *	Nino features
  *	crm-sites-js-smoke.js		What the script of the package crm-sites does on the surface of the CRM, over the stand-in of the kernel's tests/harness.js: the real files of the surface (Crm/Surface/assets), the real script of
- *								the package, the real words of both, the answers of the four actions as the server of the package gives them.
+ *								the package, the real words of both, the answers of the actions as the server of the package gives them.
  *
  *								A. the script: it compiles, builds no markup from data, sets no style and no handler as an attribute, names no other package, posts to its own actions, and keeps the key of a website nowhere
  *								B. what it registers: a page, an entry of the rail, a tab of the card of a client, a need of the overview, a line of the test phase
@@ -11,6 +11,8 @@
  *								F. the key: the question, the answer that goes into the dialog and into nothing else, the sentence that says where it belongs
  *								G. the tab of a client and the need of the overview
  *								H. both languages, the words of every key, and what a person typed - markup and all - that stays text
+ *								I. the status of the websites: the badge of each state, the page of a website with its states, causes, findings and facts, how long ago, the versions and the one that is older, the sort of the new columns, the button
+ *								   Jetzt abrufen on the page and in the tab with its refusals, an answer with no status and a status that is none
  *
  *	Usage: node features/CrmSites/tests/crm-sites-js-smoke.js
  *	       NINO_ROOT=../nino node features/CrmSites/tests/crm-sites-js-smoke.js
@@ -23,6 +25,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const { execFileSync } = require('child_process');
 
 const root = fs.realpathSync( process.env.NINO_ROOT || path.join( __dirname, '../../..' ) );
 const { check, done, load, fire, element, documentOf, matches } = require( path.join( root, 'tests/harness.js' ) );
@@ -477,18 +480,29 @@ const site = function( id, host, state, more ) {
 	return Object.assign( { id : id, client_id : 1, host : host, state : state, golive : '', package : '', domain_until : '', note : '', key_set : false, key_set_at : '', created_at : '2026-10-01T09:00:00Z', updated_at : '2026-10-01T09:00:00Z' }, more || {} );
 };
 
+// The status of a website as the server of the package gives it (Status::view()): the times are unix seconds, older says for each version whether it is older than the one of this site (own). The clock of the page is the browser's, so the times are
+// counted from the moment the suite runs
+const STAMP = Math.floor( Date.now() / 1000 );
+const MINE = { nino : '2.0.10', php : '8.3.6' };
+const FACTS = { backupAge : 2, logErrors : 0, mailFailed : 0, locked : 1, refused : 0, diskFree : 5368709120, diskTotal : 21474836480 };
+const NO_FACTS = { backupAge : null, logErrors : null, mailFailed : null, locked : null, refused : null, diskFree : null, diskTotal : null };
+const NEVER = { state : 'never', since : 0, tried : 0, success : 0, detail : '', nino : null, php : null, rank : 0, findings : [], facts : NO_FACTS, maintenance : false, older : { nino : false, php : false } };
+const status = function( state, more ) {
+	return Object.assign( { state : state, since : STAMP - 7200, tried : STAMP - 300, success : STAMP - 300, detail : '', nino : '2.0.9', php : '8.3.6', rank : 0, findings : [], facts : FACTS, maintenance : false, older : { nino : true, php : false } }, more || {} );
+};
+
 // Today in the world is 2026-11-24: a domain 6 days off, one that ran out, one far off, one of a website that has ended
 const SITES = [
-	site( 11, 'www.nordlicht.example', 'live', { golive : '2026-03-31', package : 'Business 5', domain_until : '2026-11-30', note : 'Line one\n<b>two</b>', key_set : true, key_set_at : '2026-10-05T10:00:00Z' } ),
-	site( 12, 'blog.nordlicht.example', 'planned', { golive : '2027-01-15', domain_until : '2027-06-01' } ),
-	site( 13, 'tom.example', 'live', { client_id : 2, domain_until : '2026-11-20' } ),
-	site( 14, 'ohne.example', 'ended', { client_id : 3, domain_until : '2026-01-01' } ),
+	site( 11, 'www.nordlicht.example', 'live', { golive : '2026-03-31', package : 'Business 5', domain_until : '2026-11-30', note : 'Line one\n<b>two</b>', key_set : true, key_set_at : '2026-10-05T10:00:00Z', status : status( 'ok' ) } ),
+	site( 12, 'blog.nordlicht.example', 'planned', { golive : '2027-01-15', domain_until : '2027-06-01', status : NEVER } ),
+	site( 13, 'tom.example', 'live', { client_id : 2, domain_until : '2026-11-20', key_set : true, key_set_at : '2026-10-05T10:00:00Z', status : status( 'unreachable', { detail : 'the request failed', success : STAMP - 3 * 86400, nino : '2.0.10', php : '8.4.1', older : { nino : false, php : false } } ) } ),
+	site( 14, 'ohne.example', 'ended', { client_id : 3, domain_until : '2026-01-01', status : status( 'invalid', { success : 0, nino : null, php : null, facts : NO_FACTS, older : { nino : false, php : false } } ) } ),
 ];
 const CLIENT_OF = { 1 : OWNER, 2 : TOM, 3 : THREE };
 const withClient = function( one ) { return Object.assign( {}, one, { client : CLIENT_OF[one.client_id] } ) };
 
 const listBody = function( over ) {
-	return Object.assign( { sites : SITES.map( withClient ), limit : 50, can : { write : true } }, over || {} );
+	return Object.assign( { sites : SITES.map( withClient ), limit : 50, can : { write : true }, own : MINE }, over || {} );
 };
 
 const answers = function( over ) {
@@ -497,7 +511,7 @@ const answers = function( over ) {
 
 	return server( Object.assign( {
 		'crm-sites/list' : function() { return ok( listBody() ) },
-		'crm-sites/client' : function( data ) { return ok( { client : CLIENT_OF[data.client_id], sites : SITES.filter( function( one ) { return String( one.client_id ) === data.client_id } ), limit : 50, can : { write : true } } ) },
+		'crm-sites/client' : function( data ) { return ok( { client : CLIENT_OF[data.client_id], sites : SITES.filter( function( one ) { return String( one.client_id ) === data.client_id } ), limit : 50, can : { write : true }, own : MINE } ) },
 		'crm-sites/save' : function( data ) { return ok( { site : Object.assign( {}, site( data.id === undefined ? 99 : Number( data.id ), data.host, data.state ), data, { client_id : Number( data.client_id ), id : data.id === undefined ? 99 : Number( data.id ) } ), created : data.id === undefined } ) },
 		'crm-sites/delete' : function( data ) { return ok( { deleted : Number( data.id ) } ) },
 		'crm-sites/key' : function( data ) { return ok( { id : Number( data.id ), key : KEY, key_set_at : '2026-11-24T12:00:00Z' } ) },
@@ -548,20 +562,20 @@ const holds = function( w, needle ) {
 	const rowOf = function( world, id ) { return rowsOf( world ).find( function( row ) { return row.dataset.id === String( id ) } ) };
 	const cell = function( world, id, at ) { return rowOf( world, id ).querySelectorAll( 'td' )[at] };
 	const column = function( world, at ) { return rowsOf( world ).map( function( row ) { return textOf( row.querySelectorAll( 'td' )[at] ).trim() } ) };
-	check( 'the page asks for the list once and draws a table of its own: the client, the host, the state, the go-live and the day the domain is paid until - the hosts by name, as the page sorts them first',
-		w.all( 'crm-sites/list' ).length === 1 && inMain( w, '#sites thead th' ).map( function( head ) { return textOf( head ).replace( / [↑↓]$/, '' ) } ).join( '|' ) === [ texts['column.client'], texts['sites.column-host'], texts['sites.column-state'], texts['sites.column-golive'], texts['sites.column-until'] ].join( '|' )
+	check( 'the page asks for the list once and draws a table of its own: the client, the host, the state, the status, when it was reached, the versions of Nino and PHP, the go-live and the day the domain is paid until - the hosts by name, as the page sorts them first',
+		w.all( 'crm-sites/list' ).length === 1 && inMain( w, '#sites thead th' ).map( function( head ) { return textOf( head ).replace( / [↑↓]$/, '' ) } ).join( '|' ) === [ texts['column.client'], texts['sites.column-host'], texts['sites.column-state'], texts['sites.column-status'], texts['sites.column-seen'], texts['sites.column-nino'], texts['sites.column-php'], texts['sites.column-golive'], texts['sites.column-until'] ].join( '|' )
 		&& column( w, 1 ).join( '|' ) === 'blog.nordlicht.example|ohne.example|tom.example|www.nordlicht.example' );
 	check( '...a row is a link to its website and to its client, carries its id, and a click on the row goes there; the table is cards on the phone with the names of its cells', rowsOf( w ).every( function( row ) { return all( row, 'a' ).some( function( one ) { return one.getAttribute( 'href' ) === '#website-'+ row.dataset.id } ) } )
-		&& all( rowOf( w, 11 ), 'a' ).some( function( one ) { return one.getAttribute( 'href' ) === '#client-1' && textOf( one ) === 'Nordlicht Records GmbH' } ) && inMain( w, '#sites' )[0].dataset.cards === 'websites' && rowOf( w, 11 ).querySelectorAll( 'td' ).map( function( one ) { return one.dataset.col } ).join() === 'who,id,state,date,sub' );
-	check( '...a client with no title is called by its number, the state is a badge with its word, the days are written d.m.Y', textOf( cell( w, 14, 0 ) ) === 'K-0003' && textOf( all( rowOf( w, 11 ), '.badge' )[0] ) === texts['sites.state-live'] && textOf( all( rowOf( w, 12 ), '.badge' )[0] ) === texts['sites.state-planned'] && textOf( cell( w, 11, 3 ) ) === '31.03.2026' && textOf( cell( w, 12, 3 ) ) === '15.01.2027' );
-	check( '...a domain that runs out within 30 days and one that has run out have a word beside the day, one of a website that has ended has none, one that is far off has none', textOf( cell( w, 11, 4 ) ).includes( texts['sites.until-soon'] ) && textOf( cell( w, 13, 4 ) ).includes( texts['sites.until-over'] )
-		&& textOf( cell( w, 14, 4 ) ) === '01.01.2026' && textOf( cell( w, 12, 4 ) ) === '01.06.2027' );
+		&& all( rowOf( w, 11 ), 'a' ).some( function( one ) { return one.getAttribute( 'href' ) === '#client-1' && textOf( one ) === 'Nordlicht Records GmbH' } ) && inMain( w, '#sites' )[0].dataset.cards === 'websites' && rowOf( w, 11 ).querySelectorAll( 'td' ).map( function( one ) { return one.dataset.col } ).join() === 'who,id,state,status,seen,nino,php,date,sub' );
+	check( '...a client with no title is called by its number, the state is a badge with its word, the days are written d.m.Y', textOf( cell( w, 14, 0 ) ) === 'K-0003' && textOf( all( rowOf( w, 11 ), '.badge' )[0] ) === texts['sites.state-live'] && textOf( all( rowOf( w, 12 ), '.badge' )[0] ) === texts['sites.state-planned'] && textOf( cell( w, 11, 7 ) ) === '31.03.2026' && textOf( cell( w, 12, 7 ) ) === '15.01.2027' );
+	check( '...a domain that runs out within 30 days and one that has run out have a word beside the day, one of a website that has ended has none, one that is far off has none', textOf( cell( w, 11, 8 ) ).includes( texts['sites.until-soon'] ) && textOf( cell( w, 13, 8 ) ).includes( texts['sites.until-over'] )
+		&& textOf( cell( w, 14, 8 ) ) === '01.01.2026' && textOf( cell( w, 12, 8 ) ) === '01.06.2027' );
 	check( '...the head says how many, and offers a new website to an account that may write', hasText( inMain( w, '.head .sub' )[0], texts['sites.count'].replace( '%s', '4' ) ) && inMain( w, '#sites-new' )[0].getAttribute( 'href' ) === '#websites-new' );
 
 	const heads = function( world ) { return inMain( world, '#sites thead button' ) };
 	click( w, heads( w ).find( function( one ) { return one.dataset.sort === 'until' } ) );
 	await settle();
-	check( 'the head of a column sorts by it and says so: the days in order, a row with no day last, the head carries aria-sort', column( w, 1 ).join( '|' ) === 'ohne.example|tom.example|www.nordlicht.example|blog.nordlicht.example' && inMain( w, '#sites thead th' )[4].getAttribute( 'aria-sort' ) === 'ascending' );
+	check( 'the head of a column sorts by it and says so: the days in order, a row with no day last, the head carries aria-sort', column( w, 1 ).join( '|' ) === 'ohne.example|tom.example|www.nordlicht.example|blog.nordlicht.example' && inMain( w, '#sites thead th' )[8].getAttribute( 'aria-sort' ) === 'ascending' );
 	click( w, heads( w ).find( function( one ) { return one.dataset.sort === 'until' } ) );
 	await settle();
 	check( '...a second press turns the order, and a website with no day for the column is still last', column( w, 1 ).join( '|' ) === 'blog.nordlicht.example|www.nordlicht.example|tom.example|ohne.example' );
@@ -839,14 +853,238 @@ const holds = function( w, needle ) {
 	await settle();
 	check( 'one domain more than the list holds is "one more domain", in the singular', hasText( one_more.main, texts['sites.need-more-one'] ) && hasText( one_more.main, texts['sites.need-more'].replace( '%s', '1' ) ) === false );
 
+	// === I. the status of the websites: the badge of each state, the sort, the versions, the button, the page
+	// The states of the status are the constant of the class of the server, read by PHP itself
+	const serverStates = JSON.parse( execFileSync( 'php', [ '-r', 'require $argv[1]; echo json_encode( \\Nino\\Modules\\CrmSites\\Status::STATES );', path.join( featureDir, 'Status/Status.php' ) ], { encoding : 'utf8' } ) );
+	const allStates = serverStates.concat( [ 'never' ] );
+	const LOOKS = { ok : 'b-ok', notice : 'b-info', maintenance : 'b-warn', warning : 'b-warn', error : 'b-bad', never : 'b-muted' };
+	const iso = function( at ) { return new Date( at * 1000 ).toISOString().replace( /\.[0-9]{3}Z$/, 'Z' ) };
+	const listOf = function( sites, over ) { return answers( Object.assign( { 'crm-sites/list' : function() { return [ 200, listBody( { sites : sites.map( withClient ) } ) ] } }, over || {} ) ) };
+	const idOf = function( state ) { return 100 + allStates.indexOf( state ) };
+	const stateSites = allStates.map( function( state, at ) { return site( 100 + at, 'h'+ String( at ).padStart( 2, '0' )+ '.example', 'live', { key_set : true, status : state === 'never' ? NEVER : status( state, { detail : 'D-'+ state } ) } ) } );
+	const statesWorld = world( { hash : '#websites', answers : listOf( stateSites ), packages : PART } );
+	await settle();
+	const badgeOf = function( node ) { return all( node, '.st' )[0] };
+	const signOf = function( badge ) { return all( badge, '.st-sign' )[0] };
+
+	// What a node says, or null where there is no node: a check on a part that is missing fails on its own line and does not end the run
+	const said = function( node ) { return node === undefined ? null : node.textContent };
+	const attrOf = function( node, name ) { return node === undefined ? null : node.getAttribute( name ) };
+	check( 'the states the server names were read from its class, and the suite has a state for each and the one of a website that was never asked', serverStates.length >= 10 && serverStates.includes( 'ok' ) && serverStates.includes( 'unreachable' ) && allStates.length === serverStates.length + 1 );
+	check( 'every state of the status has its badge in the list, with its word and its look: ok green, a notice neutral, a warning and the maintenance mode yellow, an error and every try that got no answer red, a website that was never asked grey',
+		rowsOf( statesWorld ).length === allStates.length && rowsOf( statesWorld ).every( function( row, at ) {
+			const badge = badgeOf( row );
+			return badge !== undefined && badge.dataset.status === allStates[at] && textOf( badge ).includes( texts['sites.status-'+ allStates[at]] ) && badge.classList.contains( LOOKS[allStates[at]] ?? 'b-bad' );
+		} ) );
+	check( '...the colour is never the only sign: the word is in the badge besides a sign that a screen reader skips, and no two states have the same word, nor a word that is the same in both languages',
+		rowsOf( statesWorld ).every( function( row ) { return textOf( badgeOf( row ) ).length > textOf( signOf( badgeOf( row ) ) ).length && attrOf( signOf( badgeOf( row ) ), 'aria-hidden' ) === 'true' } ) && new Set( allStates.map( function( state ) { return texts['sites.status-'+ state] } ) ).size === allStates.length
+		&& allStates.every( function( state ) { return own.de_DE['sites.status-'+ state] !== own.en_US['sites.status-'+ state] } ) );
+
+	// One page for every state: its sentence, the causes of an answer that is none, the detail of the states that have one
+	const sentences = [];
+	let pagesOk = true;
+	for( const state of allStates ) {
+		statesWorld.location.hash = '#website-'+ idOf( state );
+		await settle();
+		const card = inMain( statesWorld, '#site-status' )[0];
+		const said = textOf( inMain( statesWorld, '#site-status-about' )[0] );
+		sentences.push( said );
+		const causes = inMain( statesWorld, '#site-status-causes li' );
+		pagesOk = pagesOk && card !== undefined && badgeOf( card ).dataset.status === state && said === texts['sites.about-'+ state] && causes.length === ( state === 'invalid' ? 4 : 0 )
+			&& hasText( card, 'D-'+ state ) === [ 'unreachable', 'http', 'redirect' ].includes( state ) && ( state === 'invalid' ? causes.every( function( cause ) { return textOf( cause ).length > 10 } ) : true );
+	}
+	check( 'the page of a website has a sentence of its own for each state, the causes - four - for an answer that is none and for no other, and the detail only for the states that have one: unreachable, http and redirect', pagesOk && new Set( sentences ).size === allStates.length && sentences.every( function( one ) { return one !== '' } ) );
+
+	// What a page of a website that answered says: when it began, was tried and was reached, the versions, the findings and the facts
+	const answered = status( 'warning', { since : STAMP - 7200, tried : STAMP - 300, success : STAMP - 10800, nino : '2.0.9', php : '8.3.6', findings : [ 'backup-failed', 'manifest:Dateien', 'dashboard:update', 'a<b>x' ], facts : { backupAge : 40, logErrors : 7, mailFailed : 1, locked : 3, refused : null, diskFree : 734003200, diskTotal : 21474836480 } } );
+	const fullWorld = world( { hash : '#website-11', answers : listOf( [ site( 11, 'www.nordlicht.example', 'live', { key_set : true, status : answered } ) ] ), packages : PART } );
+	await settle();
+	const statusCard = inMain( fullWorld, '#site-status' )[0];
+	check( 'it says since when the state is, when it was tried last and when it was reached: three times, each with its machine-readable time', all( statusCard, 'time' ).map( function( one ) { return one.getAttribute( 'datetime' ) } ).join() === [ answered.since, answered.tried, answered.success ].map( iso ).join() );
+	check( '...the versions of Nino and PHP, the one of Nino marked as older than this site\'s with the sentence that says so and a sign beside the number', hasText( statusCard, '2.0.9' ) && hasText( statusCard, '8.3.6' ) && all( statusCard, '.older' ).length === 1
+		&& said( all( statusCard, '.ver-note' )[0] ) === texts['sites.older'].replace( '%s', MINE.nino ) && attrOf( all( statusCard, '.ver-sign' )[0], 'aria-hidden' ) === 'true' );
+	const findings = all( statusCard, '#site-findings li' );
+	check( 'the findings of the website: a key that has a sentence of the package shows the sentence, one with a directory behind it the sentence and the key, every other key as it is with the note that it comes from the website - and a key with markup is text',
+		findings.length === 4 && findings.every( function( one, at ) { return one.dataset.finding === answered.findings[at] } ) && textOf( findings[0] ) === texts['sites.finding-backup-failed'] && all( findings[0], 'code' ).length === 0
+		&& textOf( findings[1] ).startsWith( texts['sites.finding-manifest'] ) && textOf( all( findings[1], 'code' )[0] ) === 'manifest:Dateien'
+		&& textOf( all( findings[2], 'code' )[0] ) === 'dashboard:update' && hasText( findings[2], texts['sites.finding-note'] ) && all( findings[3], 'b' ).length === 0 && textOf( all( findings[3], 'code' )[0] ) === 'a<b>x' );
+	const facts = all( statusCard, '#site-facts dd' ).map( textOf );
+	check( 'the facts are lines of their own: a number as it is, a fact the website did not have as unknown - the size of the disk, the free space before the total - and the mail that failed as yes or no',
+		facts.length === 6 && facts[0].includes( '40' ) && facts[1] === '7' && facts[2] === texts['sites.fact-yes'] && facts[3] === '3' && facts[4] === texts['sites.fact-unknown'] && /^700[.,]0 MB.*20[.,]0 GB$/.test( facts[5] ) && texts['sites.fact-yes'] !== texts['sites.fact-no'] && texts['sites.fact-unknown'] !== '' );
+	const noFacts = world( { hash : '#website-11', answers : listOf( [ site( 11, 'www.nordlicht.example', 'live', { status : status( 'ok', { facts : NO_FACTS, findings : [], older : { nino : false, php : false } } ) } ) ] ), packages : PART } );
+	await settle();
+	check( '...all of them unknown where the website reported none, and a website with no findings says so; a website that was never reached has neither the findings, nor the facts, nor a time, nor a version',
+		all( inMain( noFacts, '#site-facts' )[0], 'dd' ).every( function( one ) { return textOf( one ) === texts['sites.fact-unknown'] } ) && inMain( noFacts, '#site-findings' ).length === 0 && inMain( noFacts, '#site-findings-none' ).length === 1
+		&& [ '#site-facts', '#site-findings', '#site-findings-none' ].every( function( one ) { return inMain( statesWorld, one ).length === 0 } ) && all( inMain( statesWorld, '#site-status' )[0], 'time' ).length === 0 );
+	const days = [ [ 0, 'sites.fact-today' ], [ 1, 'sites.ago-day' ], [ 5, 'sites.ago-days' ] ];
+	const ageWorlds = [];
+	for( const [ age, key ] of days ) {
+		const aged = world( { hash : '#website-11', answers : listOf( [ site( 11, 'www.nordlicht.example', 'live', { status : status( 'ok', { facts : Object.assign( {}, FACTS, { backupAge : age } ) } ) } ) ] ), packages : PART } );
+		await settle();
+		ageWorlds.push( aged );
+		check( '...the age of the last backup in days ('+ age+ ') has its own words: today, one day and more than one', textOf( all( inMain( aged, '#site-facts' )[0], 'dd' )[0] ) === texts[key].replace( '%s', String( age ) ) );
+	}
+
+	// How long ago: the unit that fits, with the day and the time of day as the title
+	const agoList = [ [ 30, 'sites.ago-moment' ], [ 60, 'sites.ago-minute' ], [ 300, 'sites.ago-minutes', 5 ], [ 3600, 'sites.ago-hour' ], [ 3 * 3600, 'sites.ago-hours', 3 ], [ 86400, 'sites.ago-day' ], [ 3 * 86400, 'sites.ago-days', 3 ] ];
+	const agoWorld = world( { hash : '#websites', answers : listOf( agoList.map( function( one, at ) { return site( 300 + at, 'g'+ at+ '.example', 'live', { status : status( 'ok', { success : STAMP - one[0] } ) } ) } ).concat( [ site( 399, 'z.example', 'live', { status : NEVER } ) ] ) ), packages : PART } );
+	await settle();
+	check( 'how long ago a website was reached is said in the unit that fits - this moment, minutes, hours, days, each in the singular where it is one - and is a time element with its time, and the day and time of day as its title; a website never reached has none',
+		agoList.every( function( one, at ) {
+			const time = all( cell( agoWorld, 300 + at, 4 ), 'time' )[0];
+			return time !== undefined && textOf( time ) === texts[one[1]].replace( '%s', String( one[2] ?? '' ) ) && time.getAttribute( 'datetime' ) === iso( STAMP - one[0] ) && String( time.title ?? time.getAttribute( 'title' ) ).length > 6;
+		} ) && all( cell( agoWorld, 399, 4 ), 'time' ).length === 0 && new Set( agoList.map( function( one ) { return texts[one[1]] } ) ).size === agoList.length );
+
+	// The versions: older ones are marked, and only because the server says so
+	const markWorld = world( { hash : '#websites', answers : answers(), packages : PART } );
+	await settle();
+	const marked = function( world, id, at ) { return all( cell( world, id, at ), '.older' ) };
+	check( 'a version that is older than this site\'s is marked: its number with a sign, a title and a hidden sentence that name the version of this site; one that is the same is not, and a version that is lower but not said to be older is not either',
+		marked( markWorld, 11, 5 ).length === 1 && ( marked( markWorld, 11, 5 )[0].title ?? marked( markWorld, 11, 5 )[0].getAttribute( 'title' ) ) === texts['sites.older'].replace( '%s', MINE.nino ) && said( all( marked( markWorld, 11, 5 )[0], '.ver-note' )[0] ) === texts['sites.older'].replace( '%s', MINE.nino ) && all( marked( markWorld, 11, 5 )[0], '.ver-sign' ).length === 1
+		&& marked( markWorld, 11, 6 ).length === 0 && marked( markWorld, 13, 5 ).length === 0 && marked( markWorld, 13, 6 ).length === 0 && textOf( cell( markWorld, 11, 5 ) ).includes( '2.0.9' ) && textOf( cell( markWorld, 13, 6 ) ) === '8.4.1'
+		&& texts['sites.older'].includes( '%s' ) && own.de_DE['sites.older'] !== own.en_US['sites.older'] );
+	const ruleOf = function( selector ) {
+
+		const at = sheet.indexOf( selector+ ' {' );
+
+		return at === -1 ? null : sheet.slice( sheet.indexOf( '{', at ) + 1, sheet.indexOf( '}', at ) );
+	};
+	check( 'the style sheet has a rule for each class the script sets for the status and the versions, and the sentence that is read where the sign is not seen is not taken out of the page', [ '.badge.st', '.b-bad', '.ver.older', '.ver-note', '.tbl td .seen' ].every( function( selector ) { return ruleOf( selector ) !== null } )
+		&& /display\s*:\s*none|visibility\s*:\s*hidden/.test( ruleOf( '.ver-note' ) ) === false );
+
+	// The sort by the status, the versions and when a website was reached
+	const SORTED = [ [ 201, 'a', 'ok', '2.0.9', '8.4.9', 100 ], [ 202, 'b', 'error', '2.0.10', '8.4.28', 5000 ], [ 203, 'c', 'unreachable', '2.0.0-dev', '8.3.6', 90000 ], [ 204, 'd', 'warning', '1.9.4', null, 10 ], [ 205, 'e', 'never', null, null, 0 ], [ 206, 'f', 'notice', '2.0.0', '8.3.10', 50 ] ];
+	const sortWorld = function() {
+		return world( { hash : '#websites', answers : listOf( SORTED.map( function( one ) { return site( one[0], one[1]+ '.example', 'live', { status : one[2] === 'never' ? NEVER : status( one[2], { nino : one[3], php : one[4], older : { nino : false, php : false }, success : STAMP - one[5] } ) } ) } ) ), packages : PART } );
+	};
+	const order = async function( world, key ) {
+		click( world, heads( world ).find( function( one ) { return one.dataset.sort === key } ) );
+		await settle();
+		return column( world, 1 ).map( function( host ) { return host.charAt( 0 ) } ).join( '' );
+	};
+	const sorted = sortWorld();
+	await settle();
+	check( 'the head Status sorts by how bad a state is, the worst first, a website that was never asked last - and a second press turns it, the one never asked still last',
+		await order( sorted, 'status' ) === 'cbdfae' && inMain( sorted, '#sites thead th' )[3].getAttribute( 'aria-sort' ) === 'descending' && await order( sorted, 'status' ) === 'afdbce' );
+	check( 'the heads Nino and PHP sort by the sequence of the numbers, not of the letters: 2.0.9 is before 2.0.10, 8.4.9 before 8.4.28, 2.0.0-dev before 2.0.0 of the same number; a version that is none is last, whichever way the list runs',
+		await order( sorted, 'nino' ) === 'dcfabe' && await order( sorted, 'nino' ) === 'bafcde' && await order( sorted, 'php' ) === 'cfabde' && await order( sorted, 'php' ) === 'bafcde' );
+	check( 'the head Zuletzt erreicht sorts by the time: the one reached longest ago first, a website never reached last whichever way the list runs', await order( sorted, 'seen' ) === 'cbafde' && await order( sorted, 'seen' ) === 'dfabce' );
+
+	// The button Jetzt abrufen: only with the right to write and a key
+	const here = world( { hash : '#website-11', answers : answers(), packages : PART } );
+	const keyless = world( { hash : '#website-12', answers : answers(), packages : PART } );
+	const reader = world( { hash : '#website-11', answers : answers( { 'crm-sites/list' : function() { return [ 200, listBody( { can : { write : false } } ) ] } } ), packages : READ } );
+	await settle();
+	check( 'the page of a website offers Jetzt abrufen next to Bearbeiten to an account that may write, for a website that has a key - and to none else: not without a key, not without the right to write',
+		inMain( here, '#site-fetch' ).length === 1 && inMain( keyless, '#site-fetch' ).length === 0 && inMain( reader, '#site-fetch' ).length === 0 && inMain( here, '#site-edit' ).length === 1 && inMain( here, '.actions #site-fetch' ).length === 1 );
+	let release = null;
+	const held = new Promise( function( resolve ) { release = resolve } );
+	const asked = world( { hash : '#website-11', answers : answers( { 'crm-sites/fetch' : function() { return held } } ), packages : PART } );
+	await settle();
+	click( asked, inMain( asked, '#site-fetch' )[0] );
+	await settle();
+	check( 'a press asks the server for that website once and shuts the button while the answer is not there; the status stays as it was meanwhile', asked.all( 'crm-sites/fetch' ).length === 1 && asked.last( 'crm-sites/fetch' ).data.id === 11 && inMain( asked, '#site-fetch' )[0].disabled === true && badgeOf( inMain( asked, '#site-status' )[0] ).dataset.status === 'ok' );
+	release( [ 200, { id : 11, status : status( 'warning', { findings : [ 'disk' ], nino : '2.0.9', older : { nino : true, php : false } } ), own : { nino : '3.0.0', php : MINE.php } } ] );
+	await settle();
+	check( '...and when the answer is there the page shows the new status - its state, its findings, the version that is older marked with the version of this site that the answer names - and the button can be pressed once more',
+		badgeOf( inMain( asked, '#site-status' )[0] ).dataset.status === 'warning' && inMain( asked, '#site-findings li' ).length === 1 && said( all( inMain( asked, '#site-status' )[0], '.ver-note' )[0] ) === texts['sites.older'].replace( '%s', '3.0.0' ) && inMain( asked, '#site-fetch' )[0].disabled !== true && asked.all( 'crm-sites/fetch' ).length === 1 && inMain( asked, '#site-info' ).length === 1 );
+	check( 'a save of the website keeps the status the page shows: the answer of a save is the website as the directory has it, and has none', badgeOf( inMain( one, '#site-status' )[0] ).dataset.status === 'ok' && hasText( inMain( one, '#site-info' )[0], texts['sites.state-ended'] ) );
+	const refusals = [];
+	for( const [ code, http ] of [ [ 'crm_sites_fetch_busy', 503 ], [ 'crm_sites_fetch_soon', 429 ], [ 'crm_sites_no_key', 409 ] ] ) {
+		const refused = world( { hash : '#website-11', answers : answers( { 'crm-sites/fetch' : function() { return [ http, { error : 'x', code : code } ] } } ), packages : PART } );
+		await settle();
+		click( refused, inMain( refused, '#site-fetch' )[0] );
+		await settle();
+
+		// Whatever the page put off to a later time happens here: a second question that waits for a timer is asked at this point
+		refused.timers.forEach( function( timer ) { if( timer.cleared !== true ) timer.fn() } );
+		await settle();
+		refusals.push( refused );
+		check( '['+ code+ '] the refusal is said in its own sentence, the status stays, the button is free and nothing is asked a second time in the background, not even after every timer of the page has run', hasText( refused.toast, texts['error.'+ code] ) && texts['error.'+ code].length > 20 && badgeOf( inMain( refused, '#site-status' )[0] ).dataset.status === 'ok' && inMain( refused, '#site-fetch' )[0].disabled !== true && refused.all( 'crm-sites/fetch' ).length === 1 );
+	}
+	check( 'the three sentences of a refusal of the button are in both languages and differ from each other', [ 'crm_sites_fetch_busy', 'crm_sites_fetch_soon', 'crm_sites_no_key' ].every( function( code ) { return own.de_DE['error.'+ code] !== undefined && own.en_US['error.'+ code] !== undefined && own.de_DE['error.'+ code] !== own.en_US['error.'+ code] } )
+		&& new Set( [ 'crm_sites_fetch_busy', 'crm_sites_fetch_soon', 'crm_sites_no_key' ].map( function( code ) { return own.de_DE['error.'+ code] } ) ).size === 3 );
+
+	// A website that was never asked: what the person waits for depends on whether the run can ask it - it asks websites that are live and have a key
+	const waits = [ [ 'live with a key', 'live', true, 'sites.about-never' ], [ 'with no key', 'live', false, 'sites.about-never-keyless' ], [ 'planned, with a key', 'planned', true, 'sites.about-never-idle' ], [ 'ended, with a key', 'ended', true, 'sites.about-never-idle' ], [ 'ended, with no key', 'ended', false, 'sites.about-never-keyless' ] ];
+	const waitWorlds = [];
+	let waitsOk = true;
+	for( const [ , state, keyed, key ] of waits ) {
+		const waiting = world( { hash : '#website-11', answers : listOf( [ site( 11, 'www.nordlicht.example', state, { key_set : keyed, status : NEVER } ) ] ), packages : PART } );
+		await settle();
+		waitWorlds.push( waiting );
+		waitsOk = waitsOk && textOf( inMain( waiting, '#site-status-about' )[0] ) === texts[key] && texts[key] !== '' && own.en_US[key] !== undefined;
+	}
+	check( 'the sentence of a website that was never asked depends on what the run does: live with a key waits for the run, one with no key for the key, one that is planned or ended for the button - and the three sentences differ', waitsOk && new Set( [ 'sites.about-never', 'sites.about-never-keyless', 'sites.about-never-idle' ].map( function( key ) { return texts[key] } ) ).size === 3
+		&& [ 'sites.about-never', 'sites.about-never-keyless', 'sites.about-never-idle' ].every( function( key ) { return own.de_DE[key] !== own.en_US[key] } ) );
+
+	// The tab of the card of a client
+	let fetched = false;
+	const tabStatus = world( { hash : '#client-1-sites', answers : answers( {
+		'crm-sites/client' : function( data ) { return [ 200, { client : CLIENT_OF[data.client_id], sites : SITES.filter( function( one ) { return String( one.client_id ) === data.client_id } ).map( function( one ) { return one.id === 11 && fetched === true ? Object.assign( {}, one, { status : status( 'error' ) } ) : one } ), limit : 50, can : { write : true }, own : MINE } ] },
+		'crm-sites/fetch' : function() { fetched = true; return [ 200, { id : 11, status : status( 'error' ), own : MINE } ] },
+	} ), packages : PART } );
+	await settle();
+	const tabRow = function( world, id ) { return inMain( world, '#client-sites-list tbody tr' ).find( function( row ) { return row.dataset.id === String( id ) } ) };
+	check( 'the tab shows the status of each website: its badge, how long ago it was reached with its time, the versions of Nino and PHP with the older one marked - in the cells the phone lays out by name',
+		inMain( tabStatus, '#client-sites-list thead th' ).length === 8 && badgeOf( tabRow( tabStatus, 11 ) ).dataset.status === 'ok' && badgeOf( tabRow( tabStatus, 12 ) ).dataset.status === 'never' && all( tabRow( tabStatus, 11 ), 'time' )[0].getAttribute( 'datetime' ) === iso( status( 'ok' ).success )
+		&& all( tabRow( tabStatus, 12 ), 'time' ).length === 0 && hasText( tabRow( tabStatus, 11 ), '2.0.9' ) && hasText( tabRow( tabStatus, 11 ), '8.3.6' ) && all( tabRow( tabStatus, 11 ), '.older' ).length === 1 && inMain( tabStatus, '#client-sites-list' )[0].querySelectorAll( 'td' ).slice( 0, 8 ).map( function( one ) { return one.dataset.col } ).join() === 'id,state,status,ver,date,sub,key,acts' );
+	check( '...Jetzt abrufen is in the cell of the buttons for a website that has a key, named for its host, and in none for a website that has none, nor for an account that may not write',
+		inMain( tabStatus, '#site-fetch-11' ).length === 1 && inMain( tabStatus, '#site-fetch-11' )[0].getAttribute( 'aria-label' ) === texts['sites.fetch']+ ' www.nordlicht.example' && inMain( tabStatus, '#site-fetch-12' ).length === 0 && inMain( tabStatus, '.acts #site-fetch-11' ).length === 1
+		&& inMain( tabRead, '#site-fetch-11' ).length === 0 );
+	click( tabStatus, inMain( tabStatus, '#site-fetch-11' )[0] );
+	await settle();
+	check( '...a press asks for that website, and the list is asked for a second time and shows the new status', tabStatus.all( 'crm-sites/fetch' ).length === 1 && tabStatus.last( 'crm-sites/fetch' ).data.id === 11 && tabStatus.all( 'crm-sites/client' ).length === 2 && badgeOf( tabRow( tabStatus, 11 ) ).dataset.status === 'error' );
+	let releaseTab = null;
+	const heldTab = new Promise( function( resolve ) { releaseTab = resolve } );
+	const tabAsked = world( { hash : '#client-1-sites', answers : answers( { 'crm-sites/fetch' : function() { return heldTab } } ), packages : PART } );
+	await settle();
+	click( tabAsked, inMain( tabAsked, '#site-fetch-11' )[0] );
+	await settle();
+	check( '...in the tab too a press asks once and shuts the button while the answer is not there', tabAsked.all( 'crm-sites/fetch' ).length === 1 && inMain( tabAsked, '#site-fetch-11' )[0].disabled === true );
+	releaseTab( [ 200, { id : 11, status : status( 'ok' ), own : MINE } ] );
+	await settle();
+	const tabRefused = world( { hash : '#client-1-sites', answers : answers( { 'crm-sites/fetch' : function() { return [ 429, { error : 'x', code : 'crm_sites_fetch_soon' } ] } } ), packages : PART } );
+	await settle();
+	click( tabRefused, inMain( tabRefused, '#site-fetch-11' )[0] );
+	await settle();
+	check( '...a refusal in the tab is said in a toast, the list is not asked for a second time, and the button is free', hasText( tabRefused.toast, texts['error.crm_sites_fetch_soon'] ) && tabRefused.all( 'crm-sites/client' ).length === 1 && inMain( tabRefused, '#site-fetch-11' )[0].disabled !== true );
+
+	// An answer that has no status (a server that does not have it) and one that has a status that is none break nothing
+	const plain = function( one ) { const copy = Object.assign( {}, one ); delete copy.status; return copy };
+	const old = world( { hash : '#websites', answers : answers( { 'crm-sites/list' : function() { return [ 200, { sites : SITES.map( withClient ).map( plain ), limit : 50, can : { write : true } } ] } } ), packages : PART } );
+	await settle();
+	old.location.hash = '#website-11';
+	await settle();
+	const oldTab = world( { hash : '#client-1-sites', answers : answers( { 'crm-sites/client' : function() { return [ 200, { client : OWNER, sites : SITES.filter( function( one ) { return one.client_id === 1 } ).map( plain ), limit : 50, can : { write : true } } ] } } ), packages : PART } );
+	await settle();
+	check( 'an answer with no status draws the list, the page and the tab as websites that were never asked, and breaks nothing', old.errors.length === 0 && oldTab.errors.length === 0 && badgeOf( inMain( old, '#site-status' )[0] ).dataset.status === 'never' && inMain( oldTab, '#client-sites-list .st' ).every( function( one ) { return one.dataset.status === 'never' } ) && inMain( oldTab, '#client-sites-list .st' ).length === 2 );
+	const hostile = { state : 'zzz', since : 1e15, tried : -5, success : 'x', detail : 7, nino : 7, php : [], findings : [ 5, null, '', 'a<b>x' ], facts : 'oops', older : 7 };
+	const odd = world( { hash : '#websites', answers : listOf( [ site( 11, 'www.nordlicht.example', 'live', { status : hostile } ), site( 12, 'b.example', 'live', { status : 'oops' } ), site( 13, 'c.example', 'live', { status : status( 'ok', { facts : { backupAge : -4, logErrors : 1.5, mailFailed : '1', locked : null, diskFree : 1.5, diskTotal : 5 } } ) } ) ] ), packages : PART } );
+	await settle();
+	odd.location.hash = '#website-11';
+	await settle();
+	const oddPage = inMain( odd, '#site-status' )[0];
+	odd.location.hash = '#website-13';
+	await settle();
+	check( 'a status with fields that are none - a state nobody knows, a time beyond the years a page can write, numbers where text is meant, a fact that is not a number - is drawn as far as it is sound, as a website that was never asked where it has no state, and raises no error',
+		odd.errors.length === 0 && badgeOf( oddPage ).dataset.status === 'never' && all( oddPage, 'time' ).length === 0 && all( oddPage, '#site-findings li' ).length === 0 && all( inMain( odd, '#site-facts' )[0], 'dd' ).length === 6 && all( inMain( odd, '#site-facts' )[0], 'dd' ).every( function( one ) { return textOf( one ) === texts['sites.fact-unknown'] } ) );
+
+	const statusWorlds = [ tabAsked, statesWorld, fullWorld, noFacts, agoWorld, markWorld, sorted, here, keyless, reader, asked, tabStatus, tabRefused, old, oldTab, odd ].concat( ageWorlds, refusals, waitWorlds );
+
 	// === H. both languages, and what a person typed
 	const english = world( { hash : '#websites', locale : 'en_US', answers : answers(), packages : PART } );
 	await settle();
-	check( 'in English the page says website and never Webseite, and has no key of a word shown raw', hasText( english.main, textsEn['sites.title'] ) && /Webseite/.test( textOf( english.main ) ) === false && /\b(sites|error|column|form)\.[a-z]/.test( textOf( english.main ) ) === false );
+	const englishPage = world( { hash : '#website-11', locale : 'en_US', answers : listOf( [ site( 11, 'www.nordlicht.example', 'live', { key_set : true, status : answered } ) ] ), packages : PART } );
+	await settle();
+	const englishInvalid = world( { hash : '#website-14', locale : 'en_US', answers : answers(), packages : PART } );
+	await settle();
+	check( 'in English the page says website and never Webseite, and has no key of a word shown raw - on the list, on the status of a website that answered and on one whose answer is none; the findings of the website are the one place where a key stands', hasText( english.main, textsEn['sites.title'] ) && /Webseite/.test( textOf( english.main ) ) === false && /\b(sites|error|column|form)\.[a-z]/.test( textOf( english.main ) ) === false
+		&& [ englishPage, englishInvalid ].every( function( shown ) { return /\b(sites|error|column|form)\.[a-z]/.test( textOf( shown.main ) ) === false && /Webseite|Status der|Nicht /.test( textOf( shown.main ) ) === false } ) && hasText( englishPage.main, textsEn['sites.status-warning'] ) && hasText( englishInvalid.main, textsEn['sites.cause-key'] ) && hasText( englishPage.main, 'dashboard:update' ) );
 	const germanKeys = Object.keys( own.de_DE ).filter( function( key ) { return key.startsWith( 'sites.' ) } );
 	const used = [ ...new Set( ( script.match( /'sites\.[a-z-]+'/g ) || [] ).map( function( name ) { return name.slice( 1, -1 ) } ) ) ];
-	const built = [ 'planned', 'live', 'ended' ].map( function( state ) { return 'sites.state-'+ state } );
-	check( 'every word the script asks for is in both languages with the same keys, none empty; every word of the package that is no word of a refusal is used by the script', used.filter( function( key ) { return key !== 'sites.state-' } ).concat( built ).every( function( key ) { return own.de_DE[key] !== undefined && own.en_US[key] !== undefined && own.de_DE[key] !== '' && own.en_US[key] !== '' } ) && Object.keys( own.de_DE ).join() === Object.keys( own.en_US ).join()
+	const built = [ 'planned', 'live', 'ended' ].map( function( state ) { return 'sites.state-'+ state } ).concat( allStates.map( function( state ) { return 'sites.status-'+ state } ), allStates.map( function( state ) { return 'sites.about-'+ state } ) );
+	check( 'every word the script asks for is in both languages with the same keys, none empty; every word of the package that is no word of a refusal is used by the script', used.filter( function( key ) { return key.endsWith( '-' ) === false } ).concat( built ).every( function( key ) { return own.de_DE[key] !== undefined && own.en_US[key] !== undefined && own.de_DE[key] !== '' && own.en_US[key] !== '' } ) && Object.keys( own.de_DE ).join() === Object.keys( own.en_US ).join()
 		&& germanKeys.every( function( key ) { return used.includes( key ) || built.includes( key ) || key === 'sites.hold-label' || key === 'sites.hold-live' } ) );
 	const markup = '<img src=x onerror=alert(1)>';
 	const evil = world( { hash : '#websites', answers : answers( { 'crm-sites/list' : function() { return [ 200, listBody( { sites : [ withClient( site( 21, 'a<b>.example', 'live', { package : markup, note : markup } ) ) ] } ) ] } } ), packages : PART } );
@@ -855,11 +1093,11 @@ const holds = function( w, needle ) {
 
 	check( 'the script posts to the actions of its own and to the list of the clients, and to no other, in every world of the suite', ( function() {
 		const sent = new Set();
-		[ boot, split, keptWorld, readOnly, empty, emptyRead, single, one_more, failed, fresh, taken, full, blank, noWrite, one, nokey, gone, reading, dup, del, made, copyWorld, again, refusedKey, tab, tabRead, tabOff, tabNone, needs, edge, english, evil, unpacked ].forEach( function( world ) { world.sent().forEach( function( action ) { sent.add( action ) } ) } );
+		[ boot, split, keptWorld, readOnly, empty, emptyRead, single, one_more, failed, fresh, taken, full, blank, noWrite, one, nokey, gone, reading, dup, del, made, copyWorld, again, refusedKey, tab, tabRead, tabOff, tabNone, needs, edge, english, englishPage, englishInvalid, evil, unpacked ].concat( statusWorlds ).forEach( function( world ) { world.sent().forEach( function( action ) { sent.add( action ) } ) } );
 
-		return [ ...sent ].filter( function( action ) { return /^crm-sites\//.test( action ) === false } ).every( function( action ) { return [ 'crm-clients/list', 'crm/overview', 'crm/status', 'crm/settings-get' ].includes( action ) || /^crm-(clients|projects|tasks|logbook)\//.test( action ) || action === 'crm/notifications' } ) && [ ...sent ].filter( function( action ) { return /^crm-sites\//.test( action ) } ).every( function( action ) { return [ 'crm-sites/list', 'crm-sites/client', 'crm-sites/save', 'crm-sites/delete', 'crm-sites/key' ].includes( action ) } );
+		return [ ...sent ].filter( function( action ) { return /^crm-sites\//.test( action ) === false } ).every( function( action ) { return [ 'crm-clients/list', 'crm/overview', 'crm/status', 'crm/settings-get' ].includes( action ) || /^crm-(clients|projects|tasks|logbook)\//.test( action ) || action === 'crm/notifications' } ) && [ ...sent ].filter( function( action ) { return /^crm-sites\//.test( action ) } ).every( function( action ) { return [ 'crm-sites/list', 'crm-sites/client', 'crm-sites/save', 'crm-sites/delete', 'crm-sites/key', 'crm-sites/fetch' ].includes( action ) } );
 	} )() );
-	check( 'nothing the script did raised an error in the page, in any of the worlds', [ boot, split, keptWorld, readOnly, empty, emptyRead, single, one_more, failed, fresh, taken, full, blank, noWrite, one, nokey, gone, reading, dup, del, made, copyWorld, again, refusedKey, tab, tabRead, tabOff, tabNone, needs, edge, english, evil, unpacked ].every( function( world ) { return world.errors.length === 0 } ) );
+	check( 'nothing the script did raised an error in the page, in any of the worlds', [ boot, split, keptWorld, readOnly, empty, emptyRead, single, one_more, failed, fresh, taken, full, blank, noWrite, one, nokey, gone, reading, dup, del, made, copyWorld, again, refusedKey, tab, tabRead, tabOff, tabNone, needs, edge, english, englishPage, englishInvalid, evil, unpacked ].concat( statusWorlds ).every( function( world ) { return world.errors.length === 0 } ) );
 
 	} catch( error ) {
 		check( 'the suite ran to its end: '+ ( error && error.stack ? String( error.stack ).split( '\n' ).slice( 0, 4 ).join( ' | ' ) : String( error ) ), false );
