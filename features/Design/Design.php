@@ -35,7 +35,7 @@ namespace Nino\Modules {
 	 *
 	 *										The stylesheet is private/assets/brand.css, built from the values and the suggestion and put at the end of the
 	 *										bundle of the site, behind the stylesheet of the project, so that a value set here is the one that counts.
-	 *										It holds @font-face for the fonts it names and one :root rule of --brand-* tokens, and no file at all
+	 *										It holds @font-face for the fonts it names and one :root rule of --brand-* tokens (and --page-gradient-<n>-on where a gradient is turned off), and no file at all
 	 *										where nothing is named. Whoever changes the values calls build(); css() is the same text without a file.
 	 *
 	 *										The panel (Design\Admin) sets the values and shows a draft of them before they are saved: a draft is a preview
@@ -426,7 +426,7 @@ namespace Nino\Modules {
 		 *	written: a colour has its lines only where it is named - the palette, the eight pairs of the grounds, the ink and the accent, is worked out
 		 *	of the colours as they stand, named or not, where a colour or a tone that is not neutral is named; a second colour that is not named, where the
 		 *	first is, is written as initial in a rule of its own without specificity, so that the page derives it from the first unless the own css of the project sets it - and a font whose folder is gone is
-		 *	the stack of the system, with no face. Only --brand-* tokens, only on :root and :where( :root ). Nothing is read but the fonts and nothing written: the same
+		 *	the stack of the system, with no face. Only --brand-* tokens and, where a gradient is turned off, its --page-gradient-<n>-on, only on :root and :where( :root ). Nothing is read but the fonts and nothing written: the same
 		 *	values and the same fonts give the same bytes
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
@@ -475,6 +475,27 @@ namespace Nino\Modules {
 				foreach( self::PAIRS as $token => $role )
 					if( in_array( 'color-1', $named, true ) === true || in_array( $role, [ 'tint', 'accent', 'on' ], true ) === false )
 						$lines[$token] = 'light-dark( '. $palette['light'][$role]. ', '. $palette['dark'][$role]. ' )';
+			}
+
+			/*	A gradient the brand names. The kernel's gradient 1 runs from the first colour to the second and gradient 2 back, and those lines stay with the
+				kernel where the brand names nothing of the gradient. Where it names a part, the other part is written out from the colours as they stand, so that
+				the two lines belong together, and the writing is the one of the start. The colours are the same in a light and a dark page: no light-dark().
+				A no (none) is written with --page-gradient-<n>-on: initial, the one line that is not a --brand-* token: without it a token of a component that reads
+				the writing of the gradient keeps the writing of the colour while the gradient is off, white on the accent (2.09 : 1 measured). A gradient that is
+				off has no colours here */
+			foreach( [ '1' => [ 'color-1', 'color-2' ], '2' => [ 'color-2', 'color-1' ] ] as $number => [ $start, $end ] ) {
+
+				$gradient = 'gradient-'. $number;
+
+				if( ( $effective[$gradient. '-off'] ?? '' ) === 'none' ) {
+					$lines['--brand-'. $gradient. '-off'] = 'none';
+					$lines['--page-'. $gradient. '-on'] = 'initial';
+				}
+				else if( isset( $effective[$gradient. '-from'] ) === true || isset( $effective[$gradient. '-to'] ) === true ) {
+					$lines['--brand-'. $gradient. '-from'] = $effective[$gradient. '-from'] ?? $effective[$start];
+					$lines['--brand-'. $gradient. '-to'] = $effective[$gradient. '-to'] ?? $effective[$end];
+					$lines['--brand-on-'. $gradient] = Palette::on( $lines['--brand-'. $gradient. '-from'] );
+				}
 			}
 
 			$fonts = null;

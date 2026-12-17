@@ -221,8 +221,9 @@ echo "\nB. The brand\n";
 $appData = designSite( 'design-brand' );
 $sandbox = ninoSandboxDir( $appData );
 
-check( 'the keys of the brand and the stacks of the system are what the other features read: four fonts, the mono font last, system-mono as its default', Brand::KEYS === [ 'color-1', 'color-2', 'tone', 'mode', 'font-title', 'font-text', 'font-button', 'font-mono' ]
-	&& Brand::DEFAULTS['font-mono'] === 'system-mono' && array_keys( Brand::DEFAULTS ) === Brand::KEYS
+check( 'the keys of the brand and the stacks of the system are what the other features read: four fonts, the mono font last, system-mono as its default', Brand::KEYS === array_merge( [ 'color-1', 'color-2', 'tone', 'mode', 'font-title', 'font-text', 'font-button', 'font-mono' ], Brand::GRADIENT_KEYS )
+	&& Brand::GRADIENT_KEYS === [ 'gradient-1-from', 'gradient-1-to', 'gradient-1-off', 'gradient-2-from', 'gradient-2-to', 'gradient-2-off' ]
+	&& Brand::DEFAULTS['font-mono'] === 'system-mono' && array_keys( Brand::DEFAULTS ) === array_values( array_diff( Brand::KEYS, Brand::GRADIENT_KEYS ) )
 	&& array_keys( Brand::SYSTEM ) === [ 'system-sans', 'system-serif', 'system-mono' ] && Brand::SYSTEM['system-sans'] === Brand::fonts( $appData )['system-sans']['stack'] );
 
 $clean = Brand::clean( $appData, [ 'color-1' => '#9A4B1D' ] );
@@ -262,7 +263,38 @@ check( 'the value of every key: the own one, else the suggestion, else the defau
 check( 'the font of the text and of the buttons is the font of the titles where nothing else says - as it is in Nino.css - the own or suggested font of the titles included, and their own value or suggestion before that',
 	Brand::effective( [ 'font-title' => 'system-serif' ], [] )['font-text'] === 'system-serif' && Brand::effective( [], [ 'font-title' => 'system-mono' ] )['font-button'] === 'system-mono'
 	&& Brand::effective( [ 'font-title' => 'system-serif', 'font-text' => 'system-mono' ], [ 'font-button' => 'system-mono' ] ) === array_replace( Brand::DEFAULTS, [ 'font-title' => 'system-serif', 'font-text' => 'system-mono', 'font-button' => 'system-mono' ] )
-	&& Brand::effective( [], [] )['font-text'] === Brand::DEFAULTS['font-title'] && array_keys( Brand::DEFAULTS ) === Brand::KEYS && Brand::named( [ 'font-title' => 'system-serif' ], [] ) === [ 'font-title' ] );
+	&& Brand::effective( [], [] )['font-text'] === Brand::DEFAULTS['font-title'] && array_keys( Brand::DEFAULTS ) === array_values( array_diff( Brand::KEYS, Brand::GRADIENT_KEYS ) ) && Brand::named( [ 'font-title' => 'system-serif' ], [] ) === [ 'font-title' ] );
+
+// The two gradients have no default: what the kernel makes of a gradient that is not named is not a value of the brand
+$named = Brand::effective( [ 'gradient-1-from' => '#112233', 'gradient-2-off' => 'none' ], [ 'gradient-1-from' => '#445566', 'gradient-1-to' => 'transparent' ] );
+check( 'a key of a gradient has no default: effective() names a value for it only where the project or the suggestion does, the own value before the suggestion, and none of them is a key of DEFAULTS',
+	array_intersect( Brand::GRADIENT_KEYS, array_keys( Brand::effective( [], [] ) ) ) === [] && array_intersect( Brand::GRADIENT_KEYS, array_keys( Brand::DEFAULTS ) ) === []
+	&& array_intersect( Brand::GRADIENT_KEYS, array_keys( Brand::effective( [ 'color-1' => '#112233', 'tone' => 'warm' ], [] ) ) ) === []
+	&& array_values( array_intersect( Brand::KEYS, array_keys( $named ) ) ) === array_merge( array_diff( Brand::KEYS, Brand::GRADIENT_KEYS ), [ 'gradient-1-from', 'gradient-1-to', 'gradient-2-off' ] )
+	&& $named['gradient-1-from'] === '#112233' && $named['gradient-1-to'] === 'transparent' && $named['gradient-2-off'] === 'none' );
+check( 'a key of a gradient is named, and a gradient alone is no palette to work out', Brand::named( [ 'gradient-2-from' => '#112233' ], [] ) === [ 'gradient-2-from' ] && Brand::named( [], [ 'gradient-1-off' => 'none' ] ) === [ 'gradient-1-off' ]
+	&& Brand::colours( Brand::effective( [ 'gradient-2-from' => '#112233' ], [] ), [ 'gradient-2-from' ] ) === false );
+
+// What each key of a gradient takes: -from a colour, -to a colour or the word transparent, -off the word none - by the check of a request, of the file and of a suggestion
+$takes = [ 'gradient-1-from' => [ [ '#112233', '#AABBCC' ], [ 'transparent', 'none', 'red', '#123', '', 5, null, [ '#112233' ] ] ], 'gradient-2-from' => [ [ '#445566' ], [ 'transparent', 'none' ] ],
+	'gradient-1-to' => [ [ '#112233', 'transparent' ], [ 'none', 'Transparent', 'clear', '#12', 7, false ] ], 'gradient-2-to' => [ [ '#112233', 'transparent' ], [ 'none', 'transparent ' ] ],
+	'gradient-1-off' => [ [ 'none' ], [ 'None', 'off', 'transparent', '#112233', true, '' ] ], 'gradient-2-off' => [ [ 'none' ], [ 'off', '#112233', 1 ] ] ];
+$gradients = [];
+
+foreach( $takes as $key => [ $good, $bad ] ) {
+
+	foreach( $good as $value ) {
+
+		$clean = Brand::clean( $appData, [ $key => $value ] );
+		$gradients[$key. ' takes '. json_encode( $value )] = $clean === [ $key => is_string( $value ) === true && $value[0] === '#' ? strtolower( $value ) : $value ] && Brand::read( $appData, [ $key => $value ] ) === $clean && Brand::suggestion( [ $key => $value ] ) === $clean;
+	}
+
+	foreach( $bad as $value )
+		$gradients[$key. ' refuses '. json_encode( $value )] = Brand::clean( $appData, [ $key => $value ] ) === $key && Brand::read( $appData, [ $key => $value ] ) === [] && Brand::suggestion( [ $key => $value ] ) === $key;
+}
+
+check( 'each key of a gradient takes what it takes and refuses the rest, in the check of a request, of the stored values and of a suggestion, '. count( $gradients ). ' cases'. ( array_keys( $gradients, false, true ) === [] ? '' : ' - NOT: '. implode( ', ', array_keys( $gradients, false, true ) ) ), array_values( array_unique( $gradients ) ) === [ true ] );
+check( 'the keys of a gradient stand in the order of KEYS in the clean values, whatever order they come in', array_keys( (array) Brand::clean( $appData, [ 'gradient-2-off' => 'none', 'gradient-1-to' => '#112233', 'font-mono' => 'system-mono', 'color-1' => '#445566', 'gradient-1-from' => '#778899' ] ) ) === [ 'color-1', 'font-mono', 'gradient-1-from', 'gradient-1-to', 'gradient-2-off' ] );
 check( 'there is a palette to work out where a colour is named, or a tone that is not the neutral one, and not otherwise', Brand::colours( [ 'tone' => 'neutral' ], [ 'color-2' ] ) === true && Brand::colours( [ 'tone' => 'warm' ], [ 'tone' ] ) === true
 	&& Brand::colours( [ 'tone' => 'neutral' ], [ 'tone', 'mode' ] ) === false && Brand::colours( [ 'tone' => 'neutral' ], [] ) === false );
 
@@ -443,9 +475,15 @@ $cases = [
 	'sizes'					=> [ [ 'size' => 'large', 'text' => 'small', 'space' => 'large' ], [] ],
 	'everything'		=> [ [ 'color-1' => '#9a4b1d', 'color-2' => '#112233', 'tone' => 'cool', 'mode' => 'auto', 'font-title' => 'lora', 'font-text' => 'open-sans', 'font-button' => 'system-mono', 'size' => 'small', 'text' => 'large', 'space' => 'small' ], [] ],
 	'a suggestion'	=> [ [ 'size' => 'large' ], [ 'color-1' => '#bb0000', 'tone' => 'warm', 'font-title' => 'lora' ] ],
+	'a gradient'		=> [ [ 'gradient-1-from' => '#9a4b1d' ], [] ],
+	'both ends'			=> [ [ 'color-1' => '#9a4b1d', 'gradient-2-from' => '#112233', 'gradient-2-to' => '#445566' ], [] ],
+	'a veil'				=> [ [ 'gradient-1-to' => 'transparent', 'mode' => 'light' ], [] ],
+	'a gradient off'	=> [ [ 'color-1' => '#9a4b1d', 'gradient-1-off' => 'none', 'gradient-1-from' => '#112233', 'gradient-2-off' => 'none' ], [] ],
+	'a gradient suggested'	=> [ [ 'size' => 'large' ], [ 'gradient-2-to' => '#112233', 'gradient-1-off' => 'none' ] ],
 ];
 $shape = [];
 $same = [];
+$quiet = [];
 
 foreach( $cases as $what => [ $values, $suggestion ] ) {
 
@@ -453,11 +491,14 @@ foreach( $cases as $what => [ $values, $suggestion ] ) {
 	$text = (string) preg_replace( '/^@font-face \{[^{}\n]*\}\n/m', '', $css );
 	$follows = preg_match( '/^:where\( :root \) \{\n\t--brand-color-2: initial;\n\t--brand-on-color-2: initial;\n\}\n/m', $text ) === 1;
 	$text = (string) preg_replace( '/^:where\( :root \) \{\n\t--brand-color-2: initial;\n\t--brand-on-color-2: initial;\n\}\n/m', '', $text );
-	$shape[$what] = $css === '' ? $what === 'nothing' : preg_match( '/^:root \{\n(\t--brand-[a-z0-9-]+: [^;\n]+;\n)+\}\n$/', $text ) === 1 && substr_count( $css, '{' ) === substr_count( $text, '{' ) + substr_count( $css, '@font-face' ) + ( $follows === true ? 1 : 0 ) && substr_count( $text, '{' ) === 1;
+	$quiet[$what] = str_contains( $css, 'gradient' ) === in_array( $what, [ 'a gradient', 'both ends', 'a veil', 'a gradient off', 'a gradient suggested' ], true );
+	// The one line that is not a --brand-* token is --page-gradient-<n>-on: initial, the writing of a gradient that is off
+	$shape[$what] = $css === '' ? $what === 'nothing' : preg_match( '/^:root \{\n(\t--brand-[a-z0-9-]+: [^;\n]+;\n|\t--page-gradient-[12]-on: initial;\n)+\}\n$/', $text ) === 1 && substr_count( $css, '{' ) === substr_count( $text, '{' ) + substr_count( $css, '@font-face' ) + ( $follows === true ? 1 : 0 ) && substr_count( $text, '{' ) === 1;
 	$same[$what] = $css === Design::css( $appData, $values, $suggestion ) && $css === Design::css( $appData, array_reverse( $values, true ), array_reverse( $suggestion, true ) );
 }
 
 check( 'the stylesheet holds font faces and one :root rule of --brand-* tokens, and where the second colour follows the first one rule :where( :root ) of its two initial lines - no other selector, no other property - for each of '. count( $cases ). ' sets of values', array_values( array_unique( $shape ) ) === [ true ] );
+check( 'a brand that names nothing of a gradient writes no line of a gradient, one that does writes them: '. implode( ', ', array_keys( $cases ) ), array_values( array_unique( $quiet ) ) === [ true ] );
 check( 'the same values give the same bytes, whatever the order they are given in', array_values( array_unique( $same ) ) === [ true ] );
 
 $colour1 = designRoot( Design::css( $appData, [ 'color-1' => '#9a4b1d' ], [] ) );
@@ -473,6 +514,25 @@ check( 'the second colour alone writes no line for the first - a style.css that 
 	&& isset( $colour2['--brand-color-1'] ) === false && isset( $colour2['--brand-on-color-1'] ) === false && $colour2['--brand-color-2'] === '#112233' && $colour2['--brand-ground-alt'] === 'light-dark( '. $palette2['light']['alt']. ', '. $palette2['dark']['alt']. ' )' );
 check( 'a tone that is not neutral writes the pairs and no colour at all, and the neutral tone named is nothing to write', array_keys( $tone ) === $otherLines && Design::css( $appData, [ 'tone' => 'neutral' ], [] ) === '' && Design::css( $appData, [ 'tone' => 'neutral', 'mode' => 'dark' ], [] ) === ":root {\n\t--brand-scheme: dark;\n}\n" );
 check( 'the mode is a scheme: light dark for auto, and it is written alone where it is named alone', designRoot( Design::css( $appData, [ 'mode' => 'auto' ], [] ) ) === [ '--brand-scheme' => 'light dark' ] && designRoot( Design::css( $appData, [], [ 'mode' => 'light' ] ) ) === [ '--brand-scheme' => 'light' ] );
+
+// The gradients: what a brand names of one is written, the part it does not name is written out from the colours as they stand, and a gradient that is not named is the kernel's
+$first = designRoot( Design::css( $appData, [ 'gradient-1-from' => '#f2c200' ], [] ) );
+$toOnly = designRoot( Design::css( $appData, [ 'color-1' => '#9a4b1d', 'gradient-2-to' => '#112233' ], [] ) );
+$veil = designRoot( Design::css( $appData, [ 'gradient-1-to' => 'transparent' ], [] ) );
+$off = designRoot( Design::css( $appData, [ 'gradient-1-off' => 'none', 'gradient-1-from' => '#112233', 'gradient-1-to' => '#445566' ], [] ) );
+$effective = Brand::effective( [ 'color-1' => '#9a4b1d' ], [] );
+check( 'a gradient alone writes its start, its end as the kernel has it - the second colour for gradient 1 - and the colour written on the start, in that order, and no palette, no colour and nothing of the other gradient',
+	array_keys( $first ) === [ '--brand-gradient-1-from', '--brand-gradient-1-to', '--brand-on-gradient-1' ] && $first['--brand-gradient-1-from'] === '#f2c200' && $first['--brand-gradient-1-to'] === Brand::DEFAULTS['color-2']
+	&& $first['--brand-on-gradient-1'] === Palette::on( '#f2c200' ) && $first['--brand-on-gradient-1'] !== Palette::on( Brand::DEFAULTS['color-2'] ) && designWhere( Design::css( $appData, [ 'gradient-1-from' => '#f2c200' ], [] ) ) === [] );
+check( 'gradient 2 runs from the second colour to the first where its end alone is named, and the second colour that follows the first is the one written; the writing is the one of its start',
+	array_keys( array_filter( $toOnly, static fn( string $token ): bool => str_contains( $token, 'gradient' ), ARRAY_FILTER_USE_KEY ) ) === [ '--brand-gradient-2-from', '--brand-gradient-2-to', '--brand-on-gradient-2' ]
+	&& $toOnly['--brand-gradient-2-from'] === $effective['color-2'] && $toOnly['--brand-gradient-2-to'] === '#112233' && $toOnly['--brand-on-gradient-2'] === Palette::on( $effective['color-2'] ) && isset( $toOnly['--brand-gradient-1-from'] ) === false );
+check( 'an end that is transparent is written as the word, with the start of the kernel written out beside it',
+	$veil['--brand-gradient-1-to'] === 'transparent' && $veil['--brand-gradient-1-from'] === Brand::DEFAULTS['color-1'] && $veil['--brand-on-gradient-1'] === Palette::on( Brand::DEFAULTS['color-1'] ) );
+check( 'a gradient that is off writes the two lines - its no and the writing of the page gradient as initial - and no colour of it, whatever else the brand names of that gradient; the other gradient is the kernel\'s',
+	array_keys( $off ) === [ '--brand-gradient-1-off', '--page-gradient-1-on' ] && $off['--brand-gradient-1-off'] === 'none' && $off['--page-gradient-1-on'] === 'initial' );
+check( 'no line of a gradient is a light-dark() pair: its colours are the same in a light and a dark page',
+	str_contains( implode( "\n", array_filter( array_merge( $first, $toOnly, $veil, $off ), static fn( string $token ): bool => str_contains( $token, 'gradient' ), ARRAY_FILTER_USE_KEY ) ), 'light-dark' ) === false );
 
 // The three sizes: every combination of small, medium and large, each with the factor the one constant has for it - no factor is written here
 $combinations = [];
@@ -765,13 +825,25 @@ check( 'Overwrite sends the save once more with force: it writes over what is th
 $before = (string) file_get_contents( $valuesFile );
 $refusals = [];
 
-foreach( [ 'a colour' => [ 'color-1' => 'red' ], 'a tone' => [ 'tone' => 'hot' ], 'a font of nobody' => [ 'font-text' => 'nobody' ], 'a size' => [ 'size' => 'huge' ], 'a key of nobody' => [ 'logo' => 'x' ], 'a list' => [ '#112233' ], 'no map' => 'dark' ] as $what => $values ) {
+foreach( [ 'a colour' => [ 'color-1' => 'red' ], 'a tone' => [ 'tone' => 'hot' ], 'a font of nobody' => [ 'font-text' => 'nobody' ], 'a size' => [ 'size' => 'huge' ], 'a start that is no colour' => [ 'gradient-1-from' => 'red' ], 'a start that is transparent' => [ 'gradient-2-from' => 'transparent' ], 'an end that is none' => [ 'gradient-1-to' => 'none' ],
+	'an end that is no word' => [ 'gradient-2-to' => 'clear' ], 'a no that is a colour' => [ 'gradient-1-off' => '#112233' ], 'a no that is no word' => [ 'gradient-2-off' => 'off' ], 'a key of nobody' => [ 'logo' => 'x' ], 'a list' => [ '#112233' ], 'no map' => 'dark' ] as $what => $values ) {
 
 	[ $status, $bad ] = designCall( $site, 'design/save', [ 'values' => $values, 'base' => $forced['stamp'] ] );
 	$refusals[$what] = $status === 400 && $bad['code'] === 'design_values' && $bad['field'] === 'values' && count( $bad['params'] ) === 1;
 }
 
 check( 'a value that is none is refused with 400 design_values and the key: '. implode( ', ', array_keys( $refusals ) ), array_values( array_unique( $refusals ) ) === [ true ] && (string) file_get_contents( $valuesFile ) === $before );
+
+// A save that names the gradients keeps them in the order of the keys, builds them and answers them; the next save takes them back, and the stamp of the values is the one it was
+$gradient = [ 'gradient-2-off' => 'none', 'gradient-1-to' => 'transparent', 'gradient-1-from' => '#445566' ];
+[ $status, $kept ] = designCall( $site, 'design/save', [ 'values' => $gradient + $forced['values'], 'base' => $forced['stamp'] ] );
+$sheet = designRoot( (string) file_get_contents( $brandFile ) );
+check( 'a save of the keys of the gradients writes them to design.json, builds their lines and answers them as named; a gradient that is not named has no value in the answer',
+	$status === 200 && array_keys( $kept['values'] ) === array_values( array_intersect( Brand::KEYS, array_keys( $kept['values'] ) ) ) && array_intersect_key( $kept['values'], $gradient ) == $gradient
+	&& json_decode( (string) file_get_contents( $valuesFile ), true ) === $kept['values'] && $sheet['--brand-gradient-1-from'] === '#445566' && $sheet['--brand-gradient-1-to'] === 'transparent' && $sheet['--brand-gradient-2-off'] === 'none' && $sheet['--page-gradient-2-on'] === 'initial'
+	&& isset( $sheet['--brand-gradient-1-off'] ) === false && isset( $kept['effective']['gradient-2-from'] ) === false && $kept['effective']['gradient-1-from'] === '#445566' && in_array( 'gradient-2-off', $kept['named'], true ) === true );
+[ $status, $back ] = designCall( $site, 'design/save', [ 'values' => $forced['values'], 'base' => $kept['stamp'] ] );
+check( 'a save without the keys of the gradients takes them back: no value, no line', $status === 200 && $back['stamp'] === $forced['stamp'] && str_contains( (string) file_get_contents( $brandFile ), 'gradient' ) === false && str_contains( (string) file_get_contents( $valuesFile ), 'gradient' ) === false );
 [ $status, $bad ] = designCall( $site, 'design/save', [ 'values' => [ "lo\x01go" => 'x' ], 'base' => $forced['stamp'] ] );
 [ , $long ] = designCall( $site, 'design/save', [ 'values' => [ str_repeat( 'k', 100 ) => 'x' ], 'base' => $forced['stamp'] ] );
 check( 'a key that is none stands in the sentence of the refusal cut to 60 characters and with no control character', $status === 400 && $bad['params'] === [ 'logo' ] && $long['params'] === [ str_repeat( 'k', 60 ) ] );
@@ -1021,6 +1093,8 @@ foreach( [
 	'no json'		=> [ 'not json', [], 1 ],
 	'a list'		=> [ '[ 1, 2 ]', [], 1 ],
 	'a bad value'	=> [ '{ "color-1": "red", "mode": "dark" }', [ 'mode' => 'dark' ], 0 ],
+	'gradients'		=> [ '{ "color-1": "#445566", "gradient-1-to": "transparent", "gradient-2-from": "#112233", "gradient-2-off": "none" }', [ 'color-1' => '#445566', 'gradient-1-to' => 'transparent', 'gradient-2-from' => '#112233', 'gradient-2-off' => 'none' ], 0 ],
+	'a bad gradient'	=> [ '{ "gradient-1-from": "transparent", "gradient-1-off": "none" }', [ 'gradient-1-off' => 'none' ], 0 ],
 ] as $what => [ $bytes, $expected, $warned ] ) {
 
 	Design::restore( $appData, [ 'color-2' => '#112233' ] );
@@ -1033,7 +1107,7 @@ foreach( [
 		&& is_file( $sandbox. '/private/assets/brand.css' ) === ( $expected !== [] );
 }
 
-check( 'the file of the archive is read as a map and nothing else: its values are put back and built, a file that holds no map or none at all is no value, a value that is none is left out - and the staged file is taken away', array_values( array_unique( $said ) ) === [ true ] && count( $said ) === 5 );
+check( 'the file of the archive is read as a map and nothing else: its values are put back and built, a file that holds no map or none at all is no value, a value that is none is left out - and the staged file is taken away', array_values( array_unique( $said ) ) === [ true ] && count( $said ) === 7 );
 
 // An archive of a project that had no brand: the working theme suggests values, and a stylesheet built from them is no part of that project. Where the archive holds a stylesheet the callback builds as it does
 \Nino\Callbacks::registerCallback( $appData, Design::SUGGESTION, static function( array &$appData, mixed &$args ): mixed { return [ 'color-2' => '#112233', 'mode' => 'dark' ]; } );

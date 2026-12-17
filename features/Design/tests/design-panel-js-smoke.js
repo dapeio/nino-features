@@ -653,6 +653,26 @@ const wanted = new Set();
 }
 
 {
+	// The gradients are no field of the panel: another tab saved them, this tab changed a colour - Overwrite sends them on, and takes none back
+	const w = world();
+	const theirs = { 'gradient-1-from' : '#445566', 'gradient-1-to' : 'transparent', 'gradient-1-off' : 'none', 'gradient-2-from' : '#112233', 'gradient-2-to' : '#778899', 'gradient-2-off' : 'none' };
+
+	w.open();
+	w.preview();
+	type( w, 'design-color-1', '#112233' );
+	w.requests.length = 0;
+	fire( byId( w.mount, 'design-bar-save' ), 'click' );
+	w.answer( 409, { error : 'x', code : 'design_changed', field : 'values' } );
+	w.answer( 200, Object.assign( copy( OPEN ), { values : copy( theirs ), stamp : 'stamp-9' } ) );
+	w.press( workbench['/_admin/common/conflict/overwrite'] );
+
+	const second = w.requests[0];
+
+	check( 'E. Overwrite sends each key of the gradients the other tab saved, with this tab\'s colour', second.action === 'design/save' && second.payload.values['color-1'] === '#112233'
+		&& Object.keys( theirs ).every( function( key ) { return second.payload.values[key] === theirs[key] } ) );
+}
+
+{
 	// The section Type counts the mono font as its own value and says that it changed
 	const w = world();
 

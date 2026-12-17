@@ -14,7 +14,9 @@ namespace Nino\Modules\Design {
 	/**
 	 *	Nino							A compact filesystembased php framework
 	 *	Modules\Design\Brand	The brand of the project: two colours, the tone of the grounds, the mode of the page and a font for
-	 *										the titles, the text, the buttons and the code - and the fonts there are
+	 *										the titles, the text, the buttons and the code - and the fonts there are. Each of the two gradients may be
+	 *										given its start colour, its end (a colour or transparent) or be turned off (none); a gradient that is
+	 *										not named is the kernel's
 	 *
 	 *										Every value is either the project's own or follows a suggestion that is asked for when the stylesheet is
 	 *										built: an own value wins over a suggestion until it is taken back. The values the project set are kept as
@@ -33,12 +35,17 @@ namespace Nino\Modules\Design {
 
 		// The values of the brand, what each may be, and what the page says where nothing else does (the defaults of Nino.css; its font of the text and of
 		// the buttons is the font of the titles, which effective() follows; the font of the code, the mono font, is its own)
-		public const array KEYS = [ 'color-1', 'color-2', 'tone', 'mode', 'font-title', 'font-text', 'font-button', 'font-mono' ];
+		public const array KEYS = [ 'color-1', 'color-2', 'tone', 'mode', 'font-title', 'font-text', 'font-button', 'font-mono',
+			'gradient-1-from', 'gradient-1-to', 'gradient-1-off', 'gradient-2-from', 'gradient-2-to', 'gradient-2-off' ];
 		public const array MODES = [ 'auto', 'light', 'dark' ];
 		public const array DEFAULTS = [
 			'color-1' => '#1c5db8', 'color-2' => '#17233a', 'tone' => 'neutral', 'mode' => 'auto',
 			'font-title' => 'system-sans', 'font-text' => 'system-sans', 'font-button' => 'system-sans', 'font-mono' => 'system-mono',
 		];
+
+		// The keys of the two gradients: they have no default. A gradient that is not named is the kernel's (the first colour to the second, and the
+		// other way round), and effective() names no value for it. -to is a colour or the word transparent, -off the word none
+		public const array GRADIENT_KEYS = [ 'gradient-1-from', 'gradient-1-to', 'gradient-1-off', 'gradient-2-from', 'gradient-2-to', 'gradient-2-off' ];
 
 		// The stacks of the system: what the browser has, in the order a page of that kind asks for it
 		public const array SYSTEM = [
@@ -61,6 +68,25 @@ namespace Nino\Modules\Design {
 		private const string FILE = '/^[a-z0-9][a-z0-9._-]{0,80}\.woff2$/D';
 		private const int FACES = 12;
 		public const int MAX_FONTS = 50;
+
+		/**
+		 *	The value of a key of a gradient as the brand takes it
+		 *
+		 *	@param		string		$key					One of GRADIENT_KEYS
+		 *	@param		mixed			$value
+		 *
+		 *	@return 	string|null								The value as it is kept, null where the key does not take it
+		 */
+		private static function _gradient( string $key, mixed $value ): ?string {
+
+			if( str_ends_with( $key, '-off' ) === true )
+				return $value === 'none' ? 'none' : null;
+
+			if( str_ends_with( $key, '-to' ) === true && $value === 'transparent' )
+				return 'transparent';
+
+			return Palette::color( $value );
+		}
 
 		/**
 		 *	Whether a text is the name of a folder of public/fonts/ as a file that is written by hand may spell it: a slug, and not longer than a name of a family
@@ -197,6 +223,8 @@ namespace Nino\Modules\Design {
 					$ok = is_string( $value ) === true && isset( Palette::TONES[$value] ) === true;
 				else if( $key === 'mode' )
 					$ok = in_array( $value, self::MODES, true ) === true;
+				else if( in_array( $key, self::GRADIENT_KEYS, true ) === true )
+					$ok = ( $value = self::_gradient( $key, $value ) ) !== null;
 				else
 					$ok = ( $value = Palette::color( $value ) ) !== null;
 
@@ -264,6 +292,8 @@ namespace Nino\Modules\Design {
 					$ok = is_string( $value ) === true && isset( Palette::TONES[$value] ) === true;
 				else if( $key === 'mode' )
 					$ok = in_array( $value, self::MODES, true ) === true;
+				else if( in_array( $key, self::GRADIENT_KEYS, true ) === true )
+					$ok = ( $value = self::_gradient( $key, $value ) ) !== null;
 				else
 					$ok = ( $value = Palette::color( $value ) ) !== null;
 
@@ -363,20 +393,31 @@ namespace Nino\Modules\Design {
 
 		/**
 		 *	The value of every key: the project's own, else the suggestion, else the default of
-		 *	Nino.css - which for the font of the text and of the buttons is the font of the titles, as it is there, and for the second colour,
+		 *	Nino.css (a key of a gradient has none) - which for the font of the text and of the buttons is the font of the titles, as it is there, and for the second colour,
 		 *	where the first is named and the second is not, the colour that follows the first (derived())
 		 *
 		 *	@param		array			$brand				As read() answers it
 		 *	@param		array			$suggestion		As suggestion() answers it, [] for none
 		 *
-		 *	@return 	array											key => value
+		 *	@return 	array											key => value; the keys of the gradients only where they are named
 		 */
 		public static function effective( array $brand, array $suggestion ): array {
 
 			$values = [];
 
-			foreach( self::KEYS as $key )
+			foreach( self::KEYS as $key ) {
+
+				// A key of a gradient that is not named has no value: the kernel decides what the gradient is
+				if( in_array( $key, self::GRADIENT_KEYS, true ) === true ) {
+
+					if( isset( $brand[$key] ) === true || isset( $suggestion[$key] ) === true )
+						$values[$key] = $brand[$key] ?? $suggestion[$key];
+
+					continue;
+				}
+
 				$values[$key] = $brand[$key] ?? $suggestion[$key] ?? ( in_array( $key, [ 'font-text', 'font-button' ], true ) === true ? $values['font-title'] : self::DEFAULTS[$key] );
+			}
 
 			if( self::follows( self::named( $brand, $suggestion ) ) === true )
 				$values['color-2'] = self::derived( $values['color-1'] );

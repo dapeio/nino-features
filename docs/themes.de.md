@@ -242,7 +242,7 @@ Die Schlüssel, die eine Datei tragen darf:
 | --- | --- | --- |
 | `theme.json` | `Packages::THEME_KEYS` | `key`, `version`, `name`, `description`, `license`, `brand`, `frames`, `source` |
 | `part.json` | `Packages::PART_KEYS` | `contract`, `tokens`, `looks`, `standard`, `source`, `mods` |
-| `brand` in `theme.json` | `Brand::KEYS` | `color-1`, `color-2`, `tone`, `mode`, `font-title`, `font-text`, `font-button`, `font-mono` |
+| `brand` in `theme.json` | `Brand::KEYS` | `color-1`, `color-2`, `tone`, `mode`, `font-title`, `font-text`, `font-button`, `font-mono`, `gradient-1-from`, `gradient-1-to`, `gradient-1-off`, `gradient-2-from`, `gradient-2-to`, `gradient-2-off` |
 | `category` in `block.json` | `Blocks::CATEGORIES` | `intro`, `content`, `trust`, `offer`, `action`, `contact`, `header`, `footer` |
 
 Ein Stil in `looks` trägt `label`, `ground`, `directions`, `tokens` und `source`, wobei `directions` ein bis drei der Richtungen des Kernels in deren Reihenfolge sind; ein Stil der Seite, `looks.page.<look>`, trägt zusätzlich `hidden`. Ein Stil nur aus Werten, ohne Datei, zählt zu den acht Stilen seiner Komponente, und die Seite hat höchstens acht Stile.

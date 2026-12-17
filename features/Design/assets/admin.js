@@ -21,7 +21,7 @@
 
 	// The values of the brand and of the sizes, and the sections they stand in
 	const FOLLOWING		= [ 'font-text', 'font-button' ];
-	const BRAND_KEYS	= [ 'color-1', 'color-2', 'tone', 'mode', 'font-title', 'font-text', 'font-button', 'font-mono' ];
+	const BRAND_KEYS	= [ 'color-1', 'color-2', 'tone', 'mode', 'font-title', 'font-text', 'font-button', 'font-mono', 'gradient-1-from', 'gradient-1-to', 'gradient-1-off', 'gradient-2-from', 'gradient-2-to', 'gradient-2-off' ];
 	const SIZE_KEYS		= [ 'size', 'text', 'space' ];
 	// The sentence behind the (?) of a section, where it has one: the key of the hint
 	const HELP				= { colours : 'colour', type : 'type', mode : 'mode', sizes : 'sizes' };

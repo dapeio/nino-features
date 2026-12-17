@@ -242,7 +242,7 @@ The keys a file may carry:
 | --- | --- | --- |
 | `theme.json` | `Packages::THEME_KEYS` | `key`, `version`, `name`, `description`, `license`, `brand`, `frames`, `source` |
 | `part.json` | `Packages::PART_KEYS` | `contract`, `tokens`, `looks`, `standard`, `source`, `mods` |
-| `brand` of `theme.json` | `Brand::KEYS` | `color-1`, `color-2`, `tone`, `mode`, `font-title`, `font-text`, `font-button`, `font-mono` |
+| `brand` of `theme.json` | `Brand::KEYS` | `color-1`, `color-2`, `tone`, `mode`, `font-title`, `font-text`, `font-button`, `font-mono`, `gradient-1-from`, `gradient-1-to`, `gradient-1-off`, `gradient-2-from`, `gradient-2-to`, `gradient-2-off` |
 | `category` of `block.json` | `Blocks::CATEGORIES` | `intro`, `content`, `trust`, `offer`, `action`, `contact`, `header`, `footer` |
 
 A look in `looks` carries `label`, `ground`, `directions`, `tokens` and `source`, where `directions` are one to three of the directions of the kernel, in their order; a look of the page, `looks.page.<look>`, carries `hidden` as well. A look of values alone, with no file, counts among the eight looks of its component, and the looks of the page are eight at most.
