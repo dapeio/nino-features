@@ -85,7 +85,7 @@ check( 'the script registers the card at the head of the Dashboard under the nam
 
 stub.admin.dashboard.init();
 requests.filter( r => r.action === 'dashboard/summary' ).pop().callback( 200, { tiles : [], notices : [ { text : 'x', values : [], link : '' } ], head : { greeting : { show : { hello : true, sentence : false, facts : false }, name : 'Ada', previousLogin : null } } } );
-check( 'the Dashboard draws the card before the notices and the tiles', wrap.children[0].className.includes('greeting-card') === true && wrap.children[1].className === 'nino-admin-notice' && wrap.children[2].id === 'admin-dashboard-tiles' );
+check( 'the Dashboard draws the card before what is to do', wrap.children[0].className.includes('greeting-card') === true && wrap.children[1].id === 'admin-dashboard-todo' );
 
 console.log('\nGreeting - the hour, the name, the sentences\n');
 
