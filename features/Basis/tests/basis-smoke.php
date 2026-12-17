@@ -1270,7 +1270,7 @@ check( 'the token header-nav.align is read by the one rule of the list of the me
 // the part of the footer speaks of the legal pages by their own class: a rule for the lists and links below .footer-legal would reach the list of the language switch as well, with a higher weight than the one-class rules of its own part
 $reaching = array_filter( basisRules( $partOf( 'footer' ) ), static fn( array $rule ): bool => preg_match( '/\.footer-legal\s+(?:ul|a|li|span)\b/', $rule['selector'] ) === 1 );
 check( 'no rule of the footer part reaches a list, a link or a span below the line of the law by the element: the legal pages have a class of their own, and the language switch keeps its own part', $reaching === [] && array_filter( basisRules( $partOf( 'footer' ) ), static fn( array $rule ): bool => str_contains( $rule['selector'], '.footer-legal-pages' ) === true ) !== [] );
-// the tokens of basis are the ones the group.php files hold, eighty-three of them: a custom property, a kind and the default the kernel reports from the part, each
+// the tokens of basis are the ones the group.php files hold, a hundred and one of them: a custom property, a kind and the default the kernel reports from the part, each
 $rows = [];
 
 foreach( $read['groups'] as $declared )
@@ -1278,7 +1278,7 @@ foreach( $read['groups'] as $declared )
 		$rows[] = '| `'. $tokenKey. '` | `'. $tokenOf['token']. '` | '. ( $tokenOf['kind'] ?? '' ). ' | `'. ( $tokenOf['default'] ?? '' ). '` |';
 
 check( 'the groups hold '. count( $rows ). ' tokens of basis, each with a custom property, a kind of space, text, length, number, choice, colour or font and a default',
-	count( $rows ) === 89 && count( array_filter( $rows, static fn( string $row ): bool => preg_match( '/^\| `[a-z-]+\.[a-z-]+` \| `--[a-z-]+` \| (?:space|text|length|number|choice|colour|font) \| `[^`]+` \|$/', $row ) === 1 ) ) === 89 );
+	count( $rows ) === 101 && count( array_filter( $rows, static fn( string $row ): bool => preg_match( '/^\| `[a-z-]+\.[a-z-]+` \| `--[a-z-]+` \| (?:space|text|length|number|choice|colour|font) \| `[^`]+` \|$/', $row ) === 1 ) ) === 101 );
 
 // the tokens that carry the size, the weight, the case, the spacing and the lines of the writing and of the controls: each with its kind, a number with its bounds, a choice with its options.
 // What the default is, is the part's to say (that it is set in the part, the check of every group holds); the heights of a button and of the button of the menu are targets, held to 24 px
@@ -1360,7 +1360,7 @@ foreach( $read['groups'] as $declared )
 
 $leading = $numbers['section-title.leading'] ?? [];
 $stroke = $numbers['icon.stroke'] ?? [];
-$weights = array_diff_key( $numbers, [ 'section-title.leading' => 1, 'icon.stroke' => 1, 'section-col.shadow' => 1, 'section-wrap.rule' => 1, 'text.columns' => 1 ] );
+$weights = array_diff_key( $numbers, [ 'section-title.leading' => 1, 'icon.stroke' => 1, 'section-col.shadow' => 1, 'section-wrap.rule' => 1, 'text.columns' => 1, 'footer-logo.grayscale' => 1, 'footer-logo.opacity' => 1, 'header-wrap.shadow' => 1, 'image.grayscale' => 1 ] );
 check( 'the leading of a title is a number from 0.8 to 2.4 in steps of 0.05, the stroke of an icon one from 0.5 to 3 in steps of 0.25, and the '. count( $weights ). ' weights are numbers from 100 to 900 in steps of 100',
 	( $leading['min'] ?? null ) === 0.8 && ( $leading['max'] ?? null ) === 2.4 && ( $leading['step'] ?? null ) === 0.05
 	&& \Nino\Components::validValue( $leading, '1.2' ) === true && \Nino\Components::validValue( $leading, '2.5' ) === false && \Nino\Components::validValue( $leading, '1.22' ) === false
@@ -1404,6 +1404,71 @@ check( 'the rule above a section is a number from 0 to 8 in steps of one, 0 wher
 check( 'the columns of a text are a number from 0 to 2 in steps of one, 0 where none is set (0 is no column count: a box with one, 1 too, prints on fewer sheets), and the one rule of the part that sets a column count reads it, from 768 px up',
 	( $columns['kind'] ?? '' ) === 'number' && ( $columns['min'] ?? null ) === 0 && ( $columns['max'] ?? null ) === 2 && ( $columns['step'] ?? null ) === 1 && ( $columns['default'] ?? '' ) === '0'
 	&& count( $countRules ) === 1 && ( $textColumns['column-count'] ?? '' ) === 'var(--text-columns)' && isset( $textColumns['column-gap'] ) === true );
+
+// the tokens of the fill and the writing of a button, of the stacking of a group of buttons, of the legal line and the menu of a footer, of the picture of a footer and of an image, of the line above a footer and of the shadow of a header:
+// each with its kind, its grid and its default, the rule of the part that reads it, and, where a filter or a query is the way it is read, the gate after the rule it overrides
+$tokenAt = static fn( string $group, string $key ): array => $read['groups'][$group]['tokens'][$key] ?? [];
+$readers = static fn( string $group, string $token ): array => array_values( array_filter( basisRules( $partOf( $group ) ), static fn( array $rule ): bool => $rule['selector'] !== ':root' && str_contains( $rule['body'], 'var('. $token. ')' ) ) );
+$placeOf = static function( string $group, string $selector, string $at = '' ) use ( $partOf ): int {
+
+	$flat = static fn( string $text ): string => (string) preg_replace( '/\s+/', '', $text );
+
+	foreach( basisRules( $partOf( $group ) ) as $place => $rule )
+		if( $flat( $rule['selector'] ) === $flat( $selector ) && $flat( $rule['at'] ) === $flat( $at ) )
+			return $place;
+
+	return -1;
+};
+$choiceOf = static fn( array $token, array $words, string $default ): bool => ( $token['kind'] ?? '' ) === 'choice' && array_keys( $token['options'] ?? [] ) === $words && ( $token['default'] ?? '' ) === $default;
+$numberOf = static fn( array $token, float $min, float $max, string $default ): bool => ( $token['kind'] ?? '' ) === 'number' && ( $token['min'] ?? null ) == $min && ( $token['max'] ?? null ) == $max && ( $token['step'] ?? null ) == 0.05 && ( $token['default'] ?? '' ) === $default;
+$buttonRule = basisDeclared( basisRules( $partOf( 'button' ) ), '.button' );
+$grounded = \Nino\Components::groundedRule( $appData );
+$buttonFill = $tokenAt( 'button', 'button.fill' );
+$buttonText = $tokenAt( 'button', 'button.text' );
+check( 'the fill and the writing of a button are colours of the brand, read by the rule of the button itself - its line and its fill, its writing - and by no rule of a tone, each tone says its own line, and the kernel sets them under every ground',
+	( $buttonFill['kind'] ?? '' ) === 'colour' && ( $buttonFill['default'] ?? '' ) === 'var(--brand-accent)' && ( $buttonText['kind'] ?? '' ) === 'colour' && ( $buttonText['default'] ?? '' ) === 'var(--brand-on-accent)'
+	&& str_contains( $buttonRule['border'] ?? '', 'var(--button-fill)' ) === true && ( $buttonRule['background-color'] ?? '' ) === 'var(--button-fill)' && ( $buttonRule['color'] ?? '' ) === 'var(--button-text)'
+	&& array_column( $readers( 'button', '--button-fill' ), 'selector' ) === [ '.button' ] && array_column( $readers( 'button', '--button-text' ), 'selector' ) === [ '.button' ]
+	&& ( $tones = array_filter( basisRules( $partOf( 'button' ) ), static fn( array $rule ): bool => $rule['at'] === '' && preg_match( '/^\.button--tone-[a-z]+$/', $rule['selector'] ) === 1 ) ) !== []
+	&& array_filter( $tones, static fn( array $rule ): bool => isset( basisDeclared( [ $rule ], $rule['selector'] )['border-color'] ) === false ) === []
+	&& str_contains( $grounded, '--button-fill: var(--brand-accent);' ) === true && str_contains( $grounded, '--button-text: var(--brand-on-accent);' ) === true );
+$groupRule = basisDeclared( basisRules( $partOf( 'button' ) ), '.button-group' );
+check( 'a group of buttons says its direction, its distribution and its width in choices that the rule of the group reads as css values, and the align of the call stands after that rule, which it wins over',
+	$choiceOf( $tokenAt( 'button', 'button-group.direction' ), [ 'row', 'column' ], 'row' ) === true && $choiceOf( $tokenAt( 'button', 'button-group.justify' ), [ 'flex-start', 'space-between' ], 'flex-start' ) === true
+	&& $choiceOf( $tokenAt( 'button', 'button-group.width' ), [ 'auto', 'stretch' ], 'auto' ) === true
+	&& ( $groupRule['flex-direction'] ?? '' ) === 'var(--button-group-direction)' && ( $groupRule['justify-content'] ?? '' ) === 'var(--button-group-justify)' && ( $groupRule['align-self'] ?? '' ) === 'var(--button-group-width)'
+	&& array_column( $readers( 'button', '--button-group-direction' ), 'selector' ) === [ '.button-group' ] && array_column( $readers( 'button', '--button-group-justify' ), 'selector' ) === [ '.button-group' ]
+	&& array_column( $readers( 'button', '--button-group-width' ), 'selector' ) === [ '.button-group' ] && $placeOf( 'button', '.button-group' ) >= 0 && $placeOf( 'button', '.button-group' ) < $placeOf( 'button', '.button-group--align-center' ) && $placeOf( 'button', '.button-group' ) < $placeOf( 'button', '.button-group--align-end' ) );
+$legalRule = basisDeclared( basisRules( $partOf( 'footer' ) ), '.footer-legal' );
+$legalGate = '@container style( --footer-legal-direction: column )';
+check( 'the legal line of a footer is a choice of a row and a column, read as a css value by its own rule; stacked, its children - the text, the copyright, the pages - are centred by a style query that stands after the rule of the copyright',
+	$choiceOf( $tokenAt( 'footer', 'footer-legal.direction' ), [ 'row', 'column' ], 'row' ) === true && ( $legalRule['flex-direction'] ?? '' ) === 'var(--footer-legal-direction)'
+	&& isset( basisDeclared( basisRules( $partOf( 'footer' ) ), '.footer-legal > *', $legalGate )['text-align'] ) === true && isset( basisDeclared( basisRules( $partOf( 'footer' ) ), '.footer-legal-copyright', $legalGate )['margin-inline-end'] ) === true
+	&& isset( basisDeclared( basisRules( $partOf( 'footer' ) ), '.footer-legal-pages', $legalGate )['justify-content'] ) === true
+	&& $placeOf( 'footer', '.footer-legal-copyright' ) >= 0 && $placeOf( 'footer', '.footer-legal-copyright' ) < $placeOf( 'footer', '.footer-legal-copyright', $legalGate ) );
+check( 'the list of the menu of a footer is a choice of a row and a column, read as a css value by the rule of the list',
+	$choiceOf( $tokenAt( 'footer', 'footer-nav.direction' ), [ 'row', 'column' ], 'row' ) === true && ( basisDeclared( basisRules( $partOf( 'footer' ) ), '.footer-nav-list' )['flex-direction'] ?? '' ) === 'var(--footer-nav-direction)' );
+$logoGate = '@container not style( --footer-logo-grayscale: 0 )';
+check( 'the logo of a footer is greyed by a number from 0 to 1 and veiled by one from .5 to 1, both in steps of a twentieth, no grey and no veil where none is set; the filter is read in a gate that is shut at 0, on the picture, after the rule of the picture, and by no rule outside it',
+	$numberOf( $tokenAt( 'footer', 'footer-logo.grayscale' ), 0, 1, '0' ) === true && $numberOf( $tokenAt( 'footer', 'footer-logo.opacity' ), 0.5, 1, '1' ) === true
+	&& ( basisDeclared( basisRules( $partOf( 'footer' ) ), '.footer-logo' )['opacity'] ?? '' ) === 'var(--footer-logo-opacity)'
+	&& ( basisDeclared( basisRules( $partOf( 'footer' ) ), '.footer-logo img', $logoGate )['filter'] ?? '' ) === 'grayscale(var(--footer-logo-grayscale))'
+	&& array_column( $readers( 'footer', '--footer-logo-grayscale' ), 'at' ) === [ $logoGate ] && $placeOf( 'footer', '.footer-logo img' ) >= 0 && $placeOf( 'footer', '.footer-logo img' ) < $placeOf( 'footer', '.footer-logo img', $logoGate ) );
+$lineToken = $tokenAt( 'footer', 'footer-wrap.line' );
+check( 'the line above a footer is a length that is the line of the page where none is set, read by the top border of the footer and by no other rule - the line of the legal line keeps the line of the page',
+	( $lineToken['kind'] ?? '' ) === 'length' && ( $lineToken['default'] ?? '' ) === 'var(--page-line)' && str_starts_with( basisDeclared( basisRules( $partOf( 'footer' ) ), '.footer-wrap' )['border-top'] ?? '', 'var(--footer-wrap-line)' ) === true
+	&& array_column( $readers( 'footer', '--footer-wrap-line' ), 'selector' ) === [ '.footer-wrap' ] && str_starts_with( $legalRule['border-top'] ?? '', 'var(--page-line)' ) === true );
+$headerShadow = $tokenAt( 'header', 'header-wrap.shadow' );
+$shadowOf = basisDeclared( basisRules( $partOf( 'header' ) ), '.header-wrap' )['box-shadow'] ?? '';
+check( 'the shadow of a header is a number from 0 to 1 in steps of a twentieth, 0 where none is set; the offset, the blur and the strength of the shadow are each worked out with it, so that a shadow of 0 is none at all',
+	$numberOf( $headerShadow, 0, 1, '0' ) === true && substr_count( $shadowOf, 'var(--header-wrap-shadow)' ) === 3 && str_contains( $shadowOf, 'var(--page-space-1)*var(--header-wrap-shadow)' ) === true
+	&& str_contains( $shadowOf, 'var(--page-space-3)*var(--header-wrap-shadow)' ) === true && preg_match( '/color-mix\(insrgb,var\(--brand-ink\)calc\(var\(--header-wrap-shadow\)\*[0-9.]+%\),transparent\)/', $shadowOf ) === 1 );
+$imageGate = '@container not style( --image-grayscale: 0 )';
+check( 'an image is greyed by a number from 0 to 1 in steps of a twentieth, no grey where none is set; the filter, its transition and the colour at the pointer are read in a gate that is shut at 0, on the child of the component, and by no rule outside it',
+	$numberOf( $tokenAt( 'image', 'image.grayscale' ), 0, 1, '0' ) === true && ( basisDeclared( basisRules( $imageCss ), '.image > *', $imageGate )['filter'] ?? '' ) === 'grayscale(var(--image-grayscale))'
+	&& str_starts_with( basisDeclared( basisRules( $imageCss ), '.image > *', $imageGate )['transition'] ?? '', 'filter' ) === true && str_contains( basisDeclared( basisRules( $imageCss ), '.image > *', $imageGate )['transition'] ?? '', 'var(--page-' ) === true
+	&& ( basisDeclared( basisRules( $imageCss ), '.image:hover > *', $imageGate )['filter'] ?? 'var(' ) !== '' && str_contains( basisDeclared( basisRules( $imageCss ), '.image:hover > *', $imageGate )['filter'] ?? 'var(', 'var(' ) === false
+	&& array_column( $readers( 'image', '--image-grayscale' ), 'at' ) === [ $imageGate ] && $placeOf( 'image', '.image img' ) >= 0 && $placeOf( 'image', '.image img' ) < $placeOf( 'image', '.image > *', $imageGate ) );
 
 // every token of a group is read by a rule of its part that is no :root rule, and only the rule of the roles sets one below :root: the colours of a title and of a subtitle, said where a ground stands
 $unread = [];
@@ -2493,8 +2558,8 @@ check( '...and a boot with Basis off lists it nowhere, and the bundle of that li
 // sizes
 $total = $bytes;
 $parts = array_map( static fn( string $group ): int => (int) filesize( $basisDir. '/groups/'. $group. '/part/part.css' ), array_keys( $read['groups'] ) );
-// The twelve parts measure 44923 bytes (the sum of the sizes in the label, read with filesize()), 1195 of them the part of the quote, 1189 the part of the table (the print rule for a row a filter hides and the class of the caption included), 1108 the part of the locale switch (the folded list over the page included) and 509 the part of the loop; the limit is 45440: the next group of the feature adds its own part
-check( 'the twelve standard parts are 45440 bytes together at most ('. $total. ' bytes: '. implode( ', ', $parts ). ')', $total <= 45440 && count( $parts ) === 12 );
+// The twelve parts measure 45499 bytes (the sum of the sizes in the label, read with filesize()), 1195 of them the part of the quote, 1189 the part of the table (the print rule for a row a filter hides and the class of the caption included), 1108 the part of the locale switch (the folded list over the page included) and 509 the part of the loop; the limit is 45510: the next group of the feature adds its own part
+check( 'the twelve standard parts are 45510 bytes together at most ('. $total. ' bytes: '. implode( ', ', $parts ). ')', $total <= 45510 && count( $parts ) === 12 );
 
 $listing = [];
 $pictures = [];

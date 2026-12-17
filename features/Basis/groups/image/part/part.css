@@ -3,10 +3,10 @@
 	--image-radius: var(--page-radius);
 	--image-height: var(--page-space-6);
 	--image-caption-size: var(--page-text-1);
+	--image-grayscale: 0;
 }
 .image { --image--f: 1; --image--corner: calc( var(--image-radius) * ( 1 - var(--page-bleed, 0) ) ); width: 100%; }
-/*	A picture that stands at the edge of its component (--page-bleed, Nino.css) has no corner of its own: the edge of the component is the corner. The figure works the
-	corner out, for the token is 0 again on the picture inside it	*/
+/*	A picture at the edge of its component (--page-bleed, Nino.css) has no corner of its own; the figure works the corner out, for the token is 0 on the picture inside it	*/
 .image img { width: 100%; border-radius: var(--image--corner); object-fit: cover; }
 .image a { display: block; }
 .image--ratio-1-1 img { aspect-ratio: 1; }
@@ -15,7 +15,7 @@
 .image--ratio-3-4 img { aspect-ratio: 3 / 4; }
 .image--ratio-16-9 img { aspect-ratio: 16 / 9; }
 .image--ratio-21-9 img { aspect-ratio: 21 / 9; }
-/*	fit: the whole picture in the box of the ratio. A height is a factor on the token (a half, one, one and a half, two and a half); the width follows the picture, at most the column, which fits it	*/
+/*	fit: the whole picture in the box of the ratio. A height is a factor on the token; the width follows the picture, at most the column	*/
 .image--fit img { object-fit: contain; }
 .image--height-1 { --image--f: .5; }
 .image--height-2 { --image--f: 1; }
@@ -33,3 +33,8 @@
 .image--focus-bottom-left img { object-position: bottom left; }
 .image--focus-bottom-right img { object-position: bottom right; }
 .image figcaption { margin-top: var(--page-space-2); font-size: var(--image-caption-size); color: var(--brand-ink-quiet); }
+/*	A gate, as in the footer: no filter at 0; the colour comes back at the pointer	*/
+@container not style( --image-grayscale: 0 ) {
+	.image > * { filter: grayscale( var(--image-grayscale) ); transition: filter var(--page-motion); }
+	.image:hover > * { filter: none; }
+}

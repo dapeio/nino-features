@@ -170,16 +170,16 @@ return [
 				'de_DE' => 'Die Tokens, die die Standard-Teile lesen, gesetzt in Nino.css; ein Projekt dreht sie in assets/style.css.',
 			],
 			'Tokens: button' => [
-				'en_US' => 'The tokens of button: space, space-inline, radius, size, size-s, size-l, height, height-s, height-l, line, weight, transform, tracking (signed: may be negative); of button-group: gap.',
-				'de_DE' => 'Die Tokens von button: space, space-inline, radius, size, size-s, size-l, height, height-s, height-l, line, weight, transform, tracking (signed: darf negativ sein); von button-group: gap.',
+				'en_US' => 'The tokens of button: space, space-inline, radius, size, height (each also -s, -l), line, weight, transform, tracking (may be negative), fill, text; of button-group: gap, direction, justify, width.',
+				'de_DE' => 'Die Tokens von button: space, space-inline, radius, size, height (je auch -s, -l), line, weight, transform, tracking (darf negativ sein), fill, text; von button-group: gap, direction, justify, width.',
 			],
-			'Tokens: footer-wrap / footer-col / footer-logo' => [
-				'en_US' => 'The tokens of footer-wrap: space, size; of footer-col: gap; of footer-logo: height.',
-				'de_DE' => 'Die Tokens von footer-wrap: space, size; von footer-col: gap; von footer-logo: height.',
+			'Tokens: footer-wrap / footer-col / footer-logo / footer-legal / footer-nav' => [
+				'en_US' => 'The tokens of footer-wrap: space, size, line; of footer-col: gap; of footer-logo: height, grayscale, opacity; of footer-legal: direction; of footer-nav: direction.',
+				'de_DE' => 'Die Tokens von footer-wrap: space, size, line; von footer-col: gap; von footer-logo: height, grayscale, opacity; von footer-legal: direction; von footer-nav: direction.',
 			],
 			'Tokens: header-wrap / header-logo' => [
-				'en_US' => 'The tokens of header-wrap: space, line; of header-logo: height, size.',
-				'de_DE' => 'Die Tokens von header-wrap: space, line; von header-logo: height, size.',
+				'en_US' => 'The tokens of header-wrap: space, line, shadow; of header-logo: height, size.',
+				'de_DE' => 'Die Tokens von header-wrap: space, line, shadow; von header-logo: height, size.',
 			],
 			'Tokens: header-nav' => [
 				'en_US' => 'The tokens of header-nav: gap, size, weight, transform, tracking (signed: may be negative), align (left, centre or right), font, toggle, radius.',
@@ -226,8 +226,8 @@ return [
 				'de_DE' => 'In header-actions ist eine Sprachwahl unter 768 px ausgeblendet; eine aufklappbare schließt sich nicht bei einem Klick daneben und wird in einer Karte abgeschnitten - dort collapse never nehmen.',
 			],
 			'Tokens: image' => [
-				'en_US' => 'The tokens of image: radius, height, caption-size.',
-				'de_DE' => 'Die Tokens von image: radius, height, caption-size.',
+				'en_US' => 'The tokens of image: radius, height, caption-size, grayscale.',
+				'de_DE' => 'Die Tokens von image: radius, height, caption-size, grayscale.',
 			],
 			'Tokens: section-wrap / section-row / section-col' => [
 				'en_US' => 'The tokens of section-wrap: space, rule, rule-colour; of section-row: gap, narrow, wide; of section-col: pad, radius, line, shadow.',

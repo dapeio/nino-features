@@ -2,6 +2,7 @@
 :root {
 	--header-wrap-space: var(--page-space-3);
 	--header-wrap-line: var(--page-line);
+	--header-wrap-shadow: 0;
 	--header-logo-height: 2.25rem;
 	--header-logo-size: var(--page-text-2);
 	--header-nav-gap: var(--page-space-4);
@@ -16,14 +17,15 @@
 	--header-actions-display: flex;
 	--header-actions-gap: var(--page-space-2);
 }
-.header-wrap { position: relative; padding-block: var(--header-wrap-space); background-color: var(--brand-ground); color: var(--brand-ink); border-bottom: var(--header-wrap-line) solid var(--brand-line); }
-/*	The mode of the page, said where the header stands; the ground dark has its own (Nino.css) and keeps it	*/
+/*	Offset and blur scale with the token as the strength does: a transparent shadow keeps its blur and draws up to 9 px off none	*/
+.header-wrap { position: relative; padding-block: var(--header-wrap-space); background-color: var(--brand-ground); color: var(--brand-ink); border-bottom: var(--header-wrap-line) solid var(--brand-line); box-shadow: 0 calc( var(--page-space-1) * var(--header-wrap-shadow) ) calc( var(--page-space-3) * var(--header-wrap-shadow) ) color-mix( in srgb, var(--brand-ink) calc( var(--header-wrap-shadow) * 18% ), transparent ); }
+/*	The mode of the page; the ground dark keeps its own (Nino.css)	*/
 .header-wrap:not( [class$="--ground-dark"], [class*="--ground-dark "] ) { color-scheme: var(--brand-scheme); }
 .header-wrap--height-60 { min-height: 60vh; }
 .header-wrap--height-80 { min-height: 80vh; }
 .header-wrap--height-100 { min-height: 100vh; min-height: 100svh; }
 .header-wrap:where( [class*="--height-"] ) { display: flex; flex-direction: column; justify-content: center; }
-/*	A header with a picture is a dark one: the picture is under a veil of .75 (dim: .82) and the writing is light, as in a section. The picture is positioned and stands first, so that what is positioned after it - the line of the header, the rows (the part of section) - is above it, and the header is no stacking context of its own: what a menu lays over the page below stays over it	*/
+/*	A header with a picture is dark, as in a section: a veil of .75 (dim: .82), light writing. The picture stands first, so what is positioned after it is above it; no stacking context, so a menu stays over the page	*/
 .header-wrap:has( > .header-wrap-image ) { color-scheme: dark; }
 .header-wrap-image { position: absolute; inset: 0; overflow: hidden; }
 .header-wrap-inner { position: relative; }
@@ -31,9 +33,9 @@
 .header-wrap-image::after { content: ""; position: absolute; inset: 0; background: rgb( 0 0 0 / .75 ); }
 .header-wrap--dim > .header-wrap-image::after { background: rgb( 0 0 0 / .82 ); }
 .header-wrap--sticky { position: sticky; top: 0; z-index: 100; }
-/*	The preview of the workbench marks the page it shows (Nino.adminUi.previewFrame()): a header that stays would take the room of the page that is being worked on, so there it scrolls away with the page	*/
+/*	In the workbench preview (Nino.adminUi.previewFrame()) a sticky header scrolls: it would take the room of the page	*/
 [data-nino-preview="loose"] .header-wrap--sticky { position: static; }
-/*	An open menu that is folded - always, under 768 px, or with no ::details-content - is an overlay over the whole window: the header is fixed to it, the page is not pushed, and a taller list scrolls in it. A menu of another component says it is one with data-header-menu	*/
+/*	An open folded menu (always, under 768 px, no ::details-content) is an overlay: the header is fixed, the page not pushed, a taller list scrolls. data-header-menu marks another component's menu	*/
 .header-wrap:has( .header-nav--collapse-always .header-nav-details[open] ) { position: fixed; inset: 0; z-index: 100; overflow-y: auto; overscroll-behavior: contain; justify-content: start; }
 @media (max-width: 767.98px) {
 	.header-wrap:has( .header-nav:not( .header-nav--collapse-never ) .header-nav-details[open], [data-header-menu][open] ) { position: fixed; inset: 0; z-index: 100; overflow-y: auto; overscroll-behavior: contain; justify-content: start; }
@@ -49,21 +51,19 @@
 .header-logo img { width: auto; height: var(--header-logo-height); }
 .header-logo:has( img ) .header-logo-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-/*	The logo for a dark ground follows the ground it stands on: both pictures stand in one cell, and each has a mask of light-dark(), which takes the colour scheme of
-	the element - the mode of the brand, a ground that is dark, a header a theme makes dark - and so shows the picture that fits and hides the other. A logo of one picture
-	stands on every ground, so the masks are for the pair only. Where light-dark() is not known the picture for a light ground is the one that stands	*/
+/*	The logo for a dark ground: both pictures stand in one cell, each masked by light-dark() on the colour scheme of the element, which shows the one that fits. A logo of one picture stands on every ground. Without light-dark() the light one stands	*/
 .header-logo img { grid-area: 1 / 1; }
 .header-logo-light:not( :only-of-type ) { mask-image: linear-gradient( light-dark( #000, transparent ), light-dark( #000, transparent ) ); }
 .header-logo-dark:not( :only-of-type ) { mask-image: linear-gradient( light-dark( transparent, #000 ), light-dark( transparent, #000 ) ); }
 @supports not ( color: light-dark( #000, #fff ) ) {
 	.header-logo-dark:not( :only-of-type ) { display: none; }
 }
-/*	Forced colours paint their own ground, which light-dark() does not know: the system's mode decides there	*/
+/*	Forced colours paint their own ground, unknown to light-dark(): the system decides	*/
 @media (forced-colors: active) {
 	.header-logo { color-scheme: light dark; }
 }
 
-/*	The menu is a details, with no script: a button that opens the list below the line of the header, as the overlay above. With ::details-content a wide screen shows the list open in the line, with no button, unless it is folded "always"	*/
+/*	The menu is a details, no script. With ::details-content a wide screen shows the list open in the line, no button, unless folded "always"	*/
 .header-wrap-inner > .header-nav { margin-inline-start: auto; }
 .header-nav:not( .header-nav--collapse-never ):has( .header-nav-details[open] ) { flex: 1 0 100%; }
 .header-nav-toggle { display: flex; align-items: center; justify-content: center; width: var(--header-nav-toggle); height: var(--header-nav-toggle); padding: 0; border: var(--page-line) solid var(--brand-line); border-radius: var(--header-nav-radius); background: none; list-style: none; cursor: pointer; }
@@ -76,14 +76,14 @@
 .header-nav-toggle span::after { top: 6px; }
 .header-nav-list { display: flex; flex-direction: column; margin-top: var(--page-space-2); }
 :where( .header-nav:not( .header-nav--collapse-never ) ) .header-nav-details[open] > .header-nav-list { margin-top: var(--page-space-5); }
-/*	A menu in a column of a row: the open list is laid under the row, over the width of the row, and not squeezed into the column. It hangs on the row being positioned, which the part of section says (.section-row)	*/
+/*	A menu in a column of a row lies under the row, over its width (needs .section-row positioned)	*/
 :where( .header-nav:not( .header-nav--collapse-never, .header-wrap-inner .header-nav ) ) .header-nav-details[open] > .header-nav-list { position: absolute; inset-inline: 0; top: calc( 100% + var(--header-nav-gap) ); z-index: 1; text-align: start; background-color: var(--brand-ground); }
 :where( .header-nav:not( .header-nav--collapse-never ) ) .header-nav-details[open] > .header-nav-list a { padding-block: var(--page-space-3); font-size: var(--page-text-5); }
 .header-nav a { display: block; padding-block: var(--page-space-2); color: inherit; font-family: var(--header-nav-font); font-size: var(--header-nav-size); font-weight: var(--header-nav-weight); text-transform: var(--header-nav-transform); letter-spacing: var(--header-nav-tracking); overflow-wrap: anywhere; text-decoration: none; }
 .header-nav a:hover, .header-nav a[aria-current] { text-decoration: underline; text-decoration-thickness: 2px; }
 .header-nav--collapse-never .header-nav-toggle { display: none; }
 .header-nav--collapse-never .header-nav-list { flex-direction: row; flex-wrap: wrap; gap: var(--page-space-1) var(--header-nav-gap); margin-top: 0; }
-/*	The token hides the actions with no gap left behind only where header-actions stands straight in header-wrap; in a column of a row the column and its gap stay (measured at 1280 px)	*/
+/*	The token hides the actions with no gap left only where header-actions stands straight in header-wrap; in a column of a row the column and its gap stay (measured at 1280 px)	*/
 .header-actions { display: var(--header-actions-display); align-items: center; gap: var(--header-actions-gap); }
 @supports selector( ::details-content ) {
 	.header-nav, .header-nav-details { display: contents; }
@@ -99,7 +99,7 @@
 		.header-nav:not( .header-nav--collapse-always ) .header-nav-details::details-content { display: block; content-visibility: visible; }
 		.header-wrap-inner .header-nav:not( .header-nav--collapse-always ) .header-nav-details::details-content { flex: 1 1 0; }
 		.header-nav:not( .header-nav--collapse-always ) .header-nav-toggle { display: none; }
-		/*	The menu lies in the room between the logo and the actions, so centre is the middle of that room and not of the page (measured at 1280 px: the entries 525 to 705 px, their middle at 615 px, the page's at 640 px)	*/
+		/*	The menu lies between the logo and the actions: centre is the middle of that room, not of the page (1280 px: entries 525-705, middle 615, page 640)	*/
 		.header-nav:not( .header-nav--collapse-always ) .header-nav-list { position: static; flex-direction: row; flex-wrap: wrap; justify-content: var(--header-nav-align); gap: var(--page-space-1) var(--header-nav-gap); margin-top: 0; }
 		.header-nav:not( .header-nav--collapse-always ) .header-nav-list a { padding-block: var(--page-space-2); font-size: var(--header-nav-size); }
 	}
@@ -111,7 +111,7 @@
 	.header-nav-toggle { display: none; }
 }
 
-/*	Without light-dark() the pairs of the palette have no value: a header with a picture is written out in the colours of the dark page	*/
+/*	Without light-dark() a header with a picture is written in the colours of the dark page	*/
 @supports not ( color: light-dark( #000, #fff ) ) {
 	.header-wrap:has( > .header-wrap-image ) { background-color: #15171b; color: #eceef1; }
 }

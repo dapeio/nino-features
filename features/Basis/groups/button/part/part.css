@@ -14,28 +14,34 @@
 	--button-transform: none;
 	--button-tracking: 0em;
 	--button-group-gap: var(--page-space-2);
+	--button-fill: var(--brand-accent);
+	--button-text: var(--brand-on-accent);
+	--button-group-direction: row;
+	--button-group-justify: flex-start;
+	--button-group-width: auto;
 }
 .button {
 	display: inline-flex; align-items: center; justify-content: center; min-height: var(--button-height);
-	padding: var(--button-space) var(--button-space-inline); border: var(--button-line) solid var(--brand-accent); border-radius: var(--button-radius);
-	background-color: var(--brand-accent); color: var(--brand-on-accent);
+	padding: var(--button-space) var(--button-space-inline); border: var(--button-line) solid var(--button-fill); border-radius: var(--button-radius);
+	background-color: var(--button-fill); color: var(--button-text);
 	font-family: var(--brand-font-button); font-size: var(--button-size); font-weight: var(--button-weight); line-height: 1.2; text-transform: var(--button-transform); letter-spacing: var(--button-tracking); text-align: center; text-decoration: none; overflow-wrap: anywhere;
 	transition: filter var(--page-motion);
 }
 a.button:hover { filter: brightness( .9 ); }
 .button:focus-visible { outline: 2px solid var(--brand-accent); outline-offset: 2px; }
-/*	Four weights from the roles of the ground; quiet is no colour of the brand, its fill and ink are the two helpers. Least over any ground: words 4.7 : 1, line and ring 5.4 : 1	*/
+/*	Four weights from the roles of the ground; quiet is no brand colour: its fill and ink are helpers. Least over any ground: words 4.7 : 1, line and ring 5.4 : 1. fill and text: the first weight's only	*/
 .button--tone-secondary { border-color: var(--brand-second); background-color: var(--brand-second); color: var(--brand-on-second); }
-.button--tone-outline { background-color: transparent; color: var(--brand-accent); }
+.button--tone-outline { border-color: var(--brand-accent); background-color: transparent; color: var(--brand-accent); }
 a.button--tone-outline:hover { background-color: var(--brand-accent); color: var(--brand-on-accent); filter: none; }
 .button--tone-quiet { --button--quiet-fill: color-mix( in srgb, var(--brand-ink) 10%, var(--brand-ground) ); --button--quiet-ink: var(--brand-ink); border-color: var(--button--quiet-fill); background-color: var(--button--quiet-fill); color: var(--button--quiet-ink); }
 a.button--tone-quiet:hover { --button--quiet-fill: color-mix( in srgb, var(--brand-ink) 14%, var(--brand-ground) ); filter: none; }
 .button--tone-quiet:focus-visible { outline-color: var(--button--quiet-ink); }
-/*	A fixed size is a token of its own, whose value is the factor of the size token that the default of the token says; a size token set below :root moves the m step only: the s and l steps read their own tokens, which are worked out on :root	*/
+/*	A size token below :root moves the m step only: s and l read their own, worked out on :root	*/
 .button--size-s { font-size: var(--button-size-s); min-height: var(--button-height-s); }
 .button--size-l { font-size: var(--button-size-l); min-height: var(--button-height-l); }
 .button--wide { display: flex; width: 100%; }
-.button-group { display: flex; flex-wrap: wrap; gap: var(--button-group-gap); max-width: 100%; }
+.button-group { display: flex; flex-wrap: wrap; gap: var(--button-group-gap); max-width: 100%; flex-direction: var(--button-group-direction); justify-content: var(--button-group-justify); align-self: var(--button-group-width); }
+/*	The align of the call wins over the group's tokens	*/
 .button-group--align-center { justify-content: center; align-self: center; }
 .button-group--align-end { justify-content: flex-end; align-self: flex-end; }
 

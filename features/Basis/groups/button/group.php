@@ -18,5 +18,10 @@ return [
 		'button.transform' => [ 'token' => '--button-transform', 'kind' => 'choice', 'options' => [ 'none' => [ 'de_DE' => 'Wie geschrieben', 'en_US' => 'As written' ], 'uppercase' => [ 'de_DE' => 'Großbuchstaben', 'en_US' => 'Capital letters' ] ], 'label' => [ 'de_DE' => 'Schreibweise', 'en_US' => 'Letter case' ] ],
 		'button.tracking' => [ 'token' => '--button-tracking', 'kind' => 'length', 'signed' => true, 'label' => [ 'de_DE' => 'Laufweite', 'en_US' => 'Letter spacing' ] ],
 		'button-group.gap' => [ 'token' => '--button-group-gap', 'kind' => 'space', 'label' => [ 'de_DE' => 'Lücke zwischen den Knöpfen', 'en_US' => 'Gap between the buttons' ] ],
+		'button.fill' => [ 'token' => '--button-fill', 'kind' => 'colour', 'label' => [ 'de_DE' => 'Fläche', 'en_US' => 'Fill' ] ],
+		'button.text' => [ 'token' => '--button-text', 'kind' => 'colour', 'label' => [ 'de_DE' => 'Schriftfarbe', 'en_US' => 'Colour of the words' ] ],
+		'button-group.direction' => [ 'token' => '--button-group-direction', 'kind' => 'choice', 'options' => [ 'row' => [ 'de_DE' => 'Nebeneinander', 'en_US' => 'Side by side' ], 'column' => [ 'de_DE' => 'Untereinander', 'en_US' => 'Stacked' ] ], 'label' => [ 'de_DE' => 'Richtung', 'en_US' => 'Direction' ] ],
+		'button-group.justify' => [ 'token' => '--button-group-justify', 'kind' => 'choice', 'options' => [ 'flex-start' => [ 'de_DE' => 'Am Anfang', 'en_US' => 'At the start' ], 'space-between' => [ 'de_DE' => 'Verteilt', 'en_US' => 'Spread' ] ], 'label' => [ 'de_DE' => 'Verteilung', 'en_US' => 'Distribution' ] ],
+		'button-group.width' => [ 'token' => '--button-group-width', 'kind' => 'choice', 'options' => [ 'auto' => [ 'de_DE' => 'Wie die Knöpfe', 'en_US' => 'As the buttons' ], 'stretch' => [ 'de_DE' => 'Ganze Spalte', 'en_US' => 'Whole column' ] ], 'label' => [ 'de_DE' => 'Breite', 'en_US' => 'Width' ] ],
 	],
 ];

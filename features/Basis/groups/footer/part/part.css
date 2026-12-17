@@ -4,16 +4,21 @@
 	--footer-wrap-size: var(--page-text-1);
 	--footer-col-gap: var(--page-space-4);
 	--footer-logo-height: 2rem;
+	--footer-wrap-line: var(--page-line);
+	--footer-legal-direction: row;
+	--footer-nav-direction: row;
+	--footer-logo-grayscale: 0;
+	--footer-logo-opacity: 1;
 }
-.footer-wrap { position: relative; margin-top: auto; padding-block: var(--footer-wrap-space); background-color: var(--brand-ground-alt); color: var(--brand-ink); border-top: var(--page-line) solid var(--brand-line); font-size: var(--footer-wrap-size); }
-/*	The mode of the page, said where the footer stands; the ground dark has its own (Nino.css) and keeps it. A footer that says no ground stands on the ground alt, one that says a ground on the ground it says	*/
+.footer-wrap { position: relative; margin-top: auto; padding-block: var(--footer-wrap-space); background-color: var(--brand-ground-alt); color: var(--brand-ink); border-top: var(--footer-wrap-line) solid var(--brand-line); font-size: var(--footer-wrap-size); }
+/*	The mode of the page; the ground dark keeps its own (Nino.css); no ground: alt	*/
 .footer-wrap:not( [class$="--ground-dark"], [class*="--ground-dark "] ) { color-scheme: var(--brand-scheme); }
 .footer-wrap:where( [class*="--ground-"] ) { background-color: var(--brand-ground); }
 .footer-wrap--height-60 { min-height: 60vh; }
 .footer-wrap--height-80 { min-height: 80vh; }
 .footer-wrap--height-100 { min-height: 100vh; min-height: 100svh; }
 .footer-wrap:where( [class*="--height-"] ) { display: flex; flex-direction: column; justify-content: center; }
-/*	A footer with a picture is a dark one, as a header and a section are: under a veil of .75 (dim: .82), the writing light; the picture is positioned and stands first, what is positioned after it - the box, the legal line, the rows - is above it	*/
+/*	A footer with a picture is dark, as a header is: a veil of .75 (dim: .82), light writing; the picture stands first, what is positioned after it lies over it	*/
 .footer-wrap:has( > .footer-wrap-image ) { color-scheme: dark; }
 .footer-wrap-image { position: absolute; inset: 0; overflow: hidden; }
 .footer-wrap-inner, .footer-legal { position: relative; }
@@ -27,12 +32,24 @@
 .footer-col--size-50 { --footer-col--n: 2; }
 .footer-col--size-33 { --footer-col--n: 3; }
 .footer-col--size-25 { --footer-col--n: 4; }
+.footer-logo { opacity: var(--footer-logo-opacity); }
 .footer-logo img { width: auto; height: var(--footer-logo-height); }
+/*	A gate: grayscale( 0 ) draws up to 2/255 off no filter in Chromium, so the filter exists only where the token is not 0. A style query reaches descendants only: the value is on .footer-logo, the filter on its picture	*/
+@container not style( --footer-logo-grayscale: 0 ) {
+	.footer-logo img { filter: grayscale( var(--footer-logo-grayscale) ); }
+}
+.footer-nav-list { flex-direction: var(--footer-nav-direction); }
 .footer-nav ul, .footer-legal-pages { display: flex; flex-wrap: wrap; gap: var(--page-space-1) var(--page-space-4); }
 .footer-nav a, .footer-legal-pages a { display: inline-block; padding-block: var(--page-space-1); color: inherit; }
 .footer-nav a[aria-current], .footer-legal-pages a[aria-current] { font-weight: 700; text-decoration: none; }
-.footer-legal { align-items: center; margin-top: var(--footer-col-gap); padding-top: var(--footer-col-gap); border-top: var(--page-line) solid var(--brand-line); color: var(--brand-ink-quiet); overflow-wrap: anywhere; }
+.footer-legal { flex-direction: var(--footer-legal-direction); align-items: center; margin-top: var(--footer-col-gap); padding-top: var(--footer-col-gap); border-top: var(--page-line) solid var(--brand-line); color: var(--brand-ink-quiet); overflow-wrap: anywhere; }
 .footer-legal-copyright { margin-inline-end: auto; }
+/*	Stacked, the line is centred (a style query reaches the children, not the line)	*/
+@container style( --footer-legal-direction: column ) {
+	.footer-legal > * { text-align: center; }
+	.footer-legal-copyright { margin-inline-end: 0; }
+	.footer-legal-pages { justify-content: center; }
+}
 @media (min-width: 768px) {
 	.footer-col--m-size-100 { --footer-col--n: 1; }
 	.footer-col--m-size-75 { --footer-col--n: 1.3333; }
@@ -56,7 +73,7 @@
 	.footer-legal { color: #000; }
 }
 
-/*	Without light-dark() the pairs of the palette have no value: a footer with a picture is written out in the colours of the dark page	*/
+/*	Without light-dark() a footer with a picture is written in the colours of the dark page	*/
 @supports not ( color: light-dark( #000, #fff ) ) {
 	.footer-wrap:has( > .footer-wrap-image ) { background-color: #15171b; color: #eceef1; }
 }
