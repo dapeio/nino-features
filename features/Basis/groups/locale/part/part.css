@@ -1,0 +1,12 @@
+/*	locale-switch - the standard part: the languages in a row, the current one bold and no link; folded, a button that opens the list over the page	*/
+:root {
+	--locale-switch-gap: var(--page-space-4);
+}
+.locale-switch-list { display: flex; flex-wrap: wrap; gap: var(--page-space-1) var(--locale-switch-gap); }
+.locale-switch-link, .locale-switch-current, .locale-switch-button { display: inline-block; padding-block: var(--page-space-1); }
+.locale-switch-link { color: inherit; }
+.locale-switch-current { font-weight: 700; }
+.locale-switch-menu { position: relative; }
+.locale-switch-button { padding-inline: var(--page-space-3); border: var(--page-line) solid var(--brand-line); border-radius: var(--page-radius); list-style: none; cursor: pointer; }
+.locale-switch-button::-webkit-details-marker { display: none; }
+.locale-switch-menu .locale-switch-list { position: absolute; z-index: 1; width: max-content; flex-direction: column; padding: var(--page-space-2) var(--page-space-3); border: var(--page-line) solid var(--brand-line); background: var(--brand-ground); }

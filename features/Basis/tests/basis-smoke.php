@@ -3,11 +3,11 @@ declare(strict_types=1);
 
 /**
  *	Nino features
- *	basis-smoke.php	Contract test for the feature Basis - the twenty-eight components in eleven groups, switched off, and the standard
+ *	basis-smoke.php	Contract test for the feature Basis - the twenty-nine components in twelve groups, switched off, and the standard
  *									part of each group:
  *
- *										A. the folders: twenty-eight schemas read and accepted, each as clean as validate() makes it, the places they
- *										   offer, the eleven groups, the standard parts that keep the rule of mixing; the feature is listed,
+ *										A. the folders: twenty-nine schemas read and accepted, each as clean as validate() makes it, the places they
+ *										   offer, the twelve groups, the standard parts that keep the rule of mixing; the feature is listed,
  *										   off, with the one script of its menu, and nothing in the kernel names it
  *										B. what every component draws: the classes of every value of every attribute, computed from the schema;
  *										   the markup of each one, the pictures, the menus, the links that are none; the fall-back rules
@@ -54,6 +54,7 @@ $record			= getopt( '', [ 'record:' ] )['record'] ?? null;
 const BASIS_COMPONENTS = [
 	'header'	=> [ 'header-wrap', 'header-logo', 'header-nav', 'header-actions' ],
 	'footer'	=> [ 'footer-wrap', 'footer-col', 'footer-logo', 'footer-nav', 'footer-legal' ],
+	'locale'	=> [ 'locale-switch' ],
 	'section'	=> [ 'section-wrap', 'section-row', 'section-col', 'section-title', 'section-subtitle' ],
 	'button'	=> [ 'button', 'button-group' ],
 	'image'		=> [ 'image' ],
@@ -452,15 +453,15 @@ if( in_array( '--table', $argv, true ) === true ) {
 echo "A. The folders of the feature: schemas, groups, parts\n";
 
 $read = \Nino\Features::readComponents( $basisDir, 'basis' );
-check( 'the folders are read and nothing is refused: no component, no group and no standard part', is_array( $read ) === true && $read['rejected'] === [] && count( $read['groups'] ) === 11
-	&& array_column( $read['groups'], 'part' ) === [ true, true, true, true, true, true, true, true, true, true, true ] );
+check( 'the folders are read and nothing is refused: no component, no group and no standard part', is_array( $read ) === true && $read['rejected'] === [] && count( $read['groups'] ) === 12
+	&& array_column( $read['groups'], 'part' ) === [ true, true, true, true, true, true, true, true, true, true, true, true ] );
 
 $names = array_merge( ...array_values( BASIS_COMPONENTS ) );
 sort( $names );
 $have = array_keys( $read['components'] );
 sort( $have );
-check( 'twenty-eight components in eleven groups: header, footer, section, button, image, text, accordion, icon, quote, loop and table', count( $have ) === 28 && $have === $names
-	&& array_keys( $read['groups'] ) !== [] && count( $read['groups'] ) === 11 );
+check( 'twenty-nine components in twelve groups: header, footer, section, button, image, text, accordion, icon, quote, loop, table and locale', count( $have ) === 29 && $have === $names
+	&& array_keys( $read['groups'] ) !== [] && count( $read['groups'] ) === 12 );
 
 $members = [];
 foreach( $read['components'] as $name => $clean )
@@ -485,10 +486,10 @@ check( 'validate() accepts every clean schema as it is, unchanged'. ( $unstable 
 
 $appData = basisSite();
 $schemas = \Nino\Components::components( $appData );
-check( 'switched on, the register holds the twenty-eight and the eleven groups', count( $schemas ) === 28 && count( \Nino\Components::groups( $appData ) ) === 11
-	&& array_keys( array_diff_key( \Nino\Components::groups( $appData ), array_flip( [ 'accordion', 'button', 'footer', 'header', 'icon', 'image', 'loop', 'quote', 'section', 'table', 'text' ] ) ) ) === [] );
+check( 'switched on, the register holds the twenty-nine and the twelve groups', count( $schemas ) === 29 && count( \Nino\Components::groups( $appData ) ) === 12
+	&& array_keys( array_diff_key( \Nino\Components::groups( $appData ), array_flip( [ 'accordion', 'button', 'footer', 'header', 'icon', 'image', 'locale', 'loop', 'quote', 'section', 'table', 'text' ] ) ) ) === [] );
 
-// every choice of the twenty-eight whose options are a list names each option in both languages, and the schema says so by itself: nothing here lists a word (a list a method answers brings its own labels)
+// every choice of the twenty-nine whose options are a list names each option in both languages, and the schema says so by itself: nothing here lists a word (a list a method answers brings its own labels)
 $unlabelled = [];
 
 foreach( $schemas as $name => $schema )
@@ -534,17 +535,17 @@ check( 'the icons the register accepts are the icons the script of the workbench
 $holds = [
 	''							=> [ 'collection', 'footer-wrap', 'header-wrap', 'html', 'section-wrap' ],
 	'accordion'			=> [ 'accordion-item', 'collection' ],
-	'accordion-item'	=> [ 'accordion', 'button', 'button-group', 'collection', 'html', 'icon', 'image', 'quote', 'spacer', 'table', 'text' ],
+	'accordion-item'	=> [ 'accordion', 'button', 'button-group', 'collection', 'html', 'icon', 'image', 'locale-switch', 'quote', 'spacer', 'table', 'text' ],
 	'header-wrap'		=> [ 'header-actions', 'header-logo', 'header-nav', 'section-row' ],
 	'section-wrap'	=> [ 'section-row' ],
 	'section-row'		=> [ 'collection', 'section-col' ],
-	'section-col'		=> [ 'accordion', 'button', 'button-group', 'collection', 'html', 'icon', 'image', 'quote', 'section-subtitle', 'section-title', 'spacer', 'table', 'text' ],
+	'section-col'		=> [ 'accordion', 'button', 'button-group', 'collection', 'html', 'icon', 'image', 'locale-switch', 'quote', 'section-subtitle', 'section-title', 'spacer', 'table', 'text' ],
 	'footer-wrap'		=> [ 'footer-col', 'footer-legal', 'section-row' ],
-	'footer-col'		=> [ 'accordion', 'button', 'button-group', 'collection', 'footer-logo', 'footer-nav', 'html', 'icon', 'image', 'quote', 'spacer', 'table', 'text' ],
+	'footer-col'		=> [ 'accordion', 'button', 'button-group', 'collection', 'footer-logo', 'footer-nav', 'html', 'icon', 'image', 'locale-switch', 'quote', 'spacer', 'table', 'text' ],
 	'button-group'	=> [ 'button' ],
 	'html'					=> [],
-	'collection'		=> [ 'accordion', 'button', 'button-group', 'collection', 'footer-wrap', 'header-wrap', 'html', 'icon', 'image', 'quote', 'section-col', 'section-wrap', 'spacer', 'table', 'text' ],
-	'header-actions'	=> [ 'accordion', 'button', 'button-group', 'collection', 'html', 'icon', 'image', 'quote', 'spacer', 'table', 'text' ],
+	'collection'		=> [ 'accordion', 'button', 'button-group', 'collection', 'footer-wrap', 'header-wrap', 'html', 'icon', 'image', 'locale-switch', 'quote', 'section-col', 'section-wrap', 'spacer', 'table', 'text' ],
+	'header-actions'	=> [ 'accordion', 'button', 'button-group', 'collection', 'html', 'icon', 'image', 'locale-switch', 'quote', 'spacer', 'table', 'text' ],
 ];
 $wrong = [];
 foreach( $holds as $parent => $expected ) {
@@ -576,7 +577,7 @@ check( 'header-logo, header-nav and footer-legal are once, and the column has th
 
 $renderers = array_keys( (array) $appData[\Nino\Components::RENDERERS] );
 sort( $renderers );
-check( 'twenty of the twenty-eight have a renderer, the ones that compute; the others are drawn from their template alone', $renderers === [ 'accordion', 'accordion-item', 'button', 'collection', 'footer-legal', 'footer-logo', 'footer-nav', 'footer-wrap', 'header-logo', 'header-nav', 'header-wrap', 'html', 'icon', 'image', 'quote', 'section-title', 'section-wrap', 'table', 'table-cell', 'table-row' ] );
+check( 'twenty-one of the twenty-nine have a renderer, the ones that compute; the others are drawn from their template alone', $renderers === [ 'accordion', 'accordion-item', 'button', 'collection', 'footer-legal', 'footer-logo', 'footer-nav', 'footer-wrap', 'header-logo', 'header-nav', 'header-wrap', 'html', 'icon', 'image', 'locale-switch', 'quote', 'section-title', 'section-wrap', 'table', 'table-cell', 'table-row' ] );
 
 // the feature: listed, off, with one script, and nothing of the kernel names it
 $manifestWarnings = ninoWarnings();
@@ -620,8 +621,8 @@ $request = static function() use ( $warmDir ): array {
 };
 $first = $request();
 $second = $request();
-check( 'the first request reads the twenty-eight component.php and the eleven group.php and writes the cache of the register; the second registers the same from it and includes none of them', ( $first[0] ?? 0 ) === 28 && ( $first[1] ?? 0 ) === 11 && count( $first[2] ?? [] ) === 39
-	&& is_file( $warmDir. '/private/data/cache/register/basis.php' ) === true && ( $second[0] ?? 0 ) === 28 && ( $second[1] ?? 0 ) === 11 && ( $second[2] ?? [ 'x' ] ) === [] );
+check( 'the first request reads the twenty-nine component.php and the twelve group.php and writes the cache of the register; the second registers the same from it and includes none of them', ( $first[0] ?? 0 ) === 29 && ( $first[1] ?? 0 ) === 12 && count( $first[2] ?? [] ) === 41
+	&& is_file( $warmDir. '/private/data/cache/register/basis.php' ) === true && ( $second[0] ?? 0 ) === 29 && ( $second[1] ?? 0 ) === 12 && ( $second[2] ?? [ 'x' ] ) === [] );
 \Nino\Filesystem::removeDir( $warmDir );
 
 // --- B. What every component draws ----------------------------------------------------------------
@@ -991,6 +992,78 @@ $one['/nino/locales/available'] = [ 'de_DE' ];
 $one['/nino/http/routes'] = [];
 check( 'a site of one language and no legal page draws only the line of the copyright', \Nino\Components::render( $one, \Nino\Markup::parse( '[footer-legal]', \Nino\Components::containers( $one ), $notes ), [ 'template' => 'page-basis' ] ) === '<div class="footer-legal"><p class="footer-legal-copyright">&copy; 2026 Muster &amp; Söhne</p></div>' );
 
+// the language switch: the languages of the site as the module of the kernel lists them, drawn from the register and read as html, not as a string
+$switchDraw = static fn( array &$site, string $call ): \DOMXPath => ( static function( string $html ): \DOMXPath {
+
+	$document = new \DOMDocument();
+	$document->loadHTML( '<?xml encoding="utf-8"?><body>'. $html. '</body>', LIBXML_NOERROR );
+
+	return new \DOMXPath( $document );
+} )( basisDraw( $site, $call ) );
+$switchSite = basisSite( 'de_DE' );
+$languages = \Nino\Modules\Localepicker::entries( $switchSite );
+$list = $switchDraw( $switchSite, '[locale-switch]' );
+$items = $list->query( '//div[contains(concat(" ",@class," ")," locale-switch ")]/ul[@class="locale-switch-list"]/li[@class="locale-switch-item"]' );
+$links = $list->query( '//li/a[@class="locale-switch-link"]' );
+$here = $list->query( '//li/span[@class="locale-switch-current"]' );
+check( 'a site of two languages draws them in the order of the site as a list in the box of the component: the others are links to the module that switches, with the language and its tag, the current one is a span marked as the current one and no link',
+	$items->length === 2 && $links->length === 1 && $here->length === 1 && $links->item( 0 )?->getAttribute( 'href' ) === $languages[1]['href'] && $links->item( 0 )->getAttribute( 'lang' ) === $languages[1]['lang']
+	&& $links->item( 0 )->getAttribute( 'hreflang' ) === $languages[1]['lang'] && $links->item( 0 )->textContent === $languages[1]['name'] && $here->item( 0 )?->getAttribute( 'aria-current' ) === 'true'
+	&& $here->item( 0 )->getAttribute( 'lang' ) === $languages[0]['lang'] && $here->item( 0 )->textContent === $languages[0]['name'] && $list->query( '//a[@aria-current]' )->length === 0 && $list->query( '//a[@href="'. $languages[0]['href']. '"]' )->length === 0
+	&& $items->item( 0 )?->firstChild?->nodeName === 'span' && $items->item( 1 )?->firstChild?->nodeName === 'a' && $list->query( '//details|//script' )->length === 0 );
+$english = basisSite( 'en_US' );
+$other = $switchDraw( $english, '[locale-switch]' );
+check( 'the order is the one of the site, whichever language is the current one: the current one of the other language stands second, and the link leads to the first', $other->query( '//li' )->item( 0 )?->firstChild?->nodeName === 'a' && $other->query( '//li' )->item( 1 )?->firstChild?->nodeName === 'span'
+	&& $other->query( '//li/a' )->item( 0 )?->getAttribute( 'href' ) === $languages[0]['href'] );
+$titled = basisSite( 'de_DE' );
+// A text of the site is stored escaped (the Text panel writes &quot; for a quote), so the name is what the editor typed once it is decoded and written
+\Nino\Html::addFills( $titled, [ '/module/localepicker/menu/title' => 'Pick &quot;one&quot; &amp; &#039;x&#039;' ], '*' );
+check( 'the list has the name the kernel gives its own list, as it is stored: read back it is what was typed, written once as an attribute', $switchDraw( $titled, '[locale-switch]' )->query( '//ul[@class="locale-switch-list"]' )->item( 0 )?->getAttribute( 'aria-label' ) === 'Pick "one" & \'x\'' && str_contains( basisDraw( $titled, '[locale-switch]' ), 'aria-label="Pick &quot;one&quot; &amp; &#039;x&#039;"' ) );
+$single = basisSite( 'de_DE' );
+$single['/nino/locales/available'] = [ 'de_DE' ];
+check( 'a site of one language draws nothing at all - no box, no empty list - whatever the call says, and a header beside a button is the header without it', basisDraw( $single, '[locale-switch]' ) === '' && basisDraw( $single, '[locale-switch collapse="always" show="code" current="false"]' ) === '' && basisDraw( $single, '[header-actions][locale-switch][button text="Go"][/header-actions]' ) === basisDraw( $single, '[header-actions][button text="Go"][/header-actions]' ) );
+$wide = basisSite( 'de_DE' );
+$wide['/nino/locales/available'] = [ 'de_DE', 'en_US', 'en_GB' ];
+\Nino\Html::addFills( $wide, [ '/_nino/locale/en_GB/name' => 'English (UK)', '/_nino/locale/en_US/name' => 'English (US)' ], '*' );
+$wideLanguages = \Nino\Modules\Localepicker::entries( $wide );
+$codes = $switchDraw( $wide, '[locale-switch show="code"]' );
+$texts = array_map( static fn( \DOMNode $node ): string => $node->textContent, iterator_to_array( $codes->query( '//li/*' ) ) );
+$titles = array_map( static fn( \DOMElement $node ): string => $node->getAttribute( 'title' ), iterator_to_array( $codes->query( '//li/*' ) ) );
+check( 'show code writes the two letters of the language in capitals, and the region as well for the two languages that have the same two letters; the name of each stands as its title - and show name writes the names, with no title',
+	count( $texts ) === 3 && $texts[1] !== $texts[2] && strtoupper( substr( $wideLanguages[1]['locale'], 0, 2 ) ) === substr( $texts[1], 0, 2 ) && $texts[1] === str_replace( '_', '-', strtoupper( $wideLanguages[1]['locale'] ) ) && $texts[2] === str_replace( '_', '-', strtoupper( $wideLanguages[2]['locale'] ) )
+	&& strlen( $texts[0] ) === 2 && $titles === array_column( $wideLanguages, 'name' ) && $switchDraw( $wide, '[locale-switch]' )->query( '//li/*[@title]' )->length === 0
+	&& array_map( static fn( \DOMNode $node ): string => $node->textContent, iterator_to_array( $switchDraw( $wide, '[locale-switch]' )->query( '//li/*' ) ) ) === array_column( $wideLanguages, 'name' ) );
+$plain = $switchDraw( $switchSite, '[locale-switch show="code"]' );
+check( 'two languages with two different pairs of letters are written with the letters alone', array_map( static fn( \DOMNode $node ): int => strlen( $node->textContent ), iterator_to_array( $plain->query( '//li/*' ) ) ) === [ 2, 2 ] );
+$without = $switchDraw( $wide, '[locale-switch current="false"]' );
+check( 'current false leaves the current language out of the list; one that is left alone is drawn all the same, as the way to the other language - and the call that says current is the same as no call',
+	$without->query( '//span' )->length === 0 && $without->query( '//li/a' )->length === 2 && $switchDraw( $switchSite, '[locale-switch current="false"]' )->query( '//li' )->length === 1 && $switchDraw( $switchSite, '[locale-switch current="false"]' )->query( '//li/a' )->length === 1
+	&& basisDraw( $switchSite, '[locale-switch current]' ) === basisDraw( $switchSite, '[locale-switch]' ) );
+$folded = $switchDraw( $wide, '[locale-switch collapse="always"]' );
+check( 'collapse always is a details that is closed, with the current language in its button and the list in it; the button is no link, and the box says which way it folds',
+	$folded->query( '//details[@class="locale-switch-menu"][not(@open)]/summary[@class="locale-switch-button"]' )->item( 0 )?->textContent === $wideLanguages[0]['name'] && $folded->query( '//details/ul[@class="locale-switch-list"]/li' )->length === 3
+	&& $folded->query( '//summary//a' )->length === 0 && $folded->query( '//*[@data-header-menu]' )->length === 0 && str_contains( basisDraw( $wide, '[locale-switch collapse="always"]' ), 'locale-switch--collapse-always' ) && str_contains( basisDraw( $wide, '[locale-switch]' ), 'locale-switch--collapse' ) === false
+	&& $switchDraw( $wide, '[locale-switch]' )->query( '//details|//summary' )->length === 0 );
+$foldedOut = $switchDraw( $wide, '[locale-switch collapse="always" show="code" current="false"]' );
+check( 'a folded switch that leaves the current language out of its list still has it in its button, in the form show says', $foldedOut->query( '//summary' )->item( 0 )?->textContent === $texts[0] && $foldedOut->query( '//details/ul/li' )->length === 2 && $foldedOut->query( '//details//span' )->length === 0 );
+$lost = basisSite( 'fr_FR' );
+check( 'a folded switch of a site whose current language is none of its own is drawn as a list: a button with no name cannot be used', $switchDraw( $lost, '[locale-switch collapse="always"]' )->query( '//summary|//details' )->length === 0 && $switchDraw( $lost, '[locale-switch collapse="always"]' )->query( '//li/a' )->length === 2 );
+$spelled = basisSite( 'de_DE' );
+$spelled['/nino/locales/available'] = [ 'de_DE', 'en_US' ];
+\Nino\Html::addFills( $spelled, [ '/_nino/locale/de_DE/name' => "<b>\"De\0ut\x07sch\"</b>", '/_nino/locale/en_US/name' => "<i onclick=\"x\">En</i> [text text=\"y\"]" ], '*' );
+$spelledAs = [ 'plain' => '[locale-switch]', 'code' => '[locale-switch show="code"]', 'folded' => '[locale-switch collapse="always"]' ];
+$bad = [];
+foreach( $spelledAs as $label => $call ) {
+
+	$html = basisDraw( $spelled, $call );
+	$parsed = $switchDraw( $spelled, $call );
+
+	if( preg_match( '/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', $html ) === 1 || $parsed->query( '//b|//i|//*[@onclick]' )->length !== 0 || str_contains( $html, '[text' ) === true || str_contains( $html, '[[' ) === true )
+		$bad[] = $label;
+}
+check( 'the name of a language that is written with a tag, a quote, a control character or a call is text in the list, in the button and in the title, and nothing in it is read'. ( $bad === [] ? '' : ' - '. implode( ', ', $bad ) ),
+	$bad === [] && str_contains( $switchDraw( $spelled, '[locale-switch]' )->query( '//li' )->item( 0 )?->textContent ?? '', '<b>"Deutsch"</b>' ) === true && $switchDraw( $spelled, '[locale-switch show="code"]' )->query( '//li/*' )->item( 1 )?->getAttribute( 'title' ) === '<i onclick="x">En</i> [text text="y"]' );
+
 // the fall-back rules, each at a component of this feature
 $home = basisSite( 'de_DE', false );
 ninoWarnings();
@@ -1110,7 +1183,7 @@ foreach( $read['groups'] as $group => $declared ) {
 		$problems[] = $group. ': important, import or url';
 }
 check( 'every group: components, a name in both languages, tokens of its components with their custom property and a kind, the default the kernel reports set in the part, at most the limit of tokens for a component, a part that keeps the rule of mixing and reads only what Nino.css sets'
-	. ( $problems === [] ? '' : ' - '. implode( '; ', array_slice( $problems, 0, 5 ) ) ), $problems === [] && count( $read['groups'] ) === 11 );
+	. ( $problems === [] ? '' : ' - '. implode( '; ', array_slice( $problems, 0, 5 ) ) ), $problems === [] && count( $read['groups'] ) === 12 );
 
 // Mutations of the rule, in the suite: the check has to see a foreign class, a foreign token, an unknown key of a token and a component with more tokens than the limit
 $section = (string) file_get_contents( $basisDir. '/groups/section/part/part.css' );
@@ -1185,7 +1258,7 @@ $alignReaders = array_values( array_filter( basisRules( $partOf( 'header' ) ), s
 check( 'the token header-nav.align is read by the one rule of the list of the menu that stands from 768 px with ::details-content, as the value of justify-content - no other rule of the part reads it'
 	, count( $alignReaders ) === 1 && $alignReaders[0]['at'] === '@media (min-width: 768px) @supports selector( ::details-content )'
 	&& $alignReaders[0]['selector'] === '.header-nav:not( .header-nav--collapse-always ) .header-nav-list' && str_contains( $alignReaders[0]['body'], ' justify-content: var(--header-nav-align);' ) === true );
-// the tokens of basis are the ones the group.php files hold, eighty-two of them: a custom property, a kind and the default the kernel reports from the part, each
+// the tokens of basis are the ones the group.php files hold, eighty-three of them: a custom property, a kind and the default the kernel reports from the part, each
 $rows = [];
 
 foreach( $read['groups'] as $declared )
@@ -1193,7 +1266,7 @@ foreach( $read['groups'] as $declared )
 		$rows[] = '| `'. $tokenKey. '` | `'. $tokenOf['token']. '` | '. ( $tokenOf['kind'] ?? '' ). ' | `'. ( $tokenOf['default'] ?? '' ). '` |';
 
 check( 'the groups hold '. count( $rows ). ' tokens of basis, each with a custom property, a kind of space, text, length, number, choice, colour or font and a default',
-	count( $rows ) === 82 && count( array_filter( $rows, static fn( string $row ): bool => preg_match( '/^\| `[a-z-]+\.[a-z-]+` \| `--[a-z-]+` \| (?:space|text|length|number|choice|colour|font) \| `[^`]+` \|$/', $row ) === 1 ) ) === 82 );
+	count( $rows ) === 83 && count( array_filter( $rows, static fn( string $row ): bool => preg_match( '/^\| `[a-z-]+\.[a-z-]+` \| `--[a-z-]+` \| (?:space|text|length|number|choice|colour|font) \| `[^`]+` \|$/', $row ) === 1 ) ) === 83 );
 
 // the tokens that carry the size, the weight, the case, the spacing and the lines of the writing and of the controls: each with its kind, a number with its bounds, a choice with its options.
 // What the default is, is the part's to say (that it is set in the part, the check of every group holds); the heights of a button and of the button of the menu are targets, held to 24 px
@@ -1884,7 +1957,7 @@ check( 'an element selector (a, p, li, img, ul) stands below a component that ho
 // the parts in the bundle, and the hook that asks for them
 $bundle = $appData['/nino/html/assets']['/.cache/style.css'] ?? [];
 sort( $bundle );
-check( 'the eleven standard parts are in the style bundle, once each, as files of the feature', array_map( static fn( string $path ): string => substr( $path, strlen( $GLOBALS['basisUri']. '/groups/' ) ), $bundle ) === [ 'accordion/part/part.css', 'button/part/part.css', 'footer/part/part.css', 'header/part/part.css', 'icon/part/part.css', 'image/part/part.css', 'loop/part/part.css', 'quote/part/part.css', 'section/part/part.css', 'table/part/part.css', 'text/part/part.css' ]
+check( 'the twelve standard parts are in the style bundle, once each, as files of the feature', array_map( static fn( string $path ): string => substr( $path, strlen( $GLOBALS['basisUri']. '/groups/' ) ), $bundle ) === [ 'accordion/part/part.css', 'button/part/part.css', 'footer/part/part.css', 'header/part/part.css', 'icon/part/part.css', 'image/part/part.css', 'locale/part/part.css', 'loop/part/part.css', 'quote/part/part.css', 'section/part/part.css', 'table/part/part.css', 'text/part/part.css' ]
 	&& array_filter( $bundle, static fn( string $path ): bool => is_file( $GLOBALS['root']. $path ) === false ) === [] );
 
 // the loop: the box a mark asks for round a round stands in no layout, a round that is hidden is out of it - and on paper every round is shown
@@ -1939,8 +2012,8 @@ $themed['/nino/modules'] = [ '\\Nino\\Modules\\Basis' ];
 \Nino\Features::registerParts( $themed );
 $themedBundle = $themed['/nino/html/assets']['/.cache/style.css'];
 $themedSaid = ninoWarnings();
-check( 'a theme is asked for each of the eleven parts and may replace one (a file the bundle holds already stands once), take one away - and an answer that is no stylesheet of a feature is said once and leaves the standard part', count( $asked ) === 11 && array_diff( [ 'accordion', 'button', 'footer', 'header', 'icon', 'image', 'loop', 'quote', 'section', 'table', 'text' ], $asked->getArrayCopy() ) === []
-	&& count( $themedBundle ) === 9 && count( array_keys( $themedBundle, $basisUri. '/groups/button/part/part.css', true ) ) === 1 && in_array( $basisUri. '/groups/section/part/part.css', $themedBundle, true ) === true
+check( 'a theme is asked for each of the twelve parts and may replace one (a file the bundle holds already stands once), take one away - and an answer that is no stylesheet of a feature is said once and leaves the standard part', count( $asked ) === 12 && array_diff( [ 'accordion', 'button', 'footer', 'header', 'icon', 'image', 'locale', 'loop', 'quote', 'section', 'table', 'text' ], $asked->getArrayCopy() ) === []
+	&& count( $themedBundle ) === 10 && count( array_keys( $themedBundle, $basisUri. '/groups/button/part/part.css', true ) ) === 1 && in_array( $basisUri. '/groups/section/part/part.css', $themedBundle, true ) === true
 	&& array_filter( $themedBundle, static fn( string $path ): bool => str_contains( $path, '/text/part' ) || str_contains( $path, '/image/part' ) || str_contains( $path, '/assets/' ) ) === []
 	&& count( $themedSaid ) === 1 && str_contains( $themedSaid[0], 'section' ) );
 \Nino\Filesystem::removeDir( ninoSandboxDir( $themed ) );
@@ -2189,7 +2262,7 @@ $demoSite = basisSite( 'en_US' );
 $demoSource = static fn( string $group ): string => (string) \Nino\Components::groups( $demoSite )[$group]['demo'];
 $demoGroups = array_keys( BASIS_COMPONENTS );
 
-check( 'the folders hand over a demo for each of the eleven groups, and nothing is refused for it', $read['rejected'] === [] && array_column( $read['groups'], 'demo' ) !== [] && count( array_filter( array_column( $read['groups'], 'demo' ), static fn( string $text ): bool => $text !== '' ) ) === 11
+check( 'the folders hand over a demo for each of the twelve groups, and nothing is refused for it', $read['rejected'] === [] && array_column( $read['groups'], 'demo' ) !== [] && count( array_filter( array_column( $read['groups'], 'demo' ), static fn( string $text ): bool => $text !== '' ) ) === 12
 	&& array_map( $demoSource, $demoGroups ) === array_map( static fn( string $group ): string => (string) file_get_contents( $basisDir. '/groups/'. $group. '/demo.tpl' ), $demoGroups ) );
 
 $demoProblems = [];
@@ -2371,8 +2444,8 @@ check( '...and a boot with Basis off lists it nowhere, and the bundle of that li
 // sizes
 $total = $bytes;
 $parts = array_map( static fn( string $group ): int => (int) filesize( $basisDir. '/groups/'. $group. '/part/part.css' ), array_keys( $read['groups'] ) );
-// The eleven parts measure 43363 bytes (the sum of the sizes in the label, read with filesize()), 1195 of them the part of the quote, 1189 the part of the table (the print rule for a row a filter hides and the class of the caption included) and 509 the part of the loop; the limit is 44250: the next group of the feature adds its own part
-check( 'the eleven standard parts are 44250 bytes together at most ('. $total. ' bytes: '. implode( ', ', $parts ). ')', $total <= 44250 && count( $parts ) === 11 );
+// The twelve parts measure 44433 bytes (the sum of the sizes in the label, read with filesize()), 1195 of them the part of the quote, 1189 the part of the table (the print rule for a row a filter hides and the class of the caption included), 1070 the part of the locale switch (the folded list over the page included) and 509 the part of the loop; the limit is 45440: the next group of the feature adds its own part
+check( 'the twelve standard parts are 45440 bytes together at most ('. $total. ' bytes: '. implode( ', ', $parts ). ')', $total <= 45440 && count( $parts ) === 12 );
 
 $listing = [];
 $pictures = [];
@@ -2448,7 +2521,7 @@ $cold['./nino/filesystem/path'] = $root;
 $cold['/nino/modules'] = [ '\\Nino\\Modules\\Basis' ];
 \Nino\Features::registerComponents( $cold );
 
-/**	What a registration of the twenty-eight includes, in a process of its own - so that nothing of what the suite included before is in the count: how many files of components/ and groups/ of Basis
+/**	What a registration of the twenty-nine includes, in a process of its own - so that nothing of what the suite included before is in the count: how many files of components/ and groups/ of Basis
  *	it includes (the schemas are read from them), how many files of the cache of the register, and how many components it registers. From the cache the first is 0 and the second 1: the
  *	cache is the one file it reads, and not one of the schemas is included; with the cache turned off the files are read and the cache is none	*/
 $register = static function( bool $cache ) use ( $cold ): ?array {
@@ -2468,9 +2541,9 @@ $register = static function( bool $cache ) use ( $cold ): ?array {
 };
 $fromCache = $register( true );
 $fromFiles = $register( false );
-echo sprintf( "  registering the twenty-eight: from the cache of the register %s, from the files %s (files of components and groups included, files of the cache included, components)\n", json_encode( $fromCache ), json_encode( $fromFiles ) );
-check( 'the twenty-eight register from the cache of the register without one of the files of components/ and groups/ being included - the cache is the one file read - and from the files where the cache is turned off',
-	is_array( $fromCache ) === true && $fromCache === [ 0, 1, 28 ] && is_array( $fromFiles ) === true && $fromFiles[0] >= 28 && $fromFiles[1] === 0 && $fromFiles[2] === 28 );
+echo sprintf( "  registering the twenty-nine: from the cache of the register %s, from the files %s (files of components and groups included, files of the cache included, components)\n", json_encode( $fromCache ), json_encode( $fromFiles ) );
+check( 'the twenty-nine register from the cache of the register without one of the files of components/ and groups/ being included - the cache is the one file read - and from the files where the cache is turned off',
+	is_array( $fromCache ) === true && $fromCache === [ 0, 1, 29 ] && is_array( $fromFiles ) === true && $fromFiles[0] >= 29 && $fromFiles[1] === 0 && $fromFiles[2] === 29 );
 \Nino\Filesystem::removeDir( ninoSandboxDir( $cold ) );
 
 // The script of the menu of the header, run over the stand-in of a page of the kernel (basis-header-nav-js-smoke.js)

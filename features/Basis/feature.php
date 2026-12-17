@@ -91,6 +91,10 @@ return [
 				'en_US' => 'The line of the law at the foot of the page: the copyright, the legal pages and the languages of the project; it stands once in a footer.',
 				'de_DE' => 'Die Rechtszeile am Fuß der Seite: das Urheberrecht, die Rechtstexte und die Sprachen des Projekts; sie steht einmal in einem Fuß.',
 			],
+			'[locale-switch]' => [
+				'en_US' => 'The languages of the project as a list or, folded, as a menu with the current language in its button; show name or code, collapse never or always, current whether the current one is listed.',
+				'de_DE' => 'Die Sprachen des Projekts als Liste oder aufklappbar als Menü mit der aktuellen Sprache im Knopf; show name oder code, collapse never oder always, current ob die aktuelle gelistet wird.',
+			],
 			'[button]' => [
 				'en_US' => 'A link that looks like a button, or a span of the same look where it has no address: href and target self or blank, tone primary, secondary, outline or quiet, size s, m or l, and wide.',
 				'de_DE' => 'Ein Link, der wie ein Button aussieht, oder ohne Adresse ein span in derselben Form: href und target self oder blank, tone primary, secondary, outline oder quiet, size s, m oder l und wide.',
@@ -169,25 +173,13 @@ return [
 				'en_US' => 'The tokens of button: space, space-inline, radius, size, size-s, size-l, height, height-s, height-l, line, weight, transform, tracking (signed: may be negative); of button-group: gap.',
 				'de_DE' => 'Die Tokens von button: space, space-inline, radius, size, size-s, size-l, height, height-s, height-l, line, weight, transform, tracking (signed: darf negativ sein); von button-group: gap.',
 			],
-			'Tokens: footer-wrap' => [
-				'en_US' => 'The tokens of footer-wrap: space, size.',
-				'de_DE' => 'Die Tokens von footer-wrap: space, size.',
+			'Tokens: footer-wrap / footer-col / footer-logo' => [
+				'en_US' => 'The tokens of footer-wrap: space, size; of footer-col: gap; of footer-logo: height.',
+				'de_DE' => 'Die Tokens von footer-wrap: space, size; von footer-col: gap; von footer-logo: height.',
 			],
-			'Tokens: footer-col' => [
-				'en_US' => 'The tokens of footer-col: gap.',
-				'de_DE' => 'Die Tokens von footer-col: gap.',
-			],
-			'Tokens: footer-logo' => [
-				'en_US' => 'The tokens of footer-logo: height.',
-				'de_DE' => 'Die Tokens von footer-logo: height.',
-			],
-			'Tokens: header-wrap' => [
-				'en_US' => 'The tokens of header-wrap: space, line.',
-				'de_DE' => 'Die Tokens von header-wrap: space, line.',
-			],
-			'Tokens: header-logo' => [
-				'en_US' => 'The tokens of header-logo: height, size.',
-				'de_DE' => 'Die Tokens von header-logo: height, size.',
+			'Tokens: header-wrap / header-logo' => [
+				'en_US' => 'The tokens of header-wrap: space, line; of header-logo: height, size.',
+				'de_DE' => 'Die Tokens von header-wrap: space, line; von header-logo: height, size.',
 			],
 			'Tokens: header-nav' => [
 				'en_US' => 'The tokens of header-nav: gap, size, weight, transform, tracking (signed: may be negative), align (left, centre or right), font, toggle, radius.',
@@ -220,6 +212,18 @@ return [
 			'Tokens: icon' => [
 				'en_US' => 'The tokens of icon: size, size-s, size-l, size-xl, stroke, colour (follows the ground).',
 				'de_DE' => 'Die Tokens von icon: size, size-s, size-l, size-xl, stroke, colour (folgt dem Grund).',
+			],
+			'Tokens: locale-switch' => [
+				'en_US' => 'The tokens of locale-switch: gap.',
+				'de_DE' => 'Die Tokens von locale-switch: gap.',
+			],
+			'locale-switch-list, locale-switch-current' => [
+				'en_US' => 'The markup of the language switch: a locale-switch-list holds a locale-switch-link for each other language and a locale-switch-current, a span; folded, a locale-switch-menu, a details, holds it.',
+				'de_DE' => 'Das Markup der Sprachwahl: eine locale-switch-list hält je anderer Sprache einen locale-switch-link und ein locale-switch-current, ein span; aufklappbar hält ein locale-switch-menu, ein details, sie.',
+			],
+			'locale-switch in header-actions' => [
+				'en_US' => 'In header-actions a language switch is hidden under 768 px; a folded one does not close on a click beside it and is cut off in a card, which clips - take collapse never there.',
+				'de_DE' => 'In header-actions ist eine Sprachwahl unter 768 px ausgeblendet; eine aufklappbare schließt sich nicht bei einem Klick daneben und wird in einer Karte abgeschnitten - dort collapse never nehmen.',
 			],
 			'Tokens: image' => [
 				'en_US' => 'The tokens of image: radius, height, caption-size.',

@@ -313,8 +313,8 @@ check( 'validate() accepts every clean schema as it is, unchanged'. ( $unstable 
 
 $appData = collectionsSite();
 $schemas = \Nino\Components::components( $appData );
-check( 'switched on, the register holds the two - and the twenty-eight of Basis beside them, the loop collection among them -, and the group', count( $schemas ) === 30 && array_diff( COLLECTIONS_COMPONENTS, array_keys( $schemas ) ) === []
-	&& array_diff( array_keys( \Nino\Components::groups( $appData ) ), [ 'accordion', 'button', 'footer', 'header', 'icon', 'image', 'loop', 'quote', 'section', 'table', 'text', 'collection' ] ) === [] && count( \Nino\Components::groups( $appData ) ) === 12 );
+check( 'switched on, the register holds the two - and the twenty-nine of Basis beside them, the loop collection among them -, and the group', count( $schemas ) === 31 && array_diff( COLLECTIONS_COMPONENTS, array_keys( $schemas ) ) === []
+	&& array_diff( array_keys( \Nino\Components::groups( $appData ) ), [ 'accordion', 'button', 'footer', 'header', 'icon', 'image', 'locale', 'loop', 'quote', 'section', 'table', 'text', 'collection' ] ) === [] && count( \Nino\Components::groups( $appData ) ) === 13 );
 
 check( 'the table of the collections is gone: collection-table and collection-col are registered nowhere, and the table, its row and its cell are the ones of Basis', array_intersect( [ 'collection-table', 'collection-col' ], array_keys( $schemas ) ) === []
 	&& array_intersect( [ 'table', 'table-row', 'table-cell' ], array_keys( $schemas ) ) === [ 'table', 'table-row', 'table-cell' ] && ( $appData[\Nino\Components::OWNERS]['names']['table-cell'] ?? '' ) === 'basis' );

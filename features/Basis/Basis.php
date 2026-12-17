@@ -18,8 +18,8 @@ namespace Nino\Modules {
 	 *										with a standard look. A feature of the catalogue, switched off until a project switches it on
 	 *
 	 *										What this class holds is what the schemas of components/ cannot say: the renderers
-	 *										of the nineteen components that compute (a picture looked up, the entries of a menu, a link
-	 *										that is none, a text that is cleaned, the name that ties the entries of an accordion together, an icon read from a file) and the options of the attributes
+	 *										of the twenty-one components that compute (a picture looked up, the entries of a menu, a link
+	 *										that is none, a text that is cleaned, the name that ties the entries of an accordion together, an icon read from a file, the languages of a site as a list or a menu) and the options of the attributes
 	 *										that name a menu and an icon. The kernel reads the folders, registers the components and puts the standard
 	 *										part of each group into the style bundle (\Nino\Features::registerComponents(),
 	 *										registerParts()); there is nothing to register here, so there is no init(). The other
@@ -62,6 +62,13 @@ namespace Nino\Modules {
 			'legal'				=> '<ul class="footer-legal-pages">[[entries]]</ul>',
 			'locales'			=> '<ul class="footer-legal-locales">[[entries]]</ul>',
 			'locale'			=> '<li><a href="[[href]]" lang="[[lang]]" hreflang="[[lang]]"[[current]]>[[name]]</a></li>',
+			'switch-list'	=> '<ul class="locale-switch-list"[[label]]>[[items]]</ul>',
+			// A folded switch is a details of its own and carries no data-header-menu: the part of the header turns a details with that mark into an overlay of the whole window
+			'switch-menu'	=> '<details class="locale-switch-menu"><summary class="locale-switch-button">[[button]]</summary>[[list]]</details>',
+			'switch-link'	=> '<li class="locale-switch-item"><a class="locale-switch-link" href="[[href]]" lang="[[lang]]" hreflang="[[lang]]"[[title]]>[[text]]</a></li>',
+			'switch-current'	=> '<li class="locale-switch-item"><span class="locale-switch-current" aria-current="true" lang="[[lang]]"[[title]]>[[text]]</span></li>',
+			'switch-label'	=> ' aria-label="[[label]]"',
+			'switch-title'	=> ' title="[[title]]"',
 			'figcaption'	=> '<figcaption class="image-caption">[[caption]]</figcaption>',
 			'by'					=> '<figcaption class="quote-by">[[image]]<span class="quote-by-name">[[name]]</span>[[role]]</figcaption>',
 			'by-image'		=> '<img class="quote-by-image" src="[[src]]"[[size]] alt="" loading="lazy" decoding="async">',
@@ -470,6 +477,65 @@ namespace Nino\Modules {
 				'[[legal]]'		=> $legal === '' ? '' : str_replace( '[[entries]]', $legal, self::$html['legal'] ),
 				'[[locales]]'	=> $languages === '' ? '' : str_replace( '[[entries]]', $languages, self::$html['locales'] ),
 			] );
+		}
+
+		/**
+		 *	Replace locale-switch: the languages of the site, as the module of the kernel lists them (in the order the site has them), as a
+		 *	list or - folded - as a details whose button is the current language. The current language is no link: it is where the visitor is.
+		 *	A site with fewer than two languages draws nothing, not an empty element. current="false" leaves the current language out of the
+		 *	list, and where that leaves one language it is drawn all the same: it is the way to the other language. A folded switch of a site
+		 *	whose current language is none of its languages is drawn as a list: a button without a name cannot be used
+		 *
+		 *	show="code" writes the two letters of the language, in capitals, and the region as well where two languages of the site have the
+		 *	same two letters (EN-US, EN-GB); the name of the language, in its own language, is then the title of the link
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array			$args					The arguments made ready by the register
+		 *	@param		string		$content			What the children drew
+		 *	@param		array			$context			The place the call stands in
+		 *
+		 *	@return 	string
+		 */
+		public static function componentLocaleSwitch( array &$appData, array $args, string $content, array $context ): string {
+
+			$entries = class_exists( Localepicker::class ) === true ? Localepicker::entries( $appData ) : [];
+
+			if( count( $entries ) < 2 )
+				return '';
+
+			$codes = [];
+
+			foreach( $entries as $entry )
+				$codes[] = strtoupper( (string) strtok( $entry['locale'], '_' ) );
+
+			$items = '';
+			$button = '';
+
+			foreach( $entries as $at => $entry ) {
+
+				// Two languages of one code (en_US, en_GB) are told apart by their region
+				$code = $codes[$at];
+
+				if( count( array_keys( $codes, $code, true ) ) > 1 )
+					$code .= '-'. strtoupper( (string) substr( $entry['locale'], 3 ) );
+
+				$text = self::_text( $args['show'] === 'code' ? $code : $entry['name'] );
+				$values = [ '[[lang]]' => self::_text( $entry['lang'] ), '[[title]]' => $args['show'] === 'code' ? strtr( self::$html['switch-title'], [ '[[title]]' => self::_text( $entry['name'] ) ] ) : '', '[[text]]' => $text ];
+
+				if( $entry['current'] === true )
+					$button = $text;
+
+				if( $entry['current'] === true && $args['current'] === '1' )
+					$items .= strtr( self::$html['switch-current'], $values );
+				else if( $entry['current'] === false )
+					$items .= strtr( self::$html['switch-link'], $values + [ '[[href]]' => self::_text( $entry['href'] ) ] );
+			}
+
+			// The name of the list is the one the kernel's own list has. A text of the site is stored escaped, so it is decoded before _text() writes it once: left as it is, a quote in it would be read out as &quot;
+			$name = html_entity_decode( (string) ( \Nino\Html::resolveTextfill( $appData, '/module/localepicker/menu/title' ) ?? '' ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+			$list = strtr( self::$html['switch-list'], [ '[[label]]' => $name === '' ? '' : str_replace( '[[label]]', self::_text( $name ), self::$html['switch-label'] ), '[[items]]' => $items ] );
+
+			return \Nino\Components::fill( $appData, 'locale-switch', $args, $content, [ '[[switch]]' => $args['collapse'] === 'always' && $button !== '' ? strtr( self::$html['switch-menu'], [ '[[button]]' => $button, '[[list]]' => $list ] ) : $list ] );
 		}
 
 		/**

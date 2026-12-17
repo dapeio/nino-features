@@ -1,4 +1,4 @@
-[header-wrap id="top" sticky][header-logo][header-nav][header-actions][button ~signin href="page:/contact" size="s"][/header-actions][/header-wrap]
+[header-wrap id="top" sticky][header-logo][header-nav][header-actions][locale-switch show="code"][button ~signin href="page:/contact" size="s"][/header-actions][/header-wrap]
 <main id="main">
 	[section-wrap id="hero" ground="dark" image="~background" dim height="60"]
 		[section-row width="narrow" valign="center"]
@@ -96,4 +96,4 @@
 		[/section-row]
 	[/section-wrap]
 </main>
-[footer-wrap id="bottom"][footer-col size="100 m:50"][footer-logo /logo alt="~alt"][text ~about size="s"][/footer-col][footer-col size="100 m:25"][footer-nav menu="main" label="~navmain"][/footer-col][footer-col size="100 m:25"][footer-nav menu="footer" label="~navmore"][button ~contact href="page:/contact" size="s"][/footer-col][footer-legal][/footer-wrap]
+[footer-wrap id="bottom"][footer-col size="100 m:50"][footer-logo /logo alt="~alt"][text ~about size="s"][/footer-col][footer-col size="100 m:25"][footer-nav menu="main" label="~navmain"][/footer-col][footer-col size="100 m:25"][footer-nav menu="footer" label="~navmore"][locale-switch collapse="always"][button ~contact href="page:/contact" size="s"][/footer-col][footer-legal][/footer-wrap]
