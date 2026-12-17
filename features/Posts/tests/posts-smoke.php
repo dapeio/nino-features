@@ -347,6 +347,199 @@ check( 'a hit of a post that is not published gets no url from the hook of the j
 $nonList = false;
 check( 'an answer that is no list is left as it is, for Search to refuse', \Nino\Callbacks::doCallbacks( $appData, '/search/hits', $nonList ) === false );
 
+echo "\nThe tiles of the Dashboard\n";
+use Nino\Modules\Dashboard\Admin as Dashboard;
+
+// A type of its own, so that its posts are counted from nothing: a title per language, a date for every language
+\Nino\Elements::insertElementType( $appData, '/diary', [ 'title' => [ 'type' => 'string', 'locale' => true ], 'date' => [ 'type' => 'date' ] ] );
+$today = date( 'Y-m-d' );
+$notes = [
+	[ 'dn-today', $today, 'Heute' ],
+	[ 'dn-tomorrow', date( 'Y-m-d', time() + 86400 ), 'Morgen' ],
+	[ 'dn-empty', '', '' ],
+	[ 'dn-1400', $today. ' 14:00', 'Vierzehn' ],
+	[ 'dn-both', date( 'Y-m-d', time() - 86400 * 3 ), 'Zweisprachig' ],
+];
+foreach( $notes as [ $slug, $date, $title ] )
+	\Nino\Elements::insertElement( $appData, '/diary/'. $slug, array_filter( [ 'title' => $title, 'date' => $date ], static fn( string $value ): bool => $value !== '' ), 'de_DE' );
+\Nino\Elements::updateElement( $appData, '/diary/dn-both', [ 'title' => 'Bilingual' ], 'en_US' );
+\Nino\Elements::insertElement( $appData, '/diary/dn-english', [ 'title' => 'Only English', 'date' => $today ], 'en_US' );
+
+// A type whose dates are not all text and whose names are not all pages, written as a hand-edited file holds them
+\Nino\Elements::insertElementType( $appData, '/ledger', [ 'title' => [ 'type' => 'string', 'locale' => true ], 'date' => [ 'type' => 'date' ] ] );
+\Nino\Filesystem::mutate( $appData, '/elements/ledger.php', static function( mixed $state ) use ( $ahead ): array {
+	$state = is_array( $state ) === true ? $state : [];
+	$state['*']['l-ok'] = [ 'date' => date( 'Y-m-d', time() - 86400 ) ];
+	$state['*']['l-int'] = [ 'date' => (int) date( 'Ymd', time() + 86400 * 5 ) ];
+	$state['*']['l-float'] = [ 'date' => (float) ( time() + 86400 * 5 ) ];
+	$state['*']['l-array'] = [ 'date' => [ $ahead( 5 ) ] ];
+	$state['*']['l-bool'] = [ 'date' => true ];
+	$state['*']['-lead'] = [ 'date' => $ahead( 5 ) ];
+	$state['*']['a..b'] = [ 'date' => $ahead( 5 ) ];
+	return $state;
+}, [] );
+// A type whose title field is called headline, and a title that is another language's than the words of the tile
+\Nino\Elements::insertElementType( $appData, '/journal', [ 'headline' => [ 'type' => 'string', 'locale' => true ], 'date' => [ 'type' => 'date' ] ] );
+\Nino\Elements::insertElement( $appData, '/journal/j-one', [ 'headline' => 'Überschrift', 'date' => $today ], 'de_DE' );
+\Nino\Elements::updateElement( $appData, '/journal/j-one', [ 'headline' => 'Headline' ], 'en_US' );
+unset( $appData['./nino/elements/cache'] );
+
+// Two sections on one type, one on the type of the blog, one on a type that is no slug
+\Nino\Filesystem::putFileContent( $appData, $sections::PATH, [ 'sections' => [
+	'blog'		=> [ 'type' => '/posts', 'path' => 'blog' ],
+	'diary'		=> [ 'type' => '/diary', 'path' => 'diary' ],
+	'more'		=> [ 'type' => '/diary', 'path' => 'more' ],
+	'archive'	=> [ 'type' => '/diary/archive', 'path' => 'archive' ],
+	'plain'		=> [ 'type' => '/diary', 'path' => 'plain', 'date' => '' ],
+	'ledger'	=> [ 'type' => '/ledger', 'path' => 'ledger' ],
+	'journal'	=> [ 'type' => '/journal', 'path' => 'journal', 'title' => 'headline' ],
+	'ghost'		=> [ 'type' => '/ghost', 'path' => 'ghost' ],
+] ] );
+unset( $appData['./posts/sections'] );
+
+$tileAccounts = [ 'tiles-door' => [ \Nino\Modules\Elements\Admin::MANAGE_PERM ], 'tiles-nodoor' => [ '/_admin/elements/diary/*' ], 'tiles-updater' => [ \Nino\Modules\Elements\Admin::MANAGE_PERM, '/_admin/elements/diary/update/*' ], 'tiles-full' => [ '/*' ] ];
+foreach( $tileAccounts as $mail => $perms )
+	ninoUser( $appData, $mail. '@example.com', $perms );
+$tileAs = static function( string $mail, array $asked = [] ) use ( &$appData ): array {
+	\Nino\Auth::loginUser( $appData, $mail. '@example.com', 'correct horse battery staple' );
+	unset( $appData['./nino/filesystem/cache'], $appData['./nino/elements/cache'] );
+	ninoWarnings();
+	$offer = array_column( Dashboard::offer( $appData ), null, 'name' );
+	$answer = $asked === [] ? [] : Dashboard::tiles( $appData, array_map( static fn( string $name, array $options ): array => [ 'name' => $name, 'options' => $options ], array_keys( $asked ), $asked ) );
+	return [ $offer, $answer, ninoWarnings() ];
+};
+$heldAt = static function( string $moment ) use ( &$appData ): void {
+	$appData['./posts/now'] = strtotime( date( 'Y-m-d' ). ' '. $moment );
+};
+
+$heldAt( '13:59:59' );
+[ $offer, , $warned ] = $tileAs( 'tiles-door' );
+check( 'an account with the door is offered a tile for each section, named after its key, and the tile of the kernel for a type a section stands in for is not there',
+	isset( $offer['posts:blog'], $offer['posts:diary'], $offer['posts:more'], $offer['posts:plain'], $offer['posts:ledger'], $offer['posts:journal'] ) === true && isset( $offer['elements:posts'] ) === false && isset( $offer['elements:diary'] ) === false );
+check( '...a section on a type that is gone (and one on a type that is no slug) has no tile, and no warning is raised, though two sections lie on one type and one lies on a type nobody has', isset( $offer['posts:ghost'] ) === false && isset( $offer['posts:archive'] ) === false && $warned === [] );
+check( '...its kind is stock and it offers the option rows as the tile of the kernel does', $offer['posts:diary']['kind'] === 'stock' && $offer['posts:diary']['options'] === $offer['posts:blog']['options']
+	&& $offer['posts:blog']['options']['rows']['kind'] === 'int' && $offer['posts:blog']['options']['rows']['default'] === 3 && $offer['posts:blog']['options']['rows']['min'] === 0 && $offer['posts:blog']['options']['rows']['max'] === Dashboard::ROWS );
+check( '...its label is what typeTitle() answers for the type in the interface language, and is not empty', $offer['posts:diary']['label'] === \Nino\Elements::typeTitle( $appData, 'diary', \Nino\Admin\Admin::sessionLocale( $appData ) )
+	&& $offer['posts:blog']['label'] === \Nino\Elements::typeTitle( $appData, 'posts', \Nino\Admin\Admin::sessionLocale( $appData ) ) && $offer['posts:diary']['label'] !== '' );
+
+$declared = \Nino\Modules\Posts::callbackDashboardTiles( $appData, [] );
+check( 'the first section of a type stands in for the tile of the kernel and the second does not',
+	$declared['posts:blog']['replaces'] === 'elements:posts' && $declared['posts:diary']['replaces'] === 'elements:diary' && isset( $declared['posts:more']['replaces'] ) === false
+	&& isset( $declared['posts:archive']['replaces'] ) === false && isset( $declared['posts:plain']['replaces'] ) === false && $declared['posts:diary']['perm'] === \Nino\Modules\Elements\Admin::MANAGE_PERM );
+check( 'the callback is registered under its name as a string, so that a kernel without the constant does not throw', in_array( [ \Nino\Modules\Posts::class, 'callbackDashboardTiles' ], \Nino\Callbacks::registered( $appData, '/nino/admin/dashboard/tiles' ), true ) === true );
+
+[ $offer, $answer ] = $tileAs( 'tiles-nodoor', [ 'posts:diary' => [] ] );
+check( 'an account without the door is offered neither the tile of the section nor the tile of the kernel, and the data of the tile is not asked', array_intersect( [ 'posts:blog', 'posts:diary', 'elements:posts', 'elements:diary' ], array_keys( $offer ) ) === [] && $answer === [] );
+// The data asks for the door itself as well: an account that may add to the type and has no door is shown no link to a new element
+\Nino\Auth::loginUser( $appData, 'tiles-nodoor@example.com', 'correct horse battery staple' );
+$direct = \Nino\Modules\Posts::callbackDashboardTiles( $appData, [] )['posts:diary']['data']( $appData, [ 'rows' => 0 ] );
+check( 'the data of the tile makes no link to a new element for an account without the door, though the type lets it add', \Nino\Elements::mayInsert( $appData, 'diary' ) === true && is_array( $direct ) === true && isset( $direct['action'] ) === false && isset( $direct['more'] ) === true );
+
+// A probe in front of the data of every tile: it says whether the Dashboard asked for it
+$asked = [];
+\Nino\Callbacks::removeCallbacks( $appData, '/nino/admin/dashboard/tiles' );
+\Nino\Callbacks::registerCallback( $appData, '/nino/admin/dashboard/tiles', static function( array &$appData, array $handed ) use ( &$asked ): array {
+	$declared = \Nino\Modules\Posts::callbackDashboardTiles( $appData, $handed );
+	foreach( $declared as $name => $declaration )
+		$declared[$name]['data'] = static function( array &$appData, array $options ) use ( &$asked, $name, $declaration ): ?array { $asked[] = $name; return $declaration['data']( $appData, $options ); };
+	return $declared;
+} );
+$tileAs( 'tiles-nodoor', [ 'posts:diary' => [] ] );
+check( 'the data of a tile an account may not see is never asked', $asked === [] );
+$tileAs( 'tiles-door', [ 'posts:diary' => [] ] );
+check( 'with the door it is asked', $asked === [ 'posts:diary' ] );
+\Nino\Callbacks::removeCallbacks( $appData, '/nino/admin/dashboard/tiles' );
+\Nino\Callbacks::registerCallback( $appData, '/nino/admin/dashboard/tiles', [ \Nino\Modules\Posts::class, 'callbackDashboardTiles' ] );
+
+// The figures, with the clock held at a second before 14:00 and at 14:00
+$figures = static fn( array $tile ): array => array_column( $tile['figures'], 'value' );
+$listedOf = static function( string $key ) use ( &$appData ): int {
+	return count( \Nino\Modules\Posts::posts( $appData, \Nino\Modules\Posts::section( $appData, $key ) ) );
+};
+$heldAt( '13:59:59' );
+unset( $appData['./nino/elements/cache'] );
+[ , $answer ] = $tileAs( 'tiles-full', [ 'posts:diary' => [], 'posts:more' => [], 'posts:plain' => [] ] );
+check( 'dated today, tomorrow, empty and today at 14:00 with the clock at 13:59:59: the posts of the date are published, the one at 14:00 and the one of tomorrow wait, the empty one is a draft - the count and the first figure are what the list shows',
+	$answer['posts:diary']['count'] === '3' && $figures( $answer['posts:diary'] ) === [ '3', '1', '2' ] && (int) $answer['posts:diary']['count'] === $listedOf( 'diary' ) );
+check( '...a second section on the type says the same, and a section without a date field publishes everything, with no draft and nothing scheduled',
+	$figures( $answer['posts:more'] ) === $figures( $answer['posts:diary'] ) && $figures( $answer['posts:plain'] ) === [ '6', '0', '0' ] && (int) $answer['posts:plain']['count'] === $listedOf( 'plain' ) );
+$heldAt( '14:00:00' );
+[ , $answer ] = $tileAs( 'tiles-full', [ 'posts:diary' => [] ] );
+check( 'at 14:00 the post of that moment is published, as in the list, and the post of tomorrow still waits', $answer['posts:diary']['count'] === '4' && $figures( $answer['posts:diary'] ) === [ '4', '1', '1' ] && (int) $answer['posts:diary']['count'] === $listedOf( 'diary' ) );
+$appData['./posts/now'] = strtotime( $today. ' 13:59:59' ) + 86400 * 2;
+[ , $answer ] = $tileAs( 'tiles-full', [ 'posts:diary' => [] ] );
+check( 'the clock is the one ./posts/now holds: two days later the post of tomorrow is published and no post waits', $figures( $answer['posts:diary'] ) === [ '5', '1', '0' ] && (int) $answer['posts:diary']['count'] === $listedOf( 'diary' ) );
+unset( $appData['./posts/now'] );
+[ , $answer ] = $tileAs( 'tiles-full', [ 'posts:diary' => [] ] );
+check( 'with no clock held the clock of the server is read, as the list reads it', (int) $answer['posts:diary']['count'] === $listedOf( 'diary' ) );
+
+// A date that is no text, and a name that is no page, are drafts: never scheduled, whatever day they name
+$heldAt( '13:59:59' );
+[ , $answer ] = $tileAs( 'tiles-full', [ 'posts:ledger' => [ 'rows' => 0 ] ] );
+check( 'a date that is a number, a list or a flag, and a name that is no page (-lead, a..b) with a date in the future, are drafts: one published, six drafts, none scheduled - and the count is what the list shows',
+	$figures( $answer['posts:ledger'] ) === [ '1', '6', '0' ] && (int) $answer['posts:ledger']['count'] === $listedOf( 'ledger' ) );
+
+// The rows: newest first, the mark, the date, the title in the working language with its fallback
+$heldAt( '13:59:59' );
+\Nino\Runtime::setSessionValue( $appData, './admin/locale', 'de_DE' );
+\Nino\Runtime::setSessionValue( $appData, './admin/content-locale', 'de_DE' );
+[ , $answer ] = $tileAs( 'tiles-full', [ 'posts:diary' => [ 'rows' => 5 ] ] );
+$rows = $answer['posts:diary']['rows'];
+check( 'the rows are the posts made last, newest first, with the title as the working language has it - the other language where it has none, the uri where no language has one',
+	array_column( $rows, 'label' ) === [ 'Only English', 'Zweisprachig', 'Vierzehn', '/dn-empty', 'Morgen' ] );
+$on = \Nino\Format::date( $appData, $today );
+check( '...a post that waits is marked and has its date, a draft is marked and has none, a published post has its date and no mark',
+	$rows[2]['mark'] !== '' && $rows[2]['tail'] === $on && $rows[4]['mark'] === $rows[2]['mark'] && $rows[4]['tail'] === \Nino\Format::date( $appData, date( 'Y-m-d', time() + 86400 ) )
+	&& $rows[3]['mark'] !== '' && $rows[3]['mark'] !== $rows[2]['mark'] && $rows[3]['tail'] === '' && $rows[0]['mark'] === '' && $rows[0]['tail'] === $on && $rows[1]['mark'] === '' && $rows[1]['tail'] !== '' && $on !== '' );
+check( '...a row leads to the element in the Elements panel, and the tile to the list of the type', $rows[0]['address'] === \Nino\AdminAddress::of( 'elements', [ 'diary', 'dn-english' ] )
+	&& $answer['posts:diary']['more']['address'] === \Nino\AdminAddress::of( 'elements', [ 'diary' ] ) );
+$german = [ $answer['posts:diary']['figures'], $rows[2]['mark'], $rows[3]['mark'] ];
+\Nino\Runtime::setSessionValue( $appData, './admin/locale', 'en_US' );
+\Nino\Runtime::setSessionValue( $appData, './admin/content-locale', 'en_US' );
+[ , $answer ] = $tileAs( 'tiles-full', [ 'posts:diary' => [ 'rows' => 5 ] ] );
+check( '...in English the words are English and the titles are those of English, with the fallback for the post that has none: three words, all different, none empty, and none the German one',
+	array_column( $answer['posts:diary']['rows'], 'label' ) === [ 'Only English', 'Bilingual', 'Vierzehn', '/dn-empty', 'Morgen' ]
+	&& count( array_unique( array_column( $answer['posts:diary']['figures'], 'label' ) ) ) === 3 && in_array( '', array_column( $answer['posts:diary']['figures'], 'label' ), true ) === false
+	&& array_intersect( array_column( $answer['posts:diary']['figures'], 'label' ), array_column( $german[0], 'label' ) ) === [] && $answer['posts:diary']['rows'][2]['mark'] !== $german[1] && $answer['posts:diary']['rows'][3]['mark'] !== $german[2] );
+[ , $answer ] = $tileAs( 'tiles-full', [ 'posts:diary' => [ 'rows' => 0 ], 'posts:blog' => [ 'rows' => 2 ] ] );
+[ , $answer ] = $tileAs( 'tiles-full', [ 'posts:diary' => [] ] );
+check( 'without the option the tile shows the last three', count( $answer['posts:diary']['rows'] ) === 3 );
+[ , $answer ] = $tileAs( 'tiles-full', [ 'posts:diary' => [ 'rows' => 0 ], 'posts:blog' => [ 'rows' => 2 ] ] );
+check( 'the option rows 0 shows no row and the count and the figures stay, and 2 shows the two last', $answer['posts:diary']['rows'] === [] && $answer['posts:diary']['count'] === '3' && count( $answer['posts:blog']['rows'] ) === 2 );
+
+// The words follow the interface language and the titles the working language, and the title is the field the section names
+\Nino\Runtime::setSessionValue( $appData, './admin/locale', 'en_US' );
+\Nino\Runtime::setSessionValue( $appData, './admin/content-locale', 'de_DE' );
+[ , $answer ] = $tileAs( 'tiles-full', [ 'posts:journal' => [] ] );
+$englishWords = array_column( $answer['posts:journal']['figures'], 'label' );
+\Nino\Runtime::setSessionValue( $appData, './admin/locale', 'de_DE' );
+\Nino\Runtime::setSessionValue( $appData, './admin/content-locale', 'en_US' );
+[ , $swapped ] = $tileAs( 'tiles-full', [ 'posts:journal' => [] ] );
+\Nino\Runtime::setSessionValue( $appData, './admin/locale', 'en_US' );
+[ , $same ] = $tileAs( 'tiles-full', [ 'posts:journal' => [] ] );
+check( 'the row title is the field the section names (headline) in the working language, whatever the interface language is, and the words are those of the interface language',
+	array_column( $answer['posts:journal']['rows'], 'label' ) === [ 'Überschrift' ] && array_column( $swapped['posts:journal']['rows'], 'label' ) === [ 'Headline' ]
+	&& $englishWords !== array_column( $swapped['posts:journal']['figures'], 'label' ) && $englishWords === array_column( $same['posts:journal']['figures'], 'label' ) && in_array( '', $englishWords, true ) === false );
+
+// The link to a new element only where the account may add one and holds the door
+[ , $answer ] = $tileAs( 'tiles-full', [ 'posts:diary' => [] ] );
+$add = $answer['posts:diary']['action'] ?? null;
+check( 'the link to a new element is the one of the kernel: the label of the Elements panel and the blank form of the type', is_array( $add ) === true && $add['address'] === \Nino\AdminAddress::of( 'elements', [ 'diary', \Nino\AdminAddress::word( 'new' ) ] ) && $add['label'] === '/_admin/elements/label/add' );
+[ , $kernelAnswer ] = ( static function() use ( &$appData ): array {
+	$direct = \Nino\Modules\Elements\Admin::dashboardTiles( $appData, [] )['elements:diary']['data']( $appData, [ 'rows' => 1 ] );
+	return [ null, $direct ];
+} )();
+check( '...and the same as the tile of the kernel makes of it', ( $kernelAnswer['action'] ?? null ) === $add && $kernelAnswer['more'] === $answer['posts:diary']['more'] );
+[ , $answer ] = $tileAs( 'tiles-updater', [ 'posts:diary' => [] ] );
+check( 'an account that holds the door and may not add to the type has the tile without the link to a new element', isset( $answer['posts:diary'] ) === true && isset( $answer['posts:diary']['action'] ) === false && \Nino\Elements::mayInsert( $appData, 'diary' ) === false
+	&& isset( $answer['posts:diary']['more'] ) === true );
+\Nino\Filesystem::putFileContent( $appData, $sections::PATH, [ 'sections' => [ 'blog' => [ 'type' => '/posts', 'path' => 'blog', 'perPage' => 2 ] ] ] );
+unset( $appData['./posts/sections'], $appData['./posts/now'] );
+\Nino\Runtime::setSessionValue( $appData, './admin/locale', '' );
+\Nino\Runtime::setSessionValue( $appData, './admin/content-locale', '' );
+\Nino\Auth::logoutUser( $appData );
+unset( $appData['./nino/auth/current'] );
+
 echo "\nThe blocks, the words and the folder\n";
 $blocks = [];
 foreach( [ 'posts-list', 'posts-entry' ] as $key ) {

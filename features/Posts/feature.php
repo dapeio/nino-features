@@ -65,6 +65,10 @@ return [
 				'en_US' => 'Answered, so a hit of the json endpoint of the search that is a post carries its url.',
 				'de_DE' => 'Wird beantwortet, damit ein Treffer des JSON-Endpoints der Suche, der ein Beitrag ist, seine url trägt.',
 			],
+			'/nino/admin/dashboard/tiles' => [
+				'en_US' => 'Answered, so the Dashboard can offer a tile for each section with its published, draft and scheduled posts, in place of the tile of the Elements panel for the type.',
+				'de_DE' => 'Wird beantwortet, damit das Dashboard je Rubrik eine Kachel mit den veröffentlichten, den Entwurfs- und den geplanten Beiträgen anbieten kann, anstelle der Kachel des Elemente-Panels für den Typ.',
+			],
 		],
 		'install' => [
 			'elements/posts.php' => [

@@ -77,6 +77,9 @@ namespace Nino\Modules {
 		// The directory of the small pieces of markup the renderers put together: the items of the pager and of the navigation, the box of a post in another language
 		public const string TEMPLATES = '/features/Posts/templates';
 
+		// How many rows the tile of a section shows unless the account chose another number
+		private const int TILE_ROWS = 3;
+
 		// The state of the request while a loop draws its posts: a loop inside a loop draws nothing
 		private const string DRAWING = './nino/posts/drawing';
 
@@ -99,6 +102,9 @@ namespace Nino\Modules {
 			// Under the name as a string, like the one above: Search is not required
 			\Nino\Callbacks::registerCallback( $appData, '/search/hits', [ self::class, 'callbackSearchHits' ] );
 			\Nino\Callbacks::registerCallback( $appData, '/search/hit', [ self::class, 'callbackSearchHit' ] );
+
+			// Under the name as a string as well: a kernel before the tiles of the Dashboard has no \Nino\Modules\Dashboard\Admin::TILES, and naming the constant throws there
+			\Nino\Callbacks::registerCallback( $appData, '/nino/admin/dashboard/tiles', [ self::class, 'callbackDashboardTiles' ] );
 		}
 
 		/**
@@ -613,6 +619,146 @@ namespace Nino\Modules {
 				}
 
 			return $hit;
+		}
+
+		/**
+		 *	The tile of each section for the Dashboard: its published, draft and scheduled posts. Posts has no panel, so the
+		 *	tiles come through the callback of '/nino/admin/dashboard/tiles'. A section stands in for the tile of the kernel
+		 *	that lists its element type ('elements:<type>') - the first section of a type only, since the kernel names a tile
+		 *	that two declarations replace in a warning on every call - and only where the type is a bare slug, as the kernel's
+		 *	tiles are. The right is the door of the Elements panel, the right of the list of the type
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array 		$handed				The declarations so far
+		 *
+		 *	@return 	array										$handed and 'posts:<section>' => { label, perm, kind, options, data[, replaces] }
+		 */
+		public static function callbackDashboardTiles( array &$appData, array $handed ): array {
+
+			$locale 	= \Nino\Admin\Admin::sessionLocale( $appData );
+			$replaced = [];
+			$tiles		= [];
+
+			foreach( self::sections( $appData ) as $key => $section ) {
+
+				$type = substr( $section['type'], 1 );
+
+				// A type that is gone (deleted in the workbench while Posts stays on) has nothing to list, and no tile of the kernel to stand in for
+				if( in_array( $type, \Nino\Elements::types( $appData ), true ) === false )
+					continue;
+
+				$tiles['posts:'. $key] = [
+					'label' 	=> \Nino\Elements::typeTitle( $appData, $type, $locale ),
+					'perm' 		=> \Nino\Modules\Elements\Admin::MANAGE_PERM,
+					'kind' 		=> 'stock',
+					'options' => [ 'rows' => [ 'label' => '/_admin/dashboard/option/rows', 'kind' => 'int', 'default' => self::TILE_ROWS, 'min' => 0, 'max' => \Nino\Modules\Dashboard\Admin::ROWS ] ],
+					'data' 		=> static fn( array &$appData, array $options ): ?array => self::_tileData( $appData, $section, is_int( $options['rows'] ?? null ) === true ? $options['rows'] : self::TILE_ROWS ),
+				];
+
+				if( isset( $replaced[$type] ) === false && preg_match( '/^[a-z][a-z0-9-]*$/D', $type ) === 1 ) {
+
+					$tiles['posts:'. $key]['replaces'] = 'elements:'. $type;
+					$replaced[$type] = true;
+				}
+			}
+
+			return $handed + $tiles;
+		}
+
+		/**
+		 *	The data of a section's tile: the published posts as its count, the published, draft and scheduled ones as its
+		 *	figures, the last $rows made - newest first - as its rows, and the links to the list of the type and, for an
+		 *	account that may add one, to the blank form.
+		 *
+		 *	Read from the buckets of the type file alone, in the order Elements\Admin::_tileData() reads them, and judged by
+		 *	published() at self::now() - the moment the list of the website is judged at, so the figures say what the list
+		 *	shows. Posts::posts() would resolve every element with its fallback languages (6.7 ms for 300 posts, 1.1 ms from the
+		 *	buckets); only the titles of the rows are resolved here. A post whose date is after the moment it is judged at waits for its day
+		 *	(as posts() reads it) - a date that is no text is none; every other post that is not published is a draft. A section without a date field
+		 *	publishes everything it has
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array 		$section			A normalised section
+		 *	@param		int				$rows					How many rows, 0 for none
+		 *
+		 *	@return 	array|null								count, figures, rows, action, more - null for a type that is gone
+		 */
+		private static function _tileData( array &$appData, array $section, int $rows ): ?array {
+
+			$type = substr( $section['type'], 1 );
+
+			if( in_array( $type, \Nino\Elements::types( $appData ), true ) === false )
+				return null;
+
+			$typeData	= \Nino\Elements::typeData( $appData, $type );
+			$locales	= \Nino\Locales::getAvailableLocales( $appData );
+			$uris			= array_keys( is_array( $typeData['*'] ?? null ) === true ? $typeData['*'] : [] );
+
+			foreach( $locales as $locale )
+				$uris = array_merge( $uris, array_keys( is_array( $typeData[$locale] ?? null ) === true ? $typeData[$locale] : [] ) );
+
+			$uris		= array_values( array_diff( array_map( 'strval', array_unique( $uris ) ), [ '*' ] ) );
+			$now		= self::now( $appData );
+			$states	= [];
+			$count	= [ 'published' => 0, 'draft' => 0, 'scheduled' => 0 ];
+
+			foreach( $uris as $uri ) {
+
+				// The fields of the element as the buckets hold them: the global ones, and a field the type makes per language where no global one is
+				$element = [ '.uri' => '/'. $type. '/'. $uri ];
+
+				foreach( array_merge( [ '*' ], $locales ) as $bucket )
+					if( is_array( $typeData[$bucket][$uri] ?? null ) === true )
+						$element += $typeData[$bucket][$uri];
+
+				if( self::published( $section, $element, $now ) === true )
+					$state = 'published';
+				// The same test posts() makes for a post that waits for its day: a name that can be a page, a date after the moment judged at
+				else if( $section['date'] !== '' && is_string( $element[ $section['date'] ] ?? null ) === true && self::published( $section, [ $section['date'] => date( 'Y-m-d', $now ) ] + $element, $now ) === true
+					&& ( $stamp = strtotime( self::field( $section, $element, 'date' ) ) ) !== false && $stamp > $now )
+					$state = 'scheduled';
+				else
+					$state = 'draft';
+
+				$count[$state]++;
+				$states[$uri] = [ $state, self::field( $section, $element, 'date' ) ];
+			}
+
+			$german = str_starts_with( \Nino\Admin\Admin::sessionLocale( $appData ), 'de' );
+			$words 	= $german === true ? [ 'published' => 'Veröffentlicht', 'draft' => 'Entwurf', 'scheduled' => 'Geplant' ] : [ 'published' => 'Published', 'draft' => 'Draft', 'scheduled' => 'Scheduled' ];
+
+			$tile = [
+				'count' 	=> $count['published'],
+				'figures' => array_map( static fn( string $state ): array => [ 'value' => (string) $count[$state], 'label' => $words[$state] ], [ 'published', 'draft', 'scheduled' ] ),
+				'rows' 		=> [],
+				'more' 		=> [ 'label' => '/_admin/dashboard/label/all', 'address' => \Nino\AdminAddress::of( 'elements', [ $type ] ) ],
+			];
+
+			// The door is the collector's check; it is made here as well, since mayInsert() alone is true for an account that has no door
+			if( \Nino\Modules\Elements\Admin::mayInsert( $appData, $type ) === true && \Nino\Admin\Admin::permitted( $appData, \Nino\Modules\Elements\Admin::MANAGE_PERM ) === true )
+				$tile['action'] = [ 'label' => '/_admin/elements/label/add', 'address' => \Nino\AdminAddress::of( 'elements', [ $type, \Nino\AdminAddress::word( 'new' ) ] ) ];
+
+			$locale = \Nino\Admin\Admin::contentLocale( $appData, true );
+
+			foreach( $rows > 0 ? array_reverse( array_slice( $uris, -$rows ) ) : [] as $uri ) {
+
+				[ $state, $date ] = $states[$uri];
+
+				$element	= \Nino\Elements::getElementWithFallback( $appData, '/'. $type. '/'. $uri, $locale );
+				$title		= is_array( $element ) === true ? self::field( $section, $element, 'title' ) : '';
+				$row			= [ 'label' => $title !== '' ? $title : '/'. $uri, 'address' => \Nino\AdminAddress::of( 'elements', [ $type, $uri ] ) ];
+
+				if( $state !== 'published' )
+					$row['mark'] = $words[$state];
+
+				// A date that Format does not read (a word strtotime() reads) is written as the day it names
+				if( $state !== 'draft' && ( $stamp = strtotime( $date ) ) !== false )
+					$row['tail'] = \Nino\Format::date( $appData, $date ) ?? \Nino\Format::date( $appData, date( 'Y-m-d', $stamp ) ) ?? '';
+
+				$tile['rows'][] = $row;
+			}
+
+			return $tile;
 		}
 
 		/**
