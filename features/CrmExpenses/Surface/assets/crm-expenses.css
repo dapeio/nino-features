@@ -1,0 +1,43 @@
+/* The expenses on the surface of the CRM: the list of a year with its tabs, the amount with its number, the rows of the list as two lines on the phone, and the form with its folded part */
+#expenses-list td.wrap { min-width: 7em }
+#expenses-list td.r { white-space: nowrap }
+#expenses-list .amt { display: block }
+#expenses-list .no, #expenses-list .part { display: block; color: var(--fg-3); font-size: 11px; line-height: 1.3 }
+#expenses-list tr.cancelled td { color: var(--fg-3) }
+#expenses-list tr.cancelled td a { color: var(--fg-2) }
+#expenses-notes, #expenses-division { margin: 8px 0 0 }
+#expenses-division { margin: 0 0 8px }
+#expense-form details.fold { margin-top: 14px }
+#expense-form details.fold > summary { display: list-item; list-style-position: inside; padding-block: 4px; min-height: 28px; cursor: pointer; color: var(--accent) }
+#expense-form details.fold[open] > summary { margin-bottom: 8px }
+#expense-form .kv dd .state-note { display: block; margin-top: 4px }
+#f-category-hint:empty { display: none }
+#expense-conflict:empty { display: none }
+#expense-conflict { margin-bottom: 12px }
+#expense-conflict .actions { margin-top: 8px }
+#expense-form .actions.bottom { margin-top: 12px }
+#expense-void .kv { grid-template-columns: 160px minmax(0, 1fr) }
+@media (max-width: 759px) {
+	.tbl.cards[data-cards="expenses"] tbody tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; min-height: 44px }
+	.tbl.cards[data-cards="expenses"] tbody tr.plain { display: block }
+	.tbl.cards[data-cards="expenses"] tbody tr::after { content: ""; order: 3; flex: 0 0 100%; height: 0 }
+	.tbl.cards[data-cards="expenses"] td[data-col="party"] { order: 1; flex: 1 1 0; min-width: 0; color: var(--fg); font-size: 14px; font-weight: 500 }
+	.tbl.cards[data-cards="expenses"] td[data-col="amount"] { order: 2; flex: 0 0 auto; margin-left: auto; font-size: 14px; font-weight: 500; text-align: right; white-space: nowrap }
+	#expenses-list td.wrap { min-width: 0 }
+	#expenses-list .part { display: none }
+	#expenses-list td[data-col="subject"] a { display: inline }
+	.tbl.cards[data-cards="expenses"] td[data-col="paid"] { order: 4; flex: 0 0 auto; color: var(--fg-2); font-size: 12.5px }
+	.tbl.cards[data-cards="expenses"] td[data-col="category"] { order: 5; flex: 0 1 auto; min-width: 0; max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg-2); font-size: 12.5px }
+	.tbl.cards[data-cards="expenses"] td[data-col="subject"] { order: 6; flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg-2); font-size: 12.5px }
+	.tbl.cards[data-cards="expenses"] td[data-col="category"]::before, .tbl.cards[data-cards="expenses"] td[data-col="subject"]::before { content: "·"; margin-right: 8px }
+	.tbl.cards[data-cards="expenses"] tfoot td[colspan] { flex: 1 1 auto }
+	#expense-form .kv { grid-template-columns: minmax(0, 1fr); gap: 2px 0 }
+	#expense-form .kv dt { margin-top: 10px }
+	#expense-form .kv dt.top { padding-top: 0 }
+	#expense-form .kv dd .state-note { margin-bottom: 2px }
+	#expense-form details.fold > summary { min-height: 44px; padding-block: 10px }
+	#expense-form .actions.bottom .btn { flex: 1 1 auto; justify-content: center }
+	#expense-conflict .actions .btn { flex: 1 1 auto; justify-content: center; height: auto; min-height: 44px; white-space: normal }
+	#expense-void .kv { grid-template-columns: minmax(0, 1fr); gap: 2px 0 }
+	#expense-void .kv dd { margin-bottom: 8px }
+}

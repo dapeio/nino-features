@@ -14,6 +14,7 @@ namespace Nino\Modules {
 	use Nino\Modules\Crm\Db;
 	use Nino\Modules\Crm\Sequences;
 	use Nino\Modules\Crm\Surface\Data;
+	use Nino\Modules\Crm\Surface\Scripts;
 	use Nino\Modules\Crm\Surface\Texts;
 	use Nino\Modules\Crm\Wipe;
 	use Nino\Modules\CrmExpenses\Admin;
@@ -71,6 +72,8 @@ namespace Nino\Modules {
 			Wipe::add( $appData, $package + [ 'key' => Erasure::KEY, 'count' => true, 'rows' => [ Erasure::class, 'rowsAll' ], 'perm' => self::PERM ] );
 
 			Texts::add( $appData, __DIR__. '/Surface/text', $package );
+			Scripts::addStyle( $appData, 'crm-expenses.css', __DIR__. '/Surface/assets/crm-expenses.css', $package );
+			Scripts::add( $appData, 'crm-expenses.js', __DIR__. '/Surface/assets/crm-expenses.js', $package );
 			Data::add( $appData, [ Surface::class, 'data' ], $package );
 
 			\Nino\Callbacks::registerCallback( $appData, \Nino\Modules\Crm\Divisions::HOLDS, [ Hooks::class, 'callbackDivisionHolds' ] );

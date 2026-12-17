@@ -457,7 +457,6 @@ $ownActions = array_values( array_filter( array_keys( \Nino\Modules\Crm\Api::act
 sort( $ownActions );
 check( 'the package enters its schema at version 1 and the actions of the entries, and nothing of the deletion of a client: no step of it', ( \Nino\Modules\Crm\Db::versions( $a )['crm-expenses'] ?? 0 ) === 1
 	&& $ownActions === [ 'crm-expenses/delete', 'crm-expenses/duplicate', 'crm-expenses/get', 'crm-expenses/list', 'crm-expenses/restore', 'crm-expenses/save', 'crm-expenses/suggest' ]
-	&& array_filter( \Nino\Modules\Crm\Surface\Scripts::entries( $a ), static fn( array $entry ): bool => str_contains( (string) json_encode( $entry ), 'CrmExpenses' ) ) === []
 	&& array_key_exists( 'expenses', \Nino\Modules\Crm\Erasure::entered( $a ) ) === false );
 $wipe = \Nino\Modules\Crm\Wipe::entered( $a )['expenses'] ?? [];
 check( 'the test phase has a step of the package that counts the entries and has the permission of the panel', ( $wipe['package'] ?? '' ) === 'crm-expenses' && ( $wipe['count'] ?? null ) === true && ( $wipe['rows'] ?? null ) === [ \Nino\Modules\CrmExpenses\Erasure::class, 'rowsAll' ]
@@ -797,6 +796,33 @@ check( 'an account with both is given allowed, the day of the clock, the categor
 check( 'no amount and no name of an entry is in the data of the page', str_contains( (string) json_encode( $dataBooks ), 'Shop' ) === false && str_contains( (string) json_encode( $dataBooks ), 'Paper' ) === false && str_contains( (string) json_encode( $dataBooks ), '1250' ) === false );
 check( 'the data of the same page are not the same for the next account: the account that lacks a permission is told so right after the account that has it', $block( $S['crm@example.org'] )[1] === [ 'allowed' => false ] && $block( $owner )[1]['allowed'] === true );
 ceQuiet( 'no warning or notice of PHP was raised by the data of the page' );
+
+echo "\nThe surface: the style sheet, the script and the words\n";
+
+$entered = array_values( array_filter( \Nino\Modules\Crm\Surface\Scripts::entries( $first ), static fn( array $one ): bool => $one['package'] === 'crm-expenses' ) );
+check( 'the style sheet and the script of the package are on the list of the page, the style first, each of the package and in its folder, and none was refused', array_column( $entered, 'name' ) === [ 'crm-expenses.css', 'crm-expenses.js' ] && \Nino\Modules\Crm\Surface\Scripts::refused( $first ) === []
+	&& array_filter( $entered, static fn( array $one ): bool => str_starts_with( (string) realpath( $one['file'] ), (string) realpath( $one['folder'] ) ) === false || is_file( $one['file'] ) === false ) === [] );
+[ $statusPage, $page ] = ceGet( $w, '/crm', $owner );
+check( 'the page of the account that holds both permissions loads the style sheet and the script of the package, and a visitor is given none of it', $statusPage === 200 && preg_match( '~<link[^>]+crm-expenses\.css~', (string) $page ) === 1 && preg_match( '~<script[^>]+crm-expenses\.js~', (string) $page ) === 1
+	&& str_contains( (string) ceGet( $w, '/crm', null )[1], 'crm-expenses' ) === false );
+
+$surface = [ 'de_DE' => (array) include $source. '/Surface/text/de_DE.php', 'en_US' => (array) include $source. '/Surface/text/en_US.php' ];
+check( 'the words of the surface are the same keys in both languages, none is empty and none is the key', array_keys( $surface['de_DE'] ) === array_keys( $surface['en_US'] ) && array_filter( array_merge( $surface['de_DE'], $surface['en_US'] ), static fn( mixed $word, string|int $key ): bool => is_string( $word ) === false || $word === '' || $word === $key, ARRAY_FILTER_USE_BOTH ) === [] );
+check( 'a word that has places for values has as many in each language', array_filter( array_keys( $surface['de_DE'] ), static fn( string $key ): bool => substr_count( $surface['de_DE'][$key], '%s' ) !== substr_count( $surface['en_US'][$key] ?? '', '%s' ) ) === [] );
+$categoryKeys = array_column( \Nino\Modules\CrmExpenses\Categories::all(), 'key' );
+$titles = array_map( static fn( string $key ): string => substr( $key, 4 ), array_filter( array_keys( $surface['de_DE'] ), static fn( string $key ): bool => str_starts_with( $key, 'cat.' ) ) );
+check( 'every category of the list has its title among the words of the surface in both languages, a title is the title of a category, and the two languages say it in other words', $categoryKeys !== [] && array_diff( $categoryKeys, $titles ) === [] && array_diff( $titles, $categoryKeys ) === []
+	&& array_filter( $categoryKeys, static fn( string $key ): bool => $surface['de_DE']['cat.'. $key] === $surface['en_US']['cat.'. $key] ) === [] );
+$sentences = static function( ?array $session ) use ( $w ): array {
+
+	[ , $body ] = ceGet( $w, '/crm', $session );
+
+	return preg_match( '~<script type="application/json" id="crm-data">(.*?)</script>~s', (string) $body, $found ) === 1 ? (array) ( json_decode( $found[1], true )['texts'] ?? [] ) : [];
+};
+$given = $sentences( $owner );
+check( 'the page of the account that is allowed is given every word of the package, the titles of the categories among them, in the language of its session', array_diff_key( $surface['de_DE'], $given ) === [] || array_diff_key( $surface['en_US'], $given ) === [] );
+check( '...and the sentence of every category that the list has: no key is what the page shows', array_filter( $categoryKeys, static fn( string $key ): bool => ( $given['cat.'. $key] ?? '' ) === '' ) === [] );
+ceQuiet( 'no warning or notice of PHP was raised by the words of the surface' );
 
 [ $wr, $Sr ] = ceWorld( 'recent' );
 $or = $Sr['books@example.org'];
