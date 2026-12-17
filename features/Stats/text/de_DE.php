@@ -5,6 +5,9 @@
 return [
 	'[[/_admin/nav/stats]]'						=> 'Statistik',
 	'[[/_admin/stats/label/tile]]'			=> 'Aufrufe, letzte 7 Tage',
+	'[[/_admin/stats/label/seven-days]]'	=> '7 Tage',
+	'[[/_admin/stats/label/thirty-days]]'	=> '30 Tage',
+	'[[/_admin/stats/label/none]]'		=> 'Noch nichts gezählt',
 	'[[/_admin/stats/error/load]]'			=> 'Laden hat nicht geklappt. Versuch es gleich noch einmal.',
 	'[[/_admin/stats/empty]]'						=> 'Noch keine Aufrufe erfasst.',
 	'[[/_admin/stats/empty/referrers]]'	=> 'Noch keine Verweisquellen erfasst.',

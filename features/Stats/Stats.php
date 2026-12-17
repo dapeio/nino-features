@@ -73,6 +73,11 @@ namespace Nino\Modules {
 		// host, and a request line is what the web server allows, not this
 		private const int MAX_URI_LENGTH = 253;
 
+		// The Dashboard tile: the days of its course, the days of its count, the pages it lists
+		private const int TILE_DAYS = 30;
+		private const int TILE_WEEK = 7;
+		private const int TILE_ROWS = 3;
+
 		// What a uri ending in one of these is: a file a crawler or a browser
 		// fetches, not a page somebody reads. Counted neither by the counter
 		// nor by the panel - the declared Content-Type decides first, this is
@@ -356,18 +361,71 @@ namespace Nino\Modules {
 		}
 
 		/**
-		 *	The Dashboard tile: views over the last 7 days (today included).
-		 *	The panel contract's summary() only ever carries { value, label }
-		 *	(see \Nino\Admin\Panels::collect() and Dashboard\Admin::apiSummary()),
-		 *	so today's count alone is not shown separately - the label says
-		 *	what the number covers
+		 *	The Dashboard tile, in the two forms one answer carries: value and
+		 *	label for the list of the Dashboard and for a kernel that reads
+		 *	nothing else, and tiles for one that offers rich tiles - the views of
+		 *	the last 7 days (today included) as the count, the views of 7 and of
+		 *	30 days as figures, the 30 days as a course, oldest first, and the
+		 *	three pages read most in them, each with its views. All of it comes
+		 *	from one reading of the month files, counted by the rules of the
+		 *	panel (see _collect()). A page goes out under its title as the panel
+		 *	shows it, or its address where it has none, as the text of a row.
+		 *
+		 *	Until a month has been counted there is nothing to say: no count and no
+		 *	course - a 0 would say that nothing was read, when nothing was counted
+		 *	yet - and one figure, a dash with that word.
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *
-		 *	@return 	array										{ value, label }
+		 *	@return 	array										{ value, label, tiles }
 		 */
 		public static function summary( array &$appData ): array {
-			return [ 'value' => (string) self::_rangeTotal( $appData, 7 ), 'label' => '/_admin/stats/label/tile' ];
+
+			$label		= '/_admin/stats/label/tile';
+			$address	= \Nino\AdminAddress::of( 'stats' );
+
+			if( self::months( $appData ) === [] )
+				return [
+					'value'	=> '–',
+					'label'	=> $label,
+					'tiles'	=> [ [
+						'key'			=> 'summary',
+						'label'		=> $label,
+						'figures'	=> [ [ 'value' => '–', 'label' => '/_admin/stats/label/none' ] ],
+						'perm'		=> \Nino\Modules\Stats\Admin::VIEW_PERM,
+					] ],
+				];
+
+			$counted	= self::_collect( $appData, self::TILE_DAYS );
+			$week		= (string) array_sum( array_slice( $counted['series'], -self::TILE_WEEK ) );
+			$rows		= [];
+			$fills	= [];
+
+			// The overflow bucket is the pages the file had no room for, not a page
+			foreach( array_slice( array_diff_key( $counted['uris'], [ self::OVERFLOW_URI => 0 ] ), 0, self::TILE_ROWS, true ) as $uri => $views ) {
+
+				$title = \Nino\Modules\Stats\Admin::title( $appData, (string) $uri, $fills );
+				$rows[] = [ 'label' => $title !== '' ? $title : (string) $uri, 'hint' => (string) $uri, 'tail' => (string) $views, 'address' => $address ];
+			}
+
+			return [
+				'value'	=> $week,
+				'label'	=> $label,
+				'tiles'	=> [ [
+					'key'			=> 'summary',
+					'label'		=> $label,
+					'count'		=> $week,
+					'kind'		=> 'stock',
+					'figures'	=> [
+						[ 'value' => $week, 'label' => '/_admin/stats/label/seven-days' ],
+						[ 'value' => (string) array_sum( $counted['series'] ), 'label' => '/_admin/stats/label/thirty-days' ],
+					],
+					'series'	=> $counted['series'],
+					'rows'		=> $rows,
+					'more'		=> [ 'label' => '/_admin/dashboard/label/all', 'address' => $address ],
+					'perm'		=> \Nino\Modules\Stats\Admin::VIEW_PERM,
+				] ],
+			];
 		}
 
 		/**
@@ -494,9 +552,13 @@ namespace Nino\Modules {
 		}
 
 		/**
-		 *	Views over the last $days calendar days, today included, reading
-		 *	each month file at most once even when the range crosses a month
-		 *	boundary. The views of the pages only: the days' uris are summed,
+		 *	The views of the last $days calendar days, today included, in the
+		 *	zone the counting is done in (the day of _write() is date() as well).
+		 *	The day it counts back from is today, unless a test holds './stats/now'
+		 *	(a unix time, a key of the runtime that is never stored), so that a range
+		 *	over a month boundary can be pinned on any day of the calendar,
+		 *	reading each month file at most once even when the range crosses a
+		 *	month boundary. The views of the pages only: the days' uris are summed,
 		 *	each classified once by isPage(), so the tile says what the panel
 		 *	does and a file hit counted before this was fixed is not in it.
 		 *	Every counted view increments exactly one uri, so the sum over the
@@ -505,18 +567,23 @@ namespace Nino\Modules {
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		int				$days
 		 *
-		 *	@return 	int
+		 *	@return 	array										{ series: [ views of each day, the oldest first, today last ],
+		 *														uris: [ uri => views over all the days, the most read first ] }
 		 */
-		private static function _rangeTotal( array &$appData, int $days ): int {
+		private static function _collect( array &$appData, int $days ): array {
 
-			$total	= 0;
+			$held		= $appData['./stats/now'] ?? null;
+			$now		= is_int( $held ) === true ? $held : time();
+			$series	= [];
+			$uris		= [];
 			$cache	= [];
 			$pages	= [];
 
-			for( $i = 0; $i < $days; $i++ ) {
+			for( $i = $days - 1; $i >= 0; $i-- ) {
 
-				$day	= date( 'Y-m-d', strtotime( '-'. $i. ' days' ) );
+				$day	= date( 'Y-m-d', strtotime( '-'. $i. ' days', $now ) );
 				$month = substr( $day, 0, 7 );
+				$sum	= 0;
 
 				if( array_key_exists( $month, $cache ) === false )
 					$cache[$month] = self::monthData( $appData, $month );
@@ -528,12 +595,19 @@ namespace Nino\Modules {
 					if( isset( $pages[$uri] ) === false )
 						$pages[$uri] = self::isPage( $appData, $uri );
 
-					if( $pages[$uri] === true )
-						$total += (int) $views;
+					if( $pages[$uri] === false )
+						continue;
+
+					$sum += (int) $views;
+					$uris[$uri] = ( $uris[$uri] ?? 0 ) + (int) $views;
 				}
+
+				$series[] = $sum;
 			}
 
-			return $total;
+			arsort( $uris );
+
+			return [ 'series' => $series, 'uris' => $uris ];
 		}
 
 		/**

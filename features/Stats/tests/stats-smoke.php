@@ -692,7 +692,9 @@ check( 'no month at all is refused with it as well, and nothing of this raised a
 [ $status, $body ] = ninoCall( $appData, $panel, [ 'month' => '2000-01' ], 'stats/month' );
 check( 'a well-formed but empty month is a 200 with zero totals, not an error', $status === 200 && $body['totals']['views'] === 0 && $body['days'] === [] );
 
-check( 'summary() gives the dashboard tile - here, the 7-day total equals today\'s, since everything happened today', \Nino\Modules\Stats::summary( $appData ) === [ 'value' => (string) $expectedTotal, 'label' => '/_admin/stats/label/tile' ] );
+$tileSummary = \Nino\Modules\Stats::summary( $appData );
+check( 'summary() keeps the plain tile of a kernel that reads value and label alone, and adds the rich tiles - here, the 7-day total equals today\'s, since everything happened today',
+	array_keys( $tileSummary ) === [ 'value', 'label', 'tiles' ] && $tileSummary['value'] === (string) $expectedTotal && $tileSummary['label'] === '/_admin/stats/label/tile' );
 check( 'the panel\'s own summary() delegates to it', \Nino\Modules\Stats\Admin::summary( $appData ) === \Nino\Modules\Stats::summary( $appData ) );
 check( 'the panel is read-only: none of its actions writes a line to the activity log', count( \Nino\Modules\Logs\Admin::recentLines( $appData, 1000 ) ) === $logged );
 
@@ -786,12 +788,121 @@ $withFiles['days'][$today]['total'] += 7;
 $pagesToday = (int) $todayState['days'][$today]['total'];
 [ $status, $body ] = ninoCall( $appData, $panel, [ 'month' => $month ], 'stats/month' );
 check( 'in the current month too the file hits are not shown', $status === 200 && $body['totals']['views'] === $pagesToday && $body['days'][0]['total'] === $pagesToday );
-check( 'the Dashboard tile is the panel\'s 7-day sum, not the stored total', \Nino\Modules\Stats::summary( $appData )['value'] === (string) $pagesToday
-	&& (string) ( $pagesToday + 7 ) !== \Nino\Modules\Stats::summary( $appData )['value'] );
+$fileSummary = \Nino\Modules\Stats::summary( $appData );
+check( 'the Dashboard tile is the panel\'s 7-day sum, not the stored total, in the plain tile and in the count of the rich one', $fileSummary['value'] === (string) $pagesToday
+	&& $fileSummary['tiles'][0]['count'] === (string) $pagesToday && (string) ( $pagesToday + 7 ) !== $fileSummary['value'] );
 
 \Nino\Filesystem::putFileContent( $appData, $todayFile, $todayState );
 @unlink( \Nino\Filesystem::path( $appData, $oldMonthFile ) );
 unset( $appData['./nino/filesystem/cache'][$oldMonthFile] );
+echo "\n";
+
+// --- The Dashboard tile ---------------------------------------------------------
+
+echo "The Dashboard tile - 7 and 30 days, their course and the pages read most\n";
+
+/*	Every month file is taken away and put back at the end, so that the tile is
+	seen with nothing counted and with a month that is made here. The 30 days
+	are seeded by their date, each into the file of its month: the day
+	the tile counts from is held (./stats/now), on the 2nd of a month, so that the window
+	of 30 days always crosses a month boundary whatever day the suite runs	*/
+$heldNow = strtotime( '2026-03-02 12:00:00' );
+$appData['./stats/now'] = $heldNow;
+$statsDir		= \Nino\Filesystem::path( $appData, \Nino\Modules\Stats::STORAGE_DIR );
+$kept				= [];
+foreach( glob( $statsDir. '/*.php' ) ?: [] as $file ) {
+	$name = basename( $file, '.php' );
+	$kept[$name] = \Nino\Filesystem::getFileContent( $appData, \Nino\Modules\Stats::STORAGE_DIR. '/'. $name. '.php', [] );
+	unlink( $file );
+	unset( $appData['./nino/filesystem/cache'][\Nino\Modules\Stats::STORAGE_DIR. '/'. $name. '.php'] );
+}
+
+$tileWords = [ 'de_DE' => include __DIR__. '/../text/de_DE.php', 'en_US' => include __DIR__. '/../text/en_US.php' ];
+$empty = \Nino\Modules\Stats::summary( $appData );
+$emptyTile = \Nino\Modules\Dashboard\Admin::answerTiles( $empty, 'stats' )[0] ?? [];
+check( 'with nothing counted the tile has no count, no course and no row, and no 0 - the plain tile of an older kernel neither',
+	\Nino\Modules\Stats::months( $appData ) === [] && ( $emptyTile['count'] ?? null ) === null && ( $emptyTile['series'] ?? [] ) === [] && ( $emptyTile['rows'] ?? [] ) === []
+	&& isset( $empty['tiles'][0]['count'] ) === false && isset( $empty['tiles'][0]['series'] ) === false && isset( $empty['tiles'][0]['rows'] ) === false
+	&& $empty['value'] !== '0' && $emptyTile !== [] );
+check( 'the empty tile keeps the right of the panel, so that an account without it is not shown the dash', ( $emptyTile['perm'] ?? '' ) === \Nino\Modules\Stats\Admin::VIEW_PERM );
+check( 'a dash says it, with a word of the feature in both languages that differ',
+	( $emptyTile['figures'] ?? [] ) === [ [ 'value' => '–', 'label' => '/_admin/stats/label/none' ] ]
+	&& ( $tileWords['de_DE']['[[/_admin/stats/label/none]]'] ?? '' ) !== '' && ( $tileWords['en_US']['[[/_admin/stats/label/none]]'] ?? '' ) !== ''
+	&& $tileWords['de_DE']['[[/_admin/stats/label/none]]'] !== $tileWords['en_US']['[[/_admin/stats/label/none]]'] );
+
+$files		= [ '/robots.txt' => 100, '/feed.json' => 100 ];
+$seeded	= [];
+$expected = [];
+$weekSum = 0;
+for( $k = 0; $k < 30; $k++ ) {
+	$day		= date( 'Y-m-d', strtotime( '-'. ( 29 - $k ). ' days', $heldNow ) );
+	$uris		= [ '/about' => $k + 1, '/only-native' => 2, '/gone-since' => 1 ] + $files;
+	if( $k === 29 )
+		$uris += [ '/ueber-uns' => 1, \Nino\Modules\Stats::OVERFLOW_URI => 9999 ];
+	$seeded[substr( $day, 0, 7 )]['days'][$day] = [ 'total' => array_sum( $uris ), 'uris' => $uris, 'referrers' => [] ];
+	$expected[] = array_sum( array_diff_key( $uris, $files ) );
+}
+foreach( $seeded as $name => $state )
+	\Nino\Filesystem::putFileContent( $appData, \Nino\Modules\Stats::STORAGE_DIR. '/'. $name. '.php', $state );
+
+$summary	= \Nino\Modules\Stats::summary( $appData );
+$tile			= \Nino\Modules\Dashboard\Admin::answerTiles( $summary, 'stats' )[0] ?? [];
+check( 'the course is the 30 days, the oldest first and today last, whatever month each of them is in - file hits not in it',
+	count( $tile['series'] ?? [] ) === 30 && array_map( 'intval', $tile['series'] ) === $expected );
+check( 'the count is the views of the last 7 days, today included, and the plain tile says the same number',
+	( $tile['count'] ?? '' ) === (string) array_sum( array_slice( $expected, -7 ) ) && $summary['value'] === $tile['count'] );
+check( 'the figures are the views of 7 days and of 30 days, as text, each with a word of the feature in both languages',
+	array_column( $tile['figures'] ?? [], 'value' ) === [ $tile['count'], (string) array_sum( $expected ) ] && array_column( $tile['figures'], 'value' ) !== [ $tile['count'], $tile['count'] ]
+	&& count( array_unique( array_column( $tile['figures'], 'label' ) ) ) === 2
+	&& ( function() use ( $tile, $tileWords ): bool { foreach( $tile['figures'] as $figure ) foreach( $tileWords as $texts ) if( ( $texts['['. $figure['label']. ']]'] ?? '' ) === '' && ( $texts['[['. $figure['label']. ']]'] ?? '' ) === '' ) return false; return true; } )() );
+
+/*	The panel counts the same days the same way: what it adds up for a month is the course of the tile on those days	*/
+$panelDays = [];
+foreach( array_keys( $seeded ) as $name ) {
+	[ $status, $body ] = ninoCall( $appData, $panel, [ 'month' => $name ], 'stats/month' );
+	$panelDays += array_column( $body['days'], 'total', 'day' );
+}
+$courseDays = [];
+foreach( $tile['series'] as $at => $views )
+	$courseDays[date( 'Y-m-d', strtotime( '-'. ( 29 - $at ). ' days', $heldNow ) )] = (int) $views;
+check( 'every day of the course is the total the panel shows for that day: one way of counting', $courseDays === $panelDays );
+
+$panelTitles = [];
+foreach( array_keys( $seeded ) as $name ) {
+	[ $status, $body ] = ninoCall( $appData, $panel, [ 'month' => $name ], 'stats/month' );
+	$panelTitles += array_column( $body['uris'], 'title', 'uri' );
+}
+check( 'the rows are the three pages read most over the 30 days, most read first, each with its views as text - a file or the overflow bucket among them would be first',
+	array_column( $tile['rows'] ?? [], 'tail' ) === [ (string) array_sum( range( 1, 30 ) ), '60', '30' ] && count( $tile['rows'] ) === 3 );
+check( 'a row is named by the title the panel shows for the page, by its address where the panel shows none',
+	$panelTitles['/about'] !== '' && $panelTitles['/only-native'] !== '' && $panelTitles['/gone-since'] === ''
+	&& array_column( $tile['rows'], 'label' ) === [ $panelTitles['/about'], $panelTitles['/only-native'], '/gone-since' ] );
+check( 'a row carries the path of its page as the hint, as text, so that pages titled alike are told apart',
+	array_column( $tile['rows'], 'hint' ) === [ '/about', '/only-native', '/gone-since' ] );
+check( 'a row, the link below the tile and the right of the tile lead to the panel',
+	array_unique( array_column( $tile['rows'], 'address' ) ) === [ \Nino\AdminAddress::of( 'stats' ) ] && ( $tile['more']['address'] ?? '' ) === \Nino\AdminAddress::of( 'stats' )
+	&& ( $tile['perm'] ?? '' ) === \Nino\Modules\Stats\Admin::VIEW_PERM );
+
+// What a title says is the text of a row, never a key
+$appData['/nino/http/routes']['GET://keyed'] = [ 'uri' => '/keyed', 'body' => 'x' ];
+$enText = \Nino\Filesystem::getFileContent( $appData, '/text/en_US.php', [] );
+\Nino\Filesystem::putFileContent( $appData, '/text/en_US.php', [ '[[/_nino/webpage/keyed/title]]' => '/_admin/stats/label/tile' ] + $enText );
+$day = date( 'Y-m-d', $heldNow );
+$state = \Nino\Filesystem::getFileContent( $appData, \Nino\Modules\Stats::STORAGE_DIR. '/'. date( 'Y-m', $heldNow ). '.php', [] );
+$state['days'][$day]['uris']['/keyed'] = 9000;
+\Nino\Filesystem::putFileContent( $appData, \Nino\Modules\Stats::STORAGE_DIR. '/'. date( 'Y-m', $heldNow ). '.php', $state );
+$keyed = \Nino\Modules\Stats::summary( $appData )['tiles'][0]['rows'][0] ?? [];
+check( 'a page whose title starts with a slash is a row with that text, as the panel shows it', ( $keyed['label'] ?? '' ) === '/_admin/stats/label/tile' && ( $keyed['tail'] ?? '' ) === '9000' );
+
+unset( $appData['./stats/now'] );
+\Nino\Filesystem::putFileContent( $appData, '/text/en_US.php', $enText );
+unset( $appData['/nino/http/routes']['GET://keyed'] );
+foreach( array_keys( $seeded ) as $name ) {
+	@unlink( \Nino\Filesystem::path( $appData, \Nino\Modules\Stats::STORAGE_DIR. '/'. $name. '.php' ) );
+	unset( $appData['./nino/filesystem/cache'][\Nino\Modules\Stats::STORAGE_DIR. '/'. $name. '.php'] );
+}
+foreach( $kept as $name => $state )
+	\Nino\Filesystem::putFileContent( $appData, \Nino\Modules\Stats::STORAGE_DIR. '/'. $name. '.php', $state );
 echo "\n";
 
 unset( $appData['./nino/auth/current'] );

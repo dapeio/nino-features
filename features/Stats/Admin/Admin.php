@@ -167,7 +167,7 @@ namespace Nino\Modules\Stats {
 			$fills		= [];
 			$uriRows	= [];
 			foreach( array_slice( $uriTotals, 0, self::TOP_LIMIT, true ) as $uri => $views )
-				$uriRows[] = [ 'uri' => $uri, 'title' => self::_title( $appData, $uri, $fills ), 'views' => $views ];
+				$uriRows[] = [ 'uri' => $uri, 'title' => self::title( $appData, $uri, $fills ), 'views' => $views ];
 
 			$referrerRows = [];
 			foreach( array_slice( $referrerTotals, 0, self::TOP_LIMIT, true ) as $host => $views )
@@ -188,7 +188,7 @@ namespace Nino\Modules\Stats {
 		 *	read through \Nino\Html::getFills() - a request carries one locale,
 		 *	and this lists every page's own. The route is resolved as the request
 		 *	was, wildcards included; the title belongs to its internal uri, not
-		 *	to the address a visitor typed.
+		 *	to the address a visitor typed. The Dashboard tile names its pages by it too.
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		string		$uri					As counted
@@ -196,7 +196,7 @@ namespace Nino\Modules\Stats {
 		 *
 		 *	@return 	string										'' where no route or no text has one
 		 */
-		private static function _title( array &$appData, string $uri, array &$fills ): string {
+		public static function title( array &$appData, string $uri, array &$fills ): string {
 
 			$route = \Nino\Http::requestRoute( $appData, $uri, 'GET' );
 

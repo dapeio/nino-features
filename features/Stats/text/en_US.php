@@ -5,6 +5,9 @@
 return [
 	'[[/_admin/nav/stats]]'						=> 'Stats',
 	'[[/_admin/stats/label/tile]]'			=> 'Views, last 7 days',
+	'[[/_admin/stats/label/seven-days]]'	=> '7 days',
+	'[[/_admin/stats/label/thirty-days]]'	=> '30 days',
+	'[[/_admin/stats/label/none]]'		=> 'Nothing counted yet',
 	'[[/_admin/stats/error/load]]'			=> 'Couldn\'t load. Try again in a moment.',
 	'[[/_admin/stats/empty]]'						=> 'No views recorded yet.',
 	'[[/_admin/stats/empty/referrers]]'	=> 'No referrers recorded yet.',
