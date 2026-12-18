@@ -705,12 +705,6 @@ namespace Nino\Modules\Crm {
 
 			$pdo = Db::pdo( $appData );
 
-			// For the suites: a closure in the app data is told the place before the write lock is asked for, and a process of its own can take the file there
-			$at = $appData['./crm/wipe/at'] ?? null;
-
-			if( $at instanceof \Closure )
-				$at( 'tables' );
-
 			$pdo->exec( 'BEGIN IMMEDIATE' );
 
 			try {

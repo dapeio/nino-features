@@ -743,58 +743,6 @@ function domOpened( callable $run ): array {
 }
 
 /**
- *	Wait until the process that told it is up (the file $signal-up holds its pid) has called the core ($signal-calling) and is asleep in the wait for the lock of the database: SQLite retries by a sleep, so the process is in the state S with
- *	nanosleep as what it waits in (/proc/<pid>/wchan), three times in a row - not for a length of time that is a guess. Where /proc does not tell, there is nothing to look at: the answer says so and the wait is a length of time
- *
- *	@param		string		$signal
- *
- *	@return 	string										blocked, timeout (it was not asleep in the wait within eight seconds), noproc (nothing to look at; three seconds were waited)
- */
-function domWaitBlocked( string $signal ): string {
-
-	for( $wait = 0; is_file( $signal. '-calling' ) === false && $wait < 8000; $wait++ )
-		usleep( 1000 );
-
-	$pid = (int) @file_get_contents( $signal. '-up' );
-
-	if( $pid < 1 || @file_get_contents( '/proc/'. $pid. '/wchan' ) === false ) {
-		usleep( 3000000 );
-
-		return 'noproc';
-	}
-
-	$in = 0;
-
-	for( $wait = 0; $wait < 400 && $in < 3; $wait++ ) {
-		$stat = (string) @file_get_contents( '/proc/'. $pid. '/stat' );
-		$state = substr( (string) ( explode( ') ', $stat )[1] ?? '' ), 0, 1 );
-		$in = $state === 'S' && str_contains( (string) @file_get_contents( '/proc/'. $pid. '/wchan' ), 'nanosleep' ) === true && is_file( $signal. '-calling' ) === true ? $in + 1 : 0;
-		usleep( 20000 );
-	}
-
-	return $in >= 3 ? 'blocked' : 'timeout';
-}
-
-/**
- *	Say that the run is after its database step ($signal-told), and wait for the file $signal-restored, which another process makes when it has written the database back
- *
- *	@param		string		$file							The file that is waited for
- *
- *	@return 	bool
- */
-function domWaitFile( string $file ): bool {
-
-	touch( substr( $file, 0, -9 ). '-told' );
-
-	for( $wait = 0; is_file( $file ) === false && $wait < 20000; $wait++ ) {
-		clearstatcache();
-		usleep( 1000 );
-	}
-
-	return is_file( $file );
-}
-
-/**
  *	A pin that fell by an exception is a pin that failed, with the kind of the exception said - not a section that stopped
  *
  *	@param		callable	$pin

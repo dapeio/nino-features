@@ -81,10 +81,6 @@ namespace Nino\Modules\CrmProbe {
 			if( $hook === \Nino\Modules\Crm\Erasure::HOLDS && ( $appData['./crm-probe/orphan-flip'] ?? false ) === true )
 				\Nino\Modules\Crm\Db::exec( $appData, 'INSERT OR IGNORE INTO schema_versions ( package, version, tables, applied ) VALUES ( \'ghost\', 1, \'{}\', \'2026-01-01T00:00:00Z\' )' );
 
-			// What the suite asks for: the same after the database step of the test phase, before the projects
-			if( $hook === \Nino\Modules\Crm\Wipe::WIPED && is_string( $appData['./crm-probe/after-wait'] ?? null ) === true )
-				\domWaitFile( $appData['./crm-probe/after-wait']. '-restored' );
-
 			// What the suite asks for: the row of the run as it lies when the packages are told - it is kept to see that there was no moment without a row that can be read
 			if( $hook === \Nino\Modules\Crm\Wipe::WIPED && ( $appData['./crm-probe/row-at-told'] ?? false ) === true )
 				$appData['./crm-probe/row-seen'][] = ( \Nino\Modules\Crm\Db::row( $appData, 'SELECT value FROM settings WHERE key = \'wiping.run\'' ) ?? [ 'value' => null ] )['value'];
@@ -92,28 +88,6 @@ namespace Nino\Modules\CrmProbe {
 			// ...and how often the row was deleted before this: a table that a trigger of the suite fills at every delete of it
 			if( $hook === \Nino\Modules\Crm\Wipe::WIPED && ( $appData['./crm-probe/row-at-told'] ?? false ) === true )
 				$appData['./crm-probe/deleted-before'][] = (int) ( \Nino\Modules\Crm\Db::row( $appData, 'SELECT COUNT(*) AS n FROM zz_deleted' )['n'] ?? -1 );
-
-			// What the suite asks for: a package holds a project from the moment a process of its own names it in an item of the probe. The first question of the process is answered as things stand, then the process says it has
-			// asked (the file $signal-asked) and waits for the word to go ($signal-go), so that the item is made after the question and before the write lock; every question after that finds the item
-			if( $hook === \Nino\Modules\Crm\Projects::HOLDS && is_string( $appData['./crm-probe/window'] ?? null ) === true && is_array( $argument ) === true ) {
-
-				$named = static function() use ( &$appData, $argument ): bool { return \Nino\Modules\Crm\Db::row( $appData, 'SELECT id FROM crm_probe_items WHERE label = :label', [ 'label' => (string) ( $argument['project'] ?? '' ) ] ) !== null; };
-				$holding = $named();
-
-				if( count( $appData['./crm-probe/told'][$hook] ) === 1 ) {
-					touch( $appData['./crm-probe/window']. '-asked' );
-
-					for( $wait = 0; is_file( $appData['./crm-probe/window']. '-go' ) === false && $wait < 120000; $wait++ ) {
-						clearstatcache();
-						usleep( 1000 );
-					}
-				}
-
-				if( $holding === true )
-					$argument['holds'][] = [ 'key' => 'crm-probe', 'count' => 1, 'delete' => true, 'why' => 'an item of the probe names the project', 'names' => 'Items' ];
-
-				return $argument;
-			}
 
 			// What the suite asks for: the process ends when the first project is deleted
 			if( $hook === \Nino\Modules\Crm\Projects::REMOVED && ( $appData['./crm-probe/removed-kills'] ?? false ) === true )
@@ -386,13 +360,6 @@ namespace Nino\Modules\CrmProbe {
 		 */
 		public static function gather( array &$appData, array $client ): array {
 
-			// What the suite asks for: the gather of a deletion stays in the transaction for a while, a second process is told to go, and the second process of the suite asks for the write lock while it is there
-			if( is_string( $appData['./crm-probe/gather-wait'] ?? null ) === true ) {
-				file_put_contents( $appData['./crm-probe/gather-wait']. '-go', 'go' );
-				$appData['./crm-probe/blocked'][] = \domWaitBlocked( $appData['./crm-probe/gather-wait'] );
-				$appData['./crm-probe/peer'][] = isset( $GLOBALS['domPeerGather'] ) === true ? \domPeerAsk( $GLOBALS['domPeerGather'] ) : 'none';
-			}
-
 			if( ( $appData['./crm-probe/gather-nested'] ?? false ) === true )
 				return [ 'items' => [ 1, [ 2 ] ], 'who' => $client['number'] ];
 
@@ -409,10 +376,6 @@ namespace Nino\Modules\CrmProbe {
 		 *	@return 	bool
 		 */
 		public static function finish( array &$appData, array $gathered, array &$done ): bool {
-
-			// What the suite asks for: the process waits here, after the database step of the deletion, until a second process has written the database back (a restore)
-			if( is_string( $appData['./crm-probe/after-wait'] ?? null ) === true )
-				\domWaitFile( $appData['./crm-probe/after-wait']. '-restored' );
 
 			if( ( $appData['./crm-probe/fail-once'] ?? false ) === true ) {
 				unset( $appData['./crm-probe/fail-once'] );
@@ -508,12 +471,6 @@ namespace Nino\Modules\CrmProbe {
 
 			$appData['./crm-probe/gathered'] = ( $appData['./crm-probe/gathered'] ?? 0 ) + 1;
 			$how = (string) $appData['./crm-probe/gather'];
-
-			// What the suite asks for: a second process is told to go (a file) and the gather stays in the transaction for a while, so that the process asks for the write lock while this holds it
-			if( is_string( $appData['./crm-probe/gather-wait'] ?? null ) === true ) {
-				file_put_contents( $appData['./crm-probe/gather-wait']. '-go', 'go' );
-				$appData['./crm-probe/blocked'][] = \domWaitBlocked( $appData['./crm-probe/gather-wait'] );
-			}
 
 			if( $how === 'throws' )
 				throw new \RuntimeException( 'the probe cannot read'. ' password=hunter2' );
@@ -802,20 +759,7 @@ namespace Nino\Modules\CrmProbe {
 		 */
 		public static function readSwitch( array &$appData ): bool {
 
-			$steer = $appData['./crm-probe/switch-db'] ?? null;
-
-			if( is_array( $steer ) === false )
-				return ( $appData['./crm-probe/switch'] ?? false ) === true;
-
-			// The switch lives in the database: the read says it is ready for another process to take the file, and goes on once that process holds it (the suite ends the wait by the signal; only a process that never answers ends it by the clock)
-			touch( (string) $steer['ready'] );
-
-			for( $until = microtime( true ) + 120; microtime( true ) < $until && is_file( (string) $steer['held'] ) === false; ) {
-				clearstatcache();
-				usleep( 1000 );
-			}
-
-			return ( \Nino\Modules\Crm\Db::row( $appData, 'SELECT value FROM settings WHERE key = \'probe.switch\'' )['value'] ?? '0' ) === '1';
+			return ( $appData['./crm-probe/switch'] ?? false ) === true;
 		}
 
 		/**
@@ -833,10 +777,6 @@ namespace Nino\Modules\CrmProbe {
 				return 'failed';
 
 			$appData['./crm-probe/switch'] = $on;
-
-			// A switch that lives in the database is written and committed here, before the answer is read
-			if( is_array( $appData['./crm-probe/switch-db'] ?? null ) === true )
-				\Nino\Modules\Crm\Db::exec( $appData, 'INSERT INTO settings ( key, value ) VALUES ( \'probe.switch\', :value ) ON CONFLICT( key ) DO UPDATE SET value = excluded.value', [ 'value' => $on === true ? '1' : '0' ] );
 
 			return true;
 		}
