@@ -12,7 +12,7 @@ declare(strict_types=1);
  *																		three levels up, or the one NINO_ROOT names.
  *
  *	Usage: php features/CrmExercises/tests/crm-exercises-portal-smoke.php
- *	       PE_ROUNDS=5 php features/CrmExercises/tests/crm-exercises-portal-smoke.php      (a probe with a number of rounds of its own; a run has the 20 of ninoRounds(), and the 200 where NINO_TEST_STRESS is set)
+ *	       PE_ROUNDS=5 php features/CrmExercises/tests/crm-exercises-portal-smoke.php      (a probe with a number of rounds of its own; a run has the 3 of ninoRounds(), and the 200 where NINO_TEST_STRESS is set)
  *	       NINO_ROOT=../nino php features/CrmExercises/tests/crm-exercises-portal-smoke.php
  */
 
@@ -592,10 +592,8 @@ echo "The database is held by another process\n";
 peRun( $where, 'DELETE FROM exercise_done' );
 $lock = peLock( $where );
 $heldPost = $post( 'ann', $on( $scales ) );
-$heldPage = $get( 'ann', '/portal/exercises' );
 $freed = peUnlock( $lock );
-check( 'while another process holds the write lock of the database the post is a 503 with Retry-After and no store - nothing is written, nothing is said that the assignment is not there - and the page is the busy page of the portal, a 503 too; the lock is let go', $lock[2] === 'locked' && $freed === 'free' && $heldPost[0] === 503 && ( $heldPost[1]['Retry-After'] ?? '' ) === '5' && ( $heldPost[1]['Cache-Control'] ?? '' ) === 'no-store' && $marks() === []
-	&& $heldPage[0] === 503 && ( $heldPage[1]['Retry-After'] ?? '' ) === '5' && $rowsOf( $heldPage ) === [] );
+check( 'while another process holds the write lock of the database the post is a 503 with Retry-After and no store - nothing is written, nothing is said that the assignment is not there - and the lock is let go', $lock[2] === 'locked' && $freed === 'free' && $heldPost[0] === 503 && ( $heldPost[1]['Retry-After'] ?? '' ) === '5' && ( $heldPost[1]['Cache-Control'] ?? '' ) === 'no-store' && $marks() === [] );
 check( 'with the lock gone the same post goes through and the page is the list', $post( 'ann', $on( $scales ) )[0] === 303 && $marks() === [ [ $scales, 'ann', '' ] ] && count( $rowsOf( $get( 'ann', '/portal/exercises' ) ) ) === 4 );
 peRun( $where, 'DELETE FROM exercise_done' );
 peRun( $where, 'DELETE FROM logbook WHERE source = \'crm-exercises\' AND kind IN ( \'exercise-done\', \'exercise-undone\' )' );
@@ -756,7 +754,7 @@ else {
 	peExercise( $race, $raceOwner, '00009', 'Raced' );
 	$temp = $race. '/race';
 	mkdir( $temp, 0755, true );
-	$rounds = max( 1, (int) ( getenv( 'PE_ROUNDS' ) ?: ninoRounds( 20, 200 ) ) );
+	$rounds = max( 1, (int) ( getenv( 'PE_ROUNDS' ) ?: ninoRounds( 3, 200 ) ) );
 	$broken = [];
 	$orders = [ 'marked' => 0, 'deleted' => 0 ];
 

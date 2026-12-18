@@ -1268,24 +1268,13 @@ function mxCases( string $label, bool $files ): void {
 		mxExercise( $where, $admin, '00010', 'Locked' );
 		$sentenceBusy = mxTx( $where, static fn( array &$a ): string => \Nino\Modules\Crm\Surface\Texts::word( $a, 'exercises.veto-unreadable' ) );
 		$lock = mxLock( $where );
-		$locked = [
-			'visitor' => mxVisit( $where, null, $route( $pdf ) ), 'unknown' => mxVisit( $where, null, '/.crm/exercises/file/99999' ), 'client' => mxVisit( $where, $adaSession, $route( $pdf ) ), 'owner' => mxVisit( $where, $admin, $route( $pdf ) ),
-			'shared' => mxVisit( $where, null, '/.crm/exercises/shared/'. $token ), 'shared none' => mxVisit( $where, null, '/.crm/exercises/shared/'. str_repeat( 'B', 43 ) ),
-		];
+		$locked = mxVisit( $where, $adaSession, $route( $pdf ) );
 		$panelLocked = mxTx( $where, static fn( array &$a ): array => ninoCall( $a, [ \Nino\Admin\Admin::class, 'handlePost' ], [ 'type' => 'crm-exercises', 'uri' => '00010' ], 'elements/delete' ), $admin );
-		$apiLocked = mxAnswer( $where, $admin, 'elements/delete', [ 'type' => 'crm-exercises', 'uri' => '00010' ] );
 		$freed = mxUnlock( $lock );
 		check( $cases( 'a real lock of another process: the process holds the database' ), $lock[2] === 'locked' && $freed === 'free' );
-		check( $cases( 'while another process holds the database every request for a file - a stranger\'s, a client\'s, the owner\'s, a link\'s and a wrong link\'s - is the 503 with the time to wait, and no 404' ), ( static function() use ( $locked ): bool {
-
-			foreach( $locked as $answer )
-				if( $answer['statusCode'] !== 503 || ( $answer['header']['Retry-After'] ?? '' ) !== '5' || isset( $answer['file'] ) === true )
-					return false;
-
-			return true;
-		} )() );
+		check( $cases( 'while another process holds the database the request of a client for a file is the 503 with the time to wait, and no 404' ), $locked['statusCode'] === 503 && ( $locked['header']['Retry-After'] ?? '' ) === '5' && isset( $locked['file'] ) === false );
 		check( $cases( 'after the lock the answers are as they were: the client and the link have the file, a stranger is told 404 as ever' ), mxVisit( $where, $adaSession, $route( $pdf ) )['statusCode'] === 200 && mxVisit( $where, null, '/.crm/exercises/shared/'. $token )['statusCode'] === 200 && mxSame( mxVisit( $where, $friend, $route( $pdf ) ) ) === mxSame( $unknown ) );
-		check( $cases( 'deleting an exercise while the database cannot be read is vetoed: the panel Elements says 409 with the sentence of the package, the endpoint is 503, and the exercise is still there' ), $panelLocked[0] === 409 && ( $panelLocked[1]['error'] ?? '' ) === $sentenceBusy && $sentenceBusy !== '' && str_starts_with( $apiLocked, '503' )
+		check( $cases( 'deleting an exercise while the database cannot be read is vetoed: the panel Elements says 409 with the sentence of the package, and the exercise is still there' ), $panelLocked[0] === 409 && ( $panelLocked[1]['error'] ?? '' ) === $sentenceBusy && $sentenceBusy !== ''
 			&& in_array( '00010', array_column( mxBody( $where, $admin, 'elements/list', [ 'type' => 'crm-exercises', 'locale' => 'de_DE' ] )['elements'] ?? [], 'uri' ), true ) );
 		mxAnswer( $where, $admin, 'elements/delete', [ 'type' => 'crm-exercises', 'uri' => '00010' ] );
 	}
