@@ -178,8 +178,8 @@ return [
 				'de_DE' => 'Die Tokens, die die Standard-Teile lesen, gesetzt in Nino.css; ein Projekt dreht sie in assets/style.css.',
 			],
 			'Tokens: button' => [
-				'en_US' => 'The tokens of button: space, space-inline, radius, size, height (each also -s, -l), line, weight, transform, tracking (may be negative), fill, text; of button-group: gap, direction, justify, width.',
-				'de_DE' => 'Die Tokens von button: space, space-inline, radius, size, height (je auch -s, -l), line, weight, transform, tracking (darf negativ sein), fill, text; von button-group: gap, direction, justify, width.',
+				'en_US' => 'Tokens of button: space, space-inline, radius, size, height (also -s, -l), line, weight, transform, tracking (may be negative), fill, text, gradient; of button-group: gap, direction, justify, width.',
+				'de_DE' => 'Tokens von button: space, space-inline, radius, size, height (auch -s, -l), line, weight, transform, tracking (auch negativ), fill, text, gradient; von button-group: gap, direction, justify, width.',
 			],
 			'Tokens: footer-wrap / footer-col / footer-logo / footer-legal / footer-nav' => [
 				'en_US' => 'The tokens of footer-wrap: space, size, line; of footer-col: gap; of footer-logo: height, grayscale, opacity; of footer-legal: direction; of footer-nav: direction.',

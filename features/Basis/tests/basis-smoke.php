@@ -1310,15 +1310,15 @@ check( 'the token header-nav.align is read by the one rule of the list of the me
 // the part of the footer speaks of the legal pages by their own class: a rule for the lists and links below .footer-legal would reach the list of the language switch as well, with a higher weight than the one-class rules of its own part
 $reaching = array_filter( basisRules( $partOf( 'footer' ) ), static fn( array $rule ): bool => preg_match( '/\.footer-legal\s+(?:ul|a|li|span)\b/', $rule['selector'] ) === 1 );
 check( 'no rule of the footer part reaches a list, a link or a span below the line of the law by the element: the legal pages have a class of their own, and the language switch keeps its own part', $reaching === [] && array_filter( basisRules( $partOf( 'footer' ) ), static fn( array $rule ): bool => str_contains( $rule['selector'], '.footer-legal-pages' ) === true ) !== [] );
-// the tokens of basis are the ones the group.php files hold, a hundred and two of them: a custom property, a kind and the default the kernel reports from the part, each
+// the tokens of basis are the ones the group.php files hold, a hundred and three of them: a custom property, a kind and the default the kernel reports from the part, each
 $rows = [];
 
 foreach( $read['groups'] as $declared )
 	foreach( $declared['tokens'] as $tokenKey => $tokenOf )
 		$rows[] = '| `'. $tokenKey. '` | `'. $tokenOf['token']. '` | '. ( $tokenOf['kind'] ?? '' ). ' | `'. ( $tokenOf['default'] ?? '' ). '` |';
 
-check( 'the groups hold '. count( $rows ). ' tokens of basis, each with a custom property, a kind of space, text, length, number, choice, colour or font and a default',
-	count( $rows ) === 102 && count( array_filter( $rows, static fn( string $row ): bool => preg_match( '/^\| `[a-z-]+\.[a-z-]+` \| `--[a-z-]+` \| (?:space|text|length|number|choice|colour|font) \| `[^`]+` \|$/', $row ) === 1 ) ) === 102 );
+check( 'the groups hold '. count( $rows ). ' tokens of basis, each with a custom property, a kind of space, text, length, number, choice, colour, font or gradient and a default',
+	count( $rows ) === 103 && count( array_filter( $rows, static fn( string $row ): bool => preg_match( '/^\| `[a-z-]+\.[a-z-]+` \| `--[a-z-]+` \| (?:space|text|length|number|choice|colour|font|gradient) \| `[^`]+` \|$/', $row ) === 1 ) ) === 103 );
 
 // the tokens that carry the size, the weight, the case, the spacing and the lines of the writing and of the controls: each with its kind, a number with its bounds, a choice with its options.
 // What the default is, is the part's to say (that it is set in the part, the check of every group holds); the heights of a button and of the button of the menu are targets, held to 24 px
@@ -1465,13 +1465,32 @@ $buttonRule = basisDeclared( basisRules( $partOf( 'button' ) ), '.button' );
 $grounded = \Nino\Components::groundedRule( $appData );
 $buttonFill = $tokenAt( 'button', 'button.fill' );
 $buttonText = $tokenAt( 'button', 'button.text' );
+$buttonGradient = $tokenAt( 'button', 'button.gradient' );
 check( 'the fill and the writing of a button are colours of the brand, read by the rule of the button itself - its line and its fill, its writing - and by no rule of a tone, each tone says its own line, and the kernel sets them under every ground',
 	( $buttonFill['kind'] ?? '' ) === 'colour' && ( $buttonFill['default'] ?? '' ) === 'var(--brand-accent)' && ( $buttonText['kind'] ?? '' ) === 'colour' && ( $buttonText['default'] ?? '' ) === 'var(--brand-on-accent)'
-	&& str_contains( $buttonRule['border'] ?? '', 'var(--button-fill)' ) === true && ( $buttonRule['background-color'] ?? '' ) === 'var(--button-fill)' && ( $buttonRule['color'] ?? '' ) === 'var(--button-text)'
+	&& str_contains( $buttonRule['border'] ?? '', 'var(--button-fill)' ) === true && ( $buttonRule['background-color'] ?? '' ) === 'var(--button-fill)' && ( $buttonRule['color'] ?? '' ) === 'var('. $buttonGradient['token']. '-on,var(--button-text))'
 	&& array_column( $readers( 'button', '--button-fill' ), 'selector' ) === [ '.button' ] && array_column( $readers( 'button', '--button-text' ), 'selector' ) === [ '.button' ]
 	&& ( $tones = array_filter( basisRules( $partOf( 'button' ) ), static fn( array $rule ): bool => $rule['at'] === '' && preg_match( '/^\.button--tone-[a-z]+$/', $rule['selector'] ) === 1 ) ) !== []
 	&& array_filter( $tones, static fn( array $rule ): bool => isset( basisDeclared( [ $rule ], $rule['selector'] )['border-color'] ) === false ) === []
 	&& str_contains( $grounded, '--button-fill: var(--brand-accent);' ) === true && str_contains( $grounded, '--button-text: var(--brand-on-accent);' ) === true );
+// the gradient of a button: the token is a gradient that is none until a theme says one; the rule of the button alone reads it, as the image of its fill, and stands before the rule of paper, which takes every image away;
+// the tones paint their own flat fill, so one rule after the rule of the button takes the image from every class that carries a tone (the first weight writes none), and no rule of a tone sets an image of its own
+$printAt = $placeOf( 'button', '.button', '@media print' );
+$toneAll = array_values( array_filter( basisRules( $partOf( 'button' ) ), static fn( array $rule ): bool => $rule['at'] === '' && str_contains( $rule['selector'], '[class*=' ) === true ) );
+$toneMark = count( $toneAll ) === 1 && preg_match( '/^\.button:where\( \[class\*="([^"]+)"\] \)$/', $toneAll[0]['selector'], $toneFound ) === 1 ? $toneFound[1] : '';
+$toneWords = array_values( array_diff( ( include $basisDir. '/components/button/component.php' )['attributes']['tone']['options'], [ 'primary' ] ) );
+// every rule of the button outside paper that reads the token or paints an image, wherever it stands: paper comes after each of them, and so does the rule of the tones
+$imagePlaces = array_keys( array_filter( basisRules( $partOf( 'button' ) ), static fn( array $rule ): bool => $rule['at'] === '' && preg_match( '/^\.button(?::[a-z-]+)?$/', $rule['selector'] ) === 1
+	&& ( str_contains( $rule['body'], 'var('. ( $buttonGradient['token'] ?? '-' ). ')' ) || isset( basisDeclared( [ $rule ], $rule['selector'] )['background-image'] ) || isset( basisDeclared( [ $rule ], $rule['selector'] )['background'] ) ) ) );
+check( 'the token of the gradient of a button is a gradient that is none by default, read by the rule of the button only, which stands before the rule of paper',
+	( $buttonGradient['kind'] ?? '' ) === 'gradient' && ( $buttonGradient['default'] ?? '' ) === 'none' && ( $buttonRule['background-image'] ?? '' ) === 'var('. ( $buttonGradient['token'] ?? '' ). ')'
+	&& array_column( $readers( 'button', $buttonGradient['token'] ?? '' ), 'selector' ) === [ '.button' ] && $printAt > $placeOf( 'button', '.button' ) && $placeOf( 'button', '.button' ) >= 0
+	&& $imagePlaces !== [] && max( $imagePlaces ) < $printAt );
+check( 'every class of a tone but the first is met by the one rule that takes the image away: it stands after the rule of the button, says none, and no rule of a tone sets an image',
+	$toneMark !== '' && $toneWords !== [] && array_filter( $toneWords, static fn( string $word ): bool => str_contains( 'button--tone-'. $word, $toneMark ) === false ) === []
+	&& basisDeclared( [ $toneAll[0] ], $toneAll[0]['selector'] )['background-image'] === 'none' && $placeOf( 'button', $toneAll[0]['selector'] ) > $placeOf( 'button', '.button' ) && $imagePlaces !== [] && $placeOf( 'button', $toneAll[0]['selector'] ) > max( $imagePlaces )
+	&& array_filter( basisRules( $partOf( 'button' ) ), static fn( array $rule ): bool => $rule['at'] === '' && preg_match( '/^a?\.button--tone-[a-z]+(?::[a-z-]+)?$/', $rule['selector'] ) === 1 && ( isset( basisDeclared( [ $rule ], $rule['selector'] )['background-image'] ) || isset( basisDeclared( [ $rule ], $rule['selector'] )['background'] ) ) ) === []
+	&& array_filter( basisRules( $partOf( 'button' ) ), static fn( array $rule ): bool => $rule['at'] === '' && preg_match( '/^a?\.button--tone-[a-z]+(?::[a-z-]+)?$/', $rule['selector'] ) === 1 && str_contains( $rule['body'], 'var(--button-gradient' ) ) === [] );
 $groupRule = basisDeclared( basisRules( $partOf( 'button' ) ), '.button-group' );
 check( 'a group of buttons says its direction, its distribution and its width in choices that the rule of the group reads as css values, and the align of the call stands after that rule, which it wins over',
 	$choiceOf( $tokenAt( 'button', 'button-group.direction' ), [ 'row', 'column' ], 'row' ) === true && $choiceOf( $tokenAt( 'button', 'button-group.justify' ), [ 'flex-start', 'space-between' ], 'flex-start' ) === true
@@ -2954,8 +2973,8 @@ check( '...and a boot with Basis off lists it nowhere, and the bundle of that li
 // sizes
 $total = $bytes;
 $parts = array_map( static fn( string $group ): int => (int) filesize( $basisDir. '/groups/'. $group. '/part/part.css' ), array_keys( $read['groups'] ) );
-// The twelve parts measure 47537 bytes (the sum of the sizes in the label, read with filesize()); the limit is 47548: the part of the section 16682, the header 9723, the footer 4969, the button 3813, the accordion 3292, the image 2319, the text 2033, the quote 1195, the table 1189, the locale switch 1108, the icon 705 and the loop 509; the next group of the feature adds its own part and measures the limit anew
-check( 'the twelve standard parts are 47548 bytes together at most ('. $total. ' bytes: '. implode( ', ', $parts ). ')', $total <= 47548 && count( $parts ) === 12 );
+// The twelve parts measure 47700 bytes (the sum of the sizes in the label, read with filesize()); the limit is 47710: the part of the section 16682, the header 9723, the footer 4969, the button 3976, the accordion 3292, the image 2319, the text 2033, the quote 1195, the table 1189, the locale switch 1108, the icon 705 and the loop 509; the next group of the feature adds its own part and measures the limit anew
+check( 'the twelve standard parts are 47710 bytes together at most ('. $total. ' bytes: '. implode( ', ', $parts ). ')', $total <= 47710 && count( $parts ) === 12 );
 
 $listing = [];
 $pictures = [];
