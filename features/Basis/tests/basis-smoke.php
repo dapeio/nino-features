@@ -1310,7 +1310,7 @@ check( 'the token header-nav.align is read by the one rule of the list of the me
 // the part of the footer speaks of the legal pages by their own class: a rule for the lists and links below .footer-legal would reach the list of the language switch as well, with a higher weight than the one-class rules of its own part
 $reaching = array_filter( basisRules( $partOf( 'footer' ) ), static fn( array $rule ): bool => preg_match( '/\.footer-legal\s+(?:ul|a|li|span)\b/', $rule['selector'] ) === 1 );
 check( 'no rule of the footer part reaches a list, a link or a span below the line of the law by the element: the legal pages have a class of their own, and the language switch keeps its own part', $reaching === [] && array_filter( basisRules( $partOf( 'footer' ) ), static fn( array $rule ): bool => str_contains( $rule['selector'], '.footer-legal-pages' ) === true ) !== [] );
-// the tokens of basis are the ones the group.php files hold, a hundred and one of them: a custom property, a kind and the default the kernel reports from the part, each
+// the tokens of basis are the ones the group.php files hold, a hundred and two of them: a custom property, a kind and the default the kernel reports from the part, each
 $rows = [];
 
 foreach( $read['groups'] as $declared )
@@ -1318,7 +1318,7 @@ foreach( $read['groups'] as $declared )
 		$rows[] = '| `'. $tokenKey. '` | `'. $tokenOf['token']. '` | '. ( $tokenOf['kind'] ?? '' ). ' | `'. ( $tokenOf['default'] ?? '' ). '` |';
 
 check( 'the groups hold '. count( $rows ). ' tokens of basis, each with a custom property, a kind of space, text, length, number, choice, colour or font and a default',
-	count( $rows ) === 101 && count( array_filter( $rows, static fn( string $row ): bool => preg_match( '/^\| `[a-z-]+\.[a-z-]+` \| `--[a-z-]+` \| (?:space|text|length|number|choice|colour|font) \| `[^`]+` \|$/', $row ) === 1 ) ) === 101 );
+	count( $rows ) === 102 && count( array_filter( $rows, static fn( string $row ): bool => preg_match( '/^\| `[a-z-]+\.[a-z-]+` \| `--[a-z-]+` \| (?:space|text|length|number|choice|colour|font) \| `[^`]+` \|$/', $row ) === 1 ) ) === 102 );
 
 // the tokens that carry the size, the weight, the case, the spacing and the lines of the writing and of the controls: each with its kind, a number with its bounds, a choice with its options.
 // What the default is, is the part's to say (that it is set in the part, the check of every group holds); the heights of a button and of the button of the menu are targets, held to 24 px
@@ -2055,6 +2055,75 @@ if( $sectionSays( '.section-wrap--veil-bright > .section-wrap-image ~ .section-r
 check( 'the veil, the focus and the place of a section have their rules: the veil words after dim, one strength for the veil, dim and the fade, the focus read by the picture, the place after the height; a light veil keeps a large title and a bright one the dark writing legible ('. sprintf( '%.1f', $leastBright ). ' and '. sprintf( '%.1f', $titleLight ). ' : 1)'
 	. ( $placeBad === [] ? '' : ' - '. implode( '; ', $placeBad ) ), $placeBad === [] );
 
+// a card with a cover: the first child fills it, the veil begins at the first text and runs out above it, the text is dark scheme (after nothing that would give back the quiet ink - before .section-subtitle) while the card is not (its ring has the accent of the page),
+// the caption is hidden, the card has the minimum height of the token, and on paper the picture and the veil are gone and the writing is black
+$coverBad = [];
+$coverAttribute = $schemas['section-col']['attributes']['cover'] ?? [];
+$coverTokenOf = $read['groups']['section']['tokens']['section-col.cover'] ?? [];
+
+if( ( $coverAttribute['type'] ?? '' ) !== 'bool' || ( $coverAttribute['default'] ?? null ) !== false || ( $coverAttribute['label']['de_DE'] ?? '' ) === '' || ( $coverAttribute['label']['en_US'] ?? '' ) === '' || ( $coverAttribute['label']['de_DE'] ?? '' ) === ( $coverAttribute['label']['en_US'] ?? '' )
+	|| ( $coverAttribute['hint']['de_DE'] ?? '' ) === '' || ( $coverAttribute['hint']['en_US'] ?? '' ) === '' || ( $coverAttribute['hint']['de_DE'] ?? '' ) === ( $coverAttribute['hint']['en_US'] ?? '' ) )
+	$coverBad[] = 'cover is no switch with a label and a hint in both languages';
+
+if( ( $coverTokenOf['token'] ?? '' ) !== '--section-col-cover' || ( $coverTokenOf['kind'] ?? '' ) !== 'length' || ( $coverTokenOf['label']['de_DE'] ?? '' ) === '' || ( $coverTokenOf['label']['en_US'] ?? '' ) === '' )
+	$coverBad[] = 'the minimum height of the card has no token with a label in both languages';
+
+$coverRules = array_filter( $partRules['section'], static fn( array $rule ): bool => str_contains( $rule['selector'], '.section-col--cover' ) === true );
+$coverIn = static fn( string $at, callable $test ): array => array_filter( $coverRules, static fn( array $rule ): bool => $rule['at'] === $at && $test( $rule ) === true );
+$coverCard = $coverIn( '', static fn( array $rule ): bool => $rule['selector'] === '.section-col--cover' );
+$coverCardBody = (string) ( array_values( $coverCard )[0]['body'] ?? '' );
+
+if( count( $coverCard ) !== 1 || str_contains( $coverCardBody, 'min-height: var('. ( $coverTokenOf['token'] ?? '-' ). ')' ) === false || str_contains( $coverCardBody, 'overflow: hidden' ) === false || str_contains( $coverCardBody, 'color-scheme' ) === true || str_contains( $coverCardBody, 'outline' ) === true
+	|| str_contains( $coverCardBody, 'isolation: isolate;' ) === false || str_contains( $coverCardBody, 'position: relative;' ) === false || str_contains( $coverCardBody, 'justify-content: flex-end;' ) === false )
+	$coverBad[] = 'the card of a cover has no height from its token, no clip, no stacking context of its own, no foot for the text, or is dark itself (its ring would take the accent of the dark scheme)';
+
+$coverFill = $coverIn( '', static fn( array $rule ): bool => str_ends_with( $rule['selector'], '> :first-child' ) && str_contains( $rule['body'], 'position: absolute;' ) && str_contains( $rule['body'], 'inset: 0;' ) );
+$coverVeil = $coverIn( '', static fn( array $rule ): bool => str_ends_with( $rule['selector'], '> :first-child + *::before' ) );
+$coverVeilBody = (string) ( array_values( $coverVeil )[0]['body'] ?? '' );
+
+if( count( $coverFill ) !== 1 || count( $coverVeil ) !== 1 || str_contains( $coverVeilBody, 'position: absolute;' ) === false || str_contains( $coverVeilBody, 'linear-gradient(' ) === false || preg_match( '/margin-top: -\d/', $coverVeilBody ) !== 1
+	|| str_contains( $coverVeilBody, 'inset: ' ) === true || array_key_first( $coverFill ) > array_key_first( $coverVeil ) || str_contains( $coverVeilBody, 'z-index: -1;' ) === false )
+	$coverBad[] = 'the veil of a cover does not begin at the first element after the picture, or does not run out above it, or the picture does not fill the card';
+
+// the veil is as strong as the quiet ink needs over white (4.5 : 1, read from the sheet), reaches below any text of the card (a height in the units of the window, not the length of its ramp), and is lifted above the text
+$veilStrength = preg_match( '/rgb\( 0 0 0 \/ (\.\d+) \) (\S+) \)/', $coverVeilBody, $found ) === 1 ? [ (float) $found[1], $found[2] ] : [ 0.0, '' ];
+$veilQuiet = isset( $inkOf['ink-quiet-base'] ) ? basisContrast( $channels( $inkOf['ink-quiet-base'][3] ), [ $underVeil( [ 0, $veilStrength[0] ], 255 ), $underVeil( [ 0, $veilStrength[0] ], 255 ), $underVeil( [ 0, $veilStrength[0] ], 255 ) ] ) : 0.0;
+$veilLift = preg_match( '/margin-top: -(\S+);/', $coverVeilBody, $found ) === 1 ? $found[1] : '';
+
+if( $veilQuiet < 4.5 || preg_match( '/(?:^|\s)height: (?:[1-9]\d{2,}|[2-9]\d)(?:vh|svh|dvh|lvh);/', $coverVeilBody ) !== 1 || (float) $veilLift <= 0.0 )
+	$coverBad[] = 'the veil of a cover leaves '. sprintf( '%.2f', $veilQuiet ). ' : 1 to the quiet ink over white, or does not reach the foot of a tall card, or is not lifted above the text';
+
+$coverDark = $coverIn( '', static fn( array $rule ): bool => str_contains( $rule['body'], 'color-scheme: dark;' ) );
+$coverInk = $coverIn( '', static fn( array $rule ): bool => preg_match( '/(?:^|\s)color: var\(--brand-ink\);/', $rule['body'] ) === 1 );
+$subtitleAt = array_keys( array_filter( $partRules['section'], static fn( array $rule ): bool => $rule['at'] === '' && $rule['selector'] === '.section-subtitle' ) )[0] ?? -1;
+
+$inkSelector = (string) ( array_values( $coverInk )[0]['selector'] ?? '' );
+
+// the ink is the one of the dark scheme and stands before the subtitle (which keeps its quiet one); a button, a link or a span, keeps its own ink
+if( count( $coverDark ) !== 1 || count( $coverInk ) !== 1 || array_key_first( $coverDark ) > $subtitleAt || array_key_first( $coverInk ) > $subtitleAt || str_contains( (string) array_values( $coverDark )[0]['selector'], '> :where(' ) === false
+	|| str_contains( $inkSelector, '> :where(' ) === false || preg_match( '/:not\( a, span \)/', $inkSelector ) !== 1 || str_contains( (string) array_values( $coverDark )[0]['selector'], ':not(' ) === true )
+	$coverBad[] = 'the writing of a cover is not in the dark scheme with the ink of it, before the subtitle (which would turn into ink), or a button that stands in it has not its own ink';
+
+$coverFitted = $coverIn( '', static fn( array $rule ): bool => str_ends_with( $rule['selector'], '> :first-child *' ) && str_contains( $rule['body'], 'height: 100%;' ) );
+$coverRing = $coverIn( '', static fn( array $rule ): bool => str_contains( $rule['selector'], ':focus-visible' ) );
+$coverRingBody = (string) ( array_values( $coverRing )[0]['body'] ?? '' );
+
+if( count( $coverFitted ) !== 1 || count( $coverRing ) !== 1 || str_contains( $coverRingBody, 'outline: ' ) === false || preg_match( '/outline-offset: \d/', $coverRingBody ) !== 1 || str_contains( $coverRingBody, 'var(--brand-accent)' ) === false )
+	$coverBad[] = 'the picture of a cover does not fill the card to its link, or a link of the picture has no ring of the page accent round the card (its own ring is clipped by the card and under the veil)';
+
+$coverHide = $coverIn( '', static fn( array $rule ): bool => trim( $rule['body'] ) === 'display: none;' );
+
+if( count( $coverHide ) !== 1 || str_contains( (string) array_values( $coverHide )[0]['selector'], '> :first-child >' ) === false )
+	$coverBad[] = 'the caption of the picture of a cover is not hidden';
+
+$coverPaper = $coverIn( '@media print', static fn( array $rule ): bool => str_contains( $rule['body'], 'display: none;' ) );
+$paperInk = $coverIn( '@media print', static fn( array $rule ): bool => preg_match( '/(?:^|\s)color: #[0-9a-f]{3,6};/', $rule['body'] ) === 1 && str_contains( $rule['body'], 'min-height: ' ) );
+
+if( count( $coverPaper ) !== 1 || str_contains( (string) array_values( $coverPaper )[0]['selector'], '::before' ) === false || in_array( '.section-col--cover > :first-child', array_map( 'trim', explode( ',', (string) array_values( $coverPaper )[0]['selector'] ) ), true ) === false || count( $paperInk ) !== 1 || str_contains( (string) array_values( $paperInk )[0]['selector'], '.section-col--cover > *' ) === false )
+	$coverBad[] = 'on paper the picture and the veil of a cover are not gone, or its writing is not black without the height';
+
+check( 'a card with a cover: its schema, its token, the picture that fills it, the veil from the first text, the writing in the dark scheme before the subtitle and the card not, the caption hidden, paper'. ( $coverBad === [] ? '' : ' - '. implode( '; ', $coverBad ) ), $coverBad === [] );
+
 // the header and the footer are built like a section: the same veil over a picture behind them (.75, and .82 with dim), the same three heights with the content in the middle, no picture on paper.
 // What a rule says is read as rule: selector to declarations, with no regard to the blanks in either
 $wrapBad = [];
@@ -2669,8 +2738,8 @@ check( '...and a boot with Basis off lists it nowhere, and the bundle of that li
 // sizes
 $total = $bytes;
 $parts = array_map( static fn( string $group ): int => (int) filesize( $basisDir. '/groups/'. $group. '/part/part.css' ), array_keys( $read['groups'] ) );
-// The twelve parts measure 46204 bytes (the sum of the sizes in the label, read with filesize()): the part of the section 14937, the header 9949, the footer 5155, the button 3813, the accordion 3292, the image 2319, the text 2033, the quote 1195, the table 1189, the locale switch 1108, the icon 705 and the loop 509; the limit is that sum: the next group of the feature adds its own part
-check( 'the twelve standard parts are 46204 bytes together at most ('. $total. ' bytes: '. implode( ', ', $parts ). ')', $total <= 46204 && count( $parts ) === 12 );
+// The twelve parts measure 47499 bytes (the sum of the sizes in the label, read with filesize()): the part of the section 16232, the header 9949, the footer 5155, the button 3813, the accordion 3292, the image 2319, the text 2033, the quote 1195, the table 1189, the locale switch 1108, the icon 705 and the loop 509; the limit is that sum: the next group of the feature adds its own part
+check( 'the twelve standard parts are 47499 bytes together at most ('. $total. ' bytes: '. implode( ', ', $parts ). ')', $total <= 47499 && count( $parts ) === 12 );
 
 $listing = [];
 $pictures = [];

@@ -346,6 +346,7 @@ Der Kernel schreibt diese Klassen, gleich welches Theme (die Klasse eines Stils 
 | `[section-wrap id="a" dim]` | `section-wrap section-wrap--dim section-wrap--look-band section-wrap--ground-tint` |
 | `[section-wrap id="a" veil="light" focus="top-left" valign="end"]` | `section-wrap section-wrap--focus-top-left section-wrap--veil-light section-wrap--valign-end section-wrap--look-band section-wrap--ground-tint` |
 | `[section-col size="100 m:50"]` | `section-col section-col--m-size-50` |
+| `[section-col look="card" cover]` | `section-col section-col--cover section-col--look-card` |
 
 Ein Stil, den es gibt, schreibt `<component>--look-<look>`; `regular` schreibt keine. Die Attribute einer Komponente schreiben eigene Klassen: `<component>--<attribute>-<value>` für eine Wahl, die nicht der Standard ist, `<component>--<attribute>` für einen Schalter, der an ist, und ein Präfix `m:` oder `l:` für eine Breite des Bildschirms. Die Tabelle oben ist das Beispiel-Theme, in einem Testprojekt gezeichnet.
 

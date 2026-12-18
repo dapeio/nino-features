@@ -19,6 +19,8 @@ return [
 		'beside' => [ 'type' => 'bool', 'default' => false, 'label' => [ 'de_DE' => 'Erstes Element links daneben', 'en_US' => 'First item beside the rest' ],
 			'hint' => [ 'de_DE' => 'Das erste Element, meist ein Icon, steht links neben den übrigen: Titel, Text und Button stehen untereinander daneben.', 'en_US' => 'The first item, usually an icon, stands on the left of the rest: title, text and button are stacked beside it.' ] ],
 		'bleed'  => [ 'type' => 'bool', 'default' => false, 'label' => [ 'de_DE' => 'Bild bis an den Rand', 'en_US' => 'Picture to the edge' ] ],
+		'cover'  => [ 'type' => 'bool', 'default' => false, 'label' => [ 'de_DE' => 'Bild als Hintergrund der Karte', 'en_US' => 'Picture as the background of the card' ],
+			'hint' => [ 'de_DE' => 'Erstes Element ein Bild, der Text steht unten.', 'en_US' => 'The first item is a picture, the text stands at the bottom.' ] ],
 		'link'   => [ 'type' => 'bool', 'default' => false, 'label' => [ 'de_DE' => 'Ganze Fläche ist der Link', 'en_US' => 'The whole surface is the link' ] ],
 	],
 ];

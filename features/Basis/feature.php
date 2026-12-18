@@ -35,6 +35,10 @@ return [
 				'en_US' => 'A card, a column that is a surface of its own: ground and pad are its own, bleed lets a picture that is the first child reach the edge, and link makes the link of the title cover the whole card.',
 				'de_DE' => 'Eine Karte, eine Spalte als eigene Fläche: ground und pad sind ihre eigenen, bleed lässt ein Bild als erstes Kind bis an den Rand reichen, und link macht den Link des Titels zur ganzen Karte.',
 			],
+			'[section-col cover]' => [
+				'en_US' => 'A card with its first element, a picture, behind the text: the text stands at the foot on a veil, and the token cover sets the least height.',
+				'de_DE' => 'Eine Karte mit einem Bild als erstem Element hinter dem Text: Der Text steht unten auf einem Schleier, der Token cover legt die Mindesthöhe fest.',
+			],
 			'[section-col]' => [
 				'en_US' => 'A column of a row: size 16 to 100, auto or fill; align start, center or end; hide off or on; and [section-title], [text], [button] and the rest in it.',
 				'de_DE' => 'Eine Spalte einer Zeile: size 16 bis 100, auto oder fill; align start, center oder end; hide off oder on; und [section-title], [text], [button] und das Übrige darin.',
@@ -230,8 +234,8 @@ return [
 				'de_DE' => 'Die Tokens von image: radius, height, caption-size, grayscale.',
 			],
 			'Tokens: section-wrap / section-row / section-col' => [
-				'en_US' => 'The tokens of section-wrap: space, rule, rule-colour; of section-row: gap, narrow, wide; of section-col: pad, radius, line, shadow.',
-				'de_DE' => 'Die Tokens von section-wrap: space, rule, rule-colour; von section-row: gap, narrow, wide; von section-col: pad, radius, line, shadow.',
+				'en_US' => 'The tokens of section-wrap: space, rule, rule-colour; of section-row: gap, narrow, wide; of section-col: pad, radius, line, shadow, cover.',
+				'de_DE' => 'Die Tokens von section-wrap: space, rule, rule-colour; von section-row: gap, narrow, wide; von section-col: pad, radius, line, shadow, cover.',
 			],
 			'Tokens: section-title' => [
 				'en_US' => 'The tokens of section-title: space, size-s, size, size-l, size-xl, weight, leading, transform, tracking (signed: may be negative), colour, rule, style.',

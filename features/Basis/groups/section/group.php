@@ -30,6 +30,7 @@ return [
 		'section-wrap.rule' => [ 'token' => '--section-wrap-rule', 'kind' => 'number', 'min' => 0, 'max' => 8, 'step' => 1, 'label' => [ 'de_DE' => 'Linie oben', 'en_US' => 'Rule at the top' ] ],
 		'section-wrap.rule-colour' => [ 'token' => '--section-wrap-rule-colour', 'kind' => 'colour', 'label' => [ 'de_DE' => 'Farbe der Linie oben', 'en_US' => 'Colour of the rule at the top' ] ],
 		'section-col.shadow' => [ 'token' => '--section-col-shadow', 'kind' => 'number', 'min' => 0, 'max' => 1, 'step' => 0.05, 'label' => [ 'de_DE' => 'Schatten', 'en_US' => 'Shadow' ] ],
+		'section-col.cover' => [ 'token' => '--section-col-cover', 'kind' => 'length', 'label' => [ 'de_DE' => 'Mindesthöhe der Karte mit Bildhintergrund', 'en_US' => 'Minimum height of a card with a picture behind it' ] ],
 		'section-title.style' => [ 'token' => '--section-title-style', 'kind' => 'choice', 'options' => [ 'normal' => [ 'de_DE' => 'Aufrecht', 'en_US' => 'Upright' ], 'italic' => [ 'de_DE' => 'Kursiv', 'en_US' => 'Italic' ] ], 'label' => [ 'de_DE' => 'Schriftlage', 'en_US' => 'Font style' ] ],
 		'section-subtitle.style' => [ 'token' => '--section-subtitle-style', 'kind' => 'choice', 'options' => [ 'normal' => [ 'de_DE' => 'Aufrecht', 'en_US' => 'Upright' ], 'italic' => [ 'de_DE' => 'Kursiv', 'en_US' => 'Italic' ] ], 'label' => [ 'de_DE' => 'Schriftlage', 'en_US' => 'Font style' ] ],
 	],

@@ -7,6 +7,7 @@
 	--section-col-pad: var(--page-space-4);
 	--section-col-radius: var(--page-radius);
 	--section-col-line: var(--page-line);
+	--section-col-cover: 18rem;
 	--section-title-space: var(--page-space-3);
 	--section-title-size-s: var(--page-text-4);
 	--section-title-size: var(--page-text-5);
@@ -126,6 +127,16 @@
 .section-col--link :where( [href] ):not( .section-title * ) { position: relative; z-index: 1; }
 .section-col--link:has( > .section-title a:focus-visible ) { outline: 2px solid var(--brand-accent); outline-offset: 2px; }
 
+/*	cover: the picture fills the card and the text stands on a veil that begins 3rem above it; the caption is hidden. A button (a link or a span) keeps its own ink; the card is not dark, so its ring keeps the accent of the page	*/
+.section-col--cover { position: relative; isolation: isolate; overflow: hidden; justify-content: flex-end; min-height: var(--section-col-cover); }
+.section-col--cover > :where( :first-child ~ * ) { color-scheme: dark; }
+.section-col--cover > :where( :first-child ~ :not( a, span ) ) { color: var(--brand-ink); }
+.section-col--cover > :first-child { position: absolute; inset: 0; z-index: -2; margin: 0; }
+.section-col--cover > :first-child + *::before { content: ""; position: absolute; z-index: -1; inset-inline: 0; height: 100vh; margin-top: -3rem; background: linear-gradient( transparent, rgb( 0 0 0 / .75 ) 3rem ); }
+.section-col--cover > :first-child * { height: 100%; border-radius: 0; }
+.section-col--cover > :first-child > :last-child:not( :first-child ) { display: none; }
+.section-col--cover:has( > :first-child :focus-visible ) { outline: 2px solid var(--brand-accent); outline-offset: 2px; }
+
 .section-title { font-family: var(--brand-font-title); font-size: var(--section-title-size); font-weight: var(--section-title-weight); line-height: var(--section-title-leading); text-transform: var(--section-title-transform); letter-spacing: var(--section-title-tracking); color: var(--section-title-colour); font-style: var(--section-title-style); }
 .section-title--size-s { font-size: var(--section-title-size-s); }
 .section-title--size-l { font-size: var(--section-title-size-l); }
@@ -187,8 +198,8 @@
 
 /*	On paper: no ground, no veil, no picture, dark writing - a button keeps its frame	*/
 @media print {
-	.section-wrap, .section-wrap:has( > .section-wrap-image ), .section-wrap-image ~ .section-row, .section-col:where( [class*="--ground-"] ) { color-scheme: light; background: none; color: #000; min-height: 0; }
-	.section-wrap-image { display: none; }
+	.section-wrap, .section-wrap:has( > .section-wrap-image ), .section-wrap-image ~ .section-row, .section-col:where( [class*="--ground-"] ), .section-col--cover, .section-col--cover > * { color-scheme: light; background: none; color: #000; min-height: 0; }
+	.section-wrap-image, .section-col--cover > :first-child, .section-col--cover > :first-child + *::before { display: none; }
 	.section-col--look-card { border-color: #000; }
 	.section-title, .section-subtitle { color: #000; }
 }
