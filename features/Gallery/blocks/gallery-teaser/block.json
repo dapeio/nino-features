@@ -21,6 +21,5 @@
 				"en_US": "Mosaic"
 			}
 		}
-	},
-	"requires": [ "gallery" ]
+	}
 }

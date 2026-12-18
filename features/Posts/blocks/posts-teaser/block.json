@@ -21,6 +21,5 @@
 				"en_US": "List"
 			}
 		}
-	},
-	"requires": [ "posts" ]
+	}
 }

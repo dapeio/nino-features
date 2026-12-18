@@ -37,7 +37,7 @@ if( isset( $copy ) === true )
 $dir = dirname( __DIR__ );
 $manifest = \Nino\Features::manifest( $dir );
 check( 'the manifest validates and is written for this kernel, with no component of the old kind', is_array( $manifest ) === true && $manifest['key'] === 'posts'
-	&& \Nino\Features::satisfies( (string) $manifest['nino'] ) === true && isset( $manifest['components'] ) === false && isset( $manifest['stacks'] ) === false && $manifest['version'] === '2.0.0' );
+	&& \Nino\Features::satisfies( (string) $manifest['nino'] ) === true && isset( $manifest['components'] ) === false && isset( $manifest['stacks'] ) === false && $manifest['version'] === '2.1.0' );
 check( 'the sections file is declared under data and the posts are not: they are elements a backup carries already',
 	$manifest['data'] === [ \Nino\Modules\Posts\Sections::PATH ] );
 

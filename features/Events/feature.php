@@ -120,6 +120,10 @@ return [
 				'en_US' => 'One block: a headline and the next three events as cards, each with chip, title and text, and the link to the calendar feed below.',
 				'de_DE' => 'Ein Block: eine Überschrift und die nächsten drei Termine als Karten, je mit Chip, Titel und Text, und darunter der Link zum Kalender-Feed.',
 			],
+			'blocks/events-teaser/' => [
+				'en_US' => 'A block: a headline, an introduction and the next three events with a button to all events.',
+				'de_DE' => 'Ein Block: eine Überschrift, eine Einleitung und die nächsten drei Termine mit einem Button zu allen Terminen.',
+			],
 			'No privacy section' => [
 				'en_US' => 'Not included, because the feature stores nothing about visitors.',
 				'de_DE' => 'Nicht enthalten, weil das Feature nichts über Besucher speichert.',
@@ -127,7 +131,7 @@ return [
 		],
 	],
 	'category'		=> 'content',
-	'version'			=> '2.0.1',
+	'version'			=> '2.1.0',
 	'nino'				=> '^2.0',
 	'php'					=> [],
 	// Basis: the cells of a list are columns and the fields of a date are drawn by its text and title

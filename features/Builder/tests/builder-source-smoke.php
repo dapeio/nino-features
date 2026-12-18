@@ -1487,7 +1487,8 @@ ninoUser( $site, 'designer@example.com', [ '/_admin/builder/manage', '/_admin/bu
 [ , $listed ] = sourceCall( $site, 'builder/blocks' );
 $tiles = array_map( static fn( array $forms ): array => array_column( $forms, 0 ), array_column( $listed['blocks'] ?? [], 'variants', 'key' ) );
 $keys = array_column( $listed['blocks'] ?? [], 'key' );
-$plain = array_diff_key( $tiles, [ 'split-image-text' => 1, 'hero-full' => 1, 'list-over-elements' => 1 ] );
+// the blocks whose block.json names no variants: their tiles offer no forms
+$plain = array_filter( $tiles, static fn( string $key ): bool => ( \Nino\Blocks::all( $site )[$key]['variants'] ?? [] ) === [], ARRAY_FILTER_USE_KEY );
 $labelled = array_column( $listed['blocks'] ?? [], 'variants', 'key' )['hero-full'] ?? [];
 
 check( 'the dialog lists one tile for each block - a block with variants is not listed once for each - and the tile has the forms of its block, the template first, none where the block has none, each with a label in both languages',
