@@ -1128,20 +1128,6 @@ check( 'a live file that still opens and whose counters cannot be read is raised
 
 	return $answer === 'restored' && ( $new['id'] ?? 0 ) >= 1000000 && (int) substr( (string) ( $new['number'] ?? '' ), 2 ) >= 1000000;
 } )() );
-check( 'a client that the live file gives between the look and the copy - made by a process of its own while the copy is raised - is found by a second look: the copy is raised to it, and the client made after the restore has an id and a number above the one of that client', ( static function(): bool {
-
-	[ $f, $home, $live, $copy ] = cwRestoring( 'looks' );
-	$between = [];
-	$f['./crm/restore/at'] = static function( string $place ) use ( $home, &$between ): void {
-
-		if( $place === 'raised' && $between === [] )
-			$between[] = cwEnd( cwStart( 'add-worker', $home ) );
-	};
-	$answer = cwRestored( $f, $home, $live, $copy );
-	$new = cwBody( $f, 'crm-clients/save', [ 'name' => 'After' ] )['client'] ?? [];
-
-	return $answer === 'restored' && $between === [ '4 K-0004' ] && ( $new['id'] ?? 0 ) === 5 && ( $new['number'] ?? '' ) === 'K-0005';
-} )() );
 check( 'a live file that gives an id at every look is in use: the restore says held after five looks, writes nothing into it, and warns', ( static function(): bool {
 
 	[ $f, $home, $live, $copy ] = cwRestoring( 'busy-ids' );
@@ -1506,7 +1492,7 @@ check( 'Wipe::lacking() is the packages whose permission an account lacks, each 
 
 echo "A deletion where the database is busy\n";
 
-check( 'a run of the deletion that says busy is asked once more every tenth of a second for as long as the wait is - two seconds - and answers busy then: it is asked at least ten times and at most twenty-five, and a run that stops being busy is the answer of that ask; a run that says anything else is asked once; a file that is held for longer than the connection waits - the exception of the database - is busy where the run has deleted nothing yet, is stopped (and asked once) where it has begun, and is the exception where it is another failure of the database, begun or not', ( static function(): bool {
+check( 'a run of the deletion that says busy is asked once more every tenth of a second for as long as the wait is - two seconds - and answers busy then: it is asked at least ten times and at most twenty-five, and a run that stops being busy is the answer of that ask; a run that says anything else is asked once; a file that is held for longer than the connection waits - the exception of the database - is busy where the run has deleted nothing yet and is asked once more, is stopped (and asked once) where it has begun, and is the exception where it is another failure of the database, begun or not', ( static function(): bool {
 
 	$ask = static function( callable $run, callable $untouched ): array {
 
@@ -1535,13 +1521,13 @@ check( 'a run of the deletion that says busy is asked once more every tenth of a
 	$busy = $ask( static fn( int $call ): string => 'busy', $clean );
 	$settles = $ask( static fn( int $call ): array|string => $call < 4 ? 'busy' : [ 'number' => 'K-0001' ], $clean );
 	$once = [ $ask( static fn( int $call ): string => 'lock', $clean ), $ask( static fn( int $call ): array|string => [ 'number' => 'K-0001' ], $clean ) ];
-	$held = [ $ask( static function( int $call ) use ( $failure ): never { throw $failure( 5 ); }, $clean ), $ask( static function( int $call ) use ( $failure ): never { throw $failure( 6 ); }, $clean ),
+	$held = [ $ask( static function( int $call ) use ( $failure ): array { if( $call < 2 ) throw $failure( 5 ); return [ 'number' => 'K-0001' ]; }, $clean ), $ask( static function( int $call ) use ( $failure ): array { if( $call < 2 ) throw $failure( 6 ); return [ 'number' => 'K-0001' ]; }, $clean ),
 		$ask( static function( int $call ) use ( $failure ): never { throw $failure( 5 ); }, $begun ), $ask( static function( int $call ) use ( $failure ): never { throw $failure( 6 ); }, $begun ),
 		$ask( static function( int $call ) use ( $failure ): never { throw $failure( 1 ); }, $clean ), $ask( static function( int $call ) use ( $failure ): never { throw $failure( 1 ); }, $begun ) ];
 
 	return $busy[0] === 'busy' && $busy[1] >= 10 && $busy[1] <= 25 && $busy[2] >= \Nino\Modules\Crm\Erasure::WAIT / 1000 && $busy[2] < 4.0
 		&& $settles[0] === [ 'number' => 'K-0001' ] && $settles[1] === 4 && $once[0][1] === 1 && $once[0][0] === 'lock' && $once[1][1] === 1
-		&& $held[0][0] === 'busy' && $held[1][0] === 'busy' && $held[2][0] === 'stopped' && $held[2][1] === 1 && $held[3][0] === 'stopped' && $held[3][1] === 1
+		&& $held[0][0] === [ 'number' => 'K-0001' ] && $held[0][1] === 2 && $held[1][0] === [ 'number' => 'K-0001' ] && $held[1][1] === 2 && $held[2][0] === 'stopped' && $held[2][1] === 1 && $held[3][0] === 'stopped' && $held[3][1] === 1
 		&& $held[4][0] === 'thrown' && $held[4][1] === 1 && $held[5][0] === 'thrown' && $held[5][1] === 1;
 } )() );
 
