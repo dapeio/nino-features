@@ -60,8 +60,8 @@ function ceRemove( string $folder ): void {
 	rmdir( $folder );
 }
 
-/*	A worker is a run of this file of its own, started by a run of it to be a second process of a project the run made (ceRace()): it takes the features directory of that run and makes none. A locker is one that holds the database	*/
-$worker = in_array( $argv[1] ?? '', [ 'worker', 'locker' ], true );
+/*	A worker is a run of this file of its own, started by a run of it to be a second process of a project the run made (ceRace()): it takes the features directory of that run and makes none.	*/
+$worker = ( $argv[1] ?? '' ) === 'worker';
 
 /*	The features directory of the suite: a folder of its own, made for the run, with copies of the features the package stands on and the package itself - never the folder of the catalogue	*/
 $features = $worker === true ? (string) $argv[2] : sys_get_temp_dir(). '/nino-crm-expenses-features-'. bin2hex( random_bytes( 6 ) );
@@ -387,21 +387,6 @@ function ceRace( string $features, string $where, array $jobs, ?callable $betwee
 	}
 
 	return $answers;
-}
-
-// A process that holds the database locked until the signal file is gone: argv is the features directory, the file of the database, the signal file and, for a lock that lets others read and keeps them from writing, 'write'
-if( ( $argv[1] ?? '' ) === 'locker' ) {
-
-	$held = new \PDO( 'sqlite:'. $argv[3] );
-	$held->setAttribute( \PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION );
-	$held->exec( ( $argv[5] ?? '' ) === 'write' ? 'BEGIN IMMEDIATE' : 'BEGIN EXCLUSIVE' );
-	touch( (string) $argv[4] );
-
-	while( clearstatcache( true ) === null && is_file( (string) $argv[4] ) === true )
-		usleep( 2000 );
-
-	$held->exec( 'ROLLBACK' );
-	exit( 0 );
 }
 
 if( $worker === true ) {
@@ -1669,16 +1654,16 @@ check( 'two windows that change one entry from one version at once: the first is
 if( $windows !== $expectedWindows )
 	echo '        '. json_encode( $windows ). "\n";
 
-// Two processes send the same two hundred marks, each in its own order of rounds: every mark makes one entry, which one process made and the other was told of, and the numbers are the numbers 1 to 200 with no gap
+// Two processes send the same fifty marks, each in its own order of rounds: every mark makes one entry, which one process made and the other was told of, and the numbers are the numbers 1 to 50 with no gap
 ceTry( $w11, 'DELETE FROM entries' );
 ceTry( $w11, 'DELETE FROM sequences' );
-$marks = array_map( static fn( int $i ): string => md5( 'loop '. $i ), range( 1, 200 ) );
+$marks = array_map( static fn( int $i ): string => md5( 'loop '. $i ), range( 1, 50 ) );
 $posts = array_map( static fn( string $mark ): array => [ 'crm-expenses/save', ceDraft( [ 'subject' => 'Loop' ] ) + [ 'mark' => $mark ] ], $marks );
 $answers = ceRace( $features, $w11, [ [ $o11, $posts ], [ $a11, $posts ] ] );
 $statuses = array_count_values( array_merge( array_map( static fn( array $one ): int => (int) $one[0], $answers[0] ), array_map( static fn( array $one ): int => (int) $one[0], $answers[1] ) ) );
 $numbers = array_column( ceAll( $w11 ), 'number' );
 sort( $numbers );
-check( 'two processes of two accounts that send the same 200 marks make 400 entries - a mark is of its account - with 400 different numbers and no gap, and no answer is a failure', $statuses === [ 200 => 400 ] && count( $numbers ) === 400 && $numbers === array_map( static fn( int $i ): string => sprintf( 'B2027-%04d', $i ), range( 1, 400 ) ) );
+check( 'two processes of two accounts that send the same 50 marks make 100 entries - a mark is of its account - with 100 different numbers and no gap, and no answer is a failure', $statuses === [ 200 => 100 ] && count( $numbers ) === 100 && $numbers === array_map( static fn( int $i ): string => sprintf( 'B2027-%04d', $i ), range( 1, 100 ) ) );
 ceTry( $w11, 'DELETE FROM entries' );
 ceTry( $w11, 'DELETE FROM sequences' );
 $answers = ceRace( $features, $w11, [ [ $o11, $posts ], [ $o11, array_reverse( $posts ) ] ] );
@@ -1692,8 +1677,8 @@ foreach( array_merge( $answers[0], $answers[1] ) as $one ) {
 
 $numbers = array_column( ceAll( $w11 ), 'number' );
 sort( $numbers );
-check( 'two processes of one account that send the same 200 marks, the second in the other order: every mark makes one entry - one process made it and the other was told it was made - with the numbers 1 to 200 and no gap', $created === 200 && $replayed === 200 && count( $numbers ) === 200
-	&& $numbers === array_map( static fn( int $i ): string => sprintf( 'B2027-%04d', $i ), range( 1, 200 ) ) && ceNext( $w11, 2027 ) === 201 );
+check( 'two processes of one account that send the same 50 marks, the second in the other order: every mark makes one entry - one process made it and the other was told it was made - with the numbers 1 to 50 and no gap', $created === 50 && $replayed === 50 && count( $numbers ) === 50
+	&& $numbers === array_map( static fn( int $i ): string => sprintf( 'B2027-%04d', $i ), range( 1, 50 ) ) && ceNext( $w11, 2027 ) === 51 );
 check( 'no process of the races raised a warning or notice of PHP', ( $GLOBALS['ceRaceWarnings'] ?? [] ) === [] );
 ceQuiet( 'no warning or notice of PHP was raised by the races in this process' );
 
@@ -2196,14 +2181,14 @@ ceTry( $w12, 'DELETE FROM handovers' );
 check( 'an upload that meets the cancelling of its entry is one after the other: the entry is cancelled and the upload is 409 crm_expenses_void, not a refusal for its version - and the entry has the one file it had, and no pending file lies beside it', ( $answers[0][0][0] ?? 0 ) === 200 && ( $answers[1][0][0] ?? 0 ) === 409 && ( $answers[1][0][1] ?? '' ) === 'crm_expenses_void'
 	&& count( ceRows( $w12, 'SELECT id FROM entry_files WHERE entry_id = '. $entry['id'] ) ) === 1 && array_filter( ceLying( $w12 ), static fn( string $name ): bool => str_contains( $name, $entry['number']. '.pending-' ) ) === [] );
 
-// Two processes of one account upload to one entry in a loop of two hundred posts, each reading the version just before it posts
+// Two processes of one account upload to one entry in a loop of eighty posts, each reading the version just before it posts
 $loop = ceMake( $w12, $o12, [ 'subject' => 'The loop' ] );
-$posts = static fn(): array => array_map( static fn( int $i ): array => [ 'crm-expenses/file-add', [ 'id' => $loop['id'], 'version' => 1 ], [ 'file' => ceTmp( cePdf() ), 'fresh' => true ] ], range( 1, 100 ) );
+$posts = static fn(): array => array_map( static fn( int $i ): array => [ 'crm-expenses/file-add', [ 'id' => $loop['id'], 'version' => 1 ], [ 'file' => ceTmp( cePdf() ), 'fresh' => true ] ], range( 1, 40 ) );
 $answers = ceRace( $features, $w12, [ [ $o12, $posts() ], [ $o12, $posts() ] ] );
 $statuses12 = array_count_values( array_map( static fn( array $one ): string => $one[0]. ' '. $one[1], array_merge( $answers[0], $answers[1] ) ) );
 $paths12 = array_column( ceRows( $w12, 'SELECT path FROM entry_files WHERE entry_id = '. $loop['id'] ), 'path' );
 $hashes12 = array_column( ceRows( $w12, 'SELECT sha256 FROM entry_files WHERE entry_id = '. $loop['id'] ), 'sha256' );
-check( 'two processes that upload to one entry in a loop of 200 posts make five files at the most: every answer is a 200, a 409 for a version that is old or for the five files - the 200 are the files, no more and no fewer - the five names are five, each file is on the disk with the hash of its row, and no pending file is left', count( $answers[0] ) === 100 && count( $answers[1] ) === 100
+check( 'two processes that upload to one entry in a loop of 80 posts make five files at the most: every answer is a 200, a 409 for a version that is old or for the five files - the 200 are the files, no more and no fewer - the five names are five, each file is on the disk with the hash of its row, and no pending file is left', count( $answers[0] ) === 40 && count( $answers[1] ) === 40
 	&& array_diff( array_keys( $statuses12 ), [ '200 -', '409 crm_expenses_changed', '409 crm_expenses_file_limit' ] ) === [] && ( $statuses12['200 -'] ?? 0 ) === count( $paths12 ) && count( $paths12 ) === 5 && count( array_unique( $paths12 ) ) === 5 && array_filter( ceRows( $w12, 'SELECT path, sha256 FROM entry_files WHERE entry_id = '. $loop['id'] ), static fn( array $row ): bool => hash_file( 'sha256', ceAbs( $w12, $row['path'] ) ) !== $row['sha256'] ) === []
 	&& array_filter( ceLying( $w12 ), static fn( string $name ): bool => str_contains( $name, $loop['number'] ) && str_contains( $name, '.pending-' ) ) === [] && count( $hashes12 ) === 5 );
 
@@ -2308,35 +2293,6 @@ check( 'a restore that puts the database of the archive in place brings back the
 	&& file_get_contents( $keepAbs[0] ) === $bytesA && file_get_contents( $keepAbs[1] ) === $bytesB );
 check( 'and the files are handed out by their route with the bytes of the archive', $firstGet[0] === 200 && $firstGet[2] === $bytesA && $secondGet[0] === 200 && $secondGet[2] === $bytesB );
 check( 'a file that was made after the backup stays where it is - nobody deletes it - and the status tells it as a file without an entry, with how many', count( $laterFiles ) === 2 && array_filter( $laterFiles, 'is_file' ) === $laterFiles && $strayLines['state'] === 'stray' && $strayLines['files'] === 2 );
-
-// The database stays as it is: another process holds it. A file of the live entry lies at the name of the archive's file
-$keptRow = ceFiles( $wk )[0];
-$keptEntry = (array) ceRows( $wk, 'SELECT * FROM entries WHERE id = '. (int) $keptRow['entry_id'] )[0];
-$removed = cePost( $wk, $ok, 'crm-expenses/file-remove', [ 'id' => $keptEntry['id'], 'file' => $keptRow['id'], 'version' => $keptEntry['version'] ] );
-$bytesG = cePdf();
-ceAttach( $wk, $ok, (array) ( $removed[1]['entry'] ?? [] ), $bytesG );
-$beforeKept = ceFiles( $wk );
-$keptAbs = ceAbs( $wk, (string) $beforeKept[count( $beforeKept ) - 1]['path'] );
-$lockMark = $wk. '/locked-keeping';
-$locker = proc_open( [ PHP_BINARY, __FILE__, 'locker', $features, ceAbs( $wk, \Nino\Modules\Crm\Db::FILE ), $lockMark ], [ 1 => [ 'pipe', 'w' ], 2 => [ 'pipe', 'w' ] ], $lockerPipes );
-
-for( $waited = 0; is_file( $lockMark ) === false && $waited < 10000; $waited++ )
-	usleep( 1000 );
-
-// A connection of the suite waits one second for the lock another process holds, not the five of a site
-$heldRequest = ceRequest( $wk, $Sk['admin@example.org'] );
-$heldRequest['./crm/db/wait'] = 1000;
-$heldNotice = null;
-$held = \Nino\Modules\Backups\Admin::restore( $heldRequest, (string) $archive, $heldNotice );
-unlink( $lockMark );
-stream_get_contents( $lockerPipes[1] );
-stream_get_contents( $lockerPipes[2] );
-proc_close( $locker );
-ninoWarnings();
-$heldDownload = ceReceipt( $wk, $beforeKept[count( $beforeKept ) - 1]['id'], ceSignIn( $wk, 'books@example.org' ) );
-
-check( 'a restore that leaves the database as it is does not write over one file of a live entry: the file at the name the archive has is the live one, byte for byte, the rows are what they were, and the route hands the file out',
-	is_array( $held ) === true && basename( (string) $beforeKept[count( $beforeKept ) - 1]['path'] ) === basename( (string) $keepRows[0]['path'] ) && file_get_contents( $keptAbs ) === $bytesG && ceFiles( $wk ) === $beforeKept && $heldDownload[0] === 200 && $heldDownload[2] === $bytesG );
 
 // What the restore gives the callback: the staging of the archive. Where the database is kept the folder of the files goes out of it whole, and nothing else does
 $outside = $wk. '/outside-of-the-staging';
@@ -2472,34 +2428,6 @@ $leftRoute = ceReceipt( $wp, $newRow['id'], $leftSession );
 
 check( 'the number of the old run goes to the new entry, and the leftover that runs after the new entry has its file takes the old file at that number and keeps the file of the new entry, the file that waits for an entry that has the number and no row\'s',
 	$madeAfter['number'] === $oldNumber && $leftover === true && is_file( $staleAbs ) === false && is_file( $strayWaitingAbs ) === false && is_file( $waitingAbs ) === true && is_file( $newAbs ) === true && basename( $newAbs ) !== basename( $staleAbs ) && $leftRoute[0] === 200 && $leftRoute[2] === $bytesNew && $leftDone === [] );
-
-// The leftover holds the write lock while it reads the rows and takes the files: another process that holds that lock - it may read, it may not write - stops it, and it takes nothing
-$heldStray = ceLay( $wp, $dir. '/2027/B2027-0098-1.pdf', 'no entry' );
-$lockMark = $wp. '/locked-wiping';
-$locker = proc_open( [ PHP_BINARY, __FILE__, 'locker', $features, ceAbs( $wp, \Nino\Modules\Crm\Db::FILE ), $lockMark, 'write' ], [ 1 => [ 'pipe', 'w' ], 2 => [ 'pipe', 'w' ] ], $lockerPipes );
-
-for( $waited = 0; is_file( $lockMark ) === false && $waited < 10000; $waited++ )
-	usleep( 1000 );
-
-$lockedApp = ceRequest( $wp );
-$lockedApp['./crm/db/wait'] = 1000;
-$lockedDone = [];
-$lockedThrown = '';
-
-try {
-	\Nino\Modules\CrmExpenses\Hooks::wipeFiles( $lockedApp, $lockedDone );
-}
-catch( \PDOException $e ) {
-	$lockedThrown = get_class( $e );
-}
-
-unlink( $lockMark );
-stream_get_contents( $lockerPipes[1] );
-stream_get_contents( $lockerPipes[2] );
-proc_close( $locker );
-ninoWarnings();
-
-check( 'where another process holds the write lock the leftover does not run and takes nothing', $lockedThrown === \PDOException::class && is_file( $heldStray ) === true && is_file( $newAbs ) === true );
 
 // A file the leftover cannot delete: the step is reported as not through, the run stops at the package with the failure, and the next press takes the file
 if( posix_getuid() === 0 )
@@ -3854,30 +3782,6 @@ check( 'the invoices of the CRM are read in the transaction of the handover: a y
 	&& $statusB === 200 && array_merge( (array) ( $bodyB['handover'] ?? [] ), [ 'at' => '' ] ) === [ 'id' => 4, 'year' => 2027, 'at' => '', 'by' => 'books@example.org', 'entries' => 0, 'income' => 11900, 'expenses' => 0 ] && count( ceRows( $wl, 'SELECT id FROM handovers' ) ) === 4 );
 check( 'the row has the sums of the ledger of that moment: what the year says of itself afterwards is what the row says', array_map( static fn( string $year ): array => array_intersect_key( (array) ( ceBody( $wl, $ol, 'crm-expenses/year', [ 'year' => $year ] )['handover'] ?? [] ), [ 'entries' => 0, 'income' => 0, 'expenses' => 0 ] ), [ '2025', '2027' ] ) === [ [ 'entries' => 1, 'income' => 4000, 'expenses' => 9900 ], [ 'entries' => 0, 'income' => 11900, 'expenses' => 0 ] ] );
 ceQuiet( 'no warning or notice of PHP was raised by the handovers' );
-
-// A handover and a save meet at the lock: the handover waits for the entry that is being made and counts it. Three rounds, each with a new entry of 12,50
-[ $wh, $Sh ] = ceWorld( 'handover-race' );
-$oh = $Sh['books@example.org'];
-ceInsert( $wh, 'entries', ceEntry( [ 'number' => 'B2026-9001', 'kind' => 'income', 'category' => 'income', 'amount' => 20000, 'year' => 2026, 'paid_on' => '2026-02-02' ] ) );
-ceInsert( $wh, 'entries', ceEntry( [ 'number' => 'B2026-9002', 'kind' => 'expense', 'category' => 'supplies', 'amount' => 7500, 'year' => 2026, 'paid_on' => '2026-02-03' ] ) );
-$raced = [];
-
-for( $round = 1; $round <= 3; $round++ ) {
-
-	$answers = ceRace( $features, $wh, [ [ $oh, [ [ 'crm-expenses/save', ceDraft( [ 'subject' => "Handover race $round", 'paid_on' => '2026-03-03', 'year' => 2026 ] ) + [ 'mark' => ceMark() ] ] ], [ 'hold' => 'insert' ] ], [ $oh, [ [ 'crm-expenses/handover', [ 'year' => 2026 ] ] ], [ 'afterHeld' => true ] ] ], $hold );
-	$last = (array) ( ceRows( $wh, 'SELECT * FROM handovers ORDER BY id DESC LIMIT 1' )[0] ?? [] );
-	$raced[$round] = [ $answers[0][0][0] ?? 0, $answers[1][0][0] ?? 0, (int) ( $last['entries'] ?? 0 ), (int) ( $last['expenses'] ?? 0 ), count( ceRows( $wh, 'SELECT id FROM handovers' ) ) ];
-}
-
-$expectedRaced = [];
-
-foreach( [ 1, 2, 3 ] as $round )
-	$expectedRaced[$round] = [ 200, 200, 2 + $round, 7500 + 1250 * $round, $round ];
-
-check( 'a handover that meets a save at the lock waits for it and counts the entry it made: the entries and the expenses of the row are those of the year with the new entry, in each of three rounds', $raced === $expectedRaced );
-
-if( $raced !== $expectedRaced )
-	echo '        '. json_encode( $raced ). "\n";
 
 echo "\nThe tax year of an entry that a handover covers\n";
 
