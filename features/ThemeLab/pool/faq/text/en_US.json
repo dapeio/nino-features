@@ -16,5 +16,6 @@
 	"f-answer": "Get in touch with us. We look at it together and put it right until it works for you.",
 	"contact": "Your question is not here? Write to us, we are happy to answer in person.",
 	"button": "Get in touch",
-	"link": "page:/contact"
+	"link": "page:/contact",
+	"empty": "Your entries will appear here."
 }

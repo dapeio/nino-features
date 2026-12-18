@@ -16,5 +16,6 @@
 	"f-answer": "Melden Sie sich bei uns. Wir sehen es uns gemeinsam an und bessern nach, bis es für Sie stimmt.",
 	"contact": "Ihre Frage ist nicht dabei? Schreiben Sie uns, wir antworten Ihnen gern persönlich.",
 	"button": "Kontakt aufnehmen",
-	"link": "page:/contact"
+	"link": "page:/contact",
+	"empty": "Hier erscheinen Ihre Einträge."
 }

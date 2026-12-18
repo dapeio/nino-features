@@ -4,8 +4,8 @@
 		"en_US": "Frequently asked questions"
 	},
 	"description": {
-		"de_DE": "Überschrift und darunter Fragen und Antworten zum Aufklappen, einspaltig, mit dem Titel links neben den Fragen oder mit einer Zeile zum Kontakt darunter.",
-		"en_US": "A headline with questions and answers to unfold below it, in one column, with the title on the left beside the questions or with a line leading to the contact below."
+		"de_DE": "Überschrift und darunter Fragen und Antworten zum Aufklappen, einspaltig, mit dem Titel links neben den Fragen, mit einer Zeile zum Kontakt darunter oder ein Eintrag je Element eines Typs.",
+		"en_US": "A headline with questions and answers to unfold below it, in one column, with the title on the left beside the questions, with a line leading to the contact below, or one entry for each element of a type."
 	},
 	"category": "content",
 	"rank": 140,
@@ -25,6 +25,12 @@
 			"label": {
 				"de_DE": "Mit Kontakt-Zeile",
 				"en_US": "With contact line"
+			}
+		},
+		"collection": {
+			"label": {
+				"de_DE": "Aus Sammlung",
+				"en_US": "From a collection"
 			}
 		}
 	}
