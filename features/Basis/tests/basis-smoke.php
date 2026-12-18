@@ -990,7 +990,7 @@ check( 'the ground of a header is the section\'s ground: the default writes no c
 	$behind( 'header-wrap', 'ground="base"' ) === $behind( 'header-wrap', '' ) && str_contains( $behind( 'header-wrap', 'ground="dark"' ), 'header-wrap header-wrap--ground-dark' ) && str_contains( $behind( 'header-wrap', 'ground="primary"' ), '--ground-primary' )
 	&& $behind( 'footer-wrap', 'ground="alt"' ) === $behind( 'footer-wrap', '' ) && str_contains( $behind( 'footer-wrap', 'ground="base"' ), 'footer-wrap footer-wrap--ground-base' ) && str_contains( $behind( 'footer-wrap', 'ground="tint"' ), '--ground-tint' )
 	&& $schemas['header-wrap']['attributes']['ground']['default'] === 'base' && $schemas['footer-wrap']['attributes']['ground']['default'] === 'alt'
-	&& $wrapShared( $schemas['section-wrap']['attributes'], [ 'id' => 1, 'ground' => 1 ] ) === $wrapShared( $schemas['header-wrap']['attributes'], [ 'id' => 1, 'sticky' => 1, 'ground' => 1 ] )
+	&& $wrapShared( $schemas['section-wrap']['attributes'], [ 'id' => 1, 'ground' => 1 ] ) === $wrapShared( $schemas['header-wrap']['attributes'], [ 'id' => 1, 'sticky' => 1, 'over' => 1, 'ground' => 1 ] )
 	&& $wrapShared( $schemas['section-wrap']['attributes'], [ 'id' => 1, 'ground' => 1 ] ) === $wrapShared( $schemas['footer-wrap']['attributes'], [ 'id' => 1, 'ground' => 1 ] )
 	&& array_diff_key( $schemas['section-wrap']['attributes']['ground'], [ 'default' => 1 ] ) === array_diff_key( $schemas['footer-wrap']['attributes']['ground'], [ 'default' => 1 ] ) );
 
@@ -1875,6 +1875,51 @@ if( $overlay( basisBody( $partRules['header'], $marked, '@media (max-width: 767.
 	|| str_contains( basisBody( $partRules['header'], '.header-wrap:has( .header-nav--collapse-always .header-nav-details[open] )' ), 'position: fixed;' ) === false
 	|| substr_count( (string) json_encode( $partRules['header'] ), 'data-header-menu' ) !== 2 )
 	$bad[] = 'the open menu of another component that says data-header-menu is not an overlay under 768 px or where ::details-content is not known, or the mark stands in more or in fewer places than these two';
+
+// over: a header can stand clear over the picture that begins the first section; the rules live in the part, in screen and only where anchors are known, the scroll timeline is its own step
+$overAttribute = $schemas['header-wrap']['attributes']['over'] ?? [];
+$overScreen = '@media screen @supports ( anchor-name: --a )';
+$overTimeline = $overScreen. ' @supports ( animation-timeline: scroll() )';
+$overHeader = array_values( array_filter( $partRules['header'], static fn( array $rule ): bool => str_contains( $rule['selector'], '.header-wrap--over' ) === true && $rule['at'] !== '@keyframes header-wrap--over' ) );
+$overBody = static fn( string $at, string $word ): string => basisBody( $partRules['header'], $word, $at );
+$overHtml = $behind( 'header-wrap', 'over="1"' );
+
+if( ( $overAttribute['type'] ?? '' ) !== 'bool' || ( $overAttribute['default'] ?? null ) !== false || ( $overAttribute['label']['de_DE'] ?? '' ) === '' || ( $overAttribute['label']['en_US'] ?? '' ) === ''
+	|| ( $overAttribute['hint']['de_DE'] ?? '' ) === '' || ( $overAttribute['hint']['en_US'] ?? '' ) === '' || $overAttribute['hint']['de_DE'] === $overAttribute['hint']['en_US'] )
+	$bad[] = 'over is no switch, off by default, with a label and a hint in both languages';
+
+if( str_contains( $overHtml, 'header-wrap--over' ) === false || str_contains( $behind( 'header-wrap', '' ), '--over' ) === true || $behind( 'header-wrap', 'over="0"' ) !== $behind( 'header-wrap', '' ) )
+	$bad[] = 'a header draws the class of over only when over is on, and one without over draws the markup it drew without the attribute';
+
+$overBodies = implode( ' ', array_column( array_filter( $overHeader, static fn( array $rule ): bool => $rule['at'] === $overScreen ), 'body' ) );
+
+if( $overHeader === [] || array_filter( $overHeader, static fn( array $rule ): bool => str_starts_with( $rule['at'], '@media screen' ) === false ) !== []
+	|| str_contains( $overBodies, 'anchor-name:' ) === false || str_contains( $overBodies, 'bottom: anchor(' ) === false
+	|| str_contains( basisBody( $partRules['header'], '0%', '@keyframes header-wrap--over' ), 'background: transparent;' ) === false || str_contains( basisBody( $partRules['header'], '0%', '@keyframes header-wrap--over' ), 'color-scheme: dark;' ) === false )
+	$bad[] = 'the rules of over are not all in the part, in screen, where anchors are known, or the part has no keyframes for the header clear at the top';
+
+// the rules that keep the header clear leave an open menu alone (it is an overlay with its ground), the closed one that scrolls away lies over the picture, the section stays in its place and is cut above the picture only
+$overRule = static function( callable $match ) use ( $overHeader ): string {
+
+	foreach( $overHeader as $rule )
+		if( $match( $rule['selector'] ) === true )
+			return $rule['selector']. ' { '. $rule['body']. ' }';
+
+	return '';
+};
+$overOwn = $overRule( static fn( string $selector ): bool => str_ends_with( $selector, '+ * > :first-child' ) );
+$overFlow = $overRule( static fn( string $selector ): bool => str_contains( $selector, ':not( .header-wrap--sticky' ) === true );
+$overFixed = $overRule( static fn( string $selector ): bool => str_starts_with( $selector, '.header-wrap--sticky.header-wrap--over' ) );
+
+if( str_contains( $overOwn, 'position: static;' ) === false || str_contains( $overOwn, 'clip-path:' ) === false || str_contains( $overFlow, 'z-index:' ) === false || str_contains( $overFlow, 'animation:' ) === false
+	|| str_contains( $overFlow, ':has( [open] )' ) === false || str_contains( $overFixed, ':not( :has( [open] ) )' ) === false )
+	$bad[] = 'a header over the picture is not clear in an open menu, or the closed one that scrolls away does not lie over the picture, or the first section is not kept in its place and cut above the picture';
+
+$overStick = $overBody( $overTimeline, '.header-wrap--sticky.header-wrap--over:has(' );
+
+if( str_contains( $overStick, 'animation-timeline: scroll();' ) === false || str_contains( $overStick, 'step-end' ) === false || str_contains( $overStick, 'animation-range: 0 ' ) === false
+	|| str_contains( (string) file_get_contents( $basisDir. '/groups/header/part/part.css' ), '@property' ) === true )
+	$bad[] = 'a sticky header over the picture does not take its ground back in one step within a short range of scrolling by the scroll timeline, or the part declares a property';
 
 if( basisBody( $partRules['section'], '.section-wrap:has( > .section-wrap-image )', '@supports not ( color: light-dark( #000, #fff ) )' ) === '' )
 	$bad[] = 'a section with a picture has no colours of its own where light-dark() is not known';
@@ -2973,8 +3018,8 @@ check( '...and a boot with Basis off lists it nowhere, and the bundle of that li
 // sizes
 $total = $bytes;
 $parts = array_map( static fn( string $group ): int => (int) filesize( $basisDir. '/groups/'. $group. '/part/part.css' ), array_keys( $read['groups'] ) );
-// The twelve parts measure 47700 bytes (the sum of the sizes in the label, read with filesize()); the limit is 47710: the part of the section 16682, the header 9723, the footer 4969, the button 3976, the accordion 3292, the image 2319, the text 2033, the quote 1195, the table 1189, the locale switch 1108, the icon 705 and the loop 509; the next group of the feature adds its own part and measures the limit anew
-check( 'the twelve standard parts are 47710 bytes together at most ('. $total. ' bytes: '. implode( ', ', $parts ). ')', $total <= 47710 && count( $parts ) === 12 );
+// The twelve parts measure 49433 bytes (the sum of the sizes in the label, read with filesize()); the limit is 49443: the part of the section 16682, the header 11456, the footer 4969, the button 3976, the accordion 3292, the image 2319, the text 2033, the quote 1195, the table 1189, the locale switch 1108, the icon 705 and the loop 509; the next group of the feature adds its own part and measures the limit anew
+check( 'the twelve standard parts are 49443 bytes together at most ('. $total. ' bytes: '. implode( ', ', $parts ). ')', $total <= 49443 && count( $parts ) === 12 );
 
 $listing = [];
 $pictures = [];

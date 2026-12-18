@@ -113,3 +113,16 @@
 @supports not ( color: light-dark( #000, #fff ) ) {
 	.header-wrap:has( > .header-wrap-image ) { background-color: #15171b; color: #eceef1; }
 }
+
+/*	over: where the first section begins with its picture (a section, then the div of the picture, then the img: a block of html with a picture in it is not met), the picture reaches up under the header, anchored to the section, which keeps its place and room: a header of two lines covers nothing, and the window look is cut above it no more. The header is clear, light on the veil; sticky, it takes its ground back at once after 4rem of scrolling: from 4rem the title (at the standard room of the section) lies under a clear header, and a fade passes 1.1 : 1 at its middle. No anchors: as without over; no scroll timeline: a sticky header keeps its ground, so do an open menu and the print	*/
+@media screen {
+	@supports ( anchor-name: --a ) {
+		.header-wrap--over:has( + main > section:first-child > div:first-child > img ) + * > :first-child { position: static; anchor-name: --header-wrap--over; clip-path: inset( -100vh -100vw 0 ); }
+		.header-wrap--over:has( + main > section:first-child > div:first-child > img ) + * > :first-child > :first-child { top: 0; bottom: anchor( --header-wrap--over bottom ); }
+		.header-wrap--over:has( + main > section:first-child > div:first-child > img ):not( .header-wrap--sticky, :has( [open] ) ) { z-index: 1; animation: header-wrap--over 1s paused both; }
+		@supports ( animation-timeline: scroll() ) {
+			.header-wrap--sticky.header-wrap--over:has( + main > section:first-child > div:first-child > img ):not( :has( [open] ) ) { animation: header-wrap--over step-end both; animation-timeline: scroll(); animation-range: 0 4rem; }
+		}
+	}
+}
+@keyframes header-wrap--over { 0% { background: transparent; border-bottom-color: transparent; box-shadow: none; color-scheme: dark; color: #eceef1; } }
