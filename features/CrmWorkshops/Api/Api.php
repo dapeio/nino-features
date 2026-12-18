@@ -1864,7 +1864,7 @@ namespace Nino\Modules\CrmWorkshops {
 		 */
 		private static function summary( array &$appData, array $row, int $clock, array $counts ): array {
 
-			$urls = Banner::seen( $appData, $row )['urls'];
+			$urls = Banner::urls( $appData, (string) $row['image'] );
 
 			return [
 				'uid'         => $row['uid'],
@@ -1896,10 +1896,7 @@ namespace Nino\Modules\CrmWorkshops {
 			$images = [];
 			$counted = Registrations::counts( $appData, (int) $row['id'] );
 
-			// The row the pictures belong to: the text for those who cannot see them is of the same set
-			[ 'urls' => $urls, 'row' => $row ] = Banner::seen( $appData, $row );
-
-			foreach( $urls as $width => $url )
+			foreach( Banner::urls( $appData, (string) $row['image'] ) as $width => $url )
 				$images[] = [ 'width' => $width, 'url' => $url ];
 
 			$project = Projects::concerns( $appData, $row ) === true ? [ 'project' => Projects::standing( $appData, $row ) ] : [];

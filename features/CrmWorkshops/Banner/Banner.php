@@ -354,40 +354,6 @@ namespace Nino\Modules\CrmWorkshops {
 		}
 
 		/**
-		 *	The addresses of the banner an event has at the time of the look, by width: a whole set - the one the row named when it was read, or the one that replaced it - and never a part of one. The set a row names is taken away after the
-		 *	row names another (replacing, taking off), so a reader that read the row before and looks at the files after finds a set that is cut down file by file. Where fewer files than sizes are there the row is read a second time
-		 *	behind the files (a set that is whole - all the sizes there - is the set of the row as it was read, and costs no second reading), and where it names another set the files of that one are read. The row that is answered is the
-		 *	one the addresses belong to, so that what else the page tells of the banner (its text for those who cannot see it) is of the same set
-		 *
-		 *	@param		array 		&$appData
-		 *	@param		array 		$row					The row of the event as it was read
-		 *
-		 *	@return 	array											urls (as urls() answers) and row (the row they belong to: the one given, or the one read behind the files)
-		 */
-		public static function seen( array &$appData, array $row ): array {
-
-			$urls = self::urls( $appData, (string) $row['image'] );
-
-			// No banner is a whole set, and a banner that is set while the reader looks is the next look's
-			if( (string) $row['image'] === '' )
-				return [ 'urls' => [], 'row' => $row ];
-
-			// Every round is one replacement the reader was overtaken by: three are more than one reader meets, and the last round's urls are what there is
-			for( $round = 0; $round < 3 && count( $urls ) < count( self::SIZES ); $round++ ) {
-
-				$read = Store::get( $appData, (string) $row['uid'] );
-
-				if( $read === null || (string) $read['image'] === (string) $row['image'] )
-					break;
-
-				$row = $read;
-				$urls = self::urls( $appData, (string) $row['image'] );
-			}
-
-			return [ 'urls' => $urls, 'row' => $row ];
-		}
-
-		/**
 		 *	Delete the files of the banner of an event, and the directory when nothing else is in it
 		 *
 		 *	@param		array 		&$appData

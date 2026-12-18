@@ -1476,8 +1476,7 @@ final class WsStall {
 	private static string $there = '';
 	private static string $go = '';
 
-	/**	The stops that follow the first one, each [ path, there, go ], and the path that cannot be opened for reading	*/
-	private static array $then = [];
+	/**	The path that cannot be opened for reading	*/
 	private static string $unreadable = '';
 
 	/**	@var resource|null	*/
@@ -1493,12 +1492,11 @@ final class WsStall {
 	 *
 	 *	@return 	void
 	 */
-	public static function arm( string $path, string $there, string $go, array $then = [] ): void {
+	public static function arm( string $path, string $there, string $go ): void {
 
 		self::$path = $path;
 		self::$there = $there;
 		self::$go = $go;
-		self::$then = $then;
 		stream_wrapper_unregister( 'file' );
 		stream_wrapper_register( 'file', self::class );
 	}
@@ -1525,7 +1523,6 @@ final class WsStall {
 		@stream_wrapper_unregister( 'file' );
 		stream_wrapper_restore( 'file' );
 		self::$path = '';
-		self::$then = [];
 		self::$unreadable = '';
 	}
 
@@ -1548,9 +1545,6 @@ final class WsStall {
 
 			while( is_file( self::$go ) === false && microtime( true ) < $until )
 				usleep( 200 );
-
-			if( self::$then !== [] )
-				[ self::$path, self::$there, self::$go ] = array_shift( self::$then );
 		}
 
 		stream_wrapper_unregister( 'file' );
@@ -1705,25 +1699,9 @@ $whole = \Nino\Modules\CrmWorkshops\Banner::stage( $a9, $named, (string) file_ge
 check( 'a banner of which one file has its name and two have not is whole at the next look: three urls and no pending name - not at the next upload', count( \Nino\Modules\CrmWorkshops\Banner::names( $a9, (string) $whole['image'] ) ) === 1 && count( \Nino\Modules\CrmWorkshops\Banner::urls( $a9, (string) $whole['image'] ) ) === 3 && $pendingOf() === [] );
 \Nino\Modules\CrmWorkshops\Banner::sweep( $a9, $named, [ \Nino\Modules\CrmWorkshops\Banner::stem( (string) $whole['image'] ) ], time() + 60 );
 
-// Two looks at once: a reader that reads the banner of an event while another request replaces it sees a whole set - the one the row named when it read, or the one that replaced it - and never a part of one
-$looks = wsMake( $where5, $crm5, [ 'title' => 'Zwei Blicke' ] );
-wsUpload( $where5, $crm5, $looks, wsPicture( 1700, 800, 'png', 41 ) );
-$dirLooks = $where5. '/public/images/workshops/'. $looks;
-wsAge( $dirLooks );
-$stemOf = static fn( string $uid ): string => substr( \Nino\Modules\CrmWorkshops\Banner::stem( (string) wsRows( $where5, 'SELECT image FROM workshop_events WHERE uid = :uid', [ 'uid' => $uid ] )[0]['image'] ), -8 );
-$stemBefore = $stemOf( $looks );
-$oldImage = (string) wsRows( $where5, 'SELECT image FROM workshop_events WHERE uid = :uid', [ 'uid' => $looks ] )[0]['image'];
-wsExec( $where5, 'UPDATE workshop_events SET image_alt = :alt WHERE uid = :uid', [ 'alt' => 'Alt', 'uid' => $looks ] );
-$results = wsRace( [
-	'WsStall::arm( $where. "/public/images/". $image, $dir. "/read", $dir. "/replaced" );
-	try { $body = wsBody( $where, $crm, "crm-workshops/get", [ "uid" => $uid ] ); } finally { WsStall::off(); }
-	wsResult( [ array_column( $body["event"]["images"] ?? [], "url" ), $body["event"]["image_alt"] ?? null ] );',
-	'$until = microtime( true ) + 10; while( is_file( $dir. "/read" ) === false && microtime( true ) < $until ) usleep( 200 );
-	wsExec( $where, "UPDATE workshop_events SET image_alt = :alt WHERE uid = :uid", [ "alt" => "Neu", "uid" => $uid ] ); wsUpload( $where, $crm, $uid, wsPicture( 1700, 800, "png", 42 ) ); touch( $dir. "/replaced" ); wsResult( 1 );',
-], [ 'where' => $where5, 'crm' => $crm5, 'uid' => $looks, 'image' => $oldImage ] );
-$stemAfter = $stemOf( $looks );
-check( 'a request that read the row of an event before another request replaced its banner and looks at the files after it - the set the row named is taken away by then - answers the whole set that replaced it, with the text of that set: three addresses, all of the new set, none of the old, and the text of the banner that was saved with them', $stemBefore !== $stemAfter && ( $results[0][1] ?? null ) === 'Neu' && count( $results[0][0] ?? [] ) === 3 && count( array_filter( (array) ( $results[0][0] ?? [] ), static fn( string $url ): bool => str_contains( $url, '/'. $stemAfter. '.' ) === true ) ) === 3 && count( glob( $dirLooks. '/*' ) ?: [] ) === 3 );
 
+$looks = wsMake( $where5, $crm5, [ 'title' => 'Zwei Blicke' ] );
+$dirLooks = $where5. '/public/images/workshops/'. $looks;
 // The writer gives the names of a set one after the other: a reader that has seen two of the three at their names and then looks for files that wait for theirs must not find none and answer two. The writer stands still before the third
 // name, the reader stands still at its look at the third name - after it has seen what lies there - and the writer goes on and ends before the reader does
 wsUpload( $where5, $crm5, $looks, wsPicture( 1700, 800, 'png', 43 ) );
@@ -1743,29 +1721,6 @@ $results = wsRace( [
 ], [ 'where' => $where5, 'staged' => $staged, 'pending' => $pendings[2], 'final' => $finals[2], 'image' => (string) $staged['image'] ] );
 check( 'a reader whose look at the files comes between two of the three names a writer gives: the files that wait are looked for before the names are read, so the three are found - not two, which is what a set that is whole at the next moment looked like', ( $results[0] ?? null ) === 1 && ( $results[1] ?? null ) === 3 && count( \Nino\Modules\CrmWorkshops\Banner::names( $a11, (string) $staged['image'] ) ) === 3 && glob( $dirLooks. '/*.pending-*' ) === [] );
 \Nino\Modules\CrmWorkshops\Banner::sweep( $a11, $looks, [ \Nino\Modules\CrmWorkshops\Banner::stem( (string) $staged['image'] ) ], time() + 60 );
-ninoWarnings();
-
-// A reader that is overtaken twice: the banner is replaced while it looks at the files of the set it read, and replaced a second time while it looks at the files of that one - it ends with the set that stands, whole
-$twice = wsMake( $where5, $crm5, [ 'title' => 'Zweimal' ] );
-wsUpload( $where5, $crm5, $twice, wsPicture( 1700, 800, 'png', 51 ) );
-wsAge( $where5. '/public/images/workshops/'. $twice );
-$a12 = wsRequest( $where5 );
-$imageA = (string) \Nino\Modules\CrmWorkshops\Store::get( $a12, $twice )['image'];
-$stagedB = \Nino\Modules\CrmWorkshops\Banner::stage( $a12, $twice, (string) file_get_contents( wsPicture( 1700, 800, 'png', 52 ) ) );
-$results = wsRace( [
-	'$a = wsRequest( $where, $crm ); $row = \Nino\Modules\CrmWorkshops\Store::get( $a, $uid );
-	WsStall::arm( $where. "/public/images/". $imageA, $dir. "/first-there", $dir. "/first-go", [ [ $where. "/public/images/". $firstB, $dir. "/second-there", $dir. "/second-go" ] ] );
-	try { $got = \Nino\Modules\CrmWorkshops\Banner::seen( $a, $row ); } finally { WsStall::off(); }
-	wsResult( [ array_values( $got["urls"] ), (string) $got["row"]["image"] ] );',
-	'$until = microtime( true ) + 10; while( is_file( $dir. "/first-there" ) === false && microtime( true ) < $until ) usleep( 200 );
-	$a = wsRequest( $where ); \Nino\Modules\CrmWorkshops\Store::setImage( $a, $uid, $imageA, (string) $stagedB["image"] ); \Nino\Modules\CrmWorkshops\Banner::publish( $a, $stagedB );
-	\Nino\Modules\CrmWorkshops\Banner::sweep( $a, $uid, [ \Nino\Modules\CrmWorkshops\Banner::stem( (string) $stagedB["image"] ) ], time() + 60 ); touch( $dir. "/first-go" );
-	while( is_file( $dir. "/second-there" ) === false && microtime( true ) < $until ) usleep( 200 );
-	$stagedC = \Nino\Modules\CrmWorkshops\Banner::stage( $a, $uid, (string) file_get_contents( wsPicture( 1700, 800, "png", 53 ) ) );
-	\Nino\Modules\CrmWorkshops\Store::setImage( $a, $uid, (string) $stagedB["image"], (string) $stagedC["image"] ); \Nino\Modules\CrmWorkshops\Banner::publish( $a, $stagedC );
-	\Nino\Modules\CrmWorkshops\Banner::sweep( $a, $uid, [ \Nino\Modules\CrmWorkshops\Banner::stem( (string) $stagedC["image"] ) ], time() + 60 ); touch( $dir. "/second-go" ); wsResult( (string) $stagedC["image"] );',
-], [ 'where' => $where5, 'crm' => $crm5, 'uid' => $twice, 'imageA' => $imageA, 'stagedB' => $stagedB, 'firstB' => (string) array_values( $stagedB['files'] )[0] ] );
-check( 'a reader that is overtaken twice - the set it read is replaced while it looks at its files, and the set that replaced it is replaced while it looks at those - answers the set that stands: three addresses of it, and its row', is_string( $results[1] ?? null ) === true && ( $results[0][1] ?? '' ) === $results[1] && count( $results[0][0] ?? [] ) === 3 && count( array_filter( (array) ( $results[0][0] ?? [] ), static fn( string $url ): bool => str_contains( $url, '/'. substr( \Nino\Modules\CrmWorkshops\Banner::stem( (string) $results[1] ), -8 ). '.' ) === true ) ) === 3 );
 ninoWarnings();
 
 // The ways a file is given its name: a hard link, a rename, a copy and a delete - each gives it, and none replaces a name that is taken
