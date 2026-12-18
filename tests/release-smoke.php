@@ -40,8 +40,15 @@ $copy = $home. '/repos/nino-features';
 
 // The script builds where the server keeps its served directory, two folders
 // above the repository, so it runs from a copy that stands in a home of its own
+// A relative NINO_ROOT (the CI passes NINO_ROOT=nino) would point nowhere
+// from inside the home, so the link takes the resolved path
+$kernel = realpath( $root );
+if( $kernel === false ) {
+	fwrite( STDERR, 'The Nino checkout at '. $root. " does not resolve to a path\n" );
+	exit( 2 );
+}
 mkdir( $copy, 0700, true );
-symlink( $root, $home. '/repos/nino' );
+symlink( $kernel, $home. '/repos/nino' );
 foreach( [ 'bin', 'features', 'applications' ] as $directory )
 	shell_exec( 'cp -R '. escapeshellarg( $repo. '/'. $directory ). ' '. escapeshellarg( $copy. '/' ) );
 
