@@ -15,7 +15,7 @@
 .form .form-field { display: grid; gap: var(--page-space-1); min-width: 0; margin: 0; padding: 0; border: 0; }
 .form .form-label { padding: 0; font-size: var(--form-label-size); font-weight: var(--form-label-weight); color: var(--form-label-colour); }
 .form .form-star { color: var(--brand-ink-quiet); }
-.form .form-control { box-sizing: border-box; width: 100%; min-height: max( 2.75rem, var(--page-field-height) ); padding: var(--page-space-2) var(--form-field-pad); border: var(--page-field-line) solid var(--brand-ink-quiet); border-radius: var(--form-radius); background: var(--brand-ground); color: inherit; font: inherit; }
+.form .form-control { box-sizing: border-box; width: 100%; min-height: max( 2.75rem, var(--page-field-height) ); padding: var(--page-space-2) var(--form-field-pad); border: var(--page-field-line) solid var(--brand-ink-quiet); border-radius: var(--form-radius); background: var(--brand-ground-fill, var(--brand-ground)); color: inherit; font: inherit; }
 /*	The corners of a field are the radius of the form where the theme sets one, and the radius of the fields of the page where it does not, which the style query sees by the value of the token. The standard is a token with a line in the first :root rule because Components::defaults() requires the line and written() builds a share of it (200%) from it; it is written calc( var(--page-radius) ) so that a radius a theme sets, even one equal to the radius of the page, is not taken for it. The button and the message read the radius of the form alone	*/
 @container style( --form-radius: calc( var(--page-radius) ) ) {
 	.form .form-control { border-radius: var(--page-field-radius); }
@@ -61,7 +61,7 @@
 /*	filled: tinted fields without a box, the line under a field only. The look sets the text and the placeholder of its own, as the field has them on the ground: the fill of the page (ink) sets them for the fields it paints, and a look that paints with its own background must not keep them	*/
 .form--look-filled .form-control { border-width: 0 0 var(--page-line); border-color: var(--brand-ink-quiet); color: inherit; background: color-mix( in srgb, var(--brand-ink) 7%, var(--brand-ground) ); }
 .form--look-filled .form-control::placeholder, .form--look-line .form-control::placeholder { color: revert; }
-.form--look-filled .form-control:focus-visible { background: var(--brand-ground); }
+.form--look-filled .form-control:focus-visible { background: var(--brand-ground-fill, var(--brand-ground)); }
 /*	line: a field is a rule under the words, no fill and no corner	*/
 .form--look-line .form-control { padding-inline: 0; border-width: 0 0 var(--page-line); border-radius: 0; color: inherit; background: transparent; }
 .form--look-line .form-control:focus-visible { border-bottom-width: 2px; outline-offset: 4px; }

@@ -579,6 +579,24 @@ if( $atRead === 0 )
 
 check( 'the stylesheet of the website keeps each at-rule of the css of a look, and the rules of the look in it'. ( $atLost !== [] ? ': '. json_encode( array_slice( $atLost, 0, 5 ) ) : '' ), $atLost === [] );
 
+// The looks that paint a surface from the ground of the section and let a gradient ground show through it. A veil mixed from the ground of more than a few per cent takes white text under 4.5 : 1 at the end of gradient 1, and a surface that covers a fill of its own must stay opaque, so only these looks are held to it
+$showThrough = [ 'collection-list-cards', 'form-card', 'form-contrast', 'hours-table', 'image-frame', 'image-polaroid', 'newsletter-signup-card', 'newsletter-signup-contrast', 'newsletter-signup-inside', 'protected-form-card', 'section-row-panel', 'section-subtitle-tag', 'tabs-segmented' ];
+$bareSurface = [];
+
+foreach( $showThrough as $name ) {
+
+	$declared = [];
+
+	preg_match_all( '/background(?:-color)?:[^;]*;/', (string) preg_replace( '#/\*.*?\*/#s', '', (string) ( $looks[$name]['css'] ?? '' ) ), $declared );
+
+	$reading = array_filter( $declared[0], static fn( string $declaration ): bool => str_contains( $declaration, 'var(--brand-ground' ) );
+
+	if( $reading === [] || array_filter( $reading, static fn( string $declaration ): bool => str_contains( $declaration, 'var(--brand-ground-fill, var(--brand-ground))' ) === false ) !== [] )
+		$bareSurface[] = $name;
+}
+
+check( 'a look that lets a gradient ground show through paints each surface it reads from the ground with the fill of the ground'. ( $bareSurface !== [] ? ': '. implode( ', ', $bareSurface ) : '' ), $bareSurface === [] );
+
 check( 'it ended without a warning', ninoWarnings() === [] );
 
 ninoDone( $appData );

@@ -225,7 +225,12 @@ check( 'the field takes the radius of the fields of the page only inside the gat
 check( 'the fill is read inside gates of the words of the token: tint, ink with a placeholder that reads on it, and none, a line at the bottom with no corner and no fill',
 	$tintGate === '.protected-form-input { background: color-mix( in srgb, var(--brand-ink) 8%, var(--brand-ground) ); color: var(--brand-ink); }'
 	&& str_contains( $inkGate, '.protected-form-input { background: var(--brand-ink); color: var(--brand-ground); }' ) === true && str_contains( $inkGate, '.protected-form-input::placeholder { color: color-mix( in srgb, var(--brand-ground) 92%, var(--brand-ink) ); }' ) === true
-	&& $noneGate === '.protected-form-input { border-width: 0 0 var(--page-field-line); border-radius: 0; background: transparent; }' && str_contains( $control, 'background: var(--brand-ground);' ) === true );
+	&& $noneGate === '.protected-form-input { border-width: 0 0 var(--page-field-line); border-radius: 0; background: transparent; }' && str_contains( $control, 'background: var(--brand-ground-fill, var(--brand-ground));' ) === true );
+// A veil mixed from the ground reads the ground itself: an 8 % veil of the ink over the end of gradient 1 takes white text under 4.5 : 1 (measured), so only a plain surface lets the gradient show through
+check( 'a plain surface of the part reads the fill of the ground, which the gradient grounds set to transparent, and a veil mixed from the ground reads the ground itself',
+	preg_match_all( '/background(?:-color)?:[^;]*;/', (string) preg_replace( '~/\*.*?\*/~s', '', $part ), $declared ) > 0
+	&& array_filter( $declared[0], static fn( string $declaration ): bool => str_contains( $declaration, 'var(--brand-ground-fill' ) ) !== []
+	&& array_filter( $declared[0], static fn( string $declaration ): bool => str_contains( $declaration, 'color-mix(' ) && str_contains( $declaration, 'var(--brand-ground-fill' ) ) === [] );
 check( 'the field has one rule of its own, and every gate that styles it stands after that rule, so that nothing the gates set is overridden by a rule of the field that comes later',
 	substr_count( $plain, "\n.protected-form-input {" ) === 1 && min( array_map( static fn( string $gate ): int|false => $gateAt( $gate ), [ '--protected-form-radius: calc( var(--page-radius) )', '--page-field-fill: tint', '--page-field-fill: ink', '--page-field-fill: none' ] ) ) > strpos( $plain, "\n.protected-form-input {" ) );
 check( 'the gate of none stands after the gate of the radius, so that a field with a line at the bottom has no corner whatever the radius is',

@@ -120,7 +120,7 @@ function post( array &$appData, array $post, bool $script = true, string $refere
 echo "The feature - what the folders say of it\n";
 
 $manifest = \Nino\Features::manifest( $dir );
-check( 'the manifest validates and is written for this kernel', is_array( $manifest ) === true && $manifest['key'] === 'forms' && $manifest['version'] === '2.1.0' && \Nino\Features::satisfies( (string) $manifest['nino'] ) === true );
+check( 'the manifest validates and is written for this kernel', is_array( $manifest ) === true && $manifest['key'] === 'forms' && $manifest['version'] === '2.1.1' && \Nino\Features::satisfies( (string) $manifest['nino'] ) === true );
 check( 'the folders are read without a warning', ninoWarnings() === [] && \Nino\Features::componentProblems( $appData, 'forms' ) === [] );
 
 $schema = \Nino\Components::components( $appData )['form'] ?? [];
@@ -198,7 +198,7 @@ check( 'a field is as high and as lined as the fields of the page say and never 
 	$fieldTokens !== [] && $unreadFieldTokens === [] && str_contains( cssValue( $control, 'min-height' ), 'var(--page-field-height)' ) === true && leastPx( cssValue( $control, 'min-height' ) ) >= TARGET_PX
 	&& str_starts_with( cssValue( $control, 'border' ), 'var(--page-field-line) ' ) === true
 	&& isset( $tokens['form.field-pad']['token'], $tokens['form.radius']['token'] ) === true && str_contains( cssValue( $control, 'padding' ), 'var('. $tokens['form.field-pad']['token']. ')' ) === true && cssValue( $control, 'border-radius' ) === 'var('. $tokens['form.radius']['token']. ')'
-	&& cssValue( $control, 'background' ) === 'var(--brand-ground)' && cssValue( $control, 'color' ) === 'inherit' && cssValue( $control, 'font' ) === 'inherit' );
+	&& cssValue( $control, 'background' ) === 'var(--brand-ground-fill, var(--brand-ground))' && cssValue( $control, 'color' ) === 'inherit' && cssValue( $control, 'font' ) === 'inherit' );
 check( 'the corners of a field are the radius of the form, and the radius of the fields of the page only where the form has the standard: the query says nothing else; the button and the message read the radius of the form alone',
 	$said( $gates[0], '.form .form-control' ) === 'border-radius: var(--page-field-radius);' && substr_count( $part, '--page-field-radius' ) === 1
 	&& str_contains( $rule( '', '.form .form-submit' ), 'border-radius: var(--form-radius)' ) === true && str_contains( $rule( '', '.form .form-message' ), 'border-radius: var(--form-radius)' ) === true );
@@ -207,6 +207,12 @@ check( 'each fill of the page is the declarations of the kernel, and nothing els
 	&& $said( $gates[2], '.form .form-control' ) === 'background: var(--brand-ink); color: var(--brand-ground);'
 	&& $said( $gates[2], '.form .form-control::placeholder' ) === 'color: color-mix( in srgb, var(--brand-ground) 92%, var(--brand-ink) );'
 	&& $said( $gates[3], '.form .form-control' ) === 'border-width: 0 0 var(--page-field-line); border-radius: 0; background: transparent;' );
+// A veil mixed from the ground reads the ground itself: an 8 % veil of the ink over the end of gradient 1 takes white text under 4.5 : 1 (measured), so only a plain surface lets the gradient show through
+check( 'a plain surface of the part reads the fill of the ground, which the gradient grounds set to transparent, and a veil mixed from the ground reads the ground itself',
+	preg_match_all( '/background(?:-color)?:[^;]*;/', (string) preg_replace( '~/\*.*?\*/~s', '', $part ), $declared ) > 0
+	&& array_filter( $declared[0], static fn( string $declaration ): bool => str_contains( $declaration, 'var(--brand-ground-fill' ) ) !== []
+	&& array_filter( $declared[0], static fn( string $declaration ): bool => str_contains( $declaration, 'color-mix(' ) && str_contains( $declaration, 'var(--brand-ground-fill' ) ) === []
+	&& str_contains( $rule( '', '.form--look-filled .form-control:focus-visible' ), 'background: var(--brand-ground-fill, var(--brand-ground))' ) === true );
 check( 'every query comes after the rule of the field it overrides, in the order radius, tint, ink, none, and the looks come after the queries: a look wins over the fill of the page, as it won over the field',
 	$place( '', '.form .form-control' ) > -1 && $place( '', '.form .form-control' ) < $place( $gates[0], '.form .form-control' ) && $place( $gates[0], '.form .form-control' ) < $place( $gates[1], '.form .form-control' )
 	&& $place( $gates[1], '.form .form-control' ) < $place( $gates[2], '.form .form-control' ) && $place( $gates[2], '.form .form-control' ) < $place( $gates[3], '.form .form-control' )

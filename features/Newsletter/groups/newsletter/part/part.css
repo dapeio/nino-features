@@ -13,7 +13,7 @@
 @container style( --newsletter-signup-gap: var(--page-space-2) ) {
 	.newsletter-unsubscribe { gap: var(--page-space-3); }
 }
-.newsletter-signup-control { box-sizing: border-box; width: 100%; min-width: 0; min-height: max( 2.75rem, var(--page-field-height) ); padding: var(--page-space-2) var(--page-space-3); border: var(--page-field-line) solid var(--brand-ink-quiet); border-radius: var(--newsletter-signup-radius); background: var(--brand-ground); color: inherit; font: inherit; }
+.newsletter-signup-control { box-sizing: border-box; width: 100%; min-width: 0; min-height: max( 2.75rem, var(--page-field-height) ); padding: var(--page-space-2) var(--page-space-3); border: var(--page-field-line) solid var(--brand-ink-quiet); border-radius: var(--newsletter-signup-radius); background: var(--brand-ground-fill, var(--brand-ground)); color: inherit; font: inherit; }
 /*	The radius of the field: a radius the theme sets is the one of field and button; where it is the standard, which the query sees by its value, the field reads the radius of the fields of the page. The standard is a token with a line in the first :root rule because Components::defaults() requires the line and written() builds a share of it (50%) from it; it is written calc( var(--page-radius) ) so that a radius a theme sets, even one equal to the radius of the page, is not taken for it	*/
 @container style( --newsletter-signup-radius: calc( var(--page-radius) ) ) {
 	.newsletter-signup-control { border-radius: var(--page-field-radius); }

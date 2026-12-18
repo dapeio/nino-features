@@ -88,7 +88,7 @@ return [
 		],
 	],
 	'category'		=> 'security',
-	'version'			=> '2.0.0',
+	'version'			=> '2.0.1',
 	'nino'				=> '^2.0',
 	'requires'		=> [ 'basis' ],
 	// The session epoch this feature owns - what a backup carries. The counter of the attempts is the kernel's (a folder below data/.counters) and stays out of it: it is an hour long
