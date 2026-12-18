@@ -459,58 +459,6 @@ namespace Nino\Modules\CrmPortal {
 		}
 
 		/**
-		 *	The answer of the form of the data where a lock stops what follows the write of the data: the redirect with ?state=saved and the page the member wanted, as callbackSave() answers it, and the data are written
-		 *
-		 *	@param		array 		&$appData
-		 *	@param		array 		&$request
-		 *
-		 *	@return 	void
-		 */
-		public static function keptData( array &$appData, array &$request ): void {
-
-			self::redirect( $appData, $request, 'saved', Gate::onward( $appData, $_POST['next'] ?? null ) );
-		}
-
-		/**
-		 *	The answer of the first step of the sign-in address where a lock stops what follows the question for the code: the second step, which is what callbackLogin() answers for a code that is on its way
-		 *
-		 *	@param		array 		&$appData
-		 *	@param		array 		&$request
-		 *
-		 *	@return 	void
-		 */
-		public static function keptLogin( array &$appData, array &$request ): void {
-
-			self::redirect( $appData, $request, '', '', '', '', '', 'code' );
-		}
-
-		/**
-		 *	The answer of the second step of the sign-in address where a lock stops what follows the change of the address: ?state=login-changed, as callbackCode() answers it for the code that was right, and the address is changed
-		 *
-		 *	@param		array 		&$appData
-		 *	@param		array 		&$request
-		 *
-		 *	@return 	void
-		 */
-		public static function keptCode( array &$appData, array &$request ): void {
-
-			self::redirect( $appData, $request, 'login-changed' );
-		}
-
-		/**
-		 *	The answer of the button of the devices where a lock stops what follows the sign-out of the other devices: ?state=devices, as callbackDevices() answers it, and the devices are signed out
-		 *
-		 *	@param		array 		&$appData
-		 *	@param		array 		&$request
-		 *
-		 *	@return 	void
-		 */
-		public static function keptDevices( array &$appData, array &$request ): void {
-
-			self::redirect( $appData, $request, 'devices' );
-		}
-
-		/**
 		 *	The redirect to the page of the data with a state
 		 *
 		 *	@param		array 		&$appData

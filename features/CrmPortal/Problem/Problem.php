@@ -233,19 +233,6 @@ namespace Nino\Modules\CrmPortal {
 		}
 
 		/**
-		 *	The answer of the form where a lock stops what follows the write of the report - the mail to the owner: the report is kept and the client is told so, as callbackProblem() answers it where the mail does not go out
-		 *
-		 *	@param		array 		&$appData
-		 *	@param		array 		&$request
-		 *
-		 *	@return 	void
-		 */
-		public static function kept( array &$appData, array &$request ): void {
-
-			Gate::redirect( $appData, $request, self::to( $appData, self::without( Gate::onward( $appData, $_POST['page'] ?? null ) ), 'problem-sent' ) );
-		}
-
-		/**
 		 *	The browser of the request on one line
 		 *
 		 *	@param		array 		$request

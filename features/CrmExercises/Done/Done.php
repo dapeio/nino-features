@@ -32,8 +32,7 @@ namespace Nino\Modules\CrmExercises {
 	 *						   script); so is a value of on that is neither 1 nor 0 (400 crm_exercises_on).
 	 *						5. The write, one transaction of CrmPortal\Write for the account of the client: the row of the account at the client is looked at first, the assignment and the view of the plan are asked for in the transaction, and fits() answers in it as well, and then the mark is made (INSERT ... ON CONFLICT
 	 *						   DO NOTHING) or taken away, and the line of the logbook is written in it. A second post that says the same changes nothing, writes no second line and gets the same answer. The orders against the deletion of the client: the mark is written and the deletion takes it with the
-	 *						   assignment (the key of the table), or the client goes first and the account is not the account of a client any more - 404, nothing written. A lock that the database is held by stops the post before the write: 503 with Retry-After, nothing written; one that stops what
-	 *						   comes after the COMMIT finds the form kept and is answered as saved.
+	 *						   assignment (the key of the table), or the client goes first and the account is not the account of a client any more - 404, nothing written. A lock that the database is held by stops the post before the write: 503 with Retry-After, nothing written.
 	 *						6. The answer. Without the script a 303 to the page of the exercises with ?show=, from= and day= where the post says them (the view, the first day and the chosen day of a calendar: each only where it is what Calendar says it may be), ?item=<id>, the state in
 	 *						   ?done-state= (done, undone, expired, limit, invalid) and the place of the card of the assignment (#exercise-<id>) - the id is what the post said where it has the shape of an id, and nothing else of the post is ever an address. With the script (field script is 1) json: 200 { state: done|undone, item, done } for a write, and for a refusal the error of Http::fail() with the code crm_exercises_expired (409), crm_exercises_limit
 	 *						   (429), crm_exercises_day (409) or crm_exercises_on (400) - every one of them carries the state in the code, and the sentence is the page's to say.
@@ -121,8 +120,6 @@ namespace Nino\Modules\CrmExercises {
 		 */
 		public static function callback( array &$appData, array &$request ): void {
 
-			unset( $appData[Write::KEPT] );
-
 			$item = self::posted( 'item' );
 
 			// 1. A post whose token the guard refused: said, and not counted
@@ -132,8 +129,6 @@ namespace Nino\Modules\CrmExercises {
 				return;
 			}
 
-			$saved = [];
-
 			try {
 				// 2. Counted before anything is looked at, whoever asks. The bare address is the key, so that the kernel counts a network as one
 				if( \Nino\Feature::count( $appData, self::COUNTER, \Nino\Http::getClientIp( $appData ), self::attempts( $appData ), self::WINDOW ) === false ) {
@@ -142,21 +137,13 @@ namespace Nino\Modules\CrmExercises {
 					return;
 				}
 
-				self::mark( $appData, $request, $item, $saved );
+				self::mark( $appData, $request, $item );
 			}
 			catch( \PDOException $e ) {
 
 				// A database that another process holds is a wait, and nothing else of the database is told to the visitor
 				if( Write::busy( $e ) === false )
 					throw $e;
-
-				// The lock came after the COMMIT of the write: the mark is kept, and the answer is the one of a post that went through
-				if( ( $appData[Write::KEPT] ?? false ) === true && $saved !== [] ) {
-					trigger_error( 'CrmExercises: the mark was kept, the database was held for what follows', E_USER_WARNING );
-					self::saved( $appData, $request, $item, $saved );
-
-					return;
-				}
 
 				Gate::busy( $appData, $request );
 			}
@@ -168,13 +155,14 @@ namespace Nino\Modules\CrmExercises {
 		 *	@param		array 		&$appData
 		 *	@param		array 		&$request
 		 *	@param		string		$item					What the visitor posted
-		 *	@param		array 		&$saved				state (done or undone) and item, set in the transaction where the write went through
 		 *
 		 *	@return 	void
 		 *
 		 *	@throws		\PDOException							The database is held or cannot be read
 		 */
-		private static function mark( array &$appData, array &$request, string $item, array &$saved ): void {
+		private static function mark( array &$appData, array &$request, string $item ): void {
+
+			$saved = [];
 
 			// 3. Who and what: one answer for everybody the post is not for
 			$who = Accounts::actor( $appData );
