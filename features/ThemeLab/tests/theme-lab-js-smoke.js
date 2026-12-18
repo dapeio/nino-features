@@ -754,7 +754,7 @@ console.log( 'Theme lab - the frame, the draft and the preview\n' );
 	const only = byId('theme-lab-page-only');
 	const none = findAll( area, function( n ) { return n.textContent === T('tokens/nomatch') } )[0];
 
-	check( 'the page has its tokens in an area of its own, under the headings Sizes, Spacing, Text and Shape and motion, which are the heads of one accordion; Other stays out where every token has a heading', holders().length === 8 && headings() === [ T('page/section/size'), T('page/section/space'), T('page/section/text'), T('page/section/shape') ].join() && new Set( [ T('page/section/size'), T('page/section/space'), T('page/section/text'), T('page/section/shape'), T('page/section/other') ] ).size === 5 && boxes() === 'size,space,text,shape'
+	check( 'the page has its tokens in an area of its own, under the headings Sizes, Spacing, Text and Shape and motion, which are the heads of one accordion; Gradients and Other stay out where no token has them as a heading', holders().length === 8 && headings() === [ T('page/section/size'), T('page/section/space'), T('page/section/text'), T('page/section/shape') ].join() && new Set( [ T('page/section/size'), T('page/section/space'), T('page/section/text'), T('page/section/shape'), T('page/section/gradient'), T('page/section/other') ] ).size === 6 && boxes() === 'size,space,text,shape'
 		&& findAll( area, function( n ) { return String( n.className ).split(' ').indexOf('nino-admin-accordion') !== -1 } ).length === 1 && findAll( area, function( n ) { return String( n.className ).split(' ').indexOf('theme-lab-component-title') !== -1 } ).length === 0 );
 	check( '...the first section is open at the start and the others are closed, and the fields of a closed section are in the page all the same: the field of a token is found by its id whichever section it is in', opened() === 'size' && headButton('shape')?.getAttribute('aria-expanded') === 'false' && inputOf('page/radius') !== undefined && visible() === 8 );
 	check( '...the tokens of a heading stand under it, in the order of the list: size and gutter; space; text and weight; radius', findAll( area, function( n ) { return n.dataset !== undefined && n.dataset.section !== undefined } ).map( function( box ) { return box.dataset.section+ ':'+ findAll( box, function( n ) { return n.dataset !== undefined && n.dataset.key !== undefined && n.tagName === 'INPUT' } ).map( function( n ) { return n.dataset.key.replace( 'page/', '' ) } ).join('+') } ).join(' ') === 'size:size+gutter space:space-1+space-spread+scroll-pad text:weight-title+text-5 shape:radius' );
@@ -9679,7 +9679,11 @@ const pagePart = function( w ) { const files = w.h.admin['theme-lab'].model.stat
 		{ key : 'field-line', token : '--page-field-line', label : 'Field line', kind : 'length', default : '1px' },
 		{ key : 'field-height', token : '--page-field-height', label : 'Field height', kind : 'length', default : '2.5rem' },
 		{ key : 'field-fill', token : '--page-field-fill', label : 'Field fill', kind : 'choice', default : 'ground', options : [ [ 'ground', 'Ground' ], [ 'none', 'None' ] ] },
+		{ key : 'gradient-1', token : '--page-gradient-1', label : 'Gradient 1', kind : 'choice', default : 'initial', options : [ [ 'initial', 'On' ], [ 'none', 'Off' ] ] },
 		{ key : 'gradient-1-angle', token : '--page-gradient-1-angle', label : 'Gradient 1 angle', kind : 'number', default : '135', min : 0, max : 360, step : 1 },
+		{ key : 'gradient-1-start', token : '--page-gradient-1-start', label : 'Gradient 1 start', kind : 'number', default : '0', min : 0, max : 100, step : 1 },
+		{ key : 'gradient-1-end', token : '--page-gradient-1-end', label : 'Gradient 1 end', kind : 'number', default : '100', min : 0, max : 100, step : 1 },
+		{ key : 'gradient-2', token : '--page-gradient-2', label : 'Gradient 2', kind : 'choice', default : 'initial', options : [ [ 'initial', 'On' ], [ 'none', 'Off' ] ] },
 		{ key : 'reveal-image', token : '--page-reveal-image', label : 'Reveal image', kind : 'choice', default : 'rise', options : [ [ 'rise', 'Rise' ], [ 'fade', 'Fade' ] ], feature : reveal },
 		{ key : 'reveal-pace', token : '--page-reveal-pace', label : 'Reveal pace', kind : 'number', default : '1', min : 1, max : 8, step : 0.5, feature : reveal },
 		{ key : 'drift-pace', token : '--page-drift-pace', label : 'Drift pace', kind : 'number', default : '1', min : 1, max : 8, step : 0.5, feature : drift },
@@ -9708,12 +9712,13 @@ const pagePart = function( w ) { const files = w.h.admin['theme-lab'].model.stat
 	const fmt = w.h.ui.format;
 	const only = findAll( w.mount, function( n ) { return n.id === 'theme-lab-page-only' } )[0];
 
-	check( 'a feature that brings tokens to the page has a heading of its own with its name, behind the headings of the kernel and in the order the server lists the features: Reveal, Drift', byClass('nino-admin-accordion-label').map( function( n ) { return n.textContent } ).join() === [ T('page/section/size'), T('page/section/text'), T('page/section/shape'), T('page/section/other'), 'Reveal', 'Drift' ].join()
-		&& sectionBoxes().map( function( n ) { return n.dataset.section } ).join() === 'size,text,shape,other,feature-reveal,feature-drift' );
+	check( 'a feature that brings tokens to the page has a heading of its own with its name, behind the headings of the kernel and in the order the server lists the features: Reveal, Drift', byClass('nino-admin-accordion-label').map( function( n ) { return n.textContent } ).join() === [ T('page/section/size'), T('page/section/text'), T('page/section/shape'), T('page/section/gradient'), 'Reveal', 'Drift' ].join()
+		&& sectionBoxes().map( function( n ) { return n.dataset.section } ).join() === 'size,text,shape,gradient,feature-reveal,feature-drift' );
 	check( '...each heading of a feature says where its tokens come from, "from feature <name>", and the headings of the kernel say nothing of the kind', byClass('nino-admin-accordion-badge').filter( function( n ) { return n.textContent !== '' } ).map( function( n ) { return n.textContent } ).join() === [ fmt( T('page/section/feature'), 'Reveal' ), fmt( T('page/section/feature'), 'Drift' ) ].join()
 		&& T('page/section/feature').indexOf('%s') !== -1 );
-	check( '...the tokens of a feature stand under its heading in the order of the list, and under no other', keysOf('feature-reveal') === 'reveal-image+reveal-pace' && keysOf('feature-drift') === 'drift-pace' && [ 'size', 'text', 'shape', 'other' ].every( function( key ) { return keysOf( key ).indexOf('reveal') === -1 && keysOf( key ).indexOf('drift') === -1 } ) );
-	check( 'the four fields of a form are under Shape and motion, with the radius; the gradients stay where they were, under Other', keysOf('shape') === 'radius+field-radius+field-line+field-height+field-fill' && keysOf('other') === 'gradient-1-angle' );
+	check( '...the tokens of a feature stand under its heading in the order of the list, and under no other', keysOf('feature-reveal') === 'reveal-image+reveal-pace' && keysOf('feature-drift') === 'drift-pace' && [ 'size', 'text', 'shape', 'gradient' ].every( function( key ) { return keysOf( key ).indexOf('reveal') === -1 && keysOf( key ).indexOf('drift') === -1 } ) );
+	check( 'the four fields of a form are under Shape and motion, with the radius; the gradients have a heading of their own, Gradients: the switch, the angle, the start and the end of each, in the order of the list - and none stands under Other', keysOf('shape') === 'radius+field-radius+field-line+field-height+field-fill'
+		&& keysOf('gradient') === 'gradient-1+gradient-1-angle+gradient-1-start+gradient-1-end+gradient-2' && keysOf('other') === '' && T('page/section/gradient') !== T('page/section/other') );
 	check( '"Only set" counts the fields that are shown: the value of the theme that has no field - the token of a feature that is off - is not counted, the two with a field are', only.textContent === ONLY( 2 ) );
 
 	fire( only, 'click' );
@@ -9735,6 +9740,107 @@ const pagePart = function( w ) { const files = w.h.admin['theme-lab'].model.stat
 	check( 'the switch "Only set" of a style of the page counts the fields that are shown - radius and the token of the feature - and not the value that has no field', findAll( held.mount, function( n ) { return n.id === 'theme-lab-tokens-only-page-page-narrow' } )[0]?.textContent === ONLY( 2 ) );
 	check( 'the editor of a style of the page has them as well: the heading of each feature with its sign, and the fields of a form under Shape and motion', pageField( look, 'narrow', 'reveal-image' ) !== undefined && text( look.mount ).indexOf( fmt( T('page/section/feature'), 'Drift' ) ) !== -1
 		&& findAll( look.mount, function( n ) { return n.dataset !== undefined && n.dataset.section === 'shape' } ).some( function( box ) { return findAll( box, function( n ) { return n.dataset !== undefined && n.dataset.key === 'page/page.narrow/field-fill' } ).length === 1 } ) );
+}
+
+{
+	// The switch of a gradient of the page: the label of the lab, the sentence that the brand has the last word, and - where the brand has turned the gradient off - the note at the switch, with the field left as it is
+	const extra = [
+		{ key : 'gradient-1', token : '--page-gradient-1', label : 'Gradient 1', kind : 'choice', default : 'initial', options : [ [ 'initial', 'On' ], [ 'none', 'Off' ] ] },
+		{ key : 'gradient-1-angle', token : '--page-gradient-1-angle', label : 'Gradient 1 angle', kind : 'number', default : '135', min : 0, max : 360, step : 1 },
+		{ key : 'gradient-2', token : '--page-gradient-2', label : 'Gradient 2', kind : 'choice', default : 'initial', options : [ [ 'initial', 'On' ], [ 'none', 'Off' ] ] },
+	];
+	const answerOf = function( project ) {
+
+		const answer = ANSWER( project === undefined ? {} : { project : project } );
+
+		answer.tokens[0].components[0].tokens.push( ...extra );
+
+		return answer;
+	};
+	const holderOf = function( w, key ) { return findAll( w.mount, function( n ) { return n.dataset !== undefined && n.dataset.key === key } )[0] };
+	const tokenHolder = function( w, key ) {
+
+		let node = holderOf( w, key );
+
+		while( node !== undefined && String( node.className ).split(' ').indexOf('theme-lab-token') === -1 )
+			node = node.parentNode;
+
+		return node;
+	};
+	const labelOf = function( w, key ) {
+
+		const id = holderOf( w, key ).getAttribute('aria-labelledby');
+
+		return findAll( w.mount, function( n ) { return n.id === id } )[0].textContent;
+	};
+	// Whether the switch has the note and the note is shown: a switch with no note is false, a note that is hidden is false
+	const noteShown = function( w, key ) {
+
+		const note = findAll( tokenHolder( w, key ), function( n ) { return n.textContent === T('page/gradient/brand-off') } )[0];
+
+		return note !== undefined && note.hidden !== true;
+	};
+	const noteHeld = function( w, key ) { return findAll( tokenHolder( w, key ), function( n ) { return n.textContent === T('page/gradient/brand-off') } ).length === 1 };
+	const hintsOf = function( w, key ) { return findAll( tokenHolder( w, key ), function( n ) { return n.textContent === T('page/gradient/hint') } ).length };
+	const fmt = function( w, key, n ) { return w.h.ui.format( T( key ), n ) };
+
+	const w = world();
+
+	w.open( answerOf(), [ 'looks', 'page', 'page', 'regular' ] );
+	check( 'the switch of a gradient says "on this website" with the number of the gradient, in the base style of the page: the label of the lab, not the one of the kernel', labelOf( w, 'page/gradient-1' ) === fmt( w, 'page/gradient/switch', 1 ) && labelOf( w, 'page/gradient-2' ) === fmt( w, 'page/gradient/switch', 2 )
+		&& labelOf( w, 'page/gradient-1' ) !== labelOf( w, 'page/gradient-2' ) && T('page/gradient/switch').indexOf('%s') !== -1 );
+	check( '...the angle keeps the label of the kernel, and the field of the switch stays a choice of two words', labelOf( w, 'page/gradient-1-angle' ).indexOf('Gradient 1 angle') === 0 && holderOf( w, 'page/gradient-1' ).tagName === 'SELECT' );
+	check( 'a sentence under each switch says that the brand has the last word, and under no other field', hintsOf( w, 'page/gradient-1' ) === 1 && hintsOf( w, 'page/gradient-2' ) === 1 && hintsOf( w, 'page/gradient-1-angle' ) === 0 && T('page/gradient/hint') !== T('page/gradient/brand-off') );
+	check( 'the brand has turned nothing off: no note at either switch is shown', noteHeld( w, 'page/gradient-1' ) === true && noteShown( w, 'page/gradient-1' ) === false && noteHeld( w, 'page/gradient-2' ) === true && noteShown( w, 'page/gradient-2' ) === false );
+
+	const off = world();
+
+	off.open( answerOf( { 'gradient-1-off' : 'none' } ), [ 'looks', 'page', 'page', 'regular' ] );
+	check( 'the brand has turned gradient 1 off: its switch has the note, gradient 2 has none', noteShown( off, 'page/gradient-1' ) === true && noteHeld( off, 'page/gradient-2' ) === true && noteShown( off, 'page/gradient-2' ) === false );
+	check( '...and the switch is no error and no blocked field: it can be set', holderOf( off, 'page/gradient-1' ).disabled !== true && ( function() {
+		holderOf( off, 'page/gradient-1' ).value = 'none';
+		fire( holderOf( off, 'page/gradient-1' ), 'change' );
+		return JSON.parse( off.h.admin['theme-lab'].model.state.files['parts/page/part.json'] ).tokens['gradient-1'] === 'none';
+	} )() );
+
+	const other = world();
+
+	other.open( answerOf( { 'gradient-2-off' : 'initial', 'gradient-1-off' : 'none' } ), [ 'looks', 'page', 'page', 'regular' ] );
+	check( 'only the word none of the brand is a no: another word at the key says nothing', noteHeld( other, 'page/gradient-2' ) === true && noteShown( other, 'page/gradient-2' ) === false && noteShown( other, 'page/gradient-1' ) === true );
+
+	// The same in a style of the page
+	const look = world();
+
+	look.open( PAGE_ANSWER( [ PAGE_NARROW( { tokens : [] } ) ], undefined, { tokens : ( function() { const held = TOKENS(); held[0].components[0].tokens.push( ...extra ); return held } )(), project : { 'gradient-2-off' : 'none' } } ), [ 'looks', 'page', 'page', 'narrow' ] );
+	check( 'in a style of the page the switch has the label and the sentence as well, and the note where the brand has said no', labelOf( look, 'page/page.narrow/gradient-1' ) === fmt( look, 'page/gradient/switch', 1 ) && hintsOf( look, 'page/page.narrow/gradient-1' ) === 1
+		&& noteShown( look, 'page/page.narrow/gradient-2' ) === true && noteHeld( look, 'page/page.narrow/gradient-1' ) === true && noteShown( look, 'page/page.narrow/gradient-1' ) === false );
+	check( 'in a style of the page the gradients have their heading too', findAll( look.mount, function( n ) { return n.dataset !== undefined && n.dataset.section === 'gradient' } ).length > 0 && findAll( look.mount, function( n ) { return n.dataset !== undefined && n.dataset.section === 'other' } ).length === 0 );
+
+	// A token of a feature whose key reads like a switch is no switch of the page: it keeps the label of the list and has no sentence
+	const mine = ANSWER();
+
+	mine.tokens[0].components[0].tokens.push( { key : 'gradient-1', token : '--page-gradient-1', label : 'Mine', kind : 'choice', default : 'a', options : [ [ 'a', 'A' ], [ 'b', 'B' ] ], feature : { key : 'gradient', name : 'Gradient' } } );
+
+	const feat = world();
+
+	feat.open( mine, [ 'looks', 'page', 'page', 'regular' ] );
+	check( 'a token of a feature with the key of a switch keeps its label and gets no sentence of the brand', labelOf( feat, 'page/gradient-1' ) === 'Mine' && hintsOf( feat, 'page/gradient-1' ) === 0 && noteHeld( feat, 'page/gradient-1' ) === false );
+
+	// The draft is laid over a theme that moved: the list the server answers then has the labels of the kernel, and a style of the page that is opened after it has the switch worded as the lab words it
+	const moreTokens = function() { const held = TOKENS(); held[0].components[0].tokens.push( ...extra ); return held };
+	const adopt = world();
+
+	adopt.open( PAGE_ANSWER( [ PAGE_NARROW( { tokens : [] } ) ], undefined, { tokens : moreTokens() } ), [ 'looks', 'page', 'page', 'regular' ] );
+	adopt.rest();
+	adopt.answer( 200, { token : 'tok1', query : 'nino-preview=tok1', ttl : 900 } );
+	typeInto( pageField( adopt, 'regular', 'gradient-1-angle' ), '45' );
+	adopt.rest();
+	adopt.answer( 409, { code : 'theme-lab_changed' } );
+	adopt.press( OVERWRITE );
+	adopt.answer( 200, PAGE_ANSWER( [ PAGE_NARROW( { tokens : [] } ) ], undefined, { stamp : 'stamp-9', tokens : moreTokens() } ) );
+	adopt.h.router.go( 'theme-lab', [ 'looks', 'page', 'page', 'narrow' ] );
+	adopt.h.admin['theme-lab'].showCurrent();
+	check( 'a theme that moved and is read anew: a style of the page opened after it has the switch with the label of the lab', labelOf( adopt, 'page/page.narrow/gradient-1' ) === fmt( adopt, 'page/gradient/switch', 1 ) && adopt.h.admin['theme-lab'].model.state.stamp === 'stamp-9' );
 }
 
 {
@@ -10506,6 +10612,77 @@ const MODDED_ANSWER = function( looks ) {
 
 	return STYLES( { looks : looks, tokens : tokens } );
 };
+
+{
+	// The words of the axis Fill that set a gradient - gradient-1, gradient-2 and flat - are offered to a component with a token of the kind gradient; the others of the axis stay. A component that the server has no attribute for gets an empty map as a list ([]),
+	// and the words flat and reverse of a list are no words the attribute says
+	const build = function( withGradient ) {
+
+		const looks = LOOKS_TITLE();
+
+		looks[0].components[0].axes = MOD_AXES().map( function( axis ) {
+			return Object.assign( {}, axis, { words : axis.words.concat( axis.axis === 'fill' ? [ 'gradient-1', 'gradient-2', 'flat' ] : axis.axis === 'layout' ? [ 'reverse' ] : [] ), covered : [] } );
+		} );
+
+		const answer = MODDED_ANSWER( looks );
+
+		if( withGradient === true )
+			answer.tokens.find( function( one ) { return one.group === 'section' } ).components[0].tokens.push( { key : 'section-title.gradient', token : '--section-title-gradient', label : 'Gradient of the title', kind : 'gradient', default : 'none', options : [ [ 'none', '' ], [ 'gradient-1', '' ], [ 'gradient-2', '' ] ] } );
+
+		return answer;
+	};
+	const wordsOf = function( w, axis ) {
+
+		const select = findAll( w.dialog(), function( n ) { return n.tagName === 'SELECT' && n.id === 'theme-lab-mod-axis' } )[0];
+
+		select.value = axis;
+		fire( select, 'change' );
+
+		return findAll( w.dialog(), function( n ) { return n.tagName === 'OPTION' && n.parentNode.id === 'theme-lab-mod-word' } ).map( function( n ) { return n.value } ).join();
+	};
+	const dialogOf = function( answer ) {
+
+		const w = world();
+
+		w.open( answer, [ 'looks', 'section' ] );
+		fire( findAll( w.mount, function( n ) { return n.id === 'theme-lab-mod-create-section-section-title' } )[0], 'click' );
+
+		return w;
+	};
+
+	const plain = dialogOf( build( false ) );
+
+	check( 'a component with no token of the kind gradient is offered the words of Fill that are no gradient: dots and spotlight', wordsOf( plain, 'fill' ) === 'dots,spotlight' );
+
+	const drawn = dialogOf( build( true ) );
+
+	check( 'a component with a token of the kind gradient is offered gradient-1, gradient-2 and flat as well, after the others of the axis', wordsOf( drawn, 'fill' ) === 'dots,spotlight,gradient-1,gradient-2,flat' );
+	check( 'the words of the other axes are the same for both', wordsOf( plain, 'type' ) === wordsOf( drawn, 'type' ) );
+
+	// An addition the theme holds: its row says no attribute where the server's map of the covered words is an empty list
+	const held = build( true );
+	const heldPart = JSON.parse( held.looks[0].part );
+
+	heldPart.mods = { 'section-title' : { flat : { tokens : { 'section-title.size' : '3rem' } } } };
+	held.looks[0].part = JSON.stringify( heldPart );
+	held.looks[0].components[0].mods = [ { mod : 'flat', axis : 'fill', tokens : { 'section-title.size' : '3rem' } } ];
+	held.tokens.find( function( one ) { return one.group === 'section' } ).part = held.looks[0].part;
+
+	const rows = ( function() {
+
+		const w = world();
+
+		w.open( held, [ 'looks', 'section' ] );
+
+		const box = findAll( w.mount, function( n ) { return n.dataset !== undefined && n.dataset.component === 'section-title' && String( n.className ).split(' ').indexOf('theme-lab-mods') !== -1 } )[0];
+		const row = findAll( box, function( n ) { return n.tagName === 'TR' && n.dataset !== undefined && n.dataset.row === 'flat' } )[0];
+
+		return row === undefined ? [] : findAll( row, function( n ) { return String( n.className ).indexOf('nino-admin-badge') !== -1 } ).map( function( n ) { return n.textContent } );
+	} )();
+
+	check( 'the row of a held addition flat, whose component has no covered word, says its values and no attribute', rows.length === 1 && rows[0].indexOf('function') === -1 );
+	check( 'a component whose server list holds no covered words - an empty list, not a map - is offered reverse, which is no word of the list of an array', wordsOf( plain, 'layout' ).split(',').indexOf('reverse') !== -1 && wordsOf( drawn, 'layout' ).split(',').indexOf('reverse') !== -1 );
+}
 
 {
 	const modsBoxOf = function( w ) { return findAll( w.mount, function( n ) { return n.dataset !== undefined && n.dataset.component === 'section-title' && String( n.className ).split(' ').indexOf('theme-lab-mods') !== -1 } )[0] };

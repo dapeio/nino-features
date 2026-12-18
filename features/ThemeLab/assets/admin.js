@@ -1257,6 +1257,20 @@
 
 		holder.appendChild( main );
 
+		// The switch of a gradient of the page says that the brand has the last word and, where the brand has turned the gradient off, that it is not shown: the field stays as it is
+		// (both sentences stand in one hint, so that the note keeps the distance of the hint and needs no rule of its own)
+		const brandNote = el( 'span', '', word('page/gradient/brand-off') );
+
+		if( owner.group === 'page' && spec.feature === undefined && GRADIENT_SWITCH.test( spec.key ) === true ) {
+
+			const brandHint = Nino.adminUi.hint( '' );
+
+			brandHint.appendChild( el( 'span', '', word('page/gradient/hint') ) );
+			brandHint.appendChild( dc.createTextNode(' ') );
+			brandHint.appendChild( brandNote );
+			holder.appendChild( brandHint );
+		}
+
 		const clear = function() {
 
 			Nino.adminUi.clearFieldErrors( holder );
@@ -1284,6 +1298,7 @@
 					input.placeholder = owner.placeholder( spec );
 			}
 
+			brandNote.hidden = brandOff( spec.key ) === false;
 			reset.disabled = has() === false;
 			holder.dataset.changed = ( has() === true ? owner.values()[spec.key] : null ) !== ( owner.working()[spec.key] ?? null ) ? 'true' : 'false';
 		};
@@ -1368,6 +1383,35 @@
 		return spec.signed === true ? 'signed' : 'length';
 	};
 
+	// The switch of a gradient of the page - the key gradient-<n> - is the choice of this website, and the label says so; the label of the kernel is not shown
+	const GRADIENT_SWITCH = /^gradient-(\d)$/;
+
+	const gradientLabels = function( groups ) {
+
+		groups.forEach( function( entry ) {
+			if( entry.group === 'page' )
+				entry.components.forEach( function( component ) {
+					component.tokens.forEach( function( spec ) {
+
+						const found = spec.kind === 'choice' && spec.feature === undefined ? GRADIENT_SWITCH.exec( spec.key ) : null;
+
+						if( found !== null )
+							spec.label = word( 'page/gradient/switch', found[1] );
+					} );
+				} );
+		} );
+
+		return groups;
+	};
+
+	// Whether the brand of the project has turned a gradient of the page off: the list of the lab says the values of the project, and gradient-<n>-off is one of the brand
+	const brandOff = function( key ) {
+
+		const own = T.lab?.data?.project;
+
+		return own !== null && typeof own === 'object' && Array.isArray( own ) === false && own[key+ '-off'] === 'none';
+	};
+
 	/**
 	 *	What the tokens of every group are while the screen is drawn: the values of the draft by group, the ones of the working theme, and the hooks that keep them in step with a reset, a
 	 *	save and a draft laid over a theme that moved. The area Page calls it first, and the tab Tokens of a component reads the same model
@@ -1378,7 +1422,7 @@
 	 */
 	const initTokens = function( lab ) {
 
-		T.groups = lab.data.tokens;
+		T.groups = gradientLabels( lab.data.tokens );
 		T.values = Object.create( null );
 		T.working = Object.create( null );
 		T.rows = [];
@@ -1434,7 +1478,7 @@
 				};
 			} );
 
-			T.groups = groups;
+			T.groups = gradientLabels( groups );
 
 			groups.forEach( function( entry ) {
 
@@ -1478,12 +1522,13 @@
 	// The headings of the tokens - of the page and of a component - and what stands under each. A token of the page goes by its key. A token of a component goes by its kind where that is a text (a size of type,
 	// a font, a colour) or a time, else by the word of its key (what follows the dot: "radius" of "button.radius"), and a space the word leaves open by its kind: the size of a text is no measure, the height of
 	// an image, a space by its kind, is one. What no heading knows is "other", and a heading with no token is left out. The tokens that a feature brings to the page stand under a heading of their own
-	// for each feature, behind these (boxesOf()). "page" is the pattern of the keys of the page that stand under a heading its key alone does not name: the four fields of a form
+	// for each feature, behind these (boxesOf()). "page" is the pattern of the keys of the page that stand under a heading its key alone does not name: the four fields of a form, the four tokens of each gradient
 	const SECTIONS = [
 		{ key : 'size', kinds : [], keys : /^(?:size(?:-[a-z]+)?|height(?:-[a-z]+)?|width|gutter|narrow|wide|toggle|measure)$/, rest : [] },
 		{ key : 'space', kinds : [], keys : /^(?:space(?:-[a-z0-9]+)?|gap|pad|scroll-pad)$/, rest : [ 'space' ] },
 		{ key : 'text', kinds : [ 'text', 'font', 'colour' ], keys : /^(?:text-\d+|leading|weight(?:-[a-z]+)?|tracking|transform)$/, rest : [] },
 		{ key : 'shape', kinds : [ 'time' ], keys : /^(?:radius|line|rule|stroke|motion)$/, page : /^field-(?:radius|line|height|fill)$/, rest : [] },
+		{ key : 'gradient', kinds : [], keys : null, page : /^gradient-\d(?:-(?:angle|start|end))?$/, rest : [] },
 		{ key : 'other', kinds : [], keys : null, rest : [] },
 	];
 
@@ -2990,6 +3035,22 @@
 		return buttons;
 	};
 
+	// The attribute of the component that says a word of an axis already, or undefined: the server sends an empty map as [] - a list, which has flat and reverse of its own - so only the own words of the map count
+	const coveredBy = function( axis, mod ) {
+		return Object.prototype.hasOwnProperty.call( axis.covered ?? {}, mod ) === true ? axis.covered[mod] : undefined;
+	};
+
+	// The words of the axis Fill that set the gradient of a component: they mean something only to a component with a token of the kind gradient
+	const GRADIENT_MODS = /^(?:gradient-\d|flat)$/;
+
+	const hasGradient = function( group, component ) {
+
+		const entry = T.groups.find( function( one ) { return one.group === group } );
+		const own = entry?.components.find( function( one ) { return one.component === component.component } );
+
+		return own !== undefined && own.tokens.some( function( spec ) { return spec.kind === 'gradient' } );
+	};
+
 	// The rows of the table of the additions of a component, in the order of the axes the component says - the order the drawing writes their classes in - each with its word, its axis and what it says of itself
 	const modRows = function( group, component ) {
 
@@ -3000,7 +3061,7 @@
 			axis.words.forEach( function( mod ) {
 
 				if( held[mod] !== undefined )
-					rows.push( { mod : mod, slug : mod, text : modText( mod ), axis : word( 'mod-axis/'+ axis.axis ), attribute : ( axis.covered ?? {} )[mod] ?? '', values : Object.keys( held[mod].tokens ).length } );
+					rows.push( { mod : mod, slug : mod, text : modText( mod ), axis : word( 'mod-axis/'+ axis.axis ), attribute : coveredBy( axis, mod ) ?? '', values : Object.keys( held[mod].tokens ).length } );
 			} );
 		} );
 
@@ -3013,8 +3074,10 @@
 		const held = L.draft[group].mods[component.component] ?? {};
 		const looks = Object.keys( L.draft[group].looks[component.component] ?? {} ).concat( component.schema.map( function( one ) { return one.look } ) );
 
+		const gradient = hasGradient( group, component );
+
 		return ( component.axes ?? [] ).map( function( axis ) {
-			return { axis : axis.axis, words : axis.words.filter( function( mod ) { return ( axis.covered ?? {} )[mod] === undefined && held[mod] === undefined && looks.indexOf( mod ) === -1 } ) };
+			return { axis : axis.axis, words : axis.words.filter( function( mod ) { return coveredBy( axis, mod ) === undefined && held[mod] === undefined && looks.indexOf( mod ) === -1 && ( gradient === true || axis.axis !== 'fill' || GRADIENT_MODS.test( mod ) === false ) } ) };
 		} ).filter( function( axis ) { return axis.words.length > 0 } );
 	};
 
