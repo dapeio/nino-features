@@ -11,8 +11,7 @@
 	--footer-logo-opacity: 1;
 }
 .footer-wrap { position: relative; margin-top: auto; padding-block: var(--footer-wrap-space); background-color: var(--brand-ground-alt); color: var(--brand-ink); border-top: var(--footer-wrap-line) solid var(--brand-line); font-size: var(--footer-wrap-size); }
-/*	The mode of the page; the ground dark keeps its own (Nino.css); no ground: alt	*/
-.footer-wrap:not( [class$="--ground-dark"], [class*="--ground-dark "] ) { color-scheme: var(--brand-scheme); }
+/*	The ground alt, unless a ground word is set	*/
 .footer-wrap:where( [class*="--ground-"] ) { background-color: var(--brand-ground); }
 .footer-wrap--height-60 { min-height: 60vh; }
 .footer-wrap--height-80 { min-height: 80vh; }

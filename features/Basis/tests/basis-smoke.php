@@ -1631,17 +1631,113 @@ foreach( array_keys( $read['groups'] ) as $partGroup )
 $css = [ 'header' => (string) file_get_contents( $basisDir. '/groups/header/part/part.css' ), 'section' => (string) file_get_contents( $basisDir. '/groups/section/part/part.css' ), 'footer' => (string) file_get_contents( $basisDir. '/groups/footer/part/part.css' ), 'button' => (string) file_get_contents( $basisDir. '/groups/button/part/part.css' ) ];
 $bad = [];
 
-// the mode of the device reaches a header, a footer and a section that has no ground, and does not take the dark ground its mode from it
+// The items of a selector list, and the compounds of an item (the last is the subject), by the combinators outside of brackets
+$selectorItems = static function( string $selector ): array {
+
+	$items = [ '' ];
+	$depth = 0;
+
+	foreach( str_split( $selector ) as $char ) {
+
+		$depth += $char === '(' || $char === '[' ? 1 : ( $char === ')' || $char === ']' ? -1 : 0 );
+
+		if( $char === ',' && $depth === 0 )
+			$items[] = '';
+		else
+			$items[count( $items ) - 1] .= $char;
+	}
+
+	return array_map( 'trim', $items );
+};
+$subjectOf = static function( string $item ): string {
+
+	$depth = 0;
+	$subject = '';
+
+	foreach( str_split( $item ) as $char ) {
+
+		$depth += $char === '(' || $char === '[' ? 1 : ( $char === ')' || $char === ']' ? -1 : 0 );
+
+		if( $depth === 0 && ( $char === ' ' || $char === '>' || $char === '~' || $char === '+' ) )
+			$subject = '';
+		else
+			$subject .= $char;
+	}
+
+	return $subject;
+};
+
+// a header, a footer and a section that has no ground of its own set no mode: they take the one of the page (the dark ground of the page reaches them), and the ground dark keeps its own (Nino.css).
+// A rule whose subject is the wrap itself, in any spelling (:where, :is, :not, an attribute), sets a mode only for a wrap with a picture, or on paper
 foreach( [ 'header' => '.header-wrap', 'footer' => '.footer-wrap', 'section' => '.section-wrap' ] as $partGroup => $wrapSelector ) {
 
-	$wrap = array_values( array_filter( $partRules[$partGroup], static fn( array $rule ): bool => $rule['at'] === '' && str_starts_with( $rule['selector'], $wrapSelector. ':not(' ) ) );
+	foreach( $partRules[$partGroup] as $rule )
+		if( str_contains( $rule['body'], 'color-scheme' ) === true && str_contains( $rule['at'], '@media print' ) === false )
+			foreach( $selectorItems( $rule['selector'] ) as $item ) {
 
-	if( count( $wrap ) !== 1 || str_contains( $wrap[0]['body'], 'color-scheme: var(--brand-scheme);' ) === false || str_contains( $wrap[0]['selector'], '[class$="--ground-dark"]' ) === false || str_contains( $wrap[0]['selector'], '[class*="--ground-dark "]' ) === false )
-		$bad[] = $partGroup. ' that is not dark has no mode of its own, or it takes the one of the dark ground';
+				$subject = $subjectOf( $item );
+
+				if( preg_match( '/'. preg_quote( $wrapSelector, '/' ). '(?![\w-])/', $subject ) === 1 && str_contains( $subject, ':has( > '. $wrapSelector. '-image )' ) === false )
+					$bad[] = $partGroup. ' that is not dark sets a mode of its own and hides the mode of the page from its pairs';
+			}
 
 	if( str_contains( basisBody( $partRules[$partGroup], $wrapSelector. ':has( > '. $wrapSelector. '-image )' ), 'color-scheme: dark;' ) === false )
 		$bad[] = $partGroup. ' with a picture is not dark';
 }
+
+// the look window: a section with a picture is cut to its box, and its picture is moved from the place the rule of every picture gives it, to the height of the tall viewport. Both stand under its own class and inside a test
+// that names the unit the rule uses, so that a browser without it draws the plain picture; nothing else cuts a section or moves a picture
+$declared = static function( string $body ): array {
+
+	$found = [];
+
+	foreach( explode( ';', $body ) as $declaration )
+		if( str_contains( $declaration, ':' ) === true ) {
+
+			[ $property, $value ] = explode( ':', $declaration, 2 );
+			$found[trim( $property )] = trim( $value );
+		}
+
+	return $found;
+};
+$ownClass = '.section-wrap--look-window';
+$windowRules = array_filter( $partRules['section'], static fn( array $rule ): bool => str_contains( $rule['selector'], '--look-window' ) );
+$cutters = array_filter( $partRules['section'], static fn( array $rule ): bool => ( $declared( $rule['body'] )['clip-path'] ?? 'none' ) !== 'none' );
+$movers = array_filter( $partRules['section'], static fn( array $rule ): bool => in_array( '.section-wrap-image', array_map( $subjectOf, $selectorItems( $rule['selector'] ) ), true ) && isset( $declared( $rule['body'] )['position'] ) );
+$windowCut = array_filter( $cutters, static fn( array $rule ): bool => in_array( $rule, $windowRules, true ) );
+$windowMove = array_filter( $movers, static fn( array $rule ): bool => in_array( $rule, $windowRules, true ) );
+$baseRule = array_filter( $partRules['section'], static fn( array $rule ): bool => $rule['selector'] === '.section-wrap-image' && $rule['at'] === '' );
+$basePosition = $declared( (string) ( reset( $baseRule )['body'] ?? '' ) )['position'] ?? '';
+
+if( $windowRules === [] || array_filter( $windowRules, static fn( array $rule ): bool => array_filter( $selectorItems( $rule['selector'] ), static fn( string $item ): bool => str_starts_with( $item, $ownClass ) === false ) !== [] ) !== [] )
+	$bad[] = 'a rule of the look window stands outside its own class';
+
+if( count( $windowCut ) !== 1 || count( $windowMove ) !== 1 )
+	$bad[] = 'the look window has not one rule that cuts the section and one that moves its picture';
+else {
+
+	$cut = reset( $windowCut );
+	$move = reset( $windowMove );
+	$unit = preg_match( '/^[\d.]+([a-z]+)$/', $declared( $move['body'] )['height'] ?? '', $found ) === 1 ? $found[1] : '';
+
+	if( str_starts_with( $cut['at'], '@supports' ) === false || $cut['at'] !== $move['at'] || $unit === '' || str_contains( $move['at'], $unit ) === false )
+		$bad[] = 'the rules of the look window are not inside a test that names the unit of the height of its picture';
+
+	if( $basePosition === '' || ( $declared( $move['body'] )['position'] ?? $basePosition ) === $basePosition )
+		$bad[] = 'the look window does not move its picture from the place of every picture';
+
+	if( str_contains( $cut['selector'], ':has( > .section-wrap-image )' ) === false )
+		$bad[] = 'the look window cuts a section that has no picture';
+}
+
+if( count( $cutters ) !== count( $windowCut ) || count( $movers ) !== count( $windowMove ) + 1 )
+	$bad[] = 'a section is cut, or a picture is moved from its place, outside the look window';
+
+$windowPlain = basisDraw( $appData, '[section-wrap image="/logo"][section-row][/section-row][/section-wrap]' );
+$windowLook = basisDraw( $appData, '[section-wrap image="/logo" look="window"][section-row][/section-row][/section-wrap]' );
+
+if( str_contains( $windowPlain, 'look-window' ) === true || str_contains( $windowLook, 'section-wrap--look-window' ) === false || str_replace( ' section-wrap--look-window', '', $windowLook ) !== $windowPlain )
+	$bad[] = 'the look window changes more of a section than its class';
 
 // a card that is a link: the link of its title covers it and nothing else does; what is in the card is above the cover and has its own focus
 $cover = basisBody( $partRules['section'], '.section-col--link > .section-title a::after' );
@@ -2762,7 +2858,7 @@ check( '...and a boot with Basis off lists it nowhere, and the bundle of that li
 // sizes
 $total = $bytes;
 $parts = array_map( static fn( string $group ): int => (int) filesize( $basisDir. '/groups/'. $group. '/part/part.css' ), array_keys( $read['groups'] ) );
-// The twelve parts measure 47548 bytes (the sum of the sizes in the label, read with filesize()): the part of the section 16281, the header 9949, the footer 5155, the button 3813, the accordion 3292, the image 2319, the text 2033, the quote 1195, the table 1189, the locale switch 1108, the icon 705 and the loop 509; the limit is that sum: the next group of the feature adds its own part
+// The twelve parts measure 47542 bytes (the sum of the sizes in the label, read with filesize()); the limit is 47548: the part of the section 16601, the header 9769, the footer 5009, the button 3813, the accordion 3292, the image 2319, the text 2033, the quote 1195, the table 1189, the locale switch 1108, the icon 705 and the loop 509; the next group of the feature adds its own part and measures the limit anew
 check( 'the twelve standard parts are 47548 bytes together at most ('. $total. ' bytes: '. implode( ', ', $parts ). ')', $total <= 47548 && count( $parts ) === 12 );
 
 $listing = [];

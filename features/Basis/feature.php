@@ -31,6 +31,10 @@ return [
 				'en_US' => 'A section of the page, with [section-row]s of [section-col]s; ground, image, picture on or off, veil, dim (strong), focus, height and valign are its own.',
 				'de_DE' => 'Ein Abschnitt der Seite, mit [section-row]-Zeilen aus [section-col]-Spalten; Grund, Bild, picture on oder off, Schleier, dim (Kräftig), Fokus, Höhe und valign sind seine eigenen.',
 			],
+			'[section-wrap look="window"]' => [
+				'en_US' => 'A section with a picture that stays in place while the page scrolls over it; focus acts on the window, not on the section.',
+				'de_DE' => 'Ein Abschnitt mit einem Bild, das stehen bleibt, während die Seite darüber läuft; focus bezieht sich auf das Fenster, nicht auf den Abschnitt.',
+			],
 			'[section-col look="card"]' => [
 				'en_US' => 'A card, a column that is a surface of its own: ground and pad are its own, bleed lets a picture that is the first child reach the edge, and link makes the link of the title cover the whole card.',
 				'de_DE' => 'Eine Karte, eine Spalte als eigene Fläche: ground und pad sind ihre eigenen, bleed lässt ein Bild als erstes Kind bis an den Rand reichen, und link macht den Link des Titels zur ganzen Karte.',

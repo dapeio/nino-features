@@ -7,6 +7,8 @@ return [
 	'icon'       => 'panel-top',
 	'in'         => [ 'page' ],
 	'offers'     => [],
+	'looks'      => [ 'window' ],
+	'labels'     => [ 'window' => [ 'de_DE' => 'Fenster', 'en_US' => 'Window' ] ],
 	'block'      => 'page',
 	'attributes' => [
 		'id'     => [ 'type' => 'id', 'default' => '', 'label' => [ 'de_DE' => 'Id', 'en_US' => 'Id' ] ],

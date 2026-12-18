@@ -31,8 +31,6 @@
 	--section-subtitle-style: normal;
 }
 .section-wrap { position: relative; padding-block: var(--section-wrap-space); background-color: var(--brand-ground); color: var(--brand-ink); border-top: calc( var(--page-line) * var(--section-wrap-rule) ) solid var(--section-wrap-rule-colour); --section-wrap--veil: rgb( 0 0 0 / .75 ); }
-/*	The mode of the page turns the pairs here; the ground dark has its own (Nino.css)	*/
-.section-wrap:not( [class$="--ground-dark"], [class*="--ground-dark "] ) { color-scheme: var(--brand-scheme); }
 .section-wrap--height-60 { min-height: 60vh; }
 .section-wrap--height-80 { min-height: 80vh; }
 .section-wrap--height-100 { min-height: 100vh; min-height: 100svh; }
@@ -63,6 +61,11 @@
 .section-wrap--focus-top-right { --section-wrap--focus: top right; }
 .section-wrap--focus-bottom-left { --section-wrap--focus: bottom left; }
 .section-wrap--focus-bottom-right { --section-wrap--focus: bottom right; }
+/*	Window: the picture stays at the window, the section cuts it to its box. lvh: no jump when the address bar of a phone hides. Not tried in Safari or on an iPhone. The focus word acts on the window, not on the section. Without a picture the section is not cut, an open list at its foot stays whole	*/
+@supports ( height: 100lvh ) {
+	.section-wrap--look-window:has( > .section-wrap-image ) { clip-path: inset( 0 ); }
+	.section-wrap--look-window > .section-wrap-image { position: fixed; bottom: auto; height: 100lvh; }
+}
 
 /*	The row is positioned: it stands above the picture of a section, a header or a footer, and the open list of a menu in a header column is laid under it	*/
 .section-row {

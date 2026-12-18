@@ -19,8 +19,6 @@
 }
 /*	Offset and blur scale with the token as the strength does: a transparent shadow keeps its blur and draws up to 9 px off none	*/
 .header-wrap { position: relative; padding-block: var(--header-wrap-space); background-color: var(--brand-ground); color: var(--brand-ink); border-bottom: var(--header-wrap-line) solid var(--brand-line); box-shadow: 0 calc( var(--page-space-1) * var(--header-wrap-shadow) ) calc( var(--page-space-3) * var(--header-wrap-shadow) ) color-mix( in srgb, var(--brand-ink) calc( var(--header-wrap-shadow) * 18% ), transparent ); }
-/*	The mode of the page; the ground dark keeps its own (Nino.css)	*/
-.header-wrap:not( [class$="--ground-dark"], [class*="--ground-dark "] ) { color-scheme: var(--brand-scheme); }
 .header-wrap--height-60 { min-height: 60vh; }
 .header-wrap--height-80 { min-height: 80vh; }
 .header-wrap--height-100 { min-height: 100vh; min-height: 100svh; }
