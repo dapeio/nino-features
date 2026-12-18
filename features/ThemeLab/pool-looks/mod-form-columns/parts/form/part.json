@@ -1,0 +1,12 @@
+{
+	"contract": "forms@^2.0",
+	"mods": {
+		"form": {
+			"columns": {
+				"tokens": {
+					"form.columns": "2"
+				}
+			}
+		}
+	}
+}

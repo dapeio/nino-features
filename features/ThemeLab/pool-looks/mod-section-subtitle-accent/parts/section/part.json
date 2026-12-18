@@ -1,0 +1,13 @@
+{
+	"contract": "basis@^1.0",
+	"mods": {
+		"section-subtitle": {
+			"accent": {
+				"tokens": {
+					"section-subtitle.colour": "accent",
+					"section-subtitle.weight": "600"
+				}
+			}
+		}
+	}
+}

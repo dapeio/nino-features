@@ -1,2 +1,0 @@
-/*	Ticker, muted logos: the whole track in grey and a little transparent, so that a row of pictures of customers is calm. A text in the row stays above the contrast it needs on every ground, which sets the lowest opacity	*/
-.ticker--look-mono .ticker-track { filter: grayscale( 1 ); opacity: .8; }

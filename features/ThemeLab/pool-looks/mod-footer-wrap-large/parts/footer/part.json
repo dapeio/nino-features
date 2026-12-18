@@ -1,0 +1,12 @@
+{
+	"contract": "basis@^1.0",
+	"mods": {
+		"footer-wrap": {
+			"large": {
+				"tokens": {
+					"footer-wrap.size": "115%"
+				}
+			}
+		}
+	}
+}

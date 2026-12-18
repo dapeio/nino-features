@@ -1,6 +1,0 @@
-/*	Image, black and white: the picture and its caption drained of colour; the pointer brings the colour back, which is the one change at the pointer, so the resting state is the look. The fade runs only where the reader has not asked for less motion	*/
-.image--look-mono { filter: grayscale( 1 ); }
-.image--look-mono:hover { filter: none; }
-@media (prefers-reduced-motion: no-preference) {
-	.image--look-mono { transition: filter var(--page-motion); }
-}

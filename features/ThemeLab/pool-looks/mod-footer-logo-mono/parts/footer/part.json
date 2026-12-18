@@ -1,0 +1,13 @@
+{
+	"contract": "basis@^1.0",
+	"mods": {
+		"footer-logo": {
+			"mono": {
+				"tokens": {
+					"footer-logo.grayscale": "1",
+					"footer-logo.opacity": ".6"
+				}
+			}
+		}
+	}
+}

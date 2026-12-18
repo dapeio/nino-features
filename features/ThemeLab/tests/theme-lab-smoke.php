@@ -1277,13 +1277,13 @@ $caps = [ 'tokens' => [ 'section-title.transform' => 'uppercase' ] ];
 $bold = [ 'tokens' => [ 'section-title.weight' => '800' ] ];
 
 $title = $listed( 'section-title' );
-check( 'the list gives each component its additions - none to begin with - and the axes of the kernel that hold a word, in the order of the kernel, each with its words', ( $title['mods'] ?? null ) === [] && array_column( $title['axes'] ?? [], 'axis' ) === [ 'density', 'size', 'corner', 'type', 'colour', 'depth', 'layout', 'fill', 'line' ]
+check( 'the list gives each component its additions - none to begin with - and the axes of the kernel that hold a word, in the order of the kernel, each with its words', ( $title['mods'] ?? null ) === [] && array_column( $title['axes'] ?? [], 'axis' ) === array_keys( array_filter( \Nino\Components::MODS, static fn( array $words ): bool => $words !== [] ) )
 	&& array_column( $title['axes'], 'words', 'axis' ) === array_filter( \Nino\Components::MODS, static fn( array $words ): bool => $words !== [] ) );
 $coveredOf = static fn( array $component ): array => array_filter( array_column( $component['axes'], 'covered', 'axis' ) );
 check( '...with the words an attribute of the component says already, word by word: section-title has size for small and large, section-row has gap for dense and airy and halign for center and spread, a wrap has none',
 	$coveredOf( $title ) === [ 'size' => [ 'small' => 'size', 'large' => 'size' ] ] && $coveredOf( $listed( 'section-row' ) ) === [ 'density' => [ 'dense' => 'gap', 'airy' => 'gap' ], 'layout' => [ 'center' => 'halign', 'spread' => 'halign' ] ] && $coveredOf( $listed( 'section-wrap' ) ) === [] );
-check( '...an axis is covered for a word and offered for the others: button-group has align for center and not for stacked, spread and columns; button has tone for quiet and not for accent and ink',
-	$coveredOf( $listed( 'section-col' ) )['layout'] === [ 'center' => 'align' ] && array_column( $listed( 'section-col' )['axes'], 'words', 'axis' )['layout'] === [ 'center', 'stacked', 'spread', 'columns' ] );
+check( '...an axis is covered for a word and offered for the others: section-col has align for center and not for the other words of the layout',
+	$coveredOf( $listed( 'section-col' ) )['layout'] === [ 'center' => 'align' ] && array_column( $listed( 'section-col' )['axes'], 'words', 'axis' )['layout'] === \Nino\Components::MODS['layout'] );
 [ , $list ] = labCall( $app, 'list' );
 $pageComponent = array_column( array_column( $list['looks'], null, 'group' )['page']['components'], null, 'component' )['page'];
 check( 'the page has no additions and no axis', ( $pageComponent['mods'] ?? null ) === [] && ( $pageComponent['axes'] ?? null ) === [] );

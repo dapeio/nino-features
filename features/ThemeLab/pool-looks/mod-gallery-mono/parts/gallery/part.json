@@ -1,0 +1,12 @@
+{
+	"contract": "gallery@^2.0",
+	"mods": {
+		"gallery": {
+			"mono": {
+				"tokens": {
+					"gallery.grayscale": "1"
+				}
+			}
+		}
+	}
+}

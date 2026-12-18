@@ -1,0 +1,13 @@
+{
+	"contract": "gallery@^2.0",
+	"mods": {
+		"gallery": {
+			"dense": {
+				"tokens": {
+					"gallery.gap": "25%",
+					"gallery.radius": "0"
+				}
+			}
+		}
+	}
+}

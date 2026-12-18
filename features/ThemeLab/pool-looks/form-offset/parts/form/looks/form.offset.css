@@ -1,2 +1,0 @@
-/*	Form, offset: the fields and the button in a frame of twice the line in the ink and a hard shadow of the small space, with square corners that are the value of a token, in the part.json of the look; the ring of a field in use lies over the edge of the shadow and stays in sight	*/
-.form--look-offset .form-control, .form--look-offset .form-submit { border: calc( var(--page-line) * 2 ) solid var(--brand-ink); box-shadow: var(--page-space-1) var(--page-space-1) 0 var(--brand-ink); }

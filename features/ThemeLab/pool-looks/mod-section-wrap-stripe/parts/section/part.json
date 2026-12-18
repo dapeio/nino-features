@@ -1,0 +1,13 @@
+{
+	"contract": "basis@^1.0",
+	"mods": {
+		"section-wrap": {
+			"stripe": {
+				"tokens": {
+					"section-wrap.rule": "6",
+					"section-wrap.rule-colour": "accent"
+				}
+			}
+		}
+	}
+}

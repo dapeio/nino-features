@@ -1,0 +1,12 @@
+{
+	"contract": "basis@^1.0",
+	"mods": {
+		"footer-nav": {
+			"stacked": {
+				"tokens": {
+					"footer-nav.direction": "column"
+				}
+			}
+		}
+	}
+}

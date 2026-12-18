@@ -1,4 +1,0 @@
-/*	Footer legal line, centred: the notice and the links stand one below the other and in the middle; the notice has its end margin set to zero, as the part pushes it to the start with an auto margin	*/
-.footer-legal--look-centred { flex-direction: column; align-items: center; text-align: center; }
-.footer-legal--look-centred .footer-legal-copyright { margin-inline-end: 0; }
-.footer-legal--look-centred .footer-legal-pages { justify-content: center; }

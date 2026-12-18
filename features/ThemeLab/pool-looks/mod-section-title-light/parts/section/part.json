@@ -1,0 +1,14 @@
+{
+	"contract": "basis@^1.0",
+	"mods": {
+		"section-title": {
+			"light": {
+				"tokens": {
+					"section-title.leading": "1.25",
+					"section-title.tracking": "0.01em",
+					"section-title.weight": "300"
+				}
+			}
+		}
+	}
+}

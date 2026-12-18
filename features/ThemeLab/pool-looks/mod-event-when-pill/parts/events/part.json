@@ -1,0 +1,13 @@
+{
+	"contract": "events@^2.0",
+	"mods": {
+		"event-when": {
+			"pill": {
+				"tokens": {
+					"event-when.radius": "999px",
+					"event-when.space": "200%"
+				}
+			}
+		}
+	}
+}

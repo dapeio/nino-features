@@ -1,0 +1,13 @@
+{
+	"contract": "gallery@^2.0",
+	"mods": {
+		"gallery": {
+			"circle": {
+				"tokens": {
+					"gallery.radius": "999px",
+					"gallery.ratio": "square"
+				}
+			}
+		}
+	}
+}

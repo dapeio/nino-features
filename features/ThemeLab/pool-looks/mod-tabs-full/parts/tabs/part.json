@@ -1,0 +1,12 @@
+{
+	"contract": "tabs@^1.0",
+	"mods": {
+		"tabs": {
+			"full": {
+				"tokens": {
+					"tabs.width": "equal"
+				}
+			}
+		}
+	}
+}

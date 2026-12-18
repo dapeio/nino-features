@@ -1,0 +1,12 @@
+{
+	"contract": "basis@^1.0",
+	"mods": {
+		"icon": {
+			"bold": {
+				"tokens": {
+					"icon.stroke": "3"
+				}
+			}
+		}
+	}
+}

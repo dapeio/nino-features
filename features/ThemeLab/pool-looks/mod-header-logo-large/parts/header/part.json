@@ -1,0 +1,13 @@
+{
+	"contract": "basis@^1.0",
+	"mods": {
+		"header-logo": {
+			"large": {
+				"tokens": {
+					"header-logo.height": "150%",
+					"header-logo.size": "140%"
+				}
+			}
+		}
+	}
+}

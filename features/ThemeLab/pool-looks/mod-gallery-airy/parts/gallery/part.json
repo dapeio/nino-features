@@ -1,0 +1,12 @@
+{
+	"contract": "gallery@^2.0",
+	"mods": {
+		"gallery": {
+			"airy": {
+				"tokens": {
+					"gallery.gap": "250%"
+				}
+			}
+		}
+	}
+}

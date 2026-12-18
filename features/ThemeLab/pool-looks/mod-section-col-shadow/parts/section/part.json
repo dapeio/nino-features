@@ -1,0 +1,12 @@
+{
+	"contract": "basis@^1.0",
+	"mods": {
+		"section-col": {
+			"shadow": {
+				"tokens": {
+					"section-col.shadow": "1"
+				}
+			}
+		}
+	}
+}

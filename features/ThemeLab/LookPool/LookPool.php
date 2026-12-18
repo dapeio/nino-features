@@ -380,6 +380,9 @@ namespace Nino\Modules\ThemeLab {
 					$out['reason'] = 'the key of an entry that holds an addition is '. self::MOD_KEY. '<component>-<word>';
 				else if( $out['axis'] === '' )
 					$out['reason'] = '"'. $out['word']. '" is no addition: the words are those of the kernel';
+				// A word an attribute of the component says already is no addition of it: the screen would offer the one thing twice, so the lab makes none either (Feature::ATTRIBUTE_MODS)
+				else if( isset( Feature::ATTRIBUTE_MODS[$out['component']][$out['word']] ) === true )
+					$out['reason'] = '"'. $out['word']. '" is no addition of "'. $out['component']. '": its attribute "'. Feature::ATTRIBUTE_MODS[$out['component']][$out['word']]. '" says it';
 				else
 					$out['reason'] = BlockPool::partsProblem( $appData, $key, $folder, self::PART_KEYS_MOD );
 

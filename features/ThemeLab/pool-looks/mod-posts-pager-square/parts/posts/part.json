@@ -1,0 +1,12 @@
+{
+	"contract": "posts@^2.0",
+	"mods": {
+		"posts-pager": {
+			"square": {
+				"tokens": {
+					"posts-pager.radius": "0"
+				}
+			}
+		}
+	}
+}

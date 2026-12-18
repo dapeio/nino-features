@@ -1,0 +1,13 @@
+{
+	"contract": "basis@^1.0",
+	"mods": {
+		"text": {
+			"columns": {
+				"tokens": {
+					"text.columns": "2",
+					"text.measure": "170%"
+				}
+			}
+		}
+	}
+}

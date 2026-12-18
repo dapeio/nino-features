@@ -1,0 +1,13 @@
+{
+	"contract": "forms@^2.0",
+	"mods": {
+		"form": {
+			"large": {
+				"tokens": {
+					"form.gap": "150%",
+					"form.size": "115%"
+				}
+			}
+		}
+	}
+}

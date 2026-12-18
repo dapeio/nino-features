@@ -1,0 +1,14 @@
+{
+	"contract": "basis@^1.0",
+	"mods": {
+		"accordion-item": {
+			"large": {
+				"tokens": {
+					"accordion-item.pad": "150%",
+					"accordion-item.size": "125%",
+					"accordion-item.weight": "400"
+				}
+			}
+		}
+	}
+}

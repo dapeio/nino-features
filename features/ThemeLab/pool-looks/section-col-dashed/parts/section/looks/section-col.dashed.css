@@ -1,2 +1,0 @@
-/*	Column, dashed: a dashed frame in the ink round the column, with the corners of the token and the padding of the column; the dashes are as thick as the line of the column, which a token widens	*/
-.section-col--look-dashed { padding: var(--section-col--inset); border: var(--section-col-line) dashed var(--brand-ink); border-radius: var(--section-col-radius); }

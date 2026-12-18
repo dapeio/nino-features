@@ -1,0 +1,13 @@
+{
+	"contract": "collections@^1.0",
+	"mods": {
+		"collection-list": {
+			"columns": {
+				"tokens": {
+					"collection-list.columns": "2",
+					"collection-list.display": "block"
+				}
+			}
+		}
+	}
+}

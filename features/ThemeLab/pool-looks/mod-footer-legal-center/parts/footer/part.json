@@ -1,0 +1,12 @@
+{
+	"contract": "basis@^1.0",
+	"mods": {
+		"footer-legal": {
+			"center": {
+				"tokens": {
+					"footer-legal.direction": "column"
+				}
+			}
+		}
+	}
+}

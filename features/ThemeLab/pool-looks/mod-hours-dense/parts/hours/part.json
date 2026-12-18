@@ -1,0 +1,12 @@
+{
+	"contract": "hours@^2.0",
+	"mods": {
+		"hours": {
+			"dense": {
+				"tokens": {
+					"hours.row-gap": "50%"
+				}
+			}
+		}
+	}
+}

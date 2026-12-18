@@ -1,0 +1,14 @@
+{
+	"contract": "basis@^1.0",
+	"mods": {
+		"button": {
+			"caps": {
+				"tokens": {
+					"button.tracking": ".1rem",
+					"button.transform": "uppercase",
+					"button.weight": "700"
+				}
+			}
+		}
+	}
+}

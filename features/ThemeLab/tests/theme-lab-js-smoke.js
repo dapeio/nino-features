@@ -55,37 +55,66 @@ const themeRelative = path.relative( root, path.join( themeDir, 'assets/admin.js
 const themeWords = fills( path.relative( root, path.join( themeDir, 'text/en_US.php' ) ) );
 const copy = function( value ) { return JSON.parse( JSON.stringify( value ) ) };
 
-// The words of the additions are those of the builder, in both languages: an axis as it is written there, a word in the lower case the labs of this panel have
-check( 'the twelve axes and the 26 words of the additions are the same words in the lab as in the builder - in German and in English - where a word of the lab is written in lower case', ( function() {
+// The additions of the kernel: the axes and the words of each, as the kernel says them (one process, no copy of the list here)
+const KERNEL_MODS = JSON.parse( require( 'child_process' ).execFileSync( 'php', [ '-r', 'require $argv[1]. "/_nino/Nino.php"; echo json_encode( \\Nino\\Components::MODS );', root ], { encoding : 'utf8' } ) );
+const KERNEL_AXES = Object.keys( KERNEL_MODS );
+const KERNEL_WORDS = [].concat.apply( [], KERNEL_AXES.map( function( axis ) { return KERNEL_MODS[axis] } ) );
+
+// The lab says every axis and every word of the kernel in both languages, and no axis or word the kernel has not
+check( 'the lab has a text for every axis and every word of the additions of the kernel in German and in English, and for no other', KERNEL_AXES.length > 0 && KERNEL_WORDS.length > 0 && [ 'en', 'de' ].every( function( language ) {
+
+	const axes = [];
+	const words = [];
+
+	Object.keys( own[language] ).forEach( function( key ) {
+
+		const axis = /^\/_admin\/theme-lab\/mod-axis\/([a-z]+)$/.exec( key );
+		const word = /^\/_admin\/theme-lab\/mod-word\/([a-z0-9]+(?:-[a-z0-9]+)*)$/.exec( key );
+
+		if( axis !== null && own[language][key] !== '' )
+			axes.push( axis[1] );
+		else if( word !== null && own[language][key] !== '' )
+			words.push( word[1] );
+	} );
+
+	return axes.sort().join() === KERNEL_AXES.slice().sort().join() && words.sort().join() === KERNEL_WORDS.slice().sort().join();
+} ) );
+
+// The words of the additions are those of the builder, in both languages: an axis as it is written there, a word in the lower case the labs of this panel have - where the builder has the text; the builder's own suite holds that it has them all
+check( 'every axis and word of the additions that the builder has a text for is the same word in the lab as in the builder - in German and in English - where a word of the lab is written in lower case', ( function() {
 
 	const builder = { en : fills( path.relative( root, path.join( featureDir, '../Builder/text/en_US.php' ) ) ), de : fills( path.relative( root, path.join( featureDir, '../Builder/text/de_DE.php' ) ) ) };
-	let axes = 0;
-	let wordsSeen = 0;
+	let compared = 0;
 	const unlike = [];
 
 	[ 'en', 'de' ].forEach( function( language ) {
 
-		Object.keys( own[language] ).forEach( function( key ) {
+		KERNEL_AXES.forEach( function( axis ) {
 
-			const axis = /^\/_admin\/theme-lab\/mod-axis\/([a-z]+)$/.exec( key );
-			const word = /^\/_admin\/theme-lab\/mod-word\/([a-z]+)$/.exec( key );
+			const there = builder[language]['/_admin/builder/mod/axis-'+ axis];
 
-			if( axis !== null ) {
-				axes++;
+			if( there !== undefined ) {
+				compared++;
 
-				if( builder[language]['/_admin/builder/mod/axis-'+ axis[1]] !== own[language][key] )
-					unlike.push( key );
+				if( there !== own[language]['/_admin/theme-lab/mod-axis/'+ axis] )
+					unlike.push( axis );
 			}
-			else if( word !== null ) {
-				wordsSeen++;
+		} );
 
-				if( String( builder[language]['/_admin/builder/mod/word-'+ word[1]] ).toLowerCase() !== own[language][key].toLowerCase() )
-					unlike.push( key );
+		KERNEL_WORDS.forEach( function( word ) {
+
+			const there = builder[language]['/_admin/builder/mod/word-'+ word];
+
+			if( there !== undefined ) {
+				compared++;
+
+				if( String( there ).toLowerCase() !== String( own[language]['/_admin/theme-lab/mod-word/'+ word] ).toLowerCase() )
+					unlike.push( word );
 			}
 		} );
 	} );
 
-	return axes === 24 && wordsSeen === 52 && unlike.length === 0;
+	return compared > 0 && unlike.length === 0;
 } )() );
 
 // The keys the script asked for while the suites ran

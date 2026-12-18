@@ -1118,7 +1118,7 @@ $bold = $row( $entries, 'mod-button-bold' );
 $boldLook = $row( $entries, 'button-bold' );
 check( 'the list has the addition bold of the button and the look bold of the button side by side, each once: the entry of the addition is of its kind, axis and word, has no look, no labels, is the project\'s own and covers nothing',
 	$status === 200 && count( array_filter( $entries, static fn( array $one ): bool => $one['component'] === 'button' && ( $one['look'] === 'bold' || $one['word'] === 'bold' ) ) ) === 2
-	&& ( $bold['kind'] ?? '' ) === 'mod' && ( $bold['axis'] ?? '' ) === 'type' && ( $bold['word'] ?? '' ) === 'bold' && ( $bold['look'] ?? 'x' ) === '' && ( $bold['labels'] ?? 'x' ) === [] && ( $bold['own'] ?? null ) === true && ( $bold['covers'] ?? null ) === false
+	&& ( $bold['kind'] ?? '' ) === 'mod' && ( $bold['axis'] ?? '' ) === (string) array_key_first( array_filter( \Nino\Components::MODS, static fn( array $words ): bool => in_array( 'bold', $words, true ) === true ) ) && ( $bold['word'] ?? '' ) === 'bold' && ( $bold['look'] ?? 'x' ) === '' && ( $bold['labels'] ?? 'x' ) === [] && ( $bold['own'] ?? null ) === true && ( $bold['covers'] ?? null ) === false
 	&& ( $bold['reason'] ?? 'x' ) === '' && ( $bold['has'] ?? null ) === false && ( $bold['same'] ?? null ) === false && ( $bold['group'] ?? '' ) === 'button' && ( $bold['component'] ?? '' ) === 'button' && ( $bold['componentLabel'] ?? '' ) !== '' );
 check( '...and the look bold keeps its key, its kind and its delivery: it is not covered, it covers nothing', ( $boldLook['kind'] ?? '' ) === 'look' && ( $boldLook['look'] ?? '' ) === 'bold' && ( $boldLook['word'] ?? 'x' ) === '' && ( $boldLook['own'] ?? null ) === false && ( $boldLook['covers'] ?? null ) === false && ( $boldLook['reason'] ?? 'x' ) === '' );
 check( 'a look has no key that begins with mod-: every delivered key the checkout brings that begins with it holds an addition and no look, so that no addition ever covers a delivered look',
@@ -1154,6 +1154,31 @@ check( 'a word the kernel has not says so', str_contains( $reasons['mod-button-n
 check( 'a word of the schema of a component that is no word of the kernel is no addition', str_contains( $reasons['mod-section-col-card'], 'is no addition' ) === true );
 check( 'an entry of an addition under another key than its own, and an entry of a look under a key of the additions, are refused with the key as the reason', str_contains( $reasons['mod-wrong-key'], 'is '. LookPool::MOD_KEY ) === true && str_contains( $reasons['mod-looks-key'], 'does not begin with '. LookPool::MOD_KEY ) === true );
 foreach( array_keys( $refusedMods ) as $key )
+	lookRemove( $own. '/'. $key );
+
+// A word an attribute of the component says already (ThemeLab::ATTRIBUTE_MODS) is no addition of it, whatever else the entry is: neither listed as good nor imported. The entries are good in every other respect
+$byAttribute = [
+	'mod-button-large'	=> $modEntry( 'button', 'large', [ 'button.height' => '125%' ] ),
+	'mod-button-quiet'	=> $modEntry( 'button', 'quiet', [ 'button.weight' => '300' ] ),
+	// A component that is not its group: the list of the words is the component's, the group is the folder of its part
+	'mod-button-group-center'	=> $modEntry( 'button-group', 'center', [ 'button-group.direction' => 'column' ], 'button' ),
+];
+
+foreach( $byAttribute as $key => $files )
+	lookPut( $own. '/'. $key, $files );
+
+[ , $listAttribute ] = $call( 'lookpool-list' );
+$workingAttribute = $working();
+[ $statusLarge, $takenLarge ] = $take( 'mod-button-large' );
+[ $statusQuiet ] = $take( 'mod-button-quiet' );
+[ $statusGroup ] = $take( 'mod-button-group-center' );
+check( 'an entry whose word an attribute of the component says is listed with a reason, with the attribute in it, and is not offered as one to import',
+	( $row( $listAttribute['entries'], 'mod-button-large' )['reason'] ?? '' ) !== '' && str_contains( (string) ( $row( $listAttribute['entries'], 'mod-button-large' )['reason'] ?? '' ), ThemeLab::ATTRIBUTE_MODS['button']['large'] ) === true
+	&& ( $row( $listAttribute['entries'], 'mod-button-quiet' )['reason'] ?? '' ) !== '' && ( $row( $listAttribute['entries'], 'mod-button-group-center' )['reason'] ?? '' ) !== '' && ( $row( $listAttribute['entries'], 'mod-button-large' )['has'] ?? null ) === false );
+check( '...and it is not taken: 400, the entry is not valid, and the working theme is as it was', $statusLarge === 400 && $statusQuiet === 400 && $statusGroup === 400 && ( $takenLarge['code'] ?? '' ) === 'theme-lab_pool_look_invalid' && $working() === $workingAttribute );
+check( 'a word of the same axis that no attribute says is still an addition of the component', ( $row( $listAttribute['entries'], 'mod-button-bold' )['reason'] ?? 'x' ) === '' );
+
+foreach( array_keys( $byAttribute ) as $key )
 	lookRemove( $own. '/'. $key );
 
 // The addition has no tile: its state is its own, and nothing is drawn or written

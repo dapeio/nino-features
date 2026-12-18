@@ -1,2 +1,0 @@
-/*	Tabs, full width: the labels share the width of the bar in equal parts and their words stand in the middle of each. A label never gets narrower than its words, so a bar of many long labels rolls as the standard look does	*/
-.tabs--look-justified .tabs-tab { flex: 1 1 0; text-align: center; }

@@ -1,0 +1,12 @@
+{
+	"contract": "hours@^2.0",
+	"mods": {
+		"hours": {
+			"full": {
+				"tokens": {
+					"hours.width": "200%"
+				}
+			}
+		}
+	}
+}

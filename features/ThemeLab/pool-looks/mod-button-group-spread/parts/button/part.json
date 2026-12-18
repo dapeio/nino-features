@@ -1,0 +1,13 @@
+{
+	"contract": "basis@^1.0",
+	"mods": {
+		"button-group": {
+			"spread": {
+				"tokens": {
+					"button-group.justify": "space-between",
+					"button-group.width": "stretch"
+				}
+			}
+		}
+	}
+}

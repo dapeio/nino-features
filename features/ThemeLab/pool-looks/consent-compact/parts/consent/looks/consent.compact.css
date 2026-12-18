@@ -1,4 +1,0 @@
-/*	Consent, compact: half the space inside (the token) and a smaller type, with the gaps between the parts and the room above and below a button cut to the smallest step; a button stays as high as the least a target may be, so that the banner is tighter without a choice that is hard to hit	*/
-.consent--look-compact { gap: var(--page-space-1); font-size: calc( var(--page-text-1) * .9 ); }
-.consent--look-compact .consent-actions { gap: var(--page-space-1); }
-.consent--look-compact .consent-button { padding-block: var(--page-space-1); }

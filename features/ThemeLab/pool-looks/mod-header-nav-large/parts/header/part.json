@@ -1,0 +1,14 @@
+{
+	"contract": "basis@^1.0",
+	"mods": {
+		"header-nav": {
+			"large": {
+				"tokens": {
+					"header-nav.font": "title",
+					"header-nav.gap": "125%",
+					"header-nav.size": "125%"
+				}
+			}
+		}
+	}
+}

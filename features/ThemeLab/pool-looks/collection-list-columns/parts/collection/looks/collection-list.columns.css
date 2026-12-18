@@ -1,5 +1,0 @@
-/*	List, two columns: from a page of this width on the rows flow into two columns. The list is a block there, because the column count has no effect on a flex container; a row is not split between the columns and keeps the gap token as the space below it. A narrower page keeps the single column	*/
-@media (min-width: 768px) {
-	.collection-list--look-columns { display: block; column-count: 2; column-gap: var(--page-space-5); }
-	.collection-list--look-columns > .collection-list-row { break-inside: avoid; margin-block-end: var(--collection-list-gap); }
-}

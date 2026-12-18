@@ -1,0 +1,14 @@
+{
+	"contract": "forms@^2.0",
+	"mods": {
+		"form": {
+			"quiet": {
+				"tokens": {
+					"form.label-colour": "ink-quiet",
+					"form.label-size": "87.5%",
+					"form.label-weight": "400"
+				}
+			}
+		}
+	}
+}

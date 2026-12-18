@@ -1,0 +1,13 @@
+{
+	"contract": "basis@^1.0",
+	"mods": {
+		"button": {
+			"bold": {
+				"tokens": {
+					"button.line": "300%",
+					"button.weight": "800"
+				}
+			}
+		}
+	}
+}

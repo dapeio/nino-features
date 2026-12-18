@@ -1,0 +1,13 @@
+{
+	"contract": "basis@^1.0",
+	"mods": {
+		"text": {
+			"lead": {
+				"tokens": {
+					"text.measure": "60ch",
+					"text.size": "130%"
+				}
+			}
+		}
+	}
+}

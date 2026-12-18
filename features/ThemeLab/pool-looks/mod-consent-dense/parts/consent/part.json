@@ -1,0 +1,15 @@
+{
+	"contract": "consent@^2.0",
+	"mods": {
+		"consent": {
+			"dense": {
+				"tokens": {
+					"consent.button-pad": ".25rem",
+					"consent.gap": "50%",
+					"consent.size": "90%",
+					"consent.space": "50%"
+				}
+			}
+		}
+	}
+}

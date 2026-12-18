@@ -1,0 +1,12 @@
+{
+	"contract": "newsletter@^2.0",
+	"mods": {
+		"newsletter-signup": {
+			"pill": {
+				"tokens": {
+					"newsletter-signup.radius": "999px"
+				}
+			}
+		}
+	}
+}

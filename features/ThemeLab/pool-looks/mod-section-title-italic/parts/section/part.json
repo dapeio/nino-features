@@ -1,0 +1,13 @@
+{
+	"contract": "basis@^1.0",
+	"mods": {
+		"section-title": {
+			"italic": {
+				"tokens": {
+					"section-title.style": "italic",
+					"section-title.weight": "400"
+				}
+			}
+		}
+	}
+}

@@ -1,0 +1,13 @@
+{
+	"contract": "hours@^2.0",
+	"mods": {
+		"hours": {
+			"airy": {
+				"tokens": {
+					"hours.days": "125%",
+					"hours.row-gap": "300%"
+				}
+			}
+		}
+	}
+}

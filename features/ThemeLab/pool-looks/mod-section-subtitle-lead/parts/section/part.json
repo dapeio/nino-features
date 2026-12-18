@@ -1,0 +1,13 @@
+{
+	"contract": "basis@^1.0",
+	"mods": {
+		"section-subtitle": {
+			"lead": {
+				"tokens": {
+					"section-subtitle.colour": "ink",
+					"section-subtitle.size": "125%"
+				}
+			}
+		}
+	}
+}

@@ -1,0 +1,13 @@
+{
+	"contract": "ticker@^2.0",
+	"mods": {
+		"ticker": {
+			"mono": {
+				"tokens": {
+					"ticker.grayscale": "1",
+					"ticker.opacity": ".8"
+				}
+			}
+		}
+	}
+}

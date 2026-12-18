@@ -1,0 +1,12 @@
+{
+	"contract": "protected@^2.0",
+	"mods": {
+		"protected-form": {
+			"pill": {
+				"tokens": {
+					"protected-form.radius": "999px"
+				}
+			}
+		}
+	}
+}

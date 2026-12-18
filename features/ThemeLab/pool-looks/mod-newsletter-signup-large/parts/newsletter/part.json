@@ -1,0 +1,12 @@
+{
+	"contract": "newsletter@^2.0",
+	"mods": {
+		"newsletter-signup": {
+			"large": {
+				"tokens": {
+					"newsletter-signup.size": "115%"
+				}
+			}
+		}
+	}
+}

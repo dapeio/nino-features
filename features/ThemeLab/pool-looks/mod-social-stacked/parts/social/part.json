@@ -1,0 +1,12 @@
+{
+	"contract": "social@^2.0",
+	"mods": {
+		"social": {
+			"stacked": {
+				"tokens": {
+					"social.direction": "column"
+				}
+			}
+		}
+	}
+}

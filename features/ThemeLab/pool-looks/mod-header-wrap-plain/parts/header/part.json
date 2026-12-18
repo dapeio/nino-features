@@ -1,0 +1,12 @@
+{
+	"contract": "basis@^1.0",
+	"mods": {
+		"header-wrap": {
+			"plain": {
+				"tokens": {
+					"header-wrap.line": "0"
+				}
+			}
+		}
+	}
+}

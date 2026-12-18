@@ -1,2 +1,0 @@
-/*	Column, glow: a surface on the ground base with a line of the accent, half of it, and a soft glow of the accent round it, as wide as the third space; the padding is the one the ground gives	*/
-.section-col--look-glow { border: var(--section-col-line) solid color-mix( in srgb, var(--brand-accent) 50%, transparent ); border-radius: var(--section-col-radius); box-shadow: 0 0 var(--page-space-4) color-mix( in srgb, var(--brand-accent) 35%, transparent ); }

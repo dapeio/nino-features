@@ -1,0 +1,12 @@
+{
+	"contract": "basis@^1.0",
+	"mods": {
+		"image": {
+			"round": {
+				"tokens": {
+					"image.radius": "999px"
+				}
+			}
+		}
+	}
+}

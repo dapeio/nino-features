@@ -1,2 +1,0 @@
-/*	Button group, stacked: the buttons stand one under the other over the whole width of the column; the group stretches itself, as a group is only as wide as its widest button otherwise, and the alignment of the group gives way	*/
-.button-group--look-stacked { flex-direction: column; align-self: stretch; }

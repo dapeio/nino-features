@@ -1,0 +1,13 @@
+{
+	"contract": "basis@^1.0",
+	"mods": {
+		"button-group": {
+			"stacked": {
+				"tokens": {
+					"button-group.direction": "column",
+					"button-group.width": "stretch"
+				}
+			}
+		}
+	}
+}

@@ -1,2 +1,0 @@
-/*	Column, instant photo: a light surface on the ground base with a line and a shadow, turned a little against the clock, with the padding of the column at the sides and the top and twice that at the bottom, where a print has its wide margin; the square corners are a value of a token	*/
-.section-col--look-polaroid { padding-block-end: calc( var(--section-col--inset) * 2 ); border: var(--section-col-line) solid var(--brand-line); box-shadow: 0 var(--page-space-1) var(--page-space-3) color-mix( in srgb, var(--brand-ink) 25%, transparent ); rotate: -1.5deg; }

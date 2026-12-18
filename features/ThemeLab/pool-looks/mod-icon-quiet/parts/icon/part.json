@@ -1,0 +1,12 @@
+{
+	"contract": "basis@^1.0",
+	"mods": {
+		"icon": {
+			"quiet": {
+				"tokens": {
+					"icon.colour": "ink-quiet"
+				}
+			}
+		}
+	}
+}
