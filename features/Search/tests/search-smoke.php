@@ -354,6 +354,52 @@ $appData['./nino/callbacks'][\Nino\Modules\Search::HIT] = [];
 \Nino\Callbacks::registerCallback( $appData, \Nino\Modules\Search::HIT. '/articles', static function( array &$appData, array $hit ): array { $hit['url'] = '/read/of-the-type'; return $hit; } );
 check( 'the callback of one type reaches the list as it reaches the endpoint', str_contains( $draw( '[search-results /articles][text .url][/search-results]' ), '/read/of-the-type' ) === true );
 $appData['./nino/callbacks'][\Nino\Modules\Search::HIT. '/articles'] = [];
+
+// The hits are the rounds of the kernel's loop: they count in its budget with the loops inside them, those loops are marked by a filter above the list, and a hit whose type has a field of its own called link or url, empty, keeps the language it is in where the address is put in its place
+\Nino\Features::activate( $appData, 'collections' );
+$appData['/nino/modules'] = (array) ( \Nino\Filesystem::getFileContent( $appData, '/config.php', [] )['/nino/modules'] ?? [] );
+unset( $appData['./nino/features/all'], $appData['./nino/callbacks'] );
+\Nino\Html::init( $appData );
+\Nino\Features::registerComponents( $appData );
+\Nino\Modules::callModules( $appData, 'init' );
+\Nino\Features::registerParts( $appData );
+$bigRows = [];
+$bigText = [];
+for( $i = 0; $i < 250; $i++ ) {
+	$bigRows['b'. $i] = [];
+	$bigText['b'. $i] = [ 'title' => 'Orbit '. $i ];
+}
+\Nino\Filesystem::putFileContent( $appData, '/elements/big.php', [ 'model' => [ 'title' => $text ], '*' => [ '*' => [] ] + $bigRows, 'de_DE' => $bigText ] );
+$appData['/nino/elements/index']['/big'] = [ 0 => 'title' ];
+\Nino\Modules\Search::createIndexes( $appData, '/big' );
+$visit( [ 'q' => 'orbit' ] );
+$ignored = ninoWarnings();
+$inside = $draw( '[search-results /big limit="100"][collection /big][text .slug][/collection][/search-results]' );
+$said = ninoWarnings();
+check( 'the 100 hits of a list count in the budget with the loop inside them: the rounds of the loop are the 19900 that are left, the budget is used up and the loop says so once',
+	substr_count( $inside, '<div class="text">' ) === 19900 && ( $appData['./nino/loop/rounds'] ?? 0 ) === 20000 && count( $said ) === 1 && str_contains( $said[0], '20000' ) === true );
+$marked = $draw( '[collection-filter by=".title"][search-results /big limit="2"][collection /big limit="1"][text .slug][/collection][/search-results][/collection-filter]' );
+check( 'a loop in the round of a hit under a filter is marked as the loops of a collection are: the filter asks the loop in the round for its value', substr_count( $marked, 'data-collection-value="' ) === 2 );
+$appData['/nino/elements/index']['/big'] = [];
+unset( $appData['/nino/elements/index']['/big'] );
+$wrapped = [];
+foreach( [ 'link', 'url' ] as $field ) {
+
+	$type = '/lang'. $field;
+	\Nino\Elements::insertElementType( $appData, $type, [ 'title' => $text, $field => $text ] );
+	\Nino\Elements::insertElement( $appData, $type. '/one', [ 'title' => 'Orbit empty', $field => '' ], 'de_DE' );
+	\Nino\Elements::insertElement( $appData, $type. '/two', [ 'title' => 'Orbit given', $field => '/own' ], 'de_DE' );
+	$appData['/nino/elements/index'][$type] = [ 0 => 'title' ];
+	\Nino\Modules\Search::createIndexes( $appData, $type );
+	$appData['./nino/callbacks'][\Nino\Modules\Search::HIT] = [];
+	\Nino\Callbacks::registerCallback( $appData, \Nino\Modules\Search::HIT, static function( array &$appData, array $hit ): array { $hit['url'] = '/read'. $hit['uri']; return $hit; } );
+	$appData['./nino/locales/current'] = 'en_US';
+	$visit( [ 'q' => 'orbit' ] );
+	$wrapped[$field] = [ substr_count( $draw( '[search-results '. $type. '][text .title][/search-results]' ), 'lang="de-DE"' ), substr_count( $draw( '[search-results '. $type. '][text .title][/search-results]' ), 'search-results-hit' ) ];
+	$appData['./nino/locales/current'] = 'de_DE';
+	$appData['./nino/callbacks'][\Nino\Modules\Search::HIT] = [];
+}
+check( 'a hit of a type with an empty field of its own called link, or url, that has an address keeps the language it is in: the box is there for each of the two hits, as it is where the type has no such field', $wrapped === [ 'link' => [ 2, 2 ], 'url' => [ 2, 2 ] ] );
 \Nino\Modules\Search::forget( $appData );
 
 // The block and the demo

@@ -215,7 +215,64 @@ check( 'a title, an author and a summary that spell tags, a call or a fill are t
 	&& str_contains( $hostile, '[template /templates/evil]' ) === true && str_contains( $hostile, '<i>' ) === false );
 $appData['./posts/current'] = '/posts/from-monday';
 check( 'the entry draws nothing for a post that is hidden, and nothing where the address names none', $draw( '[posts-entry]x[/posts-entry]' ) === '' && ( $appData['./posts/current'] = '' ) === '' && $draw( '[posts-entry]x[/posts-entry]' ) === '' );
+
+// The text of a post is its summary in a list and its body on the page of the post itself
+$appData['./posts/current'] = '/posts/first-light';
+$entryText = $draw( '[posts-entry][text .text][/posts-entry]' );
+$listText = $draw( '[posts limit="4"][text .text][/posts]' );
+check( 'the page of a post reads .text as the body of the post and a list as its summary: the two differ',
+	str_contains( $entryText, 'One.' ) === true && str_contains( $entryText, 'How it began.' ) === false && str_contains( $listText, 'How it began.' ) === true && str_contains( $listText, 'One.' ) === false );
+$appData['./posts/current'] = '';
+
+// The box of a post names the language the text of the post is from where that is not the page's: a post in the page's language has none
+$boxCall = '[posts limit="4"][text .title][/posts]';
+$boxesOf = static function() use ( $draw, $boxCall ): array {
+	preg_match_all( '~<div class="posts-box" lang="([^"]*)">~', $draw( $boxCall ), $found );
+	return $found[1];
+};
+$germanBoxes = $boxesOf();
+// One post wholly in the language of the page beside the ones that took their text from another: the boxes differ from round to round
+\Nino\Elements::updateElement( $appData, '/posts/second-wind', [ 'title' => 'Second wind in English', 'summary' => 'It went on in English.' ], 'en_US' );
+unset( $appData['./nino/elements/cache'] );
+$appData['./nino/locales/current'] = 'en_US';
+$boxSection = \Nino\Modules\Posts::section( $appData, 'blog' );
+$boxExpected = array_values( array_filter( array_map( static fn( array $post ): string => is_string( $post['.lang'] ?? null ) === true ? $post['.lang'] : '', array_slice( \Nino\Modules\Posts::posts( $appData, $boxSection ), 0, 4 ) ), static fn( string $lang ): bool => $lang !== '' ) );
+$englishBoxes = $boxesOf();
+$appData['./nino/locales/current'] = 'de_DE';
+check( 'a post that is in the language of the page has no box, and on the page of another language each post that took its text from a language has a box that names it - the one of the post itself, whichever field it took first',
+	$germanBoxes === [] && $englishBoxes === $boxExpected && count( $boxExpected ) === 3 && count( array_unique( $boxExpected ) ) === 1 );
 check( 'a list inside a list draws nothing, so that the rounds are the limit and not its square', substr_count( $draw( '[posts limit="2"][posts limit="2"]z[/posts][/posts]' ), 'z' ) === 0 );
+
+// The rounds of a list are counted in the budget of the loops inside each other (see Elements::ROUNDS): 100 posts with a collection of 250 elements in each would be 25000 rounds
+$budget = ninoSandbox( 'posts-budget' );
+$budget['./nino/filesystem/path'] = $root;
+\Nino\Features::activate( $budget, 'basis' );
+\Nino\Features::activate( $budget, 'collections' );
+\Nino\Features::activate( $budget, 'posts' );
+$bigRows = [];
+$bigText = [];
+for( $i = 0; $i < 250; $i++ ) {
+	$bigRows['b'. $i] = [ 'when' => $ago( 90 + $i ) ];
+	$bigText['b'. $i] = [ 'headline' => 'B'. $i, 'blurb' => 'b' ];
+}
+\Nino\Filesystem::putFileContent( $budget, '/elements/big.php', [ 'model' => [ 'headline' => $text, 'blurb' => $text, 'when' => [ 'type' => 'date' ] ], '*' => [ '*' => [] ] + $bigRows, 'de_DE' => $bigText ] );
+\Nino\Filesystem::putFileContent( $budget, $sections::PATH, [ 'sections' => [ 'big' => [ 'type' => '/big', 'path' => 'big', 'title' => 'headline', 'summary' => 'blurb', 'date' => 'when', 'sort' => '-when', 'image' => '', 'body' => '' ] ] ] );
+unset( $budget['./posts/sections'], $budget['./nino/elements/cache'] );
+$budget['/nino/modules'] = (array) ( \Nino\Filesystem::getFileContent( $budget, '/config.php', [] )['/nino/modules'] ?? [] );
+\Nino\Html::init( $budget );
+\Nino\Features::registerComponents( $budget );
+\Nino\Modules::callModules( $budget, 'init' );
+\Nino\Features::registerParts( $budget );
+$budgetDraw = static function( string $source ) use ( &$budget ): string {
+	return trim( \Nino\Html::renderSource( $budget, $source, [ 'template' => 'page-posts' ] + \Nino\Html::context( $budget ) ) );
+};
+$ignored = ninoWarnings();
+$inside = $budgetDraw( '[posts section="big" limit="100"][collection /big][text .slug][/collection][/posts]' );
+$said = ninoWarnings();
+check( 'the 100 posts of a list count in the budget with the loop inside them: the rounds of the loop are the 19900 that are left, the budget is used up and the loop says so once',
+	substr_count( $inside, '<div class="text">' ) === 19900 && ( $budget['./nino/loop/rounds'] ?? 0 ) === 20000 && count( $said ) === 1 && str_contains( $said[0], '20000' ) === true );
+$filtered = $budgetDraw( '[collection-filter by=".headline"][posts section="big" limit="2"][collection /big limit="1"][text .slug][/collection][/posts][/collection-filter]' );
+check( 'a loop in the round of a list under a filter is marked as the loops of a collection are: the filter asks the loop in the round for its value', substr_count( $filtered, 'data-collection-value="' ) === 2 );
 
 // An element type with fields of its own named url and picture: neither is read for what the section computes
 \Nino\Elements::insertElementType( $appData, '/notes', [ 'headline' => $text, 'blurb' => $text, 'when' => [ 'type' => 'date' ], 'url' => [ 'type' => 'string' ], 'text' => [ 'type' => 'string', 'html' => true ] ] );

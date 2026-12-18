@@ -593,6 +593,28 @@ check( 'an attribute that spells a call, a fill or a quote is the text it is, an
 	&& count( eventsFind( eventsRender( $appData, '[events limit="1" scope="x&quot; onclick=&quot;y"][event-ics .slug][/events]' ), '//*[@onclick]' ) ) === 0 );
 check( 'a list leaves no context of a round behind it', eventsFind( eventsRender( $appData, '[events limit="1"][event-ics .slug][/events][event-ics .slug]' ), '//a' ) !== [] && count( eventsFind( eventsRender( $appData, '[events limit="1"][event-ics .slug][/events][event-ics .slug]' ), '//a' ) ) === 1);
 
+// The rounds of a list are counted in the budget of the loops inside each other (see Elements::ROUNDS): a collection of 2500 elements in each date would be more than the budget
+$loops = eventsBoot( 'events-budget' );
+$loopRows = [];
+$loopText = [];
+for( $i = 0; $i < 2500; $i++ ) {
+	$loopRows['b'. $i] = [];
+	$loopText['b'. $i] = [ 'title' => 'B'. $i ];
+}
+\Nino\Filesystem::putFileContent( $loops, '/elements/big.php', [ 'model' => [ 'title' => [ 'type' => 'string', 'locale' => true ] ], '*' => [ '*' => [] ] + $loopRows, 'de_DE' => $loopText ] );
+\Nino\Features::activate( $loops, 'basis' );
+\Nino\Features::activate( $loops, 'collections' );
+eventsReload( $loops );
+eventsPlant( $loops );
+$dates = count( eventsList( $loops, 'scope="all"' ) );
+$ignored = ninoWarnings();
+$inside = eventsRender( $loops, '[events scope="all"][collection /big][text .slug][/collection][/events]' );
+$said = ninoWarnings();
+check( 'the dates of a list count in the budget with the loop inside them: the rounds of the loop are what is left of it after them, the budget is used up and the loop says so once',
+	$dates > 1 && substr_count( $inside, '<div class="text">' ) === 20000 - $dates && ( $loops['./nino/loop/rounds'] ?? 0 ) === 20000 && count( $said ) === 1 && str_contains( $said[0], '20000' ) === true );
+$marked = eventsRender( $loops, '[collection-filter by=".title"][events scope="all" limit="2"][collection /big limit="1"][text .slug][/collection][/events][/collection-filter]' );
+check( 'a loop in the round of a list under a filter is marked as the loops of a collection are: the filter asks the loop in the round for its value', substr_count( $marked, 'data-collection-value="' ) === 2 );
+
 // --- The chip ---------------------------------------------------------------------------
 
 echo "\n[event-when] - the date in the language of the page\n";

@@ -1051,25 +1051,21 @@ namespace Nino\Modules {
 		 */
 		private static function _loop( array &$appData, array $section, array $posts, array $context, bool $entry = false ): string {
 
-			$nodes = \Nino\Modules\Elements::unid( $appData, (array) $context['children'] );
 			$model = \Nino\Elements::getElementModel( $appData, $section['type'] );
-			$fills = is_array( $context['fills'] ?? null ) === true ? $context['fills'] : [];
-			$round = $context;
 			$html = '';
 
 			$appData[self::DRAWING] = true;
 
 			try {
 
-				foreach( array_values( $posts ) as $index => $post ) {
+				// The mark of a filter goes through to the loops in the rounds; the box takes the language of the post's own '.lang' (the first field taken), which is not the 'lang' of the round
+				$rounds = \Nino\Modules\Elements::rounds( $appData, $section['type'], $posts, $model, (array) $context['children'], $context,
+					function( array $post ) use ( &$appData, $section, $model, $entry ): array {
+						return [ $section['type'], ...self::_shaped( $appData, $section, $model, $post, $entry ) ];
+					}, true );
 
-					[ $element, $shape ] = self::_shaped( $appData, $section, $model, $post, $entry );
-
-					$round['element'] = [ 'uri' => $section['type'], 'id' => $index, 'element' => $element, 'model' => $shape ];
-					$round['fills'] = array_map( 'strval', \Nino\Modules\Elements::fills( $element, $shape, $index ) ) + $fills;
-
-					$html .= self::_boxed( $appData, $post, \Nino\Components::render( $appData, $nodes, $round ) );
-				}
+				foreach( $rounds as $round )
+					$html .= self::_boxed( $appData, $round['element'], $round['html'] );
 			}
 			finally {
 				unset( $appData[self::DRAWING] );

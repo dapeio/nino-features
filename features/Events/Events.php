@@ -466,7 +466,7 @@ namespace Nino\Modules {
 		 *	start, with the date as the element of the round: a component in it reads .title, .start, .slug and the other fields
 		 *	of the date. The loop is the kernel's (\Nino\Modules\Elements::queryLoop(): the query narrows by a field) with the scope,
 		 *	the order and the viewer's visibility applied to what it found, and then offset and limit, which count what the viewer sees.
-		 *	The children are the nodes of the kernel's loop without ids (\Nino\Modules\Elements::unid()), so a component in a round carries none.
+		 *	The rounds are the kernel's (\Nino\Modules\Elements::rounds()), so they count in its budget and a component in a round carries no id.
 		 *	Where nothing is in the scope one line says so
 		 *
 		 *	order is read from the date that is nearest to now: asc is the soonest first, and for past that is the one that
@@ -497,21 +497,14 @@ namespace Nino\Modules {
 				return \Nino\Components::fill( $appData, 'events', $args, $content, [ '[[state]]' => \Nino\Components::escape( self::_word( $appData, '/feature/events/state/'. $scope ) ) ] );
 
 			$model	= \Nino\Elements::getElementModel( $appData, self::TYPE );
-			$nodes	= \Nino\Modules\Elements::unid( $appData, (array) ( $context['children'] ?? [] ) );
-			$fills	= is_array( $context['fills'] ?? null ) === true ? $context['fills'] : [];
-			$round	= $context;
 			$html		= '';
 
-			foreach( array_values( $dates ) as $index => $date ) {
+			// The names of the kernel's example elements, which are the only fields a block may read: .date is the start. The mark of a filter goes through to the loops in the rounds
+			$rounds = \Nino\Modules\Elements::rounds( $appData, self::TYPE, array_column( $dates, 'element' ), $model, (array) ( $context['children'] ?? [] ), $context,
+				static fn( array $element ): array => [ self::TYPE, ...self::_shaped( $element, $model ) ], true );
 
-				// The names of the kernel's example elements, which are the only fields a block may read: .date is the start
-				[ $element, $shape ] = self::_shaped( $date['element'], $model );
-
-				$round['element']	= [ 'uri' => self::TYPE, 'id' => $index, 'element' => $element, 'model' => $shape ];
-				$round['fills']		= array_map( 'strval', \Nino\Modules\Elements::fills( $element, $shape, $index ) ) + $fills;
-
-				$html .= \Nino\Components::render( $appData, $nodes, $round );
-			}
+			foreach( $rounds as $round )
+				$html .= $round['html'];
 
 			return $html;
 		}

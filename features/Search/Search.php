@@ -486,18 +486,19 @@ namespace Nino\Modules {
 			if( $hits === [] )
 				return self::_empty( $appData, $args );
 
-			$nodes = \Nino\Modules\Elements::unid( $appData, (array) $context['children'] );
-			$round = $context;
 			$models = [];
 			$scored = [];
+			$shaped = [];
 			$html = '';
 
 			$appData[self::DRAWING] = true;
 
 			try {
 
-				foreach( $hits as $index => [ $hit, $element ] ) {
+				// The round is the hit's: its type, its fields and its model, so that the loop is given none of them. The mark of a filter goes through to the loops in the rounds
+				$shape = function( array $pair, int $index ) use ( &$appData, &$models, &$scored, &$shaped, $configured ): array {
 
+					[ $hit, $element ] = $pair;
 					$type = (string) $element['.type'];
 
 					// A field of the type called score is the type's: the number of the match is only there where the type has none
@@ -522,13 +523,17 @@ namespace Nino\Modules {
 						$model['url'] = $model['link'] = [ 'type' => 'string' ];
 					}
 
-					$round['element'] = [ 'uri' => $type, 'id' => $index, 'element' => $element, 'model' => $model ];
-					$round['fills'] = array_map( 'strval', \Nino\Modules\Elements::fills( $element, $model, $index ) ) + ( is_array( $context['fills'] ?? null ) === true ? $context['fills'] : [] );
+					$shaped[$index] = $model;
 
-					$drawn = \Nino\Components::render( $appData, $nodes, $round );
-					$lang = self::_lang( $element, $model );
+					return [ $type, $element, $model ];
+				};
 
-					$html .= $lang === '' ? $drawn : strtr( self::$html['hit'], [ '[[lang]]' => $lang, '[[content]]' => $drawn ] );
+				foreach( \Nino\Modules\Elements::rounds( $appData, '', $hits, null, (array) $context['children'], $context, $shape, true ) as $at => $round ) {
+
+					// The model the round was drawn with, which has the address as .url and .link
+					$lang = self::_lang( $round['element'], $shaped[$at] );
+
+					$html .= $lang === '' ? $round['html'] : strtr( self::$html['hit'], [ '[[lang]]' => $lang, '[[content]]' => $round['html'] ] );
 				}
 			}
 			finally {
