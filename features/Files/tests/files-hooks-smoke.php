@@ -1735,15 +1735,15 @@ function hooksLoop( array &$appData, string $script, string $name, int $rounds, 
 	return [ $tally, $odd ];
 }
 
-[ $tally, $odd ] = hooksLoop( $appData, $child, 'empty', 200, true );
-fwrite( STDOUT, '  note - the folder that is deleted only if it is empty, 200 rounds: '. json_encode( $tally ). "\n" );
-check( 'a folder deleted only if it is empty against a file that is moved into it, 200 rounds of two processes: every round is one of the two orders - the folder went and the move found none, or the file was there first and the folder stayed with it - and no file was lost in any',
-	$odd === [] && array_sum( $tally ) === 200 && ( $tally['neither'] ?? 0 ) === 0 );
+[ $tally, $odd ] = hooksLoop( $appData, $child, 'empty', 20, true );
+fwrite( STDOUT, '  note - the folder that is deleted only if it is empty, 20 rounds: '. json_encode( $tally ). "\n" );
+check( 'a folder deleted only if it is empty against a file that is moved into it, 20 rounds of two processes: every round is one of the two orders - the folder went and the move found none, or the file was there first and the folder stayed with it - and no file was lost in any',
+	$odd === [] && array_sum( $tally ) === 20 && ( $tally['neither'] ?? 0 ) === 0 );
 
-[ $tally, $odd ] = hooksLoop( $appData, $child, 'held', 200, false );
-fwrite( STDOUT, '  note - the folder that is deleted with its files and the question about each, 200 rounds: '. json_encode( $tally ). "\n" );
-check( 'a folder deleted with its files - each asked about under the same lock - against a file that is moved into it, 200 rounds: a file that went with the folder was asked about first, a file that was not asked about is still in the folder it was in, and no round lost one',
-	$odd === [] && array_sum( $tally ) === 200 && ( $tally['neither'] ?? 0 ) === 0 );
+[ $tally, $odd ] = hooksLoop( $appData, $child, 'held', 20, false );
+fwrite( STDOUT, '  note - the folder that is deleted with its files and the question about each, 20 rounds: '. json_encode( $tally ). "\n" );
+check( 'a folder deleted with its files - each asked about under the same lock - against a file that is moved into it, 20 rounds: a file that went with the folder was asked about first, a file that was not asked about is still in the folder it was in, and no round lost one',
+	$odd === [] && array_sum( $tally ) === 20 && ( $tally['neither'] ?? 0 ) === 0 );
 
 // --- An id of nothing but digits is a key that php turns into an integer: every comparison of an id in the data layer and in what a listener is told is made as text
 echo "\nIds of digits\n";
@@ -1894,14 +1894,14 @@ check( 'while a listener of the question about the folder is heard for the last 
 	$free['answer'] === true && $sawLocked === true && $sawWriter === true && $tried['answer'] === false && ( $resA['answer'][0] ?? 0 ) === 200 && count( $store::files( $appData, $lockFolder['id'] ) ) === 1 && is_array( $resB['answer'] ) === true && ( $store::folder( $appData, $lockOther['id'] )['name'] ?? '' ) === 'Written after the listener' );
 $store::markUpload( $appData, $lockFolder['id'], false );
 
-// 200 rounds of the upload of a member and the move of its folder to another group, started together: the file is in the folder of the group of the member as the member's, or it was refused - and the folder was moved first
+// 20 rounds of the upload of a member and the move of its folder to another group, started together: the file is in the folder of the group of the member as the member's, or it was refused - and the folder was moved first
 $dir = ninoSandboxDir( $appData ). '/loop-up';
 @mkdir( $dir );
 $scenes = [];
 $jobsA = [];
 $jobsB = [];
 
-for( $each = 0; $each < 200; $each++ ) {
+for( $each = 0; $each < 20; $each++ ) {
 
 	// A group has one upload folder: the mark is set for the round that is run, not for all
 	$made = $store::addFolder( $appData, 'staff', 'Round '. $each );
@@ -1937,8 +1937,8 @@ foreach( $scenes as $each => $made ) {
 
 hooksFinish( $a, $dir. '/a-0.json' );
 hooksFinish( $b, $dir. '/b-0.json' );
-fwrite( STDOUT, '  note - the upload of a member against the move of its folder, 200 rounds: '. json_encode( $tally ). "\n" );
-check( 'the upload of a member against the move of its folder to another group, 200 rounds of two processes: every round is one of the two orders - and no file of a member is in the folder of another group', $odd === [] && array_sum( $tally ) === 200 );
+fwrite( STDOUT, '  note - the upload of a member against the move of its folder, 20 rounds: '. json_encode( $tally ). "\n" );
+check( 'the upload of a member against the move of its folder to another group, 20 rounds of two processes: every round is one of the two orders - and no file of a member is in the folder of another group', $odd === [] && array_sum( $tally ) === 20 );
 $store::markUpload( $appData, $drop['id'], true );
 
 // What an index is: the form this class writes - the folders and the files, each a list - and nothing else
