@@ -124,6 +124,14 @@ namespace Nino\Modules\Pdf\Layout {
 				mb_substitute_character( $substitute );
 			}
 
+			// libxml from 2.14 tokenizes as HTML5 does: iframe, noembed, noframes, plaintext and xmp hold raw text, textarea
+			// text with entities but no tags. The characters below are written as entities just below, and raw text keeps
+			// an entity as it is: the PDF printed "&#307;" for a character in an iframe and a save stored "&amp;#307;"
+			// (measured with libxml 2.14.5 and 2.15.2; 2.9.14 reads all six as any tag it does not know). Named as
+			// tags no parser knows, they are read as 2.9 reads them: unwrapped below, their content text and tags
+			if( LIBXML_VERSION >= 21400 )
+				$html = (string) preg_replace( '~<(/?)(iframe|noembed|noframes|plaintext|textarea|xmp)(?=[\s/>]|$)~i', '<$1nino-$2', $html );
+
 			$previous = libxml_use_internal_errors( true );
 			$doc = new \DOMDocument();
 			$doc->loadHTML( (string) mb_encode_numericentity( $html, [ 0x80, 0x10FFFF, 0, 0x1FFFFF ], 'UTF-8' ), LIBXML_NOERROR | LIBXML_NOWARNING | LIBXML_HTML_NODEFDTD );

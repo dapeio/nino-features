@@ -264,6 +264,11 @@ check( '...an attribute stays on the tags that read it only, in the shape they r
 check( '...the last text-align that is valid is the one, as a cascade has it', Allow::html( '<p style="text-align:left;TEXT-ALIGN : Center !important;text-align:banana;x-text-align:right">a</p><p style="color:red">b</p>' ) === '<p style="text-align:center">a</p><p>b</p>' );
 check( '...text is escaped as it is written - an ampersand, the characters of a tag, a no-break space - and an o umlaut and the euro sign stay as they are', Allow::html( "<p>a & b &lt;i&gt; \u{A0}ö€</p>" ) === "<p>a &amp; b &lt;i&gt; &nbsp;ö€</p>"
 	&& Allow::html( '   ' ) === '' && Allow::html( '<script>x</script>' ) === '' && Allow::html( "<p>bad \xC3\x28 byte</p>" ) === "<p>bad \u{FFFD}( byte</p>" );
+check( '...the six tags whose content an HTML5 parser (libxml from 2.14) reads as raw text - iframe, noembed, noframes, plaintext, textarea, xmp - are unwrapped as any tag the list does not know: their content is text and tags, a letter beyond ASCII is the letter, an entity the character, and plaintext ends at its closing tag - on every libxml alike',
+	Allow::html( "<p>a<iframe src=\"x\">\u{133} <b>b</b> &amp; &#322;</iframe>c</p>" ) === "<p>a\u{133} <b>b</b> &amp; \u{142}c</p>"
+	&& Allow::html( "<xmp>\u{3A9}<i>i</i></xmp><noembed>\u{142}</noembed><noframes>x</noframes><textarea>t <b>u</b></textarea>" ) === "\u{3A9}<i>i</i>\u{142}xt <b>u</b>"
+	&& Allow::html( "<p>x<plaintext>\u{133}</plaintext>y</p><p>z</p>" ) === "<p>x\u{133}y</p><p>z</p>" && Allow::html( '<IFRAME>q</IFRAME ><iframex>r</iframex>' ) === 'qr'
+	&& Pdf::unprintableHtml( "<p>a</p><iframe src=\"https://example.org/\">\u{133}</iframe><xmp>&#x3A9;</xmp>" ) === [ "\u{133}", "\u{3A9}" ] );
 
 [ $status, $body ] = $post( 'pdf/blocks/save', [ 'key' => 'rich', 'isNew' => false, 'title' => 'Rich', 'html' => str_repeat( '&', 7000 ) ] );
 check( '...a text that is 35000 characters once it is written, from 7000 that were typed, is refused with the limit, as the answer for 20001 is, and the block stays as it was', $status === 400 && $body['code'] === 'pdf_html_long' && $body['params'] === [ 20000 ] && $body['field'] === 'html' && Pdf::blocks( $appData )['rich']['html'] === $kept );
