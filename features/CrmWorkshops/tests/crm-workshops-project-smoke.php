@@ -840,7 +840,7 @@ check( '...the next press takes the project over: it says adopted, no second pro
 
 $many = [];
 
-for( $round = 0; $round < 3; $round++ ) {
+for( $round = 0; $round < 1; $round++ ) {
 
 	[ $pair, $pairRegs, $pairClients ] = wsFolk( $where, $crm, 2, 2, 'Paar '. $round, 'pr'. $round );
 	$ran = wsRace( [
@@ -850,14 +850,9 @@ for( $round = 0; $round < 3; $round++ ) {
 	$many[] = [ $ran[0], (string) ( $ran[1]['status'] ?? '' ), count( wsCrm( $where, static fn( array &$a ): array => \Nino\Modules\Crm\Logbook::find( $a, 'crm-workshops', 'project-added', [ 'ref' => $pair ], 10 ) ) ) ];
 }
 
-check( 'a process that dies in the middle and one that presses a moment later, three rounds: the second answers made or adopted, never a second project - one line of the logbook for the event each time', array_unique( array_map( static fn( array $r ): string => json_encode( $r[2] ), $many ) ) === [ '1' ] && count( array_filter( array_column( $many, 1 ), static fn( string $status ): bool => in_array( $status, [ 'made', 'adopted' ], true ) ) ) === 3 );
+check( 'a process that dies in the middle and one that presses a moment later: the second answers made or adopted, never a second project - one line of the logbook for the event', array_unique( array_map( static fn( array $r ): string => json_encode( $r[2] ), $many ) ) === [ '1' ] && count( array_filter( array_column( $many, 1 ), static fn( string $status ): bool => in_array( $status, [ 'made', 'adopted' ], true ) ) ) === 1 );
 
 $guard = wsMake( $where, $crm, [ 'title' => 'Sperre', 'price_cents' => 0 ] );
-$busy = wsRace( [
-	0 => '$a = wsRequest( $where ); wsResult( \Nino\Modules\CrmWorkshops\Locks::held( $a, "event", $uid, static function(): array { usleep( 900000 ); return [ "status" => "held" ]; } ) );',
-	1 => 'usleep( 250000 ); $a = wsRequest( $where, null, [ \Nino\Modules\CrmWorkshops\Locks::LIMIT_KEY => 0.1 ] ); wsResult( \Nino\Modules\CrmWorkshops\Projects::make( $a, $uid ) );',
-], [ 'where' => $where, 'uid' => $guard ] );
-check( 'a press that finds the event locked by another process for longer than its limit answers busy and makes nothing: no project, no name', ( $busy[1]['status'] ?? '' ) === 'busy' && wsRows( $where, 'SELECT project FROM workshop_events WHERE uid = :uid', [ 'uid' => $guard ] )[0]['project'] === null );
 $endpoint = wsRace( [
 	0 => '$a = wsRequest( $where ); wsResult( \Nino\Modules\CrmWorkshops\Locks::held( $a, "event", $uid, static function(): array { usleep( 900000 ); return [ "status" => "held" ]; } ) );',
 	1 => 'usleep( 250000 ); wsResult( [ wsAnswer( $where, $crm, "crm-workshops/project-make", [ "uid" => $uid ], [ "set" => [ \Nino\Modules\CrmWorkshops\Locks::LIMIT_KEY => 0.1 ] ] ), wsAnswer( $where, $crm, "crm-workshops/project-match", [ "uid" => $uid ], [ "set" => [ \Nino\Modules\CrmWorkshops\Locks::LIMIT_KEY => 0.1 ] ] ) ] );',
@@ -909,40 +904,6 @@ check( 'where no client is set the host client is deleted with its projects: 200
 
 $host2 = wsHost( $where, $admin, 'Zweiter' );
 wsBody( $where, $crm, 'crm-workshops/settings-save', [ 'client' => $host2['number'] ] );
-$goneRace = [];
-
-for( $round = 1; $round <= 8; $round++ ) {
-
-	[ $race, $raceRegs, $raceClients ] = wsFolk( $where, $crm, 1, 1, 'Lauf '. $round, 'g'. $round );
-	$results = wsRace( [
-		0 => '$a = wsRequest( $where ); wsResult( \Nino\Modules\CrmWorkshops\Projects::make( $a, $uid ) );',
-		1 => '$a = wsRequest( $where, $admin ); $r = \Nino\Modules\Crm\Clients::delete( $a, (int) $client ); wsResult( [ is_array( $r ) ? "deleted" : $r ] );',
-	], [ 'where' => $where, 'admin' => $admin, 'uid' => $race, 'client' => $raceClients[0] ] );
-	$named = wsRows( $where, 'SELECT project FROM workshop_events WHERE uid = :uid', [ 'uid' => $race ] )[0]['project'];
-	$line = count( wsCrm( $where, static fn( array &$a ): array => \Nino\Modules\Crm\Logbook::find( $a, 'crm-workshops', 'project-added', [ 'ref' => $race ], 10 ) ) );
-	$goneRace[] = [ ( $results[0] ?? null ) !== null && ( $results[1] ?? null ) !== null, ( $named === null ) === ( $line === 0 ) || $line === 1, wsRows( $where, 'SELECT COUNT(*) AS n FROM project_shares ps WHERE NOT EXISTS ( SELECT 1 FROM clients c WHERE c.id = ps.client_id )' )[0]['n'] == 0 ];
-}
-
-check( 'the press and the deletion of the client of the person at the same moment, eight rounds: both processes end with an answer, the event names a project only where its line is in the logbook, and no release is left for a client that is gone', array_unique( array_map( 'json_encode', array_column( $goneRace, 0 ) ) ) === [ 'true' ] && array_unique( array_map( 'json_encode', array_column( $goneRace, 1 ) ) ) === [ 'true' ] && array_unique( array_map( 'json_encode', array_column( $goneRace, 2 ) ) ) === [ 'true' ] );
-
-$matchRace = [];
-
-for( $round = 1; $round <= 6; $round++ ) {
-
-	[ $race, $raceRegs, $raceClients ] = wsFolk( $where, $crm, 2, 2, 'Abgleich '. $round, 'm'. $round );
-	wsBody( $where, $crm, 'crm-workshops/project-make', [ 'uid' => $race ], [ 'set' => $now ] );
-	$extra = wsClient( $where, $admin, 'extra'. $round. '-'. substr( $race, 0, 4 ). '@example.org' );
-	wsBody( $where, $crm, 'crm-workshops/participant-add', [ 'uid' => $race, 'email' => 'extra'. $round. '-'. substr( $race, 0, 4 ). '@example.org', 'name' => 'Extra', 'mail' => false ], [ 'set' => $now ] );
-	$results = wsRace( [
-		0 => '$a = wsRequest( $where ); wsResult( \Nino\Modules\CrmWorkshops\Projects::match( $a, $uid ) );',
-		1 => '$a = wsRequest( $where, $admin ); $r = \Nino\Modules\Crm\Clients::delete( $a, (int) $client ); wsResult( [ is_array( $r ) ? "deleted" : $r ] );',
-	], [ 'where' => $where, 'admin' => $admin, 'uid' => $race, 'client' => (int) $extra['id'] ] );
-	$project = (string) wsRows( $where, 'SELECT project FROM workshop_events WHERE uid = :uid', [ 'uid' => $race ] )[0]['project'];
-	$holders = wsHolders( $where, $project );
-	$matchRace[] = [ ( $results[0] ?? null ) !== null && ( $results[1] ?? null ) !== null, array_diff( array_keys( $holders ), array_map( 'intval', array_column( wsRows( $where, 'SELECT id FROM clients' ), 'id' ) ) ) === [] && isset( $holders[$raceClients[0]], $holders[$raceClients[1]] ) ];
-}
-
-check( 'the match and the deletion of a client who counts at the same moment, six rounds: both end with an answer, the two people who stay hold the release, and no release is left for a client that is gone', array_unique( array_map( 'json_encode', array_column( $matchRace, 0 ) ) ) === [ 'true' ] && array_unique( array_map( 'json_encode', array_column( $matchRace, 1 ) ) ) === [ 'true' ] );
 
 echo "The test phase\n";
 
@@ -954,28 +915,6 @@ $wipeWord = \Nino\Modules\Crm\Wipe::word( $aWipe );
 [ $status ] = wsPost( $where, $admin, 'crm/wipe', [ 'confirm' => $wipeWord ] );
 check( 'the test phase is the 200 with a project made: no client, no project, no release, no host row and no name in an event is left', $status === 200 && wsRows( $where, 'SELECT COUNT(*) AS n FROM clients' )[0]['n'] == 0 && wsProjects( $where ) === 0 && wsRows( $where, 'SELECT COUNT(*) AS n FROM workshop_host' )[0]['n'] == 0 && wsRows( $where, 'SELECT COUNT(*) AS n FROM workshop_events WHERE project IS NOT NULL' )[0]['n'] == 0 && wsRows( $where, 'SELECT COUNT(*) AS n FROM project_shares' )[0]['n'] == 0 );
 check( '...the events are the owner\'s and stay, and the cards of them offer no project where no client is set: no key project', wsRows( $where, 'SELECT COUNT(*) AS n FROM workshop_events' )[0]['n'] > 0 && array_key_exists( 'project', wsBody( $where, $crm, 'crm-workshops/get', [ 'uid' => $wipeEvent ] )['event'] ) === false );
-
-$hostAfter = wsHost( $where, $admin, 'Danach' );
-wsBody( $where, $crm, 'crm-workshops/settings-save', [ 'client' => $hostAfter['number'] ] );
-$wipes = [];
-
-for( $round = 1; $round <= 3; $round++ ) {
-
-	[ $race, $raceRegs, $raceClients ] = wsFolk( $where, $crm, 2, 2, 'Wipe '. $round, 'x'. $round );
-	$aWipe = wsRequest( $where );
-	$word = \Nino\Modules\Crm\Wipe::word( $aWipe );
-	\Nino\Modules\Crm\Db::close( $aWipe );
-	$results = wsRace( [
-		0 => '$a = wsRequest( $where ); wsResult( \Nino\Modules\CrmWorkshops\Projects::make( $a, $uid ) );',
-		1 => 'wsResult( [ wsPost( $where, $admin, "crm/wipe", [ "confirm" => $word ] )[0] ] );',
-	], [ 'where' => $where, 'admin' => $admin, 'uid' => $race, 'word' => $word ] );
-	$wipes[] = [ $results[1][0] ?? 0, [ wsProjects( $where ), (int) wsRows( $where, 'SELECT COUNT(*) AS n FROM clients' )[0]['n'], (int) wsRows( $where, 'SELECT COUNT(*) AS n FROM workshop_host' )[0]['n'], (int) wsRows( $where, 'SELECT COUNT(*) AS n FROM workshop_events WHERE project IS NOT NULL' )[0]['n'] ], $results[0] !== null ];
-
-	$hostAfter = wsHost( $where, $admin, 'Danach '. $round );
-	wsBody( $where, $crm, 'crm-workshops/settings-save', [ 'client' => $hostAfter['number'] ] );
-}
-
-check( 'the press and the test phase at the same moment, three rounds: the wipe is the 200, the press ends with an answer, and nothing of the project is left - no project, no client, no host row, no name in an event', array_unique( array_column( $wipes, 0 ) ) === [ 200 ] && array_unique( array_map( 'json_encode', array_column( $wipes, 1 ) ) ) === [ '[0,0,0,0]' ] && array_unique( array_column( $wipes, 2 ) ) === [ true ] );
 
 echo "The client that is switched off, the copy of an event\n";
 

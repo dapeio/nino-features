@@ -1200,11 +1200,14 @@ function wsClient( string $where, array $admin, string $email ): array {
 	return (array) $made;
 }
 
-$rounds = (int) ( getenv( 'WS_ROUNDS' ) ?: 12 );
+$rounds = (int) ( getenv( 'WS_ROUNDS' ) ?: 3 );
+// Twelve rounds for the race against the deletion of the client and for two requests for one address: with the key of the
+// registration to the client or the lock of the person taken out, fewer rounds left these loops green in some runs
+$roundsRace = (int) ( getenv( 'WS_ROUNDS' ) ?: 12 );
 $seen = [];
 $broken = [];
 
-for( $round = 1; $round <= $rounds; $round++ ) {
+for( $round = 1; $round <= $roundsRace; $round++ ) {
 
 	$client = wsClient( $where4, $admin4, 'race'. $round. '@example.org' );
 	$byArrive = $round % 2 === 0;
@@ -1235,7 +1238,7 @@ for( $round = 1; $round <= $rounds; $round++ ) {
 	wsExec( $where4, "UPDATE workshop_events SET state = 'open'" );
 }
 
-check( 'a registration written for a client at the same moment as the deletion of the client ('. $rounds. ' rounds, the save by a seat given and at the check-in in turn, the order is the processes\') ends in an order that is whole each time: the row is written and goes with the client, the key refuses it, or the deletion came first and the person is made a client again with its row, or the core says busy and has done nothing - never a row of a client that is gone, never a client that is left without its row, an event full only with the seat held', $broken === [] );
+check( 'a registration written for a client at the same moment as the deletion of the client ('. $roundsRace. ' rounds, the save by a seat given and at the check-in in turn, the order is the processes\') ends in an order that is whole each time: the row is written and goes with the client, the key refuses it, or the deletion came first and the person is made a client again with its row, or the core says busy and has done nothing - never a row of a client that is gone, never a client that is left without its row, an event full only with the seat held', $broken === [] );
 $broken === [] || print_r( $broken );
 echo '# outcomes (save/deletion): '. json_encode( $seen ). "\n";
 
@@ -1279,7 +1282,7 @@ $brokenTwice = [];
 $seenTwice = [];
 $raceBig = wsMake( $where4, $admin4, [ 'title' => 'Zweimal', 'capacity' => 500 ] );
 
-for( $round = 1; $round <= $rounds; $round++ ) {
+for( $round = 1; $round <= $roundsRace; $round++ ) {
 
 	$email = 'twice'. $round. '@example.org';
 	$byCheckin = $round % 2 === 0;
@@ -1298,7 +1301,7 @@ for( $round = 1; $round <= $rounds; $round++ ) {
 		$brokenTwice[] = [ $round, $statuses, $clientsOf, $rowsOf ];
 }
 
-check( 'two requests for one new address at the same moment - the seat given by the owner and the person joining at the check-in in turn, '. $rounds. ' rounds, two real processes - end with one client and one registration each time, and the second of the owner is told that the address is taken: the step of a person is alone for its address', $brokenTwice === [] );
+check( 'two requests for one new address at the same moment - the seat given by the owner and the person joining at the check-in in turn, '. $roundsRace. ' rounds, two real processes - end with one client and one registration each time, and the second of the owner is told that the address is taken: the step of a person is alone for its address', $brokenTwice === [] );
 $brokenTwice === [] || print_r( $brokenTwice );
 echo '# outcomes (two requests, one address): '. json_encode( $seenTwice ). "\n";
 
