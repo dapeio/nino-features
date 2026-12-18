@@ -1,4 +1,4 @@
-/*	section - the standard part: a section, its rows and columns, the title and the subtitle. A named element (img, a) stands below a component with no children of its own (the title) or is one this part draws	*/
+/*	section - a section, its rows and columns, the title and the subtitle. A named element (img, a) is one this part draws or stands below a component with no children of its own (the title)	*/
 :root {
 	--section-wrap-space: var(--page-space-6);
 	--section-row-gap: var(--page-space-4);
@@ -29,21 +29,35 @@
 	--section-title-style: normal;
 	--section-subtitle-style: normal;
 }
-.section-wrap { position: relative; padding-block: var(--section-wrap-space); background-color: var(--brand-ground); color: var(--brand-ink); border-top: calc( var(--page-line) * var(--section-wrap-rule) ) solid var(--section-wrap-rule-colour); }
+.section-wrap { position: relative; padding-block: var(--section-wrap-space); background-color: var(--brand-ground); color: var(--brand-ink); border-top: calc( var(--page-line) * var(--section-wrap-rule) ) solid var(--section-wrap-rule-colour); --section-wrap--veil: rgb( 0 0 0 / .75 ); }
 /*	The mode of the page turns the pairs of the palette here; the ground dark has its own (Nino.css)	*/
 .section-wrap:not( [class$="--ground-dark"], [class*="--ground-dark "] ) { color-scheme: var(--brand-scheme); }
 .section-wrap--height-60 { min-height: 60vh; }
 .section-wrap--height-80 { min-height: 80vh; }
 .section-wrap--height-100 { min-height: 100vh; min-height: 100svh; }
 .section-wrap:where( [class*="--height-"] ) { display: flex; flex-direction: column; justify-content: center; }
-/*	A section with a picture is a dark one: the picture is under a veil, the writing light. The rows after the picture say it themselves (no :has()); the section is dark too where :has() is known.
-	Over a white picture the veil of .75 leaves the ground at 64 of 255: the subtitle is 4.75 : 1, the least; .735 is the least that keeps 4.5 : 1. dim, .82, is 6.2 : 1	*/
+.section-wrap--valign-start { justify-content: flex-start; }
+.section-wrap--valign-end { justify-content: flex-end; }
+/*	A section with a picture is dark: the rows after it say so themselves (no :has()). The veil is one variable, .75 = 4.75 : 1 over white (.735 is the least that holds 4.5); a veil word stands after dim and wins; end fades the standard veil in from below	*/
 .section-wrap-image ~ .section-row { color-scheme: dark; color: var(--brand-ink); }
 .section-wrap:has( > .section-wrap-image ) { color-scheme: dark; }
 .section-wrap-image { position: absolute; inset: 0; overflow: hidden; }
-.section-wrap-picture { width: 100%; height: 100%; object-fit: cover; }
-.section-wrap-image::after { content: ""; position: absolute; inset: 0; background: rgb( 0 0 0 / .75 ); }
-.section-wrap--dim > .section-wrap-image::after { background: rgb( 0 0 0 / .82 ); }
+.section-wrap-picture { width: 100%; height: 100%; object-fit: cover; object-position: var(--section-wrap--focus, center); }
+.section-wrap-image::after { content: ""; position: absolute; inset: 0; background: var(--section-wrap--veil); }
+.section-wrap--dim { --section-wrap--veil: rgb( 0 0 0 / .82 ); }
+.section-wrap--veil-light { --section-wrap--veil: rgb( 0 0 0 / .5 ); }
+.section-wrap--veil-none { --section-wrap--veil: none; }
+.section-wrap--veil-bright { --section-wrap--veil: rgb( 255 255 255 / .85 ); }
+.section-wrap--veil-bright > .section-wrap-image ~ .section-row { color-scheme: light; }
+.section-wrap--valign-end:not( [class*="--veil-"] ) > .section-wrap-image::after { background: linear-gradient( to top, var(--section-wrap--veil) 55%, transparent 90% ); }
+.section-wrap--focus-top { --section-wrap--focus: top; }
+.section-wrap--focus-right { --section-wrap--focus: right; }
+.section-wrap--focus-bottom { --section-wrap--focus: bottom; }
+.section-wrap--focus-left { --section-wrap--focus: left; }
+.section-wrap--focus-top-left { --section-wrap--focus: top left; }
+.section-wrap--focus-top-right { --section-wrap--focus: top right; }
+.section-wrap--focus-bottom-left { --section-wrap--focus: bottom left; }
+.section-wrap--focus-bottom-right { --section-wrap--focus: bottom right; }
 
 /*	The row is positioned: it stands above the picture of a section, a header or a footer, and the open list of a menu in a column of a header (the part of header) is laid under it	*/
 .section-row {
@@ -86,8 +100,7 @@
 /*	auto and fill are a size at every width: a number of a width gives the share of the row back (the second rule of each width)	*/
 .section-col--size-auto { flex: 0 1 auto; }
 .section-col--size-fill { flex: 1 1 0; }
-/*	A column that sets its first child (an icon) beside the rest: it spans the rows of the left track (a third of the column at most, so a picture cannot press the text out), the others stack in the right one, the text wraps beside it. No row gap
-	(an empty row would add one each): the third child on takes a margin. align sets --section-col--j. It stands before the rules of hide, which set display too: hide off gives back --section-col--d	*/
+/*	A column that sets its first child (an icon) beside the rest: it spans the rows of the left track (a third at most, so a picture cannot press the text out), the others stack in the right one. No row gap (an empty row would add one): the third child on takes a margin. It stands before hide, which sets display too	*/
 .section-col--beside { display: grid; --section-col--d: grid; grid-template-columns: fit-content(33%) minmax( 0, 1fr ); column-gap: var(--section-title-space); row-gap: 0; justify-items: var(--section-col--j); }
 .section-col--beside > :first-child { grid-column: 1; grid-row: 1 / span 99; align-self: start; justify-self: start; }
 .section-col--beside > :not( :first-child ) { grid-column: 2; }
@@ -105,11 +118,9 @@
 
 /*	The card: a column that is a surface of its own	*/
 .section-col--look-card { border: var(--section-col-line) solid var(--brand-line); border-radius: var(--section-col-radius); background-color: var(--brand-ground); overflow: hidden; }
-/*	A picture at the edge of the card has no corner of its own: Nino.css tells the first child of a card with bleed (--page-bleed) and the picture's part leaves its corners out.
-	The pull to the edge is for a first child that holds a picture (in its link, as the image component draws it); any other first child keeps its padding	*/
+/*	A picture at the edge of the card has no corner of its own (--page-bleed, Nino.css). The pull is for a first child that holds a picture, in its link as the image component draws it; any other keeps its padding	*/
 .section-col--bleed > :first-child:has( > img, > a > img ) { width: calc( 100% + 2 * var(--section-col--inset) ); max-width: none; margin: calc( -1 * var(--section-col--inset) ) calc( -1 * var(--section-col--inset) ) 0; }
-/*	A card that is a link: the link of its title covers the surface, nothing else does. A link beside the title (a button, a link in a text) is above the cover and keeps its place and
-	focus; a text and a picture are not, a click on them is a click on the title's link (the text cannot be marked). Without a link in its title there is no cover. The ring is drawn round the card	*/
+/*	A card that is a link: the link of its title covers the surface. A link beside the title (a button, a link in a text) is above the cover and keeps its focus; a text and a picture are not. No link in the title, no cover. The ring is drawn round the card	*/
 .section-col--link { position: relative; }
 .section-col--link > .section-title a::after { content: ""; position: absolute; inset: 0; }
 .section-col--link :where( [href] ):not( .section-title * ) { position: relative; z-index: 1; }

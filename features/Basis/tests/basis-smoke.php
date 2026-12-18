@@ -979,13 +979,53 @@ foreach( [ 'header-wrap', 'footer-wrap', 'section-wrap' ] as $wrapName ) {
 }
 
 check( 'a header, a footer and a section draw a picture behind their content, under the classes of their own wrap, dim and a height as classes, no picture where it is off, and none for a source that is a way out, an address of another site or a slot nobody has'. ( $pictured === [] ? '' : ' - '. implode( '; ', $pictured ) ), $pictured === [] );
+// What the three wraps share they share to the letter; the veil, the focus and the place of the content are a section's own (a header over a picture comes later), and the hint of dim speaks of the veil
+$wrapShared = static function( array $attributes, array $without ): array {
+
+	unset( $attributes['dim']['hint'] );
+
+	return array_diff_key( $attributes, $without + [ 'veil' => 1, 'focus' => 1, 'valign' => 1 ] );
+};
 check( 'the ground of a header is the section\'s ground: the default writes no class, the other four do; the ground of a footer is alt where it says none, and base is a class there',
 	$behind( 'header-wrap', 'ground="base"' ) === $behind( 'header-wrap', '' ) && str_contains( $behind( 'header-wrap', 'ground="dark"' ), 'header-wrap header-wrap--ground-dark' ) && str_contains( $behind( 'header-wrap', 'ground="primary"' ), '--ground-primary' )
 	&& $behind( 'footer-wrap', 'ground="alt"' ) === $behind( 'footer-wrap', '' ) && str_contains( $behind( 'footer-wrap', 'ground="base"' ), 'footer-wrap footer-wrap--ground-base' ) && str_contains( $behind( 'footer-wrap', 'ground="tint"' ), '--ground-tint' )
 	&& $schemas['header-wrap']['attributes']['ground']['default'] === 'base' && $schemas['footer-wrap']['attributes']['ground']['default'] === 'alt'
-	&& array_diff_key( $schemas['section-wrap']['attributes'], [ 'id' => 1, 'ground' => 1 ] ) === array_diff_key( $schemas['header-wrap']['attributes'], [ 'id' => 1, 'sticky' => 1, 'ground' => 1 ] )
-	&& array_diff_key( $schemas['section-wrap']['attributes'], [ 'id' => 1, 'ground' => 1 ] ) === array_diff_key( $schemas['footer-wrap']['attributes'], [ 'id' => 1, 'ground' => 1 ] )
+	&& $wrapShared( $schemas['section-wrap']['attributes'], [ 'id' => 1, 'ground' => 1 ] ) === $wrapShared( $schemas['header-wrap']['attributes'], [ 'id' => 1, 'sticky' => 1, 'ground' => 1 ] )
+	&& $wrapShared( $schemas['section-wrap']['attributes'], [ 'id' => 1, 'ground' => 1 ] ) === $wrapShared( $schemas['footer-wrap']['attributes'], [ 'id' => 1, 'ground' => 1 ] )
 	&& array_diff_key( $schemas['section-wrap']['attributes']['ground'], [ 'default' => 1 ] ) === array_diff_key( $schemas['footer-wrap']['attributes']['ground'], [ 'default' => 1 ] ) );
+
+// A section says how its picture is veiled, which part of it stays when the picture is cropped and where its content stands in a height: a class for every word but the default, none for the default, and dim beside a veil as two classes
+$classOf = static fn( string $call ): string => preg_match( '/<section class="([^"]*)"/', $draw( '[section-wrap '. $call. '][/section-wrap]' ), $found ) === 1 ? $found[1] : '';
+$placed = $classOf( '' ) === 'section-wrap' ? [] : [ 'a bare section has classes' ];
+
+foreach( [ 'veil', 'focus', 'valign' ] as $placing )
+	foreach( $schemas['section-wrap']['attributes'][$placing]['options'] as $option )
+		if( $classOf( $placing. '="'. $option. '"' ) !== ( $option === $schemas['section-wrap']['attributes'][$placing]['default'] ? 'section-wrap' : 'section-wrap section-wrap--'. $placing. '-'. $option ) )
+			$placed[] = $placing. ' '. $option;
+
+check( 'a section writes the class of its veil, its focus and its place for the content - none for the word that is the default, and the default of a veil is the standard one'. ( $placed === [] ? '' : ' - '. implode( ', ', $placed ) ), $placed === [] && $schemas['section-wrap']['attributes']['veil']['default'] === $schemas['section-wrap']['attributes']['veil']['options'][0]
+	&& str_contains( $classOf( 'dim veil="light"' ), 'section-wrap--dim' ) && str_contains( $classOf( 'dim veil="light"' ), 'section-wrap--veil-light' ) );
+
+// ...the focus has the words, the labels and the default of the focus of an image, the place those of a row, dim is one word in the three wraps, and what is said of dim and of the others is said in both languages
+$focusOf = static fn( string $component ): array => array_intersect_key( $schemas[$component]['attributes']['focus'], [ 'options' => 1, 'labels' => 1, 'default' => 1 ] );
+$valignLabels = array_intersect_key( $schemas['section-row']['attributes']['valign']['labels'], array_flip( $schemas['section-wrap']['attributes']['valign']['options'] ) );
+$said = [];
+
+foreach( [ 'veil', 'focus', 'valign', 'dim' ] as $placing )
+	foreach( [ 'label', 'hint' ] as $field ) {
+
+		$words = $schemas['section-wrap']['attributes'][$placing][$field] ?? null;
+
+		if( $words !== null && ( ( $words['de_DE'] ?? '' ) === '' || ( $words['en_US'] ?? '' ) === '' || $words['de_DE'] === $words['en_US'] ) || ( $words === null && $field === 'label' ) )
+			$said[] = $placing. ' '. $field;
+	}
+
+foreach( [ 'header-wrap', 'footer-wrap' ] as $wrapName )
+	if( $schemas[$wrapName]['attributes']['dim']['label'] !== $schemas['section-wrap']['attributes']['dim']['label'] )
+		$said[] = 'dim of '. $wrapName;
+
+check( 'the focus of a section is the focus of an image, its place for the content is the vertical alignment of a row, dim has one label in the section, the header and the footer, and the labels and hints are said in two words'. ( $said === [] ? '' : ' - '. implode( ', ', $said ) ),
+	$said === [] && $focusOf( 'section-wrap' ) === $focusOf( 'image' ) && $schemas['section-wrap']['attributes']['valign']['labels'] === $valignLabels && isset( $schemas['section-wrap']['attributes']['dim']['hint'] ) );
 
 // a preview marks each call of the source it draws, and the switch the foot draws for itself is in no source: it carries no mark of its own, whichever place the foot stands in
 $marked = basisSite();
@@ -1658,8 +1698,8 @@ foreach( [ '', 'm-', 'l-' ] as $width )
 
 // the picture of a section is under a veil that leaves the words of the dark page legible over a white picture, and dim is stronger
 $veil = [];
-foreach( [ '.section-wrap-image::after', '.section-wrap--dim > .section-wrap-image::after' ] as $veilSelector )
-	$veil[] = preg_match( '/rgb\( 0 0 0 \/ (\.\d+) \)/', basisBody( $partRules['section'], $veilSelector ), $found ) === 1 ? (float) $found[1] : 0.0;
+foreach( [ '.section-wrap', '.section-wrap--dim' ] as $veilSelector )
+	$veil[] = preg_match( '/--section-wrap--veil: rgb\( 0 0 0 \/ (\.\d+) \)/', implode( ' ', array_column( array_filter( $partRules['section'], static fn( array $rule ): bool => $rule['selector'] === $veilSelector && $rule['at'] === '' ), 'body' ) ), $found ) === 1 ? (float) $found[1] : 0.0;
 
 preg_match_all( '/--brand-(ink-base|ink-quiet-base|accent-base): light-dark\( [^,]+, (#[0-9a-f]{6}) \)/', $nino, $dark );
 $onWhite = (int) round( 255 * ( 1 - $veil[0] ) );
@@ -1943,6 +1983,77 @@ foreach( [ 'header' => '.header-wrap', 'footer' => '.footer-wrap', 'section' => 
 
 check( 'the parts: the mode of the device reaches header, footer and a section; a card that is a link is covered by the link of its title alone; reverse turns wrapped rows; the picture of a section is under a veil that is legible over white ('. sprintf( '%.1f', $weakest ). ' : 1); the logo and the menu fall back; paper is dark on white'
 	. ( $bad === [] ? '' : ' - '. implode( '; ', $bad ) ), $bad === [] );
+
+// The veil, the focus and the place of a section are answered by the part: a rule for the class of every word but the default, the veil words after dim (the same weight: the later one wins), one variable for the strength of the veil that the plain veil, dim and the fade read,
+// the focus read by the picture, the place after the rule that centres a height - and the writing legible: light holds a large title over white, bright holds the dark writing over black
+$sectionAt = [];
+$flat = static fn( string $text ): string => (string) preg_replace( '/\s+/', '', $text );
+
+foreach( $partRules['section'] as $position => $rule )
+	if( $rule['at'] === '' )
+		$sectionAt[$rule['selector']] ??= $position;
+
+$sectionSays = static fn( string $selector, string $property = '' ): array|string|null => $property === '' ? basisDeclared( $partRules['section'], $selector ) : ( basisDeclared( $partRules['section'], $selector )[$property] ?? null );
+$placeBad = [];
+$dimmedBy = array_keys( $sectionSays( '.section-wrap--dim' ) )[0] ?? '';
+
+foreach( [ 'veil', 'focus', 'valign' ] as $placing )
+	foreach( $schemas['section-wrap']['attributes'][$placing]['options'] as $option )
+		if( $option !== $schemas['section-wrap']['attributes'][$placing]['default'] && isset( $sectionAt['.section-wrap--'. $placing. '-'. $option] ) === false )
+			$placeBad[] = 'no rule for '. $placing. ' '. $option;
+
+foreach( $schemas['section-wrap']['attributes']['veil']['options'] as $option )
+	if( isset( $sectionAt['.section-wrap--veil-'. $option] ) === true && ( $sectionAt['.section-wrap--veil-'. $option] < ( $sectionAt['.section-wrap--dim'] ?? PHP_INT_MAX ) || $sectionSays( '.section-wrap--veil-'. $option, $dimmedBy ) === null ) )
+		$placeBad[] = 'the veil '. $option. ' does not stand after dim and say what dim says';
+
+foreach( [ 'start', 'end' ] as $option )
+	if( ( $sectionAt['.section-wrap--valign-'. $option] ?? 0 ) <= ( $sectionAt['.section-wrap:where( [class*="--height-"] )'] ?? PHP_INT_MAX ) || str_ends_with( (string) $sectionSays( '.section-wrap--valign-'. $option, 'justify-content' ), $option ) === false )
+		$placeBad[] = 'the place '. $option. ' is not set after the height';
+
+// the default place is the one a height has: the content in the middle
+if( $sectionSays( '.section-wrap:where( [class*="--height-"] )', 'justify-content' ) !== $schemas['section-wrap']['attributes']['valign']['default'] )
+	$placeBad[] = 'the default place is not the middle of a height';
+
+foreach( $schemas['section-wrap']['attributes']['focus']['options'] as $option )
+	if( $option !== $schemas['section-wrap']['attributes']['focus']['default'] && $sectionSays( '.section-wrap--focus-'. $option, '--section-wrap--focus' ) !== str_replace( '-', '', $option ) )
+		$placeBad[] = 'the focus '. $option. ' is not that position';
+
+if( str_contains( (string) $sectionSays( '.section-wrap-picture', 'object-position' ), 'var(--section-wrap--focus' ) === false )
+	$placeBad[] = 'the picture does not read the focus';
+
+if( $dimmedBy === '' || str_contains( (string) $sectionSays( '.section-wrap-image::after', 'background' ), 'var('. $dimmedBy. ')' ) === false )
+	$placeBad[] = 'the veil does not read the variable dim sets';
+
+$fade = $partRules['section'];
+$fadeOf = array_values( array_filter( $fade, static fn( array $rule ): bool => $rule['at'] === '' && str_starts_with( $rule['selector'], '.section-wrap--valign-end' ) && str_ends_with( $rule['selector'], '.section-wrap-image::after' ) ) );
+
+if( count( $fadeOf ) !== 1 || str_contains( $fadeOf[0]['selector'], '--veil-' ) === false || str_contains( $flat( $fadeOf[0]['body'] ), 'linear-gradient(totop,var('. $dimmedBy. ')' ) === false )
+	$placeBad[] = 'the veil that fades in from below does not read the strength dim sets, or is not for the standard veil alone';
+
+$channels = static fn( string $colour ): array => [ hexdec( substr( $colour, 1, 2 ) ), hexdec( substr( $colour, 3, 2 ) ), hexdec( substr( $colour, 5, 2 ) ) ];
+$veilOf = static fn( string $word ): array => preg_match( '/rgb\( (\d+) (\d+) (\d+) \/ (\.\d+) \)/', implode( ' ', array_column( array_filter( $partRules['section'], static fn( array $rule ): bool => $rule['selector'] === '.section-wrap--veil-'. $word && $rule['at'] === '' ), 'body' ) ), $found ) === 1 ? [ (int) $found[1], (float) $found[4] ] : [ 0, 0.0 ];
+$underVeil = static fn( array $veilOfWord, int $picture ): int => (int) round( $picture * ( 1 - $veilOfWord[1] ) + $veilOfWord[0] * $veilOfWord[1] );
+
+preg_match_all( '/--brand-(ink-base|ink-quiet-base): light-dark\( (#[0-9a-f]{6}), (#[0-9a-f]{6}) \)/', $nino, $inks, PREG_SET_ORDER );
+$inkOf = array_column( $inks, null, 1 );
+
+$leastBright = 21.0;
+$onBlack = $underVeil( $veilOf( 'bright' ), 0 );
+
+foreach( $inks as $ink )
+	$leastBright = min( $leastBright, basisContrast( $channels( $ink[2] ), [ $onBlack, $onBlack, $onBlack ] ) );
+
+$onWhiteLight = $underVeil( $veilOf( 'light' ), 255 );
+$titleLight = isset( $inkOf['ink-base'] ) ? basisContrast( $channels( $inkOf['ink-base'][3] ), [ $onWhiteLight, $onWhiteLight, $onWhiteLight ] ) : 0.0;
+
+if( count( $inks ) !== 2 || $veilOf( 'bright' )[0] < 128 || $leastBright < 4.5 || $titleLight < 3.0 || $veilOf( 'light' )[1] >= $veil[0] )
+	$placeBad[] = 'the bright veil leaves '. sprintf( '%.2f', $leastBright ). ' : 1 to the dark writing over black, the light one '. sprintf( '%.2f', $titleLight ). ' : 1 to a large title over white';
+
+if( $sectionSays( '.section-wrap--veil-bright > .section-wrap-image ~ .section-row', 'color-scheme' ) !== 'light' )
+	$placeBad[] = 'the rows over a bright veil are not light';
+
+check( 'the veil, the focus and the place of a section have their rules: the veil words after dim, one strength for the veil, dim and the fade, the focus read by the picture, the place after the height; a light veil keeps a large title and a bright one the dark writing legible ('. sprintf( '%.1f', $leastBright ). ' and '. sprintf( '%.1f', $titleLight ). ' : 1)'
+	. ( $placeBad === [] ? '' : ' - '. implode( '; ', $placeBad ) ), $placeBad === [] );
 
 // the header and the footer are built like a section: the same veil over a picture behind them (.75, and .82 with dim), the same three heights with the content in the middle, no picture on paper.
 // What a rule says is read as rule: selector to declarations, with no regard to the blanks in either
@@ -2506,7 +2617,7 @@ $config = (array) \Nino\Filesystem::getFileContent( $project, '/config.php', [] 
 $de = (array) \Nino\Filesystem::getFileContent( $project, '/text/de_DE.php', [] );
 $en = (array) \Nino\Filesystem::getFileContent( $project, '/text/en_US.php', [] );
 check( 'it is switched on in the Features panel: the class is listed, the version recorded, the words of the unit are in the Text of both languages', $result === true && in_array( '\\Nino\\Modules\\Basis', (array) ( $config['/nino/modules'] ?? [] ), true ) === true
-	&& ( $config['/nino/features']['basis']['version'] ?? '' ) === '1.2.0' && $de === ( include $basisDir. '/install/text/de_DE.php' ) && $en === ( include $basisDir. '/install/text/en_US.php' ) && $de !== []
+	&& ( $config['/nino/features']['basis']['version'] ?? '' ) === ( include $basisDir. '/feature.php' )['version'] && $de === ( include $basisDir. '/install/text/de_DE.php' ) && $en === ( include $basisDir. '/install/text/en_US.php' ) && $de !== []
 	&& array_filter( array_merge( array_values( $de ), array_values( $en ) ), static fn( mixed $word ): bool => trim( (string) $word ) === '' ) === [] && $de !== $en );
 unset( $project['./nino/features/all'] );
 check( 'switching it off lists it off again', \Nino\Features::deactivate( $project, 'basis' ) === true
@@ -2558,8 +2669,8 @@ check( '...and a boot with Basis off lists it nowhere, and the bundle of that li
 // sizes
 $total = $bytes;
 $parts = array_map( static fn( string $group ): int => (int) filesize( $basisDir. '/groups/'. $group. '/part/part.css' ), array_keys( $read['groups'] ) );
-// The twelve parts measure 45499 bytes (the sum of the sizes in the label, read with filesize()), 1195 of them the part of the quote, 1189 the part of the table (the print rule for a row a filter hides and the class of the caption included), 1108 the part of the locale switch (the folded list over the page included) and 509 the part of the loop; the limit is 45510: the next group of the feature adds its own part
-check( 'the twelve standard parts are 45510 bytes together at most ('. $total. ' bytes: '. implode( ', ', $parts ). ')', $total <= 45510 && count( $parts ) === 12 );
+// The twelve parts measure 46204 bytes (the sum of the sizes in the label, read with filesize()): the part of the section 14937, the header 9949, the footer 5155, the button 3813, the accordion 3292, the image 2319, the text 2033, the quote 1195, the table 1189, the locale switch 1108, the icon 705 and the loop 509; the limit is that sum: the next group of the feature adds its own part
+check( 'the twelve standard parts are 46204 bytes together at most ('. $total. ' bytes: '. implode( ', ', $parts ). ')', $total <= 46204 && count( $parts ) === 12 );
 
 $listing = [];
 $pictures = [];

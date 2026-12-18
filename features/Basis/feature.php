@@ -28,8 +28,8 @@ return [
 				'de_DE' => 'Der Fuß nimmt, was ein Abschnitt nimmt: ground (base, alt, tint, primary, dark), image, picture zum Zeigen oder Verbergen des Bildes, dim und height als eigene Worte.',
 			],
 			'[section-wrap]' => [
-				'en_US' => 'A section of the page, with [section-row]s of [section-col]s; ground, image, picture on or off, dim and height are its own.',
-				'de_DE' => 'Ein Abschnitt der Seite, mit [section-row]-Zeilen aus [section-col]-Spalten; Grund, Bild, picture on oder off, Abdunkeln und Höhe sind seine eigenen.',
+				'en_US' => 'A section of the page, with [section-row]s of [section-col]s; ground, image, picture on or off, veil, dim (strong), focus, height and valign are its own.',
+				'de_DE' => 'Ein Abschnitt der Seite, mit [section-row]-Zeilen aus [section-col]-Spalten; Grund, Bild, picture on oder off, Schleier, dim (Kräftig), Fokus, Höhe und valign sind seine eigenen.',
 			],
 			'[section-col look="card"]' => [
 				'en_US' => 'A card, a column that is a surface of its own: ground and pad are its own, bleed lets a picture that is the first child reach the edge, and link makes the link of the title cover the whole card.',
@@ -340,6 +340,6 @@ return [
 	],
 	'assets'			=> [ '/features/Basis/assets/header-nav.js' ],
 	'category'		=> 'content',
-	'version'			=> '1.2.0',
+	'version'			=> '1.3.0',
 	'nino'				=> '^2.0',
 ];

@@ -344,6 +344,7 @@ The kernel writes these classes, whatever the theme (the class of a look is the 
 | `[section-wrap id="a" look="nothing"]` | `section-wrap section-wrap--look-band section-wrap--ground-tint` |
 | `[section-wrap id="a" height="60"]` | `section-wrap section-wrap--height-60 section-wrap--look-band section-wrap--ground-tint` |
 | `[section-wrap id="a" dim]` | `section-wrap section-wrap--dim section-wrap--look-band section-wrap--ground-tint` |
+| `[section-wrap id="a" veil="light" focus="top-left" valign="end"]` | `section-wrap section-wrap--focus-top-left section-wrap--veil-light section-wrap--valign-end section-wrap--look-band section-wrap--ground-tint` |
 | `[section-col size="100 m:50"]` | `section-col section-col--m-size-50` |
 
 A look that exists writes `<component>--look-<look>`; `regular` writes none. The attributes of a component write their own classes: `<component>--<attribute>-<value>` for a choice that is not the default, `<component>--<attribute>` for a switch that is on, and a prefix `m:` or `l:` for a width of the screen. The table above is the example theme drawn in a test project.
