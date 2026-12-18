@@ -2024,11 +2024,35 @@ if( str_contains( (string) $sectionSays( '.section-wrap-picture', 'object-positi
 if( $dimmedBy === '' || str_contains( (string) $sectionSays( '.section-wrap-image::after', 'background' ), 'var('. $dimmedBy. ')' ) === false )
 	$placeBad[] = 'the veil does not read the variable dim sets';
 
-$fade = $partRules['section'];
-$fadeOf = array_values( array_filter( $fade, static fn( array $rule ): bool => $rule['at'] === '' && str_starts_with( $rule['selector'], '.section-wrap--valign-end' ) && str_ends_with( $rule['selector'], '.section-wrap-image::after' ) ) );
+// end with a height and the standard veil (dim included): the veil begins above the first row and runs to the foot of the section whatever the length of the writing - one state of four rules (the section cuts the veil off, the flat veil of the picture is gone,
+// the row is a layer of its own, the veil is drawn by the row and reads the variable of the strength); without a height or with a veil word of its own, nothing of it - and on paper it is not drawn
+$endRules = array_values( array_filter( $partRules['section'], static fn( array $rule ): bool => $rule['at'] === '' && str_starts_with( $rule['selector'], '.section-wrap--valign-end' ) && $rule['selector'] !== '.section-wrap--valign-end' ) );
+$endState = [];
 
-if( count( $fadeOf ) !== 1 || str_contains( $fadeOf[0]['selector'], '--veil-' ) === false || str_contains( $flat( $fadeOf[0]['body'] ), 'linear-gradient(totop,var('. $dimmedBy. ')' ) === false )
-	$placeBad[] = 'the veil that fades in from below does not read the strength dim sets, or is not for the standard veil alone';
+foreach( $endRules as $endRule ) {
+
+	[ $endHead, $endTail ] = array_pad( explode( ' > ', $endRule['selector'], 2 ), 2, '' );
+	$endState[$endHead] = ( $endState[$endHead] ?? 0 ) + 1;
+	$endBody = $flat( $endRule['body'] );
+
+	if( ( $endTail === '' && $endBody !== 'overflow:clip;' ) || ( str_ends_with( $endTail, '::after' ) && $endBody !== 'content:none;' ) || ( str_ends_with( $endTail, '.section-row' ) && $endBody !== 'isolation:isolate;' ) )
+		$placeBad[] = 'the rule of the veil from the content '. $endRule['selector']. ' says '. $endBody;
+
+	if( str_ends_with( $endTail, '::before' ) && ( preg_match( '/position:absolute;z-index:-\d+;[^}]*top:-[\d.]+rem;/', $endBody ) !== 1 || str_contains( $endBody, 'linear-gradient(transparent,var('. $dimmedBy. ')' ) === false ) )
+		$placeBad[] = 'the veil of the row does not begin above it, below the writing, with the strength dim sets';
+}
+
+$endHead = (string) array_key_first( $endState );
+
+// the state is a height and no veil word: the head names both classes, and no rule of end but the place holds more than that
+if( count( $endState ) !== 1 || reset( $endState ) !== 4 || str_contains( $endHead, 'height-' ) === false || str_contains( $endHead, ':not(' ) === false || str_contains( $endHead, 'veil-' ) === false )
+	$placeBad[] = 'the veil from the content is not four rules of one state - a height and no veil word';
+
+if( count( array_filter( $partRules['section'], static fn( array $rule ): bool => str_starts_with( $rule['selector'], '.section-wrap--valign-end' ) && str_contains( $rule['selector'], 'height-' ) === false && trim( $rule['body'] ) !== 'justify-content: flex-end;' ) ) !== 0 )
+	$placeBad[] = 'the place end draws a veil with no height';
+
+if( count( array_filter( $partRules['section'], static fn( array $rule ): bool => $rule['at'] === '@media print' && str_contains( $rule['selector'], '.section-wrap-image + .section-row::before' ) && trim( $rule['body'] ) === 'display: none;' ) ) !== 1 )
+	$placeBad[] = 'the veil of the row is drawn on paper';
 
 $channels = static fn( string $colour ): array => [ hexdec( substr( $colour, 1, 2 ) ), hexdec( substr( $colour, 3, 2 ) ), hexdec( substr( $colour, 5, 2 ) ) ];
 $veilOf = static fn( string $word ): array => preg_match( '/rgb\( (\d+) (\d+) (\d+) \/ (\.\d+) \)/', implode( ' ', array_column( array_filter( $partRules['section'], static fn( array $rule ): bool => $rule['selector'] === '.section-wrap--veil-'. $word && $rule['at'] === '' ), 'body' ) ), $found ) === 1 ? [ (int) $found[1], (float) $found[4] ] : [ 0, 0.0 ];
@@ -2738,8 +2762,8 @@ check( '...and a boot with Basis off lists it nowhere, and the bundle of that li
 // sizes
 $total = $bytes;
 $parts = array_map( static fn( string $group ): int => (int) filesize( $basisDir. '/groups/'. $group. '/part/part.css' ), array_keys( $read['groups'] ) );
-// The twelve parts measure 47499 bytes (the sum of the sizes in the label, read with filesize()): the part of the section 16232, the header 9949, the footer 5155, the button 3813, the accordion 3292, the image 2319, the text 2033, the quote 1195, the table 1189, the locale switch 1108, the icon 705 and the loop 509; the limit is that sum: the next group of the feature adds its own part
-check( 'the twelve standard parts are 47499 bytes together at most ('. $total. ' bytes: '. implode( ', ', $parts ). ')', $total <= 47499 && count( $parts ) === 12 );
+// The twelve parts measure 47548 bytes (the sum of the sizes in the label, read with filesize()): the part of the section 16281, the header 9949, the footer 5155, the button 3813, the accordion 3292, the image 2319, the text 2033, the quote 1195, the table 1189, the locale switch 1108, the icon 705 and the loop 509; the limit is that sum: the next group of the feature adds its own part
+check( 'the twelve standard parts are 47548 bytes together at most ('. $total. ' bytes: '. implode( ', ', $parts ). ')', $total <= 47548 && count( $parts ) === 12 );
 
 $listing = [];
 $pictures = [];
