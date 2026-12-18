@@ -3752,7 +3752,7 @@ Surface::page|( array &$appData, array &$request, string $app ): void
 Surface\Apps::add|( array &$appData, array $spec ): bool
 Surface\Icons::add|( array &$appData, array $spec ): bool
 Surface\Icons::registerIcons|( array &$appData, string $app, ?string $class = null ): bool
-Surface\App::COLOURS|const {"page":"#f3f5f7","bar":"#ffffff","page-dark":"#14181d","bar-dark":"#1c2127"}
+Surface\App::colours|( array &$appData ): array
 Surface\App::values|( array &$appData, string $dir, string $app = 'crm' ): array
 Surface\App::json|( array $document ): string
 Surface\App::icons|( array &$appData, string $dir, string $app = 'crm' ): array

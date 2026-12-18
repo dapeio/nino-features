@@ -29,8 +29,42 @@ namespace Nino\Modules\Crm\Surface {
 		public const string START = '/crm#overview';
 		public const string SCOPE = '/crm';
 
-		// The colours of the surface as numbers - a browser needs them before a style sheet is read: the ground of the page and the surface of the bar, light and dark (the tokens --bg and --surface of crm.css)
-		public const array COLOURS = [ 'page' => '#f3f5f7', 'bar' => '#ffffff', 'page-dark' => '#14181d', 'bar-dark' => '#1c2127' ];
+		// Where the colours of the surface are kept for the request
+		private const string HELD = './crm/surface/colours';
+
+		/**
+		 *	The colours of the surface as numbers - a browser needs them before a style sheet is read: the ground of the page and the surface of the bar, light and dark (the tokens --bg and --surface of crm.css). They are
+		 *	what crm.css says: the declarations of its :root rule (light) and of its :root[data-theme="dark"] rule, the last one of a name winning, as #rrggbb or #rgb, read from the head of the file (the first 64 KB) and not
+		 *	by walking the whole of it, and kept in the app data, so that a request reads the file once and the next one reads it afresh. A colour the file does not say, or a file that cannot be read, is an empty string: the
+		 *	manifests then leave out their colours and the head of a page its theme-color lines (values(), trim()), and no copy of the stylesheet stands in for them
+		 *
+		 *	@param		array 		&$appData
+		 *
+		 *	@return 	array											page, bar, page-dark and bar-dark - each '#rrggbb' or '' where crm.css says none
+		 */
+		public static function colours( array &$appData ): array {
+
+			if( isset( $appData[self::HELD] ) === false ) {
+
+				$css = (string) preg_replace( '~/\*.*?\*/~s', '', (string) @file_get_contents( dirname( __DIR__ ). '/assets/crm.css', false, null, 0, 65536 ) );
+				$read = static function( string $selector ) use ( $css ): array {
+
+					preg_match( '/(?:^|\})\s*'. preg_quote( $selector, '/' ). '\s*\{([^}]*)\}/', $css, $rule );
+					preg_match_all( '/(--(?:bg|surface))\s*:\s*#([0-9a-f]{6}|[0-9a-f]{3})\s*;/i', ( $rule[1] ?? '' ). ';', $found, PREG_SET_ORDER );
+					$colours = [];
+
+					foreach( $found as $one )
+						$colours[$one[1]] = '#'. strtolower( strlen( $one[2] ) === 3 ? $one[2][0]. $one[2][0]. $one[2][1]. $one[2][1]. $one[2][2]. $one[2][2] : $one[2] );
+
+					return $colours;
+				};
+				$light = $read( ':root' );
+				$dark = $read( ':root[data-theme="dark"]' );
+				$appData[self::HELD] = [ 'page' => $light['--bg'] ?? '', 'bar' => $light['--surface'] ?? '', 'page-dark' => $dark['--bg'] ?? '', 'bar-dark' => $dark['--surface'] ?? '' ];
+			}
+
+			return $appData[self::HELD];
+		}
 
 		/**
 		 *	The routes and what answers them: called by Surface::init()
@@ -104,14 +138,15 @@ namespace Nino\Modules\Crm\Surface {
 			$request['/nino/http/response']['statusCode'] = 200;
 			$request['/nino/http/response']['header']['Content-Type'] = 'application/manifest+json; charset=utf-8';
 			$request['/nino/http/response']['header']['Cache-Control'] = 'public, max-age=3600';
+			$colours = self::colours( $appData );
 			$request['/nino/http/response']['body'] = self::json( [
 				'name'             => self::name( $appData ),
 				'short_name'       => Texts::word( $appData, 'app.short' ),
 				'start_url'        => \Nino\Modules\Crm\Hosts::address( $appData, self::START ),
 				'scope'            => \Nino\Modules\Crm\Hosts::address( $appData, self::SCOPE ),
 				'display'          => 'standalone',
-				'background_color' => self::COLOURS['page'],
-				'theme_color'      => self::COLOURS['bar'],
+				...( $colours['page'] === '' ? [] : [ 'background_color' => $colours['page'] ] ),
+				...( $colours['bar'] === '' ? [] : [ 'theme_color' => $colours['bar'] ] ),
 				'lang'             => Texts::tag( $appData ),
 				'icons'            => self::icons( $appData, $dir ),
 			] );
@@ -128,17 +163,20 @@ namespace Nino\Modules\Crm\Surface {
 		 */
 		public static function values( array &$appData, string $dir, string $app = 'crm' ): array {
 
+			$colours = self::colours( $appData );
+
 			return [
 				'manifest'  => $dir. self::MANIFEST,
 				'touch'     => $dir. Icons::route( $appData, $app ). Icons::touchQuery( $appData, $app ),
-				'bar'       => self::COLOURS['bar'],
-				'bar-dark'  => self::COLOURS['bar-dark'],
+				'bar'       => $colours['bar'],
+				'bar-dark'  => $colours['bar-dark'],
 				'app-title' => Texts::word( $appData, 'app.short' ),
 			];
 		}
 
 		/**
-		 *	The head of a page without the line of the apple-touch-icon where the site has no icon at all (no GD and no icon set): the route is the 404 of the surface and the head does not name it
+		 *	The head of a page without the line of the apple-touch-icon where the site has no icon at all (no GD and no icon set): the route is the 404 of the surface and the head does not name it, and without the theme-color
+		 *	lines whose colour crm.css does not say (colours()): a line with no colour in it is no line
 		 *
 		 *	@param		array 		&$appData
 		 *	@param		string		$page
@@ -148,7 +186,9 @@ namespace Nino\Modules\Crm\Surface {
 		 */
 		public static function trim( array &$appData, string $page, string $app = 'crm' ): string {
 
-			return Icons::hasTouch( $appData, $app ) === true ? $page : (string) preg_replace( '~^[ \t]*<link\b[^>\n]*\brel="apple-touch-icon"[^>\n]*>[ \t]*\r?\n~mi', '', $page );
+			$page = Icons::hasTouch( $appData, $app ) === true ? $page : (string) preg_replace( '~^[ \t]*<link\b[^>\n]*\brel="apple-touch-icon"[^>\n]*>[ \t]*\r?\n~mi', '', $page );
+
+			return (string) preg_replace( '~^[ \t]*<meta\b[^>\n]*\bname="theme-color"[^>\n]*\bcontent=""[^>\n]*>[ \t]*\r?\n~mi', '', $page );
 		}
 	}
 }

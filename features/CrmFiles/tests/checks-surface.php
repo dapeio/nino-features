@@ -65,6 +65,10 @@ $appNames = static function( string $locale ) use ( $surface ): array {
 check( 'the manifest is JSON with an id, a start address and a scope of its own below /crm/files, in the language of the site, and has the icons of the app', $status === 200 && ( $manifest['start_url'] ?? '' ) === '/crm/files' && ( $manifest['scope'] ?? '' ) === '/crm/files' && ( $manifest['display'] ?? '' ) === 'standalone'
 	&& str_contains( (string) ( $manifestPage['header']['Content-Type'] ?? '' ), 'manifest+json' ) === true && is_array( $manifest['icons'] ?? null ) === true && $manifest['icons'] !== [] && in_array( (string) ( $manifest['name'] ?? '' ), $appNames( 'de_DE' ), true ) === true && in_array( (string) ( $manifest['name'] ?? '' ), $appNames( 'en_US' ), true ) === false );
 
+$colourData = cfRequest( $surfaceWhere );
+$colours = \Nino\Modules\Crm\Surface\App::colours( $colourData );
+check( 'the manifest carries the colours of the surface as crm.css says them: the ground of the page as background_color and the surface of the bar as theme_color, each a colour, and the light ones are not the dark ones', $colours['page'] !== '' && $colours['bar'] !== '' && ( $manifest['background_color'] ?? null ) === $colours['page'] && ( $manifest['theme_color'] ?? null ) === $colours['bar']
+	&& $colours['page'] !== $colours['page-dark'] && $colours['bar'] !== $colours['bar-dark'] );
 $appData = cfRequest( $surfaceWhere );
 $entered = \Nino\Modules\Crm\Surface\Apps::get( $appData, 'files' );
 check( 'the app is entered under its key with the route of its page, its scope and its manifest, by the package, and its route is told to the devices that stay signed in - only through the app', is_array( $entered ) === true && $entered['route'] === '/crm/files' && $entered['scope'] === '/crm/files' && $entered['package'] === 'crm-files'

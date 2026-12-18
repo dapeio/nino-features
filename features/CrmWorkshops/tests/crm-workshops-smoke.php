@@ -481,6 +481,10 @@ check( '...the head names the manifest of the app and the page is not cached or 
 [ $status, $body, $headers ] = wsGet( $where, '/crm/workshops/manifest.webmanifest' );
 $manifest = json_decode( (string) $body, true );
 check( 'the manifest is public, JSON, and has an id, a start address and a scope of its own - below /crm/workshops - and nothing of an event', $status === 200 && ( $manifest['start_url'] ?? '' ) === '/crm/workshops' && ( $manifest['scope'] ?? '' ) === '/crm/workshops' && ( $manifest['id'] ?? '' ) === '/crm/workshops' && ( $manifest['display'] ?? '' ) === 'standalone' && str_contains( (string) ( $headers['Content-Type'] ?? '' ), 'manifest+json' ) === true );
+$colourData = wsRequest( $where );
+$colours = \Nino\Modules\Crm\Surface\App::colours( $colourData );
+check( 'the manifest carries the colours of the surface as crm.css says them: the ground of the page as background_color and the surface of the bar as theme_color, each a colour, and the light ones are not the dark ones', $colours['page'] !== '' && $colours['bar'] !== '' && ( $manifest['background_color'] ?? null ) === $colours['page'] && ( $manifest['theme_color'] ?? null ) === $colours['bar']
+	&& $colours['page'] !== $colours['page-dark'] && $colours['bar'] !== $colours['bar-dark'] );
 [ $status, $body, $headers ] = wsGet( $where, '/crm/workshops/icon.svg' );
 check( 'the icon of the app is served as an image: the letters of the app on the surface of the brand', $status === 200 && str_contains( (string) ( $headers['Content-Type'] ?? '' ), 'image/svg' ) === true );
 $a = wsRequest( $where );

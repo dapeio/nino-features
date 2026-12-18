@@ -439,6 +439,56 @@ function srfSays( string $css, string $name, int $side = 0, int $depth = 0 ): st
 }
 
 /**
+ *	The four colours crm.css says for the ground and the surface of the surface: --bg and --surface of its :root rule and of its :root[data-theme="dark"] rule - what the manifests and the head of a page carry
+ *
+ *	@param		string		$css
+ *
+ *	@return 	array											[ bg, surface, bg dark, surface dark ], '' for one it says no colour for
+ */
+function srfPalette( string $css ): array {
+
+	$css = (string) preg_replace( '~/\*.*?\*/~s', '', $css );
+	$rule = static fn( string $selector ): string => preg_match( '/(?:^|\})\s*'. preg_quote( $selector, '/' ). '\s*\{([^}]*)\}/', $css, $found ) === 1 ? ':root {'. $found[1]. '}' : '';
+	$light = $rule( ':root' );
+	$dark = $rule( ':root[data-theme="dark"]' );
+
+	return [ srfSays( $light, '--bg' ), srfSays( $light, '--surface' ), srfSays( $dark, '--bg' ), srfSays( $dark, '--surface' ) ];
+}
+
+/**
+ *	A stylesheet in other colours: every hex colour of it moved by one fixed step, so that each of them is another one and the suite names none
+ *
+ *	@param		string		$css
+ *
+ *	@return 	string
+ */
+function srfShifted( string $css ): string {
+
+	return (string) preg_replace_callback( '/#[0-9a-f]{6}\b/i', static fn( array $hex ): string => sprintf( '#%06x', ( hexdec( substr( $hex[0], 1 ) ) + 0x010203 ) % 0x1000000 ), $css );
+}
+
+/**
+ *	The contrast of two colours, 1 to 21 (WCAG 2)
+ *
+ *	@param		string		$one					'#rrggbb'
+ *	@param		string		$other				'#rrggbb'
+ *
+ *	@return 	float
+ */
+function srfContrast( string $one, string $other ): float {
+
+	$light = static function( string $hex ): float {
+
+		$channels = array_map( static fn( string $pair ): float => ( $value = hexdec( $pair ) / 255 ) <= .03928 ? $value / 12.92 : ( ( $value + .055 ) / 1.055 ) ** 2.4, str_split( substr( $hex, 1 ), 2 ) );
+
+		return .2126 * $channels[0] + .7152 * $channels[1] + .0722 * $channels[2];
+	};
+	[ $high, $low ] = [ max( $light( $one ), $light( $other ) ), min( $light( $one ), $light( $other ) ) ];
+
+	return ( $high + .05 ) / ( $low + .05 );
+}
+
+/**
  *	A section that stopped with an exception is one pin that fell, said with the section and the kind of the exception, and the run goes on with the next
  *
  *	@param		string		$section
@@ -1327,7 +1377,7 @@ try {
 	$manifest = (array) json_decode( (string) $body, true );
 
 	check( 'the manifest of the app is asked for with no session: the name of the app, its address and scope, standalone, the colours of the surface, the language and the icons - an SVG and a PNG', $status === 200 && str_starts_with( $header['Content-Type'], 'application/manifest+json' ) && array_keys( $manifest ) === [ 'name', 'short_name', 'start_url', 'scope', 'display', 'background_color', 'theme_color', 'lang', 'icons' ]
-		&& $manifest['start_url'] === '/crm#overview' && $manifest['scope'] === '/crm' && $manifest['display'] === 'standalone' && $manifest['background_color'] === \Nino\Modules\Crm\Surface\App::COLOURS['page'] && $manifest['theme_color'] === \Nino\Modules\Crm\Surface\App::COLOURS['bar']
+		&& $manifest['start_url'] === '/crm#overview' && $manifest['scope'] === '/crm' && $manifest['display'] === 'standalone' && $manifest['background_color'] === srfPalette( (string) file_get_contents( $features. '/Crm/Surface/assets/crm.css' ) )[0] && $manifest['theme_color'] === srfPalette( (string) file_get_contents( $features. '/Crm/Surface/assets/crm.css' ) )[1] && $manifest['theme_color'] !== ''
 		&& $manifest['lang'] === 'de-DE' && array_column( $manifest['icons'], 'type' ) === [ 'image/svg+xml', 'image/png' ] && preg_match( '~^/crm/icon\.svg\?v=[0-9a-f]{8}$~D', $manifest['icons'][0]['src'] ) === 1 );
 	[ $status, $body ] = srfGet( $where, '/crm/todo/manifest.webmanifest' );
 	$todo = (array) json_decode( (string) $body, true );
@@ -1550,6 +1600,66 @@ try {
 
 	[ $status ] = srfGet( $where, '/crm/icon.svg' );
 	check( 'and the icon is still answered, for a day', $status === 200 && srfGet( $where, '/crm/icon.svg' )[2]['Cache-Control'] === 'public, max-age=86400' );
+
+	// What the sheets of the brand do not say, the stylesheet of the kernel does - for the ground and the ink as for the accent: it is read for each token on its own, after the sheets of the bundle. A project whose Nino.css is another has
+	// other colours, so the suite gives its sandbox one with every colour moved, and reads from it what is to be painted
+	[ $nearly ] = srfWorld( 'icon-kernel', 'off', [ 'crm-surface-brand' ] );
+	mkdir( $nearly. '/_nino', 0755, true );
+	file_put_contents( $nearly. '/_nino/Nino.css', srfShifted( $kernel ) );
+	$moved = (string) file_get_contents( $nearly. '/_nino/Nino.css' );
+	$colours = static function( string $where ): array {
+
+		$a = srfRequest( $where );
+
+		return \Nino\Modules\Crm\Surface\Icons::colours( $a );
+	};
+	file_put_contents( $first, $none );
+	file_put_contents( $second, $none );
+	$withKernel = $colours( $nearly );
+	$silent = [];
+
+	foreach( [
+		'a variable that nobody declares' => ":root {\n\t--brand-accent-base: var(--brand-nothing);\n\t--brand-ground-base: var(--brand-nothing);\n\t--brand-ink-base: var(--brand-nothing);\n}\n",
+		'no colour' => ":root {\n\t--brand-accent-base: light-dark( red, blue );\n\t--brand-ground-base: light-dark( red, blue );\n\t--brand-ink-base: light-dark( red, blue );\n}\n",
+		'a sheet of another brand that says the accent alone' => $accent( '#9a4b1d' ). ":root {\n\t--brand-ground-base: var(--brand-nothing);\n\t--brand-ink-base: var(--brand-nothing);\n}\n",
+	] as $what => $text ) {
+
+		file_put_contents( $first, $text );
+		$said = $colours( $nearly );
+		$said['light'] === srfSays( $moved, '--brand-ground-base', 0 ) && $said['dark'] === srfSays( $moved, '--brand-ground-base', 1 ) && $said['page'] === $withKernel['page'] || $silent[] = $what;
+	}
+
+	check( 'where a sheet of the brand says no colour for the ground and the ink - a variable nobody declares, a word that is no colour, a brand that says its accent alone - the ground and the ink are the ones Nino.css says, and not the canvas: the light ground, the dark ground and the page, which is mixed of both', $silent === [] && $withKernel['light'] === srfSays( $moved, '--brand-ground-base', 0 ) && $withKernel['dark'] === srfSays( $moved, '--brand-ground-base', 1 ) && $withKernel['light'] !== $withKernel['dark'] );
+	check( 'and the accent a brand says wins over that of Nino.css, as the ground and the ink do where they are said', $colours( $nearly )['brand'] === '#9a4b1d' && $colours( $nearly )['light'] === $withKernel['light'] );
+
+	// Where Nino.css is not there, is empty, is garbage or is no file, nothing is copied from a stylesheet: the canvas of CSS is the rule - the dark ground is another than the light one, and the mark on the brand reads
+	$luminous = static function( string $where ) use ( $painted ): array {
+
+		[ $svg ] = $painted( $where );
+		$brand = preg_match( '/<rect [^>]*fill="(#[0-9a-f]{6})"/', $svg, $rect ) === 1 ? $rect[1] : '';
+		$mark = preg_match( '/<(?:text|path) [^>]*fill="(#[0-9a-f]{6})"/', $svg, $glyph ) === 1 ? $glyph[1] : '';
+		$a = srfRequest( $where );
+		$colours = \Nino\Modules\Crm\Surface\Icons::colours( $a );
+
+		return [ $brand !== '' && $mark !== '' ? srfContrast( $brand, $mark ) : 0.0, $colours['light'], $colours['dark'], $colours['page'], $colours['brand'] ];
+	};
+	[ $bareWhere ] = srfWorld( 'icon-canvas', 'off', [ 'crm-surface-brand' ] );
+	file_put_contents( $first, $none );
+	file_put_contents( $second, $none );
+	ninoWarnings();
+	$lacking = [];
+
+	foreach( [ 'a project with no Nino.css' => null, 'a Nino.css that is empty' => '', 'a Nino.css that is garbage' => "\0\0\xff\xfe not a stylesheet", 'a Nino.css that is a folder' => false ] as $what => $text ) {
+
+		is_dir( $bareWhere. '/_nino/Nino.css' ) === true && rmdir( $bareWhere. '/_nino/Nino.css' );
+		is_file( $bareWhere. '/_nino/Nino.css' ) === true && unlink( $bareWhere. '/_nino/Nino.css' );
+		is_dir( $bareWhere. '/_nino' ) === true || mkdir( $bareWhere. '/_nino', 0755, true );
+		$text === false ? mkdir( $bareWhere. '/_nino/Nino.css' ) : ( $text === null || file_put_contents( $bareWhere. '/_nino/Nino.css', $text ) );
+		[ $contrast, $light, $dark, $page, $brand ] = $luminous( $bareWhere );
+		$contrast >= 4.5 && preg_match( '/^#[0-9a-f]{6}$/D', $light ) === 1 && preg_match( '/^#[0-9a-f]{6}$/D', (string) $dark ) === 1 && $light !== $dark && $page !== $light && preg_match( '/^#[0-9a-f]{6}$/D', $brand ) === 1 && ninoWarnings() === [] || $lacking[] = $what;
+	}
+
+	check( 'where the sheets of the brand and Nino.css say no colour at all - no Nino.css in the project (the sandboxes are that), an empty one, garbage, a folder - the icon is painted on the canvas of CSS: the mark reads on the brand at 4.5 : 1 at the least, the light ground is not the dark one, the page is a hair off its ground, and nothing is said', $lacking === [] );
 }
 catch( \Throwable $e ) {
 	srfCrashed( 'the colours of the icons', $e );
@@ -2186,6 +2296,72 @@ catch( \Throwable $e ) {
 	srfCrashed( 'a package that is off or removed', $e );
 }
 
+/*	The colours of the surface are what crm.css says, read when a request asks: the manifests of the surface and of the tasks and the theme-color lines of the head carry the ground and the surface of its :root rule and of
+	its :root[data-theme="dark"] rule, another crm.css is other colours at the next request, and a colour it does not say (or a file that cannot be read) is no field in a manifest and no line in the head - never a token that is left	*/
+try {
+
+	$sheetCss = $features. '/Crm/Surface/assets/crm.css';
+	$keptCss = (string) file_get_contents( $sheetCss );
+	[ $whereC, $S ] = srfWorld( 'surface-colours' );
+	$carried = static function() use ( $whereC, $S ): array {
+
+		$bars = static function( string $uri, ?array $session ) use ( $whereC ): array {
+
+			[ $status, $body ] = srfGet( $whereC, $uri, $session );
+			preg_match_all( '~<meta name="theme-color" content="([^"]*)"~', (string) $body, $found );
+
+			return [ $status, $found[1], str_contains( (string) $body, '[[' ) ];
+		};
+		$manifest = static fn( string $uri ): array => (array) json_decode( (string) srfGet( $whereC, $uri )[1], true );
+		$one = $manifest( '/crm/manifest.webmanifest' );
+		$two = $manifest( '/crm/todo/manifest.webmanifest' );
+
+		return [ 'manifest' => [ $one['background_color'] ?? null, $one['theme_color'] ?? null ], 'tasks' => [ $two['background_color'] ?? null, $two['theme_color'] ?? null ], 'icons' => [ isset( $one['icons'] ), isset( $two['icons'] ), isset( $one['name'] ), isset( $two['name'] ) ],
+			'login' => $bars( '/crm', null ), 'page' => $bars( '/crm', $S['admin@example.org'] ), 'app' => $bars( '/crm/todo', $S['admin@example.org'] ) ];
+	};
+	$follows = static fn( array $palette ): array => [ 'manifest' => [ $palette[0], $palette[1] ], 'tasks' => [ $palette[0], $palette[1] ], 'icons' => [ true, true, true, true ],
+		'login' => [ 200, [ $palette[1], $palette[3] ], false ], 'page' => [ 200, [ $palette[1], $palette[3] ], false ], 'app' => [ 200, [ $palette[1], $palette[3] ], false ] ];
+	$says = srfPalette( $keptCss );
+	ninoWarnings();
+
+	check( 'the manifest of the surface and that of the tasks carry the ground and the surface of crm.css, and the head of the login, of the page and of an app carries the surface of the light and of the dark scheme: four colours, none empty, each another', in_array( '', $says, true ) === false && count( array_unique( $says ) ) === 4 && $carried() === $follows( $says ) );
+
+	file_put_contents( $sheetCss, srfShifted( $keptCss ) );
+	$other = srfPalette( (string) file_get_contents( $sheetCss ) );
+	$then = $carried();
+	file_put_contents( $sheetCss, $keptCss );
+	check( 'another crm.css is other colours at the next request: the manifests and the head of the login, of the page and of an app follow it, and none keeps the colours it had', $other !== $says && in_array( '', $other, true ) === false && $then === $follows( $other ) );
+
+	// A colour crm.css does not say, or a file that cannot be read, is left out: no field in a manifest, no line in a head, no token that is left, and the rest of the answer is whole
+	$bare = $follows( [ '', '', '', '' ] );
+	$bare['manifest'] = $bare['tasks'] = [ null, null ];
+	$bare['login'] = $bare['page'] = $bare['app'] = [ 200, [], false ];
+	$noDark = $follows( $says );
+	$noDark['login'] = $noDark['page'] = $noDark['app'] = [ 200, [ $says[1] ], false ];
+	$silent = [];
+
+	foreach( [
+		'a folder in place of the file' => [ null, $bare ],
+		'a file that says no ground and no surface' => [ (string) preg_replace( '/--(bg|surface)\b/', '--none-$1', $keptCss ), $bare ],
+		'a file that says no surface for the dark scheme' => [ (string) preg_replace_callback( '/:root\[data-theme="dark"\]\s*\{[^}]*\}/', static fn( array $rule ): string => (string) preg_replace( '/--surface\b/', '--none-surface', $rule[0] ), $keptCss ), $noDark ],
+	] as $what => [ $text, $wanted ] ) {
+
+		unlink( $sheetCss );
+		$text === null ? mkdir( $sheetCss ) : file_put_contents( $sheetCss, $text );
+		$left = $carried();
+		$text === null ? rmdir( $sheetCss ) : unlink( $sheetCss );
+		file_put_contents( $sheetCss, $keptCss );
+		// The name of the stylesheet is a hash of the file (Surface::assetName()), and a file that cannot be read says so once: that is the one thing said
+		$left === $wanted && array_filter( ninoWarnings(), static fn( string $warning ): bool => str_starts_with( $warning, 'hash_file(' ) === false ) === [] || $silent[] = $what;
+	}
+
+	check( 'crm.css that cannot be read, or says no colour for the ground and the surface, or none for the surface of the dark scheme, leaves the colours out: no background_color and no theme_color in the manifests, no theme-color line in the head for a colour that is missing, no token of the template left, the pages and the manifests still answered, and nothing said but that the file of the name of the stylesheet cannot be read', $silent === [] );
+}
+catch( \Throwable $e ) {
+	file_put_contents( $features. '/Crm/Surface/assets/crm.css', $keptCss ?? '' );
+	srfCrashed( 'the colours of the surface', $e );
+}
+
 /*	The signatures a package relies on	*/
 try {
 
@@ -2201,11 +2377,7 @@ try {
 
 	check( 'the signatures the packages call on the page are these: values( &$appData, $dir, $app = "crm" ): array, icons( &$appData, $dir, $app = "crm" ): array, json( $document ): string, trim( &$appData, $page, $app = "crm" ): string', $signature( $app, 'values' ) === "static values( array &\$appData, string \$dir, string \$app = 'crm' ): array"
 		&& $signature( $app, 'icons' ) === "static icons( array &\$appData, string \$dir, string \$app = 'crm' ): array" && $signature( $app, 'json' ) === 'static json( array $document ): string' && $signature( $app, 'trim' ) === "static trim( array &\$appData, string \$page, string \$app = 'crm' ): string" );
-	$css = (string) file_get_contents( $source. '/Surface/assets/crm.css' );
-	preg_match( '/:root \{\s*--bg: (#[0-9a-f]{6}); --surface: (#[0-9a-f]{6});/', $css, $light );
-	preg_match( '/:root\[data-theme="dark"\] \{\s*--bg: (#[0-9a-f]{6}); --surface: (#[0-9a-f]{6});/', $css, $dark );
-	check( 'the colours of the surface a manifest carries are four, as numbers, and they are the ground and the surface of the style sheet, light and dark: a browser that reads the manifest before the style sheet paints what the style sheet will', array_keys( \Nino\Modules\Crm\Surface\App::COLOURS ) === [ 'page', 'bar', 'page-dark', 'bar-dark' ]
-		&& array_filter( \Nino\Modules\Crm\Surface\App::COLOURS, static fn( string $colour ): bool => preg_match( '/^#[0-9a-f]{6}$/D', $colour ) !== 1 ) === [] && array_values( \Nino\Modules\Crm\Surface\App::COLOURS ) === [ $light[1] ?? '', $light[2] ?? '', $dark[1] ?? '', $dark[2] ?? '' ] );
+	check( 'the colours of the surface are asked for with colours( &$appData ): array, of the keys page, bar, page-dark and bar-dark', $signature( $app, 'colours' ) === "static colours( array &\$appData ): array" );
 	check( 'the signatures of the page are these: locale( &$appData ): string, assetName( &$appData, $name ): string, ROUTE is /crm, gate( &$appData, &$request, $page ): ?array, page( &$appData, &$request, $app ): void, addTexts( &$appData, $directory, $opts ): bool, plain( &$request, $status, $body ): void',
 		$signature( $surface, 'locale' ) === 'static locale( array &$appData ): string' && $signature( $surface, 'assetName' ) === 'static assetName( array &$appData, string $name ): string' && \Nino\Modules\Crm\Surface::ROUTE === '/crm'
 		&& $signature( $surface, 'gate' ) === 'static gate( array &$appData, array &$request, array $page ): ?array' && $signature( $surface, 'page' ) === 'static page( array &$appData, array &$request, string $app ): void' && $signature( $surface, 'addTexts' ) === 'static addTexts( array &$appData, string $directory, array $opts = [] ): bool'

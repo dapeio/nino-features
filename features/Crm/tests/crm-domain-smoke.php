@@ -8601,7 +8601,7 @@ check( 'no function of php that opens or reads a file is given the path of the d
 
 	// What each does, and with which file: the header of the database (Db::kind, once), the copy that is a backup (the target is a file that is not there, written by SQLite; the files a failed copy leaves are taken away),
 	// the files of the surface (its own stylesheets, scripts and icons, below the folder of the feature), the files of the project the kernel writes through Filesystem and none of them is the database
-	return domSaw( $methods === [] && $files === [ 'Crm.php' => [ 'SQLite3' => 2, 'unlink' => 1 ], 'Db/Db.php' => [ 'SQLite3' => 3, 'file_get_contents' => 2, 'rename' => 1, 'unlink' => 7 ], 'Surface/Icons/Icons.php' => [ 'file_get_contents' => 3, 'file_put_contents' => 1, 'getimagesize' => 2, 'rename' => 1, 'sha1_file' => 2, 'unlink' => 3 ], 'Surface/Scripts/Scripts.php' => [ 'hash_file' => 1 ], 'Surface/Surface.php' => [ 'hash_file' => 1 ] ]
+	return domSaw( $methods === [] && $files === [ 'Crm.php' => [ 'SQLite3' => 2, 'unlink' => 1 ], 'Db/Db.php' => [ 'SQLite3' => 3, 'file_get_contents' => 2, 'rename' => 1, 'unlink' => 7 ], 'Surface/App/App.php' => [ 'file_get_contents' => 1 ], 'Surface/Icons/Icons.php' => [ 'file_get_contents' => 3, 'file_put_contents' => 1, 'getimagesize' => 2, 'rename' => 1, 'sha1_file' => 2, 'unlink' => 3 ], 'Surface/Scripts/Scripts.php' => [ 'hash_file' => 1 ], 'Surface/Surface.php' => [ 'hash_file' => 1 ] ]
 		&& preg_match( '/function kind\(.*?file_get_contents\(.*?function kindFor\(/s', (string) file_get_contents( $source. '/Db/Db.php' ) ) === 1, [ $files, $methods ] );
 } )() );
 

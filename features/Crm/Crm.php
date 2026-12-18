@@ -236,7 +236,7 @@ namespace Nino\Modules {
 	 *											- Surface\Apps::add( array &$appData, array $spec ): bool: enter an app of a package - package, key, route, scope, manifest, values, icon; the same description twice is as good as once; false, with a warning, for a key or a route another app has
 	 *											- Surface\Icons::add( array &$appData, array $spec ): bool: enter the icon of an app - package, key, prefix, slot, route, letters or shape, keep; false, with a warning, where the description is refused
 	 *											- Surface\Icons::registerIcons( array &$appData, string $app, ?string $class = null ): bool: register the routes of the icon of an app that was entered (its class is one of the package)
-	 *											- Surface\App::COLOURS = {"page":"#f3f5f7","bar":"#ffffff","page-dark":"#14181d","bar-dark":"#1c2127"}: the colours of the surface a manifest names
+	 *											- Surface\App::colours( array &$appData ): array: the colours of the surface a manifest names - page, bar, page-dark and bar-dark, read from crm.css, an empty string for one it does not say
 	 *											- Surface\App::values( array &$appData, string $dir, string $app = 'crm' ): array: the tokens the head of a page of an app is filled with - the manifest, the icon for iOS, the colours of the bar and the title
 	 *											- Surface\App::json( array $document ): string: the json of a manifest, its strings with their brackets as \u005b and \u005d, so that a fill or a shortcode in a name is not read
 	 *											- Surface\App::icons( array &$appData, string $dir, string $app = 'crm' ): array: the icons of the manifest of an app

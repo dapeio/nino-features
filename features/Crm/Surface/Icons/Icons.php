@@ -9,7 +9,7 @@ namespace Nino\Modules\Crm\Surface {
 	 *										name of the prefix of the app and the hash of the file; a PNG goes out as it is where the server has no GD - else the icon set of the website where it is its own, else the motif of the app drawn on
 	 *										the surface of the brand (letters, or a shape: a check mark; as SVG and, with GD, as PNG), else the touch icon of the set. svg(), png(), touch(), touchSource(), touchQuery(), pngIcons() and
 	 *										manifestIcons() take the key of the app. The routes of an app (<route>.svg and the PNGs) are registered by registerIcons(); the answer is the SVG of the motif with the type and the cache of a day, or
-	 *										the PNG the chain names - never a path of the request. The colours are the ones of the brand of the site (colours(): the style sheets the pages of the site load), as numbers.
+	 *										the PNG the chain names - never a path of the request. The colours are the ones of the brand of the site (colours(): the style sheets the pages of the site load, then Nino.css, then the canvas of CSS), as numbers.
 	 *
 	 *										An app is a description (add()): key, prefix of its files in data/crm-icon/, image slot, start of its routes, and its motif - letters (a text, or a static method of the package that says them from the app data) or a shape (a
 	 *										polygon in a square of 512 units). This class knows nothing of who adds one.
@@ -49,8 +49,9 @@ namespace Nino\Modules\Crm\Surface {
 		private const string UNSAID = './crm/icons/unsaid';
 		private const string FALLBACK = 'CRM';
 
-		// What the brand does not say, where Nino.css cannot be read either: the colours the stylesheet of the kernel starts from (the accent, the ground and the ink of the light scheme and of the dark one)
-		private const array DEFAULTS = [ 'brand' => '#1c5db8', 'ground' => '#ffffff', 'ground-dark' => '#15171b', 'ink' => '#1b1d21', 'ink-dark' => '#eceef1' ];
+		// What neither the brand nor Nino.css says: the canvas of CSS and no stylesheet's colours - the ground is white, the ground of the dark scheme black, the ink is the opposite of its ground, and the brand is black, the surface
+		// a white mark reads on at its best. Sandboxes without a _nino/Nino.css are the rule, and no value here is a copy of a stylesheet: whatever Nino.css says is read from it, and this is what is left where it says nothing
+		private const array CANVAS = [ 'brand' => '#000000', 'ground' => '#ffffff', 'ground-dark' => '#000000', 'ink' => '#000000', 'ink-dark' => '#ffffff' ];
 
 		/**
 		 *	The apps of the core, registered: called by the first thing that asks for an app, and by the apps themselves
@@ -215,7 +216,8 @@ namespace Nino\Modules\Crm\Surface {
 		 *	of an earlier one: whoever puts a style sheet into the bundle - a feature in its manifest, the project in its list - sets the brand, and a sheet that is not in the bundle is none of it. What a sheet says is read as a browser reads it where that is
 		 *	simple (tokens()): the --brand-* declarations of its :root rules, the last one of a name winning. The mode (--brand-scheme) says which grounds count: 'light dark'
 		 *	both, light and dark; 'light' one, dark is null; 'dark' one, and light is the dark ground, since the page has no other, dark is null. The brand is the accent of the light palette in every mode: it is the one a white mark reads on,
-		 *	which the accent of the dark palette does not carry. A token that is missing or is no colour is the one of the kernel, and a file that cannot be read is none: there is no error and the answer is the standard of the kernel.
+		 *	which the accent of the dark palette does not carry. A token that is missing or is no colour in the sheets is the one Nino.css says on its own, and where Nino.css says none either (a file that is not there, cannot be read or holds no such token) it is
+		 *	the canvas of CSS (CANVAS): there is no error and no warning.
 		 *
 		 *	@param		array 		&$appData
 		 *
@@ -224,17 +226,24 @@ namespace Nino\Modules\Crm\Surface {
 		public static function colours( array &$appData ): array {
 
 			$tokens = [];
+			$kernel = [];
 
-			foreach( self::sheets( $appData ) as $sheet )
-				$tokens = self::tokens( $appData, $sheet ) + $tokens;
+			// The tokens of Nino.css (the first sheet) are kept apart as well: it is read anyway, and a token no sheet of the brand says a colour for is the one it says
+			foreach( self::sheets( $appData ) as $at => $sheet ) {
 
-			$ground = [ self::colour( $tokens, '--brand-ground-base', 0 ) ?? self::DEFAULTS['ground'], self::colour( $tokens, '--brand-ground-base', 1 ) ?? self::DEFAULTS['ground-dark'] ];
-			$ink = [ self::colour( $tokens, '--brand-ink-base', 0 ) ?? self::DEFAULTS['ink'], self::colour( $tokens, '--brand-ink-base', 1 ) ?? self::DEFAULTS['ink-dark'] ];
+				$read = self::tokens( $appData, $sheet );
+				$at === 0 && $kernel = $read;
+				$tokens = $read + $tokens;
+			}
+
+			$pick = static fn( string $name, int $side, string $canvas ): string => self::colour( $tokens, $name, $side ) ?? self::colour( $kernel, $name, $side ) ?? self::CANVAS[$canvas];
+			$ground = [ $pick( '--brand-ground-base', 0, 'ground' ), $pick( '--brand-ground-base', 1, 'ground-dark' ) ];
+			$ink = [ $pick( '--brand-ink-base', 0, 'ink' ), $pick( '--brand-ink-base', 1, 'ink-dark' ) ];
 			$scheme = trim( (string) preg_replace( '/\s+/', ' ', $tokens['--brand-scheme'] ?? '' ) );
 			$shown = $scheme === 'dark' ? 1 : 0;
 
 			return [
-				'brand' => self::colour( $tokens, '--brand-accent-base', 0 ) ?? self::DEFAULTS['brand'],
+				'brand' => $pick( '--brand-accent-base', 0, 'brand' ),
 				'page'  => self::mix( $ground[$shown], $ink[$shown], .04 ),
 				'light' => $ground[$shown],
 				'dark'  => $scheme === 'light' || $scheme === 'dark' ? null : $ground[1],

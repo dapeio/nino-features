@@ -88,6 +88,7 @@ namespace Nino\Modules\CrmFiles {
 			$request['/nino/http/response']['statusCode'] = 200;
 			$request['/nino/http/response']['header']['Content-Type'] = 'application/manifest+json; charset=utf-8';
 			$request['/nino/http/response']['header']['Cache-Control'] = 'public, max-age=3600';
+			$colours = \Nino\Modules\Crm\Surface\App::colours( $appData );
 			$request['/nino/http/response']['body'] = \Nino\Modules\Crm\Surface\App::json( [
 				'id'               => $dir. self::ROUTE,
 				'name'             => self::name( $appData ),
@@ -95,8 +96,8 @@ namespace Nino\Modules\CrmFiles {
 				'start_url'        => $dir. self::ROUTE,
 				'scope'            => $dir. self::ROUTE,
 				'display'          => 'standalone',
-				'background_color' => \Nino\Modules\Crm\Surface\App::COLOURS['page'],
-				'theme_color'      => \Nino\Modules\Crm\Surface\App::COLOURS['bar'],
+				...( $colours['page'] === '' ? [] : [ 'background_color' => $colours['page'] ] ),
+				...( $colours['bar'] === '' ? [] : [ 'theme_color' => $colours['bar'] ] ),
 				'lang'             => str_replace( '_', '-', \Nino\Modules\Crm\Surface\Texts::locale( $appData ) ),
 				'icons'            => \Nino\Modules\Crm\Surface\App::icons( $appData, $dir, self::APP ),
 			] );
