@@ -459,6 +459,14 @@ if( $worker === true ) {
 		$job['posts'] = [];
 	}
 
+	// A job that asks for the package of a year makes the request of the route in this process and says where the ZIP lay: the suite looks whether it is gone once the process has ended, which only the function that the request registered for its end does
+	if( isset( $flags['euer'] ) === true ) {
+
+		$package = ceZipGet( (string) $argv[3], (array) $job['session'], (string) $flags['euer'] );
+		$answers[] = [ $package['status'], $package['file'], is_file( $package['file'] ) ];
+		$job['posts'] = [];
+	}
+
 	// A post may carry a third element: file (the path of a file to upload with it) and fresh (the version of the entry is read just before the post, so that two processes meet at the lock and not at a version that is old)
 	foreach( (array) $job['posts'] as $post ) {
 
@@ -1061,8 +1069,8 @@ $block = static function( ?array $session ) use ( $w ): array {
 [ , $dataPanel ] = $block( $S['panel@example.org'] );
 [ $statusBooks, $dataBooks ] = $block( $owner );
 check( 'an account that lacks either permission is given the one word allowed: false - no category, no year, no figure', $dataCrm === [ 'allowed' => false ] && ( $dataPanel['allowed'] ?? false ) === false );
-check( 'an account with both is given allowed, the day of the clock, the categories without a title, the years that have entries, the categories used last and whether the PDF is on', $statusBooks === 200 && $dataBooks['allowed'] === true && $dataBooks['today'] === CE_DAY
-	&& $dataBooks['categories'] === \Nino\Modules\CrmExpenses\Categories::all() && $dataBooks['years'] === [ 2027 ] && $dataBooks['recent'] === [ 'expense' => [ 'supplies' ], 'income' => [] ] && array_diff( array_keys( $dataBooks ), [ 'allowed', 'today', 'categories', 'years', 'recent', 'pdf', 'receipts' ] ) === [] && is_bool( $dataBooks['pdf'] ) === true );
+check( 'an account with both is given allowed, the day of the clock, the categories without a title, the years that have entries, the categories used last and whether the PDF and the zip extension are on', $statusBooks === 200 && $dataBooks['allowed'] === true && $dataBooks['today'] === CE_DAY
+	&& $dataBooks['categories'] === \Nino\Modules\CrmExpenses\Categories::all() && $dataBooks['years'] === [ 2027 ] && $dataBooks['recent'] === [ 'expense' => [ 'supplies' ], 'income' => [] ] && array_diff( array_keys( $dataBooks ), [ 'allowed', 'today', 'categories', 'years', 'recent', 'pdf', 'zip', 'receipts' ] ) === [] && is_bool( $dataBooks['pdf'] ) === true && $dataBooks['zip'] === class_exists( '\ZipArchive' ) );
 check( 'the data of the page for an account with both permissions carry what the page needs to send a file: the most bytes of one file and how many files an entry takes, and nothing else of the files', array_keys( $dataBooks['receipts'] ?? [] ) === [ 'bytes', 'max' ] && $dataBooks['receipts']['max'] === \Nino\Modules\CrmExpenses\Receipts::MAX
 	&& $dataBooks['receipts']['bytes'] === \Nino\Modules\CrmExpenses\Surface::bytes( \Nino\Images::limits() ) && $dataBooks['receipts']['bytes'] > 0 && $dataBooks['receipts']['bytes'] <= \Nino\Images::limits()['bytes'] && array_key_exists( 'receipts', $dataCrm ) === false && array_key_exists( 'receipts', $dataPanel ) === false );
 $bytesOf = static fn( string $upload, string $post ): int => \Nino\Modules\CrmExpenses\Surface::bytes( \Nino\Images::_limits( $upload, $post ) );
@@ -3050,12 +3058,12 @@ foreach( [ '2026.csv', '2026.pdf', '2026.zip', 'x' ] as $name )
 
 check( 'nobody is told 401 whatever the name is - a visitor learns nothing from an answer - and an account that lacks the permission of the CRM or the one of the package is told 403, before the name is looked at',
 	array_map( static fn( array $one ): array => array_intersect_key( $one, [ 'nobody' => 0, 'no right at all' => 0, 'the CRM only' => 0, 'the package only' => 0 ] ), $rights ) === array_fill_keys( [ '2026.csv', '2026.pdf', '2026.zip', 'x' ], [ 'nobody' => 401, 'no right at all' => 403, 'the CRM only' => 403, 'the package only' => 403 ] ) );
-check( 'an account with both permissions has the journal and the overview, and one with everything has them too; a name that is no year with csv or pdf is 404 for both', $rights['2026.csv']['both'] === 200 && $rights['2026.csv']['everything'] === 200 && $rights['2026.pdf']['both'] === 200 && $rights['2026.pdf']['everything'] === 200
-	&& $rights['2026.zip']['both'] === 404 && $rights['x']['both'] === 404 );
+check( 'an account with both permissions has the journal, the overview and the package, and one with everything has them too; a name that is no year with csv, pdf or zip is 404 for all', $rights['2026.csv']['both'] === 200 && $rights['2026.csv']['everything'] === 200 && $rights['2026.pdf']['both'] === 200 && $rights['2026.pdf']['everything'] === 200
+	&& $rights['2026.zip']['both'] === ( class_exists( '\ZipArchive' ) === true ? 200 : 409 ) && $rights['2026.zip']['everything'] === $rights['2026.zip']['both'] && $rights['x']['both'] === 404 );
 
 $refusals = [];
 
-foreach( [ '2026.csv', '2026.pdf', '2026.zip' ] as $name )
+foreach( [ '2026.csv', '2026.pdf', '2026.zip.zip' ] as $name )
 	foreach( [ 'nobody', 'no right at all', 'both' ] as $who ) {
 		[ $statusR, $headersR, ] = ceEuer( $wl, $sessions[$who], $name );
 
@@ -3063,15 +3071,15 @@ foreach( [ '2026.csv', '2026.pdf', '2026.zip' ] as $name )
 			$refusals[$name. ' '. $who. ' '. $statusR] = [ $headersR['Cache-Control'] ?? null, $headersR['X-Content-Type-Options'] ?? null ];
 	}
 
-check( 'every refusal of the route - 401, 403 and 404 - is never stored by a cache and never read as another type', array_keys( $refusals ) === [ '2026.csv nobody 401', '2026.csv no right at all 403', '2026.pdf nobody 401', '2026.pdf no right at all 403', '2026.zip nobody 401', '2026.zip no right at all 403', '2026.zip both 404' ]
+check( 'every refusal of the route - 401, 403 and 404 - is never stored by a cache and never read as another type', array_keys( $refusals ) === [ '2026.csv nobody 401', '2026.csv no right at all 403', '2026.pdf nobody 401', '2026.pdf no right at all 403', '2026.zip.zip nobody 401', '2026.zip.zip no right at all 403', '2026.zip.zip both 404' ]
 	&& array_unique( array_map( 'json_encode', array_values( $refusals ) ) ) === [ json_encode( [ 'private, no-store', 'nosniff' ] ) ] );
 
 $bad = [];
 
-foreach( [ '', '26.csv', '202.csv', '20260.csv', 'abcd.csv', '2026', '2026.', '2026.CSV', '2026.csv/x', '2026.csv.pdf', '-2026.csv', '2026.csv?x', '../2026.csv', '2026.xml' ] as $name )
+foreach( [ '', '26.csv', '202.csv', '20260.csv', 'abcd.csv', '2026', '2026.', '2026.CSV', '2026.csv/x', '2026.csv.pdf', '-2026.csv', '2026.csv?x', '../2026.csv', '2026.xml', '2026.ZIP', '2026.zip.zip', '2026.zip/x' ] as $name )
 	$bad[$name] = ceEuer( $wl, $Sl['books@example.org'], $name )[0];
 
-check( 'a year is four digits and the ending is csv or pdf, in lower case: any other name is 404, and nothing of it reaches the ledger', array_unique( array_values( array_diff_key( $bad, [ '2026.csv?x' => 0 ] ) ) ) === [ 404 ] && ceEuer( $wl, $Sl['books@example.org'], '2026.csv?x' )[0] === 200 );
+check( 'a year is four digits and the ending is csv, pdf or zip, in lower case: any other name is 404, and nothing of it reaches the ledger', array_unique( array_values( array_diff_key( $bad, [ '2026.csv?x' => 0 ] ) ) ) === [ 404 ] && ceEuer( $wl, $Sl['books@example.org'], '2026.csv?x' )[0] === 200 );
 check( 'a year that has nothing is still a file: the journal is the head of the columns alone', ( static function() use ( $wl, $Sl ): bool {
 
 	[ $status, , $body ] = ceEuer( $wl, $Sl['books@example.org'], '1999.csv' );
@@ -3238,7 +3246,7 @@ check( 'the answers of the route name no client, no number and no amount in the 
 	$a = ceRequest( $wl );
 	$lines = array_values( array_filter( array_map( 'strval', \Nino\Modules\Logs\Admin::recentLines( $a, 2000 ) ), static fn( string $line ): bool => str_contains( $line, 'Exported the EÜR of' ) ) );
 
-	return count( $lines ) >= 3 && count( array_filter( $lines, static fn( string $line ): bool => preg_match( '/Exported the EÜR of [0-9]{4} as a (csv|pdf)$/D', $line ) === 1 ) ) === count( $lines ) && count( array_filter( $lines, static fn( string $line ): bool => str_ends_with( $line, 'as a pdf' ) ) ) >= 1;
+	return count( $lines ) >= 3 && count( array_filter( $lines, static fn( string $line ): bool => preg_match( '/Exported the EÜR of [0-9]{4} as a (csv|pdf|zip)(, [0-9]+ files?(, [0-9]+ left out)?| without the attachments)?$/D', $line ) === 1 ) ) === count( $lines ) && count( array_filter( $lines, static fn( string $line ): bool => str_ends_with( $line, 'as a pdf' ) ) ) >= 1;
 } )() );
 
 echo "\n  The overview\n";
@@ -3406,6 +3414,362 @@ else {
 }
 
 ceQuiet( 'no warning or notice of PHP was raised by the sheet of many lines' );
+
+echo "\nThe package for the adviser\n";
+
+/**
+ *	One GET of the route of the exports for a name that may carry a query: the whole way a request of the site takes, with the path of the ZIP the kernel streams
+ *
+ *	@param		string		$where
+ *	@param		array|null	$session
+ *	@param		string		$name					What follows /crm/euer/
+ *
+ *	@return 	array											status, headers, body, file (the path of the ZIP; '' for none) and app (the app data of the request, which remembers the ZIP)
+ */
+function ceZipGet( string $where, ?array $session, string $name ): array {
+
+	$a = ceRequest( $where, $session );
+	$zRequest = \Nino\request( $a, [ 'REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/crm/euer/'. $name, 'REMOTE_ADDR' => '127.0.0.1' ] );
+	$response = $zRequest['/nino/http/response'];
+	$headers = (array) ( $response['header'] ?? [] );
+	ksort( $headers );
+
+	return [ 'status' => (int) $response['statusCode'], 'headers' => $headers, 'body' => (string) ( $response['body'] ?? '' ), 'file' => (string) ( $response['file'] ?? '' ), 'app' => $a ];
+}
+
+/**
+ *	What a ZIP holds: the names in their order, the bytes and the way each is stored
+ *
+ *	@param		string		$file
+ *
+ *	@return 	array											names, bytes (by name) and methods (by name: ZipArchive::CM_STORE or CM_DEFLATE)
+ */
+function ceZipOpen( string $file ): array {
+
+	$zip = new \ZipArchive();
+	$all = [ 'names' => [], 'bytes' => [], 'methods' => [] ];
+
+	if( $file !== '' && is_file( $file ) === true && $zip->open( $file ) === true ) {
+
+		for( $at = 0; $at < $zip->numFiles; $at++ ) {
+
+			$stat = (array) $zip->statIndex( $at );
+			$all['names'][] = (string) $stat['name'];
+			$all['bytes'][(string) $stat['name']] = (string) $zip->getFromIndex( $at );
+			$all['methods'][(string) $stat['name']] = (int) $stat['comp_method'];
+		}
+
+		$zip->close();
+	}
+
+	return $all;
+}
+
+/**
+ *	The package of a year as the route hands it out, read and taken away the way the end of the request takes it
+ *
+ *	@param		string		$where
+ *	@param		array|null	$session
+ *	@param		string		$name
+ *
+ *	@return 	array											status, headers, body, file and, of the ZIP, names, bytes, methods
+ */
+function ceZipTake( string $where, ?array $session, string $name ): array {
+
+	$got = ceZipGet( $where, $session, $name );
+	$all = $got['status'] === 200 ? ceZipOpen( $got['file'] ) : [ 'names' => [], 'bytes' => [], 'methods' => [] ];
+	$got['gone'] = \Nino\Modules\CrmExpenses\Zip::cleanup( $got['app'] );
+
+	return $got + $all;
+}
+
+[ $wz, $Sz ] = ceWorld( 'package', [ 'basis', 'crm', 'pdf', 'crm-documents', 'crm-expenses' ] );
+$oz = $Sz['books@example.org'];
+$zipDir = ceAbs( $wz, \Nino\Modules\CrmExpenses\Zip::DIRECTORY );
+$lyingZ = static fn(): array => is_dir( $zipDir ) === true ? array_values( array_diff( (array) scandir( $zipDir ), [ '.', '..' ] ) ) : [];
+
+// Three entries of the year 2027 - one with a PDF and a photo (one of the files was uploaded under a name that is a path), one that is cancelled after a handover and keeps its PDF, one with no file - and one of 2026 with a PDF
+ceAnswer( $wz, $Sz['admin@example.org'], 'elements/save', [ 'type' => 'crm-divisions', 'uri' => 'alpha', 'locale' => 'de_DE', 'isNew' => true, 'fields' => [ 'title' => 'Alpha', 'order' => 10 ] ] );
+$entryA = ceMake( $wz, $oz, [ 'subject' => 'Paper', 'paid_on' => '2027-03-04', 'division' => 'alpha' ] );
+$entryA = (array) ( ceAttach( $wz, $oz, $entryA, cePdf(), [ 'name' => '../../evil.pdf' ] )[1]['entry'] ?? [] );
+$entryA = (array) ( ceAttach( $wz, $oz, $entryA, cePicture( 'png' ), [ 'name' => 'photo.png', 'type' => 'image/png' ] )[1]['entry'] ?? [] );
+$entryB = ceMake( $wz, $oz, [ 'subject' => 'Cancelled later', 'paid_on' => '2027-03-05' ] );
+$entryB = (array) ( ceAttach( $wz, $oz, $entryB, cePdf(), [ 'name' => 'b.pdf' ] )[1]['entry'] ?? [] );
+$entryC = ceMake( $wz, $oz, [ 'subject' => 'Without a file', 'paid_on' => '2027-03-06' ] );
+$entryOld = ceMake( $wz, $oz, [ 'subject' => 'Of the year before', 'paid_on' => '2026-03-04' ] );
+$entryOld = (array) ( ceAttach( $wz, $oz, $entryOld, cePdf(), [ 'name' => 'old.pdf' ] )[1]['entry'] ?? [] );
+ceTry( $wz, 'INSERT INTO handovers ( year, at, by, entries, income, expenses ) VALUES ( 2027, \'2027-03-11T00:00:00Z\', \'x\', 3, 0, 0 )' );
+$voidedZ = cePost( $wz, $oz, 'crm-expenses/delete', [ 'id' => $entryB['id'], 'version' => $entryB['version'] ] );
+$rowsZ = ceRows( $wz, 'SELECT entry_files.*, entries.year AS year, entries.number AS number, entries.state AS state FROM entry_files JOIN entries ON entries.id = entry_files.entry_id ORDER BY entry_files.id' );
+$ofYear = array_values( array_filter( $rowsZ, static fn( array $row ): bool => (int) $row['year'] === 2027 ) );
+$sizeZ = array_sum( array_column( $ofYear, 'bytes' ) );
+check( 'the world of the package has the files of the year 2027 - the PDF and the photo of the first entry and the PDF of the one that was cancelled after the handover - and the PDF of 2026', count( $rowsZ ) === 4 && count( $ofYear ) === 3 && ( $voidedZ[1]['voided'] ?? false ) === true && $sizeZ > 0 );
+
+$zBefore = ceHash( $wz );
+$zFull = ceZipTake( $wz, $oz, '2027.zip' );
+$zAttached = array_map( static fn( array $row ): string => 'anhaenge/'. basename( (string) $row['path'] ), $ofYear );
+check( 'the package of a year is a ZIP with the overview, the journal and a folder of the attachments, and with nothing that says a file is missing', $zFull['status'] === 200 && array_slice( $zFull['names'], 0, 2 ) === [ 'uebersicht.pdf', 'journal.csv' ] && array_slice( $zFull['names'], 2 ) === array_values( array_intersect( $zFull['names'], $zAttached ) )
+	&& count( $zFull['names'] ) === 2 + count( $zAttached ) && in_array( 'fehlt.txt', $zFull['names'], true ) === false );
+sort( $zAttached );
+$zInside = array_slice( $zFull['names'], 2 );
+sort( $zInside );
+check( 'every file of an entry of the year, the cancelled ones too, is in the ZIP under the last part of its stored path - and no file of another year, and no name that was uploaded', $zInside === $zAttached && in_array( 'anhaenge/'. basename( (string) $rowsZ[3]['path'] ), $zFull['names'], true ) === false
+	&& array_filter( $zFull['names'], static fn( string $name ): bool => preg_match( '~^(uebersicht\.pdf|journal\.csv|fehlt\.txt|anhaenge/B[0-9]{4}-[0-9]{4,}-[1-9][0-9]{0,3}\.(pdf|jpg|png|xml))$~D', $name ) !== 1 ) === [] && count( $zFull['names'] ) === count( array_unique( array_map( 'strtolower', $zFull['names'] ) ) ) );
+check( 'each attachment in the ZIP is the file of its row: the bytes and the SHA-256 the row holds', ( static function() use ( $ofYear, $zFull ): bool {
+
+	foreach( $ofYear as $row ) {
+
+		$bytes = $zFull['bytes']['anhaenge/'. basename( (string) $row['path'] )] ?? null;
+
+		if( $bytes === null || hash( 'sha256', $bytes ) !== $row['sha256'] || strlen( $bytes ) !== (int) $row['bytes'] )
+			return false;
+	}
+
+	return true;
+} )() );
+
+$zCsv = ceEuer( $wz, $oz, '2027.csv' )[2];
+$zPdf = ceEuer( $wz, $oz, '2027.pdf' )[2];
+check( 'the journal of the ZIP is the file of the route of the journal, byte by byte - with the division of an entry as its title in the language of the site - and the overview is the one of the route of the overview', ( $zFull['bytes']['journal.csv'] ?? '' ) === $zCsv && $zCsv !== '' && in_array( 'Alpha', array_column( ceCsv( substr( $zCsv, 3 ) ), 13 ), true ) === true && ( $zFull['bytes']['uebersicht.pdf'] ?? '' ) === $zPdf && str_starts_with( $zPdf, '%PDF-' ) === true );
+check( 'the journal names the attachments the ZIP has: the names of its column of the attachments are the names under the folder, each once', ( static function() use ( $zCsv, $zInside ): bool {
+
+	$lines = ceCsv( substr( $zCsv, 3 ) );
+	array_shift( $lines );
+	$named = [];
+
+	foreach( $lines as $line )
+		foreach( array_filter( explode( ' ', $line[14] ) ) as $one )
+			$named[] = 'anhaenge/'. $one;
+
+	sort( $named );
+
+	return $named === $zInside;
+} )() );
+check( 'the attachments are stored and not deflated, the journal and the overview are deflated', array_filter( $zInside, static fn( string $name ): bool => $zFull['methods'][$name] !== \ZipArchive::CM_STORE ) === [] && $zFull['methods']['journal.csv'] === \ZipArchive::CM_DEFLATE && $zFull['methods']['uebersicht.pdf'] === \ZipArchive::CM_DEFLATE );
+check( 'the answer is the ZIP of the year as an attachment with a name in ASCII, never stored by a cache and never read as another type, and the request takes the ZIP away at its end',
+	$zFull['headers']['Content-Type'] === 'application/zip' && $zFull['headers']['Content-Disposition'] === 'attachment; filename="EUER-2027.zip"' && $zFull['headers']['X-Content-Type-Options'] === 'nosniff' && $zFull['headers']['Cache-Control'] === 'private, no-store'
+	&& str_starts_with( $zFull['file'], $zipDir. '/'. \Nino\Modules\CrmExpenses\Zip::PREFIX ) === true && preg_match( '/^euer-[0-9a-f]{16}\.zip$/D', basename( $zFull['file'] ) ) === 1 && $zFull['gone'] === 1 && is_file( $zFull['file'] ) === false && $lyingZ() === []
+	&& str_starts_with( $zFull['file'], ceAbs( $wz, \Nino\Modules\CrmExpenses\Receipts::DIR ) ) === false );
+check( 'the request writes nothing to the database: every row of every table is as it was', ceHash( $wz ) === $zBefore );
+ceQuiet( 'no warning or notice of PHP was raised by the package of a year' );
+
+// A file by hand gone and one that is not what its hash says: both are left out and named in fehlt.txt
+$zPngRow = $ofYear[1];
+$zPdfRowB = $ofYear[2];
+$zPngFile = ceAbs( $wz, (string) $zPngRow['path'] );
+$zPdfFileB = ceAbs( $wz, (string) $zPdfRowB['path'] );
+$zKeptPng = (string) file_get_contents( $zPngFile );
+$zKeptPdf = (string) file_get_contents( $zPdfFileB );
+unlink( $zPngFile );
+file_put_contents( $zPdfFileB, $zKeptPdf. 'tampered' );
+$zGap = ceZipTake( $wz, $oz, '2027.zip' );
+file_put_contents( $zPngFile, $zKeptPng );
+file_put_contents( $zPdfFileB, $zKeptPdf );
+$zGapLines = explode( "\r\n", (string) ( $zGap['bytes']['fehlt.txt'] ?? '' ) );
+$zOnLine = static fn( array $lines, string $number, string $name ): bool => array_filter( $lines, static fn( string $line ): bool => str_contains( $line, $number ) && str_contains( $line, $name ) ) !== [];
+check( 'a file that is gone and one whose bytes are not the ones of its row are not in the ZIP and are named in fehlt.txt - the number of the entry and the name in the ZIP -, and the file that is there is in it', $zGap['status'] === 200 && in_array( 'anhaenge/'. basename( (string) $zPngRow['path'] ), $zGap['names'], true ) === false
+	&& in_array( 'anhaenge/'. basename( (string) $zPdfRowB['path'] ), $zGap['names'], true ) === false && in_array( 'anhaenge/'. basename( (string) $ofYear[0]['path'] ), $zGap['names'], true ) === true && count( $zGap['names'] ) === 2 + 1 + 1
+	&& $zGap['names'][count( $zGap['names'] ) - 1] === 'fehlt.txt' && $zOnLine( $zGapLines, (string) $zPngRow['number'], basename( (string) $zPngRow['path'] ) ) === true && $zOnLine( $zGapLines, (string) $zPdfRowB['number'], basename( (string) $zPdfRowB['path'] ) ) === true
+	&& str_contains( (string) $zGap['bytes']['fehlt.txt'], basename( (string) $ofYear[0]['path'] ) ) === false && count( array_filter( $zGapLines ) ) === 3 );
+check( 'with the files put back the ZIP is whole and has no fehlt.txt', in_array( 'fehlt.txt', ceZipTake( $wz, $oz, '2027.zip' )['names'], true ) === false );
+
+// A process that died between the commit and the name left the file under a pending name: it is given its name where its hash is the row's, and goes into the ZIP
+$zPending = dirname( $zPdfFileB ). '/'. $zPdfRowB['number']. \Nino\Modules\CrmExpenses\Receipts::PENDING. '0123456789ab';
+rename( $zPdfFileB, $zPending );
+$zSettled = ceZipTake( $wz, $oz, '2027.zip' );
+check( 'a file that lies under its pending name and has the hash of its row is given its name and is in the ZIP, and no file is left out', $zSettled['status'] === 200 && in_array( 'anhaenge/'. basename( (string) $zPdfRowB['path'] ), $zSettled['names'], true ) === true && in_array( 'fehlt.txt', $zSettled['names'], true ) === false
+	&& is_file( $zPdfFileB ) === true && is_file( $zPending ) === false );
+
+$zLog = static function( string $where ): array {
+
+	$a = ceRequest( $where );
+
+	return array_values( array_filter( array_map( 'strval', \Nino\Modules\Logs\Admin::recentLines( $a, 2000 ) ), static fn( string $line ): bool => str_contains( $line, 'as a zip' ) ) );
+};
+$zLogged = array_map( static fn( string $line ): string => (string) preg_replace( '/^.*(Exported the EÜR of)/u', '$1', $line ), $zLog( $wz ) );
+check( 'the log has one line for each package that counts the files that went in and the ones that were left out, and names no number, no name and no amount', array_count_values( $zLogged ) === [ 'Exported the EÜR of 2027 as a zip, 3 files' => 3, 'Exported the EÜR of 2027 as a zip, 1 file, 2 left out' => 1 ]
+	&& array_filter( $zLogged, static fn( string $line ): bool => preg_match( '/B[0-9]{4}|\.pdf|\.png|\d[.,]\d\d/', $line ) === 1 ) === [] );
+
+// Without the attachments
+$zBare = ceZipTake( $wz, $oz, '2027.zip?files=0' );
+$zBareLines = explode( "\r\n", (string) ( $zBare['bytes']['fehlt.txt'] ?? '' ) );
+check( 'with ?files=0 the ZIP has the overview, the journal and fehlt.txt and no attachment, and fehlt.txt says it and names every file of the year the journal lists', $zBare['status'] === 200 && $zBare['names'] === [ 'uebersicht.pdf', 'journal.csv', 'fehlt.txt' ] && ( $zBare['bytes']['journal.csv'] ?? '' ) === $zCsv
+	&& array_filter( $ofYear, static fn( array $row ): bool => $zOnLine( $zBareLines, (string) $row['number'], basename( (string) $row['path'] ) ) === false ) === [] && count( array_filter( $zBareLines ) ) === 1 + count( $ofYear ) && ( $zFull['bytes']['fehlt.txt'] ?? '' ) === '' );
+check( 'only the word 0 leaves the attachments out: ?files=1, ?files= and a list are the whole package', ( static function() use ( $wz, $oz, $zInside ): bool {
+
+	foreach( [ '2027.zip?files=1', '2027.zip?files=', '2027.zip?files[]=0', '2027.zip?files=00', '2027.zip?other=0' ] as $name ) {
+
+		$one = ceZipTake( $wz, $oz, $name );
+
+		if( $one['status'] !== 200 || count( $one['names'] ) !== 2 + count( $zInside ) )
+			return false;
+	}
+
+	return true;
+} )() );
+check( 'a year with no entry is a package of the journal and the overview alone, and a year with no file has no fehlt.txt', ceZipTake( $wz, $oz, '1999.zip' )['names'] === [ 'uebersicht.pdf', 'journal.csv' ] );
+
+// Without the package of the PDF there is no overview, and the ZIP is made
+[ $wnp, $Snp ] = ceWorld( 'package-no-pdf', [ 'basis', 'crm', 'crm-expenses' ] );
+$onp = $Snp['books@example.org'];
+$entryNp = ceMake( $wnp, $onp, [ 'subject' => 'Paper', 'paid_on' => '2027-03-04' ] );
+ceAttach( $wnp, $onp, $entryNp, cePdf(), [ 'name' => 'p.pdf' ] );
+$noPdfZip = ceZipTake( $wnp, $onp, '2027.zip' );
+check( 'the overview is in the ZIP where the package of the PDF is on and only there: without it the ZIP has the journal and the attachments', $noPdfZip['status'] === 200 && $noPdfZip['names'] === [ 'journal.csv', 'anhaenge/'. $entryNp['number']. '-1.pdf' ] && in_array( 'uebersicht.pdf', $zFull['names'], true ) === true );
+
+// The limit: more files or more bytes than the limit is 413 and nothing is begun; the limit itself is allowed
+$zLyingBefore = $lyingZ();
+$zipLimits = [ 'files' => count( $ofYear ), 'bytes' => $sizeZ ];
+$zLimitWords = [];
+
+foreach( [ 'one file less than the year has' => [ 'filesLimit', count( $ofYear ) - 1 ], 'one byte less than the files weigh' => [ 'bytesLimit', $sizeZ - 1 ] ] as $why => [ $hook, $value ] ) {
+
+	\Nino\Modules\CrmExpenses\Zip::${$hook} = $value;
+	$zOver = ceZipGet( $wz, $oz, '2027.zip' );
+	$zLimitWords[$why] = [ $zOver['status'], $zOver['file'], $zOver['body'], $lyingZ() === $zLyingBefore ];
+	\Nino\Modules\CrmExpenses\Zip::${$hook} = null;
+}
+
+check( 'a year with more files than the limit or with more bytes than it is 413 with a sentence that offers the package without the attachments, and no ZIP is begun: nothing lies in the folder of the ZIPs', array_unique( array_column( $zLimitWords, 0 ) ) === [ 413 ] && array_unique( array_column( $zLimitWords, 1 ) ) === [ '' ] && array_unique( array_column( $zLimitWords, 3 ) ) === [ true ]
+	&& array_filter( array_column( $zLimitWords, 2 ), static fn( string $body ): bool => str_contains( $body, '/crm/euer/2027.zip?files=0' ) === false || $body === '' ) === [] && $say( 'exp.zip-many' ) !== '' && str_contains( $say( 'exp.zip-many' ), '%s' ) === true );
+$zLimitOne = $zLimitWords['one file less than the year has'][2];
+check( 'the sentence is the one of the page with the limits and the offer in it', $zLimitOne === sprintf( $say( 'exp.zip-many' ), count( $ofYear ) - 1, intdiv( \Nino\Modules\CrmExpenses\Zip::MAX_BYTES, 1048576 ), '/crm/euer/2027.zip?files=0' ) );
+\Nino\Modules\CrmExpenses\Zip::$filesLimit = count( $ofYear );
+\Nino\Modules\CrmExpenses\Zip::$bytesLimit = $sizeZ;
+$zEdge = ceZipTake( $wz, $oz, '2027.zip' );
+\Nino\Modules\CrmExpenses\Zip::$filesLimit = 0;
+$zFreeOfFiles = ceZipTake( $wz, $oz, '2027.zip?files=0' );
+\Nino\Modules\CrmExpenses\Zip::$filesLimit = null;
+\Nino\Modules\CrmExpenses\Zip::$bytesLimit = null;
+check( 'a year at the limit is a package, and the package without the attachments has no limit', $zEdge['status'] === 200 && count( $zEdge['names'] ) === 2 + count( $ofYear ) && $zFreeOfFiles['status'] === 200 && $zFreeOfFiles['names'] === [ 'uebersicht.pdf', 'journal.csv', 'fehlt.txt' ] );
+check( 'the limits are 1 500 files and 400 MiB, and the constants are what stands when nothing is set', \Nino\Modules\CrmExpenses\Zip::limits() === [ 'files' => 1500, 'bytes' => 419430400 ] );
+
+// A ZIP that cannot be packed: a file is gone when the packing adds it
+$zPackBefore = ceHash( $wz );
+$zPackLying = $lyingZ();
+$zPackMoved = [];
+\Nino\Modules\CrmExpenses\Zip::$beforePack = static function( array $files ) use ( &$zPackMoved ): void {
+
+	foreach( array_slice( $files, 0, 1 ) as $path )
+		if( rename( $path, $path. '.away' ) === true )
+			$zPackMoved[] = $path;
+};
+$zPackFail = ceZipGet( $wz, $oz, '2027.zip' );
+\Nino\Modules\CrmExpenses\Zip::$beforePack = null;
+
+foreach( $zPackMoved as $path )
+	rename( $path. '.away', $path );
+
+check( 'a ZIP that cannot be packed is 500 with the sentence of it and no ZIP: nothing lies in the folder of the ZIPs, no file is handed out and the database is as it was', $zPackMoved !== [] && $zPackFail['status'] === 500 && $zPackFail['file'] === '' && $zPackFail['body'] !== '' && str_contains( $zPackFail['body'], $say( 'exp.zip-failed' ) ) === true && $say( 'exp.zip-failed' ) !== '' && $lyingZ() === $zPackLying && ceHash( $wz ) === $zPackBefore );
+check( 'and a request after the failure is a ZIP with every file', ceZipTake( $wz, $oz, '2027.zip' )['status'] === 200 );
+
+// The room: the files and a tenth more and the room of the journal and the overview; less is 507 and no ZIP, and the limit goes first
+$zNeed = \Nino\Modules\CrmExpenses\Zip::need( $sizeZ );
+check( 'the room a ZIP needs is the bytes of its files, a tenth more of them, and the room of the journal and the overview - rounded up', $zNeed === $sizeZ + (int) ceil( $sizeZ / 10 ) + \Nino\Modules\CrmExpenses\Zip::RESERVE && \Nino\Modules\CrmExpenses\Zip::need( 0 ) === \Nino\Modules\CrmExpenses\Zip::RESERVE );
+$zRooms = [];
+
+foreach( [ 'one byte too little' => [ $zNeed - 1, '2027.zip' ], 'exactly enough' => [ $zNeed, '2027.zip' ], 'one byte too little without the files' => [ \Nino\Modules\CrmExpenses\Zip::need( 0 ) - 1, '2027.zip?files=0' ], 'enough without the files, though not for them' => [ \Nino\Modules\CrmExpenses\Zip::need( 0 ), '2027.zip?files=0' ] ] as $why => [ $free, $name ] ) {
+
+	\Nino\Backup::$diskFree = $free;
+	$one = ceZipTake( $wz, $oz, $name );
+	\Nino\Backup::$diskFree = null;
+	$zRooms[$why] = [ $one['status'], $lyingZ() === $zLyingBefore, $one['body'] ];
+}
+
+check( 'where the disk has less than a ZIP needs the answer is 507 with a sentence and no ZIP is begun: nothing lies in the folder; where it has what is needed the package is made', array_column( $zRooms, 0 ) === [ 507, 200, 507, 200 ] && array_column( $zRooms, 1 ) === [ true, true, true, true ]
+	&& $zRooms['one byte too little'][2] === $say( 'exp.zip-room' ) && $say( 'exp.zip-room' ) !== '' );
+\Nino\Backup::$diskFree = 0;
+\Nino\Modules\CrmExpenses\Zip::$filesLimit = 1;
+check( 'a year over the limit is told 413 and not 507 where the disk is full as well', ceZipTake( $wz, $oz, '2027.zip' )['status'] === 413 );
+\Nino\Backup::$diskFree = null;
+\Nino\Modules\CrmExpenses\Zip::$filesLimit = null;
+ceQuiet( 'no warning or notice of PHP was raised by the limits' );
+
+// The name taken twice: a row of the folder of another year that has the name of a file that is in the ZIP is left out and named, never put in beside it
+$zTakenRow = $ofYear[0];
+$zTwinPath = '/data/crm/receipts/2026/'. basename( (string) $zTakenRow['path'] );
+ceLay( $wz, $zTwinPath, $zKeptPdf );
+ceInsert( $wz, 'entry_files', [ 'entry_id' => $entryC['id'], 'path' => $zTwinPath, 'sha256' => hash( 'sha256', $zKeptPdf ), 'bytes' => strlen( $zKeptPdf ), 'type' => 'pdf', 'name' => 'twin.pdf', 'created' => '2027-03-06T10:00:00Z' ] );
+$zTwice = ceZipTake( $wz, $oz, '2027.zip' );
+check( 'two rows with one name never make two files of that name in the ZIP: the later one is left out and named in fehlt.txt, and the file of the first is the one that is in it', $zTwice['status'] === 200 && count( $zTwice['names'] ) === count( array_unique( array_map( 'strtolower', $zTwice['names'] ) ) ) && count( array_filter( $zTwice['names'], static fn( string $name ): bool => $name === 'anhaenge/'. basename( (string) $zTakenRow['path'] ) ) ) === 1
+	&& hash( 'sha256', (string) $zTwice['bytes']['anhaenge/'. basename( (string) $zTakenRow['path'] )] ) === $zTakenRow['sha256'] && $zOnLine( explode( "\r\n", (string) ( $zTwice['bytes']['fehlt.txt'] ?? '' ) ), (string) $entryC['number'], basename( $zTwinPath ) ) === true );
+ceTry( $wz, 'DELETE FROM entry_files WHERE path = :path', [ 'path' => $zTwinPath ] );
+unlink( ceAbs( $wz, $zTwinPath ) );
+
+// An entry whose tax year changed has files in the folders of two years: the number of a file is counted within the entry, so that the last parts of the paths are never the same - the names in the ZIP are
+[ $wzm, $Szm ] = ceWorld( 'package-moved', [ 'basis', 'crm', 'crm-expenses' ] );
+$ozm = $Szm['books@example.org'];
+$zMoved = ceMake( $wzm, $ozm, [ 'subject' => 'Moved', 'paid_on' => '2026-12-30' ] );
+$zMoved = (array) ( ceAttach( $wzm, $ozm, $zMoved, cePdf(), [ 'name' => 'one.pdf' ] )[1]['entry'] ?? [] );
+$zMoved = (array) ( ceBody( $wzm, $ozm, 'crm-expenses/save', ceDraft( [ 'subject' => 'Moved', 'paid_on' => '2026-12-30', 'year' => 2027 ] ) + [ 'id' => $zMoved['id'], 'version' => $zMoved['version'] ] )['entry'] ?? [] );
+$zMoved = (array) ( ceAttach( $wzm, $ozm, $zMoved, cePdf(), [ 'name' => 'two.pdf' ] )[1]['entry'] ?? [] );
+$zMovedRows = ceRows( $wzm, 'SELECT path, sha256 FROM entry_files ORDER BY id' );
+$zMovedZip = ceZipTake( $wzm, $ozm, '2027.zip' );
+check( 'the files of an entry whose tax year changed lie in the folders of two years and have two names: the last parts of their paths differ, and both are in the ZIP of the year the entry has at the end, each with the bytes of its row',
+	count( $zMovedRows ) === 2 && dirname( (string) $zMovedRows[0]['path'] ) !== dirname( (string) $zMovedRows[1]['path'] ) && basename( (string) $zMovedRows[0]['path'] ) !== basename( (string) $zMovedRows[1]['path'] ) && $zMovedZip['status'] === 200 && count( $zMovedZip['names'] ) === 3
+	&& array_filter( $zMovedRows, static fn( array $row ): bool => hash( 'sha256', (string) ( $zMovedZip['bytes']['anhaenge/'. basename( (string) $row['path'] )] ?? '' ) ) !== $row['sha256'] ) === [] );
+
+// The sweep: the ZIPs of this package that an interrupted request left, and no other ZIP of the folder
+$zApp = ceRequest( $wz, $oz );
+$zOld = [ 'euer-0000000000000000.zip', 'euer-0000000000000000.zip.a1b2c3', 'documents-0000000000000000.zip', 'files-0000000000000000.zip', 'uploads-0000000000000000.zip', 'final-0000000000000000.zip', 'other.txt' ];
+is_dir( $zipDir ) === true || mkdir( $zipDir, 0755, true );
+
+foreach( $zOld as $name ) {
+	file_put_contents( $zipDir. '/'. $name, 'x' );
+	touch( $zipDir. '/'. $name, time() - 7200 );
+}
+
+file_put_contents( $zipDir. '/euer-1111111111111111.zip', 'x' );
+touch( $zipDir. '/euer-1111111111111111.zip' );
+$zSwept = \Nino\Modules\CrmExpenses\Zip::sweep( $zApp );
+$zLeft = $lyingZ();
+sort( $zLeft );
+check( 'the sweep takes the ZIPs of the package that an interrupted request left, and the file libzip left beside one, once they are old: a fresh one stays, and so do the ZIPs of the documents and of the files and every other file of the folder', $zSwept === 2
+	&& $zLeft === [ 'documents-0000000000000000.zip', 'euer-1111111111111111.zip', 'files-0000000000000000.zip', 'final-0000000000000000.zip', 'other.txt', 'uploads-0000000000000000.zip' ] );
+touch( $zipDir. '/euer-1111111111111111.zip', time() - 7200 );
+$zRequest = ceZipTake( $wz, $oz, '2027.zip' );
+$zAfter = $lyingZ();
+check( 'the next ZIP that is asked for takes the old ZIPs of the package away and leaves the others', $zRequest['status'] === 200 && in_array( 'euer-1111111111111111.zip', $zAfter, true ) === false && in_array( 'documents-0000000000000000.zip', $zAfter, true ) === true && in_array( 'files-0000000000000000.zip', $zAfter, true ) === true && in_array( 'other.txt', $zAfter, true ) === true );
+
+foreach( array_diff( $zAfter, [] ) as $name )
+	unlink( $zipDir. '/'. $name );
+
+// The end of the request takes the ZIP away: a process of its own makes it and is over - the function it registered is the only one that can take the ZIP away
+$zEnded = ceRace( $features, $wz, [ [ $oz, [], [ 'euer' => '2027.zip' ] ] ] );
+check( 'the ZIP lies on the disk while the request goes on and is gone once the process of the request has ended', ( $zEnded[0][0][0] ?? 0 ) === 200 && ( $zEnded[0][0][2] ?? false ) === true && is_string( $zEnded[0][0][1] ?? null ) === true && str_starts_with( (string) $zEnded[0][0][1], $zipDir ) === true && is_file( (string) $zEnded[0][0][1] ) === false && $lyingZ() === [] );
+
+// The rights: the same as the journal and the overview, whatever the query is
+$zRights = [];
+
+foreach( [ '2027.zip', '2027.zip?files=0' ] as $name )
+	foreach( [ 'nobody' => null, 'no right at all' => $Sz['plain@example.org'], 'the CRM only' => $Sz['crm@example.org'], 'the package only' => $Sz['panel@example.org'] ] as $who => $session )
+		$zRights[$name][$who] = [ ceZipGet( $wz, $session, $name )['status'], $lyingZ() ];
+
+check( 'nobody is told 401 and an account that lacks the permission of the CRM or the one of the package 403, with and without the query, and no ZIP is made for them', array_map( static fn( array $one ): array => array_column( $one, 0 ), $zRights ) === [ '2027.zip' => [ 401, 403, 403, 403 ], '2027.zip?files=0' => [ 401, 403, 403, 403 ] ]
+	&& array_filter( array_merge( ...array_values( array_map( static fn( array $one ): array => array_column( $one, 1 ), $zRights ) ) ), static fn( array $lying ): bool => $lying !== [] ) === [] );
+check( 'the answers of the refusals are not stored by anything that is shared', ceZipGet( $wz, null, '2027.zip' )['headers']['Cache-Control'] === 'private, no-store' && ceZipGet( $wz, $Sz['crm@example.org'], '2027.zip' )['headers']['X-Content-Type-Options'] === 'nosniff' );
+
+if( class_exists( '\ZipArchive' ) === true )
+	echo "  --  - php has the zip extension on this machine: the answer of a server without it (409 and its sentence, no file) was NOT run\n";
+else {
+
+	$zNoExt = ceZipGet( $wz, $oz, '2027.zip' );
+	check( 'without the zip extension of php the answer is 409 with a sentence and no ZIP is begun', $zNoExt[ 'status' ] === 409 && $zNoExt['body'] === $say( 'exp.out-zip-off' ) && $say( 'exp.out-zip-off' ) !== '' && $lyingZ() === [] );
+}
+
+check( 'the sentences of the package are words of both languages, and the two languages say different things', ( static function() use ( $wordsDe, $wordsEn ): bool {
+
+	foreach( [ 'exp.zip-many', 'exp.zip-room', 'exp.zip-failed', 'exp.zip-left-out', 'exp.zip-no-files', 'exp.out-zip', 'exp.out-zip-off', 'exp.out-pdf-off-zip' ] as $key )
+		if( is_string( $wordsDe[$key] ?? null ) === false || is_string( $wordsEn[$key] ?? null ) === false || trim( $wordsDe[$key] ) === '' || trim( $wordsEn[$key] ) === '' || $wordsDe[$key] === $wordsEn[$key] )
+			return false;
+
+	return array_keys( $wordsDe ) === array_keys( $wordsEn );
+} )() );
+$englishZ = $Sz['books@example.org'];
+$englishZ[$wz]['./admin/locale'] = 'en_US';
+$zInEnglish = ceZipTake( $wz, $englishZ, '2027.zip?files=0' );
+check( 'fehlt.txt is in the language of the request', str_starts_with( (string) ( $zInEnglish['bytes']['fehlt.txt'] ?? '' ), (string) $wordsEn['exp.zip-no-files'] ) === true && str_starts_with( (string) ( $zBare['bytes']['fehlt.txt'] ?? '' ), (string) $wordsDe['exp.zip-no-files'] ) === true );
+ceQuiet( 'no warning or notice of PHP was raised by the package of a year after all of it' );
 
 echo "\nThe figures of a year on the page\n";
 

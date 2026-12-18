@@ -42,13 +42,15 @@ namespace Nino\Modules {
 	 *										THE SURFACE: the page Expenses of the CRM (#expenses, the form #expense-new, #expense-new-income and #expense-<id>) is Surface/assets/crm-expenses.js, entered after the documents in the menu. Its script reads an amount as the server does, in whole cents, and shows the sums of
 	 *										the answer of crm-expenses/list, never sums of its own.
 	 *
-	 *										WHAT IT CALLS ELSEWHERE: the core alone, through the calls its docblock offers (Api, Db, Sequences, Divisions, Wipe, Values, Surface, Status::add(), Crm::featureOn() and Crm::restore(), which the restore of the files asks to know whether the database of the archive is the live one), and, behind Crm::featureOn() and pinned by reflection in the suite of the package,
+	 *										WHAT IT CALLS ELSEWHERE: the core alone, through the calls its docblock offers (Api, Db, Sequences, Divisions, Wipe, Values, Surface, Status::add(), Crm::featureOn() and Crm::restore(), which the restore of the files asks to know whether the database of the archive is the live one), the kernel's \Nino\Backup::freeSpace()
+	 *										for the room of a ZIP, and, behind Crm::featureOn() and pinned by reflection in the suite of the package,
 	 *										CrmDocuments\Figures::ledger() for the income of the invoices (Ledger, once for a year) and Pdf::compose() and Pdf::unprintableHtml() for the overview of the export of a tax year (Overview).
 	 *
 	 *										THE LEDGER: what a tax year counts is worked out by one class, Ledger - the entries with what each counts for, the income of the invoices, the sums by category, the result and the notes for the adviser - and the sums of the list of the page are its sums of the rows the filters keep. A handover (Handovers) records the figures of a year at a moment and fixes the tax year of the entries it covers.
 	 *
-	 *										THE EXPORT: the card of a tax year hands the adviser the journal of the year as a CSV (Journal, Csv: one line for each invoice and each entry, with what each counts for) and, where the package of the PDF is on, its overview as a PDF (Overview), both behind the route
-	 *										/crm/euer/<year>.csv and .pdf (Export) for an account that has both permissions. Neither writes to the database, and both read the ledger and nothing else.
+	 *										THE EXPORT: the card of a tax year hands the adviser the journal of the year as a CSV (Journal, Csv: one line for each invoice and each entry, with what each counts for) and, where the package of the PDF is on, its overview as a PDF (Overview), and ONE ZIP of both and the attachments of the year
+	 *										(Zip: uebersicht.pdf, journal.csv, anhaenge/<name of the stored path>, fehlt.txt for what is not in it), behind the route /crm/euer/<year>.csv, .pdf and .zip (Export) for an account that has both permissions. None of them writes to the database, and all read the ledger and the files of the entries
+	 *										and nothing else. The ZIP lies for the one request in /data/crm-zip as euer-<hex>.zip, which the package takes away when the request ends and sweeps when an interrupted request left it; more than 1 500 files or 400 MiB are refused (413, ?files=0 leaves the attachments out).
 	 *
 	 *										THE FILES AND THE BACKUP: the folder /data/crm/receipts is named in the manifest, so that the daily backup holds the files with the database; a restore puts the files of the archive back where the database of the archive is the one that
 	 *										lives afterwards, and leaves the files of the entries as they are where the database stays (Hooks::callbackRestore()). The test phase takes the entries, and then the files that no entry names (Hooks::wipeFiles()). The status tells whether

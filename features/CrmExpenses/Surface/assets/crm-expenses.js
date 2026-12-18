@@ -7,7 +7,7 @@
  *					this script has loaded, so that the entry of the rail asks for them each time it is drawn (visible) and the address #expenses is no page for an account that is not allowed - it is the overview.
  *
  *					Under the list stands the card of the income statement of the year (#expenses-euer): the income, the expenses and the surplus of the ledger (crm-expenses/year), the categories and the notes behind a fold, the state of the handover with the button
- *					that records it, and the two files of the year for the adviser - the journal (a link to /crm/euer/<year>.csv) and the overview (/crm/euer/<year>.pdf, a link where the package of the PDF is on and a sentence that it is missing where it is not). The card follows the year of the list and never the division of the rail; it adds nothing up: every figure is one the server gave. A button that records a handover asks first what holds afterwards, and what it records cannot be taken back.
+ *					that records it, and the files of the year for the adviser - the package (a link to /crm/euer/<year>.zip, first, where php has the zip extension and a sentence that it is missing where it has not), the journal (a link to /crm/euer/<year>.csv) and the overview (/crm/euer/<year>.pdf, a link where the package of the PDF is on and a sentence that it is missing where it is not, and that the package has no overview then). The card follows the year of the list and never the division of the rail; it adds nothing up: every figure is one the server gave. A button that records a handover asks first what holds afterwards, and what it records cannot be taken back.
  *
  *					The list of a year has three tabs: the expenses, the income and the cancelled entries. Each tab is a request of its own, so that its sum is the one the server counts and the script adds nothing up; the three answers are
  *					read together, so that a tab says how many entries it holds before it is opened. The list follows the division of the switch of the rail (Nino.crm.division).
@@ -662,8 +662,9 @@
 			kit.el( 'p', { id : 'expenses-euer-handover', text : handover === null ? kit.t( 'exp.euer-handover-none' ) : kit.t( 'exp.euer-handover-done', kit.stamp( handover.at ), handover.by, handover.entries, money.show( handover.income ), money.show( handover.expenses ) ) } ),
 			kit.el( 'p', { class : 'state-note', text : kit.t( 'exp.euer-disclaimer' ) } ) ) );
 
-		// The two files of the year are links to the route that hands them out: the browser saves them, and the page stays where it is
+		// The files of the year are links to the route that hands them out: the browser saves them, and the page stays where it is
 		const files = open === true ? [
+			part().zip === true ? kit.el( 'a', { class : 'btn', id : 'expenses-zip', href : channel().base+ EUER+ own.year+ '.zip', text : kit.t( 'exp.out-zip' ) } ) : null,
 			kit.el( 'a', { class : 'btn', id : 'expenses-journal', href : channel().base+ EUER+ own.year+ '.csv', text : kit.t( 'exp.out-csv' ) } ),
 			part().pdf === true ? kit.el( 'a', { class : 'btn', id : 'expenses-overview', href : channel().base+ EUER+ own.year+ '.pdf', text : kit.t( 'exp.out-pdf' ) } ) : null
 		] : [];
@@ -671,8 +672,11 @@
 		if( button !== null || files.length > 0 )
 			box.appendChild( kit.el( 'div', { class : 'actions' }, files, button ) );
 
+		if( open === true && part().zip !== true )
+			box.appendChild( kit.el( 'p', { class : 'state-note', id : 'expenses-zip-off', text : kit.t( 'exp.out-zip-off' ) } ) );
+
 		if( open === true && part().pdf !== true )
-			box.appendChild( kit.el( 'p', { class : 'state-note', id : 'expenses-overview-off', text : kit.t( 'exp.out-pdf-off' ) } ) );
+			box.appendChild( kit.el( 'p', { class : 'state-note', id : 'expenses-overview-off', text : kit.t( part().zip === true ? 'exp.out-pdf-off-zip' : 'exp.out-pdf-off' ) } ) );
 
 		return box;
 	};
@@ -826,7 +830,7 @@
 	// The files an entry takes: a photograph, a PDF and an XML invoice. No capture: a phone then offers its camera, its library and its files
 	const ACCEPT = 'image/jpeg,image/png,application/pdf,text/xml,application/xml,.xml';
 	const ROUTE = '/crm/receipt/';
-	// The route that hands out the journal (<year>.csv) and the overview (<year>.pdf) of a tax year
+	// The route that hands out the journal (<year>.csv), the overview (<year>.pdf) and the package (<year>.zip) of a tax year
 	const EUER = '/crm/euer/';
 	const RELOAD_KEY = 'crm-expenses-csrf-reload';
 	const FIVE = 5;

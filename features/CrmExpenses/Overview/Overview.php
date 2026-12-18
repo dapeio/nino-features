@@ -37,13 +37,14 @@ namespace Nino\Modules\CrmExpenses {
 		 *
 		 *	@param		array 		&$appData
 		 *	@param		int				$year
+		 *	@param		array|null	$ledger				What Ledger::year() answered for the year, where the caller has it and makes other files from it (the package of the adviser); null reads it
 		 *
 		 *	@return 	string										The bytes of the file; the same bytes for the same rows and the same day
 		 */
-		public static function pdf( array &$appData, int $year ): string {
+		public static function pdf( array &$appData, int $year, ?array $ledger = null ): string {
 
 			$day = Clock::today();
-			$made = self::slot( $appData, Ledger::year( $appData, $year ), $day );
+			$made = self::slot( $appData, $ledger ?? Ledger::year( $appData, $year ), $day );
 			$words = Texts::all( $appData );
 
 			return \Nino\Modules\Pdf::compose( $appData, [ 'name' => 'euer-overview', 'tag' => '', 'blocks' => [ [ 'type' => 'slot', 'name' => 'body' ] ] ], [ 'slots' => [ 'body' => $made['html'] ], 'tokens' => self::tokens( $appData ) ],

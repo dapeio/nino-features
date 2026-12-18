@@ -6,7 +6,7 @@ namespace Nino\Modules\CrmExpenses {
 	/**
 	 *	Surface		What the package gives the page /crm besides its words: its part of the data block, which the script reads with kit.data( 'crm-expenses' ). An account that lacks the permission of the CRM or the one of the panel
 	 *						gets allowed: false and nothing else - no category, no year, no figure. An account with both gets allowed: true, today (the day of the clock), the categories (key, kind, counts, share, receipt - no title: the titles are words of
-	 *						the surface), the years that have entries (newest first), the categories used last for each kind (up to five, the one written last first), pdf (whether the package of the PDF is on, which the overview of the card needs) and receipts: the most bytes one file may have for the page and the most files an entry has. No amount and no name is in it.
+	 *						the surface), the years that have entries (newest first), the categories used last for each kind (up to five, the one written last first), pdf (whether the package of the PDF is on, which the overview of the card needs), zip (whether php has the zip extension, which the package for the adviser needs) and receipts: the most bytes one file may have for the page and the most files an entry has. No amount and no name is in it.
 	 *
 	 *						receipts.bytes is what the server takes of a file (Images::limits()) and, where php sets a limit for a whole request, that limit less the room the fields of the request need - a file that is as large as the limit of the request alone is refused by php before any
 	 *						field arrives (measured: 2 097 000 bytes against post_max_size of 2M), and the page would take the answer for a lost session. The page checks a file against it before it sends, the server checks it as well.
@@ -21,14 +21,14 @@ namespace Nino\Modules\CrmExpenses {
 		/**
 		 *	@param		array 		&$appData
 		 *
-		 *	@return 	array											allowed, and for an account that is allowed today, categories, years, recent, pdf and receipts (bytes, max)
+		 *	@return 	array											allowed, and for an account that is allowed today, categories, years, recent, pdf, zip and receipts (bytes, max)
 		 */
 		public static function data( array &$appData ): array {
 
 			if( \Nino\Auth::checkPermission( $appData, \Nino\Modules\Crm::MANAGE_PERM ) !== true || \Nino\Auth::checkPermission( $appData, \Nino\Modules\CrmExpenses::PERM ) !== true )
 				return [ 'allowed' => false ];
 
-			return [ 'allowed' => true, 'today' => Clock::today(), 'categories' => Categories::all(), 'years' => Entries::years( $appData ), 'recent' => Entries::recent( $appData ), 'pdf' => \Nino\Modules\Crm::featureOn( $appData, 'pdf' ), 'receipts' => [ 'bytes' => self::bytes( \Nino\Images::limits() ), 'max' => Receipts::MAX ] ];
+			return [ 'allowed' => true, 'today' => Clock::today(), 'categories' => Categories::all(), 'years' => Entries::years( $appData ), 'recent' => Entries::recent( $appData ), 'pdf' => \Nino\Modules\Crm::featureOn( $appData, 'pdf' ), 'zip' => Zip::available(), 'receipts' => [ 'bytes' => self::bytes( \Nino\Images::limits() ), 'max' => Receipts::MAX ] ];
 		}
 
 		/**

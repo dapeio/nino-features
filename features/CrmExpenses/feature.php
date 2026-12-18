@@ -16,14 +16,14 @@ return [
 				'de_DE' => 'Liefert die Datei eines Eintrags an ein Konto mit der Berechtigung des CRM und der dieses Pakets aus und antwortet niemandem sonst.',
 			],
 			'/crm/euer/*' => [
-				'en_US' => 'Hands out the journal of a tax year (/crm/euer/<year>.csv) and, with the PDF feature on, its overview (/crm/euer/<year>.pdf) to an account with both permissions; it writes nothing.',
-				'de_DE' => 'Liefert das Journal eines Steuerjahrs (/crm/euer/<Jahr>.csv) und, mit dem Feature PDF, seine Übersicht (/crm/euer/<Jahr>.pdf) an ein Konto mit beiden Berechtigungen; sie schreibt nichts.',
+				'en_US' => 'Hands out the journal, the overview and the ZIP package of a tax year (/crm/euer/<year>.csv, .pdf and .zip; ?files=0 leaves out the attachments) to an account with both permissions.',
+				'de_DE' => 'Liefert Journal, Übersicht und ZIP-Paket eines Steuerjahrs (/crm/euer/<Jahr>.csv, .pdf und .zip; mit ?files=0 ohne Anhänge) an ein Konto mit beiden Berechtigungen.',
 			],
 		],
 		'panel' => [
 			'/crm#expenses' => [
-				'en_US' => 'The Expenses page of the CRM: the entries of a tax year with sums, the card of its income statement with the handover and the links to journal and overview, and the entry form.',
-				'de_DE' => 'Die Seite „Ausgaben“ im CRM: die Einträge eines Steuerjahrs mit Summen, die Karte seiner EÜR mit dem Übergabe-Knopf und den Links zu Journal und Übersicht und das Formular eines Eintrags mit Anhängen.',
+				'en_US' => 'The Expenses page of the CRM: the entries of a tax year with sums, the card of its income statement with the handover and the downloads, and the entry form.',
+				'de_DE' => 'Die Seite „Ausgaben“ im CRM: die Einträge eines Steuerjahrs mit Summen, die EÜR-Karte mit Übergabe und Downloads und das Formular eines Eintrags.',
 			],
 			'/_admin/crm-expenses' => [
 				'en_US' => 'The CRM expenses panel, which offers the permission that lets an account with the right of the CRM work on expenses and income, and says where that is done: in the CRM, on the page Expenses.',
@@ -64,6 +64,10 @@ return [
 			'/data/crm/receipts' => [
 				'en_US' => 'The files of the entries in one folder per year, written once and never replaced; the daily backup includes them, the test phase deletes them and removing the package leaves them.',
 				'de_DE' => 'Die Dateien der Einträge in einem Ordner je Jahr, einmal geschrieben und nie ersetzt; das tägliche Backup enthält sie, die Testphase löscht sie, und beim Entfernen des Pakets bleiben sie liegen.',
+			],
+			'/data/crm-zip' => [
+				'en_US' => 'The ZIP package of a tax year (euer-*.zip) lies here while one request hands it out; the folder is not in the backup.',
+				'de_DE' => 'Das ZIP-Paket eines Steuerjahrs (euer-*.zip) liegt hier, solange eine Anfrage es ausliefert; der Ordner gehört nicht zum Backup.',
 			],
 		],
 	],
