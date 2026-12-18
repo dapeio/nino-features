@@ -1,0 +1,41 @@
+{
+	"name": {
+		"de_DE": "Hero: Text auf Bild",
+		"en_US": "Hero: text on a picture"
+	},
+	"description": {
+		"de_DE": "Einstieg mit Überschrift, Text und Button auf einem Bild, das den ganzen Abschnitt füllt. Der Text steht unten links auf einem Verlauf, in einer hellen Karte neben dem Bild oder mittig über einer Zeile mit drei kurzen Hinweisen.",
+		"en_US": "Opening section with a headline, text and a button on a picture that fills the whole section. The text stands at the bottom left on a gradient, in a light card beside the picture or in the middle above a line of three short notes."
+	},
+	"category": "intro",
+	"rank": 90,
+	"images": {
+		"background": {
+			"placeholder": "/nino/placeholder/landscape",
+			"width": 1920,
+			"height": 1080,
+			"label": {
+				"de_DE": "Bild im Hintergrund",
+				"en_US": "Picture behind the text"
+			}
+		}
+	},
+	"label": {
+		"de_DE": "Text unten links",
+		"en_US": "Text at the bottom left"
+	},
+	"variants": {
+		"card": {
+			"label": {
+				"de_DE": "Text in einer Karte",
+				"en_US": "Text in a card"
+			}
+		},
+		"trust-line": {
+			"label": {
+				"de_DE": "Mit Vertrauenszeile",
+				"en_US": "With trust line"
+			}
+		}
+	}
+}
