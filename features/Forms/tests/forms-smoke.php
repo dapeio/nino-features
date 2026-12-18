@@ -586,6 +586,24 @@ check( 'words with a quote, an ampersand and a bracket are shown as typed in the
 	&& str_contains( $page, 'What&#039;s &quot;this&quot; &amp; [that]</label>' ) === true && str_contains( $page, '>What&#039;s &quot;this&quot; &amp; [that]</option>' ) === true && str_contains( $page, '&amp;#' ) === false && str_contains( $page, '&amp;quot;' ) === false );
 \Nino\Locales::useLocale( $appData, 'en_US' );
 
+// A < that opens no tag is kept by the Text panel as an entity: the field shows it as typed and the page once escaped
+$lt = 'Kinder <6 Jahre frei';
+$ltSave = $mk( 'lt' );
+$ltSave['texts']['subject']['de_DE'] = $lt;
+$ltSave['texts']['fields'][0]['de_DE'] = $lt;
+[ $status ] = ninoCall( $appData, $panel, $ltSave, 'forms/save' );
+$appData['/nino/form/forms'] = \Nino\Filesystem::getFileContent( $appData, '/config.php', [] )['/nino/form/forms'];
+[ , $listed ] = ninoCall( $appData, $panel, [], 'forms/list' );
+$ltForm = array_values( array_filter( $listed['forms'], static fn( array $f ): bool => $f['key'] === 'lt' ) )[0];
+\Nino\Locales::useLocale( $appData, 'de_DE' );
+$page = $draw( '[form key="lt"]' );
+check( 'a word with a < that opens no tag is shown as typed in the panel and once escaped on the page',
+	$status === 200 && $ltForm['subjectTexts']['de_DE'] === $lt && $ltForm['fields'][0]['texts']['de_DE'] === $lt
+	&& str_contains( $page, 'Kinder &lt;6 Jahre frei</label>' ) === true && str_contains( $page, '&amp;lt;' ) === false );
+\Nino\Locales::useLocale( $appData, 'en_US' );
+check( 'an &lt; before a letter, / , ! or ? stays an entity in the words of a form, the one before a digit is the character, and the field read twice is the same',
+	\Nino\Modules\Forms::characters( '&lt;B&gt; &lt;/b&gt; &lt;!-- &lt;? &lt;6' ) === '&lt;B&gt; &lt;/b&gt; &lt;!-- &lt;? <6' && \Nino\Modules\Forms::characters( \Nino\Modules\Forms::characters( '&lt;B&gt; &lt;!--' ) ) === '&lt;B&gt; &lt;!--' );
+
 // The key of a form is the stem of the keys of its words, as it is: forms never share one
 $fits = [];
 foreach( [ 'a-b', 'a--b', 'a-b-', str_repeat( 'a', 59 ). '-one', str_repeat( 'a', 59 ). '-two', str_repeat( 'a', 44 ). '1'. str_repeat( 'a', 15 ), str_repeat( 'a', 44 ). '2'. str_repeat( 'a', 15 ) ] as $key ) {

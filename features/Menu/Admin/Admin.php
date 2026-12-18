@@ -502,7 +502,9 @@ namespace Nino\Modules\Menu {
 
 						$held = (string) ( $known[$name]['global'] === true ? ( $known[$name]['values']['*'] ?? '' ) : ( $known[$name]['values'][$locale] ?? '' ) );
 
-						if( \Nino\Text::sanitizeValue( $text, (string) $known[$name]['format'] ) !== $held ) {
+						// Both sides are what the panel would store: a held text that still has a raw < (stored before a < was kept as an
+						// entity) is the text it is saved as, and saving it as it stands is no change that needs the right to write keys
+						if( \Nino\Text::sanitizeValue( $text, (string) $known[$name]['format'] ) !== \Nino\Text::sanitizeValue( $held, (string) $known[$name]['format'] ) ) {
 							$writes[] = [ 'key' => $name, 'locale' => $locale, 'value' => $text ];
 							$before[] = [ 'key' => $name, 'locale' => $locale, 'value' => $held ];
 						}

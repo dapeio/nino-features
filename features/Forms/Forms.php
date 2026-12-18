@@ -443,8 +443,8 @@ namespace Nino\Modules {
 		}
 
 		/**
-		 *	The words of a language as a person typed them: the four references the text files write for a quote and a bracket
-		 *	(\Nino\Text::put() with the format plain) made characters again - and nothing else, so that what was typed as an entity stays
+		 *	The words of a language as a person typed them: the five references the text files write for a quote, a bracket and a < that
+		 *	opens no tag (\Nino\Text::put() with the format plain) made the characters they stand for - and nothing else, so that what was typed as an entity stays
 		 *	the entity it was
 		 *
 		 *	@param		string		$word					As a text file holds it
@@ -452,7 +452,8 @@ namespace Nino\Modules {
 		 *	@return 	string
 		 */
 		public static function characters( string $word ): string {
-			return strtr( $word, [ '&#039;' => "'", '&quot;' => '"', '&#91;' => '[', '&#93;' => ']' ] );
+			// The sanitizer writes &lt; only for a < that no letter, / , ! or ? follows, so an &lt; before one of those is an entity somebody typed
+			return (string) preg_replace( '/&lt;(?![A-Za-z\/!?])/', '<', strtr( $word, [ '&#039;' => "'", '&quot;' => '"', '&#91;' => '[', '&#93;' => ']' ] ) );
 		}
 
 		/**

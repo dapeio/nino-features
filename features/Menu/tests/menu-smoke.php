@@ -658,6 +658,24 @@ check( 'a word with a quote and an ampersand, written through the panel, is show
 	$status === 200 && str_contains( $page, '>Write &quot;us&quot; &amp; it&#039;s</a>' ) === true && str_contains( $page, '&amp;quot;' ) === false && str_contains( $page, '&amp;amp;' ) === false
 	&& ( (array) ( (array) $back['texts'] )['/feature/menu/words/say'] )['en_US'] === $hard );
 
+// A < that opens no tag is kept by the Text panel as an entity: the page shows the character once escaped, the field shows it as typed
+$lt = 'Kinder <6 Jahre frei, Erwachsene 5 Euro';
+[ $status ] = menuSave( $appData, $panel, [ 'key' => 'words', 'entries' => $word, 'texts' => [ '/feature/menu/words/say' => [ 'en_US' => $lt, 'de_DE' => $lt ] ] ], 'menu/save' );
+[ , $back ] = ninoCall( $appData, $panel, [ 'key' => 'words' ], 'menu/load' );
+$page = $draw( $header( '[menu key="words"]' ) );
+check( 'a word with a < that opens no tag is shown once escaped on the page and comes back as typed into the field',
+	$status === 200 && str_contains( $page, '>Kinder &lt;6 Jahre frei, Erwachsene 5 Euro</a>' ) === true && str_contains( $page, '&amp;lt;' ) === false
+	&& ( (array) ( (array) $back['texts'] )['/feature/menu/words/say'] )['en_US'] === $lt );
+
+// A word that holds a raw < (a text file written by hand) is the word it is saved as: saving it as it stands writes nothing, so it needs no right to write keys
+\Nino\Filesystem::mutate( $appData, '/text/de_DE.php', static fn( array $t ): array => [ '[[/feature/menu/words/say]]' => 'a < b' ] + $t );
+$noKeysLt = $appData;
+ninoUser( $noKeysLt, 'nokeyslt@example.com', [ '/_admin/menu/manage', '/_admin/slots/manage' ] );
+$stands = \Nino\Filesystem::getFileContent( $appData, \Nino\Modules\Menu::STORAGE, [] )['words']['entries'];
+[ $rawStatus, $rawBody ] = menuSave( $noKeysLt, $panel, [ 'key' => 'words', 'entries' => $stands, 'texts' => [ '/feature/menu/words/say' => [ 'de_DE' => \Nino\Modules\Menu::plain( 'a < b' ), 'en_US' => $lt ] ] ], 'menu/save' );
+check( 'SAFETY: a menu whose word holds a raw < is saved as it stands by an editor without the right to write keys, and writes no word',
+	$rawStatus === 200 && ( $rawBody['code'] ?? null ) === null && ( \Nino\Filesystem::getFileContent( $appData, '/text/de_DE.php', [] )['[[/feature/menu/words/say]]'] ?? null ) === 'a < b' );
+
 // The first menu is the first one made, whatever the names say
 \Nino\Filesystem::putFileContent( $appData, \Nino\Modules\Menu::STORAGE, [] );
 $zedEntry = [ [ 'id' => 'home', 'kind' => 'link', 'href' => '/', 'target' => '', 'label' => '/feature/menu/zed/home', 'panel' => null ] ];
@@ -712,7 +730,7 @@ check( 'SAFETY: the check under the lock names a menu that another save changed 
 	\Nino\Modules\Menu\Admin::changed( [ 'a' => [ 'entries' => [] ] ], 'a', \Nino\Modules\Menu\Admin::version( [ 'entries' => [ 1 ] ] ) ) === true
 	&& \Nino\Modules\Menu\Admin::changed( [ 'a' => [ 'entries' => [] ] ], 'a', \Nino\Modules\Menu\Admin::version( [ 'entries' => [] ] ) ) === false && \Nino\Modules\Menu\Admin::changed( 'x', 'a', \Nino\Modules\Menu\Admin::version( null ) ) === false );
 
-// An entity somebody typed stays what they typed; only the four the Text panel's sanitizer writes are read back
+// An entity somebody typed stays what they typed; only the five the Text panel's sanitizer writes are read back
 \Nino\Filesystem::putFileContent( $appData, \Nino\Modules\Menu::STORAGE, [] );
 $typed = 'a &lt;i&gt; "q" it\'s [x]';
 $ent = [ [ 'id' => 'ent', 'kind' => 'link', 'href' => '/e', 'target' => '', 'label' => '/feature/menu/ent/ent', 'panel' => null ] ];
@@ -720,6 +738,17 @@ menuSave( $appData, $panel, [ 'key' => 'ent', 'entries' => $ent, 'texts' => [ '/
 [ , $entBack ] = ninoCall( $appData, $panel, [ 'key' => 'ent' ], 'menu/load' );
 check( 'an entity that was typed stays one: the field gets what was typed and the page shows it once escaped (&lt; is read as &lt;), where a quote and a bracket are the characters', ( (array) ( (array) $entBack['texts'] )['/feature/menu/ent/ent'] )['en_US'] === $typed
 	&& str_contains( $draw( $header( '[menu key="ent"]' ) ), '>a &amp;lt;i&amp;gt; &quot;q&quot; it&#039;s &#91;x&#93;</a>' ) === true );
+
+// An &lt; that a tag would follow was typed as an entity: it stays one in the field, and a second save of the field writes the same
+\Nino\Filesystem::putFileContent( $appData, \Nino\Modules\Menu::STORAGE, [] );
+$tagEntry = [ [ 'id' => 'tag', 'kind' => 'link', 'href' => '/t', 'target' => '', 'label' => '/feature/menu/tag/tag', 'panel' => null ] ];
+$tags = '&lt;B&gt; &lt;/b&gt; &lt;!-- &lt;? &lt;6';
+menuSave( $appData, $panel, [ 'key' => 'tag', 'entries' => $tagEntry, 'texts' => [ '/feature/menu/tag/tag' => [ 'en_US' => $tags ] ] ], 'menu/save' );
+[ , $tagBack ] = ninoCall( $appData, $panel, [ 'key' => 'tag' ], 'menu/load' );
+$tagField = ( (array) ( (array) $tagBack['texts'] )['/feature/menu/tag/tag'] )['en_US'];
+menuSave( $appData, $panel, [ 'key' => 'tag', 'entries' => $tagEntry, 'texts' => [ '/feature/menu/tag/tag' => [ 'en_US' => $tagField ] ] ], 'menu/save' );
+check( 'an &lt; before a letter, / , ! or ? stays an entity in the field, the one before a digit is the character, and saving the field again changes nothing',
+	$tagField === '&lt;B&gt; &lt;/b&gt; &lt;!-- &lt;? <6' && ( \Nino\Filesystem::getFileContent( $appData, '/text/en_US.php', [] )['[[/feature/menu/tag/tag]]'] ?? null ) === '&lt;B&gt; &lt;/b&gt; &lt;!-- &lt;? &lt;6' );
 
 // The longest text, and the right for the slots by its own code
 \Nino\Filesystem::putFileContent( $appData, \Nino\Modules\Menu::STORAGE, [] );

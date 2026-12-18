@@ -474,7 +474,7 @@ namespace Nino\Modules {
 		}
 
 		/**
-		 *	A word the Text panel kept as plain text, read back: the four entities its sanitizer writes - the quotes and the brackets - are the
+		 *	A word the Text panel kept as plain text, read back: the five entities its sanitizer writes - the quotes, the brackets and the < that opens no tag - are the
 		 *	characters they stand for, and nothing else is decoded, so that an entity somebody typed stays what they typed
 		 *
 		 *	@param		string		$value
@@ -482,7 +482,8 @@ namespace Nino\Modules {
 		 *	@return 	string
 		 */
 		public static function plain( string $value ): string {
-			return strtr( $value, [ '&quot;' => '"', '&#039;' => "'", '&#91;' => '[', '&#93;' => ']' ] );
+			// The sanitizer writes &lt; only for a < that no letter, / , ! or ? follows, so an &lt; before one of those is an entity somebody typed
+			return (string) preg_replace( '/&lt;(?![A-Za-z\/!?])/', '<', strtr( $value, [ '&quot;' => '"', '&#039;' => "'", '&#91;' => '[', '&#93;' => ']' ] ) );
 		}
 
 		/**
