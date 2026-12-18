@@ -1,44 +1,51 @@
 /**
- *	Nino - Reveal
- *	reveal.js		Marks the images, columns and section titles below the first screen, so that reveal.css moves them in.
- *					It only sets classes, and only on what it already watches: a page where it fails shows everything.
+ *	Nino - Reveal: marks what reveal.css moves in, classes only, on what it watches
  */
 'use strict';
 
 ( function() {
 
-	// Columns first: what stands in a column that moves is not marked a second time
+	// Columns first: what stands in a moved column is not marked a second time
 	var KINDS = [ [ 'reveal-column', '.section-col' ], [ 'reveal-image', 'figure.image' ], [ 'reveal-title', '.section-title' ] ];
-	// The ticker copies its children (ticker.js), and a copy of a marked element would carry the mark with no observer: it stays out
+	// The ticker copies its children: a copy of a mark has no observer
 	var SKIP = '.header-wrap, .footer-wrap, .section-wrap--look-window, .ticker';
+	var KEY = 'nino-reveal';
 
 	function init() {
 
-		var style = getComputedStyle( document.documentElement ), observer, found = [], moved = [];
+		var root = document.documentElement, style = getComputedStyle( root ), preview = root.getAttribute( 'data-nino-preview' ), io, found = [], moved = [], play = false;
 		var value = function( name ) { return style.getPropertyValue( '--page-' + name ).trim() };
 		var fold = function() {
 			var to = document.getElementById( decodeURIComponent( location.hash.slice( 1 ) ) );
 			return window.scrollY + window.innerHeight + ( to === null ? 0 : Math.max( 0, to.getBoundingClientRect().top ) );
 		};
 		var show = function( el, now ) {
-			observer.unobserve( el );
+			io.unobserve( el );
 			el.classList.add( 'reveal-in' );
-			if( now === true )
+			if( now )
 				el.classList.add( 'reveal-now' );
 		};
-		// A jump, the way back and a print show what lies above the limit at once
 		var flush = function( limit ) {
 			[].filter.call( document.querySelectorAll( '.reveal-item:not(.reveal-in)' ), function( el ) { return el.getBoundingClientRect().top + window.scrollY < limit } ).forEach( function( el ) { show( el, true ) } );
 		};
 
-		if( typeof IntersectionObserver !== 'function' || matchMedia( '(prefers-reduced-motion: reduce)' ).matches || parseFloat( value( 'motion' ) ) === 0 || document.documentElement.hasAttribute( 'data-nino-preview' ) )
+		// The lab loads the preview at each change: other values than the last load play once
+		if( preview === 'loose' )
+			try {
+				var last = sessionStorage.getItem( KEY ), sign = [ 'image', 'column', 'title', 'pace', 'stagger' ].map( function( name ) { return value( 'reveal-' + name ) } ).join( '|' );
+				sessionStorage.setItem( KEY, sign );
+				play = last !== null && last !== sign;
+			}
+			catch( e ) {}
+
+		if( typeof IntersectionObserver !== 'function' || matchMedia( '(prefers-reduced-motion: reduce)' ).matches || parseFloat( value( 'motion' ) ) === 0 || ( preview !== null && play === false ) )
 			return;
 
-		observer = new IntersectionObserver( function( entries ) {
+		io = new IntersectionObserver( function( entries ) {
 			entries.forEach( function( entry ) { if( entry.isIntersecting === true ) show( entry.target ) } );
 		} );
 
-		// All reads come before the first write: measured on 132 elements, 78-161 ms read and write by turns, 2-11 ms apart
+		// Reads before writes: 132 elements took 78-161 ms by turns, 2-11 ms apart
 		var limit = fold();
 		KINDS.forEach( function( kind ) {
 			var word = value( kind[0] );
@@ -57,24 +64,27 @@
 				}
 				else if( moved.some( function( col ) { return col.contains( el ) } ) )
 					return;
-				if( el.getBoundingClientRect().top + window.scrollY >= limit )
+				var rect = el.getBoundingClientRect();
+				if( play ? rect.bottom > 0 && rect.top < window.innerHeight : rect.top + window.scrollY >= limit )
 					found.push( [ el, kind[0], step ] );
 			} );
 		} );
 
-		found.forEach( function( one ) { observer.observe( one[0] ) } );
+		found.forEach( function( it ) { io.observe( it[0] ) } );
 
-		// A failure while marking takes the marks back
+		// A failure takes the marks back
 		try {
-			found.forEach( function( one ) {
-				if( one[2] !== undefined )
-					one[0].style.setProperty( '--reveal-step', one[2] );
-				one[0].classList.add( 'reveal-item', one[1] );
+			found.forEach( function( it ) {
+				if( it[2] !== undefined )
+					it[0].style.setProperty( '--reveal-step', it[2] );
+				it[0].classList.add( 'reveal-item', it[1] );
+				if( play )
+					show( it[0] );
 			} );
 		}
 		catch( e ) {
-			observer.disconnect();
-			found.forEach( function( one ) { one[0].classList.remove( 'reveal-item', one[1] ) } );
+			io.disconnect();
+			found.forEach( function( it ) { it[0].classList.remove( 'reveal-item', it[1] ) } );
 			return;
 		}
 

@@ -8,6 +8,9 @@
  *												workbench, for the first screen and for what a jump,
  *												the way back, a print or a focus brings into view, and
  *												that a failure while marking leaves the page unmarked.
+ *												In the preview of the Theme lab a load that finds
+ *												other values than the last one in the tab plays the
+ *												movement once for what is in the window.
  *
  *												No jsdom, no dependency: the element stand-in the other
  *												feature tests build, with the layout of the page, the
@@ -154,7 +157,8 @@ const WORDS = { 'reveal-image' : 'rise', 'reveal-column' : 'rise', 'reveal-title
 
 /**
  *	The page with the script loaded over it, the window, the observer and the values of the tokens in the hands of the test.
- *	options: { words, reduced, noObserver, attributes, scroll, height, hash, allowErrors, rectFails, addFails }
+ *	options: { words, reduced, noObserver, attributes, scroll, height, hash, allowErrors, rectFails, addFails, stored, storage }
+ *	stored is what the tab kept of the last load (the five values as the script writes them), storage 'none', 'get', 'set' or 'access' makes the tab's storage absent or refuse
  */
 function page( options ) {
 
@@ -167,6 +171,13 @@ function page( options ) {
 	const errors = [];
 	const computed = [];
 	const words = Object.assign( {}, WORDS, o.words || {} );
+
+	// The storage of the tab, which the preview of the Theme lab keeps the values of the last load in
+	const kept = o.stored === undefined ? {} : { 'nino-reveal' : o.stored };
+	const storage = {
+		getItem : function( key ) { if( o.storage === 'get' ) throw new Error( 'no storage' ); return Object.prototype.hasOwnProperty.call( kept, key ) ? kept[key] : null },
+		setItem : function( key, value ) { if( o.storage === 'set' ) throw new Error( 'no storage' ); kept[key] = String( value ) },
+	};
 
 	const html = make( world, 'html', '', { attributes : o.attributes || {} }, [ tree.body ] );
 	const ids = all( html ).filter( function( el ) { return el.id !== undefined } );
@@ -209,6 +220,15 @@ function page( options ) {
 	sandbox.window = sandbox;
 	world.window = sandbox;
 
+	// The frame the page stands in and the page that holds it are no business of the script: a read of them is noted (a getter of the stand-in cannot throw, the window swallows it)
+	const reached = [];
+	[ 'frameElement', 'parent', 'top' ].forEach( function( name ) { Object.defineProperty( sandbox, name, { enumerable : true, configurable : true, get : function() { reached.push( name ) } } ) } );
+
+	if( o.storage === 'access' )
+		Object.defineProperty( sandbox, 'sessionStorage', { get : function() { throw new Error( 'no storage' ) } } );
+	else if( o.storage !== 'none' )
+		sandbox.sessionStorage = storage;
+
 	const context = vm.createContext( sandbox );
 	vm.runInContext( kernel, context, { filename : 'Nino.js' } );
 	vm.runInContext( source, context, { filename : 'reveal.js' } );
@@ -229,7 +249,7 @@ function page( options ) {
 		guarded( timeouts.shift() );
 
 	const p = {
-		world : world, window : sandbox, html : html, tree : tree, observers : observers, errors : errors, computed : computed, listeners : listeners,
+		world : world, window : sandbox, kept : kept, reached : reached, html : html, tree : tree, observers : observers, errors : errors, computed : computed, listeners : listeners,
 		// The events of the page the script listens for, which Nino.js does not
 		listening : function() { return [ 'hashchange', 'pageshow', 'beforeprint', 'focusin' ].filter( function( type ) { return ( listeners[type] || [] ).length > 0 } ) },
 		items : function() { return all( tree.body ).filter( function( el ) { return el.classes.indexOf( 'reveal-item' ) !== -1 } ) },
@@ -375,6 +395,47 @@ focus.fire( 'focusin', { target : focus.by( 'hero-title' ) } );
 focus.fire( 'focusin', { target : {} } );
 check( 'focus in a marked element shows it, focus in an element that is not marked or has no closest() changes nothing', focus.has( focus.by( 'single-title' ), 'reveal-now' ) === true && focus.hidden().length === 5 && focus.errors.length === 0 );
 
+
+
+// --- The preview of the Theme lab plays the movement once, when a value has changed ---------------
+
+// What the script keeps of the five values: the words and the numbers as the page has them, in the order of the tokens, trimmed
+const SIGN = [ 'reveal-image', 'reveal-column', 'reveal-title', 'reveal-pace', 'reveal-stagger' ].map( function( name ) { return WORDS[name] } ).join( '|' );
+const loose = { 'data-nino-preview' : 'loose' };
+const CHANGED = { 'reveal-image' : 'slide', 'reveal-column' : 'unfold', 'reveal-title' : 'rise', 'reveal-pace' : '2.5', 'reveal-stagger' : '2' };
+const keptOf = function( p ) { return p.kept['nino-reveal'] };
+
+const first = page( { attributes : loose } );
+check( 'the first load of the preview in a tab marks nothing, and the tab keeps the five values for the next load', first.items().length === 0 && keptOf( first ) === SIGN );
+const same = page( { attributes : loose, stored : SIGN } );
+check( 'a load with the values of the last one marks nothing: the preview of the Builder and any other change in the Theme lab stay still', same.items().length === 0 && keptOf( same ) === SIGN );
+
+const played = page( { attributes : loose, stored : SIGN.replace( 'rise|rise|fade', 'fade|rise|fade' ) } );
+check( 'a load that finds another value plays the movement once for what is in the window: the columns, images and titles that are in view, marked and shown at once, the rest left as it is',
+	played.names().join() === 'hero-title,hero-image,hero-pair1,hero-pair2' && played.hidden().length === 0 && played.items().every( function( el ) { return el.top < 800 } ) );
+check( '...the columns carry their place in the row, so that the movement of the second starts later than the first', played.by( 'hero-pair1' ).style.props['--reveal-step'] === '0' && played.by( 'hero-pair2' ).style.props['--reveal-step'] === '1'
+	&& played.items().every( function( el ) { return played.has( el, 'reveal-now' ) === false && played.has( el, 'reveal-in' ) === true } ) );
+check( '...and the tab keeps the new values, so that the next load of the same ones is still', keptOf( played ) === SIGN );
+check( '...nothing is left that waits to be shown: the observer holds no element', played.observers[0].observed.length === 0 );
+check( 'a window scrolled down plays what is in it, and what the window does not show is not marked', page( { attributes : loose, stored : SIGN.replace( '|4|', '|3|' ), scroll : 2000 } ).names().join() === 'single-title,single-image' );
+check( 'any one of the five values, changed, plays the movement', Object.keys( CHANGED ).every( function( name ) {
+	const words = Object.assign( {}, WORDS ); words[name] = CHANGED[name];
+	return page( { attributes : loose, words : words, stored : SIGN } ).items().length === 4 && page( { attributes : loose, words : words, stored : SIGN } ).hidden().length === 0 } ) );
+check( 'a tab that kept something that is no list of the five values plays too', page( { attributes : loose, stored : 'x' } ).items().length === 4 );
+check( 'the words of the kinds that are off are not played: a kind that is none stays still', page( { attributes : loose, stored : SIGN.replace( 'rise|rise|fade', 'fade|rise|fade' ), words : { 'reveal-column' : 'none' } } ).names().join() === 'hero-title,hero-image' );
+check( 'a tab that has no storage, one that refuses to read, one that refuses to write and one that raises an error on the way in all stay still',
+	[ 'none', 'get', 'set', 'access' ].every( function( how ) { const p = page( { attributes : loose, stored : SIGN.replace( '|4|', '|3|' ), storage : how } ); return p.items().length === 0 && p.errors.length === 0 } ) );
+check( 'less motion and a theme that stopped the motion play nothing in the preview either, however the values have changed', page( { attributes : loose, stored : 'x', reduced : true } ).items().length === 0
+	&& page( { attributes : loose, stored : 'x', words : { motion : '0s' } } ).items().length === 0 );
+check( 'a preview that is not the loose one, from the Builder and the Theme lab or any other, never plays, whatever the tab kept', [ '', 'lab', 'builder' ].every( function( word ) { return page( { attributes : { 'data-nino-preview' : word }, stored : 'x' } ).items().length === 0 } ) );
+check( 'a page that is no preview keeps nothing in the tab and plays nothing: a changed value changes nothing there', page( { stored : 'x' } ).kept['nino-reveal'] === 'x' && page( { stored : 'x' } ).items().length === 7 );
+check( 'the script reads nothing of the frame the preview stands in or of the page that holds it, in any of the loads above', [ first, same, played, main ].every( function( p ) { return p.reached.length === 0 } )
+	&& ( function() { const p = page(); return p.window.frameElement === undefined && p.reached.join() === 'frameElement' } )() );
+check( 'an error while marking the played movement takes the marks back too', ( function() {
+	let adds = 0;
+	const p = page( { attributes : loose, stored : 'x', addFails : function( el, name ) { return name === 'reveal-item' && ++adds === 2 } } );
+	return p.items().length === 0 && p.errors.length === 0;
+} )() );
 
 console.log( '\n'+ checks+ ' checks, '+ failures+ ' failed' );
 
