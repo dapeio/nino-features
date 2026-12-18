@@ -4,8 +4,7 @@
 		"gallery": {
 			"dense": {
 				"tokens": {
-					"gallery.gap": "25%",
-					"gallery.radius": "0"
+					"gallery.gap": "25%"
 				}
 			}
 		}

@@ -5,7 +5,6 @@
 			"large": {
 				"tokens": {
 					"header-nav.font": "title",
-					"header-nav.gap": "125%",
 					"header-nav.size": "125%"
 				}
 			}

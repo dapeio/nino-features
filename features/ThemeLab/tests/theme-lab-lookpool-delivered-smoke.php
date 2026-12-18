@@ -10,7 +10,7 @@ declare(strict_types=1);
  *
  *																						A. the folder pool-looks/ of the feature: what is in it, and no folder parts/ or looks/ beside it that the kernel would read as a part or the looks of the feature
  *																						B. each entry: listed without a reason, not off, one part.json with one look and its css and no other file, the key <component>-<look>, the word, the labels, the contract; an addition (mod-<component>-<word>)
-																						 is one part.json with the values of one word of an axis of the kernel for its own component, and no css, no label, no tile
+																						 is one part.json with the values of one word of an axis of the kernel for its own component, and no css, no label, no tile; no two additions of a component from different axes say the same token with different values, bar a short list
  *																						C. the rule of the build: no colour and no measure of its own in the css - the values are tokens of its component, of the page or of the brand
  *																						D. importing: every entry is taken into the working theme - in rounds of as many looks of a component as the working theme has room for - and the css of the website has the look
  *																						E. the values: the ones each look delivers, the checker of the kernel and the compiler take them all, round by round, without a word dropped, and the stylesheet writes them under the class of the look
@@ -262,6 +262,31 @@ foreach( $names as $name ) {
 
 check( 'every entry the feature delivers - '. count( $names ). ' - is an entry to the check of the look pool, one look of one component, with a word of its own, its key and its labels, or one addition of an axis of the kernel'. ( $problems !== [] ? ': '. json_encode( $problems ) : '' ), $problems === [] );
 
+// Two additions of one component from different axes that say the same token with different values: the one of the axis that comes later in Components::MODS wins, and the word before it draws nothing of that token. The token
+// that makes a word belongs to the axis of the word (the size to size, the weight to weight, the measure to layout), so no addition says it beside it. The pairs that stand here are the ones where the first word of the pair
+// says the token as a side effect of its own and the second, later in the order, is meant to win: a letter case sets a weight, and a weight word beside it has to draw (caps bold draws bold). A pair of the list that does not clash is a stale line
+$allowedClash = [ 'button bold caps', 'header-nav bold caps', 'section-title caps light' ];
+$clashes = [];
+$byComponent = [];
+
+foreach( $mods as $mod )
+	$byComponent[$mod['component']][] = $mod;
+
+foreach( $byComponent as $component => $of )
+	foreach( $of as $at => $one )
+		foreach( array_slice( $of, $at + 1 ) as $two ) {
+
+			$shared = array_filter( array_intersect_key( $one['tokens'], $two['tokens'] ), static fn( string $value, string $key ): bool => $value !== $two['tokens'][$key], ARRAY_FILTER_USE_BOTH );
+			$pair = [ $one['word'], $two['word'] ];
+			sort( $pair );
+
+			if( $one['axis'] !== $two['axis'] && $shared !== [] )
+				$clashes[] = $component. ' '. implode( ' ', $pair );
+		}
+
+check( 'no two additions of a component from different axes say the same token with different values, but the pairs of the list'. ( array_diff( $clashes, $allowedClash ) !== [] ? ': '. json_encode( array_values( array_diff( $clashes, $allowedClash ) ) ) : '' ), array_diff( $clashes, $allowedClash ) === [] );
+check( 'every pair of that list clashes: no line of it is left over'. ( array_diff( $allowedClash, $clashes ) !== [] ? ': '. json_encode( array_values( array_diff( $allowedClash, $clashes ) ) ) : '' ), array_diff( $allowedClash, $clashes ) === [] );
+
 // The page is no component of the register: its looks are the looks of the page
 check( 'the components the entries are of are all in the register of this project, and the page is the one that is not', array_diff( array_merge( array_column( $looks, 'component' ), array_column( $mods, 'component' ) ), array_keys( $appData[\Nino\Components::REGISTRY] ), [ 'page' ] ) === [] && isset( $appData[\Nino\Components::REGISTRY]['page'] ) === false );
 
@@ -474,6 +499,9 @@ check( 'the compiler drops none of the values of the looks - and drops a word th
 
 $groups = \Nino\Components::groups( $appData );
 $unwritten = [];
+// The token a look says writes the custom property it names: the tokens of the page are named without the page and written as --page-<name>, unless the entry of the kernel says a property of its own
+// (the switch of a gradient, --page-gradient-<n>, sets --page-gradient-<n>-off): the entry wins, so it stands on the left of the sum
+$specOf = static fn( string $group, bool $page, string $key ): array => $page ? \Nino\Components::PAGE['--page-'. $key] + [ 'token' => '--page-'. $key ] : $groups[$group]['tokens'][$key];
 
 foreach( $said as $name => $values ) {
 
@@ -486,8 +514,7 @@ foreach( $said as $name => $values ) {
 
 	foreach( $values as $key => $value ) {
 
-		// The tokens of the page are named without the page and written as --page-<name>
-		$spec = $page ? [ 'token' => '--page-'. $key ] + \Nino\Components::PAGE['--page-'. $key] : $groups[$look['group']]['tokens'][$key];
+		$spec = $specOf( $look['group'], $page, (string) $key );
 
 		if( str_contains( $rule, $selector ) === false || str_contains( $rule, $spec['token']. ': '. \Nino\Components::written( $spec, $value ). ';' ) === false )
 			$unwritten[] = $name. ' '. $key;
@@ -500,6 +527,28 @@ $covered = array_sum( array_map( static fn( int $round ): int => count( $rounds[
 check( 'every entry is checked in its round - '. count( $looks ). ': arrived with its css, on the website, held to the checker and the compiler'. ( [ $cssChecked, $siteChecked, $covered ] !== [ count( $looks ), count( $looks ), count( $looks ) ] ? ': '. json_encode( [ $cssChecked, $siteChecked, $covered ] ) : '' ), [ $cssChecked, $siteChecked, $covered ] === [ count( $looks ), count( $looks ), count( $looks ) ] );
 
 check( 'the stylesheet has each value under the class of its look, as the kernel writes the value of the kind'. ( $unwritten !== [] ? ': '. json_encode( $unwritten ) : '' ), $unwritten === [] );
+
+// The control for a look of the page that says a switch: an entry of the pool says none of them, so a throwaway look of the page that turns the first gradient off is put into the part.json of the first round, and its
+// rule has the property of the switch (--page-gradient-1-off: none) and not the key of the token
+$pageName = (string) array_key_first( array_filter( $looks, static fn( array $look ): bool => $look['component'] === 'page' ) );
+$switchRule = '';
+$switchSpec = [ 'token' => '' ];
+
+if( $pageName !== '' ) {
+
+	$switchFiles = $roundFiles[$roundOf[$pageName] ?? 0];
+	$switchPart = (array) json_decode( (string) $switchFiles['parts/'. $looks[$pageName]['group']. '/part.json'], true );
+	$switchPart['looks']['page']['zz-switch'] = [ 'label' => [ 'de_DE' => 'Wegwerf', 'en_US' => 'Throwaway' ], 'tokens' => [ 'gradient-1' => 'none' ] ];
+	$switchCss = (string) ( Theme\Compiler::compile( $appData, array_replace( $switchFiles, [ 'parts/'. $looks[$pageName]['group']. '/part.json' => (string) json_encode( $switchPart ) ] ) )['css'] ?? '' );
+	$switchFrom = strpos( $switchCss, ':root.page--look-zz-switch {' );
+	$switchRule = $switchFrom === false ? '' : (string) strstr( substr( $switchCss, $switchFrom ), '}', true );
+	$switchSpec = $specOf( '', true, 'gradient-1' );
+}
+else
+	echo "  --  no look of the page is delivered, so there is none to put a throwaway switch beside\n";
+
+check( 'a look of the page that says the switch of a gradient is written as the property of the switch, not as the key of the token',
+	$pageName === '' || ( $switchSpec['token'] === '--page-gradient-1-off' && str_contains( $switchRule, '--page-gradient-1-off: '. \Nino\Components::written( $switchSpec, 'none' ). ';' ) === true && str_contains( $switchRule, '--page-gradient-1: ' ) === false ) );
 
 // The at-rules a look stands rules in - a query of the width, a query of a style of the page such as the gate of a placeholder that answers the fill of the fields - are kept by the compiler: each one stands
 // in the stylesheet of the round of its look, with the rules of the look in it

@@ -4,8 +4,7 @@
 		"counter": {
 			"display": {
 				"tokens": {
-					"counter.size": "150%",
-					"counter.weight": "800"
+					"counter.size": "150%"
 				}
 			}
 		}

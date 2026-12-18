@@ -1,0 +1,12 @@
+{
+	"contract": "basis@^1.0",
+	"mods": {
+		"button": {
+			"flat": {
+				"tokens": {
+					"button.gradient": "none"
+				}
+			}
+		}
+	}
+}

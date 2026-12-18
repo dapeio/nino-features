@@ -4,8 +4,7 @@
 		"section-title": {
 			"quiet": {
 				"tokens": {
-					"section-title.colour": "ink-quiet",
-					"section-title.weight": "400"
+					"section-title.colour": "ink-quiet"
 				}
 			}
 		}

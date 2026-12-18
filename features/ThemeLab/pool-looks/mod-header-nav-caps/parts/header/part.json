@@ -4,7 +4,6 @@
 		"header-nav": {
 			"caps": {
 				"tokens": {
-					"header-nav.size": "85%",
 					"header-nav.tracking": "0.08em",
 					"header-nav.transform": "uppercase",
 					"header-nav.weight": "600"

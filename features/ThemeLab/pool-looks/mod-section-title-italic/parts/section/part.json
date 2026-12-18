@@ -4,8 +4,7 @@
 		"section-title": {
 			"italic": {
 				"tokens": {
-					"section-title.style": "italic",
-					"section-title.weight": "400"
+					"section-title.style": "italic"
 				}
 			}
 		}

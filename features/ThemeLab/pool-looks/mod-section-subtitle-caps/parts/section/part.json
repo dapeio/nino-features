@@ -4,7 +4,6 @@
 		"section-subtitle": {
 			"caps": {
 				"tokens": {
-					"section-subtitle.size": "85%",
 					"section-subtitle.tracking": "0.1em",
 					"section-subtitle.transform": "uppercase"
 				}
