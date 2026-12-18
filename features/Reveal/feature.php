@@ -1,0 +1,68 @@
+<?php
+// features/Reveal/feature.php - what the Features panel reads. The class is
+// not declared here: features/Reveal/ can only ever serve
+// \Nino\Modules\Reveal.
+$words = [
+	'none'		=> [ 'de_DE' => 'Keine', 'en_US' => 'None' ],
+	'fade'		=> [ 'de_DE' => 'Einblenden', 'en_US' => 'Fade' ],
+	'rise'		=> [ 'de_DE' => 'Von unten', 'en_US' => 'Rise' ],
+	'slide'		=> [ 'de_DE' => 'Von der Seite', 'en_US' => 'Slide' ],
+	'unfold'	=> [ 'de_DE' => 'Aufziehen', 'en_US' => 'Unfold' ],
+];
+
+return [
+	'key'					=> 'reveal',
+	'name'				=> [ 'en_US' => 'Reveal', 'de_DE' => 'Bewegung' ],
+	'description'	=> [
+		'en_US' => 'Reveal moves the images, the columns and the titles of sections into view as the page scrolls. The movement, its pace and the delay between columns are tokens of the page, so a theme sets them and each can be switched off. Everything on the first screen stands still, and so does everything for a visitor who asked for less motion or prints the page.',
+		'de_DE' => 'Bewegung lässt Bilder, Spalten und Titel von Abschnitten ins Bild kommen, während die Seite gerollt wird. Die Bewegung, ihr Tempo und der Abstand zwischen den Spalten sind Tokens der Seite, ein Theme stellt sie also ein, und jede lässt sich ausschalten. Alles auf dem ersten Bildschirm steht still, ebenso alles bei Besuchern, die weniger Bewegung eingestellt haben oder die Seite drucken.',
+	],
+	'manual'			=> [
+		'shortcodes' => [],
+		'markup' => [
+			'reveal-item' => [
+				'en_US' => 'The class the script puts on an image, a column or a title below the first screen: only an element with it is hidden until it is in view, so a page without the script shows everything.',
+				'de_DE' => 'Die Klasse, die das Skript an Bilder, Spalten und Titel unterhalb des ersten Bildschirms setzt: nur ein Element mit ihr bleibt verborgen, bis es im Bild ist, eine Seite ohne Skript zeigt also alles.',
+			],
+			'reveal-image, reveal-column, reveal-title' => [
+				'en_US' => 'The class that says which kind an element is, and with it which token of the page gives its movement: the word of the token is the name of the animation.',
+				'de_DE' => 'Die Klasse, die sagt, welche Art ein Element ist und damit, welches Token der Seite seine Bewegung vorgibt: Das Wort des Tokens ist der Name der Animation.',
+			],
+			'reveal-in' => [
+				'en_US' => 'The class the script adds once the element is in view, which starts its movement.',
+				'de_DE' => 'Die Klasse, die das Skript ergänzt, sobald das Element im Bild ist; damit beginnt die Bewegung.',
+			],
+			'reveal-now' => [
+				'en_US' => 'The class that shows an element at once, with no movement: for a focus inside it, a jump to an anchor, a page that is printed and a page restored by the back button.',
+				'de_DE' => 'Die Klasse, die ein Element sofort und ohne Bewegung zeigt: bei Fokus darin, bei einem Sprung zu einem Anker, beim Drucken und wenn die Seite mit „Zurück“ erneut angezeigt wird.',
+			],
+		],
+		'routes' => [],
+		'panel' => [
+			'Tokens: page' => [
+				'en_US' => 'The tokens of the page: reveal-image, reveal-column and reveal-title choose none, fade, rise, slide or unfold, reveal-pace the speed and reveal-stagger the delay between columns.',
+				'de_DE' => 'Die Tokens der Seite: reveal-image, reveal-column und reveal-title wählen none, fade, rise, slide oder unfold, reveal-pace das Tempo und reveal-stagger den Abstand zwischen den Spalten.',
+			],
+		],
+		'callbacks' => [],
+		'install' => [],
+	],
+	// It changes how something already on the page appears, and manages no content of its own - the Features panel files that with the counters and the sliders
+	'category'		=> 'ui',
+	'version'			=> '1.0.0',
+	'nino'				=> '^2.0',
+	'requires'		=> [ 'basis' ],
+	// Nothing under data/: the feature keeps no record
+	'data'				=> [],
+	// The stylesheet and the script, into the bundles of the site
+	'assets'			=> [ '/features/Reveal/assets/reveal.css', '/features/Reveal/assets/reveal.js' ],
+	// The five tokens of the page, named without the key: the page has them as --page-reveal-<name> while the feature is on, and the kernel writes their defaults
+	'page'				=> [
+		'image'		=> [ 'kind' => 'choice', 'label' => [ 'de_DE' => 'Bilder', 'en_US' => 'Images' ], 'value' => 'rise', 'options' => $words ],
+		'column'	=> [ 'kind' => 'choice', 'label' => [ 'de_DE' => 'Spalten', 'en_US' => 'Columns' ], 'value' => 'rise', 'options' => $words ],
+		'title'		=> [ 'kind' => 'choice', 'label' => [ 'de_DE' => 'Titel der Abschnitte', 'en_US' => 'Section titles' ], 'value' => 'fade', 'options' => $words ],
+		'pace'		=> [ 'kind' => 'number', 'label' => [ 'de_DE' => 'Tempo', 'en_US' => 'Pace' ], 'value' => '4', 'min' => 1, 'max' => 8, 'step' => .5 ],
+		'stagger'	=> [ 'kind' => 'number', 'label' => [ 'de_DE' => 'Spalten nacheinander', 'en_US' => 'Columns one after another' ], 'value' => '1', 'min' => 0, 'max' => 3, 'step' => .5 ],
+	],
+	'settings'		=> [],
+];

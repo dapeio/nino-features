@@ -1,0 +1,13 @@
+/*	reveal.css: the movements. Only an element the script marked (reveal-item) is ever hidden, and only until the script
+	adds reveal-in; the word of a token is the name of the animation, so a theme that has an animation of the same name replaces it	*/
+.reveal-item { animation-duration: calc( var(--page-motion) * var(--page-reveal-pace) ); animation-timing-function: cubic-bezier( .2, .7, .2, 1 ); animation-fill-mode: both; animation-play-state: paused; animation-delay: calc( var(--page-motion) * var(--page-reveal-stagger) * var(--reveal-step, 0) ); }
+.reveal-image { animation-name: var(--page-reveal-image); }
+.reveal-column { animation-name: var(--page-reveal-column); }
+.reveal-title { animation-name: var(--page-reveal-title); }
+.reveal-item.reveal-in { animation-play-state: running; }
+.reveal-item.reveal-now { animation: none; }
+@keyframes fade { from { opacity: 0; } }
+@keyframes rise { from { opacity: 0; translate: 0 2rem; } }
+@keyframes slide { from { opacity: 0; translate: -2rem 0; } }
+@keyframes unfold { from { clip-path: inset( 0 0 100% 0 ); } }
+@media print { .reveal-item { animation: none; } }
