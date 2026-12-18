@@ -3016,7 +3016,8 @@
 	};
 
 	// The element of a component that the Tab key stops at: the text that is written where it stands, the picture that is exchanged, else its first element - which is given
-	// a stop of its own where it has none. A loop has no stop: it is reached by its row in the tree
+	// a stop of its own where it has none. A loop has no element to stop at: its pencil is a stop of its own (loopStopsOf), the pointer never aims at it (pickAim takes the
+	// innermost component), and the lightbox of what stands in it and of the container that holds it has a button for its lightbox (reachRows)
 	const carrierOf = function( found, entry ) {
 
 		if( entry.loop === true || entry.elements.length === 0 )
@@ -6327,6 +6328,10 @@
 
 			steps.push( { field : field, reverse : reverse } );
 		} );
+
+		// No sort at all is a list of no steps; a part that is empty in a written list (a stray comma) is none the list can show
+		if( String( value ?? '' ).trim() === '' )
+			return { steps : steps, exact : true };
 
 		return { steps : steps, exact : exact === true && steps.length <= SORT_STEPS && String( value ?? '' ).trim().split(',').every( function( part ) { return part.trim() !== '' } ) };
 	};
@@ -9768,8 +9773,12 @@
 				choices		: [ { value : 'cancel', label : Nino.adminUi.text('/_admin/common/label/cancel'), kind : 'secondary' } ],
 				onChoose	: function() {
 
-					if( picked !== '' )
+					if( picked !== '' ) {
 						change( function() { relNode( rel ).s = picked } );
+
+						if( S.box !== null )
+							S.box.fieldsAsk = true;
+					}
 
 					redrawBox();
 
@@ -9880,6 +9889,219 @@
 		const reads = readsOf( rel );
 
 		return reads.some( function( read ) { return read.where !== 'own' } ) === true || contentPlan( rel, reads ).length > 0;
+	};
+
+	// The place of the loop a component stands in: the nearest loop above it, null where it stands in none
+	const loopAbove = function( rel ) {
+
+		if( rel === 'root' || rootAt() === -1 )
+			return null;
+
+		const isLoop = function( candidate ) { return candidate !== undefined && candidate.n !== undefined && S.schemas[candidate.n] !== undefined && S.schemas[candidate.n].loop === true };
+		let node = S.top[rootAt()];
+		let at = 'root';
+		let found = isLoop( node ) === true ? at : null;
+
+		for( const part of rel.split('.').slice( 0, -1 ) ) {
+
+			node = ( node.c ?? [] )[ Number( part ) ];
+			at = childOf( at, part );
+
+			if( node === undefined )
+				break;
+
+			if( isLoop( node ) === true )
+				found = at;
+		}
+
+		return found;
+	};
+
+	// The places of the loops a container holds itself - its direct children, a slider or a column that shows a collection -, and none for a loop: its own lightbox is the loop's
+	const loopsHeld = function( rel ) {
+
+		const node = relNode( rel );
+		const schema = node === null || node === undefined || node.n === undefined ? undefined : S.schemas[node.n];
+		const out = [];
+
+		if( schema === undefined || schema.loop === true )
+			return out;
+
+		( node.c ?? [] ).forEach( function( child, at ) {
+
+			if( child.n !== undefined && S.schemas[child.n] !== undefined && S.schemas[child.n].loop === true )
+				out.push( childOf( rel, at ) );
+		} );
+
+		return out;
+	};
+
+	// The way to the lightbox of a loop with the mouse, from the lightbox of what stands in it and of the container that holds it: the pencil of a loop is hidden and never aimed
+	// at by the pointer, as what is in the loop is always nearer. A row with a button that closes this lightbox and opens the loop's, one for each loop the account has a lightbox for
+	const reachRows = function( at, rel, opener, box ) {
+
+		const places = [];
+		const above = loopAbove( rel );
+
+		if( above !== null )
+			places.push( { rel : above, how : 'in' } );
+
+		loopsHeld( rel ).forEach( function( held ) {
+
+			if( places.every( function( place ) { return place.rel !== held } ) === true )
+				places.push( { rel : held, how : 'holds' } );
+		} );
+
+		return places.filter( function( place ) { return hasProperties( place.rel ) === true } ).map( function( place ) {
+
+			const loop = relNode( place.rel );
+			const own = Nino.content.getText( '/_admin/builder/kind/'+ loop.n );
+			const name = word( 'label/edit-component', own !== '' ? own : localized( S.schemas[loop.n].label ) );
+			const path = absOf( place.rel );
+			const row = el( 'div', 'builder-box-reach' );
+			const button = Nino.adminUi.button( name, function() {
+
+				box.next = function() { return openProperties( at, place.rel, opener, function() { penBack( path ) } ) };
+				box.close();
+			}, { className : 'nino-admin-btn--small', icon : 'repeat' } );
+
+			button.dataset.key = rel+ ':reach:'+ place.rel;
+			row.appendChild( el( 'p', 'nino-admin-hint', S.level >= DESIGN ? ( place.how === 'in' ? word('loop/reach-in') : word('loop/reach-holds') ) : ( place.how === 'in' ? word('loop/reach-in-read') : word('loop/reach-holds-read') ) ) );
+			row.appendChild( button );
+
+			return row;
+		} );
+	};
+
+	// The text types a field may have where a text or an address is read: what a source of the kind text takes, as Tree::sourced() has it
+	const TEXT_FIELDS = [ 'string', 'integer', 'double', 'boolean', 'date', 'datetime' ];
+
+	// A field of the element, written as a call reads it
+	const FIELD_WRITTEN = /^\.[A-Za-z][A-Za-z0-9_-]*$/;
+
+	// Every place in the children of a loop that reads a field of its elements - the first word of a call or a text, a picture or an address attribute -, with the name of the
+	// field, whether a picture or a text is read there and what the place is called. What stands in a loop of its own is read from that loop's type: it is not looked into
+	const fieldReads = function( rel ) {
+
+		const out = [];
+		const walk = function( node ) {
+
+			( node.c ?? [] ).forEach( function( child ) {
+
+				const schema = child.n === undefined ? undefined : S.schemas[child.n];
+
+				if( schema === undefined || schema.loop === true )
+					return;
+
+				const own = Nino.content.getText( '/_admin/builder/kind/'+ child.n );
+
+				if( schema.source !== 'none' && typeof child.s === 'string' && FIELD_WRITTEN.test( child.s ) === true )
+					out.push( { node : child, attr : '', field : child.s.slice( 1 ), kind : schema.source === 'image' ? 'image' : 'text', label : own !== '' ? own : localized( schema.label ) } );
+
+				Object.keys( schema.attributes ).forEach( function( attr ) {
+
+					const declared = schema.attributes[attr];
+					const given = ( child.a ?? {} )[attr];
+
+					if( [ 'text', 'link', 'image' ].indexOf( declared.type ) !== -1 && typeof given === 'string' && FIELD_WRITTEN.test( given ) === true )
+						out.push( { node : child, attr : attr, field : given.slice( 1 ), kind : declared.type === 'image' ? 'image' : 'text', label : localized( declared.label ) } );
+				} );
+
+				walk( child );
+			} );
+		};
+		const node = relNode( rel );
+
+		if( node !== null && node !== undefined )
+			walk( node );
+
+		return out;
+	};
+
+	// The fields a loop's children read, one entry for each field, with what suits each in the type of the loop - a picture is read from a picture field, a text from a text
+	// field - and whether the type has the field: null where the fields of the type are not known yet
+	const fieldGroups = function( rel ) {
+
+		const node = relNode( rel );
+		const type = node === null || node === undefined || typeof node.s !== 'string' ? '' : node.s;
+		const info = S.fieldInfo[type];
+
+		if( info === undefined )
+			return null;
+
+		const technical = [ 'id', 'uri', 'slug' ];
+		const groups = [];
+
+		fieldReads( rel ).forEach( function( read ) {
+
+			let group = groups.find( function( held ) { return held.field === read.field } );
+
+			if( group === undefined ) {
+				group = { field : read.field, kinds : [], labels : [] };
+				groups.push( group );
+			}
+
+			group.kinds.push( read.kind );
+
+			if( group.labels.indexOf( read.label ) === -1 )
+				group.labels.push( read.label );
+		} );
+
+		groups.forEach( function( group ) {
+
+			const image = group.kinds.every( function( kind ) { return kind === 'image' } );
+			const suits = Object.keys( info.types ).filter( function( name ) { return image === true ? info.types[name] === 'image' : TEXT_FIELDS.indexOf( info.types[name] ) !== -1 } );
+
+			group.options = suits.filter( function( name ) { return technical.indexOf( name ) === -1 } ).concat( suits.filter( function( name ) { return technical.indexOf( name ) !== -1 } ) );
+			group.lacking = group.options.indexOf( group.field ) === -1;
+		} );
+
+		return { type : type, groups : groups };
+	};
+
+	// The children of a loop read another field where it read this one: every place of this loop, and no place of another loop or outside of it
+	const remapField = function( rel, from, to ) {
+
+		change( function() {
+			fieldReads( rel ).forEach( function( read ) {
+
+				if( read.field !== from )
+					return;
+
+				if( read.attr === '' )
+					read.node.s = '.'+ to;
+				else
+					read.node.a[read.attr] = '.'+ to;
+			} );
+		} );
+	};
+
+	// The rows of the fields the children of a loop read: each a choice among the fields of its type that suit it, and where the type has not the field, the sentence that says so
+	const fieldRows = function( rel, found ) {
+
+		const rows = [ el( 'p', 'nino-admin-hint', word( 'fields/note', typeTitle( found.type ) ) ) ];
+
+		found.groups.forEach( function( group, at ) {
+
+			const options = group.options.map( function( name ) { return { value : name, label : fieldWord( found.type, name ) } } );
+
+			if( group.lacking === true )
+				options.unshift( { value : group.field, label : group.field } );
+
+			rows.push( Nino.adminUi.selectField( {
+				key			: rel+ ':fields:'+ at,
+				label		: group.labels.join(', '),
+				options	: options,
+				value		: group.field,
+				note		: group.lacking === true ? word( 'fields/missing', typeTitle( found.type ) ) : undefined,
+				onChange	: function( value ) {
+					remapField( rel, group.field, value );
+					redrawBox();
+				},
+			} ) );
+		} );
+
+		return rows;
 	};
 
 	// The sentence of a value in words
@@ -11220,7 +11442,7 @@
 		if( S.box !== null || root === undefined || kindOf( root ) !== 'block' || idOf( root ) === '' )
 			return false;
 
-		const box = { panel : inPanel, leave : null, block : idOf( root ), rel : rel, width : undefined, open : '', code : null, notationOn : false, asked : 0, then : '', draw : null, close : null, gone : false, recount : null, holder : null };
+		const box = { panel : inPanel, leave : null, block : idOf( root ), rel : rel, width : undefined, open : '', code : null, notationOn : false, asked : 0, then : '', next : null, fieldsAsk : true, draw : null, close : null, gone : false, recount : null, holder : null };
 
 		// The notation is read and copied from a small window of its own, for the account that designs: the one that writes content has no such button
 		if( S.level >= DESIGN && S.sheet === 'block' ) {
@@ -11298,6 +11520,21 @@
 			else if( reads.some( function( read ) { return read.where !== 'own' } ) === true )
 				sections.push( { key : 'source', label : word('box/source'), content : function() { return body( sourceRows( rel, reads ) ) } } );
 
+			// The fields that the children of a loop read are the loop's to set, for the one who designs: the fields of the type are known - the section stands open, once for as long as
+			// the lightbox is open, when a read field is missing in the type, which is what the children would show empty
+			const fieldsOf = placing() === false && S.level >= DESIGN && reads.some( function( read ) { return read.form === 'type' } ) === true ? fieldGroups( rel ) : null;
+
+			if( fieldsOf !== null && fieldsOf.groups.length > 0 ) {
+
+				if( box.fieldsAsk === true && fieldsOf.groups.some( function( group ) { return group.lacking === true } ) === true )
+					box.open = 'fields';
+
+				sections.push( { key : 'fields', label : word('box/fields'), content : function() { return body( fieldRows( rel, fieldsOf ) ) } } );
+			}
+
+			if( fieldsOf !== null )
+				box.fieldsAsk = false;
+
 			if( flat === false && placing() === false && plan.length > 0 )
 				sections.push( { key : 'content', label : word('box/content'), summary : ownText( now, rel, 40 ), content : function() { return body( contentRows( rel, plan ) ) } } );
 
@@ -11324,6 +11561,10 @@
 
 			if( finding !== undefined )
 				holder.appendChild( Nino.adminUi.notice( finding.text ) );
+
+			// What stands in a loop and what holds one has the way to the lightbox of the loop: its pencil is out of the pointer's reach
+			if( inPanel === false && placing() === false )
+				reachRows( at, rel, opener, box ).forEach( function( row ) { holder.appendChild( row ) } );
 
 			// A component with nothing to set - no source, no content, no look, no advanced part - says so, in one line: no empty section
 			if( sections.length === 0 ) {
@@ -11475,6 +11716,12 @@
 
 				if( box.gone === true )
 					focusWork();
+				else if( typeof box.next === 'function' ) {
+
+					// The lightbox of another component is the next one: it opens where this one was, and the focus goes back as that one has it
+					if( box.next() === false && typeof back === 'function' )
+						back();
+				}
 				else if( typeof back === 'function' )
 					back();
 

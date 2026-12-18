@@ -2192,10 +2192,10 @@ check( 'the words of the panel and of the workbench the checks compare with are 
 		return { dialog : dialog, heads : heads, keys : keys, field : field, close : function() { fire( dialog, 'close' ) } };
 	};
 
-	check( 'I. the source of a loop is the one section of its lightbox - open, with no head of an accordion - and holds its type, its sort, how many at most, from which on and the query, and what it shows now; none of them is in the look or in the advanced part', ( function() {
+	check( 'I. the source of a loop is the first section of its lightbox - open, and the only one that is - and holds its type, its sort, how many at most, from which on and the query, and how many elements it shows; none of them is in the look or in the advanced part, and a loop whose children read no field has no other section', ( function() {
 		const x = ofLoop( 4, '-date,title' );
 		const box = open( x );
-		const heads = box.heads.length;
+		const heads = box.heads.map( function( head ) { return head.attributes['aria-expanded'] } );
 		const inSource = box.keys();
 		const names = [ '1.1:limit', '1.1:offset', '1.1:query', '1.1:sort:0:field', '1.1:sort:1:field', '1.1:sort:add', '1.1:source:' ];
 
@@ -2204,7 +2204,26 @@ check( 'the words of the panel and of the workbench the checks compare with are 
 
 		box.close();
 
-		return heads === 0 && once === true;
+		const bare = ofLoop( 4, '' );
+
+		bare.S.top[2].c[1].c[1].c = [ { t : '\n' } ];
+
+		const alone = open( bare );
+		const aloneHeads = alone.heads.length;
+
+		alone.close();
+
+		return heads.length > 0 && heads[0] === 'true' && heads.slice( 1 ).every( function( state ) { return state === 'false' } ) && aloneHeads === 0 && once === true;
+	} )() );
+	check( 'I. a loop with no sort has the list of no steps and the way to begin one - and no sentence about a value the list cannot show', ( function() {
+		const x = ofLoop( 4, '' );
+		const box = open( x );
+		const plain = box.field('1.1:sort:add') !== undefined && box.field('1.1:sort:reset') === undefined && box.field('1.1:sort:0:field') === undefined;
+		const told = findAll( box.dialog, function( el ) { return String( el.className ).indexOf('nino-admin-notice') !== -1 } ).length === 0;
+
+		box.close();
+
+		return plain === true && told === true;
 	} )() );
 	check( 'I. the sort is a list of steps that is the attribute in both directions: a step is a field and a direction, a change writes the attribute in its form, a step is added and taken away, at most three - and a value the list cannot show stays as it is written until a new one is made', ( function() {
 		const x = ofLoop( 4, '-date,title' );
@@ -2333,6 +2352,257 @@ check( 'the words of the panel and of the workbench the checks compare with are 
 		box.close();
 
 		return filter.loop === undefined && filter.icon === 'sliders-horizontal' && typeof inner.loop === 'object' && inner.icon === 'list' && readOnly === true && box.heads.length === 0;
+	} )() );
+}
+
+// --- I2. the way to a loop with the mouse and the fields its children read -----------------------------------------------------
+
+{
+	const text = { type : 'text', label : 'x', hint : '', default : '' };
+	const schemas = {
+		'section-title' : schema( 'Title', 'heading', 'text' ),
+		image : schema( 'Picture', 'image', 'image', { attributes : { alt : Object.assign( {}, text, { label : 'Alternative text' } ) } } ),
+		button : schema( 'Button', 'mouse-pointer', 'text', { attributes : { href : { type : 'link', label : 'Link', hint : '', default : '' } } } ),
+		slider : schema( 'Slider', 'gallery-horizontal', 'none', { container : true } ),
+		'collection-list' : schema( 'List', 'list', 'none', { loop : true, attributes : { limit : { type : 'int', label : 'At most', hint : '', default : 0, min : 0, max : 1000 } } } ),
+	};
+	const call = function( n, s, a, c ) { return { n : n, s : s, a : a ?? {}, c : c ?? null } };
+	const gap = { t : '\n' };
+
+	// A section with a title, a slider that holds a list of what a slide has - a picture, two texts, a button -, and another list of another type that reads a field of the same name
+	const tree = function() {
+
+		const slide = [ gap, call( 'image', '.image', { alt : '.title' } ), gap, call( 'section-title', '.title' ), gap, call( 'section-title', '.text' ), gap, call( 'button', '.title', { href : '.link' } ), gap ];
+
+		return [
+			call( 'template', '/templates/html-header' ), gap,
+			call( 'section-wrap', '', { id : 'team' }, [ gap, call( 'section-title', '~head' ), gap, call( 'slider', '', {}, [ gap, call( 'collection-list', '/_placeholder', {}, slide ), gap ] ), gap, call( 'collection-list', '/other', {}, [ gap, call( 'section-title', '.title' ), gap ] ), gap ] ), gap,
+			call( 'template', '/templates/html-footer' ), gap,
+		];
+	};
+	const model = function( level ) {
+
+		const w = opened( { page : pageAnswer( { tree : tree(), level : level ?? 4, schemas : Object.assign( {}, pageAnswer().schemas, schemas ) } ) } );
+		const S = w.panel.model.state;
+		const plain = { id : 'string', uri : 'string', slug : 'string' };
+
+		S.fieldInfo['/_placeholder'] = { types : Object.assign( { title : 'string', text : 'string', image : 'image', link : 'string' }, plain ), labels : {} };
+		S.fieldInfo['/team'] = { types : Object.assign( { name : 'string', bio : 'string', photo : 'image', url : 'string' }, plain ), labels : { name : 'Name' } };
+		S.fieldInfo['/other'] = { types : Object.assign( { title : 'string' }, plain ), labels : {} };
+		Object.keys( S.fieldInfo ).forEach( function( type ) { S.fields[type] = Object.keys( S.fieldInfo[type].types ) } );
+		S.types = [ { type : '/_placeholder', title : 'Examples' }, { type : '/team', title : 'Team' }, { type : '/other', title : 'Other' } ];
+
+		return { w : w, S : S, model : w.panel.model, node : function( rel ) { return rel.split('.').reduce( function( held, at ) { return held.c[Number( at )] }, S.top[2] ) } };
+	};
+	const lightbox = function( x, rel ) {
+
+		x.S.box = null;
+		x.model.openProperties( 2, rel, element('button'), function() {} );
+
+		const dialog = x.w.dialogs[x.w.dialogs.length - 1];
+		const field = function( key ) { return findAll( dialog, function( el ) { return el.dataset !== undefined && el.dataset.key === key } )[0] };
+		const head = findAll( dialog, function( el ) { return el.tagName === 'BUTTON' && el.attributes['aria-expanded'] !== undefined && el.attributes['aria-controls'] !== undefined && textOf( el ).indexOf( W('box/fields') ) !== -1 } )[0];
+
+		return { dialog : dialog, field : field, head : head, text : function() { return textOf( dialog ) }, close : function() { fire( dialog, 'close' ) } };
+	};
+
+	check( 'I2. the lightbox of what stands in a loop and of the container that holds one has a button to the lightbox of the loop, which closes it and opens the loop - and the loop itself, a section that holds none and a text outside a loop have none', ( function() {
+		const x = model();
+		const inside = lightbox( x, '3.1.3' );
+		const toLoop = inside.field('3.1.3:reach:3.1');
+		const sentence = toLoop !== undefined && inside.text().indexOf( W('loop/reach-in') ) !== -1;
+
+		fire( toLoop, 'click' );
+
+		const held = function() { return x.S.box === null ? null : x.S.box.holder };
+		const has = function( selector ) { return held() !== null && held().querySelector( selector ) !== null };
+		const opened = x.S.box !== null && x.S.box.rel === '3.1' && x.w.dialogs[x.w.dialogs.length - 1] !== inside.dialog && has('[data-key="3.1:source:"]');
+		const itself = held() !== null && has('[data-key^="3.1:reach:"]') === false;
+		const done = function() { if( x.S.box !== null ) x.S.box.close() };
+
+		done();
+
+		const holder = lightbox( x, '3' );
+		const toHeld = holder.field('3:reach:3.1');
+		const holds = toHeld !== undefined && holder.text().indexOf( W('loop/reach-holds') ) !== -1;
+
+		fire( toHeld, 'click' );
+
+		const heldOpened = x.S.box !== null && x.S.box.rel === '3.1';
+
+		done();
+
+		const outside = lightbox( x, '1' );
+		const nothing = findAll( outside.dialog, function( el ) { return el.dataset !== undefined && String( el.dataset.key ).indexOf(':reach:') !== -1 } ).length === 0;
+
+		outside.close();
+
+		return sentence === true && opened === true && itself === true && holds === true && heldOpened === true && nothing === true;
+	} )() );
+
+	// What the server answers to a request of the panel that waits: the first one for which `test` is true
+	const answerKeys = function( x, test, body ) {
+
+		const at = x.w.requests.findIndex( test );
+		const request = at === -1 ? null : x.w.requests.splice( at, 1 )[0];
+
+		if( request !== null )
+			request.callback( { status : 200, responseJSON : body, getAllResponseHeaders : function() { return 'x' } } );
+
+		return request !== null;
+	};
+	const optionsOf = function( select ) { return select === undefined ? [] : findAll( select, function( el ) { return el.tagName === 'OPTION' } ).map( function( el ) { return el.value } ) };
+	const choose = function( select, value ) {
+
+		if( select === undefined )
+			return;
+
+		select.value = value;
+		fire( select, 'change' );
+	};
+	const valueOf = function( select ) { return select === undefined ? null : select.value };
+
+	check( 'I2. a loop has a section of the fields its children read, one choice for each field with the places that read it, among the fields of the type that suit it - a picture reads a picture field, a text a text field - and a field the type has is chosen without a word', ( function() {
+		const x = model();
+		const box = lightbox( x, '3.1' );
+
+		fire( box.head, 'click' );
+
+		const groups = [ '3.1:fields:0', '3.1:fields:1', '3.1:fields:2', '3.1:fields:3' ].map( function( key ) { return box.field( key ) } );
+		const values = groups.map( function( select ) { return select === undefined ? '' : select.value } );
+		const first = groups[0] === undefined ? [] : optionsOf( groups[0] );
+		const second = groups[1] === undefined ? [] : optionsOf( groups[1] );
+		const label = function( select ) { return textOf( select.parentNode ) };
+		const none = box.text().indexOf( W( 'fields/missing', 'Examples' ) ) === -1;
+
+		box.close();
+
+		const once = lightbox( x, '5' );
+
+		fire( once.head, 'click' );
+
+		const other = once.field('5:fields:0');
+		const single = other !== undefined && once.field('5:fields:1') === undefined && other.value === 'title';
+
+		once.close();
+
+		return groups.every( function( select ) { return select !== undefined } ) && values.join() === 'image,title,text,link' && first.indexOf('image') !== -1 && first.indexOf('title') === -1 && second.indexOf('image') === -1 && second.indexOf('title') !== -1
+			&& label( groups[1] ).indexOf('Alternative text') !== -1 && label( groups[1] ).indexOf('Title') !== -1 && label( groups[1] ).indexOf('Button') !== -1 && none === true && single === true;
+	} )() );
+	check( 'I2. the type of a loop is changed to one with other fields: the section of the fields stands open and says of each field the type lacks that it is missing, a field is chosen and every place of this loop that reads the old one reads the new - the first word, an attribute of a picture, the address of a button - and no place of another loop does', ( function() {
+		const x = model();
+		const box = lightbox( x, '3.1' );
+		const before = JSON.stringify( x.node('5') );
+		const fields = x.S.fieldInfo['/team'];
+
+		// The fields of the type are not known yet: they are asked for when the type is chosen, and the lightbox is redrawn with them
+		delete x.S.fieldInfo['/team'];
+		delete x.S.fields['/team'];
+		fire( box.field('3.1:source:'), 'click' );
+		answerKeys( x, function( request ) { return request.payload.kind === 'types' }, { types : x.S.types } );
+
+		const picker = x.w.dialogs[x.w.dialogs.length - 1];
+		const team = findAll( picker, function( el ) { return el.tagName === 'BUTTON' && textOf( el ) === 'Team' } )[0];
+
+		fire( team, 'click' );
+		fire( picker, 'close' );
+
+		const asked = answerKeys( x, function( request ) { return request.payload.kind === 'fields' && request.payload.type === '/team' }, { fields : fields.types, labels : fields.labels } );
+		const dialog = x.S.box.holder;
+		const open = findAll( dialog, function( el ) { return el.tagName === 'BUTTON' && el.attributes['aria-expanded'] !== undefined && textOf( el ).indexOf( W('box/fields') ) !== -1 } )[0];
+		const field = function( key ) { return findAll( dialog, function( el ) { return el.dataset !== undefined && el.dataset.key === key } )[0] };
+		const sentences = function() { return textOf( dialog ).split( W( 'fields/missing', 'Team' ) ).length - 1 };
+		const standing = open !== undefined && open.attributes['aria-expanded'] === 'true' && sentences() === 4 && valueOf( field('3.1:fields:0') ) === 'image';
+		const onlyPictures = optionsOf( field('3.1:fields:0') ).join() === 'image,photo' && optionsOf( field('3.1:fields:1') ).indexOf('photo') === -1;
+
+		choose( field('3.1:fields:0'), 'photo' );
+		choose( field('3.1:fields:1'), 'name' );
+		choose( field('3.1:fields:2'), 'bio' );
+		choose( field('3.1:fields:3'), 'url' );
+
+		const slide = x.node('3.1');
+		const written = slide.c[1].s === '.photo' && slide.c[1].a.alt === '.name' && slide.c[3].s === '.name' && slide.c[5].s === '.bio' && slide.c[7].s === '.name' && slide.c[7].a.href === '.url';
+		const quiet = sentences() === 0;
+		const apart = JSON.stringify( x.node('5') ) === before && x.node('3.1').s === '/team';
+
+		x.S.box.close();
+
+		return asked === true && standing === true && onlyPictures === true && written === true && quiet === true && apart === true;
+	} )() );
+	check( 'I2. a loop inside a loop has its own fields: the fields of the outer loop are none of the inner one\'s, and a choice rewrites nothing in it', ( function() {
+		const x = model();
+		const nested = call( 'collection-list', '/other', {}, [ gap, call( 'section-title', '.title' ), gap ] );
+
+		x.node('3.1').c.push( nested, gap );
+
+		const box = lightbox( x, '3.1' );
+
+		fire( box.head, 'click' );
+
+		const rows = [ 0, 1, 2, 3, 4 ].map( function( at ) { return box.field( '3.1:fields:'+ at ) } );
+
+		choose( rows[1], 'text' );
+
+		const kept = x.node('3.1').c[9].c[1].s === '.title';
+
+		box.close();
+
+		return rows[3] !== undefined && rows[4] === undefined && kept === true;
+	} )() );
+	check( 'I2. the section of the fields stands open when the lightbox is opened while a read field is missing in the type, once: a section that is chosen after it stays chosen when the lightbox is drawn', ( function() {
+		const x = model();
+
+		x.node('3.1').s = '/team';
+
+		const box = lightbox( x, '3.1' );
+		const expanded = function( key ) {
+			const head = findAll( box.dialog, function( el ) { return el.tagName === 'BUTTON' && el.attributes['aria-expanded'] !== undefined && el.attributes['aria-controls'] !== undefined && textOf( el ).indexOf( W( key ) ) !== -1 } )[0];
+			return head === undefined ? null : head.attributes['aria-expanded'];
+		};
+		const open = expanded('box/fields') === 'true' && expanded('box/source') === 'false';
+
+		x.S.box.open = 'source';
+		x.S.box.draw();
+
+		const stays = expanded('box/source') === 'true' && expanded('box/fields') === 'false';
+
+		box.close();
+
+		const whole = model();
+		const complete = lightbox( whole, '3.1' );
+		const quiet = findAll( complete.dialog, function( el ) { return el.tagName === 'BUTTON' && el.attributes['aria-expanded'] === 'true' && textOf( el ).indexOf( W('box/fields') ) !== -1 } ).length === 0;
+
+		complete.close();
+
+		return open === true && stays === true && quiet === true;
+	} )() );
+	check( 'I2. an account that may not design is told what the place is and promised nothing: the sentence of the way to the loop is another one than the one of the account that sets type, sort and fields', ( function() {
+		const x = model( 1 );
+		const box = lightbox( x, '3.1.3' );
+		const read = box.field('3.1.3:reach:3.1') !== undefined && box.text().indexOf( W('loop/reach-in-read') ) !== -1 && box.text().indexOf( W('loop/reach-in') ) === -1;
+		const different = W('loop/reach-in-read') !== W('loop/reach-in') && W('loop/reach-in-read').trim() !== '' && W('loop/reach-holds-read') !== W('loop/reach-holds') && W('loop/reach-holds-read').trim() !== '';
+
+		box.close();
+
+		return read === true && different === true;
+	} )() );
+	check( 'I2. the choice of a field is one step of the undo for all the places it rewrites', ( function() {
+		const x = model();
+		const box = lightbox( x, '3.1' );
+		const steps = x.S.undo.length;
+
+		fire( box.head, 'click' );
+		choose( box.field('3.1:fields:1'), 'text' );
+
+		const once = x.S.undo.length === steps + 1 && x.node('3.1').c[3].s === '.text' && x.node('3.1').c[1].a.alt === '.text' && x.node('3.1').c[7].s === '.text';
+
+		x.model.undo();
+
+		const back = x.node('3.1').c[3].s === '.title' && x.node('3.1').c[1].a.alt === '.title' && x.node('3.1').c[7].s === '.title';
+
+		x.S.box.close();
+
+		return once === true && back === true;
 	} )() );
 }
 

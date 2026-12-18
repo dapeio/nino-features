@@ -259,6 +259,44 @@ check( 'the search of a source in a language the request does not name, or the s
 
 check( 'a loop shows a type of elements the project has: its types are listed with their titles - the example type of the kernel is none of them - a type it has is taken and a type it has not is refused', $shows( '/services' ) === 200 && $shows( '/nope' ) === 403 && $shows( '/../x' ) === 403 && array_column( $types['types'], 'type' ) === [ '/services' ] );
 
+// A loop that is given another type, and the fields its children read that the type has under other names: the panel writes the new names into the children of that loop and into no
+// other, and the page is saved as it was sent. A name that stays where the type lacks the field is no obstacle - it was there before -, and a name that is written new is held to the type
+\Nino\Elements::insertElementType( $site, '/team', [ 'name' => [ 'type' => 'string' ], 'bio' => [ 'type' => 'string' ], 'photo' => [ 'type' => 'image', 'width' => 10, 'height' => 10 ], 'url' => [ 'type' => 'string' ] ] );
+\Nino\Filesystem::putFileContent( $site, '/templates/page-remap.tpl', "<!-- nino:template-name Remap -->\n[template /templates/html-header]\n[section-wrap id=\"list\"]\n\t[section-row]\n\t\t[section-col]\n\t\t\t[collection /_placeholder]\n\t\t\t\t[image .image alt=\".title\"]\n\t\t\t\t[section-title .title]\n\t\t\t[/collection]\n\t\t[/section-col]\n[/section-row]\n[/section-wrap]\n[template /templates/html-footer]\n" );
+$site['/nino/http/routes']['GET://remap'] = [ 'uri' => '/remap', 'body' => '[template /templates/page-remap]' ];
+\Nino\Filesystem::putFileContent( $site, '/config.php', [ '/nino/html/images' => $site['/nino/html/images'], '/nino/html/navs' => [ 'main' ], '/nino/http/routes' => $site['/nino/http/routes'] ] );
+$remapped = [];
+$call = static fn( string $name, string $field, array $attributes = [] ): array => [ 'n' => $name, 's' => $field, 'a' => $attributes, 'c' => null ];
+$gap = [ 't' => "\n\t\t\t\t" ];
+
+// first the type changes and another loop is added, with every field of the first as it was; then the fields of the first loop are the new type's
+foreach( [ 'the type is changed and a loop of another type is added' => false, 'the fields of the first loop are those of its new type' => true ] as $label => $renamed ) {
+
+	[ , $page ] = sourceCall( $site, 'builder/open', [ 'template' => 'page-remap' ] );
+	$sent = sourceEdit( $page['tree'], sourceAt( $page['tree'], 'section-col' ), static function( array $node ) use ( $renamed, $call, $gap ): array {
+
+		$at = array_keys( array_filter( $node['c'], static fn( array $held ): bool => ( $held['n'] ?? '' ) === 'collection' ) )[0];
+
+		if( $renamed === false ) {
+			$node['c'][$at]['s'] = '/team';
+			array_splice( $node['c'], $at + 1, 0, [ [ 't' => "\n\t\t\t" ], [ 'n' => 'collection', 's' => '/services', 'a' => [], 'c' => [ $gap, $call( 'text', '.title' ), [ 't' => "\n\t\t\t" ] ] ] ] );
+
+			return $node;
+		}
+
+		$node['c'][$at]['c'] = [ $gap, $call( 'image', '.photo', [ 'alt' => '.name' ] ), $gap, $call( 'section-title', '.name' ), [ 't' => "\n\t\t\t" ] ];
+
+		return $node;
+	} );
+	[ $previewed ] = sourceCall( $site, 'builder/preview', [ 'template' => 'page-remap', 'tree' => $sent, 'texts' => [], 'base' => $page['stamp'] ] );
+	[ $saved ] = sourceCall( $site, 'builder/save', [ 'template' => 'page-remap', 'tree' => $sent, 'texts' => [], 'base' => $page['stamp'] ] );
+	$stored = (string) file_get_contents( $sandbox. '/private/templates/page-remap.tpl' );
+	$remapped[$label] = [ $previewed, $saved, str_contains( $stored, '[collection /team' ), str_contains( $stored, '[image .photo' ) && str_contains( $stored, 'alt=".name"' ) && str_contains( $stored, '[section-title .name]' ), str_contains( $stored, '[text .title]' ) && str_contains( $stored, '[collection /services' ) ];
+}
+
+check( 'a loop that is given another type is saved with 200 as it stands, the fields of the new type are written into it - a picture field into a picture, a text field into the address of a text - and the loop beside it keeps its own: '. json_encode( $remapped ),
+	$remapped === [ 'the type is changed and a loop of another type is added' => [ 200, 200, true, false, true ], 'the fields of the first loop are those of its new type' => [ 200, 200, true, true, true ] ] );
+
 // A table is a call that holds nodes and has a text for its first word: its ~name is a text and no type of elements. The page builder gives each new table the text ~table, and a table
 // of rows, of a loop of rows or of nothing but its text is saved as it was sent - a loop is the call that has no source of its own, and its first word is its type
 $column = sourceAt( $loop['tree'], 'section-col' );

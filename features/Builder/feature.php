@@ -83,6 +83,10 @@ return [
 				'en_US' => 'Where the text, the address or the image of a component comes from: an existing or new text, a fixed text, a page, an address, an image slot or a field of the element of a loop.',
 				'de_DE' => 'Woher Text, Adresse oder Bild einer Komponente kommen: ein vorhandener oder neuer Text, ein fester Text, eine Seite, eine Adresse, ein Bildplatz oder ein Feld des Elements einer Schleife.',
 			],
+			'Fields of a collection' => [
+				'en_US' => 'In the lightbox of a collection, for people who may design: each field its children read is a choice among the fields of the type, rewritten in that collection only.',
+				'de_DE' => 'In der Lightbox einer Sammlung, für alle, die gestalten dürfen: Jedes Feld, das die Kinder lesen, ist eine Wahl unter den Feldern des Typs und wird nur in dieser Sammlung umgeschrieben.',
+			],
 			'Save as block …' => [
 				'en_US' => 'In the lightbox of the block, where a feature answers /builder/keep for the account: the block is saved to the working theme and the page stays unchanged.',
 				'de_DE' => 'In der Lightbox des Blocks, wenn ein Feature /builder/keep für das Konto beantwortet: Der Block wird im Arbeits-Theme gespeichert, die Seite bleibt unverändert.',

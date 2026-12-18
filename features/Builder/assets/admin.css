@@ -298,6 +298,17 @@
 	min-width: 0;
 }
 
+.builder-lightbox .builder-box-reach {
+	display: grid;
+	gap: var(--nino-admin-space-3);
+	justify-items: start;
+	margin-block-end: var(--nino-admin-space-3);
+}
+
+.builder-lightbox .builder-box-reach .nino-admin-hint {
+	margin: 0;
+}
+
 .builder-lightbox .builder-box-sentence {
 	margin: 0;
 	overflow-wrap: anywhere;
