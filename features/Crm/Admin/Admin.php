@@ -88,7 +88,7 @@ namespace Nino\Modules\Crm {
 		}
 
 		/**
-		 *	Mend one line of the status: its fix, run by its name. A line that has no fix, and a line nobody entered, are refused; no line is mended that was not named. A fix that says the account lacks a right it needs (Status::DENIED) is the 403 crm_setup_denied. The line strays, where another process holds the database for longer than the connection waits, is the 503 with Retry-After: crm_busy where nothing was cleared, crm_busy_unsure where the rows of a project were cleared before the lock stopped it
+		 *	Mend one line of the status: its fix, run by its name. A line that has no fix, and a line nobody entered, are refused; no line is mended that was not named. A fix that says the account lacks a right it needs (Status::DENIED) is the 403 crm_setup_denied. The line strays, where another process holds the database for longer than the connection waits, is the 503 crm_busy_unsure with Retry-After: the rows of a project may have been cleared before the lock stopped it
 		 *
 		 *	@param		array 		&$appData
 		 *	@param		array 		&$request
@@ -117,9 +117,9 @@ namespace Nino\Modules\Crm {
 				\Nino\Http::fail( $request, 503, 'the projects cannot be read', 'crm_projects_unreadable' );
 			else if( $done === Status::DENIED )
 				\Nino\Http::fail( $request, 403, 'not allowed', 'crm_setup_denied', [ $key ], 'key' );
-			// The line of the leftovers of projects that are gone is mended by Projects::sweep(), which clears one project after the other in a transaction each: a file that another process holds stops it, and what it cleared before stays cleared
+			// The line of the leftovers of projects that are gone is mended by Projects::sweep(), which clears one project after the other: a file that another process holds stops it, what it cleared before stays cleared, and the next run clears the rest
 			else if( $done === 'busy' && $key === 'strays' )
-				Api::busy( $request, isset( $appData[Projects::CLEARED] ) === false );
+				Api::busy( $request );
 			else if( $done !== true )
 				\Nino\Http::fail( $request, 500, 'the line could not be mended ('. $done. ')', 'crm_setup_step', [ $key ] );
 			else

@@ -49,9 +49,6 @@ namespace Nino\Modules\Crm {
 		/**	The id of the project the endpoint is deleting, in app data: the rows go in its transaction	*/
 		public const string DELETING = './crm/projects/deleting';
 
-		/**	Set in app data once sweep() has cleared the rows of a project: an answer 'busy' that comes later in the request does not say that nothing was changed	*/
-		public const string CLEARED = './crm/projects/cleared';
-
 		/**	Set in app data by the veto of a delete (callbackDelete()) that found the database held by another process: remove() reads it, to tell a project that stays because the file is held from one that stays for another reason	*/
 		public const string HELD = './crm/projects/held';
 
@@ -808,7 +805,7 @@ namespace Nino\Modules\Crm {
 		}
 
 		/**
-		 *	Clear the rows of the projects that are gone: each with dropRows() in a transaction of its own, and the packages are told as at any deletion of a project
+		 *	Clear the rows of the projects that are gone: each with dropRows(), and the packages are told as at any deletion of a project
 		 *
 		 *	@param		array 		&$appData
 		 *
@@ -823,11 +820,7 @@ namespace Nino\Modules\Crm {
 
 			try {
 				foreach( $found as $id ) {
-					// The rows of one project go in one transaction: a lock that stops it takes back all of them, so a 'busy' before the first COMMIT has changed nothing
-					Db::transaction( $appData, static function() use( &$appData, $id ): void {
-						self::dropRows( $appData, $id );
-					} );
-					$appData[self::CLEARED] = true;
+					self::dropRows( $appData, $id );
 					self::forgotten( $appData, $id );
 				}
 			}

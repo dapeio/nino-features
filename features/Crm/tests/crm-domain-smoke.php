@@ -4035,12 +4035,12 @@ function domPressedWhileHeld( array &$a, string $where, callable $press ): array
 $tables = static fn(): array => [ domCount( $a, 'clients' ), domCount( $a, 'logbook' ), domCount( $a, 'project_states' ), domCount( $a, 'tasks' ) ];
 $before = $tables();
 $wait = domPressedWhileHeld( $a, $where, static function() use ( &$a, $m ): array { return domPost( $a, 'crm-clients/delete', [ 'id' => $m['a'], 'confirm' => 'K-0001' ] ); } );
-check( 'the deletion of a client while another process holds the whole file for longer than the connection waits is the 503 crm_busy with the time to wait - no failure of the database - and nothing is deleted; the press after it goes through', $wait[0] === 503 && ( $wait[1]['code'] ?? '' ) === 'crm_busy' && ( $wait[2]['/nino/http/response']['header']['Retry-After'] ?? '' ) === '5'
+check( 'the deletion of a client while another process holds the whole file for longer than the connection waits is the 503 crm_busy_unsure with the time to wait - no failure of the database - and nothing is deleted; the press after it goes through', $wait[0] === 503 && ( $wait[1]['code'] ?? '' ) === 'crm_busy_unsure' && ( $wait[2]['/nino/http/response']['header']['Retry-After'] ?? '' ) === '5'
 	&& $wait[3] > 0.8 * DOM_WAIT / 1000 && \Nino\Modules\Crm\Clients::get( $a, $m['a'] ) !== null && $tables() === $before && domAnswer( $a, 'crm-clients/delete', [ 'id' => $m['a'], 'confirm' => 'K-0001' ] ) === '200 -' );
 
 $before = $tables();
 $wait = domPressedWhileHeld( $a, $where, static function() use ( &$a ): array { return domPost( $a, 'crm/wipe', [ 'confirm' => \Nino\Modules\Crm\Wipe::word( $a ) ] ); } );
-check( 'the test phase while another process holds the whole file for longer than the connection waits is the 503 crm_busy as well, and no client is deleted', $wait[0] === 503 && ( $wait[1]['code'] ?? '' ) === 'crm_busy' && ( $wait[2]['/nino/http/response']['header']['Retry-After'] ?? '' ) === '5'
+check( 'the test phase while another process holds the whole file for longer than the connection waits is the 503 crm_busy_unsure as well, and no client is deleted', $wait[0] === 503 && ( $wait[1]['code'] ?? '' ) === 'crm_busy_unsure' && ( $wait[2]['/nino/http/response']['header']['Retry-After'] ?? '' ) === '5'
 	&& $tables() === $before && $before[0] > 0 );
 
 // A file that is held after the database step of a run: the run is half done, and the answer says so - nothing like "nothing was changed" - and the press after it finishes the run
@@ -4066,7 +4066,7 @@ $s['./crm-probe/fail-once'] = true;
 $begun = domAnswer( $s, 'crm-clients/delete', [ 'id' => $made['a'], 'confirm' => 'K-0001' ] );
 unset( $s['./crm-probe/fail-once'] );
 $busy = domPressedWhileHeld( $s, $at, static function() use ( &$s ): array { return domPost( $s, 'crm-clients/delete', [ 'number' => 'K-0001', 'confirm' => 'K-0001' ] ); } );
-check( 'the press that finishes the deletion of a client by its number, while another process holds the whole file from before the press, is 503 crm_busy with the time to wait - it has changed nothing - and the journal stands', $begun === '500 crm_clients_delete_step' && $busy[0] === 503 && ( $busy[1]['code'] ?? '' ) === 'crm_busy' && ( $busy[2]['/nino/http/response']['header']['Retry-After'] ?? '' ) === '5'
+check( 'the press that finishes the deletion of a client by its number, while another process holds the whole file from before the press, is 503 crm_busy_unsure with the time to wait, and the journal stands', $begun === '500 crm_clients_delete_step' && $busy[0] === 503 && ( $busy[1]['code'] ?? '' ) === 'crm_busy_unsure' && ( $busy[2]['/nino/http/response']['header']['Retry-After'] ?? '' ) === '5'
 	&& $keyRows( $s, 'erasing.K-0001' ) === 1 );
 $stopped = domPressedAt( $at, 'after', 'crm-clients/delete', [ 'number' => 'K-0001', 'confirm' => 'K-0001' ], $dbFile( $s ) );
 check( 'the press that finishes the deletion of a client, with the file held by another process for longer than the connection waits after the press has done a step of a package, is 503 crm_clients_delete_stopped: the deletion was begun by the press before and this one has begun to finish it; the press after it finishes it', $stopped[0] === [ 503, 'crm_clients_delete_stopped', '5' ] && $stopped[1] > 0.8 * DOM_WAIT / 1000
@@ -4129,7 +4129,7 @@ check( 'the press that finishes that run, and meets the file held at the veto of
 // The test phase repeats its question where its write lock is held for longer than the connection waits: the press, in a process of its own, stops before the lock, and another process takes the file
 $before = domCount( $a, 'clients' );
 $stopped = domPressedAt( $where, 'wipe', 'crm/wipe', [ 'confirm' => DOM_WORD ], $dbFile( $a ) );
-check( 'the test phase whose write lock another process holds for longer than the connection waits - the process of the press stopped before the lock, and the file was taken after the questions that come first - is 503 crm_busy with the time to wait and never 500 crm_database, and no client is deleted', $stopped[0] === [ 503, 'crm_busy', '5' ] && $stopped[1] > 0.8 * DOM_WAIT / 1000 && domCount( $a, 'clients' ) === $before && $before > 0 );
+check( 'the test phase whose write lock another process holds for longer than the connection waits - the process of the press stopped before the lock, and the file was taken after the questions that come first - is 503 crm_busy_unsure with the time to wait and never 500 crm_database, and no client is deleted', $stopped[0] === [ 503, 'crm_busy_unsure', '5' ] && $stopped[1] > 0.8 * DOM_WAIT / 1000 && domCount( $a, 'clients' ) === $before && $before > 0 );
 
 // A reader that holds a read transaction keeps the commit from going through: the transaction goes back, and what the run counted in it went back with it
 [ , $at, $s, $made ] = domFilled( 'commit-busy' );
@@ -4143,7 +4143,7 @@ foreach( [ 'the deletion of a client' => [ 'crm-clients/delete', [ 'id' => $made
 	$read[$label] = [ $status, $body['code'] ?? '-', (string) ( $request['/nino/http/response']['header']['Retry-After'] ?? '' ), domCount( $s, 'clients' ), domCount( $s, 'settings', 'key LIKE \'erasing.%\' OR key = \'wiping.run\'' ) ];
 }
 
-check( 'a reader that holds a read transaction for longer than the connection waits keeps the commit of the database step of a run from going through: the deletion of a client and the test phase are 503 crm_busy with the time to wait - they have changed nothing and say so -, no client is gone and no journal stands', $read === [ 'the deletion of a client' => [ 503, 'crm_busy', '5', 3, 0 ], 'the test phase' => [ 503, 'crm_busy', '5', 3, 0 ] ] );
+check( 'a reader that holds a read transaction for longer than the connection waits keeps the commit of the database step of a run from going through: the deletion of a client and the test phase are 503 crm_busy_unsure with the time to wait, no client is gone and no journal stands', $read === [ 'the deletion of a client' => [ 503, 'crm_busy_unsure', '5', 3, 0 ], 'the test phase' => [ 503, 'crm_busy_unsure', '5', 3, 0 ] ] );
 
 // An action of the core answers a file that another process holds as busy, and no other failure of the database as busy. The file is held by a process of its own (BEGIN EXCLUSIVE: the readers are kept out as well); the connection of this request is open when the
 // lock comes, as it is for a request the lock overtakes, and waits for it a moment only (Db::BUSY is what a request waits where nobody shortens it), so that the actions are asked one after the other
@@ -4576,7 +4576,7 @@ check( 'a step in the journal that no package that is on stands for is a reason 
 
 // The register of the packages cannot be read: no answer of "none"
 [ $project, $where, $a, $m ] = domFilled( 'busy' );
-check( 'where the file is held and the register of the packages cannot be read, the data of a package that is gone are not "none": orphansKnown() and orphanKeys() say null, and the test phase says busy - with 503 crm_busy and the time to try again - and deletes nothing', ( static function() use ( &$a ): bool {
+check( 'where the file is held and the register of the packages cannot be read, the data of a package that is gone are not "none": orphansKnown() and orphanKeys() say null, and the test phase says busy - with 503 crm_busy_unsure and the time for the next try - and deletes nothing', ( static function() use ( &$a ): bool {
 	$file = \Nino\Filesystem::path( $a, '/data/crm.sqlite' );
 	$free = \Nino\Modules\Crm\Db::orphansKnown( $a ) === [] && \Nino\Modules\Crm\Erasure::orphanKeys( $a ) === [];
 	$holder = domHold( $file, '$db->exec( "BEGIN EXCLUSIVE" );' );
@@ -4593,7 +4593,7 @@ check( 'where the file is held and the register of the packages cannot be read, 
 
 	return $free && $known === null && $keys === null && $run === 'busy' && $plain === [] && domCount( $a, 'clients' ) === 3;
 } )() );
-check( 'the answer of a busy database to the test phase is 503 crm_busy with Retry-After', ( static function() use ( &$a ): bool {
+check( 'the answer of a busy database to the test phase is 503 crm_busy_unsure with Retry-After', ( static function() use ( &$a ): bool {
 	$file = \Nino\Filesystem::path( $a, '/data/crm.sqlite' );
 	$holder = domHold( $file, '$db->exec( "BEGIN EXCLUSIVE" );' );
 
@@ -4604,7 +4604,7 @@ check( 'the answer of a busy database to the test phase is 503 crm_busy with Ret
 		domRelease( $holder );
 	}
 
-	return $status === 503 && ( $body['code'] ?? '' ) === 'crm_busy' && ( $request['/nino/http/response']['header']['Retry-After'] ?? '' ) === '5' && domCount( $a, 'clients' ) === 3;
+	return $status === 503 && ( $body['code'] ?? '' ) === 'crm_busy_unsure' && ( $request['/nino/http/response']['header']['Retry-After'] ?? '' ) === '5' && domCount( $a, 'clients' ) === 3;
 } )() );
 
 // A reason that turns up between the plan and the transaction
@@ -6592,7 +6592,7 @@ check( 'the test phase over a file that is not a database, and no connection of 
 	return $status === 500 && ( $body['code'] ?? '' ) === 'crm_database' && isset( $request['/nino/http/response']['header']['Retry-After'] ) === false && domCount( $fouled2App, 'clients' ) === $clients && $clients === 3;
 } )() );
 
-// The clearing of the rows of projects that are gone is one transaction for each project. A lock that stops it after the first project is cleared is no "nothing was changed": the test phase answers 503 crm_busy_unsure there, and the
+// The clearing of the rows of projects that are gone goes one project after the other. A lock that stops it after the first project is cleared is no "nothing was changed": the test phase answers 503 crm_busy_unsure there, and the
 // rows of the first project are gone, the second one's stay. A file that fails for another reason at that place is thrown, which the action answers 500 crm_database. The place is the hook REMOVED, heard after the rows of a project are gone
 $strays = static function( string $name ): array {
 
@@ -6646,7 +6646,7 @@ ninoWarnings();
 check( 'the deletion of a client whose lock stops the clearing of the rows of projects that are gone after the first one is cleared is the 503 crm_busy_unsure with Retry-After, and the client is not deleted',
 	$stopHolder3['held'] !== null && $stopStatus3 === 503 && ( $stopBody3['code'] ?? '' ) === 'crm_busy_unsure' && ( $stopRequest3['/nino/http/response']['header']['Retry-After'] ?? '' ) === '5' && $strayRows( $stopApp3 ) === [ 0, 1, 3 ] );
 
-// The button of the status that clears them, crm/setup with the line strays, meets the same lock: 503 with the time to wait - crm_busy where nothing was cleared, crm_busy_unsure where the first project was - and no 500 crm_setup_step
+// The button of the status that clears them, crm/setup with the line strays, meets the same lock: 503 crm_busy_unsure with the time to wait, where nothing was cleared as where the first project was, and no 500 crm_setup_step
 [ $stopApp4, $stopFile4 ] = $strays( 'setupbefore' );
 $stopHolder4 = domHold( $stopFile4, '$db->exec( "BEGIN EXCLUSIVE" );' );
 
@@ -6658,8 +6658,8 @@ finally {
 }
 
 ninoWarnings();
-check( 'the button that clears the rows of projects that are gone, with the file held by another process from before, is the 503 crm_busy with Retry-After - nothing was cleared - and not the 500 crm_setup_step',
-	domSaw( $stopStatus4 === 503 && ( $stopBody4['code'] ?? '' ) === 'crm_busy' && ( $stopRequest4['/nino/http/response']['header']['Retry-After'] ?? '' ) === '5' && $strayRows( $stopApp4 ) === [ 1, 1, 3 ], [ $stopStatus4, $stopBody4['code'] ?? null, $strayRows( $stopApp4 ) ] ) );
+check( 'the button that clears the rows of projects that are gone, with the file held by another process from before, is the 503 crm_busy_unsure with Retry-After - nothing was cleared - and not the 500 crm_setup_step',
+	domSaw( $stopStatus4 === 503 && ( $stopBody4['code'] ?? '' ) === 'crm_busy_unsure' && ( $stopRequest4['/nino/http/response']['header']['Retry-After'] ?? '' ) === '5' && $strayRows( $stopApp4 ) === [ 1, 1, 3 ], [ $stopStatus4, $stopBody4['code'] ?? null, $strayRows( $stopApp4 ) ] ) );
 
 [ $stopApp5, $stopFile5 ] = $strays( 'setupafter' );
 $stopHolder5 = [ 'held' => null ];
@@ -6743,16 +6743,6 @@ finally {
 
 ninoWarnings();
 check( 'a file that is no database where the clearing of the next project is asked for is thrown by sweep() as the failure of the database - not answered busy, which is the lock of another process -', $stopThrown === false );
-
-// The rows of one project go in one transaction: a statement that fails after the first rows of the project are deleted takes those back. The failure is a trigger that refuses the deletion of the tasks of the first project,
-// which dropRows() deletes after its state
-[ $atomApp, $atomFile ] = $strays( 'sweepatom' );
-\Nino\Modules\Crm\Db::exec( $atomApp, 'INSERT INTO project_states ( project, phase ) VALUES ( \'99991\', \'\' )' );
-\Nino\Modules\Crm\Db::exec( $atomApp, 'CREATE TRIGGER sweep_atom BEFORE DELETE ON tasks WHEN old.project = \'99991\' BEGIN SELECT RAISE( ABORT, \'refused\' ); END' );
-[ $atomStatus, $atomBody ] = domPost( $atomApp, 'crm/wipe', [ 'confirm' => DOM_WORD ] );
-ninoWarnings();
-check( 'a clearing of the rows of a project that is gone whose deletion of the tasks fails keeps the state of the project as well - the rows of one project go or stay together -, and the test phase is the 500 crm_database',
-	$atomStatus === 500 && ( $atomBody['code'] ?? '' ) === 'crm_database' && domCount( $atomApp, 'project_states', 'project = \'99991\'' ) === 1 && $strayRows( $atomApp ) === [ 1, 1, 3 ] );
 
 // A file that fails for another reason than a lock is the failure of the database, not a busy one: the file is overwritten in place - the inode and the open connection stay - at the place where the core is about to ask for its write lock (the
 // header of the file is read when the lock is taken, and what stands there is no database any more). Measured: SQLite answers the BEGIN IMMEDIATE with code 26 (SQLITE_NOTADB), not 5 or 6
@@ -7591,7 +7581,7 @@ check( 'a row of the run that cannot be read gives the owner a way out: the pres
 		&& str_contains( $log, 'Threw away the row of the run' ) === true && $final === 200 && domCount( $b, 'clients' ) === 0, [ $plain, $still, $status, $left, $gone, $warned ] );
 } )() );
 
-// The owner's press that throws away a row of the run that cannot be read has written the new row when a lock stops it: the answer is crm_busy_unsure, not crm_busy, which says that nothing was changed. The lock is taken where the
+// The owner's press that throws away a row of the run that cannot be read has written the new row when a lock stops it: the answer is crm_busy_unsure. The lock is taken where the
 // warning of the throw-away is raised, after the new row is written and before it is read back
 check( 'a press with discard whose lock comes after the row of the run that cannot be read is replaced is the 503 crm_busy_unsure with Retry-After, the new row stays and no client is deleted', ( static function(): bool {
 

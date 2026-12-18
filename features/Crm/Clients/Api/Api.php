@@ -199,7 +199,7 @@ namespace Nino\Modules\Crm\Clients {
 		 *	changed), or finish the deletion of one that stopped (number and confirm, the same number). The permission of the CRM is asked for by the endpoint and, before the number is read, the permission of every
 		 *	panel whose data goes (403 crm_clients_delete_perm). A client a package refuses is 409 with the code the package entered, one with a project another client names 409 crm_clients_delete_shared and one a package
 		 *	holds back 409 crm_clients_delete_held (a listener of the holds of the client that does not answer holds it back as well), one with a project that goes with it and that a package holds 409 crm_clients_delete_projects_held (found in the transaction of the deletion, nothing is changed); a step that stopped after the database is 500 crm_clients_delete_projects (a project that stays because a package or a record holds it; the core's) or crm_clients_delete_step (a package's) and the same press finishes it, and a file that another process
-		 *	holds for longer than the connection waits is 503 crm_busy with Retry-After where nothing is deleted (crm_busy_unsure where rows of projects that are gone were cleared before the lock stopped the run), and 503 crm_clients_delete_stopped where the client is deleted and the next press finishes the rest - the file held at a step after the database, the veto that stops a project from being deleted included. The log names the
+		 *	holds for longer than the connection waits is 503 crm_busy_unsure with Retry-After where the client is not deleted (rows of projects that are gone may have been cleared before the lock stopped the run), and 503 crm_clients_delete_stopped where the client is deleted and the next press finishes the rest - the file held at a step after the database, the veto that stops a project from being deleted included. The log names the
 		 *	number of the client, never a name or an address
 		 */
 		public static function apiDelete( array &$appData, array &$request ): void {
@@ -211,7 +211,7 @@ namespace Nino\Modules\Crm\Clients {
 
 				// A file that another process holds for longer than the connection waits stops the reads that come before the deletion, and that is busy, not a failure of the database: nothing is deleted yet. Once the deletion
 				// has changed something the run says stopped itself (Erasure::retried()), so that a failure of the database that is none of these is the only one that comes through. The reads that come after the run - the journal
-				// of an open deletion that a package that is removed holds a step of, asked for the answer - come through as well, and the run may have cleared the rows of a project that is gone before: then the answer does not say that nothing was changed
+				// of an open deletion that a package that is removed holds a step of, asked for the answer - come through as well, and the run may have cleared the rows of a project that is gone before: the answer does not say that nothing was changed
 				try {
 					self::deleted( $appData, $request );
 				}
@@ -220,7 +220,7 @@ namespace Nino\Modules\Crm\Clients {
 					if( Erasure::held( $e ) === false )
 						throw $e;
 
-					Endpoint::busy( $request, isset( $appData[\Nino\Modules\Crm\Projects::CLEARED] ) === false );
+					Endpoint::busy( $request );
 				}
 			} );
 		}
@@ -297,7 +297,7 @@ namespace Nino\Modules\Crm\Clients {
 				}
 
 				if( $done === 'busy' ) {
-					Endpoint::busy( $request, isset( $appData[\Nino\Modules\Crm\Projects::CLEARED] ) === false );
+					Endpoint::busy( $request );
 					return;
 				}
 

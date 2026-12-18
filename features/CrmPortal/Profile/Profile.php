@@ -130,10 +130,8 @@ namespace Nino\Modules\CrmPortal {
 			// Clients::change() opens a transaction of its own and is refused inside one, so the look at the row of this account at this client cannot be in the transaction of the write: it is made as late as it can be, before it. A deletion of the
 			// client that comes between the look and the write is the order deletion first - the id is given once, so the core finds no client with it, answers 'unknown' and nothing is written - and the answer is 404 as it is for a client that is not there. What the
 			// look cannot shut is the removal of the account itself (the owner took the account out of the client) in that time: the one change of the data of a client that the account began is still made
-			// A database that another process holds is no client that is not there: the answer says it is busy, and nothing of the data of the client was written - the change of the core is a transaction that is begun before it writes (the key
-			// of the mail that Mail::keepIn() keeps before it may be written)
+			// A database that another process holds is no client that is not there: the answer says it is busy. $dataKey is the key of the mail that Mail::keepIn() keeps before it may be written
 			$dataKey = '';
-			unset( $appData[Clients::WRITTEN] );
 
 			try {
 				if( Accounts::holds( Db::pdo( $appData ), (int) $client['id'], (string) $member['id'] ) === false ) {
@@ -158,17 +156,8 @@ namespace Nino\Modules\CrmPortal {
 				if( Write::busy( $e ) === false )
 					throw $e;
 
-				// A lock that stops the read after the COMMIT of the change finds the data written: the answer is not "nothing was kept". What follows the write - the name of the account, the mail to the owner, the code of the address - is not
-				// done; the key of the mail stays kept and no mail is made
-				if( ( $appData[Clients::WRITTEN] ?? null ) === (int) $client['id'] ) {
-					trigger_error( 'CrmPortal: the data of a client are saved, the database was held for what follows: the mail to the owner is not made', E_USER_WARNING );
-					self::redirect( $appData, $request, 'saved', $onward );
-
-					return;
-				}
-
-				// "Nothing of this was kept" is the sentence of the data of the client: a lock that stops Clients::change() - or the look before it - leaves them as they were. What may stand is the row of the key of the mail to the owner that Mail::keepIn()
-				// wrote before (a mark of the mail in portal_state, which runs out, and no datum of the client): the sentence does not speak of it
+				// A lock that stops Clients::change() - or the look before it - is answered busy, and the same post sent once more writes the same data. What may stand is the row of the key of the mail to the owner that Mail::keepIn()
+				// wrote before (a mark of the mail in portal_state, which runs out, and no datum of the client)
 				Gate::busy( $appData, $request );
 
 				return;
@@ -191,7 +180,7 @@ namespace Nino\Modules\CrmPortal {
 				return;
 			}
 
-			// The data are saved: a lock that stops a read of what follows - the name of the account, the mail to the owner, the code of the address, the next step of the gate - is answered as saved, as the lock after the COMMIT above is
+			// The data are saved: a lock that stops a read of what follows - the name of the account, the mail to the owner, the code of the address, the next step of the gate - is answered as saved
 			try {
 				Accounts::forgetCurrent( $appData );
 

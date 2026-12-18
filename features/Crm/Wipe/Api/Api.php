@@ -14,8 +14,7 @@ namespace Nino\Modules\Crm\Wipe {
 	 *																the code crm_wipe_confirm and nothing is deleted. The permission of the CRM is asked for (by the endpoint), and with it - each on its own, before the word is read - the permission of the Elements panel
 	 *																(the projects are elements) and of the panel of each package whose data goes: an account that lacks one gets the 403 with the code crm_wipe_perm and nothing is deleted. Where the data of a
 	 *																package that is gone is in the database the answer is the 409 with the code crm_package_data where every package that holds data is removed, else crm_package_off, and nothing is deleted. The answer is the counts; a second press answers zeros. The activity log
-	 *																gets one line, "Wiped ..." with the counts - never a name, a number or an address. A file that another process holds for longer than the connection waits is the 503 crm_busy with Retry-After where nothing is deleted yet (crm_busy_unsure where rows of projects that are gone were cleared or a row of the run was
-	 *																thrown away before),
+	 *																gets one line, "Wiped ..." with the counts - never a name, a number or an address. A file that another process holds for longer than the connection waits is the 503 crm_busy_unsure with Retry-After where the clients are not deleted yet (rows of projects that are gone may have been cleared or a row of the run thrown away before),
 	 *																and the 503 crm_wipe_stopped with Retry-After where the database step is done, by this press or by one before it: the clients are gone (a press with discard, which goes on with a run that was begun and whose row could not be read, may find them still there, as after a backup was restored), and the next press finishes the run. The file held at the veto that probes the write lock before a project is deleted is crm_wipe_stopped as well; a project that stays for any other reason is the 500 crm_wipe_projects
 	 *
 	 *									A run that was begun holds what the steps of the packages read of the clients (Wipe::JOURNAL): where that cannot be read the answer is the 409 crm_wipe_journal and nothing is deleted - unless the post carries discard: true, which replaces the row, in one write, by one that holds only the step of the core in the mode of the clients that are gone (a warning, a line of the activity log), and goes on - the projects of the clients that are gone are deleted first -, and where a package that is not on holds a step the
@@ -93,7 +92,7 @@ namespace Nino\Modules\Crm\Wipe {
 					if( $done === 'busy' ) {
 						// Nothing of the clients is deleted; the rows of projects that are gone may have been cleared, or a row of the run that could not be read replaced, before the lock stopped the run, and then the answer does not
 						// say that nothing was changed
-						Endpoint::busy( $request, isset( $appData[\Nino\Modules\Crm\Projects::CLEARED] ) === false && isset( $appData[Wipe::REPLACED] ) === false );
+						Endpoint::busy( $request );
 						return;
 					}
 

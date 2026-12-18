@@ -3086,8 +3086,8 @@ $busyAfter = $bState();
 unlink( $signals. '/hold-in-invite' );
 touch( $signals. '/release-in-invite' );
 $busyDone = $finish( $busyWorker );
-check( 'a deletion of another client that waits for a write transaction of the portal for longer than the connection waits is the 503 crm_busy and deletes nothing, and the transaction that was held is done once it is let go',
-	[ $busyAnswer, $otherStays, $busyDone['result'] ?? '', (int) ptRows( $race, 'SELECT COUNT(*) AS n FROM client_accounts WHERE client_id = :c', [ 'c' => $hc['id'] ] )[0]['n'] ] === [ '503 crm_busy', 1, 'ok', 2 ] );
+check( 'a deletion of another client that waits for a write transaction of the portal for longer than the connection waits is the 503 crm_busy_unsure and deletes nothing, and the transaction that was held is done once it is let go',
+	[ $busyAnswer, $otherStays, $busyDone['result'] ?? '', (int) ptRows( $race, 'SELECT COUNT(*) AS n FROM client_accounts WHERE client_id = :c', [ 'c' => $hc['id'] ] )[0]['n'] ] === [ '503 crm_busy_unsure', 1, 'ok', 2 ] );
 check( 'the message of the owner to a client and an invitation, that wait for such a transaction, are the 503 crm_busy_unsure as the core answers an action that writes - not "the client is not there" and not a failure of the database - and the client has none of them',
 	$busyApi === [ '503 crm_busy_unsure', '503 crm_busy_unsure' ] && ptRows( $race, 'SELECT COUNT(*) AS n FROM portal_messages WHERE client_id = :c AND text = :t', [ 'c' => $bc['id'], 't' => 'Another text, while busy' ] )[0]['n'] === 0 );
 check( 'the two actions of the owner that write in Members and in the database - the sign-in address with the address of the client, and the removal of an account - that wait for such a transaction are the 503 crm_busy_unsure and have done nothing, in Members as well: the address of the account and of the client are as they were, the account is there and its row',
@@ -3231,81 +3231,10 @@ $lLinkRows = count( ptRows( $lw, 'SELECT member_id FROM client_accounts WHERE me
 check( 'the link of an account to a client while another process holds the file is the 503 crm_busy_unsure with Retry-After - not crm_busy, which is the answer of an action that only reads - and the account is not linked',
 	$lLink === [ '503 crm_busy_unsure', '5', true ] && $lLinkRows === 0 );
 
-// The form of the data of the portal: a lock that stops the read after the COMMIT of the change finds the data written, so the answer is the one of a form that was saved - not "the portal has kept nothing of this". The core tells the place
-// ('./crm/clients/at'), and a real second process takes the whole file there; what follows the write (the mail to the owner) is not done, and the package says so in a warning
-$lClient4 = ptClient( $lw, [ 'company' => 'Form Co', 'email' => 'form@client.example' ] );
-[ , $lMemberSession ] = ptMember( $lw, $lClient4, 'form.member@client.example', 'Form', true );
-$lReady = $signals. '/form-ready';
-$lRelease = $signals. '/form-release';
-$lFormProc = [ 'proc' => null, 'pipes' => [] ];
+// A real second process takes the whole file and holds it until it is told to let go
 $lFormCode = '[ , $file, $ready, $release ] = $argv; $p = new PDO( "sqlite:". $file ); $p->exec( "PRAGMA busy_timeout = 20000" ); $p->exec( "BEGIN EXCLUSIVE" ); touch( $ready ); while( is_file( $release ) === false ) usleep( 500 ); $p->exec( "ROLLBACK" );';
-$lFormAt = static function( string $place ) use ( $lFormCode, $lFile, $lReady, $lRelease, &$lFormProc ): void {
 
-	if( $place !== 'written' || $lFormProc['proc'] !== null )
-		return;
-
-	$lFormProc['proc'] = proc_open( [ PHP_BINARY, '-r', $lFormCode, $lFile, $lReady, $lRelease ], [ 1 => [ 'pipe', 'w' ], 2 => [ 'pipe', 'w' ] ], $lFormProc['pipes'] );
-
-	for( $until = microtime( true ) + 60; microtime( true ) < $until && is_file( $lReady ) === false; )
-		usleep( 1000 );
-};
-ninoWarnings();
-
-try {
-	$lForm = ptServe( $lw, $lMemberSession, '/.crm/portal/data', 'POST', [ 'company' => 'Form Held Co', 'street' => 'Held Street 1', 'zip' => '80331', 'city' => 'Heldcity', 'country' => 'DE' ], [ 'set' => [ './crm/clients/at' => $lFormAt ] ] );
-}
-finally {
-	touch( $lRelease );
-
-	if( $lFormProc['proc'] !== null ) {
-		stream_get_contents( $lFormProc['pipes'][1] );
-		proc_close( $lFormProc['proc'] );
-	}
-}
-
-$lFormWarned = ninoWarnings();
-$lFormRow = ptRows( $lw, 'SELECT company, city FROM clients WHERE id = :c', [ 'c' => $lClient4['id'] ] )[0] ?? [];
-check( 'the form of the data, whose change is committed when a held database stops the read after it, is answered as saved - the redirect with state=saved, not the 503 that says nothing was kept - and the data are what was posted',
-	$lFormProc['proc'] !== null && $lForm[0] === 303 && str_contains( (string) ( $lForm[1]['Location'] ?? '' ), 'state=saved' ) === true && $lFormRow === [ 'company' => 'Form Held Co', 'city' => 'Heldcity' ] );
-check( '...and the package says in one warning that what follows the write, the mail to the owner, is not made',
-	count( $lFormWarned ) === 1 && str_contains( (string) $lFormWarned[0], 'the mail to the owner is not made' ) === true );
-
-// The boundary of the form of the data the other way: a reader of another process that holds the file at the COMMIT of the change makes the COMMIT fail, nothing is written, and the answer is the 503 that says so - not saved. The reader
-// is taken at the place before the COMMIT that the core tells ('./crm/clients/at', 'commit')
-$lClient5 = ptClient( $lw, [ 'company' => 'Refused Co', 'email' => 'refused@client.example' ] );
-[ , $lRefusedSession ] = ptMember( $lw, $lClient5, 'refused.member@client.example', 'Refused', true );
-$lRefused = [ 'proc' => null, 'pipes' => [] ];
-$lRefusedCode = '[ , $file, $ready, $release ] = $argv; $p = new PDO( "sqlite:". $file ); $p->exec( "BEGIN" ); $p->query( "SELECT COUNT(*) FROM clients" )->fetchAll(); touch( $ready ); while( is_file( $release ) === false ) usleep( 500 ); $p->exec( "ROLLBACK" );';
-$lRefusedAt = static function( string $place ) use ( $lRefusedCode, $lFile, $signals, &$lRefused ): void {
-
-	if( $place !== 'commit' || $lRefused['proc'] !== null )
-		return;
-
-	$lRefused['proc'] = proc_open( [ PHP_BINARY, '-r', $lRefusedCode, $lFile, $signals. '/refused-ready', $signals. '/refused-release' ], [ 1 => [ 'pipe', 'w' ], 2 => [ 'pipe', 'w' ] ], $lRefused['pipes'] );
-
-	for( $until = microtime( true ) + 60; microtime( true ) < $until && is_file( $signals. '/refused-ready' ) === false; )
-		usleep( 1000 );
-};
-ninoWarnings();
-
-try {
-	$lRefusedForm = ptServe( $lw, $lRefusedSession, '/.crm/portal/data', 'POST', [ 'company' => 'Refused Changed Co', 'street' => 'Refused Street 1', 'zip' => '80331', 'city' => 'Refusedcity', 'country' => 'DE' ], [ 'set' => [ './crm/clients/at' => $lRefusedAt ] ] );
-}
-finally {
-	touch( $signals. '/refused-release' );
-
-	if( $lRefused['proc'] !== null ) {
-		stream_get_contents( $lRefused['pipes'][1] );
-		proc_close( $lRefused['proc'] );
-	}
-}
-
-ninoWarnings();
-$lRefusedRow = ptRows( $lw, 'SELECT company FROM clients WHERE id = :c', [ 'c' => $lClient5['id'] ] )[0] ?? [];
-check( 'the form of the data whose COMMIT a reader of another process refuses is the 503 with Retry-After - not the redirect with state=saved - and the data are as they were',
-	$lRefused['proc'] !== null && $lRefusedForm[0] === 503 && ( $lRefusedForm[1]['Retry-After'] ?? '' ) === '5' && $lRefusedRow === [ 'company' => 'Refused Co' ] );
-
-// A lock that comes after the change is done - while the packages are told of it, before the steps that follow it (the mail to the owner, the next step of the gate) read the database - is answered as saved as well, with a warning,
+// A lock that comes after the change is done - while the packages are told of it, before the steps that follow it (the mail to the owner, the next step of the gate) read the database - is answered as saved, with a warning,
 // and not as a failure. The whole file is taken by a real second process from a listener of the change
 $lClient6 = ptClient( $lw, [ 'company' => 'Late Co', 'email' => 'late@client.example' ] );
 [ , $lLateSession ] = ptMember( $lw, $lClient6, 'late.member@client.example', 'Late', true );
