@@ -20,8 +20,7 @@ declare(strict_types=1);
  *													K. a state that holds no frame leaves the header and the footer of the project in place; a header of more than 16 KiB is held and laid
  *													L. a footer whose standard form rests on a feature that is off: the first form of the side that draws stands for it, and its texts come back with the feature
  *													M. a form that a page names by its word and that rests on a feature that is off keeps its word and its texts: no other form takes the word, a text a person writes while it rests stays,
- *														a change of the theme and a template of the project with the word are heard, a state put back while it rests gives it the texts of the state, and the hold passes a map that is rewritten;
- *														a state saved while it rests holds its texts, where the theme did not change the form, and a text written into its text file while it rests stands over the one of the hold
+ *														a change of the theme and a template of the project with the word are heard, and the hold passes a map that is rewritten
  *
  *	Usage: php features/Theme/tests/theme-frames-smoke.php
  *				 NINO_ROOT=../nino php features/Theme/tests/theme-frames-smoke.php
@@ -341,7 +340,7 @@ check( 'a frame-header-ft-head-x.tpl of the project stays as it is, and the form
 	&& (string) @file_get_contents( $templates. '/frame-header-ft-head-x-2.tpl' ) === ftSlim() && ( $map['header']['words']['ft-head-x-2']['variant'] ?? '' ) === 'x' && in_array( 'frame-header-ft-head-x.tpl', $map['files'], true ) === false );
 check( 'every other form of the header block has its template, the hidden form too, from the source of the form - with no mark of block or variant - and the map names its block, its variant and whether it is hidden', (string) @file_get_contents( $templates. '/frame-header-ft-head.tpl' ) === ftHeader()
 	&& (string) @file_get_contents( $templates. '/frame-header-ft-head-slim.tpl' ) === ftSlim() && (string) @file_get_contents( $templates. '/frame-header-ft-head-secret.tpl' ) === ftSlim() && (string) @file_get_contents( $templates. '/frame-footer-ft-foot.tpl' ) === ftFooter()
-	&& array_diff_key( $map['header']['words']['ft-head-secret'] ?? [], [ 'print' => 1 ] ) === [ 'block' => 'ft-head', 'variant' => 'secret', 'hidden' => true ] && array_diff_key( $map['header']['words']['ft-head-slim'] ?? [], [ 'print' => 1 ] ) === [ 'block' => 'ft-head', 'variant' => 'slim', 'hidden' => false ]
+	&& ( $map['header']['words']['ft-head-secret'] ?? [] ) === [ 'block' => 'ft-head', 'variant' => 'secret', 'hidden' => true ] && ( $map['header']['words']['ft-head-slim'] ?? [] ) === [ 'block' => 'ft-head', 'variant' => 'slim', 'hidden' => false ]
 	&& ( $map['footer']['standard'] ?? [] ) === [ 'block' => 'ft-foot', 'variant' => '', 'own' => true ] && in_array( 'frame-header-ft-head-secret.tpl', $map['files'], true ) === true && in_array( 'frame-footer.tpl', $map['files'], true ) === true );
 check( 'the texts of the forms are written in both languages from the texts of the block, under the name of the template', ( ftText( $appData, 'de_DE' )['[[/template/frame-header-ft-head-slim/header/button]]'] ?? null ) === null
 	&& ( ftText( $appData, 'de_DE' )['[[/template/frame-header-ft-head/header/button]]'] ?? '' ) === 'Kontakt' && ( ftText( $appData, 'en_US' )['[[/template/frame-header-ft-head/header/button]]'] ?? '' ) === 'Kontakt EN' );
@@ -985,88 +984,6 @@ $held = isset( $map['resting']['footer']['ft-foot'] ) === true;
 $on();
 check( 'a footer whose only form needs the feature that is off, so that no form of the side draws, keeps its word and its text', $put['problem'] === null && $held === true && ( ftText( $appData, 'de_DE' )[$wordKey( 'ft-foot' )] ?? null ) === $said && ( $readMap()['resting'] ?? null ) === [] );
 
-// A state put back while the form rests: the texts of the state come back with the form; a text written after the state was saved and before the form came to rest stays
-$keyed = static function( array $files, string $key ) use ( $json ): array {
-	$theme = (array) json_decode( (string) $files['theme.json'], true );
-	$theme['key'] = $key;
-	$files['theme.json'] = $json( $theme );
-	return array_filter( $files, static fn( ?string $bytes ): bool => $bytes !== null );
-};
-ftOwn( $private, 'ft-words', $keyed( ftWords(), 'ft-words' ) );
-$otherEn = 'Other title B';
-$filesB = $keyed( ftWords( $changed, $changed. ' Block' ), 'ft-words-b' );
-$filesB['blocks/ft-alt/text/en_US.json'] = $json( [ 'title' => $otherEn ] );
-ftOwn( $private, 'ft-words-b', $filesB );
-$standardKey = '[[/template/frame-footer/footer/title]]';
-$saidEn = $said. ' EN';
-$both = static fn( string $key, string $de, string $en ): bool => [ ftText( $appData, 'de_DE' )[$key] ?? null, ftText( $appData, 'en_US' )[$key] ?? null ] === [ $de, $en ];
-$begin( $bare );
-$first = Theme::activate( $appData, 'own', 'ft-words', Theme::stamp( $appData ) );
-\Nino\Features::mergeText( $appData, '/text/de_DE.php', [ $wordKey( 'ft-alt' ) => $said, $standardKey => $said. ' Standard' ], true );
-\Nino\Features::mergeText( $appData, '/text/en_US.php', [ $wordKey( 'ft-alt' ) => $saidEn, $standardKey => $saidEn. ' Standard' ], true );
-$saved = Theme::activate( $appData, 'own', 'ft-words-b', Theme::stamp( $appData ) );
-$third = Theme::activate( $appData, 'own', 'ft-words', Theme::stamp( $appData ) );
-$off();
-$back = Theme::restore( $appData, $saved['state'], Theme::stamp( $appData ) );
-$on();
-check( 'a state put back while the form rests brings the text of the state back with the form, in each language, not the text of the hold, and the page that names the word shows it',
-	$first['problem'] === null && $saved['problem'] === null && $third['problem'] === null && $back['problem'] === null
-	&& $both( $wordKey( 'ft-alt' ), $said, $saidEn ) === true && str_contains( ftVisit( $sandbox, '/fw-ft-alt' ), $said ) === true );
-check( 'the same put back gives the frame of the side that is drawn the texts of the state too, beside the form that rests',
-	$both( $standardKey, $said. ' Standard', $saidEn. ' Standard' ) === true );
-
-// The hold was made under another theme than the one the state holds: the form of that theme stands for the word when it is activated, and the texts of the state are not laid into its hold
-$begin( $bare );
-Theme::activate( $appData, 'own', 'ft-words', Theme::stamp( $appData ) );
-$saved = Theme::activate( $appData, 'own', 'ft-words-b', Theme::stamp( $appData ) );
-$off();
-$back = Theme::restore( $appData, $saved['state'], Theme::stamp( $appData ) );
-$other = Theme::activate( $appData, 'own', 'ft-words-b', Theme::stamp( $appData ) );
-$on();
-check( 'a state of one theme put back while the hold of the form was made under another theme leaves the hold: the other theme, activated next, shows its own text of the form, in each language',
-	$back['problem'] === null && $other['problem'] === null && $both( $wordKey( 'ft-alt' ), $changed, $otherEn ) === true && str_contains( ftVisit( $sandbox, '/fw-ft-alt' ), $changed ) === true );
-
-// The same theme (key and version), its form changed by a write of the working theme while the form rests: the older state brings the older text of the form, the state the restore saved brings the new one
-foreach( [ 'both languages' => [ 'Neuer Formtext', 'New form text' ], 'only English' => [ null, 'Only the new English text' ] ] as $what => [ $newDe, $newEn ] ) {
-
-	$begin( $bare );
-	Theme::activate( $appData, 'own', 'ft-words', Theme::stamp( $appData ) );
-	$older = Theme::activate( $appData, 'own', 'ft-words-b', Theme::stamp( $appData ) );
-	Theme::activate( $appData, 'own', 'ft-words', Theme::stamp( $appData ) );
-	$wrote = Theme::write( $appData, [ 'blocks/ft-alt/text/en_US.json' => $json( [ 'title' => $newEn ] ) ] + ( $newDe === null ? [] : [ 'blocks/ft-alt/text/de_DE.json' => $json( [ 'title' => $newDe ] ) ] ), Theme::stamp( $appData ) );
-	$off();
-	$one = Theme::restore( $appData, $older['state'], Theme::stamp( $appData ) );
-	$two = Theme::restore( $appData, $one['state'], Theme::stamp( $appData ) );
-	$on();
-	check( 'a state of the same theme put back while the form rests, then the state that put-back saved: the form shows the text the working theme says, not that of the older state (changed in '. $what. ')',
-		$wrote['problem'] === null && $one['problem'] === null && $two['problem'] === null && $both( $wordKey( 'ft-alt' ), $newDe ?? 'Anderer Titel', $newEn ) === true );
-}
-
-// A hold that has no fingerprint (a map written before the fingerprints) takes nothing from a state
-$begin( $bare );
-Theme::activate( $appData, 'own', 'ft-words', Theme::stamp( $appData ) );
-\Nino\Features::mergeText( $appData, '/text/de_DE.php', [ $wordKey( 'ft-alt' ) => $said ], true );
-$saved = Theme::activate( $appData, 'own', 'ft-words-b', Theme::stamp( $appData ) );
-Theme::activate( $appData, 'own', 'ft-words', Theme::stamp( $appData ) );
-$off();
-$stored = (array) include $mapFile;
-unset( $stored['resting']['footer']['ft-alt']['print'], $stored['resting']['footer']['ft-alt']['current'] );
-file_put_contents( $mapFile, '<?php return '. var_export( $stored, true ). ';' );
-$back = Theme::restore( $appData, $saved['state'], Theme::stamp( $appData ) );
-$on();
-check( 'a hold with no fingerprint takes no text of a state put back while the form rests: the form comes back with the text of the theme', $back['problem'] === null && ( ftText( $appData, 'de_DE' )[$wordKey( 'ft-alt' )] ?? null ) === 'Anderer Titel' );
-
-$begin( $bare );
-Theme::activate( $appData, 'own', 'ft-words', Theme::stamp( $appData ) );
-\Nino\Features::mergeText( $appData, '/text/de_DE.php', [ $wordKey( 'ft-alt' ) => $said ], true );
-$saved = Theme::activate( $appData, 'own', 'ft-words-b', Theme::stamp( $appData ) );
-Theme::activate( $appData, 'own', 'ft-words', Theme::stamp( $appData ) );
-\Nino\Features::mergeText( $appData, '/text/de_DE.php', [ $wordKey( 'ft-alt' ) => $later ], true );
-$off();
-$back = Theme::restore( $appData, $saved['state'], Theme::stamp( $appData ) );
-$on();
-check( 'a text a person wrote after the state was saved and before the form came to rest stays when the state is put back while it rests', $back['problem'] === null && ( ftText( $appData, 'de_DE' )[$wordKey( 'ft-alt' )] ?? null ) === $later );
-
 // A language goes while the form rests: the held text of that language is not laid
 $start( ftWords() );
 \Nino\Features::mergeText( $appData, '/text/de_DE.php', [ $wordKey( 'ft-alt' ) => $said ], true );
@@ -1085,46 +1002,5 @@ $on();
 check( 'a language that the project has not when the form is back gets no text of the hold: the plan names the languages of the project only, and the other languages have the held text', $added === 200 && $saved === 200 && $built['problem'] === null
 	&& array_keys( $plan['texts']['set']['frame-footer-ft-alt'] ?? [] ) !== [] && array_diff( array_keys( $plan['texts']['set']['frame-footer-ft-alt'] ?? [] ), [ 'de_DE', 'it_IT' ] ) === []
 	&& ( ftText( $appData, 'de_DE' )[$wordKey( 'ft-alt' )] ?? null ) === $said );
-
-// A state saved while a form rests holds its texts: the way back after the feature is on brings the text a person wrote. The theme the state is saved under has no form with that word, so the hold ends there
-ftOwn( $private, 'ft-other', ftTheme( 'ft-other' ) );
-$restedState = static function( ?string $theme = null ) use ( $begin, $off, $wordKey, $said, $keyed, $json, &$appData ): array {
-
-	$begin( $keyed( ftWords(), 'ft-words' ) );
-	\Nino\Features::mergeText( $appData, '/text/de_DE.php', [ $wordKey( 'ft-alt' ) => $said ], true );
-	$off();
-
-	if( $theme !== null )
-		Theme::write( $appData, $keyed( ftWords( 'Text des Themes' ), 'ft-words' ), Theme::stamp( $appData ) );
-
-	return Theme::activate( $appData, 'own', 'ft-other', Theme::stamp( $appData ) );
-};
-$saved = $restedState();
-$kept = \Nino\Modules\Theme\States::builtTexts( $appData, (string) $saved['state'] );
-$on();
-$back = Theme::restore( $appData, $saved['state'], Theme::stamp( $appData ) );
-check( 'a state saved while a form rests holds its category in the file of the built texts, and putting it back after the feature is on brings the text a person wrote, not the text of the theme, and the page that names the word shows it',
-	$saved['problem'] === null && $back['problem'] === null && isset( $kept['frame-footer-ft-alt'] ) === true
-	&& ( ftText( $appData, 'de_DE' )[$wordKey( 'ft-alt' )] ?? null ) === $said && str_contains( ftVisit( $sandbox, '/fw-ft-alt' ), $said ) === true );
-
-// The theme changed the form while it rested (print differs from current): the state holds no text of that form, and the text of the theme stands
-$saved = $restedState( 'changed' );
-$kept = \Nino\Modules\Theme\States::builtTexts( $appData, (string) $saved['state'] );
-$on();
-$back = Theme::restore( $appData, $saved['state'], Theme::stamp( $appData ) );
-check( 'a state saved while the theme has changed a form that rests holds no text of that form, and putting it back after the feature is on gives the form the text of the theme, not the older text of a person',
-	$saved['problem'] === null && $back['problem'] === null && isset( $kept['frame-footer-ft-alt'] ) === false
-	&& ( ftText( $appData, 'de_DE' )[$wordKey( 'ft-alt' )] ?? null ) === 'Text des Themes' );
-
-// A text a person writes into the text file of the form while it rests is newer than the text of the hold, and the state holds it
-$begin( $keyed( ftWords(), 'ft-words' ) );
-\Nino\Features::mergeText( $appData, '/text/de_DE.php', [ $wordKey( 'ft-alt' ) => $said ], true );
-$off();
-\Nino\Features::mergeText( $appData, '/text/de_DE.php', [ $wordKey( 'ft-alt' ) => $later ], true );
-$saved = Theme::activate( $appData, 'own', 'ft-other', Theme::stamp( $appData ) );
-$on();
-$back = Theme::restore( $appData, $saved['state'], Theme::stamp( $appData ) );
-check( 'a text a person wrote into the text file of a form while it rests is in the state saved then, and putting the state back after the feature is on gives the form that text, not the text of the hold',
-	$saved['problem'] === null && $back['problem'] === null && ( ftText( $appData, 'de_DE' )[$wordKey( 'ft-alt' )] ?? null ) === $later );
 
 ninoDone( $appData );

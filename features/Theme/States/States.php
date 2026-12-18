@@ -18,8 +18,8 @@ namespace Nino\Modules\Theme {
 	 *										private/data/theme/states/<time>-<n>/ holds theme/ (the files of the working theme that the list of \Nino\Packages knows, in the forms of the list), design.json
 	 *										(what \Nino\Modules\Design::values() answered), state.json (when, by what, which theme, which account) and, where the project owns the standard frame of a side at that
 	 *										moment, frames/frame-<side>.tpl (the template of the project, byte for byte: a file that is there, no link, within \Nino\Modules\Template::MAX_BYTES (what the kernel draws), and none of the files the build of the
-	 *										frames wrote - a state does not hold what a build writes anew) and, where the build of the frames owns files or a form with a word rests, built.json: the texts of every frame the build wrote (the standard
-	 *										frames and the forms of the words) and of the forms with a word that rest on a feature that is off, as the text files of the project had them, so that putting the state back lays them over what the build writes from the form (a build
+	 *										frames wrote - a state does not hold what a build writes anew) and, where the build of the frames owns files, built.json: the texts of every frame the build wrote (the standard
+	 *										frames and the forms of the words), as the text files of the project had them, so that putting the state back lays them over what the build writes from the form (a build
 	 *										that sets another form sets the texts of that form; the state is the way back to the texts a person made). A project that has no theme has a state with design.json
 	 *										alone. A working theme whose change did not end (Store::unfinished()) is saved as far as it is there, and the state says so: restoring it sets the mark.
 	 *
@@ -54,7 +54,7 @@ namespace Nino\Modules\Theme {
 		/** The texts of the standard frames a state holds: side => locale => key => text, the keys of /template/frame-<side>/ as the text files had them */
 		public const string FRAME_TEXTS = 'frames.json';
 
-		/** The texts of the frames the build wrote and of the forms that rest that a state holds: category (the name of the template without .tpl) => locale => key => text, the keys of /template/<category>/ as the text files had them */
+		/** The texts of the frames the build wrote that a state holds: category (the name of the template without .tpl) => locale => key => text, the keys of /template/<category>/ as the text files had them */
 		public const string BUILT_TEXTS = 'built.json';
 
 		/** The most bytes of the file of the texts of the frames a state is read with */
@@ -249,7 +249,7 @@ namespace Nino\Modules\Theme {
 		}
 
 		/**
-		 *	The texts of the frames the build wrote that a state holds, as the text files of the project had them when it was saved: only the templates the build writes or a form with a word that rests would (Frames::isFrame()), only
+		 *	The texts of the frames the build wrote that a state holds, as the text files of the project had them when it was saved: only the templates the build writes (Frames::isFrame()), only
 		 *	keys of /template/<category>/ of that template, only strings, only languages by their form. A state saved before they were held, a file that is no map, a link and a file over the
 		 *	limit of frameTexts() hold none: the state is put back with the texts the build writes, and nothing is refused
 		 *
@@ -281,7 +281,7 @@ namespace Nino\Modules\Theme {
 		}
 
 		/**
-		 *	Write a state of the project as it is at that moment: the working theme as the list reads it, the standard frames the project owns with their texts, the texts of the frames the build wrote and of the forms that rest, the values of Design and the state.json. The caller holds the lock of the working
+		 *	Write a state of the project as it is at that moment: the working theme as the list reads it, the standard frames the project owns with their texts, the texts of the frames the build wrote, the values of Design and the state.json. The caller holds the lock of the working
 		 *	theme (Store::under()). Nothing is removed: prune() does that, after the change the state is for
 		 *
 		 *	A folder is made first beside its place and renamed into it, so that a state is there whole or not at all. Where the states cannot be written - the folder is no
@@ -356,11 +356,7 @@ namespace Nino\Modules\Theme {
 			// Only where the build owns files: a project that has none holds nothing of the kind, and its state is the folder it always was
 			$built = array_map( static fn( string $name ): string => substr( $name, 0, -4 ), Frames::map( $appData )['files'] );
 
-			// The forms with a word that rest on a feature that is off have no file: their texts are held in the map and go in with the ones of the build
-			$rests = self::_restingTexts( $appData );
-			$texts = array_replace( $built !== [] ? self::_categoryTexts( $appData, $built ) : [], $rests );
-
-			if( $problem === null && ( $built !== [] || $rests !== [] ) && @file_put_contents( $stage. '/'. self::BUILT_TEXTS, $form( $texts ) ) === false )
+			if( $problem === null && $built !== [] && @file_put_contents( $stage. '/'. self::BUILT_TEXTS, $form( self::_categoryTexts( $appData, $built ) ) ) === false )
 				$problem = self::BUILT_TEXTS;
 
 			if( $problem === null && @file_put_contents( $stage. '/'. self::DESIGN, $form( \Nino\Modules\Design::stored( \Nino\Modules\Design::values( $appData ) ) ) ) === false )
@@ -460,40 +456,6 @@ namespace Nino\Modules\Theme {
 
 			foreach( $sides as $side )
 				$texts[$side] = $all['frame-'. $side] ?? [];
-
-			return $texts;
-		}
-
-		/**
-		 *	The texts of the forms with a word that rest on a feature that is off (Frames::map() 'resting'), as the text files of the project would have them: the texts of the hold with the keys of the
-		 *	category that stand in the text files on top - those a person wrote while the form rested, as Frames::_recall() takes them. Only a form whose fingerprint is the one of the form the working
-		 *	theme has (print is current): where the theme changed the form while it rested, the texts of the hold are older than the ones of the theme and are not taken. Strings only
-		 *
-		 *	@param		array 		&$appData			(reference) Array with current app data
-		 *
-		 *	@return 	array											category => locale => key => text; [] where no form rests
-		 */
-		private static function _restingTexts( array &$appData ): array {
-
-			$texts = [];
-
-			foreach( Frames::map( $appData )['resting'] as $side => $words )
-				foreach( $words as $word => $rest ) {
-
-					if( $rest['print'] === '' || $rest['print'] !== $rest['current'] )
-						continue;
-
-					$category = 'frame-'. $side. '-'. $word;
-
-					foreach( $rest['texts'] as $locale => $says )
-						foreach( $says as $key => $text )
-							if( is_string( $text ) === true )
-								$texts[$category][$locale]['[['. $key. ']]'] = $text;
-
-					foreach( self::_categoryTexts( $appData, [ $category ] )[$category] ?? [] as $locale => $says )
-						foreach( $says as $key => $text )
-							$texts[$category][$locale][$key] = $text;
-				}
 
 			return $texts;
 		}
