@@ -14,17 +14,22 @@ namespace Nino\Modules\CrmExpenses {
 	 *						crm-expenses/save				make an entry - kind, paid_on, amount (a text), category and subject, and any of receipt_date, year, party, reference, foreign_service, division and note, with the mark of the draft (mark: 32 hexadecimal
 	 *																		digits the page makes for each new entry) - or change one (id and the version that was read, with the same fields). A mark that was saved before answers that entry (replayed) and makes no second one, and
 	 *																		draws no number. The answer is the entry
-	 *						crm-expenses/delete			delete an entry (id, version) for good (deleted), or cancel it where a handover of its year came after it was made (voided, with the entry). An entry with files is not deleted
+	 *						crm-expenses/delete			delete an entry (id, version) for good (deleted), with its files, or cancel it where a handover of its year came after it was made (voided, with the entry): its files stay then
 	 *						crm-expenses/restore		bring a cancelled entry back (id, version)
 	 *						crm-expenses/duplicate	copy an entry (id) as a new one, paid today, with a mark of its own (mark)
 	 *						crm-expenses/suggest		what a name (party) that is typed fills in, and the names that begin so (Entries::suggest()). It only reads
+	 *						crm-expenses/file-add		add a file to an entry: a multipart post whose fields are action and data (id, version) and whose part file is the file. What the file is, is read from its bytes (PDF, JPEG, PNG or an XML invoice,
+	 *																		Receipts::kind()), never from its name or the type the browser gave; an entry has at most five. The answer is the entry, with the version one more and its files, and the file (id, type, bytes, name)
+	 *						crm-expenses/file-remove	take a file from an entry (id, file, version). Where a handover of the year came after the entry was made the file stays and the answer is 409 crm_expenses_handed_over. The answer is the entry
 	 *
 	 *						The guard of every action, those that read among them, is Values::permit() twice: the permission of the CRM, then the permission of the panel of this package (CrmExpenses::PERM) - the entries are the finances of the owner. An account
 	 *						with one and not the other is refused with 403 not_allowed before the post is read. Every field is checked before it is used and a refusal is a code and a status, never a partial save: crm_expenses_format (400, a
 	 *						mark, a version or a field that is none), crm_expenses_id (400), crm_expenses_missing, crm_expenses_kind, crm_expenses_paid_on, crm_expenses_receipt_date, crm_expenses_year, crm_expenses_amount,
 	 *						crm_expenses_category, crm_expenses_text, crm_expenses_foreign_service, crm_expenses_division and crm_expenses_filter (400, with the field), crm_expenses_unknown (404, no such entry), crm_expenses_changed (409, the version is not
-	 *						the stored one: the answer has the stored entry), crm_expenses_void (409, the entry is cancelled), crm_expenses_active (409, the entry is not cancelled), crm_expenses_files (409, the entry has files and would be deleted)
-	 *						and crm_wipe_unfinished (409, a run of the test phase is not finished: nothing is written then). The orders two writes can meet are in the class Entries.
+	 *						the stored one: the answer has the stored entry), crm_expenses_void (409, the entry is cancelled), crm_expenses_active (409, the entry is not cancelled), crm_expenses_file_limit (409, the entry has five files), crm_expenses_handed_over (409, a file of a handed over entry is not taken),
+	 *						crm_expenses_file_unknown (404, no such file of the entry), crm_expenses_file_type, crm_expenses_file_xml and crm_expenses_file_pixels (400, with the field file: the bytes are none of the four types,
+	 *						an XML file is not one the package takes, a picture has more pixels than the server decodes), crm_expenses_file_too_large (413, more bytes than the server takes), crm_expenses_file_write (500, the file could not be written),
+	 *						the codes of \Nino\Admin\Admin::uploadError() for an upload that did not arrive, and crm_wipe_unfinished (409, a run of the test phase is not finished: nothing is written then). The orders two writes can meet are in the class Entries.
 	 *
 	 *	@package						Dape/Nino
 	 */
@@ -46,7 +51,17 @@ namespace Nino\Modules\CrmExpenses {
 				self::KEY. '/restore' => [ self::class, 'apiRestore' ],
 				self::KEY. '/duplicate' => [ self::class, 'apiDuplicate' ],
 				self::KEY. '/suggest' => [ self::class, 'apiSuggest' ],
+				self::KEY. '/file-add' => [ self::class, 'apiFileAdd' ],
+				self::KEY. '/file-remove' => [ self::class, 'apiFileRemove' ],
 			];
+		}
+
+		/**
+		 *	@return 	array											The actions that take a file: the endpoint reads their post as multipart
+		 */
+		public static function files(): array {
+
+			return [ self::KEY. '/file-add' ];
 		}
 
 		/**
@@ -212,6 +227,9 @@ namespace Nino\Modules\CrmExpenses {
 					return;
 				}
 
+				// The rows are gone and committed: the files are deleted after them
+				Receipts::drop( $appData, $made['paths'] );
+
 				\Nino\Modules\Crm\Api::made( $appData, 'Deleted entry '. $made['number'] );
 				\Nino\Http::ok( $request, [ 'deleted' => true, 'id' => $id ] );
 			} );
@@ -292,6 +310,146 @@ namespace Nino\Modules\CrmExpenses {
 					\Nino\Modules\Crm\Api::made( $appData, 'Added '. $made['entry']['kind']. ' entry '. $made['entry']['number']. ' as a copy of '. $stored['number'] );
 
 				\Nino\Http::ok( $request, [ 'entry' => $made['entry'], 'created' => $made['replayed'] === false ] + ( $made['replayed'] === true ? [ 'replayed' => true ] : [] ) );
+			} );
+		}
+
+		/**
+		 *	Add a file to an entry: id and version as fields of a multipart post, the file as its part file
+		 *
+		 *	Order: every check of the post and of the bytes first, with nothing written; the file is written under a pending name; the row and the version in one transaction; the name of the file once the transaction is committed. A refusal
+		 *	and a failure leave no row and take the pending file away. A name that could not be given (the disk, a file system without hard links) is a warning and the answer is the same as for a file that has its name: the row stands, and the
+		 *	route gives the file its name at the first request that finds it
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		array 		&$request
+		 *
+		 *	@return 	void
+		 */
+		public static function apiFileAdd( array &$appData, array &$request ): void {
+
+			if( self::guard( $appData, $request ) === false )
+				return;
+
+			$data = Values::posted();
+			$id = \Nino\Modules\Crm\Api::id( $request, $data, 'crm_expenses_id' );
+			$version = $id === null ? null : self::version( $request, $data );
+
+			if( $id === null || $version === null )
+				return;
+
+			$failure = \Nino\Admin\Admin::uploadError( $_FILES['file'] ?? null );
+
+			if( $failure !== null ) {
+				\Nino\Http::fail( $request, $failure['status'], $failure['error'], $failure['code'], $failure['params'], 'file' );
+				return;
+			}
+
+			// The bytes come from the file PHP stored, never from a name the browser gave
+			$tmp = $_FILES['file']['tmp_name'] ?? null;
+			$size = is_string( $tmp ) === true && str_contains( $tmp, "\0" ) === false && is_file( $tmp ) === true ? @filesize( $tmp ) : false;
+
+			if( $size === false || $size === 0 ) {
+				\Nino\Http::fail( $request, 400, 'no file uploaded', 'upload_missing', [], 'file' );
+				return;
+			}
+
+			$limit = \Nino\Images::limits()['bytes'];
+
+			if( $size > $limit ) {
+				\Nino\Http::fail( $request, 413, 'the file is larger than the package takes', 'crm_expenses_file_too_large', [ \Nino\Images::megabytes( $limit ) ], 'file' );
+				return;
+			}
+
+			$kind = Receipts::kind( (string) $tmp );
+
+			if( array_key_exists( 'refused', $kind ) === true ) {
+				self::refused( $request, $kind );
+				return;
+			}
+
+			$name = Receipts::name( $_FILES['file']['name'] ?? '' );
+
+			\Nino\Modules\Crm\Api::run( $request, static function() use ( &$appData, &$request, $id, $version, $tmp, $kind, $name ): void {
+
+				$entry = Entries::get( $appData, $id );
+
+				if( $entry === null ) {
+					\Nino\Http::fail( $request, 404, 'there is no such entry', 'crm_expenses_unknown', [], 'id' );
+					return;
+				}
+
+				if( $entry['state'] === 'void' ) {
+					\Nino\Http::fail( $request, 409, 'the entry is cancelled', 'crm_expenses_void' );
+					return;
+				}
+
+				$staged = Receipts::stage( $appData, (string) $tmp, $entry['year'], $entry['number'] );
+
+				if( $staged === null ) {
+					\Nino\Http::fail( $request, 500, 'the file could not be written', 'crm_expenses_file_write', [], 'file' );
+					return;
+				}
+
+				$made = [];
+
+				try {
+					$made = Entries::addFile( $appData, $id, $version, $staged + [ 'type' => $kind['type'], 'name' => $name, 'year' => $entry['year'], 'number' => $entry['number'] ] );
+				}
+				finally {
+
+					// A pending file that no row was made for is deleted - also where the lock was not got
+					if( array_key_exists( 'path', $made ) === false )
+						@unlink( $staged['pending'] );
+				}
+
+				if( array_key_exists( 'refused', $made ) === true ) {
+					self::refused( $request, $made );
+					return;
+				}
+
+				if( Receipts::publish( $appData, $made['path'], $staged['pending'], $staged['sha256'] ) === false )
+					trigger_error( 'CrmExpenses: a file of entry '. $entry['number']. ' has not got its name; it is given the name the next time it is asked for', E_USER_WARNING );
+
+				\Nino\Modules\Crm\Api::made( $appData, 'Added a file to entry '. $entry['number'] );
+				\Nino\Http::ok( $request, [ 'entry' => $made['entry'], 'file' => $made['file'] ] );
+			} );
+		}
+
+		/**
+		 *	Take a file from an entry: id, file and version
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		array 		&$request
+		 *
+		 *	@return 	void
+		 */
+		public static function apiFileRemove( array &$appData, array &$request ): void {
+
+			if( self::guard( $appData, $request ) === false )
+				return;
+
+			$data = Values::posted();
+			$id = \Nino\Modules\Crm\Api::id( $request, $data, 'crm_expenses_id' );
+			$file = $id === null ? null : \Nino\Modules\Crm\Api::id( $request, $data, 'crm_expenses_id', 'file' );
+			$version = $file === null ? null : self::version( $request, $data );
+
+			if( $id === null || $file === null || $version === null )
+				return;
+
+			\Nino\Modules\Crm\Api::run( $request, static function() use ( &$appData, &$request, $id, $file, $version ): void {
+
+				$made = Entries::removeFile( $appData, $id, $file, $version );
+
+				if( array_key_exists( 'refused', $made ) === true ) {
+					self::refused( $request, $made );
+					return;
+				}
+
+				// The row is gone and committed: the file is deleted after it
+				Receipts::drop( $appData, [ $made['path'] ] );
+
+				\Nino\Modules\Crm\Api::made( $appData, 'Removed a file from entry '. $made['entry']['number'] );
+				\Nino\Http::ok( $request, [ 'entry' => $made['entry'], 'removed' => true ] );
 			} );
 		}
 

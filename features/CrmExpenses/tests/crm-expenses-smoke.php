@@ -171,9 +171,9 @@ function ceWorld( string $name, array $only = [ 'basis', 'crm', 'crm-expenses' ]
  *	@param		array|null	$session
  *	@param		string		$action
  *	@param		mixed			$data
- *	@param		array 		$o						token (null: the token of the session; '' none), body (the body as it is), hook (a function the request is given once its modules have started)
+ *	@param		array 		$o						token (null: the token of the session; '' none), body (the body as it is), hook (a function the request is given once its modules have started), post ($_POST: the fields of a multipart post) and files ($_FILES)
  *
- *	@return 	array											[ status, body, the app data of the request ]
+ *	@return 	array											[ status, body, the app data of the request, the headers of the answer ]
  */
 function cePost( string $where, ?array $session, string $action, mixed $data = [], array $o = [] ): array {
 
@@ -192,7 +192,9 @@ function cePost( string $where, ?array $session, string $action, mixed $data = [
 	$request['/nino/http/request']['body'] = array_key_exists( 'body', $o ) === true ? $o['body'] : json_encode( [ 'action' => $action, 'data' => $data ] );
 
 	$posted = $_POST;
-	$_POST = [];
+	$uploaded = $_FILES;
+	$_POST = (array) ( $o['post'] ?? [] );
+	$_FILES = (array) ( $o['files'] ?? [] );
 
 	try {
 		\Nino\Http::response( $a, $request );
@@ -205,11 +207,12 @@ function cePost( string $where, ?array $session, string $action, mixed $data = [
 	}
 	finally {
 		$_POST = $posted;
+		$_FILES = $uploaded;
 	}
 
 	$body = $request['/nino/http/response']['body'] ?? null;
 
-	return [ (int) $request['/nino/http/response']['statusCode'], is_array( $body ) === true ? json_decode( (string) json_encode( $body ), true ) : $body, $a ];
+	return [ (int) $request['/nino/http/response']['statusCode'], is_array( $body ) === true ? json_decode( (string) json_encode( $body ), true ) : $body, $a, (array) ( $request['/nino/http/response']['header'] ?? [] ) ];
 }
 
 /**
@@ -338,7 +341,7 @@ function ceShape( string $where ): array {
  *
  *	@param		string		$features					The features directory of this run
  *	@param		string		$where						The project
- *	@param		array 		$jobs							Each [ session, posts, flags ] with posts a list of [ action, data ] and flags (optional) hold ('insert' or 'update': the process stops inside the transaction of its first write, with the write lock, until
+ *	@param		array 		$jobs							Each [ session, posts, flags ] with posts a list of [ action, data ] and flags (optional) hold ('insert', 'update' or 'delete': the process stops inside the transaction of its first write, with the write lock, until
  *																					$signals/release is there) or afterHeld (the process begins its posts when a process that holds has said it does)
  *	@param		callable|null	$between			( string $signals, array $pids ) called once the word to go is given and before the answers are read: what a suite does while the processes run
  *
@@ -413,7 +416,7 @@ if( $worker === true ) {
 
 			// PDO::sqliteCreateFunction() is deprecated from PHP 8.5; Db::connect() hands out a Pdo\Sqlite, which has createFunction()
 			method_exists( $connection, 'createFunction' ) === true ? $connection->createFunction( 'ce_hold', $stop ) : $connection->sqliteCreateFunction( 'ce_hold', $stop );
-			$connection->exec( 'CREATE TEMP TRIGGER ce_hold BEFORE '. ( $flags['hold'] === 'update' ? 'UPDATE' : 'INSERT' ). ' ON entries BEGIN SELECT ce_hold(); END' );
+			$connection->exec( 'CREATE TEMP TRIGGER ce_hold BEFORE '. ( [ 'update' => 'UPDATE', 'delete' => 'DELETE' ][$flags['hold']] ?? 'INSERT' ). ' ON entries BEGIN SELECT ce_hold(); END' );
 		};
 
 	// The request of the first post is built before the word to go is given: the processes are up with the project read
@@ -433,12 +436,20 @@ if( $worker === true ) {
 		touch( $signals. '/started-'. getmypid() );
 	}
 
-	foreach( (array) $job['posts'] as [ $action, $data ] ) {
+	// A post may carry a third element: file (the path of a file to upload with it) and fresh (the version of the entry is read just before the post, so that two processes meet at the lock and not at a version that is old)
+	foreach( (array) $job['posts'] as $post ) {
 
-		[ $status, $body ] = cePost( (string) $argv[3], (array) $job['session'], (string) $action, $data, $install === null ? [] : [ 'hook' => $install ] );
+		[ $action, $data ] = $post;
+		$extra = (array) ( $post[2] ?? [] );
+
+		if( ( $extra['fresh'] ?? false ) === true )
+			$data['version'] = (int) ( ceRows( (string) $argv[3], 'SELECT version FROM entries WHERE id = '. (int) $data['id'] )[0]['version'] ?? 0 );
+
+		$hook = $install === null ? [] : [ 'hook' => $install ];
+		[ $status, $body ] = isset( $extra['file'] ) === true ? ceUpload( (string) $argv[3], (array) $job['session'], (array) $data, (string) $extra['file'], [], $hook ) : cePost( (string) $argv[3], (array) $job['session'], (string) $action, $data, $hook );
 		$install = null;
 		$body = is_array( $body ) === true ? $body : [];
-		$answers[] = [ $status, $body['code'] ?? '-', $body['replayed'] ?? false, $body['created'] ?? null, $body['entry']['id'] ?? ( $body['id'] ?? 0 ), $body['entry']['number'] ?? '', $body['entry']['version'] ?? 0, $body['entry']['subject'] ?? '' ];
+		$answers[] = [ $status, $body['code'] ?? '-', $body['replayed'] ?? false, $body['created'] ?? null, $body['entry']['id'] ?? ( $body['id'] ?? 0 ), $body['entry']['number'] ?? '', $body['entry']['version'] ?? 0, $body['entry']['subject'] ?? '', $body['file']['id'] ?? 0, count( $body['entry']['files'] ?? [] ) ];
 	}
 
 	echo json_encode( [ 'answers' => $answers, 'warnings' => ninoWarnings() ] );
@@ -456,7 +467,7 @@ check( 'the package is on with the core, and its key and permission are what the
 $ownActions = array_values( array_filter( array_keys( \Nino\Modules\Crm\Api::actions( $a ) ), static fn( string $action ): bool => str_starts_with( $action, 'crm-expenses/' ) ) );
 sort( $ownActions );
 check( 'the package enters its schema at version 1 and the actions of the entries, and nothing of the deletion of a client: no step of it', ( \Nino\Modules\Crm\Db::versions( $a )['crm-expenses'] ?? 0 ) === 1
-	&& $ownActions === [ 'crm-expenses/delete', 'crm-expenses/duplicate', 'crm-expenses/get', 'crm-expenses/list', 'crm-expenses/restore', 'crm-expenses/save', 'crm-expenses/suggest' ]
+	&& $ownActions === [ 'crm-expenses/delete', 'crm-expenses/duplicate', 'crm-expenses/file-add', 'crm-expenses/file-remove', 'crm-expenses/get', 'crm-expenses/list', 'crm-expenses/restore', 'crm-expenses/save', 'crm-expenses/suggest' ]
 	&& array_key_exists( 'expenses', \Nino\Modules\Crm\Erasure::entered( $a ) ) === false );
 $wipe = \Nino\Modules\Crm\Wipe::entered( $a )['expenses'] ?? [];
 check( 'the test phase has a step of the package that counts the entries and has the permission of the panel', ( $wipe['package'] ?? '' ) === 'crm-expenses' && ( $wipe['count'] ?? null ) === true && ( $wipe['rows'] ?? null ) === [ \Nino\Modules\CrmExpenses\Erasure::class, 'rowsAll' ]
@@ -505,14 +516,14 @@ check( 'a mark of a draft is given to one entry only while it is not empty', ceI
 $defaults = ceRows( $where, 'SELECT receipt_date, party, reference, foreign_service, division, note, state, version, draft_mark FROM entries WHERE id = '. $one )[0] ?? [];
 check( 'an entry that names only what it must is active, at version 1, with every other field empty and no foreign service', $defaults === [ 'receipt_date' => '', 'party' => '', 'reference' => '', 'foreign_service' => 0, 'division' => '', 'note' => '', 'state' => 'active', 'version' => 1, 'draft_mark' => '' ] );
 
-$file = static fn( array $over = [] ): array => $over + [ 'entry_id' => $one, 'path' => 'receipts/2027/a.pdf', 'sha256' => str_repeat( 'a', 64 ), 'bytes' => 10, 'type' => 'pdf', 'name' => 'a.pdf', 'created' => '2027-03-04T10:00:00Z' ];
+$file = static fn( array $over = [] ): array => $over + [ 'entry_id' => $one, 'path' => '/data/crm/receipts/2027/B2027-0001-1.pdf', 'sha256' => str_repeat( 'a', 64 ), 'bytes' => 10, 'type' => 'pdf', 'name' => 'a.pdf', 'created' => '2027-03-04T10:00:00Z' ];
 check( 'a file of an entry is taken', ceInsert( $where, 'entry_files', $file() ) === '' );
 
-foreach( [ 'a type that is none' => [ 'type' => 'svg', 'path' => 'x1' ], 'an entry that is not there' => [ 'entry_id' => 999999, 'path' => 'x2' ], 'a path that is there' => [] ] as $why => $over )
+foreach( [ 'a type that is none' => [ 'type' => 'svg', 'path' => '/data/crm/receipts/2027/B2027-0001-9.svg' ], 'an entry that is not there' => [ 'entry_id' => 999999, 'path' => '/data/crm/receipts/2027/B2027-0001-8.pdf' ], 'a path that is there' => [] ] as $why => $over )
 	check( "a file with $why is refused by the table", ceInsert( $where, 'entry_files', $file( $over ) ) !== '' );
 
-foreach( [ 'pdf', 'jpg', 'png', 'xml' ] as $type )
-	check( "the type $type is taken", ceInsert( $where, 'entry_files', $file( [ 'type' => $type, 'path' => 'receipts/2027/t.'. $type ] ) ) === '' );
+foreach( [ 'pdf', 'jpg', 'png', 'xml' ] as $at => $type )
+	check( "the type $type is taken", ceInsert( $where, 'entry_files', $file( [ 'type' => $type, 'path' => '/data/crm/receipts/2027/B2027-0001-'. ( $at + 2 ). '.'. $type ] ) ) === '' );
 
 check( 'an entry with a file is not deleted, and one without is', ceTry( $where, 'DELETE FROM entries WHERE id = '. $one ) !== '' && ceRows( $where, 'SELECT COUNT(*) AS n FROM entries WHERE id = '. $one )[0]['n'] === 1
 	&& ceTry( $where, 'DELETE FROM entries WHERE number = :n', [ 'n' => 'B2027-0002' ] ) === '' );
@@ -587,6 +598,225 @@ function ceGet( string $where, string $uri, ?array $session = null ): array {
 	$request = \Nino\request( $a, [ 'REQUEST_METHOD' => 'GET', 'REQUEST_URI' => $uri, 'REMOTE_ADDR' => '127.0.0.1' ] );
 
 	return [ (int) $request['/nino/http/response']['statusCode'], $request['/nino/http/response']['body'] ?? null ];
+}
+
+/**
+ *	The absolute path a virtual path of a world has
+ *
+ *	@param		string		$where
+ *	@param		string		$virtual
+ *
+ *	@return 	string
+ */
+function ceAbs( string $where, string $virtual ): string {
+
+	$a = ceRequest( $where );
+
+	return \Nino\Filesystem::path( $a, $virtual );
+}
+
+/**
+ *	Put a file at a virtual path of a world, with the folders above it
+ *
+ *	@param		string		$where
+ *	@param		string		$virtual
+ *	@param		string		$bytes
+ *
+ *	@return 	string										The absolute path
+ */
+function ceLay( string $where, string $virtual, string $bytes ): string {
+
+	$file = ceAbs( $where, $virtual );
+	is_dir( dirname( $file ) ) === true || mkdir( dirname( $file ), 0755, true );
+	file_put_contents( $file, $bytes );
+
+	return $file;
+}
+
+/**
+ *	A file of the suite in the folder of the run, with the bytes given, for the part of an upload
+ *
+ *	@param		string		$bytes
+ *
+ *	@return 	string										The absolute path
+ */
+function ceTmp( string $bytes ): string {
+
+	$dir = (string) $GLOBALS['features']. '/uploads';
+	is_dir( $dir ) === true || mkdir( $dir, 0755, true );
+	$file = $dir. '/'. bin2hex( random_bytes( 6 ) );
+	file_put_contents( $file, $bytes );
+
+	return $file;
+}
+
+/**
+ *	The bytes of a PDF, or of a page that begins as one does not
+ *
+ *	@param		string		$head
+ *
+ *	@return 	string
+ */
+function cePdf( string $head = '%PDF-1.4' ): string {
+
+	return $head. "\n1 0 obj\n<< /Type /Catalog >>\nendobj\ntrailer\n<< /Root 1 0 R >>\n%%EOF\n". random_int( 1, 1000000 );
+}
+
+/**
+ *	The bytes of a picture of the given size and type (png or jpg), made by GD; a different one at each call
+ *
+ *	@param		string		$type
+ *	@param		int				$width
+ *	@param		int				$height
+ *
+ *	@return 	string
+ */
+function cePicture( string $type = 'png', int $width = 40, int $height = 30 ): string {
+
+	$image = imagecreatetruecolor( $width, $height );
+	imagefill( $image, 0, 0, imagecolorallocate( $image, random_int( 0, 255 ), 120, 200 ) );
+	ob_start();
+	$type === 'png' ? imagepng( $image ) : imagejpeg( $image );
+
+	return (string) ob_get_clean();
+}
+
+/**
+ *	The head of a PNG that says it has the given size, and nothing behind it: a header a reader takes as it is
+ *
+ *	@param		int				$width
+ *	@param		int				$height
+ *
+ *	@return 	string
+ */
+function cePngHead( int $width, int $height ): string {
+
+	$ihdr = pack( 'NNCCCCC', $width, $height, 8, 2, 0, 0, 0 );
+
+	return "\x89PNG\r\n\x1A\n". pack( 'N', 13 ). 'IHDR'. $ihdr. pack( 'N', crc32( 'IHDR'. $ihdr ) ). pack( 'N', 0 ). 'IEND'. pack( 'N', crc32( 'IEND' ) );
+}
+
+/**
+ *	The head of a JPEG that says it has the given size, and nothing behind it
+ *
+ *	@param		int				$width
+ *	@param		int				$height
+ *
+ *	@return 	string
+ */
+function ceJpegHead( int $width, int $height ): string {
+
+	return "\xFF\xD8\xFF\xC0". pack( 'nCnnC', 17, 8, $height, $width, 3 ). "\x01\x22\x00\x02\x11\x01\x03\x11\x01";
+}
+
+/**
+ *	An upload to the endpoint the way the page makes it: the action and the data (id, version) as the fields of a multipart post, the file as the part file
+ *
+ *	@param		string		$where
+ *	@param		array|null	$session
+ *	@param		array 		$data					id and version
+ *	@param		string|null	$file					The path of the file; null for no part
+ *	@param		array 		$part					What differs in $_FILES['file']: name, type, error, size
+ *	@param		array 		$o						What cePost() takes
+ *
+ *	@return 	array											[ status, body, the app data, the headers ]
+ */
+function ceUpload( string $where, ?array $session, array $data, ?string $file, array $part = [], array $o = [] ): array {
+
+	$files = $file === null ? [] : [ 'file' => $part + [ 'name' => 'invoice.pdf', 'type' => 'application/pdf', 'tmp_name' => $file, 'error' => UPLOAD_ERR_OK, 'size' => (int) filesize( $file ) ] ];
+
+	return cePost( $where, $session, 'crm-expenses/file-add', $data, [ 'body' => '', 'post' => [ 'action' => 'crm-expenses/file-add', 'data' => json_encode( $data ) ], 'files' => $files ] + $o );
+}
+
+/**
+ *	An upload in a word: the status and the code
+ *
+ *	@param		string		$where
+ *	@param		array|null	$session
+ *	@param		array 		$entry				The entry that was read: its id and version are sent
+ *	@param		string		$bytes				What the file holds
+ *	@param		array 		$part
+ *
+ *	@return 	string
+ */
+function ceUploaded( string $where, ?array $session, array $entry, string $bytes, array $part = [] ): string {
+
+	[ $status, $body ] = ceUpload( $where, $session, [ 'id' => $entry['id'], 'version' => $entry['version'] ], ceTmp( $bytes ), $part );
+
+	return $status. ' '. ( is_array( $body ) === true && is_string( $body['code'] ?? null ) === true ? $body['code'] : '-' );
+}
+
+/**
+ *	A file of an entry attached for good, the answer: the entry as it is after it (with the version one more) and the file
+ *
+ *	@param		string		$where
+ *	@param		array|null	$session
+ *	@param		array 		$entry
+ *	@param		string		$bytes
+ *	@param		array 		$part
+ *
+ *	@return 	array											[ status, body ]
+ */
+function ceAttach( string $where, ?array $session, array $entry, string $bytes, array $part = [] ): array {
+
+	$answer = ceUpload( $where, $session, [ 'id' => $entry['id'], 'version' => $entry['version'] ], ceTmp( $bytes ), $part );
+
+	return [ $answer[0], $answer[1] ];
+}
+
+/**
+ *	GET of the route of a file: the whole way a request takes in the front controller
+ *
+ *	@param		string		$where
+ *	@param		int|string	$id
+ *	@param		array|null	$session
+ *	@param		string		$query
+ *
+ *	@return 	array											[ status, the headers, the bytes of the file or the text of the answer ]
+ */
+function ceReceipt( string $where, int|string $id, ?array $session, string $query = '' ): array {
+
+	$a = ceRequest( $where, $session );
+	$request = \Nino\request( $a, [ 'REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/crm/receipt/'. $id. $query, 'REMOTE_ADDR' => '127.0.0.1' ] );
+	$response = $request['/nino/http/response'];
+	$file = $response['file'] ?? null;
+
+	$headers = (array) $response['header'];
+	ksort( $headers );
+
+	return [ (int) $response['statusCode'], $headers, is_string( $file ) === true && (int) $response['statusCode'] === 200 ? (string) file_get_contents( $file ) : (string) ( $response['body'] ?? '' ) ];
+}
+
+/**
+ *	The rows of the files of the entries of a world, with the entries' numbers
+ *
+ *	@param		string		$where
+ *
+ *	@return 	array
+ */
+function ceFiles( string $where ): array {
+
+	return ceRows( $where, 'SELECT entry_files.*, entries.number AS number FROM entry_files JOIN entries ON entries.id = entry_files.entry_id ORDER BY entry_files.id' );
+}
+
+/**
+ *	The names of the files that lie below the folder of the files of a world, as virtual paths, sorted
+ *
+ *	@param		string		$where
+ *
+ *	@return 	array
+ */
+function ceLying( string $where ): array {
+
+	$root = ceAbs( $where, '/data/crm/receipts' );
+	$names = [];
+
+	foreach( glob( $root. '/*/*' ) ?: [] as $file )
+		$names[] = substr( $file, strlen( $root ) );
+
+	sort( $names );
+
+	return $names;
 }
 
 /**
@@ -721,7 +951,7 @@ check( 'the list has a key for each category, once, as a slug, and a kind of eac
 check( 'four categories are income, and they are the last of the list', array_column( array_filter( $all, static fn( array $one ): bool => $one['kind'] === 'income' ), 'key' ) === [ 'income', 'vat-refund', 'asset-sale', 'private-use' ] && array_slice( array_column( $all, 'kind' ), -4 ) === [ 'income', 'income', 'income', 'income' ] );
 check( 'only the acquisition of fixed assets does not count, and only the hospitality counts for less than all: 70 percent', array_column( array_filter( $all, static fn( array $one ): bool => $one['counts'] === false ), 'key' ) === [ 'assets' ]
 	&& array_column( array_filter( $all, static fn( array $one ): bool => $one['share'] !== 100 ), 'share', 'key' ) === [ 'hospitality' => 70 ] );
-check( 'of() gives a category with its key and null for a key that is none, known() is true for a key of that kind and for no other', \Nino\Modules\CrmExpenses\Categories::of( 'hospitality' ) === [ 'key' => 'hospitality', 'kind' => 'expense', 'share' => 70, 'counts' => true ] && \Nino\Modules\CrmExpenses\Categories::of( 'nonsense' ) === null
+check( 'of() gives a category with its key and null for a key that is none, known() is true for a key of that kind and for no other', array_keys( (array) \Nino\Modules\CrmExpenses\Categories::of( 'hospitality' ) ) === [ 'key', 'kind', 'share', 'counts', 'receipt' ] && array_intersect_key( (array) \Nino\Modules\CrmExpenses\Categories::of( 'hospitality' ), [ 'key' => 0, 'kind' => 0, 'share' => 0, 'counts' => 0 ] ) === [ 'key' => 'hospitality', 'kind' => 'expense', 'share' => 70, 'counts' => true ] && \Nino\Modules\CrmExpenses\Categories::of( 'nonsense' ) === null
 	&& \Nino\Modules\CrmExpenses\Categories::known( 'expense', 'supplies' ) === true && \Nino\Modules\CrmExpenses\Categories::known( 'income', 'supplies' ) === false && \Nino\Modules\CrmExpenses\Categories::known( 'income', 'income' ) === true && \Nino\Modules\CrmExpenses\Categories::known( 'refund', 'income' ) === false
 	&& \Nino\Modules\CrmExpenses\Categories::known( 'expense', '' ) === false );
 
@@ -748,7 +978,8 @@ check( 'an account with both permissions makes an entry: 200, number B<year>-<4 
 
 $ids = [ 'id' => $base['id'] ?? 0, 'version' => 1, 'mark' => ceMark(), 'party' => 'Sh', 'year' => 2027 ];
 $sample = [ 'crm-expenses/list' => [ 'year' => 2027 ], 'crm-expenses/get' => [ 'id' => $ids['id'] ], 'crm-expenses/save' => ceDraft( [ 'subject' => 'Not made' ] ) + [ 'mark' => ceMark() ], 'crm-expenses/delete' => [ 'id' => $ids['id'], 'version' => 1 ],
-	'crm-expenses/restore' => [ 'id' => $ids['id'], 'version' => 1 ], 'crm-expenses/duplicate' => [ 'id' => $ids['id'], 'mark' => ceMark() ], 'crm-expenses/suggest' => [ 'party' => 'Sh' ] ];
+	'crm-expenses/restore' => [ 'id' => $ids['id'], 'version' => 1 ], 'crm-expenses/duplicate' => [ 'id' => $ids['id'], 'mark' => ceMark() ], 'crm-expenses/suggest' => [ 'party' => 'Sh' ],
+	'crm-expenses/file-add' => [ 'id' => $ids['id'], 'version' => 1 ], 'crm-expenses/file-remove' => [ 'id' => $ids['id'], 'file' => 1, 'version' => 1 ] ];
 check( 'the suite asks every action of the package: the list of the actions is the list of the suite', array_keys( $sample ) === array_keys( \Nino\Modules\CrmExpenses\Api::actions() ) );
 
 $snapshot = static fn(): array => [ ceAll( $w ), ceRows( $w, 'SELECT * FROM sequences ORDER BY category, year' ), ceRows( $w, 'SELECT * FROM handovers' ) ];
@@ -759,7 +990,7 @@ foreach( [ 'plain@example.org', 'crm@example.org', 'panel@example.org' ] as $mai
 	foreach( $sample as $action => $data )
 		$denied[$mail. ' '. $action] = ceAnswer( $w, $S[$mail], $action, $data );
 
-check( 'an account with no permission, one with the permission of the CRM alone and one with the permission of the package alone are refused 403 not_allowed at every action, the ones that only read included', ceUnique( $denied ) === [ '403 not_allowed' ] && count( $denied ) === 21 );
+check( 'an account with no permission, one with the permission of the CRM alone and one with the permission of the package alone are refused 403 not_allowed at every action, the ones that only read included', ceUnique( $denied ) === [ '403 not_allowed' ] && count( $denied ) === 3 * count( $sample ) );
 check( 'and a visitor with no session is refused at every action', ceUnique( array_map( static fn( string $action ): string => substr( ceAnswer( $w, null, $action, $sample[$action] ), 0, 3 ), array_keys( $sample ) ) ) === [ '401' ] );
 check( 'a refused request changed no row: the entries, the counters and the handovers are as they were', $snapshot() === $before );
 $granted = [];
@@ -806,7 +1037,7 @@ check( 'the style sheet and the script of the package are on the list of the pag
 check( 'the page of the account that holds both permissions loads the style sheet and the script of the package, and a visitor is given none of it', $statusPage === 200 && preg_match( '~<link[^>]+crm-expenses\.css~', (string) $page ) === 1 && preg_match( '~<script[^>]+crm-expenses\.js~', (string) $page ) === 1
 	&& str_contains( (string) ceGet( $w, '/crm', null )[1], 'crm-expenses' ) === false );
 
-$surface = [ 'de_DE' => (array) include $source. '/Surface/text/de_DE.php', 'en_US' => (array) include $source. '/Surface/text/en_US.php' ];
+$surface = [ 'de_DE' => (array) include dirname( __DIR__ ). '/Surface/text/de_DE.php', 'en_US' => (array) include dirname( __DIR__ ). '/Surface/text/en_US.php' ];
 check( 'the words of the surface are the same keys in both languages, none is empty and none is the key', array_keys( $surface['de_DE'] ) === array_keys( $surface['en_US'] ) && array_filter( array_merge( $surface['de_DE'], $surface['en_US'] ), static fn( mixed $word, string|int $key ): bool => is_string( $word ) === false || $word === '' || $word === $key, ARRAY_FILTER_USE_BOTH ) === [] );
 check( 'a word that has places for values has as many in each language', array_filter( array_keys( $surface['de_DE'] ), static fn( string $key ): bool => substr_count( $surface['de_DE'][$key], '%s' ) !== substr_count( $surface['en_US'][$key] ?? '', '%s' ) ) === [] );
 $categoryKeys = array_column( \Nino\Modules\CrmExpenses\Categories::all(), 'key' );
@@ -934,7 +1165,7 @@ $row = ceRows( $w, 'SELECT * FROM entries WHERE id = '. (int) ( $ignored['id'] ?
 check( 'a field that the owner does not write is ignored: state, number, share, version, the mark of the draft and the times are the package\'s', ( $row['state'] ?? '' ) === 'active' && ( $row['share'] ?? 0 ) === 100 && ( $row['version'] ?? 0 ) === 1 && preg_match( '/^B2027-\d{4}$/D', (string) ( $row['number'] ?? '' ) ) === 1
 	&& ( $row['draft_mark'] ?? '' ) !== 'zz' && str_starts_with( (string) ( $row['created'] ?? '' ), CE_DAY ) === true );
 $reply = ceMake( $w, $owner, [ 'subject' => 'Shape' ] );
-check( 'the answer is the entry with every field and its version, and no mark of the draft', array_keys( $reply ) === [ 'id', 'number', 'kind', 'paid_on', 'receipt_date', 'year', 'amount', 'category', 'share', 'party', 'subject', 'reference', 'foreign_service', 'division', 'note', 'state', 'version', 'created', 'updated' ]
+check( 'the answer is the entry with every field and its version, and no mark of the draft', array_keys( $reply ) === [ 'id', 'number', 'kind', 'paid_on', 'receipt_date', 'year', 'amount', 'category', 'share', 'party', 'subject', 'reference', 'foreign_service', 'division', 'note', 'state', 'version', 'created', 'updated', 'files' ]
 	&& $reply['state'] === 'active' && $reply['version'] === 1 && $reply['share'] === 100 && is_int( $reply['amount'] ) === true && is_int( $reply['id'] ) === true );
 ceQuiet( 'no warning or notice of PHP was raised by the saves' );
 
@@ -1074,15 +1305,28 @@ check( 'an entry that is not cancelled is not brought back: 409 crm_expenses_act
 	&& ceAnswer( $w4, $o4, 'crm-expenses/restore', [ 'id' => $late['id'], 'version' => 2 ] ) === '409 crm_expenses_changed' && ceAnswer( $w4, $o4, 'crm-expenses/restore', [ 'id' => $late['id'] ] ) === '400 crm_expenses_format version' );
 check( 'an entry that was brought back can be changed', ceAnswer( $w4, $o4, 'crm-expenses/save', ceDraft( [ 'subject' => 'Back' ] ) + [ 'id' => $late['id'], 'version' => 3 ] ) === '200 -' );
 
-// An entry with files: a row of entry_files is made by hand in this patch
+// An entry with files: the rows of entry_files and the files they name are made by hand here (the uploads are pinned below)
 $files = ceMake( $w4, $o4, [ 'subject' => 'With a file' ] );
+$other = ceMake( $w4, $o4, [ 'subject' => 'Another with a file' ] );
 ceTry( $w4, 'DELETE FROM handovers' );
-ceInsert( $w4, 'entry_files', [ 'entry_id' => $files['id'], 'path' => 'receipts/2027/x.pdf', 'sha256' => str_repeat( 'a', 64 ), 'bytes' => 10, 'type' => 'pdf', 'name' => 'x.pdf', 'created' => '2027-03-10T10:00:00Z' ] );
-$refusal = cePost( $w4, $o4, 'crm-expenses/delete', [ 'id' => $files['id'], 'version' => 1 ] );
-check( 'an entry with files is not deleted for good: 409 crm_expenses_files - no 500 - and the entry and its file stay', $refusal[0] === 409 && ( $refusal[1]['code'] ?? '' ) === 'crm_expenses_files' && count( ceRows( $w4, 'SELECT id FROM entries WHERE id = '. $files['id'] ) ) === 1 && count( ceRows( $w4, 'SELECT id FROM entry_files WHERE entry_id = '. $files['id'] ) ) === 1 );
+$fileRow = static function( array $entry, int $n ) use ( $w4 ): string {
+
+	$path = '/data/crm/receipts/2027/'. $entry['number']. '-'. $n. '.pdf';
+	ceLay( $w4, $path, '%PDF-1.4 '. $entry['number'] );
+	ceInsert( $w4, 'entry_files', [ 'entry_id' => $entry['id'], 'path' => $path, 'sha256' => hash( 'sha256', '%PDF-1.4 '. $entry['number'] ), 'bytes' => 9 + strlen( $entry['number'] ), 'type' => 'pdf', 'name' => 'x.pdf', 'created' => '2027-03-10T10:00:00Z' ] );
+
+	return $path;
+};
+$gonePath = $fileRow( $files, 1 );
+$keptPath = $fileRow( $other, 1 );
+$deletedFiles = cePost( $w4, $o4, 'crm-expenses/delete', [ 'id' => $files['id'], 'version' => 1 ] );
+check( 'an entry with files is deleted for good with its files: the answer says deleted, and the entry, the rows of its files and the files on the disk are gone - and those of another entry stay', $deletedFiles[0] === 200 && ( $deletedFiles[1]['deleted'] ?? false ) === true
+	&& ceRows( $w4, 'SELECT id FROM entries WHERE id = '. $files['id'] ) === [] && ceRows( $w4, 'SELECT id FROM entry_files WHERE entry_id = '. $files['id'] ) === [] && is_file( ceAbs( $w4, $gonePath ) ) === false
+	&& count( ceRows( $w4, 'SELECT id FROM entry_files WHERE entry_id = '. $other['id'] ) ) === 1 && is_file( ceAbs( $w4, $keptPath ) ) === true );
+check( 'the line of the log for a deleted entry names its number and no file', array_values( array_filter( ceLog( $w4 ), static fn( string $line ): bool => str_contains( $line, 'Deleted entry '. $files['number'] ) ) ) !== [] && array_filter( ceLog( $w4 ), static fn( string $line ): bool => str_contains( $line, '.pdf' ) ) === [] );
 $handover( 2027, '2027-03-11T00:00:00Z' );
-$kept = cePost( $w4, $o4, 'crm-expenses/delete', [ 'id' => $files['id'], 'version' => 1 ] );
-check( 'after a handover an entry with files is cancelled, and the files stay with it', ( $kept[1]['voided'] ?? false ) === true && count( ceRows( $w4, 'SELECT id FROM entry_files WHERE entry_id = '. $files['id'] ) ) === 1 );
+$kept = cePost( $w4, $o4, 'crm-expenses/delete', [ 'id' => $other['id'], 'version' => 1 ] );
+check( 'after a handover an entry with files is cancelled, and the files stay with it: the rows and the file on the disk', ( $kept[1]['voided'] ?? false ) === true && count( ceRows( $w4, 'SELECT id FROM entry_files WHERE entry_id = '. $other['id'] ) ) === 1 && is_file( ceAbs( $w4, $keptPath ) ) === true );
 ceQuiet( 'no warning or notice of PHP was raised by the deletions' );
 
 echo "\nA copy\n";
@@ -1161,7 +1405,7 @@ ceTry( $w7, 'INSERT INTO handovers ( year, at, by, entries, income, expenses ) V
 ceBody( $w7, $o7, 'crm-expenses/delete', [ 'id' => $made['void']['id'], 'version' => 1 ] );
 $list = ceBody( $w7, $o7, 'crm-expenses/list', [ 'year' => 2027 ] );
 $rows = (array) ( $list['rows'] ?? [] );
-check( 'the list of a year has the entries of that year and no other, with the fields the page shows - and no field more', count( $rows ) === 10 && array_keys( $rows[0] ?? [] ) === [ 'id', 'number', 'kind', 'paid_on', 'year', 'amount', 'category', 'share', 'party', 'subject', 'division', 'state', 'version' ] && array_diff( array_column( $rows, 'subject' ), [ 'Next year' ] ) === array_column( $rows, 'subject' ) );
+check( 'the list of a year has the entries of that year and no other, with the fields the page shows - and no field more', count( $rows ) === 10 && array_keys( $rows[0] ?? [] ) === [ 'id', 'number', 'kind', 'paid_on', 'year', 'amount', 'category', 'share', 'party', 'subject', 'division', 'state', 'version', 'files' ] && array_diff( array_column( $rows, 'subject' ), [ 'Next year' ] ) === array_column( $rows, 'subject' ) );
 check( 'the list is by the day of the payment, the newest first, and the newest entry first within a day', array_column( $rows, 'id' ) === array_column( ceRows( $w7, 'SELECT id FROM entries WHERE year = 2027 ORDER BY paid_on DESC, id DESC' ), 'id' ) );
 // 10000 - 701 + 701 + 4 + 4 + 4: each entry is rounded and then added (three entries of 5 cents at 70 percent are 12 and not the 11 of their sum)
 check( 'the sums are the active entries that count, each entry with its share rounded half away from zero and then added: a refund takes away, the acquisition of assets and the cancelled entry count for nothing', ( $list['sums'] ?? [] ) === [ 'expenses' => 10012, 'income' => 29000, 'count' => 10 ] );
@@ -1242,7 +1486,7 @@ $wipeWord = (string) ( ( include $catalogue. '/Crm/text/de_DE.php' )['[[/_admin/
 $x = ceMake( $w9, $o9, [ 'subject' => 'Wipe 1' ] );
 ceMake( $w9, $o9, [ 'subject' => 'Wipe 2' ] );
 ceMake( $w9, $o9, [ 'subject' => 'Wipe 3', 'year' => 2028 ] );
-ceInsert( $w9, 'entry_files', [ 'entry_id' => $x['id'], 'path' => 'receipts/2027/w.pdf', 'sha256' => str_repeat( 'b', 64 ), 'bytes' => 3, 'type' => 'pdf', 'name' => 'w.pdf', 'created' => '2027-03-10T10:00:00Z' ] );
+ceInsert( $w9, 'entry_files', [ 'entry_id' => $x['id'], 'path' => '/data/crm/receipts/2027/'. $x['number']. '-1.pdf', 'sha256' => str_repeat( 'b', 64 ), 'bytes' => 3, 'type' => 'pdf', 'name' => 'w.pdf', 'created' => '2027-03-10T10:00:00Z' ] );
 ceInsert( $w9, 'handovers', [ 'year' => 2027, 'at' => '2027-03-11T00:00:00Z', 'by' => 'x', 'entries' => 2, 'income' => 0, 'expenses' => 0 ] );
 $kept = [ ceAll( $w9 ), ceRows( $w9, 'SELECT * FROM entry_files' ), ceRows( $w9, 'SELECT * FROM handovers' ) ];
 check( 'an account with the permission of the CRM and none of the package does not empty the test phase: nothing is deleted', ceAnswer( $w9, $S9['crm@example.org'], 'crm/wipe', [ 'confirm' => $wipeWord ] ) === '403 crm_wipe_perm' && [ ceAll( $w9 ), ceRows( $w9, 'SELECT * FROM entry_files' ), ceRows( $w9, 'SELECT * FROM handovers' ) ] === $kept );
@@ -1392,6 +1636,535 @@ check( 'two processes of one account that send the same 200 marks, the second in
 	&& $numbers === array_map( static fn( int $i ): string => sprintf( 'B2027-%04d', $i ), range( 1, 200 ) ) && ceNext( $w11, 2027 ) === 201 );
 check( 'no process of the races raised a warning or notice of PHP', ( $GLOBALS['ceRaceWarnings'] ?? [] ) === [] );
 ceQuiet( 'no warning or notice of PHP was raised by the races in this process' );
+
+echo "\nThe attachments: what is taken\n";
+
+[ $w12, $S12 ] = ceWorld( 'files' );
+$o12 = $S12['books@example.org'];
+$e12 = ceMake( $w12, $o12, [ 'subject' => 'With files' ] );
+$year12 = '/data/crm/receipts/2027/';
+$limit12 = \Nino\Images::limits()['bytes'];
+
+/*	Every code an answer of this part of the suite had: each is a word in both languages (the last pin of the part)	*/
+$codes12 = [];
+$word12 = static function( array $answer ) use ( &$codes12 ): string {
+
+	[ $status, $body ] = $answer;
+	$code = is_array( $body ) === true && is_string( $body['code'] ?? null ) === true ? $body['code'] : '-';
+	$codes12[$code] = true;
+
+	return $status. ' '. $code. ( is_array( $body ) === true && is_string( $body['field'] ?? null ) === true ? ' '. $body['field'] : '' );
+};
+
+/*	What a world holds of the files: the rows, the names on the disk and the versions of the entries - what a refused upload must leave as it was	*/
+$state12 = static fn(): array => [ ceFiles( $w12 ), ceLying( $w12 ), ceRows( $w12, 'SELECT id, version FROM entries ORDER BY id' ) ];
+
+$entry12 = $e12;
+$bytes12 = [ 'pdf' => cePdf(), 'png' => cePicture( 'png' ), 'jpg' => cePicture( 'jpg' ), 'xml' => "\xEF\xBB\xBF \n<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!-- a comment -->\n<rsm:CrossIndustryInvoice xmlns:rsm=\"urn:example\"><rsm:ID>1</rsm:ID></rsm:CrossIndustryInvoice>" ];
+$names12 = [ 'pdf' => 'invoice.pdf', 'png' => 'screenshot.png', 'jpg' => 'photo.jpg', 'xml' => 'invoice.xml' ];
+$made12 = [];
+$expected12 = [];
+$at12 = 0;
+
+foreach( $bytes12 as $type => $bytes ) {
+
+	$at12++;
+	[ $status, $body ] = ceAttach( $w12, $o12, $entry12, $bytes, [ 'name' => $names12[$type], 'type' => 'application/octet-stream' ] );
+	$made12[$type] = [ $status, $body['file']['type'] ?? '', $body['file']['bytes'] ?? 0, $body['file']['name'] ?? '', $body['entry']['version'] ?? 0, count( $body['entry']['files'] ?? [] ) ];
+	$expected12[$type] = [ 200, $type, strlen( $bytes ), $names12[$type], 1 + $at12, $at12 ];
+	$entry12 = $body['entry'] ?? $entry12;
+}
+
+check( 'a PDF, a PNG, a JPEG and an XML invoice are each taken - what they are is read from their bytes, and not from the type the browser sent - and each answer has the file and the entry with its version one more and its files', $made12 === $expected12 );
+
+$rows12 = ceFiles( $w12 );
+check( 'the rows say where each lies - below the folder of the year of the entry, as <number>-<n>.<type> with n counting from 1 - and what it holds: its checksum, its size, its type and the name it came with', array_map( static fn( array $row ): array => [ $row['path'], $row['type'], (int) $row['bytes'], $row['sha256'], $row['name'] ], $rows12 )
+	=== array_map( static fn( string $type, int $n ): array => [ $year12. $e12['number']. '-'. $n. '.'. $type, $type, strlen( $bytes12[$type] ), hash( 'sha256', $bytes12[$type] ), $names12[$type] ], array_keys( $bytes12 ), range( 1, 4 ) ) );
+check( 'the files are on the disk with the bytes that were sent, and nothing else lies there: no pending file is left behind', array_filter( $rows12, static fn( array $row ): bool => file_get_contents( ceAbs( $w12, $row['path'] ) ) !== $bytes12[$row['type']] ) === []
+	&& ceLying( $w12 ) === array_map( static fn( array $row ): string => substr( $row['path'], strlen( '/data/crm/receipts' ) ), $rows12 ) );
+$got12 = ceBody( $w12, $o12, 'crm-expenses/get', [ 'id' => $e12['id'] ] )['entry'] ?? [];
+$list12 = ceBody( $w12, $o12, 'crm-expenses/list', [ 'year' => 2027 ] )['rows'] ?? [];
+check( 'get names the files of the entry - id, type, bytes and name - and list says how many each entry has', ( $got12['files'] ?? [] ) === array_map( static fn( array $row ): array => [ 'id' => (int) $row['id'], 'type' => $row['type'], 'bytes' => (int) $row['bytes'], 'name' => $row['name'] ], $rows12 )
+	&& ( $got12['version'] ?? 0 ) === 5 && array_column( $list12, 'files', 'id' ) === [ $e12['id'] => 4 ] && array_keys( $got12['files'][0] ?? [] ) === [ 'id', 'type', 'bytes', 'name' ] );
+check( 'the number of the file is the next one that was not given: the files of one entry are numbered 1 to 4 in the order they came', array_column( $rows12, 'path' ) === array_map( static fn( int $n ): string => $year12. $e12['number']. '-'. $n. '.'. array_keys( $bytes12 )[$n - 1], range( 1, 4 ) ) );
+
+$log12 = ceLog( $w12 );
+check( 'each file is one line of the log with the number of the entry, and no line names a file', count( array_filter( $log12, static fn( string $line ): bool => str_contains( $line, 'Added a file to entry '. $e12['number'] ) ) ) === 4
+	&& array_filter( $log12, static fn( string $line ): bool => array_filter( array_values( $names12 ), static fn( string $name ): bool => str_contains( $line, $name ) ) !== [] ) === [] );
+ceQuiet( 'no warning or notice of PHP was raised by the files that were taken' );
+
+echo "\nThe attachments: what is refused\n";
+
+$e2 = ceMake( $w12, $o12, [ 'subject' => 'Refusals' ] );
+$before12 = $state12();
+$refusals12 = [
+	'a text file that is called invoice.pdf' => [ 'hello, this is no invoice', [ 'name' => 'invoice.pdf', 'type' => 'application/pdf' ], '400 crm_expenses_file_type file' ],
+	'a page of HTML that is called invoice.pdf' => [ '<html><body><script>alert(1)</script></body></html>', [ 'name' => 'invoice.pdf', 'type' => 'application/pdf' ], '400 crm_expenses_file_type file' ],
+	'a PDF mark that is not the first thing in the file' => [ "<!-- -->\n%PDF-1.4\n1 0 obj", [], '400 crm_expenses_file_type file' ],
+	'a PDF mark after a line feed' => [ "\n%PDF-1.4\n1 0 obj", [], '400 crm_expenses_file_type file' ],
+	'a drawing (SVG)' => [ '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"><script>alert(1)</script></svg>', [ 'name' => 'a.svg', 'type' => 'image/svg+xml' ], '400 crm_expenses_file_type file' ],
+	'a drawing with a declaration and a comment in front' => [ '<?xml version="1.0"?>'. "\n<!-- x -->\n". '<svg:svg xmlns:svg="http://www.w3.org/2000/svg"/>', [], '400 crm_expenses_file_type file' ],
+	'a page of XHTML' => [ '<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml"><body/></html>', [ 'name' => 'a.xml', 'type' => 'text/xml' ], '400 crm_expenses_file_type file' ],
+	'an XML file with a DOCTYPE' => [ '<?xml version="1.0"?><!DOCTYPE note SYSTEM "http://example.org/note.dtd"><note/>', [ 'name' => 'a.xml', 'type' => 'text/xml' ], '400 crm_expenses_file_xml file' ],
+	'an XML file with an entity' => [ '<?xml version="1.0"?><!DOCTYPE x [ <!ENTITY e "boom"> ]><x>&e;</x>', [ 'name' => 'a.xml' ], '400 crm_expenses_file_xml file' ],
+	'an XML file with an entity and a doctype in lower case' => [ '<x><!entity e "boom"></x>', [], '400 crm_expenses_file_xml file' ],
+	'an XML file in UTF-16' => [ mb_convert_encoding( '<?xml version="1.0"?><a/>', 'UTF-16LE', 'UTF-8' ), [ 'name' => 'a.xml' ], '400 crm_expenses_file_xml file' ],
+	'an XML file that is no UTF-8' => [ "<a>\xE4\xF6\xFC</a>", [ 'name' => 'a.xml' ], '400 crm_expenses_file_xml file' ],
+	'a file that starts as a JPEG does and is none' => [ "\xFF\xD8\xFF\xE0 and nothing a decoder reads", [ 'name' => 'a.jpg', 'type' => 'image/jpeg' ], '400 crm_expenses_file_type file' ],
+	'a file that starts as a PNG does and is none' => [ "\x89PNG\r\n\x1A\n and nothing a decoder reads", [ 'name' => 'a.png', 'type' => 'image/png' ], '400 crm_expenses_file_type file' ],
+	'a PNG that says in its head that it has 36 million pixels' => [ cePngHead( 6000, 6000 ), [ 'name' => 'a.png', 'type' => 'image/png' ], '400 crm_expenses_file_pixels file' ],
+	'a JPEG that says in its head that it has 100 million pixels' => [ ceJpegHead( 10000, 10000 ), [ 'name' => 'a.jpg', 'type' => 'image/jpeg' ], '400 crm_expenses_file_pixels file' ],
+	'a file with nothing in it' => [ '', [ 'name' => 'a.pdf' ], '400 upload_missing file' ],
+	'a file of one byte more than the server takes' => [ cePdf(). str_repeat( 'a', $limit12 ), [ 'name' => 'big.pdf' ], '413 crm_expenses_file_too_large file' ],
+];
+$said12 = [];
+
+foreach( $refusals12 as $why => [ $bytes, $part, $word ] ) {
+
+	$got = $word12( ceUpload( $w12, $o12, [ 'id' => $e2['id'], 'version' => $e2['version'] ], ceTmp( $bytes ), $part ) );
+	$said12[$why] = $got === $word ? true : $got;
+}
+
+check( 'every file that is none of the four types is refused at the field with a code of its own - and one that only says it is - and none of them changes a row, a file on the disk or a version: '. implode( '; ', array_keys( array_filter( $said12, static fn( mixed $one ): bool => $one !== true ) ) ), array_filter( $said12, static fn( mixed $one ): bool => $one !== true ) === [] && $state12() === $before12 );
+check( 'the mark of a PDF is looked for at the very first byte only: a file with a page in front of it is no PDF, whatever it is called', ceUploaded( $w12, $o12, $e2, "\n%PDF-1.4 x", [ 'name' => 'a.pdf' ] ) === '400 crm_expenses_file_type' && ceUploaded( $w12, $o12, $e2, " %PDF-1.4 x" ) === '400 crm_expenses_file_type' && $state12() === $before12 );
+$params12 = ceUpload( $w12, $o12, [ 'id' => $e2['id'], 'version' => $e2['version'] ], ceTmp( cePdf(). str_repeat( 'a', $limit12 ) ) );
+check( 'a file over the limit of the server is 413 and names the limit in megabytes, and the picture over the limit of pixels names the megapixels', ( $params12[1]['params'] ?? [] ) === [ \Nino\Images::megabytes( $limit12 ) ] && ( ceUpload( $w12, $o12, [ 'id' => $e2['id'], 'version' => $e2['version'] ], ceTmp( cePngHead( 6000, 6000 ) ) )[1]['params'] ?? [] ) === [ \Nino\Images::MAX_SOURCE_PIXELS / 1000000 ] );
+
+$kind12 = static fn( string $bytes ): array => \Nino\Modules\CrmExpenses\Receipts::kind( ceTmp( $bytes ) );
+check( 'an XML file of more than 2 MB is refused, and one of exactly 2 MB is read as XML - the file is never parsed', ( $kind12( '<a>'. str_repeat( 'x', \Nino\Modules\CrmExpenses\Receipts::XML_BYTES - 7 ). '</a>' )['type'] ?? '' ) === 'xml'
+	&& ( $kind12( '<a>'. str_repeat( 'x', \Nino\Modules\CrmExpenses\Receipts::XML_BYTES - 6 ). '</a>' )['refused']['code'] ?? '' ) === 'crm_expenses_file_xml' );
+
+$part12 = [ 'name' => 'photo.png', 'type' => 'image/png' ];
+[ $status, $body ] = ceAttach( $w12, $o12, $e2, cePdf(), $part12 );
+check( 'a PDF that is called photo.png and was sent as image/png is a PDF: the type is the one of the bytes, and so is the end of the name on the disk', $status === 200 && ( $body['file']['type'] ?? '' ) === 'pdf' && str_ends_with( (string) ( ceFiles( $w12 )[4]['path'] ?? '' ), '.pdf' ) && ( $body['file']['name'] ?? '' ) === 'photo.png' );
+$e2 = $body['entry'] ?? $e2;
+
+$long12 = "../../etc/passwd\0 \\evil\r\n\u{202E}". str_repeat( 'é', 200 ). '.pdf';
+[ $status, $body ] = ceAttach( $w12, $o12, $e2, cePdf(), [ 'name' => $long12 ] );
+$stored12 = (string) ( ceFiles( $w12 )[5]['name'] ?? '' );
+$e2 = $body['entry'] ?? $e2;
+check( 'the name the browser gave is text for display only: cut to 120 characters, with no slash, no backslash, no control character and no null byte in it - and no part of it is in a path on the disk', $status === 200 && $stored12 !== '' && mb_strlen( $stored12 ) <= 120 && preg_match( '/[\p{Cc}\p{Cf}\/\\\\]/u', $stored12 ) !== 1
+	&& str_starts_with( $stored12, '....etcpasswd' ) && array_filter( ceLying( $w12 ), static fn( string $name ): bool => preg_match( '~^/2027/B2027-[0-9]{4}-[1-9][0-9]*\.(pdf|jpg|png|xml)$~D', $name ) !== 1 ) === [] && is_dir( dirname( ceAbs( $w12, '/data/crm/receipts' ) ). '/etc' ) === false );
+
+$state12b = $state12();
+$bad12 = [
+	'an upload that is cut off' => [ [ 'error' => UPLOAD_ERR_PARTIAL ], '400 upload_partial file' ],
+	'an upload over the limit that php has' => [ [ 'error' => UPLOAD_ERR_INI_SIZE ], '413 upload_too_large file' ],
+	'an upload that php could not store' => [ [ 'error' => UPLOAD_ERR_NO_TMP_DIR ], '500 upload_server file' ],
+];
+
+foreach( $bad12 as $why => [ $part, $word ] )
+	check( "$why is answered with the word of the kernel and writes nothing", $word12( ceUpload( $w12, $o12, [ 'id' => $e2['id'], 'version' => $e2['version'] ], ceTmp( cePdf() ), $part ) ) === $word && $state12() === $state12b );
+
+check( 'a post with no part file at all is 400 upload_missing and writes nothing', $word12( ceUpload( $w12, $o12, [ 'id' => $e2['id'], 'version' => $e2['version'] ], null ) ) === '400 upload_missing file' && $state12() === $state12b );
+check( 'a part file that names a file that is not there is 400 upload_missing too: the path is never read as the browser gave it', $word12( ceUpload( $w12, $o12, [ 'id' => $e2['id'], 'version' => $e2['version'] ], ceTmp( 'x' ), [ 'tmp_name' => '/nonexistent/'. bin2hex( random_bytes( 4 ) ) ] ) ) === '400 upload_missing file'
+	&& $word12( ceUpload( $w12, $o12, [ 'id' => $e2['id'], 'version' => $e2['version'] ], ceTmp( 'x' ), [ 'tmp_name' => ceTmp( 'x' ). "\0.pdf" ] ) ) === '400 upload_missing file' && $state12() === $state12b );
+
+echo "\nThe attachments: the entry, the version, the permissions\n";
+
+$state12c = $state12();
+check( 'a file for an entry that is not there is 404, for an id that is none is 400, and a post with no version or with a version that is none is 400 - nothing is written', $word12( ceUpload( $w12, $o12, [ 'id' => 999999, 'version' => 1 ], ceTmp( cePdf() ) ) ) === '404 crm_expenses_unknown id'
+	&& $word12( ceUpload( $w12, $o12, [ 'id' => 'x', 'version' => 1 ], ceTmp( cePdf() ) ) ) === '400 crm_expenses_id id' && $word12( ceUpload( $w12, $o12, [ 'id' => $e2['id'] ], ceTmp( cePdf() ) ) ) === '400 crm_expenses_format version'
+	&& $word12( ceUpload( $w12, $o12, [ 'id' => $e2['id'], 'version' => '1.5' ], ceTmp( cePdf() ) ) ) === '400 crm_expenses_format version' && $state12() === $state12c );
+[ $status, $body ] = ceUpload( $w12, $o12, [ 'id' => $e2['id'], 'version' => 1 ], ceTmp( cePdf() ) );
+check( 'a window that read the entry before a file was added names an old version: 409 crm_expenses_changed with the entry as it is, its files and its version - and nothing is written', $status === 409 && ( $body['code'] ?? '' ) === 'crm_expenses_changed' && ( $body['entry']['version'] ?? 0 ) === $e2['version'] && count( $body['entry']['files'] ?? [] ) === count( $e2['files'] ?? [] )
+	&& $state12() === $state12c );
+$void12 = ceMake( $w12, $o12, [ 'subject' => 'Cancelled' ] );
+ceTry( $w12, 'UPDATE entries SET state = \'void\' WHERE id = '. $void12['id'] );
+$state12d = $state12();
+check( 'a cancelled entry takes no file: 409 crm_expenses_void, and nothing is written, no pending file included', $word12( ceUpload( $w12, $o12, [ 'id' => $void12['id'], 'version' => 1 ], ceTmp( cePdf() ) ) ) === '409 crm_expenses_void' && $state12() === $state12d );
+
+$sample12 = static fn( string $mail ): array => ceUpload( $w12, $S12[$mail] ?? null, [ 'id' => $e2['id'], 'version' => $e2['version'] ], ceTmp( cePdf() ) );
+$refused12 = [];
+
+foreach( [ 'plain@example.org', 'crm@example.org', 'panel@example.org' ] as $mail )
+	$refused12[$mail] = $word12( $sample12( $mail ) );
+
+check( 'an account with no permission, one with the permission of the CRM alone and one with the permission of the package alone are refused 403 not_allowed at the upload, and nothing is written', ceUnique( $refused12 ) === [ '403 not_allowed' ] && $state12() === $state12d );
+check( 'a visitor with no session is refused 401 and a post with no token 403, and nothing is written', ceUpload( $w12, null, [ 'id' => $e2['id'], 'version' => $e2['version'] ], ceTmp( cePdf() ) )[0] === 401 && ceUpload( $w12, $o12, [ 'id' => $e2['id'], 'version' => $e2['version'] ], ceTmp( cePdf() ), [], [ 'token' => '' ] )[0] === 403 && $state12() === $state12d );
+ceQuiet( 'no warning or notice of PHP was raised by the refusals' );
+
+echo "\nThe attachments: five at most, and the numbers of the files\n";
+
+$e5 = ceMake( $w12, $o12, [ 'subject' => 'Five' ] );
+$stay12 = [];
+
+for( $i = 1; $i <= 5; $i++ ) {
+
+	$sent = cePdf();
+	[ $status, $body ] = ceAttach( $w12, $o12, $e5, $sent, [ 'name' => "n$i.pdf" ] );
+	$stay12[$i] = [ $status, $body['file']['id'] ?? 0, $sent ];
+	$e5 = $body['entry'] ?? $e5;
+}
+
+$before12 = $state12();
+check( 'an entry has five files at most: the five are taken, with the version of the entry one more each time', array_column( $stay12, 0 ) === [ 200, 200, 200, 200, 200 ] && $e5['version'] === 6 && count( $e5['files'] ) === 5 );
+check( 'the sixth file is refused 409 crm_expenses_file_limit with the number five, and nothing is written - not a row, not a file on the disk, not a version', $word12( ceUpload( $w12, $o12, [ 'id' => $e5['id'], 'version' => $e5['version'] ], ceTmp( cePdf() ) ) ) === '409 crm_expenses_file_limit file'
+	&& ( ceUpload( $w12, $o12, [ 'id' => $e5['id'], 'version' => $e5['version'] ], ceTmp( cePdf() ) )[1]['params'] ?? [] ) === [ \Nino\Modules\CrmExpenses\Receipts::MAX ] && $state12() === $before12 );
+
+$five12 = static fn( int $n ): string => $year12. $e5['number']. '-'. $n. '.pdf';
+$take12 = static fn( array $entry, int $file ): array => ceBody( $w12, $o12, 'crm-expenses/file-remove', [ 'id' => $entry['id'], 'file' => $file, 'version' => $entry['version'] ] );
+$answer12 = $take12( $e5, $stay12[5][1] );
+$e5 = $answer12['entry'] ?? $e5;
+check( 'a file is taken from an entry: the row, the file on the disk and one number of the list of files go, the version is one more, and the other four are as they were', ( $answer12['removed'] ?? false ) === true && $e5['version'] === 7 && count( $e5['files'] ) === 4 && is_file( ceAbs( $w12, $five12( 5 ) ) ) === false
+	&& array_filter( [ 1, 2, 3, 4 ], static fn( int $n ): bool => file_get_contents( ceAbs( $w12, $five12( $n ) ) ) !== $stay12[$n][2] ) === [] && count( array_filter( ceFiles( $w12 ), static fn( array $row ): bool => $row['entry_id'] === $e5['id'] ) ) === 4 );
+check( 'the line of the log for it has the number of the entry and no name of a file', count( array_filter( ceLog( $w12 ), static fn( string $line ): bool => str_contains( $line, 'Removed a file from entry '. $e5['number'] ) ) ) === 1 && array_filter( ceLog( $w12 ), static fn( string $line ): bool => str_contains( $line, 'n5.pdf' ) ) === [] );
+
+$new12 = cePdf();
+[ $status, $body ] = ceAttach( $w12, $o12, $e5, $new12, [ 'name' => 'replaced.pdf' ] );
+$e5 = $body['entry'] ?? $e5;
+check( 'after a file was taken the entry takes another: the limit counts files, and the number is the one that was free - the file of the new row is at the name the old one had and holds the new bytes', $status === 200 && file_get_contents( ceAbs( $w12, $five12( 5 ) ) ) === $new12 && count( $e5['files'] ) === 5 );
+
+// Files that lie where a number was given before: a file that a process left when it died before it deleted it, and one that a restored backup brings back
+$take12( $e5, (int) end( $e5['files'] )['id'] );
+$e5 = ceBody( $w12, $o12, 'crm-expenses/get', [ 'id' => $e5['id'] ] )['entry'];
+ceLay( $w12, $year12. $e5['number']. '-5.jpg', 'left behind, a JPEG' );
+ceLay( $w12, $year12. $e5['number']. '-6.pdf', 'left behind, a PDF' );
+$mine12 = cePdf();
+[ $status, $body ] = ceAttach( $w12, $o12, $e5, $mine12, [ 'name' => 'seven.pdf' ] );
+$e5 = $body['entry'] ?? $e5;
+check( 'a number that has a file on the disk - whatever its type - is given to no second file: the file goes to the next free number, and the files that lay there are as they were', $status === 200 && ( ceFiles( $w12 )[count( ceFiles( $w12 ) ) - 1]['path'] ?? '' ) === $five12( 7 ) && file_get_contents( ceAbs( $w12, $five12( 7 ) ) ) === $mine12
+	&& file_get_contents( ceAbs( $w12, $year12. $e5['number']. '-5.jpg' ) ) === 'left behind, a JPEG' && file_get_contents( ceAbs( $w12, $year12. $e5['number']. '-6.pdf' ) ) === 'left behind, a PDF' );
+
+// A row whose file is gone from the disk keeps its number: the next file does not take it, whatever lies at the names below it
+$e5 = $take12( $e5, (int) end( $e5['files'] )['id'] )['entry'] ?? $e5;
+unlink( ceAbs( $w12, $five12( 3 ) ) );
+$rowsBefore = array_column( ceRows( $w12, 'SELECT path FROM entry_files WHERE entry_id = '. $e5['id'] ), 'path' );
+[ $status, $body ] = ceAttach( $w12, $o12, $e5, cePdf(), [ 'name' => 'nine.pdf' ] );
+$rowsAfter = array_column( ceRows( $w12, 'SELECT path FROM entry_files WHERE entry_id = '. $e5['id'] ), 'path' );
+$e5 = $body['entry'] ?? $e5;
+check( 'a row whose file is gone from the disk keeps its number: the next file is numbered after the highest number the rows have - not after the first name that is free - and two rows never have one path', $status === 200 && count( $rowsAfter ) === count( $rowsBefore ) + 1 && count( array_unique( $rowsAfter ) ) === count( $rowsAfter )
+	&& array_values( array_diff( $rowsAfter, $rowsBefore ) ) === [ $five12( 7 ) ] );
+
+$other12 = ceMake( $w12, $o12, [ 'subject' => 'Another' ] );
+[ , $bodyOther ] = ceAttach( $w12, $o12, $other12, cePdf() );
+$otherFile = (int) ( $bodyOther['file']['id'] ?? 0 );
+$otherEntry = $bodyOther['entry'] ?? $other12;
+$state12e = $state12();
+$errors12 = [
+	'a file that is none' => $word12( cePost( $w12, $o12, 'crm-expenses/file-remove', [ 'id' => $e5['id'], 'file' => 999999, 'version' => $e5['version'] ] ) ),
+	'a file of another entry' => $word12( cePost( $w12, $o12, 'crm-expenses/file-remove', [ 'id' => $e5['id'], 'file' => $otherFile, 'version' => $e5['version'] ] ) ),
+	'a file with no number' => $word12( cePost( $w12, $o12, 'crm-expenses/file-remove', [ 'id' => $e5['id'], 'version' => $e5['version'] ] ) ),
+	'an old version' => $word12( cePost( $w12, $o12, 'crm-expenses/file-remove', [ 'id' => $e5['id'], 'file' => $e5['files'][0]['id'], 'version' => 1 ] ) ),
+	'no version' => $word12( cePost( $w12, $o12, 'crm-expenses/file-remove', [ 'id' => $e5['id'], 'file' => $e5['files'][0]['id'] ] ) ),
+	'an entry that is not there' => $word12( cePost( $w12, $o12, 'crm-expenses/file-remove', [ 'id' => 999999, 'file' => 1, 'version' => 1 ] ) ),
+	'a cancelled entry' => $word12( cePost( $w12, $o12, 'crm-expenses/file-remove', [ 'id' => $void12['id'], 'file' => 1, 'version' => 1 ] ) ),
+];
+check( 'a file is not taken that is none, that belongs to another entry, with an old version or no version, from an entry that is not there or cancelled: each has its code, and nothing is written - the file of the other entry stays', $errors12 === [ 'a file that is none' => '404 crm_expenses_file_unknown file', 'a file of another entry' => '404 crm_expenses_file_unknown file', 'a file with no number' => '400 crm_expenses_id file',
+	'an old version' => '409 crm_expenses_changed', 'no version' => '400 crm_expenses_format version', 'an entry that is not there' => '404 crm_expenses_unknown id', 'a cancelled entry' => '409 crm_expenses_void' ] && $state12() === $state12e );
+$denied12 = [];
+
+foreach( [ 'plain@example.org', 'crm@example.org', 'panel@example.org' ] as $mail )
+	$denied12[] = $word12( cePost( $w12, $S12[$mail], 'crm-expenses/file-remove', [ 'id' => $e5['id'], 'file' => $e5['files'][0]['id'], 'version' => $e5['version'] ] ) );
+
+check( 'an account without one of the two permissions does not take a file: 403 not_allowed, and nothing is written', ceUnique( $denied12 ) === [ '403 not_allowed' ] && $state12() === $state12e );
+
+echo "\nThe attachments: the entry is deleted, the year is handed over\n";
+
+$del = $e5;
+$paths12 = array_map( static fn( array $row ): string => $row['path'], array_filter( ceFiles( $w12 ), static fn( array $row ): bool => $row['entry_id'] === $del['id'] ) );
+$deleted = cePost( $w12, $o12, 'crm-expenses/delete', [ 'id' => $del['id'], 'version' => $del['version'] ] );
+check( 'an entry that no handover covers is deleted for good with its files: the rows of the files and of the entry and each file on the disk are gone - the stray files that lay at other numbers of it are none of the entry and stay', $deleted[0] === 200 && ( $deleted[1]['deleted'] ?? false ) === true && ceRows( $w12, 'SELECT id FROM entry_files WHERE entry_id = '. $del['id'] ) === []
+	&& $paths12 !== [] && array_filter( $paths12, static fn( string $path ): bool => file_exists( ceAbs( $w12, $path ) ) === true ) === [] && is_file( ceAbs( $w12, $year12. $del['number']. '-5.jpg' ) ) === true && ceRows( $w12, 'SELECT id FROM entry_files WHERE entry_id = '. $otherEntry['id'] ) !== [] );
+check( 'the line of the log for it names the number and no file', array_filter( ceLog( $w12 ), static fn( string $line ): bool => str_contains( $line, 'Deleted entry '. $del['number'] ) ) !== [] && array_filter( ceLog( $w12 ), static fn( string $line ): bool => str_contains( $line, '.pdf' ) || str_contains( $line, 'replaced' ) ) === [] );
+
+ceTry( $w12, 'DELETE FROM handovers' );
+ceTry( $w12, 'INSERT INTO handovers ( year, at, by, entries, income, expenses ) VALUES ( 2027, \'2027-03-09T00:00:00Z\', \'x\', 1, 0, 0 )' );
+$e6 = ceMake( $w12, $o12, [ 'subject' => 'After an early handover' ] );
+[ , $body ] = ceAttach( $w12, $o12, $e6, cePdf(), [ 'name' => 'six.pdf' ] );
+$e6 = $body['entry'] ?? $e6;
+$e6b = ceBody( $w12, $o12, 'crm-expenses/file-remove', [ 'id' => $e6['id'], 'file' => $e6['files'][0]['id'], 'version' => $e6['version'] ] );
+check( 'a handover that came before the entry was made does not cover it: its file is taken', ( $e6b['removed'] ?? false ) === true && ( $e6b['entry']['files'] ?? [ 1 ] ) === [] );
+ceTry( $w12, 'DELETE FROM handovers' );
+$e7 = ceMake( $w12, $o12, [ 'subject' => 'To be handed over' ] );
+$sevenBytes = cePdf();
+[ , $body ] = ceAttach( $w12, $o12, $e7, $sevenBytes, [ 'name' => 'seven.pdf' ] );
+$e7 = $body['entry'] ?? $e7;
+ceTry( $w12, 'INSERT INTO handovers ( year, at, by, entries, income, expenses ) VALUES ( 2027, \'2027-03-11T00:00:00Z\', \'x\', 1, 0, 0 )' );
+$state12f = $state12();
+$handed = cePost( $w12, $o12, 'crm-expenses/file-remove', [ 'id' => $e7['id'], 'file' => $e7['files'][0]['id'], 'version' => $e7['version'] ] );
+check( 'a handover of the year that came after the entry was made keeps its files: taking one is 409 crm_expenses_handed_over, and the row, the file and the version are as they were', $word12( $handed ) === '409 crm_expenses_handed_over file' && $state12() === $state12f
+	&& file_get_contents( ceAbs( $w12, ceFiles( $w12 )[count( ceFiles( $w12 ) ) - 1]['path'] ) ) === $sevenBytes );
+[ $status, $body ] = ceAttach( $w12, $o12, $e7, cePdf(), [ 'name' => 'eight.pdf' ] );
+$e7 = $body['entry'] ?? $e7;
+check( 'a file may still be added to an entry of a year that was handed over, as a change may', $status === 200 && count( $e7['files'] ?? [] ) === 2 );
+$voided = cePost( $w12, $o12, 'crm-expenses/delete', [ 'id' => $e7['id'], 'version' => $e7['version'] ] );
+check( 'deleting such an entry cancels it, and its files and the rows of them stay: 200 voided, two files on the disk', ( $voided[1]['voided'] ?? false ) === true && count( ceRows( $w12, 'SELECT id FROM entry_files WHERE entry_id = '. $e7['id'] ) ) === 2
+	&& array_filter( ceRows( $w12, 'SELECT path FROM entry_files WHERE entry_id = '. $e7['id'] ), static fn( array $row ): bool => is_file( ceAbs( $w12, $row['path'] ) ) === false ) === [] );
+ceTry( $w12, 'DELETE FROM handovers' );
+ceQuiet( 'no warning or notice of PHP was raised by the numbers, the deletions and the handovers' );
+
+echo "\nThe attachments: the list and the filter\n";
+
+[ $w13, $S13 ] = ceWorld( 'filter' );
+$o13 = $S13['books@example.org'];
+$expecting = array_values( array_filter( \Nino\Modules\CrmExpenses\Categories::all(), static fn( array $category ): bool => $category['kind'] === 'expense' && $category['receipt'] === true ) )[0]['key'];
+$without = array_values( array_filter( \Nino\Modules\CrmExpenses\Categories::all(), static fn( array $category ): bool => $category['kind'] === 'expense' && $category['receipt'] === false ) )[0]['key'];
+$incomeKey = array_values( array_filter( \Nino\Modules\CrmExpenses\Categories::all(), static fn( array $category ): bool => $category['kind'] === 'income' && $category['receipt'] === true ) )[0]['key'];
+$a13 = ceMake( $w13, $o13, [ 'subject' => 'No file', 'category' => $expecting ] );
+$b13 = ceMake( $w13, $o13, [ 'subject' => 'Has a file', 'category' => $expecting ] );
+$c13 = ceMake( $w13, $o13, [ 'subject' => 'Expects none', 'category' => $without ] );
+$d13 = ceMake( $w13, $o13, [ 'subject' => 'Income, no file', 'kind' => 'income', 'category' => $incomeKey ] );
+$f13 = ceMake( $w13, $o13, [ 'subject' => 'Cancelled, no file', 'category' => $expecting ] );
+ceTry( $w13, 'UPDATE entries SET state = \'void\' WHERE id = '. $f13['id'] );
+ceAttach( $w13, $o13, $b13, cePdf() );
+$subjects13 = static fn( array $filter ): array => ( static function() use ( $w13, $o13, $filter ): array { $rows = array_column( ceBody( $w13, $o13, 'crm-expenses/list', [ 'year' => 2027 ] + $filter )['rows'] ?? [], 'subject' ); sort( $rows ); return $rows; } )();
+check( 'the filter without a file lists the entries whose category expects a file and that have none - an entry with a file and one whose category expects none are not in it', $subjects13( [ 'files' => 'none' ] ) === [ 'Cancelled, no file', 'Income, no file', 'No file' ] );
+check( 'it works with the other filters: the state, the kind', $subjects13( [ 'files' => 'none', 'state' => 'active' ] ) === [ 'Income, no file', 'No file' ] && $subjects13( [ 'files' => 'none', 'kind' => 'expense' ] ) === [ 'Cancelled, no file', 'No file' ] && count( $subjects13( [] ) ) === 5 );
+check( 'the sums are of the entries the filter lists, and a list without the filter has the count of files of each entry', ( ceBody( $w13, $o13, 'crm-expenses/list', [ 'year' => 2027, 'files' => 'none' ] )['sums']['count'] ?? 0 ) === 3
+	&& ( static function() use ( $w13, $o13 ): array { $counts = array_column( ceBody( $w13, $o13, 'crm-expenses/list', [ 'year' => 2027 ] )['rows'] ?? [], 'files', 'subject' ); ksort( $counts ); return $counts; } )() === [ 'Cancelled, no file' => 0, 'Expects none' => 0, 'Has a file' => 1, 'Income, no file' => 0, 'No file' => 0 ] );
+$bad13 = [];
+
+foreach( [ 'all', '', 1, true, null, [ 'none' ], 'NONE' ] as $value )
+	$bad13[] = $word12( cePost( $w13, $o13, 'crm-expenses/list', [ 'year' => 2027, 'files' => $value ] ) );
+
+check( 'a value of the filter that is none - another word, an empty one, a number, a flag, null, a list - is 400 crm_expenses_filter with the field files: an empty choice is no filter', ceUnique( $bad13 ) === [ '400 crm_expenses_filter files' ] );
+check( 'a category is expected to have a file or not as the list of the code says: every category answers it, and the surface is given it with the others', array_filter( \Nino\Modules\CrmExpenses\Categories::all(), static fn( array $category ): bool => is_bool( $category['receipt'] ) === false ) === []
+	&& \Nino\Modules\CrmExpenses\Categories::expecting() === array_column( array_filter( \Nino\Modules\CrmExpenses\Categories::all(), static fn( array $category ): bool => $category['receipt'] === true ), 'key' ) && in_array( $without, \Nino\Modules\CrmExpenses\Categories::expecting(), true ) === false );
+
+echo "\nThe attachments: the route\n";
+
+$rows12 = array_values( array_filter( ceFiles( $w12 ), static fn( array $row ): bool => $row['entry_id'] === $e12['id'] ) );
+$id12 = static fn( string $type ): int => (int) array_values( array_filter( $rows12, static fn( array $row ): bool => $row['type'] === $type ) )[0]['id'];
+$types12 = [ 'pdf' => [ 'application/pdf', 'inline' ], 'png' => [ 'image/png', 'inline' ], 'jpg' => [ 'image/jpeg', 'inline' ], 'xml' => [ 'application/octet-stream', 'attachment' ] ];
+$route12 = [];
+$expectedRoute = [];
+$headers12 = [];
+
+foreach( $types12 as $type => [ $mime, $how ] ) {
+
+	[ $status, $headers, $body ] = ceReceipt( $w12, $id12( $type ), $o12 );
+	[ $statusSaved, $headersSaved ] = ceReceipt( $w12, $id12( $type ), $o12, '?download=1' );
+	$n = array_search( $type, array_keys( $bytes12 ), true ) + 1;
+	$route12[$type] = [ $status, $body === $bytes12[$type], $headers['Content-Type'] ?? '', $headers['Content-Disposition'] ?? '', $statusSaved, $headersSaved['Content-Disposition'] ?? '' ];
+	$headers12[$type] = [ $headers, $headersSaved ];
+	$expectedRoute[$type] = [ 200, true, $mime, $how. '; filename="'. $e12['number']. '-'. $n. '.'. $type. '"', 200, 'attachment; filename="'. $e12['number']. '-'. $n. '.'. $type. '"' ];
+}
+
+check( 'the route hands out each file to the account that has both permissions: the bytes that were sent, the type of the row (an XML file as application/octet-stream), shown for a PDF and the pictures and saved for the XML file, saved for all with download=1, and under the number of the entry and of the file - never the name of the browser', $route12 === $expectedRoute );
+check( 'every answer of it - a file, with or without download=1 - is not stored, never read as another type, and a page that may load nothing and has no origin', array_filter( array_merge( ...array_values( $headers12 ) ), static fn( array $headers ): bool => ( $headers['Cache-Control'] ?? '' ) !== 'private, no-store' || ( $headers['X-Content-Type-Options'] ?? '' ) !== 'nosniff' || ( $headers['Content-Security-Policy'] ?? '' ) !== "default-src 'none'; sandbox" ) === [] );
+
+$pdfId = $id12( 'pdf' );
+$unknown12 = ceReceipt( $w12, 999999, $o12 );
+$sameAs = [];
+
+foreach( [ 'a visitor' => [ $pdfId, null ], 'an account with the permission of the CRM alone' => [ $pdfId, $S12['crm@example.org'] ], 'an account with the permission of the package alone' => [ $pdfId, $S12['panel@example.org'] ], 'an account with none' => [ $pdfId, $S12['plain@example.org'] ],
+	'an id that is not a number' => [ 'abc', $o12 ], 'an id of 0' => [ '0', $o12 ], 'an id with a zero in front' => [ '0'. $pdfId, $o12 ], 'an id with a letter behind it' => [ $pdfId. 'x', $o12 ], 'an id of eleven digits' => [ '12345678901', $o12 ] ] as $who => [ $id, $session ] )
+	$sameAs[$who] = ceReceipt( $w12, $id, $session ) === $unknown12;
+
+check( 'the route says the same - 404, with the same headers and the same body - to a visitor, to an account that lacks one of the two permissions, for an id that is none and for a file nobody has: it says nothing of what exists', $unknown12[0] === 404 && array_keys( array_filter( $sameAs, static fn( bool $same ): bool => $same === false ) ) === [] );
+check( 'and the 404 has the headers of the route too', ( $unknown12[1]['Content-Security-Policy'] ?? '' ) === "default-src 'none'; sandbox" && ( $unknown12[1]['X-Content-Type-Options'] ?? '' ) === 'nosniff' && ( $unknown12[1]['Cache-Control'] ?? '' ) === 'private, no-store' );
+$hostRequest = ceRequest( $w12, $o12 );
+check( 'the route is the owner\'s on the host of the CRM and on no other: it is a path of the CRM and it is not one that is shared with the other hosts of the project', \Nino\Modules\Crm\Hosts::page( '/crm/receipt/1' ) === true && \Nino\Modules\Crm\Hosts::shared( $hostRequest, '/crm/receipt/1' ) === false );
+
+$pdfRow = array_values( array_filter( $rows12, static fn( array $row ): bool => $row['type'] === 'pdf' ) )[0];
+$pdfFile = ceAbs( $w12, $pdfRow['path'] );
+$pdfBytes = (string) file_get_contents( $pdfFile );
+file_put_contents( $pdfFile, substr_replace( $pdfBytes, 'X', 12, 1 ) );
+$changed12 = ceReceipt( $w12, $pdfId, $o12 );
+check( 'a file that was changed by hand is not handed out - same size, one byte other: 409, and nothing of its bytes is in the answer', $changed12[0] === 409 && str_contains( $changed12[2], 'X' ) === false && str_contains( $changed12[2], '%PDF' ) === false && ( $changed12[1]['Content-Security-Policy'] ?? '' ) === "default-src 'none'; sandbox" );
+file_put_contents( $pdfFile, $pdfBytes );
+check( 'and is handed out when its bytes are the ones of the row', ceReceipt( $w12, $pdfId, $o12 )[0] === 200 );
+unlink( $pdfFile );
+$missing12 = ceReceipt( $w12, $pdfId, $o12 );
+$wordMissing = (string) ( ( include dirname( __DIR__ ). '/Surface/text/de_DE.php' )['error.crm_expenses_file_missing'] ?? '' );
+check( 'a file that is not there is 409 with the sentence that says so - the row stands, and no other file is sent', $missing12[0] === 409 && $missing12[2] === $wordMissing && $wordMissing !== '' );
+$warnings12 = ninoWarnings();
+check( 'and it is a warning of PHP that names the entry', count( array_filter( $warnings12, static fn( mixed $line ): bool => str_contains( (string) json_encode( $line ), $e12['number'] ) ) ) >= 1 );
+file_put_contents( $pdfFile, $pdfBytes );
+ceTry( $w12, 'INSERT INTO entry_files ( entry_id, path, sha256, bytes, type, name, created ) VALUES ( '. $e12['id']. ', \'receipts/2027/hand.pdf\', :hash, 3, \'pdf\', \'hand.pdf\', \'2027-03-10T10:00:00Z\' )', [ 'hash' => hash( 'sha256', 'hand' ) ] );
+$handRow = (int) ceRows( $w12, 'SELECT id FROM entry_files WHERE path = \'receipts/2027/hand.pdf\'' )[0]['id'];
+$outside = ceLay( $w12, '/receipts/2027/hand.pdf', 'hand' );
+check( 'a row whose path is not one the package writes - made by hand - is not handed out, whatever lies there: 404', ceReceipt( $w12, $handRow, $o12 )[0] === 404 );
+ceTry( $w12, 'DELETE FROM entry_files WHERE id = '. $handRow );
+unlink( $outside );
+$gone12 = $take12( ceBody( $w12, $o12, 'crm-expenses/get', [ 'id' => $e12['id'] ] )['entry'], $id12( 'png' ) );
+check( 'a file whose row is gone is a file nobody has: the same 404 as for an id that is none, and the other files of the entry are handed out as before', ( $gone12['removed'] ?? false ) === true && ceReceipt( $w12, $id12( 'png' ), $o12 ) === $unknown12 && ceReceipt( $w12, $id12( 'jpg' ), $o12 )[0] === 200 );
+ceQuiet( 'no warning or notice of PHP was raised by the route' );
+
+echo "\nThe attachments: a process that died, a name that is taken\n";
+
+$e8 = ceMake( $w12, $o12, [ 'subject' => 'Died after the commit' ] );
+$died12 = cePdf();
+$tmp12 = ceTmp( $died12 );
+$a8 = ceRequest( $w12, $o12 );
+$staged12 = \Nino\Modules\CrmExpenses\Receipts::stage( $a8, $tmp12, $e8['year'], $e8['number'] );
+$made8 = $staged12 === null ? [] : \Nino\Modules\CrmExpenses\Entries::addFile( $a8, $e8['id'], $e8['version'], $staged12 + [ 'type' => 'pdf', 'name' => 'died.pdf', 'year' => $e8['year'], 'number' => $e8['number'] ] );
+\Nino\Modules\Crm\Db::close( $a8 );
+$lying12 = array_values( array_filter( ceLying( $w12 ), static fn( string $name ): bool => str_contains( $name, $e8['number'] ) ) );
+check( 'a process that dies between the commit and the name leaves the row and the file under a pending name: the number of the entry, then .pending- and twelve hexadecimal digits - and no file at the name of the row', isset( $made8['path'] ) === true && count( $lying12 ) === 1 && preg_match( '~^/2027/'. $e8['number']. '\.pending-[0-9a-f]{12}$~D', $lying12[0] ) === 1
+	&& is_file( ceAbs( $w12, $made8['path'] ) ) === false );
+[ $status, , $served ] = ceReceipt( $w12, (int) ( $made8['file']['id'] ?? 0 ), $o12 );
+check( 'the first request for such a file gives it its name and hands it out: the bytes are the ones that were sent, the file lies at the name of its row, and no pending file is left', $status === 200 && $served === $died12 && is_file( ceAbs( $w12, (string) ( $made8['path'] ?? '' ) ) ) === true
+	&& array_filter( ceLying( $w12 ), static fn( string $name ): bool => str_contains( $name, '.pending-' ) ) === [] );
+
+// A pending file beside a row that is not the file of the row - another hash - gets no name, and the route hands out none of its bytes
+$e11 = ceMake( $w12, $o12, [ 'subject' => 'A foreign pending file' ] );
+$own11 = cePdf();
+$a11b = ceRequest( $w12, $o12 );
+$staged11 = \Nino\Modules\CrmExpenses\Receipts::stage( $a11b, ceTmp( $own11 ), $e11['year'], $e11['number'] );
+$made11 = $staged11 === null ? [] : \Nino\Modules\CrmExpenses\Entries::addFile( $a11b, $e11['id'], $e11['version'], $staged11 + [ 'type' => 'pdf', 'name' => 'own.pdf', 'year' => $e11['year'], 'number' => $e11['number'] ] );
+\Nino\Modules\Crm\Db::close( $a11b );
+// The pending file of the row is taken away and another one, with other bytes, lies in its place
+unlink( $staged11['pending'] ?? '' );
+$foreign11 = ceLay( $w12, '/data/crm/receipts/2027/'. $e11['number']. '.pending-ffffffffffff', 'foreign bytes, not the file of the row' );
+$route11 = ceReceipt( $w12, (int) ( $made11['file']['id'] ?? 0 ), $o12 );
+ninoWarnings();
+check( 'a pending file whose hash is not the one of the row gets no name: the route is 409 and none of its bytes is in the answer, no file lies at the name of the row, and the pending file is left as it was', $route11[0] === 409 && str_contains( $route11[2], 'foreign' ) === false
+	&& is_file( ceAbs( $w12, (string) ( $made11['path'] ?? '' ) ) ) === false && is_file( $foreign11 ) === true && file_get_contents( $foreign11 ) === 'foreign bytes, not the file of the row' );
+unlink( $foreign11 );
+
+// A file that was staged and never got a row: the process died before the transaction
+$pend = static fn( string $hex, string $bytes, int $age ): string => ( static function() use ( $w12, $hex, $bytes, $age ): string { $file = ceLay( $w12, '/data/crm/receipts/2027/B2027-0900.pending-'. $hex, $bytes ); touch( $file, time() - $age ); return $file; } )();
+$old12 = $pend( 'aaaaaaaaaaaa', 'staged, old, and no row has it', 7200 );
+$young12 = $pend( 'bbbbbbbbbbbb', 'staged, young, and no row has it', 10 );
+$known12 = $pend( 'cccccccccccc', $died12, 7200 );
+$odd12 = ceLay( $w12, '/data/crm/receipts/2027/notes.txt', 'mine' );
+touch( $odd12, time() - 7200 );
+$e9 = ceMake( $w12, $o12, [ 'subject' => 'Purges' ] );
+ceAttach( $w12, $o12, $e9, cePdf() );
+check( 'the next upload deletes what no row waits for and is older than an hour: the old pending file that no row has the hash of is gone, the young one stays - it may be written at this moment - and so does the old one whose hash a row holds, and a file that is no pending file', is_file( $old12 ) === false
+	&& is_file( $young12 ) === true && is_file( $known12 ) === true && is_file( $odd12 ) === true );
+unlink( $young12 );
+unlink( $known12 );
+unlink( $odd12 );
+
+$a10 = ceRequest( $w12, $o12 );
+$publish = static function( string $path, string $bytes, string $heldBytes ) use ( &$a10, $w12 ): array {
+
+	$hash = hash( 'sha256', $bytes );
+	$pending = ceLay( $w12, '/data/crm/receipts/2027/B2027-0901.pending-dddddddddddd', $bytes );
+	$final = ceLay( $w12, $path, $heldBytes );
+	$answer = \Nino\Modules\CrmExpenses\Receipts::publish( $a10, $path, $pending, $hash );
+
+	return [ $answer, file_get_contents( $final ), is_file( $pending ) ];
+};
+check( 'a file is never replaced: where another file lies at the name publish() says no, the file at the name is as it was, and the pending file stays', $publish( '/data/crm/receipts/2027/B2027-0901-1.pdf', 'new bytes', 'the file that lies there' ) === [ false, 'the file that lies there', true ] );
+unlink( ceAbs( $w12, '/data/crm/receipts/2027/B2027-0901.pending-dddddddddddd' ) );
+check( 'where the file at the name is the one with the hash that was stored - another process was first - publish() says yes and takes the pending file away', $publish( '/data/crm/receipts/2027/B2027-0901-2.pdf', 'same bytes', 'same bytes' ) === [ true, 'same bytes', false ] );
+check( 'a path that is none is refused by publish() and by settle(): a path the package does not write names no file', \Nino\Modules\CrmExpenses\Receipts::publish( $a10, '/data/crm/pdf/2027/x.pdf', ceLay( $w12, '/data/crm/receipts/2027/B2027-0902.pending-eeeeeeeeeeee', 'x' ), hash( 'sha256', 'x' ) ) === false
+	&& \Nino\Modules\CrmExpenses\Receipts::settle( $a10, '/data/crm/receipts/../x.pdf', hash( 'sha256', 'x' ) ) === false && \Nino\Modules\CrmExpenses\Receipts::settle( $a10, '/data/crm/receipts/2027/B2027-0902-1.pdf', 'not a hash' ) === false );
+unlink( ceAbs( $w12, '/data/crm/receipts/2027/B2027-0902.pending-eeeeeeeeeeee' ) );
+ninoWarnings();
+\Nino\Modules\Crm\Db::close( $a10 );
+
+// The name of the file is taken between the check and the link: another file is at the name when the transaction is committed
+$taken12 = [];
+$occupy12 = static function( array &$a ) use ( &$taken12 ): void {
+
+	$connection = \Nino\Modules\Crm\Db::pdo( $a );
+	$take = static function( string $path ) use ( &$a, &$taken12 ): int {
+
+		$file = \Nino\Filesystem::path( $a, $path );
+		file_put_contents( $file, 'somebody else' );
+		$taken12[] = $file;
+
+		return 0;
+	};
+
+	method_exists( $connection, 'createFunction' ) === true ? $connection->createFunction( 'ce_occupy', $take ) : $connection->sqliteCreateFunction( 'ce_occupy', $take );
+	$connection->exec( 'CREATE TEMP TRIGGER ce_occupy AFTER INSERT ON entry_files BEGIN SELECT ce_occupy( NEW.path ); END' );
+};
+$e10 = ceMake( $w12, $o12, [ 'subject' => 'The name is taken' ] );
+$taken12bytes = cePdf();
+ninoWarnings();
+[ $status, $body ] = ceUpload( $w12, $o12, [ 'id' => $e10['id'], 'version' => $e10['version'] ], ceTmp( $taken12bytes ), [ 'name' => 'taken.pdf' ], [ 'hook' => $occupy12 ] );
+$warned12 = ninoWarnings();
+$row10 = ceFiles( $w12 )[count( ceFiles( $w12 ) ) - 1];
+check( 'where the file cannot be given its name the upload is answered as made - the row stands, 200 - and a warning of PHP says that the file has not got its name; the file that lies at the name is not replaced', $status === 200 && ( $body['entry']['files'][0]['name'] ?? '' ) === 'taken.pdf' && $row10['entry_id'] === $e10['id']
+	&& count( array_filter( $warned12, static fn( mixed $line ): bool => str_contains( (string) json_encode( $line ), 'has not got its name' ) ) ) === 1 && file_get_contents( ceAbs( $w12, $row10['path'] ) ) === 'somebody else' );
+$route10 = ceReceipt( $w12, (int) $row10['id'], $o12 );
+ninoWarnings();
+check( 'such a row is never handed out as the file of another: the hash of what lies at the name is not the one of the row, 409, and the bytes of neither are in the answer', $route10[0] === 409 && str_contains( $route10[2], 'somebody else' ) === false && str_contains( $route10[2], '%PDF' ) === false );
+unlink( ceAbs( $w12, $row10['path'] ) );
+$route10b = ceReceipt( $w12, (int) $row10['id'], $o12 );
+check( 'and once the name is free the pending file is given it by the first request that finds it, and is handed out', $route10b[0] === 200 && $route10b[2] === $taken12bytes && array_filter( ceLying( $w12 ), static fn( string $name ): bool => str_contains( $name, $e10['number']. '.pending-' ) ) === [] );
+ceQuiet( 'no warning or notice of PHP was raised by what was left and what was taken' );
+
+echo "\nTwo processes: the same file, a file and a delete\n";
+
+$race12 = static function( int $files ) use ( $w12, $o12 ): array {
+
+	$entry = ceMake( $w12, $o12, [ 'subject' => 'Race '. random_int( 1, 1000000 ) ] );
+
+	for( $i = 0; $i < $files; $i++ )
+		$entry = ceAttach( $w12, $o12, $entry, cePdf() )[1]['entry'] ?? $entry;
+
+	return $entry;
+};
+$rounds12 = [];
+
+for( $round = 1; $round <= 3; $round++ ) {
+
+	$entry = $race12( 4 );
+	$answers = ceRace( $features, $w12, [
+		[ $o12, [ [ 'crm-expenses/file-add', [ 'id' => $entry['id'], 'version' => $entry['version'] ], [ 'file' => ceTmp( cePdf() ) ] ] ], [ 'hold' => 'update' ] ],
+		[ $o12, [ [ 'crm-expenses/file-add', [ 'id' => $entry['id'], 'version' => $entry['version'] ], [ 'file' => ceTmp( cePdf() ) ] ] ], [ 'afterHeld' => true ] ],
+	], $hold );
+	$paths = array_column( ceRows( $w12, 'SELECT path FROM entry_files WHERE entry_id = '. $entry['id'] ), 'path' );
+	$rounds12[$round] = [ $answers[0][0][0] ?? 0, $answers[0][0][9] ?? 0, $answers[1][0][0] ?? 0, $answers[1][0][1] ?? '', count( $paths ), count( array_unique( $paths ) ), array_filter( $paths, static fn( string $path ): bool => is_file( ceAbs( $w12, $path ) ) === false ),
+		array_filter( ceLying( $w12 ), static fn( string $name ): bool => str_contains( $name, $entry['number']. '.pending-' ) ), (int) ceRows( $w12, 'SELECT version FROM entries WHERE id = '. $entry['id'] )[0]['version'] ];
+}
+
+$expectedRounds12 = [];
+
+foreach( [ 1, 2, 3 ] as $round )
+	$expectedRounds12[$round] = [ 200, 5, 409, 'crm_expenses_changed', 5, 5, [], [], 6 ];
+
+check( 'two uploads to one entry from one version at once - the second waits for the lock the first holds - are one file: the first is made, the second is refused 409 crm_expenses_changed, and the entry has five files with five names, all on the disk, and none under a pending name, in each of three rounds', $rounds12 === $expectedRounds12 );
+
+if( $rounds12 !== $expectedRounds12 )
+	echo '        '. json_encode( $rounds12 ). "\n";
+
+$entry = $race12( 2 );
+$answers = ceRace( $features, $w12, [
+	[ $o12, [ [ 'crm-expenses/delete', [ 'id' => $entry['id'], 'version' => $entry['version'] ] ] ], [ 'hold' => 'delete' ] ],
+	[ $o12, [ [ 'crm-expenses/file-add', [ 'id' => $entry['id'], 'version' => $entry['version'] ], [ 'file' => ceTmp( cePdf() ) ] ] ], [ 'afterHeld' => true ] ],
+], $hold );
+check( 'an upload that meets the delete of its entry is one after the other: the delete is made with the rows and the files, and the upload is 404 - no row, no file at a name and no pending file is left of either', ( $answers[0][0][0] ?? 0 ) === 200 && ( $answers[1][0][0] ?? 0 ) === 404 && ( $answers[1][0][1] ?? '' ) === 'crm_expenses_unknown'
+	&& ceRows( $w12, 'SELECT id FROM entry_files WHERE entry_id = '. $entry['id'] ) === [] && array_filter( ceLying( $w12 ), static fn( string $name ): bool => str_contains( $name, $entry['number'] ) ) === [] );
+
+// An upload and the cancelling of the entry: the entry is cancelled when the upload gets the lock, and the upload is refused for that and for no other reason
+ceTry( $w12, 'DELETE FROM handovers' );
+$entry = $race12( 1 );
+ceTry( $w12, 'INSERT INTO handovers ( year, at, by, entries, income, expenses ) VALUES ( 2027, \'2027-03-11T00:00:00Z\', \'x\', 1, 0, 0 )' );
+$answers = ceRace( $features, $w12, [
+	[ $o12, [ [ 'crm-expenses/delete', [ 'id' => $entry['id'], 'version' => $entry['version'] ] ] ], [ 'hold' => 'update' ] ],
+	[ $o12, [ [ 'crm-expenses/file-add', [ 'id' => $entry['id'], 'version' => $entry['version'] ], [ 'file' => ceTmp( cePdf() ) ] ] ], [ 'afterHeld' => true ] ],
+], $hold );
+ceTry( $w12, 'DELETE FROM handovers' );
+check( 'an upload that meets the cancelling of its entry is one after the other: the entry is cancelled and the upload is 409 crm_expenses_void, not a refusal for its version - and the entry has the one file it had, and no pending file lies beside it', ( $answers[0][0][0] ?? 0 ) === 200 && ( $answers[1][0][0] ?? 0 ) === 409 && ( $answers[1][0][1] ?? '' ) === 'crm_expenses_void'
+	&& count( ceRows( $w12, 'SELECT id FROM entry_files WHERE entry_id = '. $entry['id'] ) ) === 1 && array_filter( ceLying( $w12 ), static fn( string $name ): bool => str_contains( $name, $entry['number']. '.pending-' ) ) === [] );
+
+// Two processes of one account upload to one entry in a loop of two hundred posts, each reading the version just before it posts
+$loop = ceMake( $w12, $o12, [ 'subject' => 'The loop' ] );
+$posts = static fn(): array => array_map( static fn( int $i ): array => [ 'crm-expenses/file-add', [ 'id' => $loop['id'], 'version' => 1 ], [ 'file' => ceTmp( cePdf() ), 'fresh' => true ] ], range( 1, 100 ) );
+$answers = ceRace( $features, $w12, [ [ $o12, $posts() ], [ $o12, $posts() ] ] );
+$statuses12 = array_count_values( array_map( static fn( array $one ): string => $one[0]. ' '. $one[1], array_merge( $answers[0], $answers[1] ) ) );
+$paths12 = array_column( ceRows( $w12, 'SELECT path FROM entry_files WHERE entry_id = '. $loop['id'] ), 'path' );
+$hashes12 = array_column( ceRows( $w12, 'SELECT sha256 FROM entry_files WHERE entry_id = '. $loop['id'] ), 'sha256' );
+check( 'two processes that upload to one entry in a loop of 200 posts make five files at the most: every answer is a 200, a 409 for a version that is old or for the five files - the 200 are the files, no more and no fewer - the five names are five, each file is on the disk with the hash of its row, and no pending file is left', count( $answers[0] ) === 100 && count( $answers[1] ) === 100
+	&& array_diff( array_keys( $statuses12 ), [ '200 -', '409 crm_expenses_changed', '409 crm_expenses_file_limit' ] ) === [] && ( $statuses12['200 -'] ?? 0 ) === count( $paths12 ) && count( $paths12 ) === 5 && count( array_unique( $paths12 ) ) === 5 && array_filter( ceRows( $w12, 'SELECT path, sha256 FROM entry_files WHERE entry_id = '. $loop['id'] ), static fn( array $row ): bool => hash_file( 'sha256', ceAbs( $w12, $row['path'] ) ) !== $row['sha256'] ) === []
+	&& array_filter( ceLying( $w12 ), static fn( string $name ): bool => str_contains( $name, $loop['number'] ) && str_contains( $name, '.pending-' ) ) === [] && count( $hashes12 ) === 5 );
+
+if( ( $statuses12['200 -'] ?? 0 ) !== 5 )
+	echo '        '. json_encode( $statuses12 ). "\n";
+
+check( 'no process of the races of the files raised a warning or notice of PHP', ( $GLOBALS['ceRaceWarnings'] ?? [] ) === [] );
+
+echo "\nThe attachments: the words\n";
+
+$texts12 = [ 'de_DE' => (array) include dirname( __DIR__ ). '/Surface/text/de_DE.php', 'en_US' => (array) include dirname( __DIR__ ). '/Surface/text/en_US.php' ];
+$missing = [];
+
+foreach( array_keys( $codes12 ) as $code )
+	if( $code !== '-' && ( isset( $texts12['de_DE']['error.'. $code] ) === false || isset( $texts12['en_US']['error.'. $code] ) === false ) && in_array( $code, [ 'not_allowed', 'session', 'csrf' ], true ) === false && str_starts_with( $code, 'upload_' ) === false )
+		$missing[] = $code;
+
+check( 'every code the answers of the files had that is a code of the package has a sentence in both languages: '. implode( ', ', $missing ), $missing === [] && array_intersect( [ 'crm_expenses_file_limit', 'crm_expenses_file_type', 'crm_expenses_handed_over', 'crm_expenses_file_unknown' ], array_keys( $codes12 ) ) !== []
+	&& array_filter( [ 'file_limit', 'file_missing', 'file_pixels', 'file_too_large', 'file_type', 'file_unknown', 'file_write', 'file_xml', 'handed_over' ], static fn( string $code ): bool => isset( $texts12['de_DE']['error.crm_expenses_'. $code], $texts12['en_US']['error.crm_expenses_'. $code] ) === false ) === [] );
+check( 'a sentence of the files that has a place for a number has it in both languages', substr_count( $texts12['de_DE']['error.crm_expenses_file_limit'], '%s' ) === substr_count( $texts12['en_US']['error.crm_expenses_file_limit'], '%s' ) && substr_count( $texts12['de_DE']['error.crm_expenses_file_too_large'], '%s' ) === 1 && substr_count( $texts12['en_US']['error.crm_expenses_file_too_large'], '%s' ) === 1 );
+ceQuiet( 'no warning or notice of PHP was raised by the files, in this process' );
 
 echo "\nThe words of the package\n";
 

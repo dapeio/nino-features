@@ -23,8 +23,9 @@ declare(strict_types=1);
 //   version           the number of the writes of the row, which a change names: a change made from an older read is refused, so that two windows do not overwrite each other.
 //   draft_mark        what a save of the page names a new entry with, so that a save that is sent twice finds its entry and makes no second one; '' for none, and unique while it is not.
 //   created, updated  'Y-m-d\TH:i:s\Z', UTC.
-// entry_files - the files of an entry (one entry, up to five): path is the file below the folder of the package under /data and is given to no second row, sha256 its checksum, bytes its size, type the kind found in the
-//   bytes, name the name it came with and is shown by. The foreign key restricts: an entry with a file is not deleted behind the back of the package.
+// entry_files - the files of an entry (one entry, up to five): path is the virtual path of the file, '/data/crm/receipts/<year>/<number of the entry>-<n>.<type>', where <year> is the folder the file was put in and <n> the number of
+//   the file within the entry; it is given to no second row. sha256 is its checksum, bytes its size, type the kind found in the bytes, name the name it came with and is shown by, never used for a path. The foreign key restricts: the rows of
+//   the files are deleted before the entry is (Entries::remove()).
 // handovers - one row each time the owner hands a year to the tax adviser: year, at ('Y-m-d\TH:i:s\Z', UTC), by (the address of the account), entries (how many entries the year had), income and expenses (cents, what counted).
 return [
 	'create' => [

@@ -4,13 +4,18 @@ return [
 	'key'					=> 'crm-expenses',
 	'name'				=> [ 'en_US' => 'CRM expenses', 'de_DE' => 'CRM-Ausgaben' ],
 	'description'	=> [
-		'en_US' => 'Records the expenses of a business, and the income that has no invoice in the CRM, for each tax year: the day it was paid, the amount, a category in the order of the annex of the income statement, who was paid or who paid and what it was for. Every entry has a number of its own and can be copied for the next month. Once a year has been handed over, its entries are cancelled and not deleted. Only an account with the right of this package sees the page, the entries or a figure of them.',
-		'de_DE' => 'Erfasst die Ausgaben eines Betriebs und die Einnahmen, für die es keine Rechnung im CRM gibt, je Steuerjahr: den Tag der Zahlung, den Betrag, eine Kategorie in der Folge der Anlage EÜR, wer bezahlt wurde oder bezahlt hat und wofür. Jeder Eintrag hat eine eigene Nummer und lässt sich für den nächsten Monat duplizieren. Ist ein Jahr übergeben, werden seine Einträge storniert und nicht gelöscht. Nur ein Konto mit dem Recht dieses Pakets sieht die Seite, die Einträge und ihre Zahlen.',
+		'en_US' => 'Records the expenses of a business, and the income that has no invoice in the CRM, for each tax year: the day it was paid, the amount, a category in the order of the annex of the income statement, who was paid or who paid and what it was for. Every entry has a number of its own, up to five attachments (a PDF, a photo or an XML invoice) and can be copied for the next month. Once a year has been handed over, its entries are cancelled and not deleted. Only an account with the right of this package sees the page, the entries or a figure of them.',
+		'de_DE' => 'Erfasst die Ausgaben eines Betriebs und die Einnahmen, für die es keine Rechnung im CRM gibt, je Steuerjahr: den Tag der Zahlung, den Betrag, eine Kategorie in der Folge der Anlage EÜR, wer bezahlt wurde oder bezahlt hat und wofür. Jeder Eintrag hat eine eigene Nummer, bis zu fünf Anhänge (ein PDF, ein Foto oder eine XML-Rechnung) und lässt sich für den nächsten Monat duplizieren. Ist ein Jahr übergeben, werden seine Einträge storniert und nicht gelöscht. Nur ein Konto mit dem Recht dieses Pakets sieht die Seite, die Einträge und ihre Zahlen.',
 	],
 	'manual'			=> [
 		'shortcodes' => [],
 		'markup' => [],
-		'routes' => [],
+		'routes' => [
+			'/crm/receipt/*' => [
+				'en_US' => 'Hands out the file of an entry to an account with the permission of the CRM and the one of this package, and answers no one else.',
+				'de_DE' => 'Liefert die Datei eines Eintrags an ein Konto mit der Berechtigung des CRM und der dieses Pakets aus und antwortet niemandem sonst.',
+			],
+		],
 		'panel' => [
 			'/crm#expenses' => [
 				'en_US' => 'The Expenses page of the CRM: the entries of a tax year with their sums, in tabs for expenses, income and cancelled entries, and the form of one entry, amount first.',
@@ -27,6 +32,10 @@ return [
 			'crm-expenses/save, crm-expenses/delete, crm-expenses/restore, crm-expenses/duplicate' => [
 				'en_US' => 'The CRM endpoint actions that make, change, delete, cancel, restore and copy an entry; they need the permission of the CRM and the one of this panel.',
 				'de_DE' => 'Die Aktionen des CRM-Endpunkts, die einen Eintrag anlegen, ändern, löschen, stornieren, zurückholen und duplizieren; sie brauchen die Berechtigung des CRM und die dieses Panels.',
+			],
+			'crm-expenses/file-add, crm-expenses/file-remove' => [
+				'en_US' => 'The CRM endpoint actions that add a file to an entry, up to five, and take one from it; they need the permission of the CRM and the one of this panel.',
+				'de_DE' => 'Die Aktionen des CRM-Endpunkts, die einem Eintrag eine Datei hinzufügen, bis zu fünf, und eine wieder entfernen; sie brauchen die Berechtigung des CRM und die dieses Panels.',
 			],
 			'entries, entry_files, handovers (tables)' => [
 				'en_US' => 'Store the entries, the files that belong to an entry and the handovers of a year in the CRM database, so that the CRM backup carries them; an entry names no client and no project.',

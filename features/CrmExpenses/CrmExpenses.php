@@ -21,19 +21,20 @@ namespace Nino\Modules {
 	use Nino\Modules\CrmExpenses\Api;
 	use Nino\Modules\CrmExpenses\Erasure;
 	use Nino\Modules\CrmExpenses\Hooks;
+	use Nino\Modules\CrmExpenses\Receipts;
 	use Nino\Modules\CrmExpenses\Surface;
 
 	/**
 	 *	Nino							A compact filesystembased php framework
 	 *	CrmExpenses				The expenses of a business and the income that has no invoice in the CRM, one row for each, counted in a tax year: the day the money moved, the amount in cents, a category, who was paid or who paid, what it was for and
-	 *										a number of its own. The rows are three tables in the database of the CRM (entries, entry_files, handovers, schema.php) and nothing below /data. An entry is nobody's: it names no client and no project, so that the deletion
+	 *										a number of its own. The rows are three tables in the database of the CRM (entries, entry_files, handovers, schema.php); the files of the entries lie below /data/crm/receipts (Receipts). An entry is nobody's: it names no client and no project, so that the deletion
 	 *										of a client touches none of the package.
 	 *
-	 *										WHAT THE PACKAGE HOLDS: the entries, the files that belong to an entry and the handovers, each time the owner hands a year over. The permission of the package (PERM, Admin) is the right to see and to write any of it: the
+	 *										WHAT THE PACKAGE HOLDS: the entries, the files that belong to an entry (up to five: a PDF, a JPEG, a PNG or an XML invoice, recognised by their bytes and handed out only by the route /crm/receipt/<id> to an account with both permissions) and the handovers, each time the owner hands a year over. The permission of the package (PERM, Admin) is the right to see and to write any of it: the
 	 *										figures are the finances of the owner, so that an account with the right of the CRM and none of the panel sees no menu entry, no page and no number.
 	 *
 	 *										THE RULES: the categories are a fixed list in the code (Categories), an amount is cents in whole numbers (Money), and the entries are made, changed, deleted or cancelled, copied and listed by Entries behind the actions of Api. An entry is numbered 'B<year>-<4 digits>' by
-	 *										the sequences of the core, one counter for each tax year (the category expense-entry). Deleting an entry whose year was handed over cancels it. The test phase takes every row of the three tables (Erasure), and an entry keeps the division it names from
+	 *										the sequences of the core, one counter for each tax year (the category expense-entry). Deleting an entry whose year was handed over cancels it and keeps its files; deleting any other takes its files with it. The test phase takes every row of the three tables (Erasure), and an entry keeps the division it names from
 	 *										being deleted (Hooks). What the page gets of the package is Surface::data(): nothing but allowed: false for an account that lacks the permission of the CRM or of the package.
 	 *
 	 *										THE SURFACE: the page Expenses of the CRM (#expenses, the form #expense-new, #expense-new-income and #expense-<id>) is Surface/assets/crm-expenses.js, entered after the documents in the menu. Its script reads an amount as the server does, in whole cents, and shows the sums of
@@ -72,7 +73,7 @@ namespace Nino\Modules {
 
 			// The numbers of the entries are drawn for each tax year under this category; a package gives the category and the package, nothing of a format or a start (the core refuses both)
 			Sequences::add( $appData, [ 'category' => 'expense-entry' ] + $package );
-			\Nino\Modules\Crm\Api::add( $appData, Api::actions(), $package + [ 'reads' => Api::reads() ] );
+			\Nino\Modules\Crm\Api::add( $appData, Api::actions(), $package + [ 'reads' => Api::reads(), 'files' => Api::files() ] );
 
 			// The test phase takes every entry; the deletion of a client has no step, as no entry names a client
 			Wipe::add( $appData, $package + [ 'key' => Erasure::KEY, 'count' => true, 'rows' => [ Erasure::class, 'rowsAll' ], 'perm' => self::PERM ] );
@@ -83,6 +84,10 @@ namespace Nino\Modules {
 			Data::add( $appData, [ Surface::class, 'data' ], $package );
 
 			\Nino\Callbacks::registerCallback( $appData, \Nino\Modules\Crm\Divisions::HOLDS, [ Hooks::class, 'callbackDivisionHolds' ] );
+
+			// The files of the entries are handed out by one route, to the accounts that have both permissions; it is not shared with the other hosts of the project (Hosts::share() is not called) and answers where /crm does
+			$appData['/nino/http/routes']['GET://crm/receipt/*'] = [ 'uri' => '/crm/receipt/*', 'maintenance' => false ];
+			\Nino\Callbacks::registerCallback( $appData, '/nino/http/response/GET://crm/receipt/*', [ Receipts::class, 'callbackDownload' ] );
 		}
 
 		/**

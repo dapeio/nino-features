@@ -443,12 +443,12 @@ const STATUS_LINES = [
 	{ key : 'mail', hint : false, fixable : true, state : 'ok' },
 ];
 
-// Some of the categories the server lists: key, kind, share and whether it counts (the titles are words of the surface)
+// Some of the categories the server lists: key, kind, share, whether it counts and whether an entry of it expects a file (the titles are words of the surface)
 const CATEGORIES = [
-	{ key : 'goods', kind : 'expense', share : 100, counts : true }, { key : 'assets', kind : 'expense', share : 100, counts : false }, { key : 'depreciation', kind : 'expense', share : 100, counts : true },
-	{ key : 'low-value', kind : 'expense', share : 100, counts : true }, { key : 'it', kind : 'expense', share : 100, counts : true }, { key : 'supplies', kind : 'expense', share : 100, counts : true },
-	{ key : 'hospitality', kind : 'expense', share : 70, counts : true }, { key : 'other', kind : 'expense', share : 100, counts : true },
-	{ key : 'income', kind : 'income', share : 100, counts : true }, { key : 'vat-refund', kind : 'income', share : 100, counts : true },
+	{ key : 'goods', kind : 'expense', share : 100, counts : true, receipt : true }, { key : 'assets', kind : 'expense', share : 100, counts : false, receipt : true }, { key : 'depreciation', kind : 'expense', share : 100, counts : true, receipt : false },
+	{ key : 'low-value', kind : 'expense', share : 100, counts : true, receipt : true }, { key : 'it', kind : 'expense', share : 100, counts : true, receipt : true }, { key : 'supplies', kind : 'expense', share : 100, counts : true, receipt : true },
+	{ key : 'hospitality', kind : 'expense', share : 70, counts : true, receipt : true }, { key : 'other', kind : 'expense', share : 100, counts : true, receipt : true },
+	{ key : 'income', kind : 'income', share : 100, counts : true, receipt : true }, { key : 'vat-refund', kind : 'income', share : 100, counts : true, receipt : true },
 ];
 
 const PART = { allowed : true, today : DAY, categories : CATEGORIES, years : [ 2026, 2025 ], recent : { expense : [ 'it', 'supplies' ], income : [] } };

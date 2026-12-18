@@ -9,8 +9,8 @@ namespace Nino\Modules\CrmExpenses {
 	use Nino\Modules\Crm\Wipe;
 
 	/**
-	 *	Entries		The entries of the package, one expense or one income each: what a post is checked for (read()), how an entry is made, changed, deleted or cancelled, brought back and copied, the list of a year with the filters and the
-	 *						sums, and the suggestions for a name. Nothing here knows a request: a refusal is an array under the key refused (status, error, code, field, params) that the actions of Api answer, and what a method makes is
+	 *	Entries		The entries of the package, one expense or one income each: what a post is checked for (read()), how an entry is made, changed, deleted or cancelled, brought back and copied, how a file is added to it and taken from it, the list of a year with
+	 *						the filters and the sums, and the suggestions for a name. Nothing here knows a request: a refusal is an array under the key refused (status, error, code, field, params) that the actions of Api answer, and what a method makes is
 	 *						an array with the entry (shape()) under the key entry.
 	 *
 	 *						The number of an entry is 'B<year>-<4 digits>', drawn from the sequences of the core (category expense-entry) for the tax year of the entry, inside the transaction that inserts it and after every check: a post that is refused draws none,
@@ -18,10 +18,10 @@ namespace Nino\Modules\CrmExpenses {
 	 *						is no running invoice.
 	 *
 	 *						Concurrency. Every write is one transaction that holds the write lock from its first statement (Db::transaction()) and asks inside it what decides: that no run of the test phase is open, that the mark of a draft is not
-	 *						there, that the entry is there, in which state and at which version, whether a handover of its year came after it, whether it has files. The orders two writes can meet are the orders of the transaction, and each answer is
+	 *						there, that the entry is there, in which state and at which version, whether a handover of its year came after it, how many files it has. The orders two writes can meet are the orders of the transaction, and each answer is
 	 *						true of one of them: two saves of one mark are one after the other and the second finds the row of the first (replayed) and draws no number; two changes that name one version are one after the other and the second
 	 *						names an old version (409 changed, with the stored entry); a change and a delete are one after the other and the one that follows answers 404 or 409; a delete and the test phase are one after the other and the delete after
-	 *						the test phase answers 404. The key of a division is checked before the transaction, so that a division that is deleted between the check and the insert leaves an entry that names a key which no division has: it is
+	 *						the test phase answers 404; a delete takes the rows of the files and the entry in the one transaction and the files after the commit; a file that is added or taken is one write of the entry and moves its version, so that the window that read the entry before it names an old version. The key of a division is checked before the transaction, so that a division that is deleted between the check and the insert leaves an entry that names a key which no division has: it is
 	 *						shown as unknown, as the key of any division that is deleted later.
 	 *
 	 *	@package						Dape/Nino
@@ -61,13 +61,13 @@ namespace Nino\Modules\CrmExpenses {
 		 *	@param		array 		&$appData
 		 *	@param		int				$id
 		 *
-		 *	@return 	array|null								The entry; null where there is none
+		 *	@return 	array|null								The entry with its files (id, type, bytes and name of each); null where there is none
 		 */
 		public static function get( array &$appData, int $id ): ?array {
 
 			$row = Db::row( $appData, 'SELECT * FROM entries WHERE id = :id', [ 'id' => $id ] );
 
-			return $row === null ? null : self::shape( $row );
+			return $row === null ? null : self::shape( $row ) + [ 'files' => Receipts::listOf( $appData, $id ) ];
 		}
 
 		/**
@@ -184,7 +184,7 @@ namespace Nino\Modules\CrmExpenses {
 					return self::refuse( 409, 'the test phase is not finished yet', 'crm_wipe_unfinished' );
 
 				if( $draft !== '' && ( $found = Db::row( $appData, 'SELECT * FROM entries WHERE draft_mark = :mark', [ 'mark' => $draft ] ) ) !== null )
-					return [ 'entry' => self::shape( $found ), 'replayed' => true ];
+					return [ 'entry' => (array) self::get( $appData, (int) $found['id'] ), 'replayed' => true ];
 
 				if( $fields['division'] !== '' && $known === false )
 					return self::refuse( 400, 'the division is none', 'crm_expenses_division', 'division' );
@@ -236,13 +236,16 @@ namespace Nino\Modules\CrmExpenses {
 		}
 
 		/**
-		 *	Delete an entry - for good, or, where a handover of its year came after it was made, cancel it: it stays with its files and counts for nothing
+		 *	Delete an entry - for good, with its files, or, where a handover of its year came after it was made, cancel it: it stays with its files and counts for nothing
+		 *
+		 *	The rows of the files go first and the entry after them, in the transaction; the files themselves are taken after the commit by the caller (Receipts::drop()), from the paths that are answered here. A process that dies between the two leaves files
+		 *	that no row names, which the files of the test phase and the status of the package list; a row never outlives its file by it
 		 *
 		 *	@param		array 		&$appData
 		 *	@param		int				$id
 		 *	@param		int				$version
 		 *
-		 *	@return 	array											entry and voided (true), or id, number and deleted (true), or refused: also 409 files for an entry with files that would be deleted
+		 *	@return 	array											entry and voided (true), or id, number, paths (of the files of the rows that were deleted) and deleted (true), or refused
 		 */
 		public static function remove( array &$appData, int $id, int $version ): array {
 
@@ -257,19 +260,111 @@ namespace Nino\Modules\CrmExpenses {
 				if( $refused !== null )
 					return $refused;
 
-				if( Db::row( $appData, 'SELECT id FROM handovers WHERE year = :year AND at >= :created LIMIT 1', [ 'year' => $stored['year'], 'created' => $stored['created'] ] ) !== null ) {
+				if( self::handedOver( $appData, $stored ) === true ) {
 
 					Db::exec( $appData, 'UPDATE entries SET state = \'void\', version = version + 1, updated = :updated WHERE id = :id AND version = :version', [ 'updated' => Clock::now(), 'id' => $id, 'version' => $version ] );
 
 					return [ 'entry' => self::get( $appData, $id ), 'voided' => true ];
 				}
 
-				if( Db::row( $appData, 'SELECT id FROM entry_files WHERE entry_id = :id LIMIT 1', [ 'id' => $id ] ) !== null )
-					return self::refuse( 409, 'the entry has files', 'crm_expenses_files' );
+				$paths = array_column( Db::rows( $appData, 'SELECT path FROM entry_files WHERE entry_id = :id', [ 'id' => $id ] ), 'path' );
 
+				Db::exec( $appData, 'DELETE FROM entry_files WHERE entry_id = :id', [ 'id' => $id ] );
 				Db::exec( $appData, 'DELETE FROM entries WHERE id = :id AND version = :version', [ 'id' => $id, 'version' => $version ] );
 
-				return [ 'id' => $id, 'number' => $stored['number'], 'deleted' => true ];
+				return [ 'id' => $id, 'number' => $stored['number'], 'paths' => $paths, 'deleted' => true ];
+			} );
+		}
+
+		/**
+		 *	Add a file to an entry: the row, and the version of the entry one more. The file was written under a pending name before the transaction (Receipts::stage()); it gets its name when the caller has the answer (Receipts::publish())
+		 *
+		 *	The orders it can meet: two files added at once to one entry are one after the other, and the second sees the version of the first (409 changed) or, where it names that version, the count - at most Receipts::MAX rows -, so that no
+		 *	sixth row and no two rows with one path are made; a file added and a delete of the entry are one after the other and the one that follows answers 404; a file added after a handover of the year is allowed, as a change is. A transaction that
+		 *	is refused or fails leaves the pending file, which the caller deletes
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		int				$id
+		 *	@param		int				$version			The version the window read
+		 *	@param		array 		$staged				What Receipts::stage() answered, with type (what Receipts::kind() found), name (Receipts::name()), year and number (of the entry at the time of staging)
+		 *
+		 *	@return 	array											entry (with its files), file and path, or refused: 404 for an entry that is not there, 409 void, 409 changed - with the stored entry - and 409 file limit
+		 */
+		public static function addFile( array &$appData, int $id, int $version, array $staged ): array {
+
+			return (array) Db::transaction( $appData, static function( \PDO $pdo ) use ( &$appData, $id, $version, $staged ): array {
+
+				if( Wipe::unfinished( $appData ) === true )
+					return self::refuse( 409, 'the test phase is not finished yet', 'crm_wipe_unfinished' );
+
+				$stored = self::get( $appData, $id );
+				$refused = self::standing( $stored, $version, true );
+
+				if( $refused !== null )
+					return $refused;
+
+				$paths = array_column( Db::rows( $appData, 'SELECT path FROM entry_files WHERE entry_id = :id', [ 'id' => $id ] ), 'path' );
+
+				if( count( $paths ) >= Receipts::MAX )
+					return self::refuse( 409, 'the entry has all the files it may have', 'crm_expenses_file_limit', 'file', [ Receipts::MAX ] );
+
+				$path = Receipts::free( $appData, $staged['year'], $stored['number'], $staged['type'], $paths );
+
+				if( $path === '' )
+					return self::refuse( 500, 'the file could not be given a name', 'crm_expenses_file_write', 'file' );
+
+				$time = Clock::now();
+
+				Db::exec( $appData, 'INSERT INTO entry_files ( entry_id, path, sha256, bytes, type, name, created ) VALUES ( :entry, :path, :sha256, :bytes, :type, :name, :created )',
+					[ 'entry' => $id, 'path' => $path, 'sha256' => $staged['sha256'], 'bytes' => $staged['bytes'], 'type' => $staged['type'], 'name' => $staged['name'], 'created' => $time ] );
+
+				$file = (int) $pdo->lastInsertId();
+
+				Db::exec( $appData, 'UPDATE entries SET version = version + 1, updated = :updated WHERE id = :id AND version = :version', [ 'updated' => $time, 'id' => $id, 'version' => $version ] );
+
+				// Under the write lock: what no row waits for and is old enough goes
+				Receipts::purge( $appData );
+
+				return [ 'entry' => self::get( $appData, $id ), 'file' => [ 'id' => $file, 'type' => $staged['type'], 'bytes' => $staged['bytes'], 'name' => $staged['name'] ], 'path' => $path ];
+			} );
+		}
+
+		/**
+		 *	Take a file from an entry: the row goes and the version of the entry is one more. The file itself is deleted by the caller after the commit (Receipts::drop()). Where a handover of the year came after the entry was made the file stays: it is
+		 *	what the tax adviser was handed, and the answer is 409 handed_over
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		int				$id
+		 *	@param		int				$file					The id of the row of the file
+		 *	@param		int				$version
+		 *
+		 *	@return 	array											entry (with its files) and path, or refused: 404 for an entry or a file of it that is not there, 409 void, changed and handed_over
+		 */
+		public static function removeFile( array &$appData, int $id, int $file, int $version ): array {
+
+			return (array) Db::transaction( $appData, static function() use ( &$appData, $id, $file, $version ): array {
+
+				if( Wipe::unfinished( $appData ) === true )
+					return self::refuse( 409, 'the test phase is not finished yet', 'crm_wipe_unfinished' );
+
+				$stored = self::get( $appData, $id );
+				$refused = self::standing( $stored, $version, true );
+
+				if( $refused !== null )
+					return $refused;
+
+				if( self::handedOver( $appData, $stored ) === true )
+					return self::refuse( 409, 'the year of the entry was handed over', 'crm_expenses_handed_over', 'file' );
+
+				$row = Db::row( $appData, 'SELECT path FROM entry_files WHERE id = :file AND entry_id = :id', [ 'file' => $file, 'id' => $id ] );
+
+				if( $row === null )
+					return self::refuse( 404, 'there is no such file', 'crm_expenses_file_unknown', 'file' );
+
+				Db::exec( $appData, 'DELETE FROM entry_files WHERE id = :file AND entry_id = :id', [ 'file' => $file, 'id' => $id ] );
+				Db::exec( $appData, 'UPDATE entries SET version = version + 1, updated = :updated WHERE id = :id AND version = :version', [ 'updated' => Clock::now(), 'id' => $id, 'version' => $version ] );
+
+				return [ 'entry' => self::get( $appData, $id ), 'path' => (string) $row['path'] ];
 			} );
 		}
 
@@ -323,7 +418,7 @@ namespace Nino\Modules\CrmExpenses {
 					return self::refuse( 409, 'the test phase is not finished yet', 'crm_wipe_unfinished' );
 
 				if( $draft !== '' && ( $found = Db::row( $appData, 'SELECT * FROM entries WHERE draft_mark = :mark', [ 'mark' => $draft ] ) ) !== null )
-					return [ 'entry' => self::shape( $found ), 'replayed' => true ];
+					return [ 'entry' => (array) self::get( $appData, (int) $found['id'] ), 'replayed' => true ];
 
 				$stored = self::get( $appData, $id );
 
@@ -342,9 +437,9 @@ namespace Nino\Modules\CrmExpenses {
 		 *	The entries of a year, filtered, and what they sum to
 		 *
 		 *	@param		array 		&$appData
-		 *	@param		array 		$filter				year, and where set kind, category, division ('' for none), state and q (the text searched in the name, the description, the reference and the number); read by filter()
+		 *	@param		array 		$filter				year, and where set kind, category, division ('' for none), state, files ('none': the entries whose category expects a file and that have none) and q (the text searched in the name, the description, the reference and the number); read by filter()
 		 *
-		 *	@return 	array											rows (newest day first, then the newest entry) and sums
+		 *	@return 	array											rows (newest day first, then the newest entry; each with files, how many it has) and sums
 		 */
 		public static function list( array &$appData, array $filter ): array {
 
@@ -358,7 +453,21 @@ namespace Nino\Modules\CrmExpenses {
 					$params[$column] = $filter[$column];
 				}
 
-			$rows = Db::rows( $appData, 'SELECT id, number, kind, paid_on, year, amount, category, share, party, subject, reference, division, state, version FROM entries WHERE '. implode( ' AND ', $where ). ' ORDER BY paid_on DESC, id DESC', $params );
+			// Only the entries whose category expects a file and that have none: the keys are the ones of the list of the code, bound as values
+			if( ( $filter['files'] ?? '' ) === 'none' ) {
+
+				$keys = [];
+
+				foreach( Categories::expecting() as $at => $key ) {
+					$keys[] = ':expecting'. $at;
+					$params['expecting'. $at] = $key;
+				}
+
+				$where[] = 'category IN ( '. implode( ', ', $keys ). ' )';
+				$where[] = 'NOT EXISTS ( SELECT 1 FROM entry_files WHERE entry_files.entry_id = entries.id )';
+			}
+
+			$rows = Db::rows( $appData, 'SELECT id, number, kind, paid_on, year, amount, category, share, party, subject, reference, division, state, version, ( SELECT COUNT(*) FROM entry_files WHERE entry_files.entry_id = entries.id ) AS files FROM entries WHERE '. implode( ' AND ', $where ). ' ORDER BY paid_on DESC, id DESC', $params );
 
 			// The search is made here and not by LIKE of the database: the case of a letter beyond ASCII, and no sign of the text is a wildcard
 			if( ( $filter['q'] ?? '' ) !== '' ) {
@@ -368,7 +477,7 @@ namespace Nino\Modules\CrmExpenses {
 			}
 
 			$rows = array_map( static fn( array $row ): array => [ 'id' => (int) $row['id'], 'number' => $row['number'], 'kind' => $row['kind'], 'paid_on' => $row['paid_on'], 'year' => (int) $row['year'], 'amount' => (int) $row['amount'], 'category' => $row['category'],
-				'share' => (int) $row['share'], 'party' => $row['party'], 'subject' => $row['subject'], 'division' => $row['division'], 'state' => $row['state'], 'version' => (int) $row['version'] ], $rows );
+				'share' => (int) $row['share'], 'party' => $row['party'], 'subject' => $row['subject'], 'division' => $row['division'], 'state' => $row['state'], 'version' => (int) $row['version'], 'files' => (int) $row['files'] ], $rows );
 
 			return [ 'rows' => $rows, 'sums' => self::sums( $rows ) ];
 		}
@@ -461,7 +570,7 @@ namespace Nino\Modules\CrmExpenses {
 		}
 
 		/**
-		 *	What a list is asked for, checked: the year (a whole number from 2000 to 2100) is needed; kind, category, state, division ('' is the entries with none) and q are used where they are there and are refused where they are no text or no
+		 *	What a list is asked for, checked: the year (a whole number from 2000 to 2100) is needed; kind, category, state, files ('none' is the only value), division ('' is the entries with none) and q are used where they are there and are refused where they are no text or no
 		 *	value of theirs - an empty choice is no "all" -; a field that is not there is no filter
 		 *
 		 *	@param		array 		$data
@@ -502,6 +611,14 @@ namespace Nino\Modules\CrmExpenses {
 				$filter['division'] = $data['division'];
 			}
 
+			if( array_key_exists( 'files', $data ) === true ) {
+
+				if( $data['files'] !== 'none' )
+					return self::refuse( 400, 'the filter is none', 'crm_expenses_filter', 'files' );
+
+				$filter['files'] = 'none';
+			}
+
 			if( array_key_exists( 'q', $data ) === true ) {
 
 				if( is_string( $data['q'] ) === false || mb_check_encoding( $data['q'], 'UTF-8' ) === false || mb_strlen( $data['q'] ) > 200 )
@@ -511,6 +628,19 @@ namespace Nino\Modules\CrmExpenses {
 			}
 
 			return [ 'filter' => $filter ];
+		}
+
+		/**
+		 *	Whether a handover of the year of an entry came after the entry was made: the entry is then deleted by no one, and its files stay
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		array 		$stored				The entry
+		 *
+		 *	@return 	bool
+		 */
+		private static function handedOver( array &$appData, array $stored ): bool {
+
+			return Db::row( $appData, 'SELECT id FROM handovers WHERE year = :year AND at >= :created LIMIT 1', [ 'year' => $stored['year'], 'created' => $stored['created'] ] ) !== null;
 		}
 
 		/**
