@@ -68,8 +68,8 @@ return [
 				'de_DE' => 'Ein Block: ein Slider mit vier Bildern neben Überschrift, Text und Button.',
 			],
 			'blocks/testimonial-slider/' => [
-				'en_US' => 'A block: a headline and voices of customers to slide through, one at a time or as cards.',
-				'de_DE' => 'Ein Block: eine Überschrift und Stimmen von Kunden zum Durchblättern, einzeln oder als Karten.',
+				'en_US' => 'A block: a headline and voices of customers to slide through, one at a time, as cards or one for each element of a type.',
+				'de_DE' => 'Ein Block: eine Überschrift und Stimmen von Kunden zum Durchblättern, einzeln, als Karten oder eine je Element eines Typs.',
 			],
 			'install/text/' => [
 				'en_US' => 'The words of the buttons, of the points and of the row for a screen reader, in both languages.',
@@ -79,7 +79,7 @@ return [
 	],
 	// It changes how what is already on the page behaves and manages no content of its own - the Features panel files that with the tabs and the lightboxes
 	'category'		=> 'ui',
-	'version'			=> '1.3.0',
+	'version'			=> '1.4.0',
 	'nino'				=> '^2.0',
 	'requires'		=> [ 'basis' ],
 	// Nothing under data/: what a slide holds is what stands between its tags

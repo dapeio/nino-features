@@ -4,8 +4,8 @@
 		"en_US": "Testimonials in a slider"
 	},
 	"description": {
-		"de_DE": "Überschrift und darunter Stimmen von Kundinnen und Kunden, eine nach der anderen oder drei als Karten zum Weiterschieben.",
-		"en_US": "A headline with voices of customers below it, one after the other or three as cards to slide through."
+		"de_DE": "Überschrift und darunter Stimmen von Kundinnen und Kunden, eine nach der anderen, drei als Karten zum Weiterschieben oder eine Stimme je Element eines Typs.",
+		"en_US": "A headline with voices of customers below it, one after the other, three as cards to slide through, or one voice for each element of a type."
 	},
 	"category": "trust",
 	"rank": 110,
@@ -19,6 +19,12 @@
 			"label": {
 				"de_DE": "Drei Karten je Blick",
 				"en_US": "Three cards in view"
+			}
+		},
+		"collection": {
+			"label": {
+				"de_DE": "Aus Sammlung",
+				"en_US": "From a collection"
 			}
 		}
 	}

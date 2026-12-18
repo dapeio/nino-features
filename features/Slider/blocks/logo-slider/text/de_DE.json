@@ -8,5 +8,6 @@
 	"e-role": "Software",
 	"f-role": "Wartung",
 	"g-role": "Druck",
-	"h-role": "Energie"
+	"h-role": "Energie",
+	"set-empty": "Hier erscheinen Ihre Einträge."
 }

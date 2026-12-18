@@ -4,8 +4,8 @@
 		"en_US": "Logo slider"
 	},
 	"description": {
-		"de_DE": "Überschrift und darunter acht Logos von Partnern in einer Reihe, die sich zur Seite schieben lässt, mit der Überschrift darüber oder links daneben.",
-		"en_US": "A headline with eight logos of partners below it in a row that slides sideways, with the headline above or beside it on the left."
+		"de_DE": "Überschrift und darunter acht Logos von Partnern in einer Reihe, die sich zur Seite schieben lässt, mit der Überschrift darüber oder links daneben, oder ein Logo je Element eines Typs.",
+		"en_US": "A headline with eight logos of partners below it in a row that slides sideways, with the headline above or beside it on the left, or one logo for each element of a type."
 	},
 	"category": "trust",
 	"rank": 120,
@@ -92,6 +92,12 @@
 			"label": {
 				"de_DE": "Überschrift links",
 				"en_US": "Headline at the left"
+			}
+		},
+		"collection": {
+			"label": {
+				"de_DE": "Aus Sammlung",
+				"en_US": "From a collection"
 			}
 		}
 	}
