@@ -28,5 +28,5 @@
 			}
 		}
 	},
-	"requires": [ "embed", "hours" ]
+	"requires": [ "embed" ]
 }

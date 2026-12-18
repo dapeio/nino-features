@@ -63,6 +63,10 @@ return [
 				'en_US' => 'A block with the first form alone, in a narrow column.',
 				'de_DE' => 'Ein Block mit dem ersten Formular allein, in einer schmalen Spalte.',
 			],
+			'blocks/hero-form/' => [
+				'en_US' => 'A block: an opening section with a headline, a text and the first form on a card beside them.',
+				'de_DE' => 'Ein Block: ein Einstieg mit Überschrift, Text und dem ersten Formular auf einer Karte daneben.',
+			],
 			'elements/privacy.php' => [
 				'en_US' => 'Brings its section of the privacy policy for the Legal module; it names three months and assumes /nino/form/store is on.',
 				'de_DE' => 'Bringt den Abschnitt der Datenschutzerklärung für das Modul Legal mit; er nennt drei Monate und setzt voraus, dass /nino/form/store an ist.',
@@ -70,7 +74,7 @@ return [
 		],
 	],
 	'category'		=> 'communication',
-	'version'			=> '2.0.0',
+	'version'			=> '2.1.0',
 	'nino'				=> '^2.0',
 	'php'					=> [],
 	'requires'		=> [ 'basis' ],

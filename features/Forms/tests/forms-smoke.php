@@ -120,7 +120,7 @@ function post( array &$appData, array $post, bool $script = true, string $refere
 echo "The feature - what the folders say of it\n";
 
 $manifest = \Nino\Features::manifest( $dir );
-check( 'the manifest validates and is written for this kernel', is_array( $manifest ) === true && $manifest['key'] === 'forms' && $manifest['version'] === '2.0.0' && \Nino\Features::satisfies( (string) $manifest['nino'] ) === true );
+check( 'the manifest validates and is written for this kernel', is_array( $manifest ) === true && $manifest['key'] === 'forms' && $manifest['version'] === '2.1.0' && \Nino\Features::satisfies( (string) $manifest['nino'] ) === true );
 check( 'the folders are read without a warning', ninoWarnings() === [] && \Nino\Features::componentProblems( $appData, 'forms' ) === [] );
 
 $schema = \Nino\Components::components( $appData )['form'] ?? [];

@@ -11,7 +11,7 @@ $dir = dirname( __DIR__ );
 // The words the unit brings, read from its own file: what a page draws is compared with them
 $shipped = require __DIR__. '/../install/text/de_DE.php';
 $manifest = \Nino\Features::manifest( $dir );
-check( 'the manifest validates and is written for this kernel', is_array( $manifest ) === true && $manifest['key'] === 'hours' && \Nino\Features::satisfies( (string) $manifest['nino'] ) === true && $manifest['version'] === '2.0.0' );
+check( 'the manifest validates and is written for this kernel', is_array( $manifest ) === true && $manifest['key'] === 'hours' && \Nino\Features::satisfies( (string) $manifest['nino'] ) === true && $manifest['version'] === '2.1.0' );
 
 // Wednesday, the fourth of March 2026
 const HOURS_NOW = '2026-03-04T10:00:00+00:00';

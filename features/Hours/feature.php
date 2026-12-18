@@ -87,6 +87,10 @@ return [
 				'en_US' => 'A block: a headline and the week with the address.',
 				'de_DE' => 'Ein Block: eine Überschrift und die Woche mit der Adresse.',
 			],
+			'blocks/location-hours/' => [
+				'en_US' => 'A block: address, phone and the opening hours of the location; two of its forms show the map and need the feature embed.',
+				'de_DE' => 'Ein Block: Adresse, Telefon und die Öffnungszeiten des Standorts; zwei seiner Formen zeigen die Karte und brauchen das Feature embed.',
+			],
 			'text/<locale>.php' => [
 				'en_US' => 'The names of the days, the words Closed and Today, how a time and a date range are written, the week\'s first day and the labels of the fields, only added, never replaced.',
 				'de_DE' => 'Die Namen der Tage, die Wörter Geschlossen und Heute, wie Zeiten und Datumsbereiche geschrieben werden, der erste Tag der Woche und die Feldbeschriftungen, nur hinzugefügt, nie ersetzt.',
@@ -94,7 +98,7 @@ return [
 		],
 	],
 	'category'		=> 'content',
-	'version'			=> '2.0.0',
+	'version'			=> '2.1.0',
 	'nino'				=> '^2.0',
 	'requires'		=> [ 'basis' ],
 	// The places and the closures are elements, which is where a project keeps them

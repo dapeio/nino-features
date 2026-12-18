@@ -49,7 +49,7 @@ echo "The feature - what the folders say of it\n";
 
 $manifest = \Nino\Features::manifest( $dir );
 check( 'the manifest validates, is written for this kernel and keeps the two files of Nino 1 under data',
-	is_array( $manifest ) === true && $manifest['key'] === 'newsletter' && $manifest['version'] === '2.0.0' && \Nino\Features::satisfies( (string) $manifest['nino'] ) === true
+	is_array( $manifest ) === true && $manifest['key'] === 'newsletter' && $manifest['version'] === '2.1.0' && \Nino\Features::satisfies( (string) $manifest['nino'] ) === true
 	&& isset( $manifest['components'], $manifest['stacks'] ) === false && $manifest['data'] === [ $list, $removedList ] );
 check( 'Basis and the feature are switched on', \Nino\Features::activate( $appData, 'basis' ) === true && \Nino\Features::activate( $appData, 'newsletter' ) === true );
 

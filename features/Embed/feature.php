@@ -59,6 +59,10 @@ return [
 				'en_US' => 'A block: a headline, a sentence and a video that loads only after a press.',
 				'de_DE' => 'Ein Block: eine Überschrift, ein Satz und ein Video, das erst nach einem Klick geladen wird.',
 			],
+			'blocks/hero-video/' => [
+				'en_US' => 'A block: an opening section with a headline, a text, a button and a video that loads only after a press.',
+				'de_DE' => 'Ein Block: ein Einstieg mit Überschrift, Text, Button und einem Video, das erst nach einem Klick geladen wird.',
+			],
 			'elements/privacy.php' => [
 				'en_US' => 'Brings three sections of the privacy policy for the Legal module (embedded content, YouTube, Vimeo); a starting point, no legal advice.',
 				'de_DE' => 'Bringt drei Abschnitte der Datenschutzerklärung für das Modul Legal mit (eingebettete Inhalte, YouTube, Vimeo); ein Ausgangspunkt, keine Rechtsberatung.',
@@ -69,7 +73,7 @@ return [
 	// written there is fetched - the Features panel files that with the
 	// lightboxes and the switches
 	'category'		=> 'ui',
-	'version'			=> '2.0.0',
+	'version'			=> '2.1.0',
 	'nino'				=> '^2.0',
 	/*	Consent is not required. Without it every embed waits for a press,
 		which is the safe half of what this does and works on its own. With it,
