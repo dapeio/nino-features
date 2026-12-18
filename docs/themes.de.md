@@ -429,6 +429,16 @@ Eine Tabelle nimmt Zeilen aus Elementen auf dieselbe Weise: `[collection /type]`
 [/table]
 ```
 
+## Eigene Elemente in einem Block
+
+Ein Block, der sich aus Elementen füllt, liest den Beispieltyp `/_placeholder`, damit seine Kachel und seine Vorschau ohne die Daten eines Projekts zeichnen; eine solche Form heißt „Aus Sammlung“ und wird mit dem Schalter **mit Loop** des Fensters gezeigt. Der Weg vom Beispiel zu den eigenen Elementen:
+
+1. In der Werkbank einen Typ von Elementen anlegen und füllen. Felder, die wie die des Beispieltyps heißen - `title`, `text`, `image`, `link`, `date`, `price` -, werden so übernommen; andere Namen wählt man in Schritt 4 von Hand. Ein Bildfeld braucht Breite und Höhe, und ein Linkfeld hält eine Adresse wie `/kontakt` oder `https://…`.
+2. Die Form „Aus Sammlung“ des Blocks in das Arbeits-Theme importieren (Theme-Lab, **Aus Pool importieren**, Schalter **mit Loop**).
+3. Den Block mit der Variante „Aus Sammlung“ in eine Seite einfügen und „Sammlung bearbeiten“ öffnen: der Stift jeder Stelle in einer Folie, einem Reiter oder einem Eintrag und der des Behälters, der die Schleife hält, hat einen Knopf dorthin. Unter **Quelle** stellt **Typ ändern** die Schleife dieser Seite auf den eigenen Typ. Der Block des Themes behält den Beispieltyp.
+4. Unter **Felder** hat jedes Feld, das die Kinder der Schleife lesen, eine Wahl aus den Feldern des Typs; ein Feld, das der Typ nicht hat, ist markiert, und vor dem Speichern wählt man dafür ein Feld des Typs. Eine Wahl schreibt jede Stelle dieser Schleife um, die das Feld liest, und keine andere Schleife.
+5. Die Seite speichern. Ein geändertes, ein neues oder ein gelöschtes Element zeigt sich von selbst auf der gespeicherten Seite; ohne Element zeigt die Schleife den Text des Blocks für eine leere Sammlung.
+
 ## Kopf- und Fußbereich aus dem Theme
 
 Der Kopf- und der Fußbereich der Website sind Blocks des Arbeits-Themes. `theme.json` nennt sie unter `frames`: `"frames": { "header": "<Block>", "footer": "<Block>" }` - der Schlüssel eines Blocks der Kategorie `header` oder `footer`, einer je Seite, beide freiwillig. Ein Block einer anderen Kategorie wird vom Prüfer abgewiesen (`frames-side`); ein Block, den das Theme nicht hat, ist kein Fehler der Datei, das Theme lässt sich auch ohne ihn übernehmen.

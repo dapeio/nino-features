@@ -429,6 +429,16 @@ A table takes rows of elements the same way: `[collection /type]` stands directl
 [/table]
 ```
 
+## Your own elements in a block
+
+A block that fills itself from elements reads the example type `/_placeholder`, so its tile and its preview draw without the data of a project; such a form is named "From a collection" and is shown by the switch **With loop** of the window. The way from the example to your own elements:
+
+1. Create a type of elements in the workbench and fill it. Fields named like those of the example type - `title`, `text`, `image`, `link`, `date`, `price` - are taken over as they stand; other names are chosen by hand in step 4. A picture field needs its width and height, and a link field holds an address such as `/contact` or `https://…`.
+2. Import the form "From a collection" of the block into the working theme (Theme Lab, **Import from pool**, switch **With loop**).
+3. Insert the block into a page with the variant "From a collection" and open "Edit Collection": the pen of any place in a slide, a tab or an entry, or of the container that holds the loop, has a button to it. Under **Source**, **Change type** sets the loop of this page to your type. The block of the theme keeps the example type.
+4. Under **Fields** each field the children of the loop read has a choice of the fields of the type; a field the type lacks is marked; choose a field of the type for it before saving. A choice rewrites every place of this loop that reads the field, and no other loop.
+5. Save the page. A changed element, a new one or a deleted one shows on the saved page by itself; with no element the loop shows the text of the block for an empty collection.
+
 ## Header and footer from the theme
 
 The header and the footer of the website are blocks of the working theme. `theme.json` names them under `frames`: `"frames": { "header": "<block>", "footer": "<block>" }` - the key of a block of the category `header` or `footer`, one for each side, both optional. A block of another category is refused by the checker (`frames-side`); a block the theme does not have is no fault of the file, the theme can be taken without it.
