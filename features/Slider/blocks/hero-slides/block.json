@@ -4,8 +4,8 @@
 		"en_US": "Hero with slides"
 	},
 	"description": {
-		"de_DE": "Ein Einstieg mit drei Folien über die ganze Breite, je mit Bild, Titel, Satz und Knopf, oder ein Text mit Überschrift und Knopf neben drei rollenden Bildern.",
-		"en_US": "An opening section with three slides across the width, each with a picture, title, sentence and button, or a text with headline and button beside three rolling pictures."
+		"de_DE": "Ein Einstieg mit drei Folien über die ganze Breite, je mit Bild, Titel, Satz und Knopf; ein Text mit Überschrift und Knopf neben drei rollenden Bildern; oder eine Folie je Element eines Typs.",
+		"en_US": "An opening section with three slides across the width, each with a picture, title, sentence and button; a text with headline and button beside three rolling pictures; or one slide for each element of a type."
 	},
 	"category": "intro",
 	"rank": 80,
@@ -47,6 +47,12 @@
 			"label": {
 				"de_DE": "Text daneben",
 				"en_US": "Text beside"
+			}
+		},
+		"collection": {
+			"label": {
+				"de_DE": "Aus Sammlung",
+				"en_US": "From a collection"
 			}
 		}
 	}

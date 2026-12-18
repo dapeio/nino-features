@@ -18,5 +18,7 @@
 	"c-text": "We take time for your questions and keep our promises.",
 	"c-button": "Get to know us",
 	"c-link": "page:/contact",
-	"c-alt": "A small team in front of its shop"
+	"c-alt": "A small team in front of its shop",
+	"set-empty": "Your entries will appear here.",
+	"set-button": "Learn more"
 }

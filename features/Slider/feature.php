@@ -56,8 +56,8 @@ return [
 				'de_DE' => 'Ein Block: eine Reihe aus drei Folien mit je einer Überschrift und einem Text.',
 			],
 			'blocks/hero-slides/' => [
-				'en_US' => 'A block: an opening section with three slides across the width, or a text beside three rolling pictures.',
-				'de_DE' => 'Ein Block: ein Einstieg mit drei Folien über die ganze Breite oder ein Text neben drei wechselnden Bildern.',
+				'en_US' => 'A block: an opening section with three slides across the width, a text beside three rolling pictures, or one slide for each element of a type.',
+				'de_DE' => 'Ein Block: ein Einstieg mit drei Folien über die ganze Breite, ein Text neben drei wechselnden Bildern oder eine Folie je Element eines Typs.',
 			],
 			'blocks/logo-slider/' => [
 				'en_US' => 'A block: a headline and eight logos of partners in a row that slides sideways.',
@@ -79,7 +79,7 @@ return [
 	],
 	// It changes how what is already on the page behaves and manages no content of its own - the Features panel files that with the tabs and the lightboxes
 	'category'		=> 'ui',
-	'version'			=> '1.2.0',
+	'version'			=> '1.3.0',
 	'nino'				=> '^2.0',
 	'requires'		=> [ 'basis' ],
 	// Nothing under data/: what a slide holds is what stands between its tags
