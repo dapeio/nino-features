@@ -453,7 +453,8 @@ check( 'the page is one part with one list of tokens: the tokens of the page in 
 	&& array_column( $pageTokens, 'default', 'key' )['width'] === '72rem' && array_column( $pageTokens, 'kind', 'key' )['leading'] === 'number' && array_column( $pageTokens, 'token', 'key' )['space-1'] === '--page-space-1' );
 $leading = array_column( $pageTokens, null, 'key' )['leading'];
 check( 'a number says its limits and its step, a time none; the label is in the language of the session', ( $leading['min'] ?? null ) === 0.8 && ( $leading['max'] ?? null ) === 2.4 && ( $leading['step'] ?? null ) === 0.05
-	&& isset( array_column( $pageTokens, null, 'key' )['motion']['min'] ) === false && $leading['label'] === 'Zeilenhöhe' );
+	&& isset( array_column( $pageTokens, null, 'key' )['motion']['min'] ) === false && $leading['label'] !== '' && $leading['label'] === \Nino\Features::localized( \Nino\Components::PAGE['--page-leading']['label'], 'de_DE' )
+	&& $leading['label'] !== \Nino\Features::localized( \Nino\Components::PAGE['--page-leading']['label'], 'en_US' ) );
 
 $sectionGroup = array_values( array_filter( $answer['tokens'], static fn( array $group ): bool => $group['group'] === 'section' ) )[0];
 $byComponent = array_column( $sectionGroup['components'], null, 'component' );
