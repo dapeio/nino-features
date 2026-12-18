@@ -307,6 +307,8 @@ The four `field-` tokens are how every field of the site looks - the contact for
 
 The Theme lab shows these with the labels of the kernel, for example **Corner radius**.
 
+A feature may name tokens of the page of its own, in its `feature.php` under `page`; the theme and a look of the page write them as `<feature>-<name>`, and the lab lists them under the name of the feature. The feature Reveal names five: `reveal-image`, `reveal-column` and `reveal-title` say how the images, the columns side by side and the titles of the sections move into view below the first screen - `none`, `fade`, `rise`, `slide` or `unfold`, the word being the name of the animation -, `reveal-pace` multiplies `motion` to the length of a movement (1 to 8) and `reveal-stagger` to the delay from one column to the next (0 to 3). A look of the page with `"reveal-image": "none"` keeps the images of its pages still, and `motion` at `0s` stops every movement.
+
 The brand proposal in `theme.json` names `color-1` and `color-2` as six-digit colours (`#a8542b`), `tone` as one of the tones, `mode` as one of the modes and `font-title`, `font-text`, `font-button` and `font-mono` as a font of the system or of the project; a theme without `font-mono` has the font of the system for it. For each of the two gradients it may name the start (`gradient-1-from`, `gradient-2-from`) as a colour, the end (`gradient-1-to`, `gradient-2-to`) as a colour or `transparent`, and `gradient-1-off`, `gradient-2-off` as `none` for a brand that has no such gradient; a gradient that is not named runs from colour 1 to colour 2, and gradient 2 back:
 
 <!-- table: constants -->
