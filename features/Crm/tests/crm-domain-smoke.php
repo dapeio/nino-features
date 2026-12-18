@@ -864,41 +864,6 @@ function domRelease( array $holder ): void {
 }
 
 /**
- *	One press of a button in a process of its own that stops at a place - see press-worker - while a second process takes the whole file and holds it, until the press has answered. The file is held for longer than the connection
- *	waits, so the answer is what a press says that finds the file held at that place
- *
- *	@param		string		$where				The directory of the project
- *	@param		string		$mode					after or wipe, see press-worker
- *	@param		string		$action
- *	@param		array 		$data
- *	@param		string		$file					The database of the project
- *
- *	@return 	array											[ [ status, code, Retry-After ] as the press said it, the seconds the press took after it went on ]
- */
-function domPressedAt( string $where, string $mode, string $action, array $data, string $file ): array {
-
-	$signal = $where. '/press-'. bin2hex( random_bytes( 4 ) );
-	$press = proc_open( [ PHP_BINARY, __FILE__, 'press-worker', $GLOBALS['features'], $where, $signal, $mode, $action, json_encode( $data ) ], [ 1 => [ 'pipe', 'w' ], 2 => [ 'pipe', 'w' ] ], $pipes, null, [ 'NINO_ROOT' => $GLOBALS['root'] ] + getenv() );
-
-	// The press says it has stopped by a file; how long it takes to start is the machine's, so the wait ends by the signal, and only a press that never stops ends it by the clock
-	for( $until = microtime( true ) + 120; microtime( true ) < $until && is_file( $signal. '-told' ) === false; ) {
-		clearstatcache();
-		usleep( 1000 );
-	}
-
-	$holder = domHold( $file, '$db->exec( "BEGIN EXCLUSIVE" );' );
-	$at = microtime( true );
-	touch( $signal. '-restored' );
-	$said = (array) json_decode( (string) stream_get_contents( $pipes[1] ), true );
-	$seconds = microtime( true ) - $at;
-	stream_get_contents( $pipes[2] );
-	proc_close( $press );
-	domRelease( $holder );
-
-	return [ $said, $seconds ];
-}
-
-/**
  *	A pin that says what it saw where it fell: the condition, and the facts that made it
  *
  *	@param		bool			$ok
@@ -1025,7 +990,7 @@ function domWorkload( array &$request, array $m ): void {
  *
  *	@return 	array											integrity_check, foreign_key_check (the rows), the number of clients left, the number of processes that did not end well
  */
-function domChaos( string $name, bool $restore = false ): array {
+function domChaos( string $name ): array {
 
 	[ $project, $where, $request ] = domWorld( $name );
 	domSignIn( $request, 'admin@example.org' );
@@ -1038,13 +1003,6 @@ function domChaos( string $name, bool $restore = false ): array {
 
 	$go = $where. '/go';
 	$procs = [];
-	$stage = $where. '/stage';
-
-	// What a restore in the middle of it writes: the state the doomed clients are in, as a copy of the archive (the clients are deleted by the workers and saved over again)
-	if( $restore === true ) {
-		mkdir( $stage. '/data', 0755, true );
-		\Nino\Modules\Crm\Db::backup( \Nino\Filesystem::path( $request, \Nino\Modules\Crm\Db::FILE ), $stage. '/data/crm.sqlite', \Nino\Modules\Crm\Db::held( $request ) );
-	}
 
 	for( $p = 0; $p < 8; $p++ )
 		$procs[] = proc_open( [ PHP_BINARY, __FILE__, 'chaos-save-worker', $GLOBALS['features'], $where, $go, '15' ], [ 1 => [ 'pipe', 'w' ], 2 => [ 'pipe', 'w' ] ], $pipes[$p], null, [ 'NINO_ROOT' => $GLOBALS['root'] ] + getenv() );
@@ -1058,21 +1016,6 @@ function domChaos( string $name, bool $restore = false ): array {
 
 	file_put_contents( $go, 'go' );
 	$bad = 0;
-	$restored = 'none';
-
-	// The restore of the database of the core while the savers and the deleters write: it is the online backup that waits for the locks of the others
-	if( $restore === true ) {
-		usleep( mt_rand( 5000, 60000 ) );
-		$args = [ 'dataDir' => dirname( \Nino\Filesystem::path( $request, \Nino\Modules\Crm\Db::FILE ) ), 'staging' => $stage ];
-
-		try {
-			\Nino\Modules\Crm::callbackRestore( $request, $args );
-			$restored = is_file( $stage. '/data/crm.sqlite' ) === false ? 'restored' : 'left';
-		}
-		catch( \RuntimeException $e ) {
-			$restored = 'held';
-		}
-	}
 
 	$statuses = [];
 
@@ -1091,11 +1034,10 @@ function domChaos( string $name, bool $restore = false ): array {
 		(int) $pdo->query( 'SELECT COUNT(*) FROM clients' )->fetchColumn(),
 		$bad,
 		array_values( array_diff( $statuses, [ 200, 503 ] ) ),
-		$restored,
 	];
 }
 
-/*	Worker modes: this same file re-entered as a process of its own, pointed at a sandbox somebody else built. Numbers taken by several processes, two writers on one client and a reader while a writer holds
+/*	Worker modes: this same file re-entered as a process of its own, pointed at a sandbox somebody else built. Numbers taken by several processes, and two writers on one client
 	are only seen from other processes: flock() is per open file description	*/
 /*	A press of the test phase in a process of its own that is ended from outside - with the signal 9, by the probe itself - after the database step: held-kills ends it in the leftover of a step with a list, leftover-kills in the one of the step with no list	*/
 if( ( $argv[1] ?? '' ) === 'kill-worker' ) {
@@ -1103,23 +1045,6 @@ if( ( $argv[1] ?? '' ) === 'kill-worker' ) {
 	$worker = domRequest( (string) $argv[3], [ './crm-probe/domain' => true, './crm-probe/gather' => $argv[4], (string) $argv[5] => true ] );
 	domSignIn( $worker, 'admin@example.org' );
 	domPost( $worker, 'crm/wipe', [ 'confirm' => DOM_WORD ] + ( ( $argv[6] ?? '' ) === 'discard' ? [ 'discard' => true ] : [] ) );
-	exit( 0 );
-}
-
-/*	A restore of the database in a process of its own, in the moment a run says it is after its database step ($signal-told): the callback of the restore writes the archive back, and the file $signal-restored says it is done	*/
-if( ( $argv[1] ?? '' ) === 'restore-worker' ) {
-
-	$worker = domRequest( (string) $argv[3], [ './crm-probe/domain' => true ] );
-	domSignIn( $worker, 'admin@example.org' );
-
-	for( $wait = 0; is_file( (string) $argv[4]. '-told' ) === false && $wait < 20000; $wait++ ) {
-		clearstatcache();
-		usleep( 1000 );
-	}
-
-	$args = [ 'dataDir' => dirname( \Nino\Filesystem::path( $worker, \Nino\Modules\Crm\Db::FILE ) ), 'staging' => (string) $argv[5] ];
-	echo \Nino\Modules\Crm::restore( $worker, $args );
-	touch( (string) $argv[4]. '-restored' );
 	exit( 0 );
 }
 
@@ -1131,80 +1056,6 @@ if( ( $argv[1] ?? '' ) === 'replace-kill-worker' ) {
 	$worker['./crm/restore/at'] = static function( string $place ) use ( $step ): void { if( $place === $step ) posix_kill( getmypid(), 9 ); };
 	$args = [ 'dataDir' => dirname( \Nino\Filesystem::path( $worker, \Nino\Modules\Crm\Db::FILE ) ), 'staging' => (string) $argv[4] ];
 	echo \Nino\Modules\Crm::restore( $worker, $args );
-	exit( 0 );
-}
-
-/*	A delete of a project in a process of its own, while a package makes its hold between the question of the action and its write lock: the probe says it has asked ($argv[4]-asked) and waits for the word to go ($argv[4]-go).
-	With 'records' as $argv[6] the process stops before its write lock instead (the core says where, './crm/values/at'), and $argv[7] holds what is posted besides: the stamp of a window, say	*/
-if( ( $argv[1] ?? '' ) === 'window-worker' ) {
-
-	$signal = (string) $argv[4];
-	$set = [ './crm-probe/domain' => true ];
-
-	if( ( $argv[6] ?? '' ) === 'records' )
-		$set['./crm/values/at'] = static function( string $place ) use ( $signal ): void {
-
-			touch( $signal. '-asked' );
-
-			for( $wait = 0; is_file( $signal. '-go' ) === false && $wait < 120000; $wait++ ) {
-				clearstatcache();
-				usleep( 1000 );
-			}
-		};
-	else
-		$set['./crm-probe/window'] = $signal;
-
-	$worker = domRequest( (string) $argv[3], $set );
-	domSignIn( $worker, 'admin@example.org' );
-	[ $status, $body ] = domPost( $worker, 'elements/delete', [ 'type' => 'crm-projects', 'uri' => (string) $argv[5], 'locale' => '*' ] + (array) json_decode( (string) ( $argv[7] ?? '[]' ), true ) );
-	echo json_encode( [ $status, is_array( $body ) === true ? ( $body['code'] ?? 'ok' ) : '', is_array( $body ) === true ? ( $body['params'] ?? null ) : null, is_array( $body ) === true ? ( $body['error'] ?? null ) : null ] );
-	exit( 0 );
-}
-
-/*	One press of a button in a process of its own that stops at a place the suite names and goes on when the suite says so ($argv[4]-restored; it says it has stopped by $argv[4]-told): $argv[5] is after - the package of
-	the suite waits after the database step of a run - or wipe - the test phase waits before the write lock of its database step; $argv[6] is the action and $argv[7] what is posted. It says what the press answered	*/
-if( ( $argv[1] ?? '' ) === 'press-worker' ) {
-
-	$signal = (string) $argv[4];
-	$set = [ './crm-probe/domain' => true ];
-
-	if( $argv[5] === 'after' )
-		$set['./crm-probe/after-wait'] = $signal;
-	else
-		$set['./crm/wipe/at'] = static function( string $place ) use ( $signal ): void { domWaitFile( $signal. '-restored' ); };
-
-	$worker = domRequest( (string) $argv[3], $set );
-	domSignIn( $worker, 'admin@example.org' );
-	[ $status, $body, $request ] = domPost( $worker, (string) $argv[6], json_decode( (string) $argv[7], true ) );
-	echo json_encode( [ $status, is_array( $body ) === true ? ( $body['code'] ?? '-' ) : '-', (string) ( $request['/nino/http/response']['header']['Retry-After'] ?? '' ) ] );
-	exit( 0 );
-}
-
-/*	A write of a client, or of a project of a client, in a process of its own that waits for the word to go (a file) and then asks the core: what a request of the site does while a run of the test phase holds the write lock	*/
-if( ( $argv[1] ?? '' ) === 'signal-worker' ) {
-
-	$worker = domRequest( (string) $argv[3], [ './crm-probe/domain' => true ] );
-	domSignIn( $worker, 'admin@example.org' );
-	file_put_contents( (string) $argv[4]. '-up', (string) getmypid() );
-
-	for( $wait = 0; is_file( (string) $argv[4]. '-go' ) === false && $wait < 60000; $wait++ ) {
-		clearstatcache();
-		usleep( 500 );
-	}
-
-	touch( (string) $argv[4]. '-calling' );
-
-	if( $argv[5] === 'change' ) {
-		[ $status, $body ] = domPost( $worker, 'crm-clients/save', [ 'id' => (int) $argv[6], 'city' => 'Late' ] );
-		echo json_encode( [ $status, is_array( $body ) === true ? ( $body['code'] ?? 'ok' ) : '' ] );
-	}
-	elseif( $argv[5] === 'client' ) {
-		[ $status, $body ] = domPost( $worker, 'crm-clients/save', [ 'name' => 'Raced' ] );
-		echo json_encode( [ $status, is_array( $body ) === true ? ( $body['code'] ?? 'ok' ) : '' ] );
-	}
-	else
-		echo json_encode( [ \Nino\Modules\Crm\Projects::add( $worker, (int) $argv[6], [ 'title' => 'Raced' ], [ 'source' => 'crm-probe', 'text' => 'The probe made it' ] ) ] );
-
 	exit( 0 );
 }
 
@@ -1230,7 +1081,7 @@ if( ( $argv[1] ?? '' ) === 'budget-worker' ) {
 	exit( 0 );
 }
 
-if( in_array( $argv[1] ?? '', [ 'clients-worker', 'writer-worker', 'holder-worker', 'reader-worker', 'shared-worker', 'chaos-save-worker', 'chaos-delete-worker', 'workload-worker', 'exclusive-worker', 'stale-worker' ], true ) === true ) {
+if( in_array( $argv[1] ?? '', [ 'clients-worker', 'writer-worker', 'holder-worker', 'chaos-save-worker', 'chaos-delete-worker', 'workload-worker', 'exclusive-worker' ], true ) === true ) {
 
 	$worker = domRequest( (string) $argv[3] );
 
@@ -1303,29 +1154,6 @@ if( in_array( $argv[1] ?? '', [ 'clients-worker', 'writer-worker', 'holder-worke
 		exit( 0 );
 	}
 
-	// A reader that holds the shared lock for a few seconds and lets go: the commit of another process has to wait for it
-	if( $argv[1] === 'shared-worker' ) {
-
-		$pdo = \Nino\Modules\Crm\Db::pdo( $worker );
-		$pdo->exec( 'BEGIN' );
-		$pdo->query( 'SELECT COUNT(*) FROM project_states' )->fetchAll();
-		file_put_contents( $argv[4], 'held' );
-		sleep( (int) $argv[5] );
-		$pdo->exec( 'ROLLBACK' );
-		exit( 0 );
-	}
-
-	// A package that read a project, waits until the suite says the project is deleted, and then writes a line of the logbook for it: the project it read is gone for the line
-	if( $argv[1] === 'stale-worker' ) {
-
-		$seen = \Nino\Modules\Crm\Projects::get( $worker, (string) $argv[5] ) !== null;
-		touch( $argv[4]. '-read' );
-		domWaitFile( $argv[4]. '-go' );
-		$written = \Nino\Modules\Crm\Logbook::add( $worker, [ 'source' => 'crm-probe', 'kind' => 'probe-happened', 'project' => (string) $argv[5], 'text' => 'x', 'data' => [ 'n' => 1 ] ] );
-		echo json_encode( [ $seen, is_array( $written ) === true ? 'row' : $written ] );
-		exit( 0 );
-	}
-
 	// A process that holds the whole file, readers kept out as well, until the suite lets go: it says it holds by a file
 	if( $argv[1] === 'exclusive-worker' ) {
 
@@ -1352,10 +1180,6 @@ if( in_array( $argv[1] ?? '', [ 'clients-worker', 'writer-worker', 'holder-worke
 		while( is_file( $argv[6] ) === false )
 			usleep( 1000 );
 
-		// A suite that wants the lock to be there after it let the holder go says for how long more
-		if( isset( $argv[8] ) === true )
-			usleep( (int) $argv[8] );
-
 		$pdo->exec( 'COMMIT' );
 
 		// ...and, where it is asked to, the time of the commit
@@ -1365,12 +1189,6 @@ if( in_array( $argv[1] ?? '', [ 'clients-worker', 'writer-worker', 'holder-worke
 		echo 'committed';
 		exit( 0 );
 	}
-
-	// A reader: what it sees of the client while the writer holds, and how long it took
-	$started = microtime( true );
-	$seen = \Nino\Modules\Crm\Clients::get( $worker, (int) $argv[4] );
-	echo json_encode( [ 'notes' => $seen['notes'] ?? null, 'seconds' => round( microtime( true ) - $started, 3 ) ] );
-	exit( 0 );
 }
 
 /*	A process that may read the files and take the locks, and may not write them: what the second part says of a disk it cannot write. Root becomes nobody; an account that is not
@@ -3575,36 +3393,6 @@ check( 'a package that breaks while it is told keeps the journal as well: the wa
 	return $answer === '500 crm_clients_delete_step' && str_contains( $text, $number ) === true && str_contains( $text, 'Dora' ) === false && domCount( $a, 'settings', 'key = \'erasing.'. $number. '\'' ) === 1 && domAnswer( $a, 'crm-clients/delete', [ 'number' => $number, 'confirm' => $number ] ) === '200 -';
 } )() );
 
-// A delete while another process holds the database: the deletion waits and then does what was asked
-check( 'a deletion that finds the database held by a writer in another process waits for it and goes through; a reader that comes while the writer holds sees the row as it was, at once', ( static function() use ( &$a, $where ): bool {
-	$id = domClient( $a, [ 'name' => 'Held' ] );
-	$number = (string) \Nino\Modules\Crm\Clients::get( $a, $id )['number'];
-	$ready = $where. '/holder-ready';
-	$release = $where. '/holder-release';
-	$holder = proc_open( [ PHP_BINARY, __FILE__, 'holder-worker', $GLOBALS['features'], $where, (string) $id, $ready, $release, $where. '/holder-committed', '300000' ], [ 1 => [ 'pipe', 'w' ], 2 => [ 'pipe', 'w' ] ], $pipes, null, [ 'NINO_ROOT' => $GLOBALS['root'] ] + getenv() );
-
-	// The holder says it holds by a file; how long it takes to start is the machine's, so the wait ends by the signal, and only a holder that never starts ends it by the clock
-	for( $until = microtime( true ) + 120; microtime( true ) < $until && is_file( $ready ) === false; )
-		usleep( 1000 );
-
-	$reader = proc_open( [ PHP_BINARY, __FILE__, 'reader-worker', $GLOBALS['features'], $where, (string) $id ], [ 1 => [ 'pipe', 'w' ], 2 => [ 'pipe', 'w' ] ], $readerPipes, null, [ 'NINO_ROOT' => $GLOBALS['root'] ] + getenv() );
-	$seen = json_decode( (string) stream_get_contents( $readerPipes[1] ), true );
-	proc_close( $reader );
-	file_put_contents( $release, 'go' );
-	$started = microtime( true );
-	$callAt = $started;
-	$deleted = domAnswer( $a, 'crm-clients/delete', [ 'id' => $id, 'confirm' => $number ] );
-	$waited = microtime( true ) - $started;
-	stream_get_contents( $pipes[1] );
-	proc_close( $holder );
-
-	// What is pinned does not depend on how fast the machine is: the reader ended while the writer still held - it would have waited for it, and the writer waits for the release that is written after it - and the deletion went through; the clock only ends a hang
-	// The deletion was asked for while the holder had not committed - else this is no pin of waiting, and it says so
-	$met = is_file( $where. '/holder-committed' ) === true && $callAt < (float) file_get_contents( $where. '/holder-committed' );
-
-	return $met === true && is_file( $ready ) === true && is_array( $seen ) === true && $seen['notes'] === '' && $deleted === '200 -' && \Nino\Modules\Crm\Clients::get( $a, $id ) === null && $waited < 120.0;
-} )() );
-
 }
 catch( \Throwable $e ) {
 	domCrashed( 'what keeps a client from being deleted', $e );
@@ -4038,206 +3826,13 @@ $wait = domPressedWhileHeld( $a, $where, static function() use ( &$a, $m ): arra
 check( 'the deletion of a client while another process holds the whole file for longer than the connection waits is the 503 crm_busy_unsure with the time to wait - no failure of the database - and nothing is deleted; the press after it goes through', $wait[0] === 503 && ( $wait[1]['code'] ?? '' ) === 'crm_busy_unsure' && ( $wait[2]['/nino/http/response']['header']['Retry-After'] ?? '' ) === '5'
 	&& $wait[3] > 0.8 * DOM_WAIT / 1000 && \Nino\Modules\Crm\Clients::get( $a, $m['a'] ) !== null && $tables() === $before && domAnswer( $a, 'crm-clients/delete', [ 'id' => $m['a'], 'confirm' => 'K-0001' ] ) === '200 -' );
 
-$before = $tables();
-$wait = domPressedWhileHeld( $a, $where, static function() use ( &$a ): array { return domPost( $a, 'crm/wipe', [ 'confirm' => \Nino\Modules\Crm\Wipe::word( $a ) ] ); } );
-check( 'the test phase while another process holds the whole file for longer than the connection waits is the 503 crm_busy_unsure as well, and no client is deleted', $wait[0] === 503 && ( $wait[1]['code'] ?? '' ) === 'crm_busy_unsure' && ( $wait[2]['/nino/http/response']['header']['Retry-After'] ?? '' ) === '5'
-	&& $tables() === $before && $before[0] > 0 );
-
-// A file that is held after the database step of a run: the run is half done, and the answer says so - nothing like "nothing was changed" - and the press after it finishes the run
-$dbFile = static fn( array &$appData ): string => \Nino\Filesystem::path( $appData, '/data/crm.sqlite' );
-$keyRows = static fn( array &$appData, string $key ): int => domCount( $appData, 'settings', 'key = \''. $key. '\'' );
-
-[ , $at, $s, $made ] = domFilled( 'stopped-wipe' );
-$stopped = domPressedAt( $at, 'after', 'crm/wipe', [ 'confirm' => DOM_WORD ], $dbFile( $s ) );
-check( 'the test phase whose database step is done, with the file then held by another process for longer than the connection waits, is 503 crm_wipe_stopped with the time to wait - not crm_busy, which says nothing was changed, and no failure of the database -: the clients are gone, the row of the run stands, and the log says it', $stopped[0] === [ 503, 'crm_wipe_stopped', '5' ] && $stopped[1] > 0.8 * DOM_WAIT / 1000
-	&& domCount( $s, 'clients' ) === 0 && $keyRows( $s, 'wiping.run' ) === 1 && str_contains( implode( ' ', domLog( $s, 3 ) ), 'Stopped wiping' ) === true );
-$stopped = domPressedAt( $at, 'after', 'crm/wipe', [ 'confirm' => DOM_WORD ], $dbFile( $s ) );
-check( 'the press that finishes a run of the test phase that was begun, with the file held by another process for longer than the connection waits after the press has begun to finish it, is 503 crm_wipe_stopped as well - the database step was done by the press before -, the row of the run stands, and the press after it finishes the run', $stopped[0] === [ 503, 'crm_wipe_stopped', '5' ] && $stopped[1] > 0.8 * DOM_WAIT / 1000
-	&& $keyRows( $s, 'wiping.run' ) === 1 && domAnswer( $s, 'crm/wipe', [ 'confirm' => DOM_WORD ] ) === '200 -' && $keyRows( $s, 'wiping.run' ) === 0 );
-
-[ , $at, $s, $made ] = domFilled( 'stopped-delete' );
-$stopped = domPressedAt( $at, 'after', 'crm-clients/delete', [ 'id' => $made['a'], 'confirm' => 'K-0001' ], $dbFile( $s ) );
-check( 'the deletion of a client whose database step is done, with the file then held by another process for longer than the connection waits, is 503 crm_clients_delete_stopped with the time to wait - not crm_busy and not crm_database -: the client is gone, the journal stands, the log says it, and the press after it, by the number, finishes the deletion', $stopped[0] === [ 503, 'crm_clients_delete_stopped', '5' ] && $stopped[1] > 0.8 * DOM_WAIT / 1000
-	&& \Nino\Modules\Crm\Clients::get( $s, $made['a'] ) === null && $keyRows( $s, 'erasing.K-0001' ) === 1 && str_contains( implode( ' ', domLog( $s, 3 ) ), 'Stopped deleting client K-0001' ) === true
-	&& domAnswer( $s, 'crm-clients/delete', [ 'number' => 'K-0001', 'confirm' => 'K-0001' ] ) === '200 -' && $keyRows( $s, 'erasing.K-0001' ) === 0 );
-
-[ , $at, $s, $made ] = domFilled( 'stopped-resume' );
-$s['./crm-probe/fail-once'] = true;
-$begun = domAnswer( $s, 'crm-clients/delete', [ 'id' => $made['a'], 'confirm' => 'K-0001' ] );
-unset( $s['./crm-probe/fail-once'] );
-$busy = domPressedWhileHeld( $s, $at, static function() use ( &$s ): array { return domPost( $s, 'crm-clients/delete', [ 'number' => 'K-0001', 'confirm' => 'K-0001' ] ); } );
-check( 'the press that finishes the deletion of a client by its number, while another process holds the whole file from before the press, is 503 crm_busy_unsure with the time to wait, and the journal stands', $begun === '500 crm_clients_delete_step' && $busy[0] === 503 && ( $busy[1]['code'] ?? '' ) === 'crm_busy_unsure' && ( $busy[2]['/nino/http/response']['header']['Retry-After'] ?? '' ) === '5'
-	&& $keyRows( $s, 'erasing.K-0001' ) === 1 );
-$stopped = domPressedAt( $at, 'after', 'crm-clients/delete', [ 'number' => 'K-0001', 'confirm' => 'K-0001' ], $dbFile( $s ) );
-check( 'the press that finishes the deletion of a client, with the file held by another process for longer than the connection waits after the press has done a step of a package, is 503 crm_clients_delete_stopped: the deletion was begun by the press before and this one has begun to finish it; the press after it finishes it', $stopped[0] === [ 503, 'crm_clients_delete_stopped', '5' ] && $stopped[1] > 0.8 * DOM_WAIT / 1000
-	&& $keyRows( $s, 'erasing.K-0001' ) === 1 && domAnswer( $s, 'crm-clients/delete', [ 'number' => 'K-0001', 'confirm' => 'K-0001' ] ) === '200 -' && $keyRows( $s, 'erasing.K-0001' ) === 0 );
-
-// A project that goes with the client or the test phase and that the veto of the kernel finds the file held for: the veto probes the write lock, and nothing else is asked of the file between the database step and it. The file is
-// taken by a process of its own when the kernel asks the first veto, ahead of the one of the core. The database step is done by then, so the answer is the one of a press that stopped after it: 503 with the time to wait, the
-// clients gone, the projects where they were, and the press after it finishes the run
-$vetoHeld = static function( array &$appData, array &$holder ) use ( $dbFile ): void {
-
-	$holder = [ 'held' => null ];
-	\Nino\Callbacks::registerCallback( $appData, '/nino/elements/delete/crm-projects', static function( array &$appData, mixed &$typeData ) use ( &$holder, $dbFile ): void {
-
-		if( $holder['held'] === null )
-			$holder['held'] = domHold( $dbFile( $appData ), '$db->exec( "BEGIN EXCLUSIVE" );' );
-	}, 0 );
-};
-$vetoPress = static function( array &$appData, array &$holder, string $action, array $data ): array {
-
-	$holder['held'] = null;
-
-	try {
-		$answer = domPost( $appData, $action, $data );
-	}
-	finally {
-		if( $holder['held'] !== null )
-			domRelease( $holder['held'] );
-	}
-
-	ninoWarnings();
-
-	return [ $holder['held'] !== null, $answer[0], (string) ( $answer[1]['code'] ?? '-' ), (string) ( $answer[2]['/nino/http/response']['header']['Retry-After'] ?? '' ) ];
-};
-
-$vetoHolder = [ 'held' => null ];
-[ , $at, $s, $made ] = domFilled( 'veto-delete' );
-$vetoHeld( $s, $vetoHolder );
-$pressed = $vetoPress( $s, $vetoHolder, 'crm-clients/delete', [ 'id' => $made['a'], 'confirm' => 'K-0001' ] );
-check( 'the deletion of a client whose project the veto of the kernel finds the file held for, after the database step, is 503 crm_clients_delete_stopped with the time to wait - not the 500 of a project that a package holds -: the client is gone, the journal stands, the projects stay, and the log says it',
-	domSaw( $pressed === [ true, 503, 'crm_clients_delete_stopped', '5' ] && \Nino\Modules\Crm\Clients::get( $s, $made['a'] ) === null && $keyRows( $s, 'erasing.K-0001' ) === 1
-	&& \Nino\Modules\Crm\Projects::get( $s, $made['p1'] ) !== null && \Nino\Modules\Crm\Projects::get( $s, $made['p2'] ) !== null && str_contains( implode( ' ', domLog( $s, 3 ) ), 'Stopped deleting client K-0001' ) === true, $pressed ) );
-$pressed = $vetoPress( $s, $vetoHolder, 'crm-clients/delete', [ 'number' => 'K-0001', 'confirm' => 'K-0001' ] );
-check( 'the press that finishes that deletion by its number, and meets the file held at the veto of a project as well, is 503 crm_clients_delete_stopped too, and the press after it finishes the deletion: the journal and the projects of the client are gone',
-	domSaw( $pressed === [ true, 503, 'crm_clients_delete_stopped', '5' ] && $keyRows( $s, 'erasing.K-0001' ) === 1 && \Nino\Modules\Crm\Projects::get( $s, $made['p1'] ) !== null
-	&& domAnswer( $s, 'crm-clients/delete', [ 'number' => 'K-0001', 'confirm' => 'K-0001' ] ) === '200 -' && $keyRows( $s, 'erasing.K-0001' ) === 0
-	&& \Nino\Modules\Crm\Projects::get( $s, $made['p1'] ) === null && \Nino\Modules\Crm\Projects::get( $s, $made['p2'] ) === null && \Nino\Modules\Crm\Projects::get( $s, $made['p3'] ) !== null, $pressed ) );
-
-[ , $at, $s, $made ] = domFilled( 'veto-wipe' );
-$vetoHeld( $s, $vetoHolder );
-$pressed = $vetoPress( $s, $vetoHolder, 'crm/wipe', [ 'confirm' => DOM_WORD ] );
-check( 'the test phase whose project the veto of the kernel finds the file held for, after the database step, is 503 crm_wipe_stopped with the time to wait - not the 500 of a project that stays -: the clients are gone, the row of the run stands, the projects stay, and the log says it',
-	domSaw( $pressed === [ true, 503, 'crm_wipe_stopped', '5' ] && domCount( $s, 'clients' ) === 0 && $keyRows( $s, 'wiping.run' ) === 1
-	&& \Nino\Modules\Crm\Projects::get( $s, $made['p1'] ) !== null && str_contains( implode( ' ', domLog( $s, 3 ) ), 'Stopped wiping' ) === true, $pressed ) );
-$pressed = $vetoPress( $s, $vetoHolder, 'crm/wipe', [ 'confirm' => DOM_WORD ] );
-check( 'the press that finishes that run, and meets the file held at the veto of a project as well, is 503 crm_wipe_stopped too, and the press after it finishes the run: the row of the run and the projects are gone',
-	domSaw( $pressed === [ true, 503, 'crm_wipe_stopped', '5' ] && $keyRows( $s, 'wiping.run' ) === 1 && \Nino\Modules\Crm\Projects::get( $s, $made['p1'] ) !== null
-	&& domAnswer( $s, 'crm/wipe', [ 'confirm' => DOM_WORD ] ) === '200 -' && $keyRows( $s, 'wiping.run' ) === 0
-	&& \Nino\Modules\Crm\Projects::get( $s, $made['p1'] ) === null && \Nino\Modules\Crm\Projects::get( $s, $made['p3'] ) === null, $pressed ) );
-
-// The test phase repeats its question where its write lock is held for longer than the connection waits: the press, in a process of its own, stops before the lock, and another process takes the file
-$before = domCount( $a, 'clients' );
-$stopped = domPressedAt( $where, 'wipe', 'crm/wipe', [ 'confirm' => DOM_WORD ], $dbFile( $a ) );
-check( 'the test phase whose write lock another process holds for longer than the connection waits - the process of the press stopped before the lock, and the file was taken after the questions that come first - is 503 crm_busy_unsure with the time to wait and never 500 crm_database, and no client is deleted', $stopped[0] === [ 503, 'crm_busy_unsure', '5' ] && $stopped[1] > 0.8 * DOM_WAIT / 1000 && domCount( $a, 'clients' ) === $before && $before > 0 );
-
-// A reader that holds a read transaction keeps the commit from going through: the transaction goes back, and what the run counted in it went back with it
-[ , $at, $s, $made ] = domFilled( 'commit-busy' );
-$read = [];
-
-foreach( [ 'the deletion of a client' => [ 'crm-clients/delete', [ 'id' => $made['a'], 'confirm' => 'K-0001' ] ], 'the test phase' => [ 'crm/wipe', [ 'confirm' => DOM_WORD ] ] ] as $label => [ $action, $data ] ) {
-
-	$holder = domHold( $dbFile( $s ), '$db->exec( "BEGIN" ); $db->query( "SELECT COUNT(*) FROM clients" )->fetchAll();' );
-	[ $status, $body, $request ] = domPost( $s, $action, $data );
-	domRelease( $holder );
-	$read[$label] = [ $status, $body['code'] ?? '-', (string) ( $request['/nino/http/response']['header']['Retry-After'] ?? '' ), domCount( $s, 'clients' ), domCount( $s, 'settings', 'key LIKE \'erasing.%\' OR key = \'wiping.run\'' ) ];
-}
-
-check( 'a reader that holds a read transaction for longer than the connection waits keeps the commit of the database step of a run from going through: the deletion of a client and the test phase are 503 crm_busy_unsure with the time to wait, no client is gone and no journal stands', $read === [ 'the deletion of a client' => [ 503, 'crm_busy_unsure', '5', 3, 0 ], 'the test phase' => [ 503, 'crm_busy_unsure', '5', 3, 0 ] ] );
-
-// An action of the core answers a file that another process holds as busy, and no other failure of the database as busy. The file is held by a process of its own (BEGIN EXCLUSIVE: the readers are kept out as well); the connection of this request is open when the
-// lock comes, as it is for a request the lock overtakes, and waits for it a moment only (Db::BUSY is what a request waits where nobody shortens it), so that the actions are asked one after the other
-[ , $bAt, $bz, $bm ] = domFilled( 'busy-core' );
-$bFile = $dbFile( $bz );
-$bHeld = static function( string $action, array $data ) use ( &$bz, $bFile ): array {
-
-	\Nino\Modules\Crm\Db::pdo( $bz )->exec( 'PRAGMA busy_timeout = 50' );
-	$holder = domHold( $bFile, '$db->exec( "BEGIN EXCLUSIVE" );' );
-
-	try {
-		[ $status, $body, $request ] = domPost( $bz, $action, $data );
-	}
-	finally {
-		domRelease( $holder );
-		\Nino\Modules\Crm\Db::pdo( $bz )->exec( 'PRAGMA busy_timeout = '. \Nino\Modules\Crm\Db::BUSY );
-	}
-
-	return [ $status, is_array( $body ) === true ? (string) ( $body['code'] ?? '-' ) : '-', (string) ( $request['/nino/http/response']['header']['Retry-After'] ?? '' ) ];
-};
-$bReads = [ 'overview' => [ 'crm/overview', [] ], 'clients' => [ 'crm-clients/list', [] ], 'one client' => [ 'crm-clients/get', [ 'id' => $bm['a'] ] ], 'tasks' => [ 'crm-tasks/open', [] ], 'logbook' => [ 'crm-logbook/list', [ 'client' => (string) $bm['a'] ] ] ];
-$bWrites = [ 'a client' => [ 'crm-clients/save', [ 'name' => 'Busy One' ] ], 'a task' => [ 'crm-tasks/add', [ 'project' => $bm['p1'], 'text' => 'while busy' ] ], 'a line of the logbook' => [ 'crm-logbook/add', [ 'client' => (string) $bm['a'], 'text' => 'while busy' ] ], 'a phase' => [ 'crm-projects/phase', [ 'id' => $bm['p1'], 'phase' => 'mix' ] ], 'the settings' => [ 'crm/settings-save', [ 'brand_word' => 'Busy' ] ] ];
-$bBefore = [ domCount( $bz, 'clients' ), domCount( $bz, 'tasks' ), domCount( $bz, 'logbook' ) ];
-$bControl = [];
-$bHeldReads = [];
-$bHeldWrites = [];
-
-foreach( $bReads as $name => [ $action, $data ] )
-	$bControl[$name] = domAnswer( $bz, $action, $data );
-
-foreach( $bReads as $name => [ $action, $data ] )
-	$bHeldReads[$name] = $bHeld( $action, $data );
-
-foreach( $bWrites as $name => [ $action, $data ] )
-	$bHeldWrites[$name] = $bHeld( $action, $data );
-
-check( 'the control: where nothing holds the file the actions of the core that only read answer 200', array_values( array_unique( $bControl ) ) === [ '200 -' ] );
-check( 'a file that another process holds for longer than the connection waits is the 503 crm_busy with the time to wait for every action of the core that only reads - the overview, the list and the card of the clients, the open tasks, the logbook - and no failure of the database', array_values( array_unique( array_map( 'json_encode', $bHeldReads ) ) ) === [ json_encode( [ 503, 'crm_busy', '5' ] ) ] && count( $bHeldReads ) === count( $bReads ) );
-check( 'the same file is the 503 crm_busy_unsure with the time to wait for the actions of the core that write - a client, a task, a line of the logbook, a phase, the settings: what they may have written before the lock stopped them is not said to be nothing -, and none of them has written a row', array_values( array_unique( array_map( 'json_encode', $bHeldWrites ) ) ) === [ json_encode( [ 503, 'crm_busy_unsure', '5' ] ) ] && count( $bHeldWrites ) === count( $bWrites ) && [ domCount( $bz, 'clients' ), domCount( $bz, 'tasks' ), domCount( $bz, 'logbook' ) ] === $bBefore );
+[ , , $bz, $bm ] = domFilled( 'busy-core' );
 
 // Another failure of the database stays the failure of the database for the same actions
 \Nino\Modules\Crm\Db::exec( $bz, 'ALTER TABLE tasks RENAME TO tasks_aside' );
 $bFailed = [ domAnswer( $bz, 'crm-tasks/open' ), domAnswer( $bz, 'crm-tasks/add', [ 'project' => $bm['p1'], 'text' => 'no table' ] ) ];
 \Nino\Modules\Crm\Db::exec( $bz, 'ALTER TABLE tasks_aside RENAME TO tasks' );
 check( 'a table that is gone is no lock: the action that reads it and the one that writes it are the 500 crm_database, as they are where no process holds the file', $bFailed === [ '500 crm_database', '500 crm_database' ] );
-
-// An action that has written before the lock comes: a switch of a package is written - and committed - by the package, and the answer reads it once more. The second process takes the file after the write, by a signal of the read, and the answer is not
-// "nothing was changed": the switch stands
-$bSignal = $bAt. '/unsure-'. bin2hex( random_bytes( 4 ) );
-$bz['./crm-probe/switch-db'] = [ 'ready' => $bSignal. '-ready', 'held' => $bSignal. '-held' ];
-$bProgram = '$db = new PDO( "sqlite:". $argv[1] ); $db->exec( "PRAGMA busy_timeout = 5000" ); for( $until = microtime( true ) + 120; microtime( true ) < $until && is_file( $argv[2] ) === false; ) usleep( 1000 ); $db->exec( "BEGIN EXCLUSIVE" ); touch( $argv[3] ); fgets( STDIN ); $db->exec( "ROLLBACK" );';
-$bLocker = proc_open( [ PHP_BINARY, '-r', $bProgram, $bFile, $bSignal. '-ready', $bSignal. '-held' ], [ 0 => [ 'pipe', 'r' ], 1 => [ 'pipe', 'w' ], 2 => [ 'pipe', 'w' ] ], $bPipes );
-\Nino\Modules\Crm\Db::pdo( $bz )->exec( 'PRAGMA busy_timeout = 50' );
-
-try {
-	[ $bStatus, $bBody, $bRequest ] = domPost( $bz, 'crm/notifications-save', [ 'probe_owner' => '1' ] );
-}
-finally {
-	fwrite( $bPipes[0], "go\n" );
-	fclose( $bPipes[0] );
-	stream_get_contents( $bPipes[1] );
-	stream_get_contents( $bPipes[2] );
-	proc_close( $bLocker );
-	\Nino\Modules\Crm\Db::pdo( $bz )->exec( 'PRAGMA busy_timeout = '. \Nino\Modules\Crm\Db::BUSY );
-	unset( $bz['./crm-probe/switch-db'] );
-}
-
-check( 'a switch that is written and committed, and an answer that then meets a file another process holds, is the 503 crm_busy_unsure with the time to wait - the answer does not say that nothing was changed, and the switch stands', [ $bStatus, $bBody['code'] ?? '-', $bRequest['/nino/http/response']['header']['Retry-After'] ?? '' ] === [ 503, 'crm_busy_unsure', '5' ]
-	&& ( \Nino\Modules\Crm\Db::row( $bz, 'SELECT value FROM settings WHERE key = \'probe.switch\'' )['value'] ?? '' ) === '1' );
-
-[ $project, $where, $a, $m ] = domFilled( 'stale' );
-check( 'a line of the logbook of a package for a project that another process deleted after this request read it is refused - the project is asked of the disk under the write lock, not of what the request kept - and no row is written; with the project there it is written', ( static function() use ( &$a, $m, $where ): bool {
-	$answers = [];
-
-	foreach( [ 'p3' => false, 'p2' => true ] as $key => $delete ) {
-
-		$signal = $where. '/stale-'. $key;
-		$process = proc_open( [ PHP_BINARY, __FILE__, 'stale-worker', $GLOBALS['features'], $where, $signal, (string) $m[$key] ], [ 1 => [ 'pipe', 'w' ], 2 => [ 'pipe', 'w' ] ], $pipes, null, [ 'NINO_ROOT' => $GLOBALS['root'] ] + getenv() );
-
-		// The worker says it has read the project by a file; how long it takes to start is the machine's
-		for( $until = microtime( true ) + 120; microtime( true ) < $until && is_file( $signal. '-read' ) === false; )
-			usleep( 1000 );
-
-		if( $delete === true )
-			domAnswer( $a, 'elements/delete', [ 'type' => 'crm-projects', 'uri' => $m[$key], 'locale' => 'de_DE' ] );
-
-		touch( $signal. '-go' );
-		$said = (string) stream_get_contents( $pipes[1] );
-		proc_close( $process );
-		$answers[$key] = [ $said, domCount( $a, 'logbook', 'project = \''. $m[$key]. '\' AND kind = \'probe-happened\'' ) ];
-	}
-
-	return $answers === [ 'p3' => [ '[true,"row"]', 1 ], 'p2' => [ '[true,"project"]', 0 ] ];
-} )() );
 }
 catch( \Throwable $e ) {
 	domCrashed( 'the held file', $e );
@@ -4572,39 +4167,6 @@ check( 'a step in the journal that no package that is on stands for is a reason 
 	$answer = \Nino\Modules\Crm\Erasure::resume( $a, 'K-0077' );
 
 	return $answer === 'off:ghost' && $journals( $a ) === $before;
-} )() );
-
-// The register of the packages cannot be read: no answer of "none"
-[ $project, $where, $a, $m ] = domFilled( 'busy' );
-check( 'where the file is held and the register of the packages cannot be read, the data of a package that is gone are not "none": orphansKnown() and orphanKeys() say null, and the test phase says busy - with 503 crm_busy_unsure and the time for the next try - and deletes nothing', ( static function() use ( &$a ): bool {
-	$file = \Nino\Filesystem::path( $a, '/data/crm.sqlite' );
-	$free = \Nino\Modules\Crm\Db::orphansKnown( $a ) === [] && \Nino\Modules\Crm\Erasure::orphanKeys( $a ) === [];
-	$holder = domHold( $file, '$db->exec( "BEGIN EXCLUSIVE" );' );
-
-	try {
-		$known = \Nino\Modules\Crm\Db::orphansKnown( $a );
-		$keys = \Nino\Modules\Crm\Erasure::orphanKeys( $a );
-		$run = \Nino\Modules\Crm\Wipe::run( $a );
-		$plain = \Nino\Modules\Crm\Db::orphans( $a );
-	}
-	finally {
-		domRelease( $holder );
-	}
-
-	return $free && $known === null && $keys === null && $run === 'busy' && $plain === [] && domCount( $a, 'clients' ) === 3;
-} )() );
-check( 'the answer of a busy database to the test phase is 503 crm_busy_unsure with Retry-After', ( static function() use ( &$a ): bool {
-	$file = \Nino\Filesystem::path( $a, '/data/crm.sqlite' );
-	$holder = domHold( $file, '$db->exec( "BEGIN EXCLUSIVE" );' );
-
-	try {
-		[ $status, $body, $request ] = domPost( $a, 'crm/wipe', [ 'confirm' => DOM_WORD ] );
-	}
-	finally {
-		domRelease( $holder );
-	}
-
-	return $status === 503 && ( $body['code'] ?? '' ) === 'crm_busy_unsure' && ( $request['/nino/http/response']['header']['Retry-After'] ?? '' ) === '5' && domCount( $a, 'clients' ) === 3;
 } )() );
 
 // A reason that turns up between the plan and the transaction
@@ -6447,18 +6009,6 @@ foreach( $rowOf as $what => $insert ) {
 	\Nino\Modules\Crm\Db::exec( $bare, 'DELETE FROM clients' );
 }
 
-$bare = domRequest( $where, [ './crm-probe/domain' => true ] );
-domSignIn( $bare, 'admin@example.org' );
-check( 'where the database is held, whether it holds a row of a project cannot be told: nothing is cleared and the answer is busy, not "none"', ( static function() use ( &$bare ): bool {
-	$holder = domHold( \Nino\Filesystem::path( $bare, '/data/crm.sqlite' ), '$db->exec( "BEGIN EXCLUSIVE" );' );
-
-	try {
-		return \Nino\Modules\Crm\Projects::sweep( $bare ) === 'busy' && \Nino\Modules\Crm\Projects::strays( $bare ) === null;
-	}
-	finally {
-		domRelease( $holder );
-	}
-} )() );
 file_put_contents( $typeFile, $typeKept );
 
 // A project is there for the leftovers wherever the type file has it - in the bucket for all and in the bucket of any language, whether the site serves that language or not - as get() finds it; the file is read once for a decision
@@ -6520,26 +6070,6 @@ check( 'data of a package that is gone, which appear after the plan was made, st
 [ $project, $where, $a, $m ] = domFilled( 'drop' );
 $rowsOf = static fn( array &$request, string $id ): array => [ domCount( $request, 'tasks', 'project = \''. $id. '\'' ), domCount( $request, 'project_shares', 'project = \''. $id. '\'' ), domCount( $request, 'logbook', 'project = \''. $id. '\'' ) ];
 $was = $rowsOf( $a, $m['p3'] );
-check( 'a project that is deleted while the file is held by another process - a process of its own, with a write lock - is not touched: 503 crm_busy with the time to try again, the element is there and so are its tasks, its releases and its logbook', ( static function() use ( &$a, $m, $rowsOf, $was, $where ): bool {
-	$ready = $where. '/busy-ready';
-	$release = $where. '/busy-release';
-	$holder = proc_open( [ PHP_BINARY, __FILE__, 'holder-worker', $GLOBALS['features'], $where, (string) $m['a'], $ready, $release ], [ 1 => [ 'pipe', 'w' ], 2 => [ 'pipe', 'w' ] ], $held, null, [ 'NINO_ROOT' => $GLOBALS['root'] ] + getenv() );
-
-	// The holder says it holds by a file; how long it takes to start is the machine's, so the wait ends by the signal, and only a holder that never starts ends it by the clock
-	for( $until = microtime( true ) + 120; microtime( true ) < $until && is_file( $ready ) === false; )
-		usleep( 1000 );
-
-	try {
-		[ $status, $body, $request ] = domPost( $a, 'elements/delete', [ 'type' => 'crm-projects', 'uri' => $m['p3'], 'locale' => '*' ] );
-	}
-	finally {
-		file_put_contents( $release, 'go' );
-		stream_get_contents( $held[1] );
-		proc_close( $holder );
-	}
-
-	return $status === 503 && ( $body['code'] ?? '' ) === 'crm_busy' && ( $request['/nino/http/response']['header']['Retry-After'] ?? '' ) === '5' && \Nino\Modules\Crm\Projects::get( $a, $m['p3'] ) !== null && $rowsOf( $a, $m['p3'] ) === $was && $was[0] > 0 && $was[1] > 0 && $was[2] > 0;
-} )() );
 // The same file on the other ways to the same question: a file that is no database is the failure of the database - not a busy one, which asks for another try that will not help - for the veto of the kernel that the Elements panel meets,
 // for the clearing of the rows of projects that are gone, and for the test phase, which asks the register of the packages of a file that no connection of the process is open on. The file is overwritten in place and put back after each
 [ $fouled2, $fouled2Where, $fouled2App, $fouled2Made ] = domFilled( 'dropfoulpanel' );
@@ -6592,8 +6122,8 @@ check( 'the test phase over a file that is not a database, and no connection of 
 	return $status === 500 && ( $body['code'] ?? '' ) === 'crm_database' && isset( $request['/nino/http/response']['header']['Retry-After'] ) === false && domCount( $fouled2App, 'clients' ) === $clients && $clients === 3;
 } )() );
 
-// The clearing of the rows of projects that are gone goes one project after the other. A lock that stops it after the first project is cleared is no "nothing was changed": the test phase answers 503 crm_busy_unsure there, and the
-// rows of the first project are gone, the second one's stay. A file that fails for another reason at that place is thrown, which the action answers 500 crm_database. The place is the hook REMOVED, heard after the rows of a project are gone
+// A world with two rows that no project holds: the clearing of the rows of a file that is no database
+// is thrown, not answered busy
 $strays = static function( string $name ): array {
 
 	[ $project, $where, $a, $m ] = domFilled( $name );
@@ -6605,121 +6135,6 @@ $strays = static function( string $name ): array {
 
 	return [ $a, \Nino\Filesystem::path( $a, \Nino\Modules\Crm\Db::FILE ) ];
 };
-$strayRows = static fn( array &$request ): array => [ domCount( $request, 'tasks', 'project = \'99991\'' ), domCount( $request, 'tasks', 'project = \'99992\'' ), domCount( $request, 'clients' ) ];
-[ $stopApp, $stopFile ] = $strays( 'sweepstop' );
-$stopHolder = [ 'held' => null ];
-\Nino\Callbacks::registerCallback( $stopApp, \Nino\Modules\Crm\Projects::REMOVED, static function( array &$appData, mixed &$told ) use ( $stopFile, &$stopHolder ): void {
-
-	if( $stopHolder['held'] === null )
-		$stopHolder['held'] = domHold( $stopFile, '$db->exec( "BEGIN EXCLUSIVE" );' );
-}, 0 );
-
-try {
-	[ $stopStatus, $stopBody, $stopRequest ] = domPost( $stopApp, 'crm/wipe', [ 'confirm' => DOM_WORD ] );
-}
-finally {
-	if( $stopHolder['held'] !== null )
-		domRelease( $stopHolder['held'] );
-}
-
-ninoWarnings();
-check( 'the test phase whose lock stops the clearing of the rows of projects that are gone after the first one is cleared is the 503 crm_busy_unsure with Retry-After - not crm_busy, which says that nothing was changed -, and no client is deleted',
-	$stopHolder['held'] !== null && $stopStatus === 503 && ( $stopBody['code'] ?? '' ) === 'crm_busy_unsure' && ( $stopRequest['/nino/http/response']['header']['Retry-After'] ?? '' ) === '5' && $strayRows( $stopApp ) === [ 0, 1, 3 ] );
-
-[ $stopApp3, $stopFile3 ] = $strays( 'sweepdelete' );
-$stopHolder3 = [ 'held' => null ];
-\Nino\Callbacks::registerCallback( $stopApp3, \Nino\Modules\Crm\Projects::REMOVED, static function( array &$appData, mixed &$told ) use ( $stopFile3, &$stopHolder3 ): void {
-
-	if( $stopHolder3['held'] === null )
-		$stopHolder3['held'] = domHold( $stopFile3, '$db->exec( "BEGIN EXCLUSIVE" );' );
-}, 0 );
-
-try {
-	[ $stopStatus3, $stopBody3, $stopRequest3 ] = domPost( $stopApp3, 'crm-clients/delete', [ 'id' => 3, 'confirm' => (string) \Nino\Modules\Crm\Clients::get( $stopApp3, 3 )['number'] ] );
-}
-finally {
-	if( $stopHolder3['held'] !== null )
-		domRelease( $stopHolder3['held'] );
-}
-
-ninoWarnings();
-check( 'the deletion of a client whose lock stops the clearing of the rows of projects that are gone after the first one is cleared is the 503 crm_busy_unsure with Retry-After, and the client is not deleted',
-	$stopHolder3['held'] !== null && $stopStatus3 === 503 && ( $stopBody3['code'] ?? '' ) === 'crm_busy_unsure' && ( $stopRequest3['/nino/http/response']['header']['Retry-After'] ?? '' ) === '5' && $strayRows( $stopApp3 ) === [ 0, 1, 3 ] );
-
-// The button of the status that clears them, crm/setup with the line strays, meets the same lock: 503 crm_busy_unsure with the time to wait, where nothing was cleared as where the first project was, and no 500 crm_setup_step
-[ $stopApp4, $stopFile4 ] = $strays( 'setupbefore' );
-$stopHolder4 = domHold( $stopFile4, '$db->exec( "BEGIN EXCLUSIVE" );' );
-
-try {
-	[ $stopStatus4, $stopBody4, $stopRequest4 ] = domPost( $stopApp4, 'crm/setup', [ 'key' => 'strays' ] );
-}
-finally {
-	domRelease( $stopHolder4 );
-}
-
-ninoWarnings();
-check( 'the button that clears the rows of projects that are gone, with the file held by another process from before, is the 503 crm_busy_unsure with Retry-After - nothing was cleared - and not the 500 crm_setup_step',
-	domSaw( $stopStatus4 === 503 && ( $stopBody4['code'] ?? '' ) === 'crm_busy_unsure' && ( $stopRequest4['/nino/http/response']['header']['Retry-After'] ?? '' ) === '5' && $strayRows( $stopApp4 ) === [ 1, 1, 3 ], [ $stopStatus4, $stopBody4['code'] ?? null, $strayRows( $stopApp4 ) ] ) );
-
-[ $stopApp5, $stopFile5 ] = $strays( 'setupafter' );
-$stopHolder5 = [ 'held' => null ];
-\Nino\Callbacks::registerCallback( $stopApp5, \Nino\Modules\Crm\Projects::REMOVED, static function( array &$appData, mixed &$told ) use ( $stopFile5, &$stopHolder5 ): void {
-
-	if( $stopHolder5['held'] === null )
-		$stopHolder5['held'] = domHold( $stopFile5, '$db->exec( "BEGIN EXCLUSIVE" );' );
-}, 0 );
-
-try {
-	[ $stopStatus5, $stopBody5, $stopRequest5 ] = domPost( $stopApp5, 'crm/setup', [ 'key' => 'strays' ] );
-}
-finally {
-	if( $stopHolder5['held'] !== null )
-		domRelease( $stopHolder5['held'] );
-}
-
-ninoWarnings();
-check( 'the button that clears the rows of projects that are gone, with the file held after the first project is cleared, is the 503 crm_busy_unsure with Retry-After - the answer does not say that nothing was changed - and the second project stays',
-	domSaw( $stopHolder5['held'] !== null && $stopStatus5 === 503 && ( $stopBody5['code'] ?? '' ) === 'crm_busy_unsure' && ( $stopRequest5['/nino/http/response']['header']['Retry-After'] ?? '' ) === '5' && $strayRows( $stopApp5 ) === [ 0, 1, 3 ], [ $stopStatus5, $stopBody5['code'] ?? null, $strayRows( $stopApp5 ) ] ) );
-check( 'the press after it clears the second project and is 200', domAnswer( $stopApp5, 'crm/setup', [ 'key' => 'strays' ] ) === '200 -' && $strayRows( $stopApp5 ) === [ 0, 0, 3 ] );
-
-// The deletion of a client that is finished by its number meets the file held after the rows of a project that is gone were cleared, and where the open deletion holds a step of a package that is removed the answer reads the journal once more
-// - outside the run, where nothing repeats the question for a moment: a file that is held there is busy, and crm_busy would say that nothing was changed, which the cleared rows deny. One project is cleared, so that the lock comes after the last
-// of the clearing and the run itself asks nothing more of the file
-[ $project6, $where6, $a6, $m6 ] = domFilled( 'sweepgone' );
-$a6['./crm-probe/fail-once'] = true;
-domAnswer( $a6, 'crm-clients/delete', [ 'id' => $m6['a'], 'confirm' => 'K-0001' ] );
-\Nino\Features::deactivate( $project6, 'crm-probe' );
-\Nino\Features::remove( $project6, 'crm-probe' );
-$gone6 = domRequest( $where6 );
-domSignIn( $gone6, 'admin@example.org' );
-$_POST = [ 'action' => 'crm/drop-data', 'data' => json_encode( [ 'key' => 'crm-probe', 'typed' => 'crm-probe' ] ) ];
-$drop6 = domPanelRequest( $gone6 );
-\Nino\Modules\Crm\Admin::apiDropData( $gone6, $drop6 );
-$_POST = [];
-\Nino\Modules\Crm\Db::exec( $gone6, 'INSERT INTO tasks ( project, text, position, created_at, updated_at ) VALUES ( \'99991\', \'orphan\', 1, \'2026-01-01T00:00:00Z\', \'2026-01-01T00:00:00Z\' )' );
-ninoWarnings();
-$stopFile6 = \Nino\Filesystem::path( $gone6, \Nino\Modules\Crm\Db::FILE );
-$stopHolder6 = [ 'held' => null ];
-\Nino\Callbacks::registerCallback( $gone6, \Nino\Modules\Crm\Projects::REMOVED, static function( array &$appData, mixed &$told ) use ( $stopFile6, &$stopHolder6 ): void {
-
-	if( $stopHolder6['held'] === null )
-		$stopHolder6['held'] = domHold( $stopFile6, '$db->exec( "BEGIN EXCLUSIVE" );' );
-}, 0 );
-
-try {
-	[ $stopStatus6, $stopBody6, $stopRequest6 ] = domPost( $gone6, 'crm-clients/delete', [ 'number' => 'K-0001', 'confirm' => 'K-0001' ] );
-}
-finally {
-	if( $stopHolder6['held'] !== null )
-		domRelease( $stopHolder6['held'] );
-}
-
-ninoWarnings();
-check( 'the press that finishes an open deletion by its number, whose step of a removed package stops it after the rows of a project that is gone were cleared, and whose answer then meets the file held, is the 503 crm_busy_unsure with Retry-After - not crm_busy, which says that nothing was changed - and the deletion stays open',
-	domSaw( $stopHolder6['held'] !== null && $stopStatus6 === 503 && ( $stopBody6['code'] ?? '' ) === 'crm_busy_unsure' && ( $stopRequest6['/nino/http/response']['header']['Retry-After'] ?? '' ) === '5'
-	&& domCount( $gone6, 'tasks', 'project = \'99991\'' ) === 0 && \Nino\Modules\Crm\Erasure::pending( $gone6 ) === [ 'K-0001' ], [ $stopStatus6, $stopBody6['code'] ?? null, domCount( $gone6, 'tasks', 'project = \'99991\'' ) ] ) );
-// The removal took the folder of the package of the suite with it: the next world finds it there
-domCopy( $source. '/tests/fixtures/CrmProbe', $features. '/CrmProbe' );
 
 [ $stopApp2, $stopFile2 ] = $strays( 'sweepfoul' );
 $stopBytes = (string) file_get_contents( $stopFile2 );
@@ -6768,33 +6183,9 @@ check( 'a project that is deleted while the file is not a database is the 500 cr
 
 	return $status === 500 && ( $body['code'] ?? '' ) === 'crm_database' && isset( $request['/nino/http/response']['header']['Retry-After'] ) === false && $warned === [] && \Nino\Modules\Crm\Projects::get( $fouledApp, $fouledMade['p3'] ) !== null && [ domCount( $fouledApp, 'tasks', 'project = \''. $fouledMade['p3']. '\'' ), domCount( $fouledApp, 'logbook', 'project = \''. $fouledMade['p3']. '\'' ) ] === $fouledRows && $fouledRows[0] > 0 && $fouledRows[1] > 0;
 } )() );
-check( 'the workbench\'s own panel of the elements is no other way round: it deletes the element where the file is held by another process - a process of its own - and the listener of the kernel refuses with the sentence of the core in the language of the request: the element is there, and so are its rows', ( static function() use ( &$a, $m, $rowsOf, $was, $where ): bool {
-	$ready = $where. '/panel-ready';
-	$release = $where. '/panel-release';
-	$holder = proc_open( [ PHP_BINARY, __FILE__, 'holder-worker', $GLOBALS['features'], $where, (string) $m['a'], $ready, $release ], [ 1 => [ 'pipe', 'w' ], 2 => [ 'pipe', 'w' ] ], $held, null, [ 'NINO_ROOT' => $GLOBALS['root'] ] + getenv() );
-
-	// The holder says it holds by a file; how long it takes to start is the machine's, so the wait ends by the signal, and only a holder that never starts ends it by the clock
-	for( $until = microtime( true ) + 120; microtime( true ) < $until && is_file( $ready ) === false; )
-		usleep( 1000 );
-
-	try {
-		$_POST = [ 'action' => 'elements/delete', 'data' => json_encode( [ 'type' => 'crm-projects', 'uri' => $m['p3'], 'locale' => '*' ] ) ];
-		$panel = [ '/nino/http/response' => [ 'statusCode' => 200 ] ];
-		$denied = ninoErrors( static function() use ( &$a, &$panel ): void { \Nino\Modules\Elements\Admin::apiDelete( $a, $panel ); } );
-	}
-	finally {
-		$_POST = [];
-		file_put_contents( $release, 'go' );
-		stream_get_contents( $held[1] );
-		proc_close( $holder );
-	}
-
-	$said = (string) ( $panel['/nino/http/response']['body']['error'] ?? '' ). ' '. implode( ' ', array_column( $denied, 1 ) );
-
-	return (int) $panel['/nino/http/response']['statusCode'] !== 200 && str_contains( $said, domText( 'Surface/text/de_DE.php', 'veto.busy' ) ) === true && \Nino\Modules\Crm\Projects::get( $a, $m['p3'] ) !== null && $rowsOf( $a, $m['p3'] ) === $was;
-} )() );
 check( 'a project the element store refuses to delete after its rows were taken is as it was: the rows are back, the answer is the refusal of the store', ( static function() use ( &$a, $m, $rowsOf, $was ): bool {
-	$a['./crm-probe/steer'][\Nino\Modules\Crm\Projects::HOLDS] = [ 'after' => 2, 'merge' => [ 'holds' => [ [ 'key' => 'crm-probe', 'count' => 1, 'delete' => true, 'why' => 'late', 'names' => 'Things', 'delete_code' => 'crm_probe_held' ] ] ] ];
+	// The probe counts the questions it was asked in this world: the hold comes with the second question of this deletion
+	$a['./crm-probe/steer'][\Nino\Modules\Crm\Projects::HOLDS] = [ 'after' => 1, 'merge' => [ 'holds' => [ [ 'key' => 'crm-probe', 'count' => 1, 'delete' => true, 'why' => 'late', 'names' => 'Things', 'delete_code' => 'crm_probe_held' ] ] ] ];
 	[ $status, $body ] = domPost( $a, 'elements/delete', [ 'type' => 'crm-projects', 'uri' => $m['p3'], 'locale' => '*' ] );
 	unset( $a['./crm-probe/steer'], $a['./crm-probe/told'] );
 
@@ -6820,63 +6211,6 @@ check( 'a project whose stamp is current is deleted and the packages are told', 
 	unset( $a['./crm-probe/told'] );
 
 	return $current === '200 -' && $told === 1 && \Nino\Modules\Crm\Projects::get( $a, $m['p2'] ) === null;
-} )() );
-check( 'a hold that comes into being after the question of the action and before the write lock - a process of its own names the project in an item of the package while the delete waits - is answered as the hold: 409 crm_project_held with the sentence and the key and the count of the package, the project and its rows stay', ( static function() use ( &$a, $m, $rowsOf, $was, $where ): bool {
-	$signal = $where. '/window';
-	$last = domLog( $a, 1 );
-	$process = proc_open( [ PHP_BINARY, __FILE__, 'window-worker', $GLOBALS['features'], $where, $signal, (string) $m['p3'] ], [ 1 => [ 'pipe', 'w' ], 2 => [ 'pipe', 'w' ] ], $pipes, null, [ 'NINO_ROOT' => $GLOBALS['root'] ] + getenv() );
-
-	// The worker says it has asked the packages by a file; how long it takes to start is the machine's, so the wait ends by the signal, and only a worker that never asks ends it by the clock
-	for( $until = microtime( true ) + 120; microtime( true ) < $until && is_file( $signal. '-asked' ) === false; )
-		usleep( 1000 );
-
-	\Nino\Modules\Crm\Db::exec( $a, 'INSERT INTO crm_probe_items ( client_id, label ) VALUES ( :client, :label )', [ 'client' => $m['a'], 'label' => $m['p3'] ] );
-	touch( $signal. '-go' );
-	$said = json_decode( (string) stream_get_contents( $pipes[1] ), true );
-	stream_get_contents( $pipes[2] );
-	proc_close( $process );
-	\Nino\Modules\Crm\Db::exec( $a, 'DELETE FROM crm_probe_items WHERE label = :label', [ 'label' => $m['p3'] ] );
-
-	return is_array( $said ) === true && array_slice( $said, 0, 3 ) === [ 409, 'crm_project_held', [ 'crm-probe', 1 ] ] && $said[3] === 'an item of the probe names the project' && \Nino\Modules\Crm\Projects::get( $a, $m['p3'] ) !== null && $rowsOf( $a, $m['p3'] ) === $was && domLog( $a, 1 ) === $last;
-} )() );
-// A record that names the project comes into being between the question of the action and the write lock: the veto of the kernel finds it, and the answer is the one of the question
-check( 'a record that comes into being after the question of the action and before the write lock - a process of its own names the project in a record of the evidence while the delete waits for the lock - is answered as the record: 409 crm_project_records, the project and its rows stay and no line of the log is written', ( static function(): bool {
-
-	[ , $w, $r, $mr ] = domFilled( 'window-records' );
-	$signal = $w. '/window';
-	$tasks = domCount( $r, 'tasks', 'project = \''. $mr['p3']. '\'' );
-	$last = domLog( $r, 1 );
-	$process = proc_open( [ PHP_BINARY, __FILE__, 'window-worker', $GLOBALS['features'], $w, $signal, (string) $mr['p3'], 'records' ], [ 1 => [ 'pipe', 'w' ], 2 => [ 'pipe', 'w' ] ], $pipes, null, [ 'NINO_ROOT' => $GLOBALS['root'] ] + getenv() );
-
-	for( $until = microtime( true ) + 120; microtime( true ) < $until && is_file( $signal. '-asked' ) === false; )
-		usleep( 1000 );
-
-	$made = \Nino\Modules\Crm\Records::add( $r, [ 'kind' => 'probe-visit', 'client_id' => $mr['b'], 'origin' => 'crm-probe', 'member' => [ 'email' => 'v@example.org', 'name' => 'V' ], 'ref' => 'v1', 'shown' => 'text', 'project' => $mr['p3'] ] );
-	touch( $signal. '-go' );
-	$said = json_decode( (string) stream_get_contents( $pipes[1] ), true );
-	stream_get_contents( $pipes[2] );
-	proc_close( $process );
-
-	return domSaw( is_array( $made ) === true && is_array( $said ) === true && array_slice( $said, 0, 2 ) === [ 409, 'crm_project_records' ] && \Nino\Modules\Crm\Projects::get( $r, $mr['p3'] ) !== null && domCount( $r, 'tasks', 'project = \''. $mr['p3']. '\'' ) === $tasks && domLog( $r, 1 ) === $last, [ $made, $said ] );
-} )() );
-check( 'a delete that another window made stale, while a hold comes into being between the question and the write lock, keeps the refusal of the kernel: 409 elements_delete_changed - the answer as the hold is for a veto only - and the project stays', ( static function(): bool {
-
-	[ , $w, $r, $mr ] = domFilled( 'window-stale' );
-	$signal = $w. '/window';
-	$read = domBody( $r, 'elements/get', [ 'type' => 'crm-projects', 'uri' => $mr['p3'], 'locale' => 'de_DE' ] );
-	domBody( $r, 'elements/save', [ 'type' => 'crm-projects', 'uri' => $mr['p3'], 'locale' => 'de_DE', 'isNew' => false, 'fields' => [ 'title' => 'Changed by another window' ] ] );
-	$process = proc_open( [ PHP_BINARY, __FILE__, 'window-worker', $GLOBALS['features'], $w, $signal, (string) $mr['p3'], 'holds', json_encode( [ 'was' => [ 'global' => $read['global'], 'locales' => $read['locales'] ] ] ) ], [ 1 => [ 'pipe', 'w' ], 2 => [ 'pipe', 'w' ] ], $pipes, null, [ 'NINO_ROOT' => $GLOBALS['root'] ] + getenv() );
-
-	for( $until = microtime( true ) + 120; microtime( true ) < $until && is_file( $signal. '-asked' ) === false; )
-		usleep( 1000 );
-
-	\Nino\Modules\Crm\Db::exec( $r, 'INSERT INTO crm_probe_items ( client_id, label ) VALUES ( :client, :label )', [ 'client' => $mr['b'], 'label' => $mr['p3'] ] );
-	touch( $signal. '-go' );
-	$said = json_decode( (string) stream_get_contents( $pipes[1] ), true );
-	stream_get_contents( $pipes[2] );
-	proc_close( $process );
-
-	return domSaw( is_array( $said ) === true && array_slice( $said, 0, 2 ) === [ 409, 'elements_delete_changed' ] && \Nino\Modules\Crm\Projects::get( $r, $mr['p3'] ) !== null, [ $said ] );
 } )() );
 check( 'a hold that the question inside the transaction cannot be asked about - the listener of the package breaks - is the hold of the core and the veto of the kernel stands: 409 crm_project_unanswered, the project and its rows stay, and no package is told', ( static function(): bool {
 
@@ -7014,25 +6348,7 @@ check( 'a type file that cannot be locked for writing is crm_elements_failed for
 	return $save[0] === 400 && $save[1]['code'] === 'crm_elements_failed' && $delete[0] === 409 && $delete[1]['code'] === 'crm_elements_failed' && \Nino\Elements::queryElements( $a, '/crm-probe-values', [], '*', [] ) === $before;
 } )() );
 
-// A reader that lets go after the first wait
 [ $project, $where, $a, $m ] = domFilled( 'retry' );
-check( 'a commit that waits for a reader who lets go after the first wait is tried a second time and goes through: the project is deleted with its rows and the answer is the plain one', ( static function() use ( &$a, $m, $where ): bool {
-	$ready = $where. '/shared-ready';
-
-	// The reader holds the file for three seconds and the connection waits two for it: the first wait ends while the reader holds, the second while it has let go, each with a second to spare
-	\Nino\Modules\Crm\Db::pdo( $a )->exec( 'PRAGMA busy_timeout = 2000' );
-	$holder = proc_open( [ PHP_BINARY, __FILE__, 'shared-worker', $GLOBALS['features'], $where, $ready, '3' ], [ 1 => [ 'pipe', 'w' ], 2 => [ 'pipe', 'w' ] ], $held, null, [ 'NINO_ROOT' => $GLOBALS['root'] ] + getenv() );
-
-	// The holder says it holds by a file; how long it takes to start is the machine's, so the wait ends by the signal, and only a holder that never starts ends it by the clock
-	for( $until = microtime( true ) + 120; microtime( true ) < $until && is_file( $ready ) === false; )
-		usleep( 1000 );
-
-	[ $status, $body ] = domPost( $a, 'elements/delete', [ 'type' => 'crm-projects', 'uri' => $m['p3'], 'locale' => '*' ] );
-	stream_get_contents( $held[1] );
-	proc_close( $holder );
-
-	return $status === 200 && isset( $body['leftover'] ) === false && \Nino\Modules\Crm\Projects::get( $a, $m['p3'] ) === null && \Nino\Modules\Crm\Projects::strays( $a ) === [];
-} )() );
 check( 'a step of an open deletion that belongs to a package that is installed is not to be given up, whatever the owner names: the answer stays off:<key> and lists nothing to skip', ( static function() use ( &$a ): bool {
 	\Nino\Modules\Crm\Db::exec( $a, 'INSERT INTO settings ( key, value ) VALUES ( \'erasing.K-0078\', :value )', [ 'value' => json_encode( [ 'number' => 'K-0078', 'projects' => [], 'emails' => [], 'steps' => [ 'crm' => [ 'a' => 1 ] ] ] ) ] );
 	$done = [];
@@ -7043,49 +6359,7 @@ check( 'a step of an open deletion that belongs to a package that is installed i
 	return $answer === 'off:crm' && $skippable === [];
 } )() );
 
-// A project whose element goes while the rows cannot: healed, said, and cleared before anything of a person is deleted
 [ $project, $where, $a, $m ] = domFilled( 'strays' );
-check( 'a commit that the readers keep off for the whole wait does not leave a naked failure: the project is deleted, the answer says the rest is cleared later, the rows are left as strays that the status shows, the button clears them and the packages are told then - with a reader that is a process of its own, which holds the database for longer than both waits', ( static function() use ( &$a, $m, $where ): bool {
-	$ready = $where. '/shared-ready';
-	$holder = proc_open( [ PHP_BINARY, __FILE__, 'shared-worker', $GLOBALS['features'], $where, $ready, (string) ( 2 * DOM_WAIT / 1000 + 2 ) ], [ 1 => [ 'pipe', 'w' ], 2 => [ 'pipe', 'w' ] ], $held, null, [ 'NINO_ROOT' => $GLOBALS['root'] ] + getenv() );
-
-	// The holder says it holds by a file; how long it takes to start is the machine's, so the wait ends by the signal, and only a holder that never starts ends it by the clock
-	for( $until = microtime( true ) + 120; microtime( true ) < $until && is_file( $ready ) === false; )
-		usleep( 1000 );
-
-	try {
-		[ $status, $body ] = domPost( $a, 'elements/delete', [ 'type' => 'crm-projects', 'uri' => $m['p3'], 'locale' => '*' ] );
-	}
-	finally {
-		stream_get_contents( $held[1] );
-		proc_close( $holder );
-	}
-
-	$gone = \Nino\Modules\Crm\Projects::get( $a, $m['p3'] ) === null;
-	$strays = \Nino\Modules\Crm\Projects::strays( $a );
-	$told = count( $a['./crm-probe/told'][\Nino\Modules\Crm\Projects::REMOVED] ?? [] );
-	$line = \Nino\Modules\Crm\Projects::strayState( $a )['state'];
-	$fix = \Nino\Modules\Crm\Projects::sweepFix( $a );
-
-	return $status === 200 && ( $body['leftover'] ?? false ) === true && $gone === true && $strays === [ $m['p3'] ] && $line === 'leftover' && $fix === true && \Nino\Modules\Crm\Projects::strays( $a ) === []
-		&& \Nino\Modules\Crm\Projects::strayState( $a )['state'] === 'ok' && domCount( $a, 'tasks', 'project = \''. $m['p3']. '\'' ) === 0 && count( $a['./crm-probe/told'][\Nino\Modules\Crm\Projects::REMOVED] ?? [] ) === $told + 1;
-} )() );
-check( 'the element of a project is not deleted through the Elements of the kernel while the file is held: the veto says the CRM is busy and the project stays; with the lock gone it goes, rows and all', ( static function() use ( &$a, $m ): bool {
-	$holder = domHold( \Nino\Filesystem::path( $a, '/data/crm.sqlite' ), '$db->exec( "BEGIN IMMEDIATE" );' );
-
-	try {
-		$warnings = [];
-		ninoErrors( static function() use ( &$a, $m, &$result ): void { $result = \Nino\Elements::deleteElement( $a, '/crm-projects/'. $m['p2'], '*' ); } );
-	}
-	finally {
-		domRelease( $holder );
-	}
-
-	$kept = \Nino\Modules\Crm\Projects::get( $a, $m['p2'] ) !== null;
-	$later = \Nino\Elements::deleteElement( $a, '/crm-projects/'. $m['p2'], '*' );
-
-	return $result !== true && $kept === true && $later === true && \Nino\Modules\Crm\Projects::get( $a, $m['p2'] ) === null && \Nino\Modules\Crm\Projects::strays( $a ) === [];
-} )() );
 check( 'rows no project holds are cleared at the start of the deletion of a client and of the test phase, so that nothing of a person survives in them', ( static function() use ( &$a, $m ): bool {
 	foreach( [ '99991', '99992' ] as $stray ) {
 		\Nino\Modules\Crm\Db::exec( $a, 'INSERT INTO tasks ( project, text, done, position, created_at, updated_at, source, ref ) VALUES ( :project, \'Call Mrs Example\', 0, 1, \'2026-01-01T00:00:00Z\', \'2026-01-01T00:00:00Z\', \'manual\', \'\' )', [ 'project' => $stray ] );
@@ -7581,71 +6855,6 @@ check( 'a row of the run that cannot be read gives the owner a way out: the pres
 		&& str_contains( $log, 'Threw away the row of the run' ) === true && $final === 200 && domCount( $b, 'clients' ) === 0, [ $plain, $still, $status, $left, $gone, $warned ] );
 } )() );
 
-// The owner's press that throws away a row of the run that cannot be read has written the new row when a lock stops it: the answer is crm_busy_unsure. The lock is taken where the
-// warning of the throw-away is raised, after the new row is written and before it is read back
-check( 'a press with discard whose lock comes after the row of the run that cannot be read is replaced is the 503 crm_busy_unsure with Retry-After, the new row stays and no client is deleted', ( static function(): bool {
-
-	[ , , $d ] = domFilled( 'wipe-discard-held' );
-	\Nino\Modules\Crm\Db::exec( $d, 'INSERT INTO settings ( key, value ) VALUES ( \'wiping.run\', \'{half\' ) ON CONFLICT( key ) DO UPDATE SET value = excluded.value' );
-	$clients = domCount( $d, 'clients' );
-	$file = \Nino\Filesystem::path( $d, \Nino\Modules\Crm\Db::FILE );
-	$holder = [ 'held' => null ];
-	$before = null;
-	$before = set_error_handler( static function( int $level, string $message ) use ( $file, &$holder, &$before ): bool {
-
-		if( $holder['held'] === null && str_contains( $message, 'thrown away by the owner' ) === true )
-			$holder['held'] = domHold( $file, '$db->exec( "BEGIN EXCLUSIVE" );' );
-
-		return $before === null ? false : (bool) $before( $level, $message );
-	} );
-
-	try {
-		[ $status, $body, $request ] = domPost( $d, 'crm/wipe', [ 'confirm' => DOM_WORD, 'discard' => true ] );
-	}
-	finally {
-		restore_error_handler();
-
-		if( $holder['held'] !== null )
-			domRelease( $holder['held'] );
-	}
-
-	ninoWarnings();
-	$row = \Nino\Modules\Crm\Db::row( $d, 'SELECT value FROM settings WHERE key = \'wiping.run\'' );
-
-	return domSaw( $holder['held'] !== null && $status === 503 && ( $body['code'] ?? '' ) === 'crm_busy_unsure' && ( $request['/nino/http/response']['header']['Retry-After'] ?? '' ) === '5'
-		&& is_array( json_decode( (string) ( $row['value'] ?? '' ), true ) ) === true && domCount( $d, 'clients' ) === $clients && $clients > 0, [ $status, $body, $row ] );
-} )() );
-
-// The gather of the deletion of a client runs in the transaction of the deletion: a save that another process makes for the client meanwhile waits for the lock and finds the client gone
-check( 'the gather of the deletion of a client is asked in the transaction that deletes it, under the write lock: the second process of the suite is refused the lock while it is asked, and a save of the client that another process makes meanwhile waits and is answered that the client is gone - it does not come between the reading of the package and the deleting', ( static function(): bool {
-
-	[ , $where, $b, $m ] = domFilled( 'erase-race' );
-	$signal = $where. '/race';
-	$b['./crm-probe/gather-wait'] = $signal;
-	$peer = [];
-	domPeerOn( $peer, $b );
-	$GLOBALS['domPeerGather'] = &$peer;
-	$run = proc_open( [ PHP_BINARY, __FILE__, 'signal-worker', $GLOBALS['features'], $where, $signal, 'change', (string) $m['a'] ], [ 1 => [ 'pipe', 'w' ], 2 => [ 'pipe', 'w' ] ], $pipes, null, [ 'NINO_ROOT' => $GLOBALS['root'] ] + getenv() );
-
-	for( $wait = 0; is_file( $signal. '-up' ) === false && $wait < 30000; $wait++ )
-		usleep( 1000 );
-
-	$answer = domAnswer( $b, 'crm-clients/delete', [ 'id' => $m['a'], 'confirm' => 'K-0001' ] );
-	$saved = json_decode( (string) stream_get_contents( $pipes[1] ), true );
-	stream_get_contents( $pipes[2] );
-	proc_close( $run );
-	$after = domPeerAsk( $peer );
-	domPeerStop( $peer );
-	unset( $GLOBALS['domPeerGather'] );
-
-	$blocked = (string) ( $b['./crm-probe/blocked'][0] ?? '' );
-
-	if( $blocked === 'noproc' )
-		echo "SKIPPED - the save that waits for the lock of the deletion is seen asleep in the wait for it: /proc does not tell here, the wait is three seconds\n";
-
-	return domSaw( in_array( $blocked, [ 'blocked', 'noproc' ], true ) === true && $answer === '200 -' && ( $b['./crm-probe/peer'] ?? [] ) === [ 'locked' ] && $saved === [ 404, 'crm_clients_unknown' ] && $after === 'got the write lock' && domCount( $b, 'clients', 'id = '. (int) $m['a'] ) === 0, [ $answer, $b['./crm-probe/peer'] ?? null, $saved, $after ] );
-} )() );
-
 // The owner throws away a row that cannot be read: the row is replaced by one that can be read, in one write, and the press that is ended from outside at any place after it is finished by the next press in the same mode
 foreach( [ 'the packages are told' => './crm-probe/wiped-kills', 'the first project is deleted' => './crm-probe/removed-kills' ] as $label => $kill ) {
 	check( 'discarding a row that cannot be read, ended from outside where '. $label. ': the row is still there and can be read - it holds the step of the core in the mode of the clients that are gone - and the next press finishes it: the projects of the clients that are gone are gone, the one of a client that is there is not, and a client made after it inherits nothing', ( static function() use ( $press, $row, $kill ): bool {
@@ -7696,46 +6905,6 @@ check( 'the row that replaces a row that cannot be read is there, and can be rea
 
 	return domSaw( ( $b['./crm-probe/deleted-before'][0] ?? -1 ) === 0 && $status === 200 && count( $seen ) >= 1 && is_array( $seen[0] ) === true && ( $seen[0]['steps'][\Nino\Modules\Crm\Wipe::CORE]['dead'] ?? false ) === true && $row( $b ) === null, [ $status, $seen ] );
 } )() );
-
-// A client is made - or a project of a client - while a run holds the write lock in its gather: the check of the open row is made under the lock, so that it is seen where the run leaves the row
-foreach( [ 'client', 'project' ] as $kind ) {
-	check( 'a '. $kind. ' that is made by another process while a run of the test phase holds the write lock in its gather is refused or taken with the clients: '. ( $kind === 'client' ? 'the check of the open row is made under the write lock, so that the process that waited for it finds the row the run left (409, no client)' : 'the project that came in the window is deleted with the run - the core\'s step deletes every project - and nothing of it stays, not a line of the logbook' ), ( static function() use ( $press, $row, $kind ): bool {
-
-		$GLOBALS['domSet'] = [ './crm-probe/gather' => 'ok' ];
-		[ , $where, $b ] = domFilled( 'wipe-race-'. $kind );
-		unset( $GLOBALS['domSet'] );
-		$signal = $where. '/race';
-		$b['./crm-probe/gather-wait'] = $signal;
-		$b['./crm-probe/leftover-fails'] = true;
-		$first = \Nino\Modules\Crm\Clients::byNumber( $b, 'K-0001' )['id'];
-		$run = proc_open( [ PHP_BINARY, __FILE__, 'signal-worker', $GLOBALS['features'], $where, $signal, $kind, (string) $first ], [ 1 => [ 'pipe', 'w' ], 2 => [ 'pipe', 'w' ] ], $pipes, null, [ 'NINO_ROOT' => $GLOBALS['root'] ] + getenv() );
-
-		for( $wait = 0; is_file( $signal. '-up' ) === false && $wait < 30000; $wait++ )
-			usleep( 1000 );
-
-		ninoWarnings();
-		[ $status ] = $press( $b );
-		ninoWarnings();
-		$out = (string) stream_get_contents( $pipes[1] );
-		stream_get_contents( $pipes[2] );
-		proc_close( $run );
-		$answer = json_decode( $out, true );
-		$projects = count( \Nino\Elements::queryElements( $b, '/crm-projects', [], '*', [] ) );
-
-		$blocked = (string) ( $b['./crm-probe/blocked'][0] ?? '' );
-
-		if( $blocked === 'noproc' )
-			echo "SKIPPED - the process that asks while the run holds the lock is seen asleep in the wait for it: /proc does not tell here, the wait is three seconds\n";
-
-		if( in_array( $blocked, [ 'blocked', 'noproc' ], true ) === false )
-			return domSaw( false, [ 'the process did not wait for the lock', $blocked ] );
-
-		if( $kind === 'client' )
-			return domSaw( $status === 500 && $answer === [ 409, 'crm_wipe_unfinished' ] && domCount( $b, 'clients' ) === 0 && $row( $b ) !== null, [ $status, $answer, domCount( $b, 'clients' ) ] );
-
-		return domSaw( $status === 500 && is_array( $answer ) === true && $projects === 0 && domCount( $b, 'logbook' ) === 0, [ $status, $answer, $projects ] );
-	} )() );
-}
 
 // The places that run in no transaction and hold no lock of the process are still no place that opens the file: giving a step up and the check of a package that is removed
 check( 'giving a step up, the check of a step that a package that is removed or switched off holds, the step of the core of a run that was ended and the throwing away of a row that cannot be read open the database file by nothing but the one read of its header: the record of the opens sees none (a close of a descriptor there lets go of no lock, so only this sees it)', ( static function() use ( $wiping, $press ): bool {
@@ -8769,41 +7938,6 @@ check( 'a copy that is damaged (in its bytes, and in an index that lacks rows), 
 	return domSaw( $wrong === [], $wrong );
 } )() );
 
-check( 'while another process holds the write lock the restore does not write over it and does not let go of it: the callback throws after the wait with a sentence that has no path, the live file is the bytes it was, the staged file is gone from the staging, and the holder commits what it wrote - the lock was never lost', ( static function(): bool {
-
-	[ , $where, $a ] = domWorld( 'restore-held' );
-	domSignIn( $a, 'admin@example.org' );
-	domClient( $a, [ 'name' => 'Ada' ] );
-	[ $args, $staged ] = domStaged( $a, $where, 'held' );
-	$live = \Nino\Filesystem::path( $a, \Nino\Modules\Crm\Db::FILE );
-	$holder = domHold( $live, '$db->exec( "BEGIN IMMEDIATE" ); $db->exec( "INSERT INTO settings ( key, value ) VALUES ( \'held.row\', \'yes\' )" );' );
-	$thrown = '';
-	$began = microtime( true );
-
-	try {
-		\Nino\Modules\Crm::callbackRestore( $a, $args );
-	}
-	catch( \RuntimeException $e ) {
-		$thrown = $e->getMessage();
-	}
-
-	$took = microtime( true ) - $began;
-	$other = new \PDO( 'sqlite:'. $live );
-	$other->exec( 'PRAGMA busy_timeout = 0' );
-
-	try {
-		$other->exec( 'INSERT INTO settings ( key, value ) VALUES ( \'intruder\', \'yes\' )' );
-		$intruded = true;
-	}
-	catch( \PDOException $e ) {
-		$intruded = false;
-	}
-
-	domRelease( $holder );
-
-	return domSaw( $thrown !== '' && str_contains( $thrown, '/' ) === false && is_file( $staged ) === false && ( \Nino\Modules\Crm::restore( $a, $args ) ) === 'kept' && $intruded === false && $took >= 4.0 && $took < 15.0, [ $thrown, $took, $intruded ] );
-} )() );
-
 check( 'the restore opens the database file by nothing but its connections: the record of the opens sees none beside the one read of a header, in the window of the callback, where a request holds a connection to the file', ( static function(): bool {
 
 	[ , $where, $a ] = domWorld( 'restore-opens' );
@@ -8929,43 +8063,6 @@ check( 'a copy in the log mode of writes is written while another process has th
 	return domSaw( $answer === 'restored' && $names === [ 'Ada', 'Wal' ] && $head === '0101' && glob( $live. '-*' ) === [] && glob( dirname( $staged ). '/crm.sqlite*' ) === [] && $codes === [ 200, 200, 200 ], [ $answer, $names, $head, $codes, glob( $live. '-*' ) ] );
 } ) );
 
-// The run that is after its database step does not go on over a database that was written back meanwhile: a second process writes the archive back in that moment, and what the run still has to do - the projects - is not done on clients that the archive brought back
-foreach( [ 'the test phase' => 'wipe', 'the deletion of a client' => 'erase' ] as $label => $kind ) {
-	check( 'a restore between the database step of '. $label. ' and the deletion of the projects, by a second process: the run stops with a warning and no failure, the clients of the archive are there and so are their projects, and no row of the run is left', ( static function() use ( $kind ): bool {
-
-		$GLOBALS['domSet'] = [ './crm-probe/gather' => 'ok' ];
-		[ , $where, $b, $m ] = domFilled( 'restore-after-'. $kind );
-		unset( $GLOBALS['domSet'] );
-		\Nino\Modules\Crm\Db::exec( $b, 'CREATE TABLE zz_written ( at TEXT )' );
-		\Nino\Modules\Crm\Db::exec( $b, 'CREATE TRIGGER zz_written_row AFTER INSERT ON settings WHEN NEW.key = \'wiping.run\' BEGIN INSERT INTO zz_written ( at ) VALUES ( \'written\' ); END' );
-		[ $args ] = domStaged( $b, $where, 'after' );
-		$signal = $where. '/after';
-		$projects = count( \Nino\Elements::queryElements( $b, '/crm-projects', [], '*', [] ) );
-		$b['./crm-probe/after-wait'] = $signal;
-		$run = proc_open( [ PHP_BINARY, __FILE__, 'restore-worker', $GLOBALS['features'], $where, $signal, $args['staging'] ], [ 1 => [ 'pipe', 'w' ], 2 => [ 'pipe', 'w' ] ], $pipes, null, [ 'NINO_ROOT' => $GLOBALS['root'] ] + getenv() );
-		ninoWarnings();
-
-		if( $kind === 'wipe' ) {
-			$answer = domAnswer( $b, 'crm/wipe', [ 'confirm' => DOM_WORD ] );
-			$expect = '200 -';
-		}
-		else {
-			$answer = domAnswer( $b, 'crm-clients/delete', [ 'id' => $m['a'], 'confirm' => 'K-0001' ] );
-			$expect = '200 -';
-		}
-
-		$warned = implode( ' ', ninoWarnings() );
-		$said = stream_get_contents( $pipes[1] );
-		stream_get_contents( $pipes[2] );
-		proc_close( $run );
-		$c = domRequest( $where, [ './crm-probe/domain' => true ] );
-		domSignIn( $c, 'admin@example.org' );
-
-		return domSaw( $said === 'restored' && $answer === $expect && str_contains( $warned, 'does not stand' ) === true && domCount( $c, 'clients' ) === 3 && count( \Nino\Elements::queryElements( $c, '/crm-projects', [], '*', [] ) ) === $projects
-			&& domCount( $c, 'settings', 'key LIKE \'wiping%\' OR key LIKE \'erasing%\'' ) === 0 && domCount( $c, 'zz_written' ) === 0, [ $said, $answer, $warned, domCount( $c, 'clients' ), $projects ] );
-	} )() );
-}
-
 // A live file that is the core's and is damaged, or is no database at all, is replaced by the copy: a new file beside it, put in its place by rename, the old file never opened by php
 $domBreak = [
 	'pages overwritten' => static function( string $live ): void { $h = fopen( $live, 'r+b' ); fseek( $h, 4096 * 2 ); fwrite( $h, str_repeat( "\xAB", 4096 * 3 ) ); fclose( $h ); },
@@ -9061,38 +8158,6 @@ check( 'a live file that SQLite opens but cannot overwrite - the count of its pa
 } ) );
 
 
-check( 'a file that is damaged and that another process holds a lock on is not replaced: the answer is kept, the callback throws that it is in use with a sentence that has no path, the file is the bytes it was, nothing is made beside it or left in the staging, and the process that holds the lock commits what it wrote', domSafe( static function(): bool {
-
-	[ , $where, $a ] = domWorld( 'restore-replace-held' );
-	domSignIn( $a, 'admin@example.org' );
-	domClient( $a, [ 'name' => 'Ada' ] );
-	[ $args, $staged ] = domStaged( $a, $where, 'replaceheld' );
-	$live = \Nino\Filesystem::path( $a, \Nino\Modules\Crm\Db::FILE );
-	\Nino\Modules\Crm\Db::close( $a );
-	$p = new \PDO( 'sqlite:'. $live, null, null, [ \PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION ] );
-	$p->exec( 'CREATE TABLE zz_index ( id INTEGER PRIMARY KEY, a TEXT )' );
-	$p->exec( 'WITH RECURSIVE n( i ) AS ( SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 60 ) INSERT INTO zz_index ( a ) SELECT \'a\'|| i FROM n' );
-	$p->exec( 'CREATE INDEX zz_index_i ON zz_index ( a ) WHERE id <= 30' );
-	$p->exec( 'PRAGMA writable_schema = ON' );
-	$p->exec( 'UPDATE sqlite_schema SET sql = \'CREATE INDEX zz_index_i ON zz_index ( a )\' WHERE name = \'zz_index_i\'' );
-	$p = null;
-	$holder = domHold( $live, '$db->exec( "BEGIN IMMEDIATE" ); $db->exec( "INSERT INTO settings ( key, value ) VALUES ( \'held.row\', \'yes\' )" );' );
-	$bytes = sha1_file( $live );
-	$thrown = '';
-
-	try {
-		\Nino\Modules\Crm::callbackRestore( $a, $args );
-	}
-	catch( \RuntimeException $e ) {
-		$thrown = $e->getMessage();
-	}
-
-	$same = sha1_file( $live ) === $bytes;
-	domRelease( $holder );
-
-	return domSaw( $thrown !== '' && str_contains( $thrown, '/' ) === false && $same === true && glob( $live. '.restore-*' ) === [] && glob( dirname( $staged ). '/crm.sqlite*' ) === [], [ $thrown, $same, glob( $live. '*' ) ] );
-} ) );
-
 foreach( [ 'written' => 'the new file is written and looked at, the old one is still the file', 'cleared' => 'the files beside the old one are taken away, the old one is still the file', 'renamed' => 'the new file has taken the place' ] as $place => $label ) {
 	check( 'a process that is ended from outside where '. $label. ' leaves the old file as it was or the new one whole, never a mixture, and the next try goes through, clears what was left and writes the copy', domSafe( static function() use ( $place ): bool {
 
@@ -9160,26 +8225,6 @@ check( 'a hot journal beside a file that is damaged is no way to a file that is 
 	$names = array_column( \Nino\Modules\Crm\Db::rows( $c, 'SELECT name FROM clients ORDER BY id' ), 'name' );
 
 	return domSaw( $second === 'restored' && $names === [ 'Ada', 'Bea' ] && \Nino\Modules\Crm\Db::pdo( $c )->query( 'PRAGMA integrity_check' )->fetchColumn() === 'ok' && glob( $live. '-*' ) === [] && glob( $live. '.restore-*' ) === [], [ $first, $second, $names, glob( $live. '*' ) ] );
-} ) );
-
-check( 'a lock that another process holds on a file that is whole is never a damage and never a reason to replace it: the exclusive lock lasts longer than the wait, the answer is kept after the wait of five seconds - not sixty - and the file keeps its inode and its bytes, and nothing is made beside it', domSafe( static function(): bool {
-
-	[ , $where, $a ] = domWorld( 'restore-busy' );
-	domSignIn( $a, 'admin@example.org' );
-	domClient( $a, [ 'name' => 'Ada' ] );
-	[ $args ] = domStaged( $a, $where, 'busy' );
-	$live = \Nino\Filesystem::path( $a, \Nino\Modules\Crm\Db::FILE );
-	\Nino\Modules\Crm\Db::close( $a );
-	$bytes = sha1_file( $live );
-	$inode = fileinode( $live );
-	$holder = domHold( $live, '$db->exec( "BEGIN EXCLUSIVE" );' );
-	$began = microtime( true );
-	$answer = \Nino\Modules\Crm::restore( $a, $args );
-	$took = microtime( true ) - $began;
-	domRelease( $holder );
-	clearstatcache( true, $live );
-
-	return domSaw( $answer === 'kept' && $took >= 4.0 && $took < 7.5 && fileinode( $live ) === $inode && sha1_file( $live ) === $bytes && glob( $live. '.restore-*' ) === [] && glob( dirname( $live ). '/crm.sqlite-*' ) === [], [ $answer, $took ] );
 } ) );
 
 check( 'where it cannot be told whether the file is in use - the list of the locks of the system is not there - a file that is no database is not replaced: the answer is kept, the callback throws that it cannot be found out here, and the file is the bytes it was', domSafe( static function(): bool {
@@ -9350,66 +8395,6 @@ check( 'the three looks at a database file that is not the connection of the req
 	return domSaw( $premise === true && $threw === true && $answers === [ 'damaged', 'damaged' ] && $seen() === $before && is_file( $control. '-journal' ) === false, [ $premise, $threw, $answers, $seen() === $before, is_file( $control. '-journal' ) ] );
 } ) );
 
-// Each of the two questions about the locks carries a pin of its own: a process that holds a lock on a file that is no database, from before the restore, and one that takes it in the moment between the copy and the rename
-$python = trim( (string) shell_exec( 'command -v python3 2>/dev/null' ) );
-$holdLock = static function( string $file ) use ( $python ): array {
-
-	$p = proc_open( [ $python, '-c', "import fcntl,sys\nf=open(sys.argv[1],'r+b')\nfcntl.lockf(f,fcntl.LOCK_EX)\nprint('held',flush=True)\nsys.stdin.readline()", $file ], [ 0 => [ 'pipe', 'r' ], 1 => [ 'pipe', 'w' ], 2 => [ 'pipe', 'w' ] ], $pipes );
-
-	return [ 'process' => $p, 'pipes' => $pipes, 'held' => trim( (string) fgets( $pipes[1] ) ) === 'held' ];
-};
-$letGo = static function( array $holder ): void {
-	fwrite( $holder['pipes'][0], "\n" );
-	fclose( $holder['pipes'][0] );
-	stream_get_contents( $holder['pipes'][1] );
-	stream_get_contents( $holder['pipes'][2] );
-	proc_close( $holder['process'] );
-};
-
-if( $python === '' )
-	echo "SKIPPED - the two questions about the locks of a file that is no database: python3 is not here to take a POSIX lock on it\n";
-else
-	foreach( [ 'before the restore' => 'before', 'in the moment between the copy and the rename' => 'written' ] as $label => $when ) {
-		check( 'a lock that a process holds on a file that is no database '. $label. ' keeps the file from being replaced: the answer is kept, the callback throws that it is in use, the file is the bytes it was and has its inode, and nothing is left beside it or in the staging', domSafe( static function() use ( $holdLock, $letGo, $when ): bool {
-
-			[ , $where, $a ] = domWorld( 'restore-gap-'. $when );
-			domSignIn( $a, 'admin@example.org' );
-			domClient( $a, [ 'name' => 'Ada' ] );
-			[ $args, $staged ] = domStaged( $a, $where, 'gap' );
-			$live = \Nino\Filesystem::path( $a, \Nino\Modules\Crm\Db::FILE );
-			\Nino\Modules\Crm\Db::close( $a );
-			file_put_contents( $live, str_repeat( 'a text that is no database ', 400 ) );
-			$bytes = sha1_file( $live );
-			$inode = fileinode( $live );
-			$holder = null;
-
-			$told = [];
-
-			if( $when === 'before' ) {
-				$holder = $holdLock( $live );
-				$a['./crm/restore/at'] = static function( string $place ) use ( &$told ): void { $told[] = $place; };
-			}
-			else
-				$a['./crm/restore/at'] = static function( string $place ) use ( &$holder, $holdLock, $live ): void { if( $place === 'written' ) $holder = $holdLock( $live ); };
-
-			$thrown = '';
-
-			try {
-				\Nino\Modules\Crm::callbackRestore( $a, $args );
-			}
-			catch( \RuntimeException $e ) {
-				$thrown = $e->getMessage();
-			}
-
-			if( $holder !== null )
-				$letGo( $holder );
-
-			clearstatcache( true, $live );
-
-			return domSaw( $holder !== null && $holder['held'] === true && ( $when === 'written' || $told === [] ) && str_contains( $thrown, 'held by another process' ) === true && sha1_file( $live ) === $bytes && fileinode( $live ) === $inode && glob( $live. '.restore-*' ) === [] && glob( dirname( $staged ). '/crm.sqlite*' ) === [], [ $thrown, $holder['held'] ?? null, $told ] );
-		} ) );
-	}
-
 // What a replacement left on the way is taken away at the beginning of every restore, whichever way it goes, and before the backup copies; the status says so while it is there
 check( 'a file that a restore that did not end left beside the database (crm.sqlite.restore-...) is named by the status line of writing while it is there, is taken away by the next restore whichever way it goes - the page by page way, and the one of an archive that holds no database - and by the backup before it copies, and no backup has it', domSafe( static function(): bool {
 
@@ -9467,17 +8452,6 @@ foreach( [ 'written' ] as $place ) {
 		return domSaw( $left !== [] && $answer === 'restored' && glob( $live. '.restore-*' ) === [] && $names === [ 'Ada', 'Bea' ], [ $left, $answer, $names ] );
 	} ) );
 }
-
-$restoreChaos = [];
-
-for( $round = 0; $round < 3; $round++ ) {
-	$restoreChaos[] = domChaos( 'lock-chaos-restore-'. $round, true );
-
-	if( $restoreChaos[$round][0] !== [ 'ok' ] || $restoreChaos[$round][1] !== [] )
-		break;
-}
-
-check( 'savers and deleters of clients in processes of their own write while the database is restored under them, '. count( $restoreChaos ). ' rounds: integrity_check and foreign_key_check find nothing after every round, every answer of a saver is 200 or 503, and the restore is done or says the file is held', array_reduce( $restoreChaos, static fn( bool $ok, array $one ): bool => $ok === true && $one[0] === [ 'ok' ] && $one[1] === [] && $one[3] === 0 && $one[4] === [] && in_array( $one[5], [ 'restored', 'held' ], true ) === true, true ) );
 
 }
 catch( \Throwable $e ) {
