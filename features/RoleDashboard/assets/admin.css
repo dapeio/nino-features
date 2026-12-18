@@ -10,6 +10,11 @@
  *							is on (see the panel's assets()), so the same layer rules apply - the
  *							shell's stylesheet fixes the layer order, this one only ever adds to
  *							nino.tool, scoped to the page's own class.
+ *
+ *							The panel where a list is set up (#role-dashboard-list) is a work surface of
+ *							the workbench's own blocks: split(), the rows of a list, the fields. What it
+ *							adds is the arrangement of what an open block holds - the space around its
+ *							fields, a card of each action with its tools - and the draft as a page, with the place holder of a tile the account may not see and the sentences under a row.
  */
 
 @layer nino.tool {
@@ -43,6 +48,63 @@
 	.role-dashboard-grid {
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 	}
+}
+
+/* The block that is open stands under the line of its row, with a line between them; the sentence for a refusal that has no field is its first line */
+#role-dashboard-list .role-dashboard-edit {
+	padding: var(--nino-admin-space-5) var(--nino-admin-space-6) var(--nino-admin-space-6);
+	border-top: 1px solid var(--editor-separator);
+}
+#role-dashboard-list .role-dashboard-edit-error:empty {
+	display: none;
+}
+/* The actions of a row: a card of the design system for each, its tools under its fields, the buttons that add and remove at the start of the line they belong to */
+#role-dashboard-list .role-dashboard-actions-edit {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: var(--nino-admin-space-5);
+}
+#role-dashboard-list .role-dashboard-action {
+	align-self: stretch;
+	min-width: 0;
+	margin: 0;
+}
+#role-dashboard-list .role-dashboard-action-tools {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--nino-admin-space-5);
+	margin-top: var(--nino-admin-space-4);
+}
+/* The two ways to fill the list stand side by side, and under each other where the screen is narrow */
+#role-dashboard-list .role-dashboard-add-tools {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--nino-admin-space-4);
+}
+/* The space under the list of blocks, and the choice of the role over it */
+#role-dashboard-list .role-dashboard-settings > .nino-admin-fieldgrid {
+	margin-bottom: var(--nino-admin-space-6);
+}
+#role-dashboard-list .role-dashboard-settings > .nino-admin-hint {
+	margin-top: var(--nino-admin-space-4);
+}
+/* The draft as a page has room around it, as the page the Dashboard draws has */
+#role-dashboard-list .role-dashboard-preview {
+	padding: var(--nino-admin-space-6);
+}
+#role-dashboard-list .role-dashboard-preview > .nino-admin-hint {
+	margin-bottom: var(--nino-admin-space-5);
+}
+/* A tile the account that sets the page up may not see stands as a card with its title alone, drawn with a broken line so that it is not taken for data */
+#role-dashboard-list .role-dashboard-hidden {
+	border-style: dashed;
+}
+/* What the server says of a block - the role lacks a right, the account sees no tile - stands under the line of its row */
+#role-dashboard-list .role-dashboard-notes {
+	padding: 0 var(--nino-admin-space-6) var(--nino-admin-space-5);
 }
 
 }

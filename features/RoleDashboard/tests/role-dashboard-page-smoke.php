@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-// The test of the feature Role Dashboard, second half: the page the Dashboard opens with for the role of the account - the view in the answer of the summary, the tiles with the rights of the account, the word of an action, the panel. php features/RoleDashboard/tests/role-dashboard-page-smoke.php
+// The test of the feature Role Dashboard, second half: the page the Dashboard opens with for the role of the account - the view in the answer of the summary, the tiles with the rights of the account, the word of an action, the list of the panel. php features/RoleDashboard/tests/role-dashboard-page-smoke.php
 $root = getenv( 'NINO_ROOT' ) ?: dirname( __DIR__, 3 );
 defined( 'NINO_FEATURES_DIR' ) === true || define( 'NINO_FEATURES_DIR', dirname( __DIR__, 2 ) );
 require $root. '/tests/harness.php';
@@ -226,8 +226,8 @@ check( 'with none given it adds its own, under the name and with the label of th
 Store::save( $appData, 'idle', [ [ 'art' => 'note', 'text' => 'Idle note' ] ] );
 Store::save( $appData, 'team', [ $tile( 'probe:closed' ), $tile( 'probe:open' ) ] );
 $panels = \Nino\Admin\Admin::panels( $appData );
-check( 'the panel is there while the feature is on, with its one action behind its own permission', isset( $panels['role-dashboard'] ) === true
-	&& array_keys( \Nino\Modules\RoleDashboard\Admin::actions() ) === [ 'role-dashboard/list' ] && \Nino\Modules\RoleDashboard\Admin::perm() === '/_admin/role-dashboard/manage' );
+check( 'the panel is there while the feature is on, with its actions behind its own permission', isset( $panels['role-dashboard'] ) === true
+	&& array_keys( \Nino\Modules\RoleDashboard\Admin::actions() ) === [ 'role-dashboard/list', 'role-dashboard/open', 'role-dashboard/save', 'role-dashboard/preview' ] && \Nino\Modules\RoleDashboard\Admin::perm() === '/_admin/role-dashboard/manage' );
 
 \Nino\Auth::loginUser( $appData, 'ed@example.org', $password );
 [ $status ] = ninoCall( $appData, [ \Nino\Admin\Admin::class, 'handlePost' ], [], 'role-dashboard/list' );
@@ -235,8 +235,8 @@ check( 'an account without the permission is refused', $status === 403 );
 
 \Nino\Auth::loginUser( $appData, 'edmanage@example.org', $password );
 [ $status, $answer ] = ninoCall( $appData, [ \Nino\Admin\Admin::class, 'handlePost' ], [], 'role-dashboard/list' );
-check( 'the panel lists the roles that have a list in the order of the roles, each with the number of blocks the list holds - a role without a list is not there', $status === 200
-	&& $answer === [ 'roles' => [ [ 'id' => 'editor', 'label' => 'Editor', 'blocks' => 1 ], [ 'id' => 'team', 'label' => 'Team', 'blocks' => 2 ], [ 'id' => 'idle', 'label' => 'Idle', 'blocks' => 1 ] ] ] );
+check( 'the panel lists every role in the order of the roles, each with the number of blocks the list holds - a role without a list has none', $status === 200
+	&& $answer === [ 'roles' => [ [ 'id' => 'editor', 'label' => 'Editor', 'blocks' => 1 ], [ 'id' => 'team', 'label' => 'Team', 'blocks' => 2 ], [ 'id' => 'idle', 'label' => 'Idle', 'blocks' => 1 ], [ 'id' => 'developer', 'label' => 'Developer', 'blocks' => 0 ] ] ] );
 
 check( 'the panel changes nothing: the file is the bytes it was', ( static function() use ( &$appData, $file ): bool {
 	clearstatcache( true, $file );
