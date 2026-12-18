@@ -95,7 +95,7 @@ function fontsServe( array &$appData, array $serves ): ArrayObject {
 
 		$asked[] = [ $url, $options ];
 
-		if( str_contains( $url, 'getnino.dev' ) === true ) {
+		if( str_contains( $url, 'getnino.de' ) === true ) {
 			fwrite( STDERR, "the test asked the repository of the feature: ". $url. "\n" );
 			exit( 3 );
 		}
@@ -271,7 +271,7 @@ $manifest = \Nino\Features::get( $site, 'design' );
 $settings = ( require $featureDir. '/feature.php' )['settings'];
 check( 'A. the manifest declares the two settings of the repository and no other: an address, whose default is the list of the feature, and a text for the key, empty by default - both with a label and a hint in two languages',
 	is_array( $manifest ) === true && $manifest['problems'] === [] && array_keys( $settings ) === [ 'fontsUrl', 'fontsKey' ] && $settings['fontsUrl']['type'] === 'url' && $settings['fontsUrl']['default'] === Repository::DEFAULT_URL
-	&& Repository::DEFAULT_URL === 'https://webfonts.getnino.dev/webfonts.json' && $settings['fontsKey']['type'] === 'text' && $settings['fontsKey']['default'] === ''
+	&& Repository::DEFAULT_URL === 'https://webfonts.getnino.de/webfonts.json' && $settings['fontsKey']['type'] === 'text' && $settings['fontsKey']['default'] === ''
 	&& array_keys( $settings['fontsUrl']['label'] ) === [ 'en_US', 'de_DE' ] && array_keys( $settings['fontsUrl']['hint'] ) === [ 'en_US', 'de_DE' ] && array_keys( $settings['fontsKey']['label'] ) === [ 'en_US', 'de_DE' ] && array_keys( $settings['fontsKey']['hint'] ) === [ 'en_US', 'de_DE' ] );
 
 $constant = static fn( string $class, string $name ): mixed => ( new ReflectionClassConstant( $class, $name ) )->getValue();
@@ -380,7 +380,7 @@ $stateOf = static function( array $settings, ?callable $resolve = null ) use ( &
 
 $answer = $stateOf( [] );
 check( 'B. with no setting saved the repository is the one of the feature with the key of the feature, it can be asked - and showing the view asks nobody: no request, no name looked up, no file written',
-	$answer['status'] === 200 && $answer['state'] === 'ready' && $answer['host'] === 'webfonts.getnino.dev' && $answer['ownKey'] === false && $answer['viewAsked'] === 0 && Repository::DEFAULT_URL === 'https://webfonts.getnino.dev/webfonts.json'
+	$answer['status'] === 200 && $answer['state'] === 'ready' && $answer['host'] === 'webfonts.getnino.de' && $answer['ownKey'] === false && $answer['viewAsked'] === 0 && Repository::DEFAULT_URL === 'https://webfonts.getnino.de/webfonts.json'
 	&& is_dir( \Nino\Filesystem::path( $site, dirname( Typefaces::LOCK ) ) ) === false && is_dir( $fontsOf( $site ) ) === false );
 
 $empty = $stateOf( [ 'fontsUrl' => '', 'fontsKey' => $keys[2] ] );

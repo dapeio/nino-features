@@ -2,7 +2,7 @@
 declare(strict_types=1);
 /**
  *	Nino features
- *	build.php			Builds what getnino.dev publishes: one .tar.gz per package, and
+ *	build.php			Builds what features.getnino.de publishes: one .tar.gz per package, and
  *								the catalogue.json that lists them in format 2 - what
  *								\Nino\Catalogue in Nino fetches, verifies and installs from.
  *								A package is a feature (features/<Name>/, exactly the directory
@@ -45,7 +45,7 @@ declare(strict_types=1);
  *								error here.
  *
  *								The catalogue.json already in the output directory (bin/
- *								release.sh builds into public/, the directory the web server
+ *								release.php builds into the directory the web server
  *								delivers, so it is the published one) is read for two
  *								things only: an entry's 'released' stays the day of the
  *								previous entry while its sha256 is the same, and 'generated'
@@ -58,7 +58,7 @@ declare(strict_types=1);
  *								would stamp the clock in, and a rebuild a second later would
  *								differ. The signature is openssl_sign(). Nothing is shelled out.
  *
- *	Usage: php bin/build.php <nino-checkout> <out-dir> [--base-url https://catalogue.getnino.dev] [--key private.pem]
+ *	Usage: php bin/build.php <nino-checkout> <out-dir> [--base-url https://features.getnino.de] [--key private.pem]
  *
  *	  --base-url   where the archives will be served from: the archive url of
  *	               an entry is <base-url>/<kind>-<key>-<version>.tar.gz
@@ -70,7 +70,7 @@ declare(strict_types=1);
  *	a usage error.
  */
 
-const BUILD_DEFAULT_BASE_URL		= 'https://catalogue.getnino.dev';
+const BUILD_DEFAULT_BASE_URL		= 'https://features.getnino.de';
 const BUILD_FORMAT							= 2;
 
 // The modification time every archive entry carries - one fixed instant,

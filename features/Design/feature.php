@@ -97,7 +97,7 @@ return [
 				'en_US' => 'Where the signed list of fonts is published. The Fonts tab loads it when asked and never on its own. Empty, an address that is not https or the name of a host that is not public switches the Available half of that tab off.',
 				'de_DE' => 'Wo die signierte Liste der Schriftarten veröffentlicht ist. Der Reiter Schriftarten lädt sie auf Knopfdruck und nie von selbst. Leer, keine https-Adresse oder ein Rechnername, der nicht öffentlich ist, schaltet die Hälfte „Verfügbar“ dieses Reiters ab.',
 			],
-			'default'	=> 'https://webfonts.getnino.dev/webfonts.json',
+			'default'	=> 'https://webfonts.getnino.de/webfonts.json',
 		],
 		'fontsKey' => [
 			'type'		=> 'text',

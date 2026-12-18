@@ -119,7 +119,7 @@ echo "\nD. The tab Fonts\n";
 
 $tabs = \Nino\Admin\Admin::panels( $appData )['design']['tabs'] ?? [];
 check( 'the pane has the tab of the fonts under the right of the panel, and the tab of the settings that the manifest asks for', array_keys( $tabs ) === [ 'design-fonts', 'design-css', 'design-settings' ] && $tabs['design-fonts']['perm'] === Design::PERM
-	&& \Nino\Features::setting( $appData, 'design', 'fontsUrl' ) === 'https://webfonts.getnino.dev/webfonts.json' && \Nino\Features::setting( $appData, 'design', 'fontsKey' ) === '' );
+	&& \Nino\Features::setting( $appData, 'design', 'fontsUrl' ) === 'https://webfonts.getnino.de/webfonts.json' && \Nino\Features::setting( $appData, 'design', 'fontsKey' ) === '' );
 
 $asked = 0;
 $appData['./nino/fetch/stub'] = static function() use ( &$asked ): array {

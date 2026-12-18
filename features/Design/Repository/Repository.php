@@ -13,7 +13,7 @@ namespace Nino\Modules\Design {
 
 	/**
 	 *	Nino							A compact filesystembased php framework
-	 *	Modules\Design		The repository of fonts: the signed list of webfonts.getnino.dev - or of one of your own, see the two settings of the
+	 *	Modules\Design		The repository of fonts: the signed list of webfonts.getnino.de - or of one of your own, see the two settings of the
 	 *										feature - fetched when the panel asks for it and never on its own, read and kept for the install that follows
 	 *
 	 *										The list is a webfonts.json (format 1) beside a detached signature over its exact bytes - ECDSA over SHA-256, the
@@ -42,7 +42,7 @@ namespace Nino\Modules\Design {
 	 *										not the name of the family - is left out alone.
 	 *
 	 *										Trust is the signature: the list is believed after it holds over the bytes that were fetched, and for no other
-	 *										reason. PUBLIC_KEY is the public half of the key of webfonts.getnino.dev, the setting "fontsKey" replaces it for a
+	 *										reason. PUBLIC_KEY is the public half of the key of webfonts.getnino.de, the setting "fontsKey" replaces it for a
 	 *										repository of your own, and the setting "fontsUrl" names the list - '' switches the repository off. Only https is
 	 *										fetched, a redirect is never followed (\Nino\Fetch does neither), and a host that is no public name - an address
 	 *										in place of a name, a name of the local network, a name that is looked up as an internal address - is no host
@@ -55,7 +55,7 @@ namespace Nino\Modules\Design {
 	class Repository {
 
 		// Where Nino's own fonts are published
-		public const string DEFAULT_URL = 'https://webfonts.getnino.dev/webfonts.json';
+		public const string DEFAULT_URL = 'https://webfonts.getnino.de/webfonts.json';
 
 		// The public half of the key the list is signed with, PEM. A repository of one's own names its own in the setting; where that is empty
 		// this one stands, and a list that is not signed with it is not believed - there is no unsigned way in

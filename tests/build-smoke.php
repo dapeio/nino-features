@@ -128,7 +128,7 @@ function makeTree( string $dest ): void {
 
 	global $repo;
 
-	copyTree( $repo. '/bin', $dest. '/bin', [ 'check.sh', 'release.sh' ] );
+	copyTree( $repo. '/bin', $dest. '/bin', [ 'check.sh', 'release.php' ] );
 	copyTree( $repo. '/features/Basis', $dest. '/features/Basis', [ 'tests' ] );
 	copyTree( $repo. '/features/Collections', $dest. '/features/Collections', [ 'tests' ] );
 	// What a feature tells the tests of the catalogue lies in its tests/, which no archive carries: this one is there to be left out

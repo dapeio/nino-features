@@ -2,13 +2,13 @@
 
 **Sprache:** [English](README.md) · Deutsch
 
-Der Feature-Katalog von [Nino](https://github.com/dapeio/nino): die Features, die ein Nino-Projekt installieren kann, je eines pro Verzeichnis unter `features/`, mit eigener Version. Der Katalog selbst ist die Liste – [catalogue.getnino.dev](https://catalogue.getnino.dev) liefert ihn aus, und das Features-Panel eines Projekts liest ihn.
+Der Feature-Katalog von [Nino](https://github.com/dapeio/nino): die Features, die ein Nino-Projekt installieren kann, je eines pro Verzeichnis unter `features/`, mit eigener Version. Der Katalog selbst ist die Liste – [features.getnino.de](https://features.getnino.de/catalogue.json) liefert ihn aus, und das Features-Panel eines Projekts liest ihn.
 
 ## Was dieser Katalog ist
 
 Ein Nino-Checkout liefert kein Feature aus. Was ein Projekt über den Kernel hinaus braucht – einen Newsletter, eine Suche –, kommt als **Feature**: ein Verzeichnis mit einer Laufzeitklasse, bei Bedarf einem Panel der Workbench, einer Install-Einheit mit Templates und Texten und einem Manifest `feature.php`, das sagt, was es ist, für welche Nino-Version es geschrieben wurde und welche Einstellungen es anbietet. Was ein Feature liefern muss, steht im Vertrag [Features](https://github.com/dapeio/nino/blob/main/docs/features.md) in Nino; jedes Feature hier folgt ihm.
 
-`features/<Name>/` ist genau das, was in einem Projekt landet. Das Repository macht nichts über das Netz: Es ist ein Dateibestand, den man klont oder kopiert, und die Quelle dessen, was getnino.dev als signierte Archive ausliefert. Was `main` trägt, listet der Katalog, siehe [Ein Release](#ein-release).
+`features/<Name>/` ist genau das, was in einem Projekt landet. Das Repository macht nichts über das Netz: Es ist ein Dateibestand, den man klont oder kopiert, und die Quelle dessen, was features.getnino.de als signierte Archive ausliefert. Was `main` trägt, listet der Katalog, siehe [Ein Release](#ein-release).
 
 Ein Feature ist in seinem Manifest dokumentiert: Das `manual` in `feature.php` zeigt das Features-Panel auf dem Tab Beschreibung, und der `hint` einer Einstellung steht neben dem Feld im Formular. Ein Theme hat eine eigene Anleitung, [Ein Theme schreiben](docs/themes.de.md). Die Geschichte eines Features ist die Commit-Historie.
 
@@ -119,20 +119,31 @@ Die Startseite einer Anwendung mit `start: own` ist das Werk eines ihrer Feature
 
 ## Ein Release
 
-Ein Release ist `bin/release.sh`, vom Owner im Checkout auf dem Server ausgeführt. Der Katalog ist, was `main` trägt: Jeder Lauf baut jedes Feature nach `public/`, das Verzeichnis, das der Webserver ausliefert, und ein Feature, das sich nicht geändert hat, ergibt dieselben Bytes, sodass sich nichts bewegt, was ein Projekt sieht.
+Ein Release ist `php bin/release.php`, vom Owner im Checkout auf dem Server ausgeführt. Der Katalog ist, was `main` trägt: Jeder Lauf baut jedes Feature in das Verzeichnis, das der Webserver ausliefert, und ein Feature, das sich nicht geändert hat, ergibt dieselben Bytes, sodass sich nichts bewegt, was ein Projekt sieht.
 
 ```bash
 git pull
-NINO_CATALOGUE_KEY=/safe/place/catalogue-key.pem bin/release.sh
+php bin/release.php
 ```
 
-Es führt zuerst `bin/check.sh` aus (`--quick` überspringt das), dann baut `bin/build.php` jedes Archiv und das Bild jedes Themes nach `public/`, schreibt `catalogue.json` und signiert es; jede Datei landet ganz, per Umbenennen. `NINO_ROOT` nennt den Nino-Checkout (Standard `../nino`), `NINO_CATALOGUE_URL`, wo `public/` ausgeliefert wird (Standard `https://catalogue.getnino.dev`). Eine Probe ist der Build in ein anderes Verzeichnis: `php bin/build.php ../nino /tmp/rehearsal`.
+Es führt zuerst `bin/check.sh` aus (`--quick` überspringt das), dann baut `bin/build.php` im selben Prozess jedes Archiv und das Bild jedes Themes in das ausgelieferte Verzeichnis, schreibt `catalogue.json` und signiert es; jede Datei landet ganz, per Umbenennen. Es liest nichts aus der Umgebung: Was ein Lauf braucht, liegt dort, wo [der Server](#der-server) es hält, und jeder Ort ist eine Option, wo er anderswo liegt – `--nino` der Nino-Checkout (Standard `../nino`), `--out` das ausgelieferte Verzeichnis (Standard `../../public/features`), `--key` der private Schlüssel (Standard `../../keys/catalogue-key.pem`) und `--base-url`, wo das Verzeichnis ausgeliefert wird (Standard `https://features.getnino.de`). Ein Lauf ohne den Schlüssel oder ohne `public/` endet, bevor etwas gebaut ist, und nennt, was fehlt. Eine Probe ist der Build in ein anderes Verzeichnis: `php bin/build.php ../nino /tmp/rehearsal`.
+
+Die Prüfung kopiert die Features für ihren Lauf in den Nino-Checkout und nimmt sie wieder heraus, und sie weist einen Checkout ab, der eines davon schon als sein eigenes hält. Ein Checkout, der zugleich ein laufendes Projekt ist – eines, das Features des Katalogs installiert hat –, ist deshalb keiner, gegen den getestet wird: Die Prüfung läuft gegen einen sauberen (`--nino`) oder anderswo, und das Release mit `--quick`.
 
 Es gibt einen Eintrag je Paket, die Version seines Manifests, von `theme.json`, und kein Tag. Eine Änderung ohne neue `version` erreicht neue Installationen, bestehende nicht: Das Features-Panel bietet ein Update aus dem Katalog nur für eine höhere Version an. Die `version` wird also erhöht, wenn installierte Projekte das Update angeboten bekommen sollen.
 
 ## Der Server
 
-Der Checkout dieses Repositories, ein Nino-Checkout daneben, php und ein Webserver, der `public/` als statische Dateien über https ausliefert – nginx mit einem `root`, das darauf zeigt. Eine Datei, die nicht da ist, antwortet **404**. Kein PHP hinter dem Webserver, kein Upload, keine Konfiguration außer dem VirtualHost. Der Kernel liest die Bytes, welchen Content-Type der Server auch dafür nennt. Ein Server anderswo bekommt `public/` von dem, was Dateien dorthin bewegt.
+Php auf der Kommandozeile – ein Release ist ein php-Skript und braucht kein anderes Werkzeug als `sh` für die Prüfung – und ein Webserver, der ein Verzeichnis als statische Dateien über https ausliefert. Ein gewöhnlicher Webspace genügt. Die Repositories, der Schlüssel und das ausgelieferte Verzeichnis stehen nebeneinander:
+
+```
+repos/nino/              der Nino-Checkout, gegen den das Release testet und baut
+repos/nino-features/     dieses Repository
+keys/catalogue-key.pem   der private Schlüssel, außerhalb jedes Repositories und außerhalb dessen, was der Webserver ausliefert
+public/features/         was https://features.getnino.de ausliefert
+```
+
+Das Wurzelverzeichnis von `features.getnino.de` ist `public/features`, der Katalog ist also `https://features.getnino.de/catalogue.json`, und weder ein Repository noch ein Schlüssel liegt unter etwas, das der Webserver ausliefert. `public/` wird einmal von Hand angelegt; das Release legt `features/` darunter an. Eine Datei, die nicht da ist, antwortet **404**. Der Katalog braucht kein PHP hinter dem Webserver, keinen Upload und keine Konfiguration außer dem Wurzelverzeichnis. Der Kernel liest die Bytes, welchen Content-Type der Server auch dafür nennt. Ein Server anderswo bekommt das Verzeichnis von dem, was Dateien dorthin bewegt.
 
 ## Der Signaturschlüssel
 
@@ -147,7 +158,7 @@ Bewahre `catalogue-key.pem` an einem sicheren Ort außerhalb jedes Repositories 
 
 ## Ein eigener Katalog
 
-`bin/release.sh` funktioniert für jeden Satz Features – einen Fork dieses Repositories – mit deinem eigenen `NINO_CATALOGUE_URL` und einem Webserver, der sein `public/` ausliefert. `bin/build.php` allein baut dieselben Dateien in ein Verzeichnis:
+`bin/release.php` funktioniert für jeden Satz Features – einen Fork dieses Repositories – mit deinem eigenen `--base-url`, deinem eigenen `--key` und einem Webserver, der das Verzeichnis ausliefert, das `--out` nennt. `bin/build.php` allein baut dieselben Dateien in ein Verzeichnis:
 
 ```bash
 php bin/build.php ../nino public --base-url https://example.org/features

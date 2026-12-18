@@ -16,7 +16,7 @@ declare(strict_types=1);
  *								features, entry point - and an invalid one fails the run as
  *								well.
  *
- *								What getnino.dev publishes - the archives and the signed
+ *								What features.getnino.de publishes - the archives and the signed
  *								catalogue.json in format 2 - is built by bin/build.php.
  *
  *	Usage: php bin/catalogue.php <path to a Nino checkout> > catalogue.json
