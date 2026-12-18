@@ -10,8 +10,8 @@ $dir = dirname( __DIR__ );
 // The name of the region as the unit's own file holds it: what a page draws is compared with it
 $regionName = ( require __DIR__. '/../install/text/de_DE.php' )['[[/feature/slider/region/name]]'];
 $manifest = \Nino\Features::manifest( $dir );
-check( 'the manifest validates and is written for this kernel: category ui, version 1.1.0, Basis required, no data, no setting and the one script', is_array( $manifest ) === true && $manifest['key'] === 'slider' && \Nino\Features::satisfies( (string) $manifest['nino'] ) === true
-	&& isset( $manifest['components'] ) === false && $manifest['category'] === 'ui' && $manifest['version'] === '1.1.0' && $manifest['requires'] === [ 'basis' ] && $manifest['data'] === [] && $manifest['settings'] === []
+check( 'the manifest validates and is written for this kernel: category ui, version 1.2.0, Basis required, no data, no setting and the one script', is_array( $manifest ) === true && $manifest['key'] === 'slider' && \Nino\Features::satisfies( (string) $manifest['nino'] ) === true
+	&& isset( $manifest['components'] ) === false && $manifest['category'] === 'ui' && $manifest['version'] === '1.2.0' && $manifest['requires'] === [ 'basis' ] && $manifest['data'] === [] && $manifest['settings'] === []
 	&& $manifest['assets'] === [ '/features/Slider/assets/slider.js' ] );
 
 $appData = ninoSandbox( 'slider' );

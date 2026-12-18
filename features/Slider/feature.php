@@ -55,6 +55,22 @@ return [
 				'en_US' => 'A block: a row of three slides with a heading and a text each.',
 				'de_DE' => 'Ein Block: eine Reihe aus drei Folien mit je einer Überschrift und einem Text.',
 			],
+			'blocks/hero-slides/' => [
+				'en_US' => 'A block: an opening section with three slides across the width, or a text beside three rolling pictures.',
+				'de_DE' => 'Ein Block: ein Einstieg mit drei Folien über die ganze Breite oder ein Text neben drei wechselnden Bildern.',
+			],
+			'blocks/logo-slider/' => [
+				'en_US' => 'A block: a headline and eight logos of partners in a row that slides sideways.',
+				'de_DE' => 'Ein Block: eine Überschrift und acht Logos von Partnern in einer Reihe, die seitlich gleitet.',
+			],
+			'blocks/slider-split/' => [
+				'en_US' => 'A block: a slider with four pictures beside a headline, a text and a button.',
+				'de_DE' => 'Ein Block: ein Slider mit vier Bildern neben Überschrift, Text und Button.',
+			],
+			'blocks/testimonial-slider/' => [
+				'en_US' => 'A block: a headline and voices of customers to slide through, one at a time or as cards.',
+				'de_DE' => 'Ein Block: eine Überschrift und Stimmen von Kunden zum Durchblättern, einzeln oder als Karten.',
+			],
 			'install/text/' => [
 				'en_US' => 'The words of the buttons, of the points and of the row for a screen reader, in both languages.',
 				'de_DE' => 'Die Wörter der Pfeile, der Punkte und der Reihe für Vorleser in beiden Sprachen.',
@@ -63,7 +79,7 @@ return [
 	],
 	// It changes how what is already on the page behaves and manages no content of its own - the Features panel files that with the tabs and the lightboxes
 	'category'		=> 'ui',
-	'version'			=> '1.1.0',
+	'version'			=> '1.2.0',
 	'nino'				=> '^2.0',
 	'requires'		=> [ 'basis' ],
 	// Nothing under data/: what a slide holds is what stands between its tags

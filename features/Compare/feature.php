@@ -47,13 +47,17 @@ return [
 				'en_US' => 'A block: a headline and the pair with two picture slots.',
 				'de_DE' => 'Ein Block: eine Überschrift und das Paar mit zwei Bildplätzen.',
 			],
+			'blocks/compare-split/' => [
+				'en_US' => 'A block: a before and after picture beside a text.',
+				'de_DE' => 'Ein Block: ein Vorher-nachher-Bild neben einem Text.',
+			],
 		],
 	],
 	// It puts a control on the page that changes how what is already there is
 	// looked at - the Features panel files that with the sliders and the
 	// lightboxes
 	'category'		=> 'ui',
-	'version'			=> '2.0.0',
+	'version'			=> '2.1.0',
 	'nino'				=> '^2.0',
 	'requires'		=> [ 'basis' ],
 	// Nothing under data/: the two pictures are the project's own picture slots, and

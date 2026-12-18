@@ -47,11 +47,15 @@ return [
 				'en_US' => 'A block: two tabs with a text each.',
 				'de_DE' => 'Ein Block: zwei Reiter mit je einem Text.',
 			],
+			'blocks/tabs-content/' => [
+				'en_US' => 'A block: a headline, an introduction and four tabs, each with a text and a button.',
+				'de_DE' => 'Ein Block: eine Überschrift, eine Einleitung und vier Reiter mit je einem Text und einem Button.',
+			],
 		],
 	],
 	// It changes how what is already on the page behaves and manages no content of its own - the Features panel files that with the sliders and the lightboxes
 	'category'		=> 'ui',
-	'version'			=> '1.1.0',
+	'version'			=> '1.2.0',
 	'nino'				=> '^2.0',
 	'requires'		=> [ 'basis' ],
 	// Nothing under data/: what a tab holds is what stands between its tags

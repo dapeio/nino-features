@@ -55,11 +55,15 @@ return [
 				'en_US' => 'A block: three counters in a row, each with a label.',
 				'de_DE' => 'Ein Block: drei Zähler in einer Reihe, jeder mit einer Beschriftung.',
 			],
+			'blocks/stats-counter/' => [
+				'en_US' => 'A block: four key figures as counters under a headline, or three beside a short text.',
+				'de_DE' => 'Ein Block: vier Kennzahlen als Zähler unter einer Überschrift oder drei neben einem kurzen Text.',
+			],
 		],
 	],
 	// It changes how something already on the page reads, over time, and manages no content of its own - the Features panel files that with the sliders and the lightboxes
 	'category'		=> 'ui',
-	'version'			=> '1.0.0',
+	'version'			=> '1.1.0',
 	'nino'				=> '^2.0',
 	'requires'		=> [ 'basis' ],
 	// Nothing under data/: a counter holds what stands in its call

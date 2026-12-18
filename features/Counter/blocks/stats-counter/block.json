@@ -21,6 +21,5 @@
 				"en_US": "Three beside text"
 			}
 		}
-	},
-	"requires": [ "counter" ]
+	}
 }

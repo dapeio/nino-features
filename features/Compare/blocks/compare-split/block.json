@@ -64,6 +64,5 @@
 				"en_US": "Two comparisons"
 			}
 		}
-	},
-	"requires": [ "compare" ]
+	}
 }

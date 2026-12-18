@@ -8,8 +8,8 @@ require $root. '/tests/harness.php';
 
 $dir = dirname( __DIR__ );
 $manifest = \Nino\Features::manifest( $dir );
-check( 'the manifest validates and is written for this kernel: category ui, version 1.1.0, Basis required, no data, no setting and the one script', is_array( $manifest ) === true && $manifest['key'] === 'tabs' && \Nino\Features::satisfies( (string) $manifest['nino'] ) === true
-	&& isset( $manifest['components'] ) === false && $manifest['category'] === 'ui' && $manifest['version'] === '1.1.0' && $manifest['requires'] === [ 'basis' ] && $manifest['data'] === [] && $manifest['settings'] === []
+check( 'the manifest validates and is written for this kernel: category ui, version 1.2.0, Basis required, no data, no setting and the one script', is_array( $manifest ) === true && $manifest['key'] === 'tabs' && \Nino\Features::satisfies( (string) $manifest['nino'] ) === true
+	&& isset( $manifest['components'] ) === false && $manifest['category'] === 'ui' && $manifest['version'] === '1.2.0' && $manifest['requires'] === [ 'basis' ] && $manifest['data'] === [] && $manifest['settings'] === []
 	&& $manifest['assets'] === [ '/features/Tabs/assets/tabs.js' ] );
 
 $appData = ninoSandbox( 'tabs' );
