@@ -69,7 +69,7 @@ return [
 		],
 	],
 	'category'		=> 'content',
-	'version'			=> '2.0.0',
+	'version'			=> '2.0.1',
 	'nino'				=> '^2.0',
 	'php'					=> [],
 	'requires'		=> [ 'basis' ],
