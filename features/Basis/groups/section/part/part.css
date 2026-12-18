@@ -115,6 +115,8 @@
 .section-col--beside > :first-child { grid-column: 1; grid-row: 1 / span 99; align-self: start; justify-self: start; }
 .section-col--beside > :not( :first-child ) { grid-column: 2; }
 .section-col--beside > :nth-child( n + 3 ) { margin-top: var(--section-title-space); }
+/*	foot: the last child stands at the foot of a column as tall as its row. beside (a grid whose rows are content-high, its last child has a margin of its own) and cover (the text is at the foot already) are left as they are; in :where(), so that a picture to the edge keeps its place	*/
+.section-col--foot:where( :not( .section-col--beside, .section-col--cover ) ) > :last-child { margin-top: auto; }
 .section-col--align-center { align-items: center; text-align: center; --section-col--j: center; }
 .section-col--align-end { align-items: flex-end; text-align: end; --section-col--j: end; }
 .section-col--hide-on { display: none; }

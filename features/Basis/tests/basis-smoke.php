@@ -2326,6 +2326,28 @@ if( count( $coverPaper ) !== 1 || str_contains( (string) array_values( $coverPap
 
 check( 'a card with a cover: its schema, its token, the picture that fills it, the veil from the first text, the writing in the dark scheme before the subtitle and the card not, the caption hidden, paper'. ( $coverBad === [] ? '' : ' - '. implode( '; ', $coverBad ) ), $coverBad === [] );
 
+// a column that stands its last element at the foot: a switch with a label in both languages, the class only when it is on, the rule in the part of the section and no other class in it
+$footBad = [];
+$footAttribute = $schemas['section-col']['attributes']['foot'] ?? [];
+
+if( ( $footAttribute['type'] ?? '' ) !== 'bool' || ( $footAttribute['default'] ?? null ) !== false || ( $footAttribute['label']['de_DE'] ?? '' ) === '' || ( $footAttribute['label']['en_US'] ?? '' ) === '' || ( $footAttribute['label']['de_DE'] ?? '' ) === ( $footAttribute['label']['en_US'] ?? '' ) )
+	$footBad[] = 'foot is no switch with a label in both languages';
+
+$footSite = basisSite( 'de_DE' );
+$footColumn = static fn( string $attributes ): string => basisDraw( $footSite, '[section-wrap][section-row][section-col'. $attributes. '][text text="a"][button href="#" text="b"][/section-col][/section-row][/section-wrap]' );
+$footOff = $footColumn( '' );
+$footOn = $footColumn( ' foot' );
+
+if( str_contains( $footOff, 'section-col--foot' ) === true || str_contains( $footOn, 'section-col--foot' ) === false || str_replace( ' section-col--foot', '', $footOn ) !== $footOff )
+	$footBad[] = 'a column without foot is not the column it was, or foot adds more than its class';
+
+$footRules = array_filter( $partRules['section'], static fn( array $rule ): bool => str_contains( $rule['selector'], '.section-col--foot' ) === true );
+
+if( count( $footRules ) !== 1 || str_contains( (string) array_values( $footRules )[0]['selector'], ':last-child' ) === false || preg_match( '/:where\(\s*:not\(\s*\.section-col--beside\s*,\s*\.section-col--cover\s*\)\s*\)/', (string) array_values( $footRules )[0]['selector'] ) !== 1 || trim( (string) array_values( $footRules )[0]['body'] ) === '' )
+	$footBad[] = 'the part of the section has no single rule for the last child of a column with foot that leaves beside and cover out, and in :where() keeps the weight of a class and a pseudo class: a picture to the edge stays at the edge';
+
+check( 'a column with foot: its schema, the class only when it is on, the rule of the last child in the part of the section'. ( $footBad === [] ? '' : ' - '. implode( '; ', $footBad ) ), $footBad === [] );
+
 // the header and the footer are built like a section: the same veil over a picture behind them (.75, and .82 with dim), the same three heights with the content in the middle, no picture on paper.
 // What a rule says is read as rule: selector to declarations, with no regard to the blanks in either
 $wrapBad = [];
@@ -3018,8 +3040,8 @@ check( '...and a boot with Basis off lists it nowhere, and the bundle of that li
 // sizes
 $total = $bytes;
 $parts = array_map( static fn( string $group ): int => (int) filesize( $basisDir. '/groups/'. $group. '/part/part.css' ), array_keys( $read['groups'] ) );
-// The twelve parts measure 49433 bytes (the sum of the sizes in the label, read with filesize()); the limit is 49443: the part of the section 16682, the header 11456, the footer 4969, the button 3976, the accordion 3292, the image 2319, the text 2033, the quote 1195, the table 1189, the locale switch 1108, the icon 705 and the loop 509; the next group of the feature adds its own part and measures the limit anew
-check( 'the twelve standard parts are 49443 bytes together at most ('. $total. ' bytes: '. implode( ', ', $parts ). ')', $total <= 49443 && count( $parts ) === 12 );
+// The twelve parts measure 49834 bytes (the sum of the sizes in the label, read with filesize()); the limit is 49844: the part of the section 17083, the header 11456, the footer 4969, the button 3976, the accordion 3292, the image 2319, the text 2033, the quote 1195, the table 1189, the locale switch 1108, the icon 705 and the loop 509; the next group of the feature adds its own part and measures the limit anew
+check( 'the twelve standard parts are 49844 bytes together at most ('. $total. ' bytes: '. implode( ', ', $parts ). ')', $total <= 49844 && count( $parts ) === 12 );
 
 $listing = [];
 $pictures = [];

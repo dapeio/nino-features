@@ -21,6 +21,7 @@ return [
 		'bleed'  => [ 'type' => 'bool', 'default' => false, 'label' => [ 'de_DE' => 'Bild bis an den Rand', 'en_US' => 'Picture to the edge' ] ],
 		'cover'  => [ 'type' => 'bool', 'default' => false, 'label' => [ 'de_DE' => 'Bild als Hintergrund der Karte', 'en_US' => 'Picture as the background of the card' ],
 			'hint' => [ 'de_DE' => 'Erstes Element ein Bild, der Text steht unten.', 'en_US' => 'The first item is a picture, the text stands at the bottom.' ] ],
+		'foot'   => [ 'type' => 'bool', 'default' => false, 'label' => [ 'de_DE' => 'Letztes Element unten', 'en_US' => 'Last element at the foot' ] ],
 		'link'   => [ 'type' => 'bool', 'default' => false, 'label' => [ 'de_DE' => 'Ganze Fläche ist der Link', 'en_US' => 'The whole surface is the link' ] ],
 	],
 ];
