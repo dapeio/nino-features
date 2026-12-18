@@ -1060,7 +1060,7 @@ $active['/nino/modules'] = [];
 $activated = \Nino\Features::activate( $active, 'collections' );
 $de = \Nino\Filesystem::getFileContent( $active, '/text/de_DE.php', [] );
 check( 'activation lists the class, records the version, and puts its words into the text of both languages', $activated === true && in_array( '\\Nino\\Modules\\Collections', $active['/nino/modules'], true ) === true
-	&& \Nino\Features::get( $active, 'collections' )['installed'] === '1.1.0' && ( $de['[[/feature/collections/filter/all]]'] ?? '' ) === $shippedDe['[[/feature/collections/filter/all]]']
+	&& \Nino\Features::get( $active, 'collections' )['installed'] === '1.2.0' && ( $de['[[/feature/collections/filter/all]]'] ?? '' ) === $shippedDe['[[/feature/collections/filter/all]]']
 	&& count( array_filter( array_keys( (array) $de ), static fn( mixed $key ): bool => str_starts_with( (string) $key, '[[/feature/collections/' ) ) ) === count( $shippedDe ) && $shippedDe !== []
 	&& ( \Nino\Filesystem::getFileContent( $active, '/text/en_US.php', [] )['[[/feature/collections/filter/all]]'] ?? '' ) === $shippedEn['[[/feature/collections/filter/all]]'] );
 $ignored = ninoWarnings();

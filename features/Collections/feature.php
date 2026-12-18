@@ -57,6 +57,10 @@ return [
 				'en_US' => 'The row of logos draws an image for each element; for its type create the fields image, name and optionally url under Elements, then choose it in Pages and the fields for the call.',
 				'de_DE' => 'Die Reihe von Logos zeichnet ein Bild je Element; lege für den Typ unter Elemente die Felder Bild, Name und optional Adresse an, wähle ihn in Seiten und die Felder für den Aufruf.',
 			],
+			'blocks/jobs-list/' => [
+				'en_US' => 'A block: a headline, an introduction and a row or card for each job; choose in the extended view which jobs it shows.',
+				'de_DE' => 'Ein Block: eine Überschrift, eine Einleitung und eine Zeile oder Karte je Stelle; in der erweiterten Ansicht wählst Du, welche Stellen er zeigt.',
+			],
 			'text/<locale>.php' => [
 				'en_US' => 'Puts the three words of the filter - All, Filter, Showing - into the Text panel, for the buttons and the names a screen reader reads.',
 				'de_DE' => 'Bringt die drei Worte des Filters - Alle, Filter, Angezeigt - ins Panel Texte, für die Knöpfe und die Namen, die ein Screenreader liest.',
@@ -64,7 +68,7 @@ return [
 		],
 	],
 	'category'		=> 'content',
-	'version'			=> '1.1.0',
+	'version'			=> '1.2.0',
 	'nino'				=> '^2.0',					// the kernel with the register of components
 	'php'					=> [],
 	'requires'		=> [ 'basis' ],
