@@ -876,7 +876,7 @@ namespace Nino\Modules {
 
 		/**
 		 *	What the pages and the frames of the project name, as the answerers of the hook USES say it: the answer as it is - 'blocks', 'looks' and what else the answerers put in it, among
-		 *	them 'bare', component => the calls of it that name no look and so draw the standard -, or null where nobody answers. "Nobody answers" is no naming: it is not the same as
+		 *	them 'bare', component => the calls of it that name no look and so draw the standard, and 'mods', component => word => who writes the addition in mod -, or null where nobody answers. "Nobody answers" is no naming: it is not the same as
 		 *	an answer that names nothing, and a caller that decides by it says which of the two it has
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data

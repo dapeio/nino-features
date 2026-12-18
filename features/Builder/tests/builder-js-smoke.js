@@ -24,6 +24,8 @@ const vm = require('vm');
 
 const root = fs.realpathSync( process.env.NINO_ROOT || path.join( __dirname, '../../..' ) );
 const { check, done, fills, shellRouter } = require( path.join( root, 'tests/harness.js' ) );
+// The axes and words of the additions, as the kernel the suite runs in has them
+const KERNEL_MODS = JSON.parse( require( 'child_process' ).execFileSync( 'php', [ '-r', 'require $argv[1]. "/_nino/Nino.php"; echo json_encode( \\Nino\\Components::MODS );', root ], { encoding : 'utf8' } ) );
 
 const featureDir = path.join( __dirname, '..' );
 const script = fs.readFileSync( path.join( featureDir, 'assets/admin.js' ), 'utf8' );
@@ -126,8 +128,8 @@ const words = {
 	asked.add('look/regular');
 	// The additions: the heading, the word for none, the twelve axes and the 26 words of the register
 	[ 'heading', 'none' ].forEach( function( key ) { asked.add( 'mod/'+ key ) } );
-	[ 'density', 'size', 'corner', 'type', 'colour', 'depth', 'layout', 'fill', 'line', 'edge', 'reveal', 'scroll' ].forEach( function( key ) { asked.add( 'mod/axis-'+ key ) } );
-	[ 'dense', 'airy', 'slim', 'tall', 'small', 'large', 'square', 'round', 'pill', 'caps', 'bold', 'light', 'italic', 'accent', 'quiet', 'ink', 'shadow', 'center', 'stacked', 'spread', 'columns', 'dots', 'spotlight', 'divider', 'stripe', 'plain' ].forEach( function( key ) { asked.add( 'mod/word-'+ key ) } );
+	Object.keys( KERNEL_MODS ).forEach( function( key ) { asked.add( 'mod/axis-'+ key ) } );
+	Object.keys( KERNEL_MODS ).forEach( function( axis ) { KERNEL_MODS[axis].forEach( function( key ) { asked.add( 'mod/word-'+ key ) } ) } );
 	// The id of a section in its bar: what is wrong with a new one
 	[ 'form', 'long', 'taken', 'why-block', 'why-content', 'why-locked' ].forEach( function( key ) { asked.add( 'ident/'+ key ) } );
 	asked.add('field/read-id');
@@ -1187,7 +1189,7 @@ check( 'C. an attribute is set where it is not the default and taken away where 
 } )() );
 
 // The additions of a component: the axes the theme has words for, the word of each the call has, and what a choice writes - the words in the order of the register, none at all as no attribute
-const MOD_AXES = { density : [ 'dense', 'airy', 'slim', 'tall' ], size : [ 'small', 'large' ], corner : [ 'square', 'round', 'pill' ], type : [ 'caps', 'bold', 'light', 'italic' ], colour : [ 'accent', 'quiet', 'ink' ] };
+const MOD_AXES = { density : [ 'dense', 'airy', 'slim', 'tall' ], size : [ 'small', 'large' ], corner : [ 'square', 'round', 'pill' ], type : [ 'caps', 'italic' ], weight : [ 'bold', 'light' ], colour : [ 'accent', 'quiet', 'ink' ] };
 const MOD_WORD = {};
 
 Object.keys( MOD_AXES ).forEach( function( axis ) { MOD_AXES[axis].forEach( function( one ) { MOD_WORD[one] = axis } ) } );
@@ -1218,7 +1220,7 @@ check( 'C. the additions of a component are the axes its theme has a word of, ea
 	modState( undefined ) === 'density=,corner=,type=' && modState( 'pill caps' ) === 'density=,corner=pill,type=caps' && modState( 'caps dense' ) === 'density=dense,corner=,type=caps'
 	&& builder.modAxesOf( schemas['text'], { n : 'text', a : { mod : 'pill' } } ).length === 0 && builder.modAxesOf( Object.assign( {}, schemas['text'], { mods : {}, modAxes : {} } ), { n : 'text', a : { mod : 'pill' } } ).length === 0 );
 check( 'C. a word of the call that the theme does not have is the state of its axis and is marked missing - also where the theme has no word of the axis at all, so that the word can be switched off -, and a word that is none of the register is no state of any',
-	modState( 'bold' ) === 'density=,corner=,type=bold!' && modState( 'square' ) === 'density=,corner=square!,type=' && modState( 'large' ) === 'density=,size=large!,corner=,type=' && modState( 'nonsense' ) === 'density=,corner=,type=' && modState( 'airy pill' ) === 'density=airy,corner=pill,type=' && modState( 'round pill' ) === 'density=,corner=round,type=' && modState( 'pill round' ) === 'density=,corner=pill,type=' );
+	modState( 'bold' ) === 'density=,corner=,type=,weight=bold!' && modState( 'square' ) === 'density=,corner=square!,type=' && modState( 'large' ) === 'density=,size=large!,corner=,type=' && modState( 'nonsense' ) === 'density=,corner=,type=' && modState( 'airy pill' ) === 'density=airy,corner=pill,type=' && modState( 'round pill' ) === 'density=,corner=round,type=' && modState( 'pill round' ) === 'density=,corner=pill,type=' );
 check( 'C. a theme that has no additions for the component still gives an axis to each word of the call that is a word of the register, and a switch of it chooses none',
 	( function() {
 		const node = modCall( 'pill caps' );
@@ -1235,7 +1237,7 @@ check( 'C. a word chosen is written with the others in the order of the register
 	modWrote( undefined, 'type', 'caps' ) === 'caps' && modWrote( 'caps', 'corner', 'pill' ) === 'pill caps' && modWrote( 'pill caps', 'density', 'dense' ) === 'dense pill caps' && modWrote( 'dense pill caps', 'corner', '' ) === 'dense caps'
 	&& modWrote( 'dense caps', 'density', '' ) === 'caps' && modWrote( 'caps', 'type', '' ) === undefined && Object.hasOwn( S.top[3].c[1].a, 'mod' ) === false );
 check( 'C. a word the theme does not have stays in the call until the axis is given another choice - a choice in another axis keeps it where the register puts it - and a word that is none of the register stays behind the others',
-	modWrote( 'bold', 'corner', 'pill' ) === 'pill bold' && modWrote( 'bold', 'type', 'caps' ) === 'caps' && modWrote( 'bold', 'type', '' ) === undefined && modWrote( 'square', 'corner', 'pill' ) === 'pill' && modWrote( 'nonsense', 'corner', 'pill' ) === 'pill nonsense'
+	modWrote( 'bold', 'corner', 'pill' ) === 'pill bold' && modWrote( 'bold', 'type', 'caps' ) === 'caps bold' && modWrote( 'bold', 'weight', 'light' ) === 'light' && modWrote( 'bold', 'weight', '' ) === undefined && modWrote( 'square', 'corner', 'pill' ) === 'pill' && modWrote( 'nonsense', 'corner', 'pill' ) === 'pill nonsense'
 	&& modWrote( 'nonsense', 'corner', '' ) === 'nonsense' && modWrote( 'nonsense pill', 'corner', 'round' ) === 'round nonsense' && modWrote( 'pill round', 'corner', 'round' ) === 'round' && modWrote( 'pill round', 'corner', '' ) === undefined );
 
 check( 'C. a text is read from the place the component says: the key under the nearest id, a fixed text for all languages, and a key of the project that is not written here', ( function() {
