@@ -16,6 +16,7 @@ declare(strict_types=1);
  *																			   feature's block displaces it in the register and the feature's block is still offered; the looks the working theme has are no more offered after a second take
  *																			   a page that carries a form of a block of a feature, with only the first form imported, opens in the Builder, tells the form as unknown and is saved
  *																			E. a feature that is off: its blocks are offered, and the ones that call a component of it are told as missing
+ *																			E2. a block of a feature that requires a feature this run does not have: it is listed, its forms that call a component of that feature rest, and the others are drawn and taken
  *																			F. the right: every action asks for it and nothing is written without it
  *
  *	Usage: php features/ThemeLab/tests/theme-lab-pool-features-smoke.php
@@ -44,12 +45,12 @@ function pfRemove( string $dir ): void {
 	@rmdir( $dir );
 }
 
-// The features directory of this run: the features the lab asks for, the Menu, which brings a header and calls its own component, and the Slider, which stays off
+// The features directory of this run: the features the lab asks for, the Menu, which brings a header and calls its own component, the Slider, which stays off, and the Hours, which are on and bring a block that requires a feature this run does not have
 $features = sys_get_temp_dir(). '/nino-theme-lab-pool-features-'. bin2hex( random_bytes( 6 ) );
 mkdir( $features, 0755, true );
 register_shutdown_function( static fn() => pfRemove( $features ) );
 
-foreach( [ 'Basis', 'Design', 'Theme', 'Builder', 'ThemeLab', 'Menu', 'Slider' ] as $name ) {
+foreach( [ 'Basis', 'Design', 'Theme', 'Builder', 'ThemeLab', 'Menu', 'Slider', 'Hours' ] as $name ) {
 	pfCopy( dirname( __DIR__, 2 ). '/'. $name, $features. '/'. $name );
 	pfRemove( $features. '/'. $name. '/tests' );
 }
@@ -160,7 +161,7 @@ $dir = ninoSandboxDir( $appData );
 foreach( [ '/private/templates', '/private/text', '/private/assets' ] as $sub )
 	is_dir( $dir. $sub ) === true || mkdir( $dir. $sub, 0777, true );
 
-foreach( [ 'basis', 'design', 'theme', 'builder', 'theme-lab', 'menu', 'pf-fixture', 'pf-a' ] as $key )
+foreach( [ 'basis', 'design', 'theme', 'builder', 'theme-lab', 'menu', 'hours', 'pf-fixture', 'pf-a' ] as $key )
 	if( \Nino\Features::activate( $appData, $key ) !== true )
 		throw new \RuntimeException( 'cannot switch on '. $key );
 
@@ -448,6 +449,64 @@ $menuOff = $rowsOf( $list, 'features' );
 check( 'the block of a feature that went off is offered, as every other block is', array_keys( $menuOff ) === array_keys( $offered ) && ( $menuOff['menu-header']['feature']['key'] ?? '' ) === 'menu' && ( $menuOff['menu-header']['reason'] ?? 'x' ) === '' );
 check( '...its form says that it needs the feature, and the other blocks of the features that are on are as they were', array_unique( array_column( array_column( array_column( (array) ( $menuOff['menu-header']['forms'] ?? [] ), 'missing' ), 0 ), 'key' ) ) === [ 'menu' ]
 	&& array_filter( $menuOff, static fn( array $row, string $key ): bool => $key !== 'menu-header' && $row['feature']['key'] !== 'slider' && $row['forms'] !== ( $offered[$key]['forms'] ), ARRAY_FILTER_USE_BOTH ) === [] );
+
+echo "\nE2. A block of a feature that requires a feature that was never switched on\n";
+
+// The Hours are on, and the feature their block requires has no folder in this run: the block is listed, a form that calls a component of that feature rests - its tile says off, the list says what it
+// misses - and a form that calls none is drawn and taken. Which blocks these are is read from the folders: the block of a feature of this run whose block.json requires a feature this run does not have
+$strayed = [];
+
+foreach( array_keys( $offered ) as $key ) {
+
+	$json = (array) json_decode( (string) @file_get_contents( (string) ( glob( $features. '/*/blocks/'. $key. '/block.json' )[0] ?? '' ) ), true );
+
+	if( array_diff( (array) ( $json['requires'] ?? [] ), array_keys( $manifests ) ) !== [] )
+		$strayed[$key] = $json;
+}
+
+check( 'a block of a feature that is on requires a feature that is not in this run, so there is one to rest', $strayed !== [] );
+
+$containers = array_keys( \Nino\Components::containers( $appData ) );
+
+foreach( $strayed as $key => $json ) {
+
+	$base = dirname( (string) glob( $features. '/*/blocks/'. $key. '/block.json' )[0] );
+	$forms = [ '' => (string) file_get_contents( $base. '/block.tpl' ) ];
+
+	foreach( array_keys( (array) ( $json['variants'] ?? [] ) ) as $form )
+		$forms[(string) $form] = (string) file_get_contents( $base. '/variants/'. $form. '.tpl' );
+
+	// The forms that call a name no component of this run answers to are the ones that rest
+	$rest = [];
+
+	foreach( $forms as $form => $source ) {
+		preg_match_all( '/\[([a-z][a-z0-9-]*)(?=[\s\]])/', $source, $called );
+		$rest[(string) $form] = array_diff( array_unique( $called[1] ), $containers ) !== [];
+	}
+
+	$told = array_column( (array) ( $rowsOf( $list, 'features' )[$key]['forms'] ?? [] ), null, 'key' );
+	$wrong = [];
+
+	foreach( $rest as $form => $rests ) {
+
+		[ $tileStatus, $tile ] = pfCall( $appData, 'pool-tile', [ 'kind' => 'features', 'key' => 'features', 'block' => $key, 'variant' => (string) $form, 'token' => '' ] );
+
+		if( $tileStatus !== 200 || ( $tile['state'] ?? '' ) !== ( $rests === true ? 'off' : 'ok' ) || ( ( $told[(string) $form]['missing'] ?? null ) !== [] ) !== $rests )
+			$wrong[] = '"'. $form. '" '. json_encode( [ $tileStatus, $tile['state'] ?? null, $told[(string) $form]['missing'] ?? null ] );
+	}
+
+	check( $key. ' is listed without a reason, and a form that calls a component of the feature that is not there says that it misses it and has a tile that says off, while the others miss nothing and are drawn'. ( $wrong !== [] ? ' - NOT: '. implode( ', ', $wrong ) : '' ),
+		( $rowsOf( $list, 'features' )[$key]['reason'] ?? 'x' ) === '' && $wrong === [] && in_array( true, $rest, true ) === true && in_array( false, $rest, true ) === true
+		&& array_diff( array_unique( array_column( array_merge( ...array_column( $told, 'missing' ) ), 'key' ) ), (array) $json['requires'] ) === [] );
+
+	// The whole block is taken with the key requires as block.json says it; a form that calls nothing of the missing feature is taken on its own
+	$free = (string) array_search( false, $rest, true );
+	[ $wholeStatus, $whole ] = pfCall( $appData, 'pool-take', [ 'kind' => 'features', 'key' => 'features', 'block' => $key, 'stamp' => Theme::stamp( $appData ) ] );
+	[ $formStatus, $one ] = pfCall( $appData, 'pool-take', [ 'kind' => 'features', 'key' => 'features', 'block' => $key, 'forms' => [ $free ], 'stamp' => Theme::stamp( $appData ) ] );
+	$requiresOf = static fn( string $as ): mixed => ( json_decode( (string) ( $working()['blocks/'. $as. '/block.json'] ?? '' ), true ) ?? [] )['requires'] ?? null;
+	check( $key. ' is taken whole, and a form that calls nothing of the feature that is not there is taken on its own: the working theme keeps the key requires in both', $wholeStatus === 200 && $formStatus === 200
+		&& $requiresOf( (string) ( $whole['as'] ?? '' ) ) === $json['requires'] && $requiresOf( (string) ( $one['as'] ?? '' ) ) === $json['requires'] );
+}
 
 echo "\nF. The right\n";
 
