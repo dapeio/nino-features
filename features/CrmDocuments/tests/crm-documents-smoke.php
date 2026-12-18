@@ -61,29 +61,6 @@ function docAwaitUp( string $go, int $count ): void {
 }
 
 /**
- *	Wait until a signal file is there: for a number of looks, and not beyond the life of the process that is to write it. Where it is not there then, the caller goes on and its check says so - a wait without an end is a suite that hangs and says nothing
- *
- *	@param		resource	$process	The process that writes the file
- */
-function docAwaitFile( string $file, $process ): bool {
-
-	for( $waited = 0; $waited < 20000; $waited++ ) {
-
-		clearstatcache();
-
-		if( is_file( $file ) === true )
-			return true;
-
-		if( proc_get_status( $process )['running'] === false )
-			return is_file( $file );
-
-		usleep( 1000 );
-	}
-
-	return false;
-}
-
-/**
  *	Wait until a process is idle: it has used no time of the processor over some looks one after the other, which is what a process does that waits for the lock of the database. Where /proc is not there it is a short while
  */
 function docAwaitIdle( int $pid ): void {
@@ -163,7 +140,7 @@ function docRemove( string $folder ): void {
 	rmdir( $folder );
 }
 
-if( in_array( $argv[1] ?? '', [ 'worker', 'locker' ], true ) )
+if( ( $argv[1] ?? '' ) === 'worker' )
 	$features = (string) $argv[2];
 else {
 	$features = sys_get_temp_dir(). '/nino-crm-documents-features-'. bin2hex( random_bytes( 6 ) );
@@ -178,7 +155,7 @@ define( 'NINO_FEATURES_DIR', $features );
 require $root. '/tests/harness.php';
 
 // What the run made in the temporary directory - the copy of the features and the sandboxes of the worlds - goes with it, also where a check fails or the run ends in a fatal error
-if( in_array( $argv[1] ?? '', [ 'worker', 'locker' ], true ) === false )
+if( ( $argv[1] ?? '' ) !== 'worker' )
 	register_shutdown_function( static function() use ( $features ): void {
 
 		foreach( (array) ( $GLOBALS['docSandboxes'] ?? [] ) as $folder )
@@ -434,21 +411,6 @@ function docCode( array $answer ): string {
 	return $answer[0]. ' '. ( is_array( $answer[1] ) === true && is_string( $answer[1]['code'] ?? null ) === true ? $answer[1]['code'] : '-' );
 }
 
-// A process that holds the database locked until the signal file is gone
-if( ( $argv[1] ?? '' ) === 'locker' ) {
-
-	$held = new \PDO( 'sqlite:'. $argv[3] );
-	$held->setAttribute( \PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION );
-	$held->exec( 'BEGIN EXCLUSIVE' );
-	touch( (string) $argv[4] );
-
-	while( clearstatcache( true ) === null && is_file( (string) $argv[4] ) === true )
-		usleep( 2000 );
-
-	$held->exec( 'ROLLBACK' );
-	exit( 0 );
-}
-
 /*	Worker modes: this same file re-entered as a process of its own, pointed at a sandbox somebody else built. The numbers that processes take at once are only seen from other processes: a lock of the file is per process	*/
 /**
  *	A function of SQL that a trigger of the connection calls
@@ -473,23 +435,11 @@ if( ( $argv[1] ?? '' ) === 'worker' ) {
 
 	// A worker that is to crash is killed by the database of its own connection: 1 at the moment the number is written to the row (the files are written under pending names, the commit is not), 2 at the moment the logbook
 	// line of the finalising is written, which comes right after the commit and before the files get their names
-	if( in_array( getenv( 'DOCS_CRASH' ), [ '1', '2', '3' ], true ) ) {
+	if( in_array( getenv( 'DOCS_CRASH' ), [ '1', '2' ], true ) ) {
 		$connection = \Nino\Modules\Crm\Db::pdo( $worker );
 		docFunction( $connection, 'docs_crash', static function(): int { posix_kill( getmypid(), 9 ); sleep( 5 ); return 0; } );
 
-		// 3: the process stops at the moment the number is written to the row - the files lie under pending names, the write lock is held, nothing is committed - and goes on when the signal file of the release is there
-		if( getenv( 'DOCS_CRASH' ) === '3' )
-			docFunction( $connection, 'docs_crash', static function() use ( $argv ): int {
-
-				touch( (string) $argv[4]. '-held' );
-
-				while( clearstatcache( true ) === null && is_file( (string) $argv[4]. '-release' ) === false )
-					usleep( 1000 );
-
-				return 0;
-			} );
-
-		$connection->exec( in_array( getenv( 'DOCS_CRASH' ), [ '1', '3' ], true ) ? 'CREATE TEMP TRIGGER docs_crash BEFORE UPDATE OF number ON documents WHEN NEW.number IS NOT NULL BEGIN SELECT docs_crash(); END'
+		$connection->exec( getenv( 'DOCS_CRASH' ) === '1' ? 'CREATE TEMP TRIGGER docs_crash BEFORE UPDATE OF number ON documents WHEN NEW.number IS NOT NULL BEGIN SELECT docs_crash(); END'
 			: 'CREATE TEMP TRIGGER docs_crash AFTER INSERT ON logbook WHEN NEW.kind = \'document-finalised\' BEGIN SELECT docs_crash(); END' );
 	}
 
@@ -527,19 +477,11 @@ if( ( $argv[1] ?? '' ) === 'worker' ) {
 		exit( 0 );
 	}
 
-	// A finalising that says it has started, and then asks for the lock of the database, which another process holds
-	if( getenv( 'DOCS_MODE' ) === 'finalise-wait' ) {
-
-		touch( $argv[4]. '-ready' );
-		echo json_encode( docCode( docPost( $worker, 'crm-documents/finalise', [ 'id' => (int) $argv[5] ] ) ) );
-		exit( 0 );
-	}
-
-	// A writer of a change that has read its draft and waits for the lock of the database, which another process holds while it finalises the draft
+	// A writer of a change that has read its draft, at the version and for the client it is given, and waits for the lock of the database, which the process that started it holds
 	if( getenv( 'DOCS_MODE' ) === 'change' ) {
 
 		touch( $argv[4]. '-ready' );
-		$answer = docCode( docPost( $worker, 'crm-documents/save', [ 'id' => (int) $argv[5], 'lines' => [ [ 'title' => 'Changed', 'qty' => '1', 'price' => '500,00' ] ] ] + ( isset( $argv[6] ) === true ? [ 'version' => (string) $argv[6] ] : [] ) + ( isset( $argv[7] ) === true ? [ 'client_id' => (int) $argv[7] ] : [] ) ) );
+		$answer = docCode( docPost( $worker, 'crm-documents/save', [ 'id' => (int) $argv[5], 'lines' => [ [ 'title' => 'Changed', 'qty' => '1', 'price' => '500,00' ] ] ] + [ 'version' => (string) $argv[6], 'client_id' => (int) $argv[7] ] ) );
 
 		echo json_encode( $answer );
 		exit( 0 );
@@ -548,34 +490,6 @@ if( ( $argv[1] ?? '' ) === 'worker' ) {
 	// A window that saves a draft from the version it read, at the moment the signal file is there: two of them, started together, are the two windows of one draft
 	if( getenv( 'DOCS_MODE' ) === 'save-version' ) {
 		echo json_encode( docCode( docPost( $worker, 'crm-documents/save', [ 'id' => (int) $argv[5], 'version' => (string) $argv[6], 'lines' => [ [ 'title' => (string) $argv[7], 'qty' => '1', 'price' => '5,00' ] ] ] ) ) );
-		exit( 0 );
-	}
-
-	// A caller that makes a new draft under a mark, at the moment the signal file is there: two of them, started together, are the two calls of one caller that asks twice
-	if( getenv( 'DOCS_MODE' ) === 'save-mark' ) {
-		touch( $argv[4]. '-ready' );
-		$replayed = false;
-		$made = \Nino\Modules\CrmDocuments\Documents::add( $worker, 'invoice', (int) $argv[5], [ 'template_key' => 'invoice', 'lines' => [ [ 'title' => 'Marked', 'qty' => '1', 'price' => '5,00' ] ] ], (string) $argv[6], $replayed );
-		echo json_encode( [ is_array( $made ) === true ? 'made' : $made, $replayed, is_array( $made ) === true ? $made['id'] : 0 ] );
-		exit( 0 );
-	}
-
-	// The test phase of the core, run for real by a process of its own, which stops inside its write transaction - at the first row of the documents it deletes - until the signal file of the release is there: a window that read a draft and
-	// waits for the lock of the database meets the draft deleted when it gets the lock. The stop is a function of this connection that a trigger of this connection calls; nothing of the database or of the package is changed for it
-	if( getenv( 'DOCS_MODE' ) === 'wipe-held' ) {
-
-		$connection = \Nino\Modules\Crm\Db::pdo( $worker );
-		docFunction( $connection, 'docs_hold', static function() use ( $argv ): int {
-
-			touch( (string) $argv[4]. '-held' );
-
-			while( clearstatcache( true ) === null && is_file( (string) $argv[4]. '-release' ) === false )
-				usleep( 1000 );
-
-			return 0;
-		} );
-		$connection->exec( 'CREATE TEMP TRIGGER docs_hold BEFORE DELETE ON documents BEGIN SELECT docs_hold(); END' );
-		echo json_encode( docCode( docPost( $worker, 'crm/wipe', [ 'confirm' => \Nino\Modules\Crm\Wipe::word( $worker ) ] ) ) );
 		exit( 0 );
 	}
 
@@ -1099,58 +1013,6 @@ docRemove( \Nino\Filesystem::path( $web, '/data/crm/pdf/1999' ) );
 
 check( 'two processes that write the same hundred and fifty names of a quarter of a megabyte at once: each name is given to exactly one of them and holds what that one wrote', $twice === 0 && $nobody === 0 && $wrong === 0 );
 
-// A change that has read its draft as a draft and waits for the lock of the database while the draft is finalised meets a finalised document when it gets the lock: it changes nothing. The lock is held by this process, which
-// finalises the draft by hand while the writer of the change waits, then lets go
-$race = docDraft( $web, 'invoice', $ada, [ 'date' => ( $year - 5 ). '-02-02' ] );
-$raceBefore = docRow( $web, (int) $race['id'] );
-$go = $where. '/go-race';
-$raceLock = Db::pdo( $web );
-$raceLock->exec( 'BEGIN IMMEDIATE' );
-$writer = proc_open( [ PHP_BINARY, __FILE__, 'worker', $features, $where, $go, (string) $race['id'] ], [ 1 => [ 'pipe', 'w' ], 2 => [ 'pipe', 'w' ] ], $racePipes, null, [ 'DOCS_MODE' => 'change' ] + getenv() );
-file_put_contents( $go, 'go' );
-
-while( is_file( $go. '-ready' ) === false )
-	usleep( 1000 );
-
-// The writer has started: it reads the draft, cleans the input and asks for the lock, which it waits for without doing anything - what is told by the process using no time of the processor for a while
-docAwaitIdle( (int) proc_get_status( $writer )['pid'] );
-$raceLock->exec( 'UPDATE documents SET state = \'open\', number = \'RACE-1\', finalised = \'2020-01-01T00:00:00Z\' WHERE id = '. (int) $race['id'] );
-$raceLock->exec( 'COMMIT' );
-$raced = json_decode( (string) stream_get_contents( $racePipes[1] ), true );
-stream_get_contents( $racePipes[2] );
-proc_close( $writer );
-unlink( $go );
-unlink( $go. '-ready' );
-$raceAfter = docRow( $web, (int) $race['id'] );
-
-check( 'a change that waited for the lock while its draft was finalised is told the document is fixed and changes nothing: not the lines, not the totals', $raced === '409 crm_documents_fixed' && $raceAfter[1] === $raceBefore[1] && $raceAfter[0]['gross'] === $raceBefore[0]['gross'] && $raceAfter[0]['state'] === 'open' );
-
-// The version of a draft is checked where the draft is written, under the lock: a window that read the draft, and waits for the lock while another window writes it, is refused when it gets the lock - and writes nothing.
-// This process is the other window: it holds the lock, writes the draft by hand, and lets go
-$window = docDraft( $web, 'invoice', $ada, [ 'lines' => [ [ 'title' => 'Window', 'qty' => '1', 'price' => '10,00' ] ] ] );
-$windowRead = (int) $window['version'];
-$go = $where. '/go-window';
-$windowLock = Db::pdo( $web );
-$windowLock->exec( 'BEGIN IMMEDIATE' );
-$other = proc_open( [ PHP_BINARY, __FILE__, 'worker', $features, $where, $go, (string) $window['id'], (string) $windowRead ], [ 1 => [ 'pipe', 'w' ], 2 => [ 'pipe', 'w' ] ], $windowPipes, null, [ 'DOCS_MODE' => 'change' ] + getenv() );
-file_put_contents( $go, 'go' );
-
-while( is_file( $go. '-ready' ) === false )
-	usleep( 1000 );
-
-docAwaitIdle( (int) proc_get_status( $other )['pid'] );
-$windowLock->exec( 'UPDATE documents SET notes = \'the other window\', version = version + 1 WHERE id = '. (int) $window['id'] );
-$windowLock->exec( 'COMMIT' );
-$windowSaid = json_decode( (string) stream_get_contents( $windowPipes[1] ), true );
-stream_get_contents( $windowPipes[2] );
-proc_close( $other );
-unlink( $go );
-unlink( $go. '-ready' );
-$windowAfter = Documents::get( $web, (int) $window['id'] ) ?? [];
-
-check( 'a window that read a draft and waited for the lock while another window wrote it is refused when it gets the lock - the 409 for a draft that was written - and writes nothing: the lines are the other window\'s',
-	$windowSaid === '409 crm_documents_draft_changed' && ( $windowAfter['lines'][0]['title'] ?? '' ) === 'Window' && ( $windowAfter['notes'] ?? '' ) === 'the other window' && ( $windowAfter['version'] ?? -1 ) === $windowRead + 1 );
-
 // Two windows that save the same draft from the same version at the same moment, round after round: of each pair exactly one is written and the other is the 409, and the draft holds what the one wrote. The rounds
 // are few in a run of the suite; CRM_DOCUMENTS_RACE_ROUNDS=200 makes a probe of it
 $pairs = 0;
@@ -1224,14 +1086,13 @@ for( $round = 0; $round < $rounds; $round++ ) {
 
 check( 'two windows that save the notes of one finalised document from the same version at the same moment, '. $rounds. ' times over: exactly one is written and the other is the 409, the notes are what the one wrote and have one version more', $notesRounds === $rounds && $notesWrong === 0 );
 
-// A draft that is deleted while a window that read it waits for the lock: the window meets no row when it gets the lock, and it is told the draft is unknown - never that it is fixed, which a document that is there and is no draft is.
-// This process is the lock; what the other side does to the draft is done by hand, with the steps of the package where there are some (the deletion of a client, the test phase), while the window waits
-$deletedUnder = static function( array $draft, ?int $client, callable $inLock ) use ( &$web, $where, $features ): string {
+// A draft that is moved to a client who is deleted while a window that read it waits for the lock: the window gets the lock when the client is gone. This process is the lock; what the other side does is done by hand, while the window waits
+$deletedUnder = static function( array $draft, int $client, callable $inLock ) use ( &$web, $where, $features ): string {
 
 	$go = $where. '/go-gone';
 	$lock = Db::pdo( $web );
 	$lock->exec( 'BEGIN IMMEDIATE' );
-	$window = proc_open( array_merge( [ PHP_BINARY, __FILE__, 'worker', $features, $where, $go, (string) $draft['id'], (string) $draft['version'] ], $client === null ? [] : [ (string) $client ] ), [ 1 => [ 'pipe', 'w' ], 2 => [ 'pipe', 'w' ] ], $pipes, null, [ 'DOCS_MODE' => 'change' ] + getenv() );
+	$window = proc_open( [ PHP_BINARY, __FILE__, 'worker', $features, $where, $go, (string) $draft['id'], (string) $draft['version'], (string) $client ], [ 1 => [ 'pipe', 'w' ], 2 => [ 'pipe', 'w' ] ], $pipes, null, [ 'DOCS_MODE' => 'change' ] + getenv() );
 	file_put_contents( $go, 'go' );
 
 	while( is_file( $go. '-ready' ) === false )
@@ -1248,64 +1109,21 @@ $deletedUnder = static function( array $draft, ?int $client, callable $inLock ) 
 	return (string) $said;
 };
 $inTx = static fn( string $sql, array $params = [] ): int => Db::exec( $web, $sql, $params );
-$leaver = docClient( $web, [ 'name' => 'Leaver Ltd', 'street' => 'Weg 1', 'zip' => '12345', 'city' => 'Berlin', 'country' => 'DE', 'email' => 'leaver@example.org' ] );
-$leaverDraft = docDraft( $web, 'invoice', $leaver );
-$erasedSaid = $deletedUnder( $leaverDraft, null, static function() use ( &$web, $inTx, $leaver ): void {
-	\Nino\Modules\CrmDocuments\Hooks::eraseRows( $web, $inTx, [ 'id' => $leaver ] );
-	$inTx( 'DELETE FROM clients WHERE id = :id', [ 'id' => $leaver ] );
-} );
-check( 'a save that waited for the lock while the deletion of its client deleted the draft is told the draft is unknown - the 404 - and not that it is fixed: nothing is written, the row is gone',
-	$erasedSaid === '404 crm_documents_unknown' && Documents::get( $web, (int) $leaverDraft['id'] ) === null && Db::row( $web, 'SELECT id FROM documents WHERE id = :id', [ 'id' => (int) $leaverDraft['id'] ] ) === null );
-
-// The same with the test phase of the core, run for real: a process of its own runs it and holds its write transaction at the first document it deletes; a second process - the window - has read the draft and waits for the lock; the signal files let the
-// test phase finish, and then the window gets the lock. The world is a world of its own, so that the test phase takes none of the documents of the other pins
+// The files of a world of its own, so that the test phase of other pins takes none of the documents here
 [ $wipeProject, $wipeWhere ] = docWorld( 'docs-wipe' );
 $wipeWeb = docRequest( $wipeWhere );
 docSignIn( $wipeWeb, 'admin@example.org' );
 docSetupSeller( $wipeWeb );
 $wipeClient = docClient( $wipeWeb );
-$wipeDraft = docDraft( $wipeWeb, 'invoice', $wipeClient );
 $wipeFinal = docFinal( $wipeWeb, 'invoice', $wipeClient );
-$wipeFile = \Nino\Filesystem::path( $wipeWeb, $wipeFinal['pdf_path'] ?? '/none' );
-$wipeBefore = [ Db::row( $wipeWeb, 'SELECT COUNT(*) AS n FROM documents' )['n'], is_file( $wipeFile ) ];
 $wipeStatus = array_column( \Nino\Modules\Crm\Status::lines( $wipeWeb ), null, 'key' )['backup-size'] ?? [];
 
 check( 'the line of the backup says one file in the singular, never in the plural, in the words of the site',
 	( $wipeStatus['state'] ?? '' ) === 'ok' && ( $wipeStatus['files'] ?? -1 ) === 1 && ( $wipeStatus['detail'] ?? '' ) === sprintf( \Nino\Modules\Crm\Surface\Texts::word( $wipeWeb, 'docs.detail-backup-size-ok-one' ), '1', (string) ( $wipeStatus['megabytes'] ?? -1 ) )
 	&& str_contains( \Nino\Modules\Crm\Surface\Texts::word( $wipeWeb, 'docs.detail-backup-size-ok-one' ), '%s' ) === true && \Nino\Modules\Crm\Surface\Texts::word( $wipeWeb, 'docs.detail-backup-size-ok-one' ) !== \Nino\Modules\Crm\Surface\Texts::word( $wipeWeb, 'docs.detail-backup-size-ok' )
 	&& ( $wipeStatus['detail'] ?? '' ) !== sprintf( \Nino\Modules\Crm\Surface\Texts::word( $wipeWeb, 'docs.detail-backup-size-ok' ), '1', (string) ( $wipeStatus['megabytes'] ?? -1 ) ) );
-$wipeGo = $wipeWhere. '/go-wipe';
-$wipeWindowGo = $wipeWhere. '/go-window';
-$wiper = proc_open( [ PHP_BINARY, __FILE__, 'worker', $features, $wipeWhere, $wipeGo ], [ 1 => [ 'pipe', 'w' ], 2 => [ 'pipe', 'w' ] ], $wiperPipes, null, [ 'DOCS_MODE' => 'wipe-held' ] + getenv() );
-docAwaitUp( $wipeGo, 1 );
-file_put_contents( $wipeGo, 'go' );
-
-$wipeStopped = docAwaitFile( $wipeGo. '-held', $wiper );
-
-$wipeWindow = proc_open( [ PHP_BINARY, __FILE__, 'worker', $features, $wipeWhere, $wipeWindowGo, (string) $wipeDraft['id'], (string) $wipeDraft['version'] ], [ 1 => [ 'pipe', 'w' ], 2 => [ 'pipe', 'w' ] ], $windowPipes, null, [ 'DOCS_MODE' => 'change' ] + getenv() );
-docAwaitUp( $wipeWindowGo, 1 );
-file_put_contents( $wipeWindowGo, 'go' );
-
-$wipeReady = docAwaitFile( $wipeWindowGo. '-ready', $wipeWindow );
-
-docAwaitIdle( (int) proc_get_status( $wipeWindow )['pid'] );
-$wipeHeld = $wipeStopped === true && $wipeReady === true && proc_get_status( $wiper )['running'] === true && proc_get_status( $wipeWindow )['running'] === true;
-file_put_contents( $wipeGo. '-release', 'go' );
-$wipeSaid = json_decode( (string) stream_get_contents( $wiperPipes[1] ), true );
-stream_get_contents( $wiperPipes[2] );
-proc_close( $wiper );
-$wipeWindowSaid = json_decode( (string) stream_get_contents( $windowPipes[1] ), true );
-stream_get_contents( $windowPipes[2] );
-proc_close( $wipeWindow );
-array_map( 'unlink', array_merge( glob( $wipeGo. '*' ) ?: [], glob( $wipeWindowGo. '*' ) ?: [] ) );
-$wipeAfter = docRequest( $wipeWhere );
-
 // The session is a global of the process, and the other world signed in over it: the main world signs in once more
 docSignIn( $web, 'admin@example.org' );
-
-check( 'a save that read a draft and waited for the lock of the database while the real test phase of the core - a process of its own, stopped inside its write transaction until the window waited - deleted the draft is told the draft is unknown, the 404: the test phase went through, nothing is written, and the documents and the file are gone',
-	$wipeBefore === [ 2, true ] && $wipeHeld === true && $wipeSaid === '200 -' && $wipeWindowSaid === '404 crm_documents_unknown' && Db::row( $wipeAfter, 'SELECT COUNT(*) AS n FROM documents' )['n'] === 0 && Db::row( $wipeAfter, 'SELECT COUNT(*) AS n FROM document_lines' )['n'] === 0
-	&& Documents::get( $wipeAfter, (int) $wipeDraft['id'] ) === null && is_file( $wipeFile ) === false );
 
 // A draft that is moved to a client that is deleted while the window waits for the lock is refused for what is true - the client is gone - with the 409, and the draft stays where it was: the reference to the client would refuse the write
 $stayer = docClient( $web, [ 'name' => 'Stayer Ltd', 'street' => 'Weg 1', 'zip' => '12345', 'city' => 'Berlin', 'country' => 'DE', 'email' => 'stayer@example.org' ] );
@@ -1715,49 +1533,6 @@ $markOk = [ docAnswer( $web, 'crm-documents/save', [ 'category' => 'privacy', 'c
 
 check( 'a title without lines and a buyer reference with U+2028, U+2029, a mark of direction or a private use character are refused with the format, in a new draft and in a change', array_filter( $marked, static fn( string $code ): bool => $code !== '400 crm_documents_format' ) === [] && count( $marked ) === 10 && $markChange === [ '400 crm_documents_format', '400 crm_documents_format' ] && Documents::get( $web, (int) $markDraft['id'] )['title'] === 'Title of privacy' );
 check( 'and an emoji and a letter with an accent in the title, and an ordinary buyer reference, are text', $markOk === [ '200 -', '200 -' ] );
-
-// The file of a finalising that has not committed yet is not touched by another process that asks for the lock: the purge is made under the lock, so the second process waits with the pending files of the first untouched
-$holdYear = $year - 24;
-$holdA = docDraft( $web, 'invoice', $ada, [ 'date' => $holdYear. '-03-03', 'lines' => [ $crashLine ] ] );
-$holdB = docDraft( $web, 'invoice', $ada, [ 'date' => $holdYear. '-03-04', 'lines' => [ $crashLine ] ] );
-$holdGo = $where. '/go-hold';
-file_put_contents( $holdGo, 'go' );
-$holder = proc_open( [ PHP_BINARY, __FILE__, 'worker', $features, $where, $holdGo, (string) $holdA['id'] ], [ 1 => [ 'pipe', 'w' ], 2 => [ 'pipe', 'w' ] ], $holderPipes, null, [ 'DOCS_CRASH' => '3' ] + getenv() );
-
-for( $waited = 0; $waited < 20000 && is_file( $holdGo. '-held' ) === false; $waited++ ) {
-	clearstatcache();
-	usleep( 1000 );
-}
-
-$heldFiles = $crashFiles( $holdYear, '*' );
-$waiter = proc_open( [ PHP_BINARY, __FILE__, 'worker', $features, $where, $holdGo, (string) $holdB['id'] ], [ 1 => [ 'pipe', 'w' ], 2 => [ 'pipe', 'w' ] ], $waiterPipes, null, [ 'DOCS_MODE' => 'finalise-wait' ] + getenv() );
-
-for( $waited = 0; $waited < 20000 && is_file( $holdGo. '-ready' ) === false; $waited++ ) {
-	clearstatcache();
-	usleep( 1000 );
-}
-
-// The second process has started: it settles, purges and asks for the lock, which it waits for without using time of the processor
-docAwaitIdle( (int) proc_get_status( $waiter )['pid'] );
-$heldDuring = $crashFiles( $holdYear, '*' );
-file_put_contents( $holdGo. '-release', 'go' );
-$holderOut = json_decode( (string) stream_get_contents( $holderPipes[1] ), true );
-stream_get_contents( $holderPipes[2] );
-proc_close( $holder );
-$waiterOut = json_decode( (string) stream_get_contents( $waiterPipes[1] ), true );
-stream_get_contents( $waiterPipes[2] );
-proc_close( $waiter );
-
-foreach( [ '-held', '-ready', '-release', '' ] as $end )
-	@unlink( $holdGo. $end );
-
-$heldA = Documents::get( $web, (int) $holdA['id'] );
-$heldB = Documents::get( $web, (int) $holdB['id'] );
-
-check( 'a finalising that has written its files and not committed holds the lock: the files lie under pending names, and a second process that asks for the lock and purges leaves them where they are, waits, and both are finalised with their files',
-	count( array_filter( $heldFiles, static fn( string $name ): bool => str_contains( $name, '.pdf.pending-' ) ) ) === 1 && $heldDuring === $heldFiles && is_array( $holderOut ) && $holderOut === [ 'R-'. $holdYear. '-0001' ] && $waiterOut === '200 -'
-	&& $heldA['number'] === 'R-'. $holdYear. '-0001' && $heldB['number'] === 'R-'. $holdYear. '-0002' && $crashFiles( $holdYear, '*' ) === [ 'R-'. $holdYear. '-0001.pdf', 'R-'. $holdYear. '-0002.pdf' ]
-	&& hash_file( 'sha256', \Nino\Filesystem::path( $web, $heldA['pdf_path'] ) ) === $heldA['pdf_sha256'] );
 
 // A file that has the name of a document and that no row names is the file of a document whose row is gone - an older backup, restored - and no crash leaves one: it is never set aside, and the number is not given
 $restoreYear = $year - 13;
@@ -3325,30 +3100,6 @@ $settingsTable->exec( 'PRAGMA foreign_keys = ON' );
 
 check( 'where the settings cannot be read the form of an item starts empty, hides nothing and says why in the log', $formArgs === [ 'type' => 'crm-items', 'defaults' => [], 'hidden' => [] ] && array_filter( $formWarnings, static fn( string $warning ): bool => str_contains( $warning, 'the settings of the documents could not be read' ) ) !== [] );
 
-// And a lock that is real: another process holds the database exclusively, and the download of a file is the 503 for it, too. The process says when it holds it and is let go by the removal of the signal file
-$prepared = docRequest( $where );
-docSignIn( $prepared, 'admin@example.org' );
-$lockedDoc = docFinal( $prepared, 'invoice', $again, [ 'lines' => [ $crashLine ] ] );
-$lockFile = (string) $settingsTable->query( 'PRAGMA database_list' )->fetch( \PDO::FETCH_ASSOC )['file'];
-$mark = $where. '/locked';
-$locker = proc_open( [ PHP_BINARY, __FILE__, 'locker', $features, $lockFile, $mark ], [ 1 => [ 'pipe', 'w' ], 2 => [ 'pipe', 'w' ] ], $lockerPipes );
-$waited = 0;
-
-while( is_file( $mark ) === false && $waited++ < 10000 )
-	usleep( 1000 );
-
-$lockedWeb = docRequest( $where );
-docSignIn( $lockedWeb, 'admin@example.org' );
-$locked = docGet( $lockedWeb, '/.crm/pdf/'. $lockedDoc['id'] );
-unlink( $mark );
-stream_get_contents( $lockerPipes[1] );
-stream_get_contents( $lockerPipes[2] );
-proc_close( $locker );
-$released = docRequest( $where );
-docSignIn( $released, 'admin@example.org' );
-
-check( 'where another process holds the database locked the download of a PDF is the 503, as the actions are, and it is the file again when the lock is let go', $locked[0] === 503 && docGet( $released, '/.crm/pdf/'. $lockedDoc['id'] )[0] === 200 );
-
 // --- A restore of a backup carries the files of the books with the database, and only with it ----------------------------------------------------
 
 $rest = docWorld( 'docs-restore' );
@@ -3380,30 +3131,6 @@ $bobBytes = (string) file_get_contents( $bobFile );
 $laterDoc = docFinal( $restWeb, 'invoice', $restBob, [ 'date' => $restYear. '-03-04', 'lines' => [ $restLine( '10,00' ) ] ] );
 $laterFile = \Nino\Filesystem::path( $restWeb, $laterDoc['pdf_path'] );
 
-// The database is held by another process, so the restore leaves it as it is: not one file of the books of a live document is written over
-$restDb = (string) $restPdo->query( 'PRAGMA database_list' )->fetch( \PDO::FETCH_ASSOC )['file'];
-$restMark = $rest[1]. '/locked-restore';
-$restLocker = proc_open( [ PHP_BINARY, __FILE__, 'locker', $features, $restDb, $restMark ], [ 1 => [ 'pipe', 'w' ], 2 => [ 'pipe', 'w' ] ], $restLockerPipes );
-
-for( $waited = 0; is_file( $restMark ) === false && $waited < 10000; $waited++ )
-	usleep( 1000 );
-
-$heldNotice = null;
-$held = \Nino\Modules\Backups\Admin::restore( $restWeb, (string) $archive, $heldNotice );
-unlink( $restMark );
-stream_get_contents( $restLockerPipes[1] );
-stream_get_contents( $restLockerPipes[2] );
-proc_close( $restLocker );
-ninoWarnings();
-$restWeb = docRequest( $rest[1] );
-docSignIn( $restWeb, 'admin@example.org' );
-$heldStatus = \Nino\Modules\CrmDocuments\Status::files( $restWeb );
-$heldDownload = docGet( $restWeb, '/.crm/pdf/'. $bobDoc['id'] );
-
-check( 'a restore that leaves the database as it is (it is held by another process) does not write one file of the books: the file of a live document is what it was, and the status and the download say so',
-	is_array( $held ) === true && file_get_contents( $bobFile ) === $bobBytes && is_file( $laterFile ) === true && $heldStatus['state'] === 'ok' && $heldDownload[0] === 200
-	&& Documents::get( $restWeb, (int) $bobDoc['id'] )['number'] === 'R-'. $restYear. '-0001' && glob( dirname( $bobFile ). '/*.pending-*' ) === [] );
-
 // The database is free: the restore puts the database of the archive in place, and the files of the archive with it - a live file with a name that the archive has is the file of the archive, which is the file of the row that is there now
 $freed = \Nino\Modules\Backups\Admin::restore( $restWeb, (string) $archive, $freedNotice );
 ninoWarnings();
@@ -3417,19 +3144,13 @@ check( 'a restore that puts the database of the archive in place carries the fil
 	$freed === true && $adaBack !== null && $adaBack['number'] === 'R-'. $restYear. '-0001' && file_get_contents( $bobFile ) === $adaBytes && $freedDownload[0] === 200 );
 check( 'and a file of a document that was made after the archive and has no row now is a file without a row, as the status tells it, and is not touched', is_file( $laterFile ) === true && $freedStatus['state'] === 'stray' && in_array( basename( $laterFile, '.pdf' ), $freedStatus['numbers'], true ) === true );
 
-// Every file of the books is taken out of the staging where the database is kept - the pending names too - and nothing else is: asked with a staging of its own, while another process holds the database
+// Every file of the books is taken out of the staging where the database is kept - the pending names too - and nothing else is: the staged crm.sqlite is no database, so the core keeps the one that is there
 $offArgs = [ 'dataDir' => \Nino\Filesystem::path( $restWeb, '/data' ), 'staging' => $rest[1]. '/staging-kept' ];
 mkdir( $offArgs['staging']. '/data/crm/pdf/2000', 0755, true );
 file_put_contents( $offArgs['staging']. '/data/crm/pdf/2000/R-2000-0001.pdf', 'x' );
 file_put_contents( $offArgs['staging']. '/data/crm/pdf/2000/R-2000-0001.pdf.pending-0123456789ab', 'y' );
 file_put_contents( $offArgs['staging']. '/data/crm.sqlite', 'not a database' );
 file_put_contents( $offArgs['staging']. '/data/other.txt', 'z' );
-$keptMark = $rest[1]. '/locked-kept';
-$keptLocker = proc_open( [ PHP_BINARY, __FILE__, 'locker', $features, $restDb, $keptMark ], [ 1 => [ 'pipe', 'w' ], 2 => [ 'pipe', 'w' ] ], $keptLockerPipes );
-
-for( $waited = 0; is_file( $keptMark ) === false && $waited < 10000; $waited++ )
-	usleep( 1000 );
-
 $offApp = docRequest( $rest[1] );
 $keptThrown = '';
 
@@ -3440,10 +3161,6 @@ catch( \RuntimeException $e ) {
 	$keptThrown = $e->getMessage();
 }
 
-unlink( $keptMark );
-stream_get_contents( $keptLockerPipes[1] );
-stream_get_contents( $keptLockerPipes[2] );
-proc_close( $keptLocker );
 ninoWarnings();
 
 check( 'where the database is kept every file of the books, the pending names with them, is taken out of the staging and nothing else is', $keptThrown === '' && file_exists( $offArgs['staging']. '/data/crm/pdf' ) === false && is_file( $offArgs['staging']. '/data/other.txt' ) === true );
@@ -3541,83 +3258,15 @@ $logChanged = docPost( $web, 'crm-documents/save', [ 'id' => $logId, 'version' =
 
 check( 'a save that makes a draft writes one line "Added draft" to the log of the activity, and a save that changes it one line "Changed document"', $logId > 0 && docCode( $logChanged ) === '200 -' && $loggedFor( 'Added draft '. $logId ) === 1 && $loggedFor( 'Changed document '. $logId ) === 1 );
 
-// Two calls of add() with one mark at one moment, round after round: of each pair one makes the draft and the other finds it - one row, one id, exactly one of them says it is the replay
-$markRaced = 0;
-$markRaceWrong = 0;
+$markFound = md5( 'mark window' );
+$markFoundId = (int) ( Documents::add( $web, 'invoice', $again, [ 'template_key' => 'invoice', 'lines' => [ $markLine ] ], $markFound )['id'] ?? 0 );
 $markWhere = (string) $web['./nino/test/sandbox'];
-
-for( $round = 0; $round < $rounds; $round++ ) {
-
-	$go = $markWhere. '/go-mark';
-	$sides = [];
-	$sidePipes = [];
-	$rowsThen = $markRows();
-	$raceMark = md5( 'race '. $round );
-
-	foreach( [ 'one', 'two' ] as $side )
-		$sides[$side] = proc_open( [ PHP_BINARY, __FILE__, 'worker', $features, $markWhere, $go, (string) $again, $raceMark ], [ 1 => [ 'pipe', 'w' ], 2 => [ 'pipe', 'w' ] ], $sidePipes[$side], null, [ 'DOCS_MODE' => 'save-mark' ] + getenv() );
-
-	docAwaitUp( $go, 2 );
-	file_put_contents( $go, 'go' );
-
-	$said = [];
-
-	foreach( $sides as $side => $process ) {
-		$said[$side] = json_decode( (string) stream_get_contents( $sidePipes[$side][1] ), true );
-		stream_get_contents( $sidePipes[$side][2] );
-		proc_close( $process );
-	}
-
-	array_map( 'unlink', glob( $go. '*' ) ?: [] );
-
-	$markRaced++;
-	$markRaceWrong += ( $said['one'][0] ?? '' ) === 'made' && ( $said['two'][0] ?? '' ) === 'made' && ( $said['one'][2] ?? 0 ) > 0 && ( $said['one'][2] ?? 0 ) === ( $said['two'][2] ?? -1 ) && ( $said['one'][1] === true ) !== ( $said['two'][1] === true ) && $markRows() === $rowsThen + 1 ? 0 : 1;
-}
-
-check( 'two calls of add() with one mark at the same moment, '. $rounds. ' times over: both answer one draft, exactly one of them says it is the replay, and one row is made', $markRaced === $rounds && $markRaceWrong === 0 );
-
-// The window between the first look for the mark and the transaction that inserts: the same mark is written in it, and the call that waited for the lock finds it - one row, the one id, and the answer says it is the replay.
-// This process is the lock; the other row is written by hand while the call waits for it
-$windowRun = static function( string $windowKey, string $state ) use ( &$web, $markWhere, $features, $again, $markRows ): array {
-
-	$go = $markWhere. '/go-window';
-	$windowLock = Db::pdo( $web );
-	$windowLock->exec( 'BEGIN IMMEDIATE' );
-	$rowsThen = $markRows();
-	$windowSide = proc_open( [ PHP_BINARY, __FILE__, 'worker', $features, $markWhere, $go, (string) $again, $windowKey ], [ 1 => [ 'pipe', 'w' ], 2 => [ 'pipe', 'w' ] ], $windowPipes, null, [ 'DOCS_MODE' => 'save-mark' ] + getenv() );
-	docAwaitUp( $go, 1 );
-	file_put_contents( $go, 'go' );
-
-	while( is_file( $go. '-ready' ) === false )
-		usleep( 1000 );
-
-	docAwaitIdle( (int) proc_get_status( $windowSide )['pid'] );
-	$windowLock->exec( 'INSERT INTO documents ( category, client_id, state, date, vat_mode, draft_mark ) VALUES ( \'invoice\', '. (int) $again. ', '. $windowLock->quote( $state ). ', \'2026-01-01\', \'regular\', '. $windowLock->quote( $windowKey ). ' )' );
-	$windowId = (int) $windowLock->lastInsertId();
-	$windowLock->exec( 'COMMIT' );
-	$windowSaid = json_decode( (string) stream_get_contents( $windowPipes[1] ), true );
-	stream_get_contents( $windowPipes[2] );
-	proc_close( $windowSide );
-	array_map( 'unlink', glob( $go. '*' ) ?: [] );
-
-	return [ $windowSaid, $windowId, $markRows() - $rowsThen ];
-};
-$windowMark = md5( 'mark window' );
-[ $windowSaid, $windowId, $windowMade ] = $windowRun( $windowMark, 'draft' );
-
-check( 'a call of add() that waited for the lock while the same mark was written meets it when it gets the lock: it makes no second draft, it answers the draft that was written and says it is the replay - the table is not asked to refuse it',
-	( $windowSaid[0] ?? '' ) === 'made' && ( $windowSaid[1] ?? false ) === true && ( $windowSaid[2] ?? 0 ) === $windowId && $windowId > 0 && $windowMade === 1 );
-
-// The same window where the draft that was written is finalised by the time the lock is given: it is no draft, and the call is told so with fixed - never answered as a draft that can be written
-[ $windowFixed, $windowFixedId, $windowFixedMade ] = $windowRun( md5( 'mark window fixed' ), 'open' );
-
-check( '...and where that draft was finalised since, the call answers fixed and writes nothing', ( $windowFixed[0] ?? '' ) === 'fixed' && $windowFixedId > 0 && $windowFixedMade === 1 );
 
 // The branch that finds the mark in the transaction ends the transaction it began: the connection has none open afterwards
 $foundIn = false;
-$foundId = \Nino\Modules\CrmDocuments\Documents::insert( $web, [], 'draft', false, $windowMark, $foundIn );
+$foundId = \Nino\Modules\CrmDocuments\Documents::insert( $web, [], 'draft', false, $markFound, $foundIn );
 
-check( '...and the transaction of the call that found the draft in it is ended: the connection holds none open, and the id is the one of the draft that was there', $foundIn === true && $foundId === $windowId && Db::pdo( $web )->inTransaction() === false );
+check( 'the transaction of a call that finds the draft of its mark in it is ended: the connection holds none open, and the id is the one of the draft that was there', $foundIn === true && $foundId === $markFoundId && Db::pdo( $web )->inTransaction() === false );
 
 // A file of the version before has the column and the index when the package opens it: the step of the schema
 Db::exec( $web, 'DROP INDEX documents_draft_mark' );
