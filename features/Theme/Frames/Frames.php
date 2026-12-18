@@ -930,7 +930,7 @@ namespace Nino\Modules\Theme {
 		}
 
 		/**
-		 *	Lay the texts a state held of the frames the build wrote (States::builtTexts()) over what the build of the change that put the state back wrote, for each frame the map lists
+		 *	Lay the texts a state held of the frames the build wrote and of the forms that rested (States::builtTexts()) over what the build of the change that put the state back wrote, for each frame the map lists
 		 *	after that build. The stamps of the map are not touched: they are those of the build, which are the texts of the forms, so that a later build that changes no form writes none and the
 		 *	texts laid stay. The hold of a form with a word that rests ('resting') takes the texts of the state the same way, for the keys it has, and is stored once; its stamps stay, so that _recall() lays them
 		 *	when the form is back
