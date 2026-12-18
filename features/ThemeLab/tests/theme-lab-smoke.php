@@ -1176,10 +1176,10 @@ $sectionComponents = array_column( array_column( $list['looks'], null, 'group' )
 $wrapLooks = $sectionComponents['section-wrap'];
 $rowLooks = $sectionComponents['section-row'];
 check( 'the list names the grounds a component offers - its attribute ground but none, each with its label in the language of the request - and none for a component without that attribute; an own look that names no ground has none',
-	array_column( $wrapLooks['grounds'], 'word' ) === [ 'base', 'alt', 'tint', 'primary', 'dark' ] && ( $wrapLooks['grounds'][3] ?? [] ) === [ 'word' => 'primary', 'label' => \Nino\Features::localized( \Nino\Components::components( $app )['section-wrap']['attributes']['ground']['labels']['primary'], 'de_DE' ) ] && $wrapLooks['grounds'][3]['label'] === 'Markenfarbe' && $rowLooks['grounds'] === []
+	array_column( $wrapLooks['grounds'], 'word' ) === array_values( array_diff( \Nino\Components::components( $app )['section-wrap']['attributes']['ground']['options'], [ 'none' ] ) ) && ( $wrapLooks['grounds'][3] ?? [] ) === [ 'word' => 'primary', 'label' => \Nino\Features::localized( \Nino\Components::components( $app )['section-wrap']['attributes']['ground']['labels']['primary'], 'de_DE' ) ] && $wrapLooks['grounds'][3]['label'] === 'Markenfarbe' && $rowLooks['grounds'] === []
 	&& array_column( $wrapLooks['own'], 'ground', 'look' ) === [ 'band' => '', 'strip' => '' ] );
 $colLooks = $sectionComponents['section-col'];
-check( 'the word none of the attribute ground is no ground of a look: the list leaves it out', array_column( $colLooks['grounds'], 'word' ) === [ 'base', 'alt', 'tint', 'primary', 'dark' ] );
+check( 'the word none of the attribute ground is no ground of a look: the list leaves it out', array_column( $colLooks['grounds'], 'word' ) === array_values( array_diff( \Nino\Components::components( $app )['section-col']['attributes']['ground']['options'], [ 'none' ] ) ) );
 [ $status, $grounded ] = $put( [ ThemeLab::partPath( 'section' ) => $sectionPart( [ 'section-wrap' => [ 'strip' => [ 'label' => $label( 'Strip, edited', 'Strip, bearbeitet' ), 'ground' => 'primary' ] ] ] ) ] );
 $entry = json_decode( $working()[ThemeLab::partPath( 'section' )], true )['looks']['section-wrap']['strip'] ?? null;
 check( 'a look that names a ground is saved with it: the entry has the label and the ground, in this order, and it is a soft change', $status === 200 && $entry === [ 'label' => $label( 'Strip, edited', 'Strip, bearbeitet' ), 'ground' => 'primary' ] && array_keys( $entry ) === [ 'label', 'ground' ] && $states() === [] );

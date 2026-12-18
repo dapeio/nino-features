@@ -1579,10 +1579,28 @@ $meets = array_merge( $meets,
 	str_contains( $ofRoles( implode( ', ', array_map( $whole, [ 'base', 'alt', 'tint', 'dark', 'primary' ] ) ) ), 'background-color: var(--brand-ground); color: var(--brand-ink);' ) === true ? [] : [ 'a ground does not paint itself' ] );
 // where light-dark() is not known the dark ground writes its ground and its ink out, as colours of a dark page: the ground darker than the ink, the ink 4.5 : 1 on it
 $fallback = basisResolve( $rules, 'x x--ground-dark', '', '@layer nino.reset @supports not ( color: light-dark( #000, #fff ) )' );
-check( 'the ground of a section and of a column is the class <name>--ground-<word>; Nino.css names the roles for each word, whole - base, alt, tint, primary, dark -: base the palette, alt and tint the ground, primary the colour of the brand, dark the mode, and a ground paints itself; dark is written out where light-dark() is not known, in a dark ground and an ink that reads on it'
-	. ( $meets === [] ? '' : ' - '. implode( '; ', $meets ) ), $meets === [] && $grounds === [ 'base', 'alt', 'tint', 'primary', 'dark' ]
+check( 'the ground of a section and of a column is the class <name>--ground-<word>; Nino.css names the roles for each word, whole, for every ground the register knows and a component offers: base the palette, alt and tint the ground, primary the colour of the brand, dark the mode, and a ground paints itself; dark is written out where light-dark() is not known, in a dark ground and an ink that reads on it'
+	. ( $meets === [] ? '' : ' - '. implode( '; ', $meets ) ), $meets === [] && $grounds === array_values( array_diff( \Nino\Components::GROUNDS, [ 'none' ] ) )
 	&& basisLegible( $fallback['--brand-ink'] ?? null, $fallback['--brand-ground'] ?? null ) && basisContrast( basisHex( $fallback['--brand-ground'] ) ?? [], [ 0, 0, 0 ] ) < basisContrast( basisHex( $fallback['--brand-ink'] ) ?? [], [ 0, 0, 0 ] )
 	&& preg_match( '/\[class\*="--ground-[a-z]+"\]/', $resetLayer ) !== 1 );
+// every component that offers a ground offers every ground the register knows - none apart, which only a column that sits on the ground of its row says - and names each in both languages
+$groundGaps = [];
+
+foreach( $schemas as $name => $schema )
+	if( isset( $schema['attributes']['ground'] ) === true ) {
+
+		$offered = $schema['attributes']['ground'];
+
+		foreach( array_diff( \Nino\Components::GROUNDS, [ 'none' ], $offered['options'] ) as $word )
+			$groundGaps[] = $name. ' offers no '. $word;
+
+		foreach( $offered['options'] as $word )
+			foreach( [ 'de_DE', 'en_US' ] as $locale )
+				if( trim( (string) ( $offered['labels'][$word][$locale] ?? '' ) ) === '' )
+					$groundGaps[] = $name. ' has no '. $locale. ' label for '. $word;
+	}
+
+check( 'every component with a ground offers every ground of the register, each with a label in both languages'. ( $groundGaps === [] ? '' : ' - '. implode( '; ', $groundGaps ) ), $groundGaps === [] && count( array_filter( $schemas, static fn( array $schema ): bool => isset( $schema['attributes']['ground'] ) ) ) === 4 );
 check( 'no class of the old Nino.css has --ground- in it, so the selector meets only what the register writes', preg_match( '/\.nino-[a-z0-9-]*--ground-/', $nino ) !== 1 );
 
 // a ground with a picture in it - the picture a wrap draws, a child <wrap>-image - is the dark page whatever the word is: the roles of the palette, the mode dark, the ground kept where alt and tint say it,
@@ -2327,6 +2345,84 @@ if( $says( 'section', '.section-col', 'flex' ) !== '00var(--section-col--w)' || 
 
 check( 'the parts of the header and of the footer: the veil, the heights, the picture behind the rows and no stacking context, no picture on paper, the ground alt of a footer, the open list of a menu in a column, the header that is open with a height and the columns auto and fill at every width'. ( $wrapBad === [] ? '' : ' - '. implode( '; ', $wrapBad ) ), $wrapBad === [] );
 
+// the fill of a section: a section that says no ground paints the ground of the brand unless the ground it stands on says another (a gradient: transparent), a look of a pool (the sheet laid over the section above) has no fill of its own and stands on it.
+// Worked out of the classes the drawer writes and the rules of the part as a browser meets them: the longhand and the shorthand, in any at-rule that is not paper, the fallback or forced colours,
+// the rule of the higher specificity, then the later
+$matches = static function( string $compound, string $class ) use ( &$matches ): bool {
+
+	$words = explode( ' ', $class );
+	$rest = trim( $compound );
+
+	while( $rest !== '' ) {
+
+		if( preg_match( '/^\.([\w-]+)\s*/', $rest, $found ) === 1 )
+			$ok = in_array( $found[1], $words, true );
+		else if( preg_match( '/^\[class(\$|\*)="([^"]*)"\]\s*/', $rest, $found ) === 1 )
+			$ok = $found[1] === '$' ? str_ends_with( $class, $found[2] ) : str_contains( $class, $found[2] );
+		else if( preg_match( '/^:(where|not)\( ((?:[^()]|\((?:[^()])*\))*) \)\s*/', $rest, $found ) === 1 ) {
+
+			$any = false;
+
+			foreach( explode( ', ', $found[2] ) as $item )
+				$any = $any || $matches( $item, $class );
+
+			$ok = $found[1] === 'where' ? $any : $any === false;
+		}
+		else
+			return false;
+
+		if( $ok === false )
+			return false;
+
+		$rest = substr( $rest, strlen( $found[0] ) );
+	}
+
+	return true;
+};
+$sectionFill = static function( string $class ) use ( $partRules, $matches ): array {
+
+	$fill = null;
+	$best = [ -1, -1 ];
+
+	foreach( $partRules['section'] as $order => $rule ) {
+
+		if( preg_match( '/print|supports not|forced-colors/', $rule['at'] ) === 1 || $matches( $rule['selector'], $class ) === false )
+			continue;
+
+		$declared = basisDeclared( [ $rule ], $rule['selector'], $rule['at'] );
+		$value = $declared['background-color'] ?? $declared['background'] ?? null;
+		// :where( ) weighs nothing, whatever stands in it, a :not( ) outside it weighs one
+		$weighed = (string) preg_replace( '/:where\( (?:[^()]|\((?:[^()])*\))* \)/', '', $rule['selector'] );
+		$specificity = (int) preg_match_all( '/\.[\w-]+|\[/', $weighed ) + (int) preg_match_all( '/:not\(/', $weighed );
+
+		if( $value !== null && [ $specificity, $order ] > $best ) {
+
+			$best = [ $specificity, $order ];
+			$fill = $value;
+		}
+	}
+
+	return [ $fill, $best[0] ];
+};
+$fillBad = [];
+$bare = basisFirstClass( $behind( 'section-wrap', '' ) );
+[ $bareFill, $bareWeight ] = $sectionFill( $bare );
+$marker = preg_match( '/(--brand-[a-z-]+):\s*transparent;/', $nino, $markerFound ) === 1 ? $markerFound[1] : '';
+$groundFill = 'var(--brand-ground)';
+
+if( $bare !== 'section-wrap' || $marker === '' || $bareFill !== 'var('. $marker. ','. $groundFill. ')' )
+	$fillBad[] = 'a section with no ground does not paint what the gradient ground of Nino.css says, with the ground of the brand where it says none';
+
+// a look of the section is one class and comes after the part: the fill of a section with no ground weighs no more, or it would cover the fill of a look
+if( $bareWeight !== 1 )
+	$fillBad[] = 'the fill of a section with no ground weighs '. $bareWeight. ' classes, more than a look of the section';
+
+foreach( array_diff( $schemas['section-wrap']['attributes']['ground']['options'], [ $schemas['section-wrap']['attributes']['ground']['default'] ] ) as $word )
+	if( $sectionFill( basisFirstClass( $behind( 'section-wrap', 'ground="'. $word. '"' ) ) )[0] !== $groundFill )
+		$fillBad[] = 'a section on the ground '. $word. ' does not paint its ground';
+
+check( 'a section with no ground paints what the gradient ground of Nino.css says and, where it says none, the ground of the brand; a section with a ground word paints that ground: a look that has no fill of its own stands on it'. ( $fillBad === [] ? '' : ' - '. implode( '; ', $fillBad ) ), $fillBad === [] );
+
 // an element - a, p, li, img - is met only below a component that holds nothing: a container never styles what the page put into it
 $leaves = array_keys( array_filter( $schemas, static fn( array $schema ): bool => isset( $schema['offers'] ) === false ) );
 $owner = static function( string $class ) use ( $schemas ): ?string {
@@ -2858,7 +2954,7 @@ check( '...and a boot with Basis off lists it nowhere, and the bundle of that li
 // sizes
 $total = $bytes;
 $parts = array_map( static fn( string $group ): int => (int) filesize( $basisDir. '/groups/'. $group. '/part/part.css' ), array_keys( $read['groups'] ) );
-// The twelve parts measure 47542 bytes (the sum of the sizes in the label, read with filesize()); the limit is 47548: the part of the section 16601, the header 9769, the footer 5009, the button 3813, the accordion 3292, the image 2319, the text 2033, the quote 1195, the table 1189, the locale switch 1108, the icon 705 and the loop 509; the next group of the feature adds its own part and measures the limit anew
+// The twelve parts measure 47537 bytes (the sum of the sizes in the label, read with filesize()); the limit is 47548: the part of the section 16682, the header 9723, the footer 4969, the button 3813, the accordion 3292, the image 2319, the text 2033, the quote 1195, the table 1189, the locale switch 1108, the icon 705 and the loop 509; the next group of the feature adds its own part and measures the limit anew
 check( 'the twelve standard parts are 47548 bytes together at most ('. $total. ' bytes: '. implode( ', ', $parts ). ')', $total <= 47548 && count( $parts ) === 12 );
 
 $listing = [];

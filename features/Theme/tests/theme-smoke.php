@@ -3365,8 +3365,7 @@ check( 'a block of the working theme that names tone="secondary" - in block.tpl 
 check( 'so does a variant of a block', $roles( [ 'blocks/hero-probe/variants/plain.tpl' => $plain( 'secondary' ) ] ) === [ 'second' ] );
 
 // The gradients: the word of a gradient is answered where the sheet the website reads paints it, or a block of the theme puts a component on it
-// Basis offers no gradient as the ground of a component yet, so that the checker of a theme refuses a block that names one: the file is put there by hand, as a theme of a
-// newer Basis would have it, after a valid theme was written - what the answer reads is the file as it stands
+// The file of a block is put in place by hand after a valid theme was written: what the answer reads is the file as it stands, whatever the checker of a theme says of it
 $byHand = static function( string $path, string $bytes ) use ( &$ro, $design ): ?array {
 	file_put_contents( ninoSandboxDir( $ro ). '/private/data/theme/current/'. $path, $bytes );
 	clearstatcache();

@@ -20,12 +20,12 @@ return [
 				'de_DE' => 'Der Fuß der Seite, wie ein Abschnitt aus Zeilen und Spalten gebaut - [footer-logo], [footer-nav] und Fließendes - mit einem [footer-legal] für die Rechtstexte und die Sprachen.',
 			],
 			'[header-wrap ground="dark"]' => [
-				'en_US' => 'The header takes what a section takes: ground (base, alt, tint, primary, dark), image, picture to show or hide the picture, dim and height as its own words.',
-				'de_DE' => 'Der Kopf nimmt, was ein Abschnitt nimmt: ground (base, alt, tint, primary, dark), image, picture zum Zeigen oder Verbergen des Bildes, dim und height als eigene Worte.',
+				'en_US' => 'The header takes what a section takes: ground (base, alt, tint, primary, dark, gradient-1, gradient-2), image, picture to show or hide the picture, dim and height as its own words.',
+				'de_DE' => 'Der Kopf nimmt, was ein Abschnitt nimmt: ground (base, alt, tint, primary, dark, gradient-1, gradient-2), image, picture zum Zeigen oder Verbergen des Bildes, dim und height als eigene Worte.',
 			],
 			'[footer-wrap ground="dark"]' => [
-				'en_US' => 'The foot takes what a section takes: ground (base, alt, tint, primary, dark), image, picture to show or hide the picture, dim and height as its own words.',
-				'de_DE' => 'Der Fuß nimmt, was ein Abschnitt nimmt: ground (base, alt, tint, primary, dark), image, picture zum Zeigen oder Verbergen des Bildes, dim und height als eigene Worte.',
+				'en_US' => 'The foot takes what a section takes: ground (base, alt, tint, primary, dark, gradient-1, gradient-2), image, picture to show or hide the picture, dim and height as its own words.',
+				'de_DE' => 'Der Fuß nimmt, was ein Abschnitt nimmt: ground (base, alt, tint, primary, dark, gradient-1, gradient-2), image, picture zum Zeigen oder Verbergen des Bildes, dim und height als eigene Worte.',
 			],
 			'[section-wrap]' => [
 				'en_US' => 'A section of the page, with [section-row]s of [section-col]s; ground, image, picture on or off, veil, dim (strong), focus, height and valign are its own.',
@@ -170,8 +170,8 @@ return [
 		],
 		'markup' => [
 			'<name>--ground-<word>' => [
-				'en_US' => 'The class a ground (base, alt, tint, primary, dark) is written as, for every component that has one; Nino.css names the roles for what stands on it.',
-				'de_DE' => 'Die Klasse, als die ein Grund (base, alt, tint, primary, dark) geschrieben wird, für jede Komponente, die einen hat; Nino.css nennt die Rollen für das, was darauf steht.',
+				'en_US' => 'The class a ground (base, alt, tint, primary, dark, gradient-1, gradient-2) is written as, for every component that has one; Nino.css names the roles for what stands on it.',
+				'de_DE' => 'Die Klasse, als die ein Grund (base, alt, tint, primary, dark, gradient-1, gradient-2) geschrieben wird, für jede Komponente, die einen hat; Nino.css nennt die Rollen für das, was darauf steht.',
 			],
 			'--brand-..., --page-...' => [
 				'en_US' => 'The tokens the standard parts read, set in Nino.css; a project turns them in assets/style.css.',

@@ -17,13 +17,13 @@
 	--header-actions-display: flex;
 	--header-actions-gap: var(--page-space-2);
 }
-/*	Offset and blur scale with the token as the strength does: a transparent shadow keeps its blur and draws up to 9 px off none	*/
+/*	Offset and blur scale with the token as the strength: a transparent shadow keeps its blur and draws up to 9 px off none	*/
 .header-wrap { position: relative; padding-block: var(--header-wrap-space); background-color: var(--brand-ground); color: var(--brand-ink); border-bottom: var(--header-wrap-line) solid var(--brand-line); box-shadow: 0 calc( var(--page-space-1) * var(--header-wrap-shadow) ) calc( var(--page-space-3) * var(--header-wrap-shadow) ) color-mix( in srgb, var(--brand-ink) calc( var(--header-wrap-shadow) * 18% ), transparent ); }
 .header-wrap--height-60 { min-height: 60vh; }
 .header-wrap--height-80 { min-height: 80vh; }
 .header-wrap--height-100 { min-height: 100vh; min-height: 100svh; }
 .header-wrap:where( [class*="--height-"] ) { display: flex; flex-direction: column; justify-content: center; }
-/*	A header with a picture is dark, as in a section: a veil of .75 (dim: .82), light writing. The picture stands first, so what is positioned after it is above it; no stacking context, so a menu stays over the page	*/
+/*	A header with a picture is dark, as a section: veil .75 (dim .82), light writing. The picture stands first, so what is positioned after it is above; no stacking context: a menu stays over the page	*/
 .header-wrap:has( > .header-wrap-image ) { color-scheme: dark; }
 .header-wrap-image { position: absolute; inset: 0; overflow: hidden; }
 .header-wrap-inner { position: relative; }
@@ -31,9 +31,9 @@
 .header-wrap-image::after { content: ""; position: absolute; inset: 0; background: rgb( 0 0 0 / .75 ); }
 .header-wrap--dim > .header-wrap-image::after { background: rgb( 0 0 0 / .82 ); }
 .header-wrap--sticky { position: sticky; top: 0; z-index: 100; }
-/*	In the workbench preview (Nino.adminUi.previewFrame()) a sticky header scrolls: it would take the room of the page	*/
+/*	In the workbench preview (Nino.adminUi.previewFrame()) a sticky header scrolls: it would take the page's room	*/
 [data-nino-preview="loose"] .header-wrap--sticky { position: static; }
-/*	An open folded menu (always, under 768 px, no ::details-content) is an overlay: the header is fixed, the page not pushed, a taller list scrolls. data-header-menu marks another component's menu	*/
+/*	An open folded menu (always, under 768 px, no ::details-content) is an overlay: the header is fixed, the page not pushed, a taller list scrolls; data-header-menu marks another component's menu	*/
 .header-wrap:has( .header-nav--collapse-always .header-nav-details[open] ) { position: fixed; inset: 0; z-index: 100; overflow-y: auto; overscroll-behavior: contain; justify-content: start; }
 @media (max-width: 767.98px) {
 	.header-wrap:has( .header-nav:not( .header-nav--collapse-never ) .header-nav-details[open], [data-header-menu][open] ) { position: fixed; inset: 0; z-index: 100; overflow-y: auto; overscroll-behavior: contain; justify-content: start; }
@@ -49,7 +49,7 @@
 .header-logo img { width: auto; height: var(--header-logo-height); }
 .header-logo:has( img ) .header-logo-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-/*	The logo for a dark ground: both pictures stand in one cell, each masked by light-dark() on the colour scheme of the element, which shows the one that fits. A logo of one picture stands on every ground. Without light-dark() the light one stands	*/
+/*	The logo for a dark ground: both pictures stand in one cell, each masked by light-dark() on the colour scheme of the element, which shows the fitting one. A logo of one picture stands on every ground; without light-dark() the light one	*/
 .header-logo img { grid-area: 1 / 1; }
 .header-logo-light:not( :only-of-type ) { mask-image: linear-gradient( light-dark( #000, transparent ), light-dark( #000, transparent ) ); }
 .header-logo-dark:not( :only-of-type ) { mask-image: linear-gradient( light-dark( transparent, #000 ), light-dark( transparent, #000 ) ); }
@@ -109,7 +109,7 @@
 	.header-nav-toggle { display: none; }
 }
 
-/*	Without light-dark() a header with a picture is written in the colours of the dark page	*/
+/*	No light-dark(): a header with a picture takes the colours of the dark page	*/
 @supports not ( color: light-dark( #000, #fff ) ) {
 	.header-wrap:has( > .header-wrap-image ) { background-color: #15171b; color: #eceef1; }
 }
