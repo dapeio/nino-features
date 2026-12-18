@@ -4,8 +4,7 @@ declare(strict_types=1);
 // The schema of the documents, version 6: the documents and their lines, in the file of the CRM (Db::addSchema()). Money is whole numbers: cents, thousandths of a quantity, hundredths of a percent.
 // Version 2 added pdf_locale: the language a finalised document's numbers and days are written in, kept so that its file is made again as it was. A row of version 1 has none, which is the way every document was written then
 // Version 3 added version: the number of the writes of a row, which a request that changes or deletes a draft names - a request that read an older one is refused, so that two windows do not overwrite each other's draft
-// Version 4 added draft_mark: what a save of the surface names a new draft with, so that the save whose answer was lost and that is sent a second time finds its draft and makes no second one. It is a hash of the account, the kind of document, the
-// client (or offer) and the mark the page made (Api::_key()); '' for every other document
+// Version 4 added draft_mark: what a caller names a new draft with, so that a save that is sent a second time finds its draft and makes no second one. It is a hash that the caller makes (CrmWorkshops/Invoices); '' for every other document
 // Version 5 added the index documents_sign: the callbacks of Sign find the document of a request by its id (sign_id) and nothing else
 // Version 6 added division: the key of the division of the document (a key of the type /crm-divisions of the core, '' for none, never NULL), set where the document is made and read by the lists and the hook that asks what holds a division. A row of an earlier version has '' - none
 // The reference to the clients restricts: a client with a document is not deleted behind the back of the package (the core refuses the deletion while this schema is an orphan, and the package's own
