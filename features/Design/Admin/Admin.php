@@ -118,7 +118,8 @@ namespace Nino\Modules\Design {
 				'values'		=> (object) $values,
 				'stamp'			=> Feature::stamp( $values ),
 				'suggested'	=> (object) $suggestion,
-				'defaults'	=> Brand::DEFAULTS,
+				'defaults'	=> Brand::defaults( $appData ),
+				'follow'		=> Brand::mix( $appData ),
 				'sizes'			=> array_map( 'array_keys', Feature::FACTORS ),
 				'fonts'			=> self::_fonts( $appData ),
 				'pages'			=> self::pages( $appData ),
@@ -244,10 +245,10 @@ namespace Nino\Modules\Design {
 		 */
 		private static function _describe( array &$appData, array $values, array $suggestion ): array {
 
-			$effective = Brand::effective( $values, $suggestion );
+			$effective = Brand::effective( $appData, $values, $suggestion );
 			$named = Brand::named( $values, $suggestion );
 
-			if( Brand::colours( $effective, $named ) === true ) {
+			if( isset( $effective['color-2'] ) === true && Brand::colours( $effective, $named ) === true ) {
 
 				$source = 'brand';
 				$palette = Palette::make( $effective['color-1'], $effective['color-2'], $effective['tone'] );
@@ -274,7 +275,8 @@ namespace Nino\Modules\Design {
 			$floor = static fn( ?float $ratio ): ?float => $ratio === null ? null : floor( $ratio * 100 + 1e-9 ) / 100;
 			$gradients = [];
 
-			foreach( Feature::gradients( $effective, $named ) as $number => $gradient )
+			// Where Nino.css gives no colour to work with (Brand::effective()) there is no gradient to show either
+			foreach( isset( $effective['color-1'], $effective['color-2'] ) === true ? Feature::gradients( $effective, $named ) : [] as $number => $gradient )
 				$gradients[$number] = [ 'off' => $gradient['off'], 'start' => $gradient['start'], 'end' => $gradient['end'], 'chosen' => $gradient['chosen'], 'known' => $gradient['known'], 'on' => $gradient['on'], 'adjusted' => $gradient['adjusted'],
 					'before' => $floor( $gradient['before'] ), 'after' => $floor( $gradient['after'] ),
 					'veil' => $gradient['veil'] === null ? null : [ 'light' => $gradient['veil']['light']['opacity'], 'dark' => $gradient['veil']['dark']['opacity'] ] ];

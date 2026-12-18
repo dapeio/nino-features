@@ -66,7 +66,7 @@ const palette = function( accent, source ) {
 const DEFAULTS = { 'color-1' : '#1c5db8', 'color-2' : '#17233a', tone : 'neutral', mode : 'auto', 'font-title' : 'system-sans', 'font-text' : 'system-sans', 'font-button' : 'system-sans', 'font-mono' : 'system-mono' };
 
 const OPEN = {
-	values : {}, stamp : 'stamp-0', suggested : {}, defaults : DEFAULTS,
+	values : {}, stamp : 'stamp-0', suggested : {}, defaults : DEFAULTS, follow : { share : 35, ink : '#1b1d21' },
 	sizes : { size : [ 'small', 'medium', 'large' ], text : [ 'small', 'medium', 'large' ], space : [ 'small', 'medium', 'large' ] },
 	fonts : [ { key : 'system-sans', name : 'system-sans', system : true, mono : false }, { key : 'system-serif', name : 'system-serif', system : true, mono : false }, { key : 'system-mono', name : 'system-mono', system : true, mono : true }, { key : 'open-sans', name : 'Open Sans', system : false, mono : false }, { key : 'zeta-mono', name : 'Zeta Mono', system : false, mono : true } ],
 	pages : [ { path : '/', title : 'Home' }, { path : '/about', title : '' } ],
@@ -861,6 +861,17 @@ const wanted = new Set();
 	type( first, 'design-color-2', '#112233' );
 	type( first, 'design-color-1', '#bb0000' );
 	check( 'H. a second colour of the project\'s own does not follow the first', colour2( first ).value === '#112233' && rowOf( first, 'color-2' ).reset.disabled === false );
+
+	// The share and the ink are what the server tells from the Nino.css of the project, not numbers of the panel: another mix gives another colour, and none gives the standard
+	const mixOf = function( mix, color ) {
+		return '#'+ [ 1, 3, 5 ].map( function( at ) { return ( '0'+ Math.floor( ( mix.share * parseInt( color.substr( at, 2 ), 16 ) + ( 100 - mix.share ) * parseInt( mix.ink.substr( at, 2 ), 16 ) + 50 ) / 100 ).toString( 16 ) ).slice( -2 ) } ).join('');
+	};
+	const other = { share : 60, ink : '#301c10' };
+	const mixed = opened( { roles : null, values : { 'color-1' : '#9a4b1d' }, follow : other } );
+	const unmixed = opened( { roles : null, values : { 'color-1' : '#9a4b1d' }, follow : null } );
+
+	check( 'H. the second colour that follows the first is the mix the server tells of: another share and ink, another colour - and where it tells none the panel makes none up and shows the standard',
+		colour2( mixed ).value === mixOf( other, '#9a4b1d' ) && colour2( mixed ).value !== colour2( first ).value && colour2( unmixed ).value === OPEN.defaults['color-2'] );
 
 	const suggested = opened( { roles : null, suggested : { 'color-1' : '#aa0000' } } );
 	const both = opened( { roles : null, suggested : { 'color-1' : '#aa0000', 'color-2' : '#00aa00' } } );

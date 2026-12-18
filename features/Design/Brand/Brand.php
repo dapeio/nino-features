@@ -33,13 +33,14 @@ namespace Nino\Modules\Design {
 	 */
 	class Brand {
 
-		// The values of the brand, what each may be, and what the page says where nothing else does (the defaults of Nino.css; its font of the text and of
-		// the buttons is the font of the titles, which effective() follows; the font of the code, the mono font, is its own)
+		// The values of the brand and what each may be. What the page says where nothing else does is the standard of Nino.css: the two colours are read from
+		// its file (defaults()), the words of STANDARD are the code's own (its font of the text and of the buttons is the font of the titles, which
+		// effective() follows; the font of the code, the mono font, is its own)
 		public const array KEYS = [ 'color-1', 'color-2', 'tone', 'mode', 'font-title', 'font-text', 'font-button', 'font-mono',
 			'gradient-1-from', 'gradient-1-to', 'gradient-1-off', 'gradient-2-from', 'gradient-2-to', 'gradient-2-off' ];
 		public const array MODES = [ 'auto', 'light', 'dark' ];
-		public const array DEFAULTS = [
-			'color-1' => '#1c5db8', 'color-2' => '#17233a', 'tone' => 'neutral', 'mode' => 'auto',
+		public const array STANDARD = [
+			'tone' => 'neutral', 'mode' => 'auto',
 			'font-title' => 'system-sans', 'font-text' => 'system-sans', 'font-button' => 'system-sans', 'font-mono' => 'system-mono',
 		];
 
@@ -321,7 +322,7 @@ namespace Nino\Modules\Design {
 		}
 
 		/**
-		 *	Whether there is a palette to work out: the brand names a colour, or a tone that is not the neutral one. Otherwise the
+		 *	Whether there is a palette to work out: the brand names a colour, or a tone that is not the neutral one, and effective() has the first colour (it has not where it is neither named nor given by Nino.css). Otherwise the
 		 *	colours of the page are those of the reset, which this feature does not write
 		 *
 		 *	@param		array			$values				As effective() answers it
@@ -331,7 +332,51 @@ namespace Nino\Modules\Design {
 		 */
 		public static function colours( array $values, array $named ): bool {
 
+			// The palette is worked out from the first colour; where Nino.css gives none and the brand names none there is nothing to work from
+			if( isset( $values['color-1'] ) === false )
+				return false;
+
 			return in_array( 'color-1', $named, true ) === true || in_array( 'color-2', $named, true ) === true || ( in_array( 'tone', $named, true ) === true && $values['tone'] !== 'neutral' );
+		}
+
+		/**
+		 *	The --brand-* tokens of Nino.css, each as the file writes it, the first line of a name where it is written twice
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *
+		 *	@return 	array<string, string>			Token name => value; [] where the file cannot be read
+		 */
+		private static function _tokens( array &$appData ): array {
+
+			$css = \Nino\Filesystem::getFileContent( $appData, '/_nino/Nino.css', '' );
+			$tokens = [];
+
+			if( is_string( $css ) === true && preg_match_all( '/^\s*(--brand-[a-z0-9-]+):\s*([^;]+);/m', $css, $found, PREG_SET_ORDER ) > 0 )
+				foreach( $found as $line )
+					$tokens[$line[1]] = $tokens[$line[1]] ?? trim( $line[2] );
+
+			return $tokens;
+		}
+
+		/**
+		 *	A colour of Nino.css as #rrggbb in lower case, a token it names (var( --brand-x )) followed
+		 *
+		 *	@param		string		$value
+		 *	@param		array			$tokens				As _tokens() answers it
+		 *
+		 *	@return 	string										'' or what is not a colour where it is none
+		 */
+		private static function _hex( string $value, array $tokens ): string {
+
+			$value = trim( $value );
+
+			if( preg_match( '/^var\(\s*(--[a-z0-9-]+)\s*\)$/', $value, $var ) === 1 )
+				$value = $tokens[$var[1]] ?? '';
+
+			if( preg_match( '/^#([0-9a-fA-F])([0-9a-fA-F])([0-9a-fA-F])$/', $value, $short ) === 1 )
+				$value = '#'. $short[1]. $short[1]. $short[2]. $short[2]. $short[3]. $short[3];
+
+			return strtolower( $value );
 		}
 
 		/**
@@ -344,25 +389,8 @@ namespace Nino\Modules\Design {
 		 */
 		public static function reset( array &$appData ): array {
 
-			$css = \Nino\Filesystem::getFileContent( $appData, '/_nino/Nino.css', '' );
-			$tokens = [];
-
-			if( is_string( $css ) === true && preg_match_all( '/^\s*(--brand-[a-z0-9-]+):\s*([^;]+);/m', $css, $found, PREG_SET_ORDER ) > 0 )
-				foreach( $found as $line )
-					$tokens[$line[1]] = $tokens[$line[1]] ?? trim( $line[2] );
-
-			$hex = static function( string $value ) use ( &$tokens ): string {
-
-				$value = trim( $value );
-
-				if( preg_match( '/^var\(\s*(--[a-z0-9-]+)\s*\)$/', $value, $var ) === 1 )
-					$value = $tokens[$var[1]] ?? '';
-
-				if( preg_match( '/^#([0-9a-fA-F])([0-9a-fA-F])([0-9a-fA-F])$/', $value, $short ) === 1 )
-					$value = '#'. $short[1]. $short[1]. $short[2]. $short[2]. $short[3]. $short[3];
-
-				return strtolower( $value );
-			};
+			$tokens = self::_tokens( $appData );
+			$hex = static fn( string $value ): string => self::_hex( $value, $tokens );
 			$pair = static function( string $token ) use ( &$tokens, $hex ): array {
 
 				preg_match( '/^light-dark\(\s*(.+?)\s*,\s*(.+?)\s*\)$/', $tokens[$token] ?? '', $parts );
@@ -392,18 +420,46 @@ namespace Nino\Modules\Design {
 		}
 
 		/**
+		 *	What the page says for each key where nothing else does: the two colours as Nino.css sets them (--brand-color-1 and --brand-color-2) and the words of STANDARD
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *
+		 *	@return 	array											key => value in the order of KEYS; a colour that Nino.css does not give as a colour is not a key - there is no
+		 *																			colour of the reset to name, and none is made up
+		 */
+		public static function defaults( array &$appData ): array {
+
+			$tokens = self::_tokens( $appData );
+			$defaults = [];
+
+			foreach( [ 'color-1', 'color-2' ] as $key ) {
+
+				$colour = self::_hex( $tokens['--brand-'. $key] ?? '', $tokens );
+
+				if( Palette::color( $colour ) !== null )
+					$defaults[$key] = $colour;
+			}
+
+			return $defaults + self::STANDARD;
+		}
+
+		/**
 		 *	The value of every key: the project's own, else the suggestion, else the default of
-		 *	Nino.css (a key of a gradient has none) - which for the font of the text and of the buttons is the font of the titles, as it is there, and for the second colour,
+		 *	Nino.css (defaults(); a key of a gradient has none) - which for the font of the text and of the buttons is the font of the titles, as it is there, and for the second colour,
 		 *	where the first is named and the second is not, the colour that follows the first (derived())
 		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		array			$brand				As read() answers it
 		 *	@param		array			$suggestion		As suggestion() answers it, [] for none
 		 *
-		 *	@return 	array											key => value; the keys of the gradients only where they are named
+		 *	@return 	array											key => value; the keys of the gradients only where they are named, and a colour only where it is known: it is the
+		 *																			own one, the suggested one or the one Nino.css gives - and where that file gives none (it cannot be read, or has no line
+		 *																			for the colour that follows the first), the key is not there and no colour is made up
 		 */
-		public static function effective( array $brand, array $suggestion ): array {
+		public static function effective( array &$appData, array $brand, array $suggestion ): array {
 
 			$values = [];
+			$defaults = self::defaults( $appData );
 
 			foreach( self::KEYS as $key ) {
 
@@ -416,11 +472,21 @@ namespace Nino\Modules\Design {
 					continue;
 				}
 
-				$values[$key] = $brand[$key] ?? $suggestion[$key] ?? ( in_array( $key, [ 'font-text', 'font-button' ], true ) === true ? $values['font-title'] : self::DEFAULTS[$key] );
+				$value = $brand[$key] ?? $suggestion[$key] ?? ( in_array( $key, [ 'font-text', 'font-button' ], true ) === true ? $values['font-title'] : ( $defaults[$key] ?? null ) );
+
+				if( $value !== null )
+					$values[$key] = $value;
 			}
 
-			if( self::follows( self::named( $brand, $suggestion ) ) === true )
-				$values['color-2'] = self::derived( $values['color-1'] );
+			if( self::follows( self::named( $brand, $suggestion ) ) === true ) {
+
+				$second = self::derived( $appData, $values['color-1'] );
+
+				if( $second === null )
+					unset( $values['color-2'] );
+				else
+					$values['color-2'] = $second;
+			}
 
 			return $values;
 		}
@@ -438,20 +504,45 @@ namespace Nino\Modules\Design {
 		}
 
 		/**
-		 *	The second colour where it follows the first: what Nino.css makes of --brand-second-from-1 - 35 % of the first colour mixed with the ink
-		 *	#1b1d21 in sRGB, white written on it. Measured in Chromium: a button of the tone secondary with --brand-color-1 #9a4b1d and
-		 *	--brand-color-2 and --brand-on-color-2 set to initial has the background color(srgb 0.2802 0.1769 0.1239) in the light scheme - this colour,
-		 *	#472d20, before it is rounded to eight bits - and 45 % of that mixed with white in the dark scheme (--brand-second-base)
+		 *	What Nino.css makes of --brand-second-from-1, the second colour where it follows the first: a share of the first colour, in percent, mixed with an ink in sRGB
 		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *
+		 *	@return 	array|null								[ 'share' => int, 'ink' => #rrggbb ]; null where the file cannot be read or has no line in this form: a mix is not guessed
+		 */
+		public static function mix( array &$appData ): ?array {
+
+			$tokens = self::_tokens( $appData );
+
+			if( preg_match( '/^color-mix\(\s*in\s+srgb\s*,\s*var\(\s*--brand-color-1\s*\)\s+(\d{1,3})%\s*,\s*(.+?)\s*\)$/', $tokens['--brand-second-from-1'] ?? '', $mix ) !== 1 )
+				return null;
+
+			$ink = self::_hex( $mix[2], $tokens );
+
+			return (int) $mix[1] > 100 || Palette::color( $ink ) === null ? null : [ 'share' => (int) $mix[1], 'ink' => $ink ];
+		}
+
+		/**
+		 *	The second colour where it follows the first: the mix (mix()) of the first colour with the ink of Nino.css, each channel rounded as the page rounds it, white
+		 *	written on it. Measured in Chromium: a button of the tone secondary with --brand-color-1 #9a4b1d and
+		 *	--brand-color-2 and --brand-on-color-2 set to initial has the background color(srgb 0.2802 0.1769 0.1239) in the light scheme - this colour,
+		 *	#472d20, before it is rounded to eight bits, with the share 35 % and the ink #1b1d21 the file has - and 45 % of that mixed with white in the dark scheme (--brand-second-base)
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		string		$color1				#rrggbb
 		 *
-		 *	@return 	string										#rrggbb
+		 *	@return 	string|null								#rrggbb; null where there is no mix
 		 */
-		public static function derived( string $color1 ): string {
+		public static function derived( array &$appData, string $color1 ): ?string {
 
-			$mix = static fn( string $first, string $ink ): string => sprintf( '%02x', intdiv( 35 * (int) hexdec( $first ) + 65 * (int) hexdec( $ink ) + 50, 100 ) );
+			$mix = self::mix( $appData );
 
-			return '#'. $mix( substr( $color1, 1, 2 ), '1b' ). $mix( substr( $color1, 3, 2 ), '1d' ). $mix( substr( $color1, 5, 2 ), '21' );
+			if( $mix === null || Palette::color( $color1 ) === null )
+				return null;
+
+			$channel = static fn( int $at ): string => sprintf( '%02x', intdiv( $mix['share'] * (int) hexdec( substr( $color1, $at, 2 ) ) + ( 100 - $mix['share'] ) * (int) hexdec( substr( $mix['ink'], $at, 2 ) ) + 50, 100 ) );
+
+			return '#'. $channel( 1 ). $channel( 3 ). $channel( 5 );
 		}
 	}
 }

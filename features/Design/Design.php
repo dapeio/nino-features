@@ -559,7 +559,7 @@ namespace Nino\Modules {
 		 *	written: a colour has its lines only where it is named - the palette, the eight pairs of the grounds, the ink and the accent, is worked out
 		 *	of the colours as they stand, named or not, where a colour or a tone that is not neutral is named; a second colour that is not named, where the
 		 *	first is, is written as initial in a rule of its own without specificity, so that the page derives it from the first unless the own css of the project sets it - and a font whose folder is gone is
-		 *	the stack of the system, with no face. A gradient whose writing does not hold along its run has its end written, moved until it does (gradients()), and a gradient that ends in transparent has the opacity of its start worked out for the light page and for the dark one. Only --brand-* tokens and, where a gradient is turned off, its --page-gradient-<n>-on, only on :root and :where( :root ). Nothing is read but the fonts and nothing written: the same
+		 *	the stack of the system, with no face. A gradient whose writing does not hold along its run has its end written, moved until it does (gradients()), and a gradient that ends in transparent has the opacity of its start worked out for the light page and for the dark one. Only --brand-* tokens and, where a gradient is turned off, its --page-gradient-<n>-on, only on :root and :where( :root ). Nothing is read but the fonts and the colours of Nino.css, and nothing written: the same
 		 *	values and the same fonts give the same bytes
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
@@ -576,7 +576,7 @@ namespace Nino\Modules {
 			$suggestion = is_array( $suggestion ) === true ? $suggestion : [];
 
 			$named = Brand::named( $values, $suggestion );
-			$effective = Brand::effective( $values, $suggestion );
+			$effective = Brand::effective( $appData, $values, $suggestion );
 			$lines = [];
 			$follow = false;
 			$faces = [];
@@ -586,7 +586,8 @@ namespace Nino\Modules {
 
 			if( Brand::colours( $effective, $named ) === true ) {
 
-				$palette = Palette::make( $effective['color-1'], $effective['color-2'], $effective['tone'] );
+				// The second colour matters to the palette for the colour written on it, which is written only where the second colour is named, and then it is there
+				$palette = Palette::make( $effective['color-1'], $effective['color-2'] ?? $effective['color-1'], $effective['tone'] );
 
 				foreach( [ '1', '2' ] as $number )
 					if( in_array( 'color-'. $number, $named, true ) === true ) {
@@ -595,7 +596,7 @@ namespace Nino\Modules {
 					}
 
 				// A first colour and no second: the second follows the first. Nino.css says what an unset second is - --brand-color-2 and --brand-on-color-2 set to
-				// initial make var( --brand-color-2, --brand-second-from-1 ) fall back to 35 % of the first colour with the ink (its comment at --brand-second-from-1).
+				// initial make var( --brand-color-2, --brand-second-from-1 ) fall back to a share of the first colour mixed with the ink (its comment at --brand-second-from-1).
 				// The two lines stand in a rule of their own, :where( :root ), which has no specificity: brand.css comes after style.css in the layer of the project, and
 				// a --brand-color-2 that the project keeps in its own css by hand, on :root, must win against them. Measured in Chromium, colour 1 #9a4b1d: with
 				// :root { --brand-color-2: initial } a style.css that sets --brand-color-2 #663399 loses (the button is the derived colour); with :where( :root ) it wins
@@ -617,7 +618,8 @@ namespace Nino\Modules {
 				(gradients()), and it is written whether or not the brand named it. A no (none) is written with --page-gradient-<n>-on: initial, the one line that is not
 				a --brand-* token: without it a token of a component that reads the writing of the gradient keeps the writing of the colour while the gradient is off,
 				white on the accent (2.09 : 1 measured). A gradient that is off has no colours here */
-			if( Brand::colours( $effective, $named ) === true || array_intersect( $named, Brand::GRADIENT_KEYS ) !== [] )
+			// Without the two colours (Brand::effective(): Nino.css could not give one) there is no palette and no gradient to work out, and none is made up
+			if( isset( $effective['color-1'], $effective['color-2'] ) === true && ( Brand::colours( $effective, $named ) === true || array_intersect( $named, Brand::GRADIENT_KEYS ) !== [] ) )
 				foreach( self::gradients( $effective, $named ) as $number => $gradient ) {
 
 					$token = '--brand-gradient-'. $number;

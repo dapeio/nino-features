@@ -5,7 +5,7 @@ declare(strict_types=1);
  *	Nino features
  *	design-smoke.php	Contract test for the feature Design: the palette and the brand as pure functions, the values and what is kept of them, the suggestion
  *										that is asked for, the stylesheet and its few rules, the file and the bundle, and a backup that comes back whole. No standard of the
- *										brand, no factor of a size, no stack of a font and no colour the palette works out is written here: they are read from Brand::DEFAULTS,
+ *										brand, no factor of a size, no stack of a font and no colour the palette works out is written here: they are read from the Nino.css of the checkout (designStandard()),
  *										Design::FACTORS, Brand::fonts() and the Nino.css of the checkout, and the palette is held by its rules, so that another colour, factor
  *										or shade is no line of this suite
  *
@@ -35,6 +35,9 @@ $root = getenv( 'NINO_ROOT' ) ?: dirname( __DIR__, 3 );
 defined( 'NINO_FEATURES_DIR' ) === true || define( 'NINO_FEATURES_DIR', dirname( __DIR__, 2 ) );
 require $root. '/tests/harness.php';
 
+// The kernel of the run: $root is a name the checks below use for the lines of a stylesheet
+$kernelRoot = $root;
+
 use Nino\Modules\Design;
 use Nino\Modules\Design\Brand;
 use Nino\Modules\Design\Palette;
@@ -54,12 +57,12 @@ check( 'the manifest validates and is written for this kernel: the key design, n
  */
 function designSite( string $name, bool $own = false ): array {
 
-	global $root;
+	global $kernelRoot;
 
 	$appData = ninoSandbox( $name );
 	$sandbox = ninoSandboxDir( $appData );
 	mkdir( $sandbox. '/_nino', 0755, true );
-	copy( $root. '/_nino/Nino.css', $sandbox. '/_nino/Nino.css' );
+	copy( $kernelRoot. '/_nino/Nino.css', $sandbox. '/_nino/Nino.css' );
 	check( 'the feature is switched on in '. $name, \Nino\Features::activate( $appData, 'design' ) === true );
 	$appData['/nino/modules'] = (array) ( \Nino\Filesystem::getFileContent( $appData, '/config.php', [] )['/nino/modules'] ?? [] );
 	\Nino\Filesystem::putFileContent( $appData, '/assets/style.css', $own === true ? ":root { --brand-color-1: #ff0000; }\n.own { color: red; }\n" : ".own { color: red; }\n" );
@@ -99,6 +102,19 @@ function designLast( string $css, string $token ): ?string {
 /** What the kernel's own stylesheet gives a token: the standard a page has where neither the brand nor the project names a value. Read from the Nino.css of the checkout, never written here */
 function designKernel( string $token ): ?string {
 	return designLast( (string) file_get_contents( ( getenv( 'NINO_ROOT' ) ?: dirname( __DIR__, 3 ) ). '/_nino/Nino.css' ), $token );
+}
+
+/** What the page has for each key of the brand where nothing names a value: the two colours as the Nino.css of the checkout sets them, the words the code has for the rest */
+function designStandard(): array {
+	return [ 'color-1' => designKernel( '--brand-color-1' ), 'color-2' => designKernel( '--brand-color-2' ) ] + Brand::STANDARD;
+}
+
+/** The colour the page makes of a first colour that is followed by the second: the share and the ink of the line --brand-second-from-1 - the one given, else that of the Nino.css of the checkout - each channel rounded */
+function designMixed( string $colour, ?string $line = null ): string {
+
+	preg_match( '/^color-mix\( in srgb, var\(--brand-color-1\) (\d+)%, (#[0-9a-f]{6}) \)$/', $line ?? (string) designKernel( '--brand-second-from-1' ), $mix );
+
+	return '#'. implode( '', array_map( static fn( int $at ): string => sprintf( '%02x', intdiv( (int) $mix[1] * (int) hexdec( substr( $colour, $at, 2 ) ) + ( 100 - (int) $mix[1] ) * (int) hexdec( substr( $mix[2], $at, 2 ) ) + 50, 100 ) ), [ 1, 3, 5 ] ) );
 }
 
 /** The next request of the project: the list of the bundle is read from the register anew and init() is run, which takes in the stylesheet of the brand where there is one */
@@ -155,7 +171,7 @@ function designLeast( string $on, string $from, string $to ): float {
 /** What a page draws of gradient n from a stylesheet that names the first colour: its start, its end and the writing, a line of the brand where there is one, else what the kernel makes of the colours */
 function designRun( array $root, int $number ): array {
 
-	$colour = static fn( int $which ): string => $root['--brand-color-'. $which] ?? Brand::derived( $root['--brand-color-1'] );
+	$colour = static fn( int $which ): string => $root['--brand-color-'. $which] ?? designMixed( $root['--brand-color-1'] );
 
 	return [ $root['--brand-gradient-'. $number. '-from'] ?? $colour( $number ), $root['--brand-gradient-'. $number. '-to'] ?? $colour( 3 - $number ), $root['--brand-on-gradient-'. $number] ?? $root['--brand-on-color-'. $number] ?? '#ffffff' ];
 }
@@ -197,8 +213,8 @@ echo "\nA. The palette\n";
 $stands = static fn( array $palette, string $mode ): array => [ 'base' => $palette[$mode]['base'], 'alt' => $palette[$mode]['alt'], 'tint' => $palette[$mode]['tint'] ] + ( $mode === 'dark' ? [ 'picture' => Palette::VEIL ] : [] );
 
 // The pairs of a palette, each named by the two colours it is the contrast of - the palette of the standard of the brand, whatever its colours are
-$palette = Palette::make( Brand::DEFAULTS['color-1'], Brand::DEFAULTS['color-2'], Brand::DEFAULTS['tone'] );
-$named = [ 'primary' => [ $palette['on-color-1'], Brand::DEFAULTS['color-1'] ], 'second' => [ $palette['on-color-2'], Brand::DEFAULTS['color-2'] ] ];
+$palette = Palette::make( designStandard()['color-1'], designStandard()['color-2'], designStandard()['tone'] );
+$named = [ 'primary' => [ $palette['on-color-1'], designStandard()['color-1'] ], 'second' => [ $palette['on-color-2'], designStandard()['color-2'] ] ];
 
 foreach( [ 'light', 'dark' ] as $mode ) {
 
@@ -209,7 +225,7 @@ foreach( [ 'light', 'dark' ] as $mode ) {
 	$named[$mode. ' button'] = [ $palette[$mode]['on'], $palette[$mode]['accent'] ];
 }
 
-$worked = Palette::pairs( $palette, Brand::DEFAULTS['color-1'], Brand::DEFAULTS['color-2'] );
+$worked = Palette::pairs( $palette, designStandard()['color-1'], designStandard()['color-2'] );
 $off = array_keys( array_filter( $named, static fn( array $pair, string $name ): bool => abs( ( $worked[$name] ?? 0.0 ) - Palette::contrast( $pair[0], $pair[1] ) ) > 1e-9, ARRAY_FILTER_USE_BOTH ) );
 check( 'the pairs of the palette of the standard of the brand are every pair a part reads and no other, each the contrast of the two colours it names'. ( $off === [] ? '' : ' - NOT: '. implode( ', ', $off ) ),
 	$off === [] && array_diff_key( $worked, $named ) === [] && count( $worked ) === count( $named ) && array_filter( array_merge( array_values( $palette['light'] ), array_values( $palette['dark'] ) ), static fn( string $colour ): bool => Palette::color( $colour ) === null ) === [] );
@@ -287,7 +303,7 @@ $sandbox = ninoSandboxDir( $appData );
 
 check( 'the keys of the brand and the stacks of the system are what the other features read: four fonts, the mono font last, system-mono as its default', Brand::KEYS === array_merge( [ 'color-1', 'color-2', 'tone', 'mode', 'font-title', 'font-text', 'font-button', 'font-mono' ], Brand::GRADIENT_KEYS )
 	&& Brand::GRADIENT_KEYS === [ 'gradient-1-from', 'gradient-1-to', 'gradient-1-off', 'gradient-2-from', 'gradient-2-to', 'gradient-2-off' ]
-	&& Brand::DEFAULTS['font-mono'] === 'system-mono' && array_keys( Brand::DEFAULTS ) === array_values( array_diff( Brand::KEYS, Brand::GRADIENT_KEYS ) )
+	&& designStandard()['font-mono'] === 'system-mono' && array_keys( designStandard() ) === array_values( array_diff( Brand::KEYS, Brand::GRADIENT_KEYS ) )
 	&& array_keys( Brand::SYSTEM ) === [ 'system-sans', 'system-serif', 'system-mono' ] && Brand::SYSTEM['system-sans'] === Brand::fonts( $appData )['system-sans']['stack'] );
 
 $clean = Brand::clean( $appData, [ 'color-1' => '#9A4B1D' ] );
@@ -319,25 +335,25 @@ check( '...and anything else is the key that is wrong: a value, a key there is n
 	&& Brand::suggestion( 'dark' ) === 'brand' && Brand::suggestion( null ) === 'brand' && Brand::suggestion( [ 'mode' => 'blue' ] ) === 'mode' );
 
 check( 'the font of the code is its own: it does not follow the font of the titles, and it is its standard where nothing says otherwise, the own or the suggested font before that',
-	Brand::effective( [ 'font-title' => 'system-serif' ], [] )['font-mono'] === Brand::DEFAULTS['font-mono'] && Brand::effective( [ 'font-title' => 'system-serif', 'font-mono' => 'system-sans' ], [] )['font-mono'] === 'system-sans'
-	&& Brand::effective( [], [ 'font-mono' => 'system-serif' ] )['font-mono'] === 'system-serif' && Brand::effective( [ 'font-mono' => 'system-sans' ], [ 'font-mono' => 'system-serif' ] )['font-mono'] === 'system-sans' && Brand::named( [ 'font-title' => 'system-serif' ], [] ) === [ 'font-title' ] );
+	Brand::effective( $appData, [ 'font-title' => 'system-serif' ], [] )['font-mono'] === designStandard()['font-mono'] && Brand::effective( $appData, [ 'font-title' => 'system-serif', 'font-mono' => 'system-sans' ], [] )['font-mono'] === 'system-sans'
+	&& Brand::effective( $appData, [], [ 'font-mono' => 'system-serif' ] )['font-mono'] === 'system-serif' && Brand::effective( $appData, [ 'font-mono' => 'system-sans' ], [ 'font-mono' => 'system-serif' ] )['font-mono'] === 'system-sans' && Brand::named( [ 'font-title' => 'system-serif' ], [] ) === [ 'font-title' ] );
 check( 'the value of every key: the own one, else the suggestion, else the default of Nino.css - and the keys that are named are those with an own value or a suggestion',
-	Brand::effective( [ 'color-1' => '#111111' ], [ 'color-1' => '#222222', 'tone' => 'warm' ] ) === array_replace( Brand::DEFAULTS, [ 'color-1' => '#111111', 'color-2' => Brand::derived( '#111111' ), 'tone' => 'warm', 'font-text' => Brand::DEFAULTS['font-title'], 'font-button' => Brand::DEFAULTS['font-title'] ] )
+	Brand::effective( $appData, [ 'color-1' => '#111111' ], [ 'color-1' => '#222222', 'tone' => 'warm' ] ) === array_replace( designStandard(), [ 'color-1' => '#111111', 'color-2' => designMixed( '#111111' ), 'tone' => 'warm', 'font-text' => designStandard()['font-title'], 'font-button' => designStandard()['font-title'] ] )
 	&& Brand::named( [ 'mode' => 'dark' ], [ 'tone' => 'warm', 'mode' => 'light' ] ) === [ 'tone', 'mode' ] && Brand::named( [], [] ) === [] );
 check( 'the font of the text and of the buttons is the font of the titles where nothing else says - as it is in Nino.css - the own or suggested font of the titles included, and their own value or suggestion before that',
-	Brand::effective( [ 'font-title' => 'system-serif' ], [] )['font-text'] === 'system-serif' && Brand::effective( [], [ 'font-title' => 'system-mono' ] )['font-button'] === 'system-mono'
-	&& Brand::effective( [ 'font-title' => 'system-serif', 'font-text' => 'system-mono' ], [ 'font-button' => 'system-mono' ] ) === array_replace( Brand::DEFAULTS, [ 'font-title' => 'system-serif', 'font-text' => 'system-mono', 'font-button' => 'system-mono' ] )
-	&& Brand::effective( [], [] )['font-text'] === Brand::DEFAULTS['font-title'] && array_keys( Brand::DEFAULTS ) === array_values( array_diff( Brand::KEYS, Brand::GRADIENT_KEYS ) ) && Brand::named( [ 'font-title' => 'system-serif' ], [] ) === [ 'font-title' ] );
+	Brand::effective( $appData, [ 'font-title' => 'system-serif' ], [] )['font-text'] === 'system-serif' && Brand::effective( $appData, [], [ 'font-title' => 'system-mono' ] )['font-button'] === 'system-mono'
+	&& Brand::effective( $appData, [ 'font-title' => 'system-serif', 'font-text' => 'system-mono' ], [ 'font-button' => 'system-mono' ] ) === array_replace( designStandard(), [ 'font-title' => 'system-serif', 'font-text' => 'system-mono', 'font-button' => 'system-mono' ] )
+	&& Brand::effective( $appData, [], [] )['font-text'] === designStandard()['font-title'] && array_keys( designStandard() ) === array_values( array_diff( Brand::KEYS, Brand::GRADIENT_KEYS ) ) && Brand::named( [ 'font-title' => 'system-serif' ], [] ) === [ 'font-title' ] );
 
 // The two gradients have no default: what the kernel makes of a gradient that is not named is not a value of the brand
-$named = Brand::effective( [ 'gradient-1-from' => '#112233', 'gradient-2-off' => 'none' ], [ 'gradient-1-from' => '#445566', 'gradient-1-to' => 'transparent' ] );
-check( 'a key of a gradient has no default: effective() names a value for it only where the project or the suggestion does, the own value before the suggestion, and none of them is a key of DEFAULTS',
-	array_intersect( Brand::GRADIENT_KEYS, array_keys( Brand::effective( [], [] ) ) ) === [] && array_intersect( Brand::GRADIENT_KEYS, array_keys( Brand::DEFAULTS ) ) === []
-	&& array_intersect( Brand::GRADIENT_KEYS, array_keys( Brand::effective( [ 'color-1' => '#112233', 'tone' => 'warm' ], [] ) ) ) === []
+$named = Brand::effective( $appData, [ 'gradient-1-from' => '#112233', 'gradient-2-off' => 'none' ], [ 'gradient-1-from' => '#445566', 'gradient-1-to' => 'transparent' ] );
+check( 'a key of a gradient has no default: effective() names a value for it only where the project or the suggestion does, the own value before the suggestion, and none of them is a key of STANDARD',
+	array_intersect( Brand::GRADIENT_KEYS, array_keys( Brand::effective( $appData, [], [] ) ) ) === [] && array_intersect( Brand::GRADIENT_KEYS, array_keys( designStandard() ) ) === []
+	&& array_intersect( Brand::GRADIENT_KEYS, array_keys( Brand::effective( $appData, [ 'color-1' => '#112233', 'tone' => 'warm' ], [] ) ) ) === []
 	&& array_values( array_intersect( Brand::KEYS, array_keys( $named ) ) ) === array_merge( array_diff( Brand::KEYS, Brand::GRADIENT_KEYS ), [ 'gradient-1-from', 'gradient-1-to', 'gradient-2-off' ] )
 	&& $named['gradient-1-from'] === '#112233' && $named['gradient-1-to'] === 'transparent' && $named['gradient-2-off'] === 'none' );
 check( 'a key of a gradient is named, and a gradient alone is no palette to work out', Brand::named( [ 'gradient-2-from' => '#112233' ], [] ) === [ 'gradient-2-from' ] && Brand::named( [], [ 'gradient-1-off' => 'none' ] ) === [ 'gradient-1-off' ]
-	&& Brand::colours( Brand::effective( [ 'gradient-2-from' => '#112233' ], [] ), [ 'gradient-2-from' ] ) === false );
+	&& Brand::colours( Brand::effective( $appData, [ 'gradient-2-from' => '#112233' ], [] ), [ 'gradient-2-from' ] ) === false );
 
 // What each key of a gradient takes: -from a colour, -to a colour or the word transparent, -off the word none - by the check of a request, of the file and of a suggestion
 $takes = [ 'gradient-1-from' => [ [ '#112233', '#AABBCC' ], [ 'transparent', 'none', 'red', '#123', '', 5, null, [ '#112233' ] ] ], 'gradient-2-from' => [ [ '#445566' ], [ 'transparent', 'none' ] ],
@@ -359,11 +375,11 @@ foreach( $takes as $key => [ $good, $bad ] ) {
 
 check( 'each key of a gradient takes what it takes and refuses the rest, in the check of a request, of the stored values and of a suggestion, '. count( $gradients ). ' cases'. ( array_keys( $gradients, false, true ) === [] ? '' : ' - NOT: '. implode( ', ', array_keys( $gradients, false, true ) ) ), array_values( array_unique( $gradients ) ) === [ true ] );
 check( 'the keys of a gradient stand in the order of KEYS in the clean values, whatever order they come in', array_keys( (array) Brand::clean( $appData, [ 'gradient-2-off' => 'none', 'gradient-1-to' => '#112233', 'font-mono' => 'system-mono', 'color-1' => '#445566', 'gradient-1-from' => '#778899' ] ) ) === [ 'color-1', 'font-mono', 'gradient-1-from', 'gradient-1-to', 'gradient-2-off' ] );
-check( 'there is a palette to work out where a colour is named, or a tone that is not the neutral one, and not otherwise', Brand::colours( [ 'tone' => 'neutral' ], [ 'color-2' ] ) === true && Brand::colours( [ 'tone' => 'warm' ], [ 'tone' ] ) === true
-	&& Brand::colours( [ 'tone' => 'neutral' ], [ 'tone', 'mode' ] ) === false && Brand::colours( [ 'tone' => 'neutral' ], [] ) === false );
+check( 'there is a palette to work out where a colour is named, or a tone that is not the neutral one, and not otherwise', Brand::colours( [ 'tone' => 'neutral' ] + designStandard(), [ 'color-2' ] ) === true && Brand::colours( [ 'tone' => 'warm' ] + designStandard(), [ 'tone' ] ) === true
+	&& Brand::colours( [ 'tone' => 'neutral' ] + designStandard(), [ 'tone', 'mode' ] ) === false && Brand::colours( [ 'tone' => 'neutral' ] + designStandard(), [] ) === false );
 
 $reset = Brand::reset( $appData );
-check( 'the colours of the reset are read from the Nino.css of this kernel: the two colours, the colours written on them and every pair of both modes, each a colour', $reset !== [] && $reset['color-1'] === Brand::DEFAULTS['color-1'] && $reset['color-2'] === Brand::DEFAULTS['color-2']
+check( 'the colours of the reset are read from the Nino.css of this kernel: the two colours, the colours written on them and every pair of both modes, each a colour', $reset !== [] && $reset['color-1'] === designStandard()['color-1'] && $reset['color-2'] === designStandard()['color-2']
 	&& count( $reset['light'] ) === 8 && count( $reset['dark'] ) === 8 && Palette::color( $reset['on-color-1'] ) !== null );
 
 // fonts: what a folder has to be
@@ -489,9 +505,9 @@ $mixes = [];
 foreach( $sample as $key => [ $mine, $theirs ] )
 	foreach( [ 'own' => [ [ $key => $mine ], [] ], 'suggested' => [ [], [ $key => $theirs ] ], 'both' => [ [ $key => $mine ], [ $key => $theirs ] ], 'none' => [ [], [] ] ] as $state => [ $values, $suggestion ] ) {
 
-		$effective = Brand::effective( $values, $suggestion );
+		$effective = Brand::effective( $appData, $values, $suggestion );
 		$named = Brand::named( $values, $suggestion );
-		$expected = [ 'own' => $mine, 'suggested' => $theirs, 'both' => $mine, 'none' => Brand::DEFAULTS[$key] ][$state];
+		$expected = [ 'own' => $mine, 'suggested' => $theirs, 'both' => $mine, 'none' => designStandard()[$key] ][$state];
 		$mixes[$key. ' '. $state] = $effective[$key] === $expected && $named === ( $state === 'none' ? [] : [ $key ] );
 	}
 
@@ -571,9 +587,9 @@ $tone = designRoot( Design::css( $appData, [ 'tone' => 'warm' ], [] ) );
 $pairLines = [ '--brand-ground-base', '--brand-ground-alt', '--brand-ground-tint', '--brand-ink-base', '--brand-ink-quiet-base', '--brand-line-base', '--brand-accent-base', '--brand-on-accent-base' ];
 // What the second colour and the tone make without the first colour: not the tint, which is the first colour's, nor the accent and what is written on it
 $otherLines = [ '--brand-ground-base', '--brand-ground-alt', '--brand-ink-base', '--brand-ink-quiet-base', '--brand-line-base' ];
-$palette2 = Palette::make( Brand::DEFAULTS['color-1'], '#112233', 'neutral' );
-check( 'a colour that is named has its line and the colour written on it, the second colour that is not named follows it, and the eight pairs of the palette follow', array_keys( $colour1 ) === array_merge( [ '--brand-color-1', '--brand-on-color-1' ], $pairLines ) && array_keys( designWhere( Design::css( $appData, [ 'color-1' => '#9a4b1d' ], [] ) ) ) === [ '--brand-color-2', '--brand-on-color-2' ] && $colour1['--brand-color-1'] === '#9a4b1d' && $colour1['--brand-on-color-1'] === Palette::make( '#9a4b1d', Brand::DEFAULTS['color-2'], 'neutral' )['on-color-1']
-	&& $colour1['--brand-accent-base'] === 'light-dark( '. Palette::make( '#9a4b1d', Brand::DEFAULTS['color-2'], 'neutral' )['light']['accent']. ', '. Palette::make( '#9a4b1d', Brand::DEFAULTS['color-2'], 'neutral' )['dark']['accent']. ' )' );
+$palette2 = Palette::make( designStandard()['color-1'], '#112233', 'neutral' );
+check( 'a colour that is named has its line and the colour written on it, the second colour that is not named follows it, and the eight pairs of the palette follow', array_keys( $colour1 ) === array_merge( [ '--brand-color-1', '--brand-on-color-1' ], $pairLines ) && array_keys( designWhere( Design::css( $appData, [ 'color-1' => '#9a4b1d' ], [] ) ) ) === [ '--brand-color-2', '--brand-on-color-2' ] && $colour1['--brand-color-1'] === '#9a4b1d' && $colour1['--brand-on-color-1'] === Palette::make( '#9a4b1d', designStandard()['color-2'], 'neutral' )['on-color-1']
+	&& $colour1['--brand-accent-base'] === 'light-dark( '. Palette::make( '#9a4b1d', designStandard()['color-2'], 'neutral' )['light']['accent']. ', '. Palette::make( '#9a4b1d', designStandard()['color-2'], 'neutral' )['dark']['accent']. ' )' );
 check( 'the second colour alone writes no line for the first - a style.css that sets the first colour stays what the page shows, the accent and the tint of its grounds with it - and the grounds are worked out from the first colour as it stands', array_keys( $colour2 ) === array_merge( [ '--brand-color-2', '--brand-on-color-2' ], $otherLines )
 	&& isset( $colour2['--brand-color-1'] ) === false && isset( $colour2['--brand-on-color-1'] ) === false && $colour2['--brand-color-2'] === '#112233' && $colour2['--brand-ground-alt'] === 'light-dark( '. $palette2['light']['alt']. ', '. $palette2['dark']['alt']. ' )' );
 check( 'a tone that is not neutral writes the pairs and no colour at all, and the neutral tone named is nothing to write', array_keys( $tone ) === $otherLines && Design::css( $appData, [ 'tone' => 'neutral' ], [] ) === '' && Design::css( $appData, [ 'tone' => 'neutral', 'mode' => 'dark' ], [] ) === ":root {\n\t--brand-scheme: dark;\n}\n" );
@@ -585,10 +601,10 @@ $toOnly = designRoot( Design::css( $appData, [ 'color-1' => '#9a4b1d', 'gradient
 $veil = array_filter( designRoot( Design::css( $appData, [ 'color-1' => '#9a4b1d', 'gradient-1-to' => 'transparent' ], [] ) ), static fn( string $token ): bool => str_contains( $token, 'gradient' ), ARRAY_FILTER_USE_KEY );
 $lone = designRoot( Design::css( $appData, [ 'gradient-1-to' => 'transparent' ], [] ) );
 $off = designRoot( Design::css( $appData, [ 'gradient-1-off' => 'none', 'gradient-1-from' => '#112233', 'gradient-1-to' => '#445566' ], [] ) );
-$effective = Brand::effective( [ 'color-1' => '#9a4b1d' ], [] );
+$effective = Brand::effective( $appData, [ 'color-1' => '#9a4b1d' ], [] );
 check( 'a start alone writes the start and the colour written on it, in that order, and nothing of the end - the brand does not know the second colour, which the own css of the project may set, so that the end is the kernel\'s and is not corrected - no palette, no colour and nothing of the other gradient',
 	array_keys( $first ) === [ '--brand-gradient-1-from', '--brand-on-gradient-1' ] && $first['--brand-gradient-1-from'] === '#f2c200'
-	&& $first['--brand-on-gradient-1'] === Palette::on( '#f2c200' ) && $first['--brand-on-gradient-1'] !== Palette::on( Brand::DEFAULTS['color-2'] ) && designWhere( Design::css( $appData, [ 'gradient-1-from' => '#f2c200' ], [] ) ) === [] );
+	&& $first['--brand-on-gradient-1'] === Palette::on( '#f2c200' ) && $first['--brand-on-gradient-1'] !== Palette::on( designStandard()['color-2'] ) && designWhere( Design::css( $appData, [ 'gradient-1-from' => '#f2c200' ], [] ) ) === [] );
 check( 'gradient 2 runs from the second colour to the first where its end alone is named, and the second colour that follows the first is the one written; the writing is the one of its start',
 	array_keys( array_filter( $toOnly, static fn( string $token ): bool => str_contains( $token, 'gradient' ), ARRAY_FILTER_USE_KEY ) ) === [ '--brand-gradient-2-from', '--brand-gradient-2-to', '--brand-on-gradient-2' ]
 	&& $toOnly['--brand-gradient-2-from'] === $effective['color-2'] && $toOnly['--brand-gradient-2-to'] === '#112233' && $toOnly['--brand-on-gradient-2'] === Palette::on( $effective['color-2'] ) && isset( $toOnly['--brand-gradient-1-from'] ) === false );
@@ -616,7 +632,7 @@ check( 'no line of a gradient that has a run of two colours is a light-dark() pa
 		$values = [ 'color-1' => $colour1 ] + ( $colour2 === null ? [] : [ 'color-2' => $colour2 ] );
 		$css = Design::css( $appData, $values, [] );
 		$root = designRoot( $css );
-		$second = $colour2 ?? Brand::derived( $colour1 );
+		$second = $colour2 ?? designMixed( $colour1 );
 
 		foreach( [ 1 => [ $colour1, $second ], 2 => [ $second, $colour1 ] ] as $number => [ $start, $end ] ) {
 
@@ -692,7 +708,7 @@ check( 'no line of a gradient that has a run of two colours is a light-dark() pa
 					if( designAlpha( $step ) <= $alpha )
 						$percent = $step;
 
-				$veils[$what. ' '. $number. ' '. $mode] = $start === ( $number === 1 ? $colour1 : ( $colour2 ?? Brand::derived( $colour1 ) ) ) && designVeilHolds( $start, $pair['ground'], $pair['ink'], $pair['quiet'], $alpha ) === true
+				$veils[$what. ' '. $number. ' '. $mode] = $start === ( $number === 1 ? $colour1 : ( $colour2 ?? designMixed( $colour1 ) ) ) && designVeilHolds( $start, $pair['ground'], $pair['ink'], $pair['quiet'], $alpha ) === true
 					&& ( $percent === 100 || designVeilHolds( $start, $pair['ground'], $pair['ink'], $pair['quiet'], designAlpha( $percent + 1 ) ) === false );
 				$limits[$what. ' '. $mode] = $percent;
 			}
@@ -816,7 +832,7 @@ foreach( [ '--brand-gradient-1-from', '--brand-gradient-1-to', '--brand-on-gradi
 
 check( 'a first colour that style.css sets and the brand does not name is not worked with by a gradient: no gradient line of the brand, and the page keeps the lines of the kernel, which read the first colour of the project',
 	array_values( array_unique( $mine ) ) === [ true ] && designLast( $text, '--brand-color-1' ) === '#ff0000' && array_filter( array_keys( designRoot( Design::css( $own, [ 'color-2' => '#88b764' ], [] ) ) ), static fn( string $token ): bool => str_contains( $token, 'gradient' ) ) === []
-	&& str_contains( implode( "\n", designRoot( Design::css( $own, [ 'color-2' => '#88b764' ], [] ) ) ), Brand::DEFAULTS['color-1'] ) === false );
+	&& str_contains( implode( "\n", designRoot( Design::css( $own, [ 'color-2' => '#88b764' ], [] ) ) ), designStandard()['color-1'] ) === false );
 Design::restore( $own, [] );
 // Sheet 5.2: what the project did not set stays with its stylesheet - the accent follows the first colour of style.css where only the second colour or only a tone is set
 $followed = [];
@@ -870,6 +886,8 @@ $appData = ninoSandbox( 'design-backup' );
 $sandbox = ninoSandboxDir( $appData );
 mkdir( $sandbox. '/private', 0755, true );
 mkdir( $sandbox. '/public', 0755, true );
+mkdir( $sandbox. '/_nino', 0755, true );
+copy( $kernelRoot. '/_nino/Nino.css', $sandbox. '/_nino/Nino.css' );
 \Nino\Filesystem::putFileContent( $appData, '/config.php', [
 	'/nino/error/display'			=> true,
 	'/nino/auth/maxtries'			=> 5,
@@ -946,8 +964,8 @@ $site['/nino/http/routes']['GET://data.json'] = [ 'uri' => '/data.json', 'body' 
 [ $status, $open ] = designCall( $site, 'design/open' );
 check( 'open answers the pages a preview may show: the paths of the routes that answer html, with no wildcard and none that answers an error', $status === 200 && array_column( $open['pages'], 'path' ) === [ '/', '/about' ] && $open['pages'][1]['title'] === '' );
 check( 'open answers what nothing is set: no value, the stamp of none, no suggestion, the standard of Nino.css, three sizes of three steps, the fonts of the system and of the folder, and the palette of the page as it is',
-	$status === 200 && $open['values'] === [] && $open['stamp'] === Design::stamp( [] ) && $open['suggested'] === [] && $open['defaults'] === Brand::DEFAULTS && $open['sizes'] === array_map( 'array_keys', Design::FACTORS )
-	&& array_column( $open['fonts'], 'key' ) === array_merge( array_keys( Brand::SYSTEM ), [ 'open-sans' ] ) && $open['fonts'][3] === [ 'key' => 'open-sans', 'name' => 'Open Sans', 'system' => false, 'mono' => false ] && array_column( $open['fonts'], 'mono' ) === [ false, false, true, false ] && $open['named'] === [] && $open['effective'] === Brand::DEFAULTS
+	$status === 200 && $open['values'] === [] && $open['stamp'] === Design::stamp( [] ) && $open['suggested'] === [] && $open['defaults'] === designStandard() && $open['sizes'] === array_map( 'array_keys', Design::FACTORS )
+	&& array_column( $open['fonts'], 'key' ) === array_merge( array_keys( Brand::SYSTEM ), [ 'open-sans' ] ) && $open['fonts'][3] === [ 'key' => 'open-sans', 'name' => 'Open Sans', 'system' => false, 'mono' => false ] && array_column( $open['fonts'], 'mono' ) === [ false, false, true, false ] && $open['named'] === [] && $open['effective'] === designStandard()
 	&& $open['palette']['source'] === 'reset' && $open['palette']['colors']['color-1'] === ( Brand::reset( $site )['color-1'] ?? null ) && $open['unavailable'] === [] && is_array( $open['pages'] ) === true );
 
 // A suggestion, from a registered callback: what the screen shows where the project set nothing
@@ -955,7 +973,7 @@ $answer = [ 'value' => [ 'color-1' => '#aa0000', 'mode' => 'dark', 'font-text' =
 \Nino\Callbacks::registerCallback( $site, Design::SUGGESTION, static function( array &$appData, mixed &$args ) use ( &$answer ): mixed { return $answer['value']; } );
 [ , $open ] = designCall( $site, 'design/open' );
 check( 'with a suggestion the answer carries it apart from the values, the effective values follow it, the palette is the one of the suggested colour, and the palette says where it comes from',
-	$open['values'] === [] && $open['suggested'] === $answer['value'] && $open['effective']['color-1'] === '#aa0000' && $open['effective']['font-title'] === Brand::DEFAULTS['font-title'] && $open['effective']['font-mono'] === 'system-serif' && $open['named'] === [ 'color-1', 'mode', 'font-text', 'font-mono' ]
+	$open['values'] === [] && $open['suggested'] === $answer['value'] && $open['effective']['color-1'] === '#aa0000' && $open['effective']['font-title'] === designStandard()['font-title'] && $open['effective']['font-mono'] === 'system-serif' && $open['named'] === [ 'color-1', 'mode', 'font-text', 'font-mono' ]
 	&& $open['palette']['source'] === 'brand' && $open['palette']['colors']['color-1'] === '#aa0000' && $open['palette']['contrast']['primary'] > 4.5 );
 
 // Each action: with the right, without any right, and with the right of the other tab only
@@ -1058,7 +1076,7 @@ check( 'a save without the keys of the gradients takes them back: no value, no l
 	}
 
 	$floor = static fn( float $ratio ): float => floor( $ratio * 100 + 1e-9 ) / 100;
-	$chosen = Brand::derived( '#f2c200' );
+	$chosen = designMixed( '#f2c200' );
 	check( 'the opacity of a veil is told for the light page and the dark one as the stylesheet writes them, not the one for the other, and the writing on a veil is the ink of each mode',
 		$percents[0] !== $percents[1] && $gradients[2]['veil'] === [ 'light' => $percents[0], 'dark' => $percents[1] ] && $gradients[2]['on'] === [ 'light' => designPair( $written['--brand-ink-base'] )[0], 'dark' => designPair( $written['--brand-ink-base'] )[1] ] );
 	check( 'the least contrast of a run is told to two places, rounded down: before with the end that was chosen and after with the end that is written',
@@ -1118,7 +1136,7 @@ check( 'the next preview with the token the session holds renews it, in place', 
 [ $status, $bad ] = designCall( $site, 'design/preview', [ 'values' => [ 'color-1' => 'red' ] ] );
 check( 'a draft with a value that is none is refused as a save refuses it', $status === 400 && $bad['code'] === 'design_values' );
 [ $status, $stored ] = designCall( $site, 'design/preview', [] );
-check( 'a preview that names no values is the preview of the stored ones', $status === 200 && $stored['effective'] === Brand::DEFAULTS );
+check( 'a preview that names no values is the preview of the stored ones', $status === 200 && $stored['effective'] === designStandard() );
 
 
 // Every sentence of a refusal the panel says is the sentence of a code the server sent, and every code has its sentence in both languages (the codes of the tabs Fonts and Own CSS are held by design-fonts-smoke.php and design-css-smoke.php)
@@ -1266,6 +1284,8 @@ $appData = ninoSandbox( 'design-backup-empty' );
 $sandbox = ninoSandboxDir( $appData );
 mkdir( $sandbox. '/private', 0755, true );
 mkdir( $sandbox. '/public', 0755, true );
+mkdir( $sandbox. '/_nino', 0755, true );
+copy( $kernelRoot. '/_nino/Nino.css', $sandbox. '/_nino/Nino.css' );
 \Nino\Filesystem::putFileContent( $appData, '/config.php', [
 	'/nino/error/display'			=> true,
 	'/nino/auth/maxtries'			=> 5,
@@ -1388,7 +1408,7 @@ check( 'a save with no values writes the empty map {} and not a list, and answer
 [ $status, $titled ] = designCall( $site, 'design/save', [ 'values' => [ 'font-title' => 'system-serif' ], 'base' => $empty['stamp'] ] );
 [ , $reopened ] = designCall( $site, 'design/open' );
 check( 'the value in force of the text and of the buttons is the font of the titles that was saved, and the standard of the others is the standard', $status === 200 && $reopened['effective']['font-text'] === 'system-serif' && $reopened['effective']['font-button'] === 'system-serif' && $reopened['effective']['font-title'] === 'system-serif'
-	&& $reopened['effective']['color-1'] === Brand::DEFAULTS['color-1'] && $titled['effective']['font-text'] === 'system-serif' && $reopened['named'] === [ 'font-title' ] );
+	&& $reopened['effective']['color-1'] === designStandard()['color-1'] && $titled['effective']['font-text'] === 'system-serif' && $reopened['named'] === [ 'font-title' ] );
 
 // A request that sends no values is refused with the key "values", in a sentence that does not read an empty name, and writes nothing
 $before = (string) file_get_contents( $valuesFile );
@@ -1838,34 +1858,53 @@ check( 'a save with the second colour writes it, and no initial', $status === 20
 // What the panel shows for the second colour: the colour that follows the first - the mix of the first with the ink that Nino.css makes of it - and the colour that reads on it
 Design::restore( $site, [ 'color-1' => '#9a4b1d' ] );
 [ , $open ] = designCall( $site, 'design/open' );
-$second = Brand::derived( '#9a4b1d' );
+$second = Brand::derived( $site, '#9a4b1d' );
 $derived = Palette::contrast( Palette::on( $second ), $second );
 check( 'the panel shows for the second colour what the page shows: effective, the palette, the colour written on it and its contrast are those of the colour that follows the first', Palette::color( $second ) === $second && $second !== '#9a4b1d' && $open['effective']['color-2'] === $second
-	&& $open['palette']['colors']['color-2'] === $second && $open['palette']['colors']['on-color-2'] === Palette::on( $second ) && $open['palette']['contrast']['second'] === floor( $derived * 100 + 1e-9 ) / 100 && $open['defaults']['color-2'] === Brand::DEFAULTS['color-2'] );
+	&& $open['palette']['colors']['color-2'] === $second && $open['palette']['colors']['on-color-2'] === Palette::on( $second ) && $open['palette']['contrast']['second'] === floor( $derived * 100 + 1e-9 ) / 100 && $open['defaults']['color-2'] === designStandard()['color-2'] );
 
-// The mix is the one the kernel writes: the share of the first colour and the ink are read from the line --brand-second-from-1 of its Nino.css, and each channel is rounded as the page rounds it
-preg_match( '/^color-mix\( in srgb, var\(--brand-color-1\) (\d+)%, (#[0-9a-f]{6}) \)$/', (string) designKernel( '--brand-second-from-1' ), $mix );
-$mixed = static function( string $colour ) use ( $mix ): string {
-
-	$channels = [];
-
-	foreach( [ 1, 3, 5 ] as $at )
-		$channels[] = sprintf( '%02x', intdiv( (int) $mix[1] * (int) hexdec( substr( $colour, $at, 2 ) ) + ( 100 - (int) $mix[1] ) * (int) hexdec( substr( $mix[2], $at, 2 ) ) + 50, 100 ) );
-
-	return '#'. implode( '', $channels );
-};
-check( 'the colours that mix with the ink come out as the page computes them from the line of Nino.css - the ends included, without a tie to round the wrong way', isset( $mix[2] ) === true
-	&& array_filter( array_merge( $colours, [ '#000000', '#ffffff', '#111111', '#9a4b1d' ] ), static fn( string $colour ): bool => Brand::derived( $colour ) !== $mixed( $colour ) ) === [] );
+// The mix is the one the kernel writes: the share of the first colour and the ink are read from the line --brand-second-from-1 of its Nino.css (designMixed()), and each channel is rounded as the page rounds it
+check( 'the colours that mix with the ink come out as the page computes them from the line of Nino.css - the ends included, without a tie to round the wrong way', preg_match( '/^color-mix\( in srgb, var\(--brand-color-1\) (\d+)%, (#[0-9a-f]{6}) \)$/', (string) designKernel( '--brand-second-from-1' ) ) === 1
+	&& array_filter( array_merge( $colours, [ '#000000', '#ffffff', '#111111', '#9a4b1d' ] ), static fn( string $colour ): bool => Brand::derived( $site, $colour ) !== designMixed( $colour ) ) === [] );
 
 $suggested['value'] = [ 'color-1' => '#aa0000' ];
 Design::restore( $site, [] );
 [ , $open ] = designCall( $site, 'design/open' );
-check( 'a first colour that is suggested is as good as an own one: the second follows it', $open['effective']['color-2'] === '#4d1315' && $open['palette']['colors']['color-2'] === '#4d1315' );
+check( 'a first colour that is suggested is as good as an own one: the second follows it', $open['effective']['color-2'] === designMixed( '#aa0000' ) && $open['palette']['colors']['color-2'] === designMixed( '#aa0000' ) && designMixed( '#aa0000' ) !== '#aa0000' );
 
 $suggested['value'] = [];
 Design::restore( $site, [ 'tone' => 'warm' ] );
 [ , $open ] = designCall( $site, 'design/open' );
-check( 'where the first colour is not named the second is the reset\'s: nothing follows nothing', $open['effective']['color-2'] === Brand::DEFAULTS['color-2'] && $open['palette']['colors']['color-2'] === Brand::DEFAULTS['color-2'] );
+check( 'where the first colour is not named the second is the reset\'s: nothing follows nothing', $open['effective']['color-2'] === designStandard()['color-2'] && $open['palette']['colors']['color-2'] === designStandard()['color-2'] );
+// The colours of the reset and the mix that makes the second colour follow the first are what the Nino.css of the project says: a file with other colours, another share and another ink gives other colours
+$changed = designSite( 'design-nino-css' );
+ninoUser( $changed, 'maker@example.com', [ Design::PERM ] );
+$file = ninoSandboxDir( $changed ). '/_nino/Nino.css';
+$text = (string) preg_replace( [ '/(--brand-color-1:\s*)#[0-9a-fA-F]{6}/', '/(--brand-color-2:\s*)#[0-9a-fA-F]{6}/', '/(--brand-second-from-1:\s*color-mix\( in srgb, var\(--brand-color-1\) )\d+%, #[0-9a-fA-F]{6}/' ], [ '${1}#2a7f62', '${1}#6b2d5c', '${1}60%, #301c10' ], (string) file_get_contents( $file ), 1 );
+file_put_contents( $file, $text );
+[ , $open ] = designCall( $changed, 'design/open' );
+check( 'the colours the page has where nothing is named are those of the Nino.css of the project, as the panel is told of them: another file, other colours', designLast( $text, '--brand-color-1' ) !== designKernel( '--brand-color-1' ) && designLast( $text, '--brand-color-2' ) !== designKernel( '--brand-color-2' )
+	&& $open['defaults']['color-1'] === designLast( $text, '--brand-color-1' ) && $open['defaults']['color-2'] === designLast( $text, '--brand-color-2' ) && $open['effective']['color-1'] === $open['defaults']['color-1'] && $open['effective']['color-2'] === $open['defaults']['color-2']
+	&& Brand::defaults( $changed )['color-1'] === designLast( $text, '--brand-color-1' ) && Brand::reset( $changed )['color-1'] === $open['defaults']['color-1'] );
+
+$line = (string) designLast( $text, '--brand-second-from-1' );
+Design::restore( $changed, [ 'color-1' => '#9a4b1d' ] );
+[ , $open ] = designCall( $changed, 'design/open' );
+check( 'the second colour that follows the first is the mix of the line of the Nino.css of the project, its share and its ink and not those of the kernel: the colour, the panel and the figures it is told agree',
+	designMixed( '#9a4b1d', $line ) !== designMixed( '#9a4b1d' ) && Brand::derived( $changed, '#9a4b1d' ) === designMixed( '#9a4b1d', $line ) && $open['effective']['color-2'] === designMixed( '#9a4b1d', $line ) && $open['palette']['colors']['color-2'] === $open['effective']['color-2']
+	&& $open['follow'] === [ 'share' => 60, 'ink' => '#301c10' ] );
+
+// A file that gives no colour: nothing is made up - no colour of the reset, no second colour, no gradient to run between them, and no palette where there is no first colour
+$line = (string) designLast( $text, '--brand-second-from-1' );
+$text = (string) preg_replace( '/^\s*--brand-second-from-1:[^;]*;\n/m', '', $text );
+file_put_contents( $file, $text );
+check( 'where the Nino.css has no line for the colour that follows the first there is no such colour: no derived colour and none made up for effective', $line !== '' && designLast( $text, '--brand-second-from-1' ) === null && Brand::derived( $changed, '#9a4b1d' ) === null && isset( Brand::effective( $changed, [ 'color-1' => '#9a4b1d' ], [] )['color-2'] ) === false && Brand::effective( $changed, [ 'color-1' => '#9a4b1d' ], [] )['color-1'] === '#9a4b1d' );
+unlink( $file );
+[ $status, $open ] = designCall( $changed, 'design/open' );
+check( 'where the Nino.css cannot be read the panel opens with no colour of the reset, no palette, no gradient and no mix; the stylesheet has the first colour that is named and no gradient, and no palette where there is no first colour to work from', $status === 200 && isset( $open['defaults']['color-1'] ) === false && isset( $open['defaults']['color-2'] ) === false && $open['defaults']['tone'] === designStandard()['tone'] && isset( $open['effective']['color-2'] ) === false
+	&& $open['follow'] === null && $open['palette']['source'] === 'reset' && (array) $open['palette']['colors'] === [] && (array) $open['palette']['gradients'] === [] && Brand::defaults( $changed ) === Brand::STANDARD && Brand::reset( $changed ) === []
+	&& designRoot( Design::css( $changed, [ 'color-1' => '#9a4b1d', 'gradient-1-from' => '#445566' ], [] ) )['--brand-color-1'] === '#9a4b1d' && str_contains( Design::css( $changed, [ 'color-1' => '#9a4b1d', 'gradient-1-from' => '#445566' ], [] ), 'gradient' ) === false
+	&& Design::css( $changed, [ 'color-2' => '#9a4b1d', 'tone' => 'warm' ], [] ) === '' && Design::css( $changed, [ 'mode' => 'dark' ], [] ) !== '' );
 check( 'nothing of it was a warning', ninoWarnings() === [] );
 
 ninoDone( $appData );

@@ -143,14 +143,18 @@
 		return 'linear-gradient( 90deg, rgb( '+ rgb+ ' / '+ gradient.veil[mode]+ '% ), rgb( '+ rgb+ ' / 0% ) )';
 	};
 
-	// The second colour where it follows the first: Brand::derived() of the server - 35 % of the first colour and 65 % of the ink #1b1d21 of Nino.css, each channel
-	// rounded - which is what a page shows for a second colour that is not set where the first one is
+	// The second colour where it follows the first: Brand::derived() of the server - the share of the first colour and the ink that open() tells from the line
+	// --brand-second-from-1 of Nino.css, each channel rounded - which is what a page shows for a second colour that is not set where the first one is. Null where
+	// the server tells no mix: the panel does not make one up
 	const derived = function( color ) {
 
-		const ink = [ 0x1b, 0x1d, 0x21 ];
+		const mix = S.data.follow;
 
-		return '#'+ [ 1, 3, 5 ].map( function( at, channel ) {
-			return ( '0'+ Math.floor( ( 35 * parseInt( color.substr( at, 2 ), 16 ) + 65 * ink[channel] + 50 ) / 100 ).toString( 16 ) ).slice( -2 );
+		if( mix === null || mix === undefined )
+			return null;
+
+		return '#'+ [ 1, 3, 5 ].map( function( at ) {
+			return ( '0'+ Math.floor( ( mix.share * parseInt( color.substr( at, 2 ), 16 ) + ( 100 - mix.share ) * parseInt( mix.ink.substr( at, 2 ), 16 ) + 50 ) / 100 ).toString( 16 ) ).slice( -2 );
 		} ).join('');
 	};
 
@@ -190,7 +194,7 @@
 		// Where the first colour is the project's own or suggested and the second is neither, the page derives the second from the first (see Design::css(), which writes
 		// it as initial), and so the standard of the second is that colour
 		if( key === 'color-2' && ( S.values['color-1'] ?? ( S.data.suggested ?? {} )['color-1'] ) !== undefined )
-			return derived( valueOf('color-1') );
+			return derived( valueOf('color-1') ) ?? S.data.defaults[key];
 
 		// The text and the buttons are set in the font of the titles where nothing says otherwise
 		return FOLLOWING.indexOf( key ) !== -1 ? valueOf( 'font-title' ) : S.data.defaults[key];
