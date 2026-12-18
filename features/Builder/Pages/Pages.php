@@ -24,7 +24,7 @@ namespace Nino\Modules\Builder {
 		 *	@param		string		$locale				The language of the view: what a page is called, and the address it is shown at
 		 *	@param		array			$navKeys			The menus the site has, for the menus a page is in
 		 *
-		 *	@return 	array											[ [ template, name, path, locales, navs, complete, locked ], ... ] - navs the menus the page is in, complete whether every
+		 *	@return 	array											[ [ template, name, title, path, locales, navs, complete, locked ], ... ] - title the page's own title, '' where it has none; navs the menus the page is in, complete whether every
 		 *																		language of the site has a name and an address for it, locked 'home', 'not-found' or 'runtime' for the pages that the kernel never
 		 *																		removes and that can be told without asking it, '' for any other
 		 */
@@ -60,6 +60,7 @@ namespace Nino\Modules\Builder {
 					'template'	=> $template,
 					'locked'		=> self::_locked( $page, isset( $runtime[$template] ) ),
 					'name'			=> $name,
+					'title'			=> trim( (string) ( $words['title'] ?? '' ) ),
 					'path'			=> (string) ( $page['httpUris'][$locale] ?? $page['httpUris'][''] ?? $page['httpUri'] ),
 					'locales'		=> in_array( '', $has, true ) === true ? $available : array_values( array_filter( $has ) ),
 					'navs'			=> self::_menus( $appData, $page, $navKeys ),

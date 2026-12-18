@@ -178,6 +178,52 @@ namespace Nino\Modules\Builder {
 			\Nino\Http::ok( $request, [ 'pages' => $pages, 'create' => $create, 'keep' => \Nino\Modules\Builder::keep( $appData ), 'form' => self::_formOpen( $appData, '', '' ) !== null, 'navs' => \Nino\Pages::navKeys( $appData ) ] + self::_view( $appData, $locale, $level ) );
 		}
 
+		/**
+		 *	What the pages of the Builder find for a query of the search of the workbench: the pages whose name, title or address has every word of it, in the working language first, then
+		 *	those that only another language of the website finds, each marked with the code of that language. The text of a page is not looked in. A hit opens the page in this panel
+		 *
+		 *	Only a kernel that has the collector of the search (\Nino\Admin\Admin::apiFind()) asks, and it hands the helpers used here (words(), containsWords(), findLocale(), findExpired())
+		 *	with it. The collector asks only an account that may use the panel; the step of work is asked here as the list asks it. The list itself is not used: it takes away the pictures
+		 *	nobody has been given, and a search writes nothing
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$query
+		 *	@param		int				$most					How many hits at most
+		 *
+		 *	@return 	array											[ { label, hint, tab, parts, locale } ]
+		 */
+		public static function find( array &$appData, string $query, int $most ): array {
+
+			$words = \Nino\Admin\Admin::words( $query );
+
+			if( $words === [] || \Nino\Modules\Builder::reaches( $appData, \Nino\Modules\Builder::LEVEL_CONTENT ) === false )
+				return [];
+
+			$work = \Nino\Admin\Admin::findLocale( $appData );
+			$locales = array_merge( [ $work ], array_values( array_diff( \Nino\Locales::getTextLocales( $appData ), [ $work ] ) ) );
+			$hits = [];
+			$seen = [];
+
+			foreach( $locales as $locale ) {
+
+				foreach( Pages::all( $appData, $locale ) as $page ) {
+
+					if( \Nino\Admin\Admin::findExpired() === true || count( $hits ) >= $most )
+						return $hits;
+
+					$template = (string) $page['template'];
+
+					if( isset( $seen[$template] ) === true || \Nino\Admin\Admin::containsWords( $words, (string) $page['name'], (string) $page['title'], (string) $page['path'] ) === false )
+						continue;
+
+					$seen[$template] = true;
+					$hits[] = [ 'label' => (string) $page['name'], 'hint' => (string) $page['path'], 'tab' => 'builder', 'parts' => [ substr( $template, 5 ) ], 'locale' => $locale === $work ? '' : $locale ];
+				}
+			}
+
+			return $hits;
+		}
+
 		public static function apiOpen( array &$appData, array &$request ): void {
 
 			$level = self::_gate( $appData, $request, \Nino\Modules\Builder::LEVEL_CONTENT );
@@ -2339,7 +2385,7 @@ namespace Nino\Modules\Builder {
 
 			$level = \Nino\Modules\Builder::level( $appData );
 
-			if( $level < $least ) {
+			if( \Nino\Modules\Builder::reaches( $appData, $least ) === false ) {
 				self::_fail( $request, self::_level() );
 				return null;
 			}

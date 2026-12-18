@@ -2911,6 +2911,87 @@ $offerNames = array_column( \Nino\Modules\Builder\Admin::offered( $site, $offerT
 check( 'the place for a component does not list the component whose schema says markup, whatever the name of the component',
 	$offerRow !== '' && in_array( 'probe-raw', $offerNames, true ) === false && $offerNames !== [] );
 
+// ---------------------------------------------------------------------------------------------------------------------------------
+echo "\nC. The search of the workbench\n";
+
+/** What the shell answers to a query of the search, as a request of the browser: the groups; null where the request was refused */
+function builderFound( array &$appData, string $query, string $locale = 'de_DE' ): ?array {
+
+	[ $status, $body ] = ninoCall( $appData, [ \Nino\Admin\Admin::class, 'handlePost' ], [ 'q' => $query, 'locale' => $locale ], 'admin/find' );
+
+	return $status === 200 ? (array) ( $body['groups'] ?? [] ) : null;
+}
+
+/** The hits of the group of the Builder in an answer of the search */
+function builderHits( ?array $groups ): array {
+
+	foreach( (array) $groups as $group )
+		if( ( $group['screen'] ?? '' ) === 'builder' )
+			return (array) $group['hits'];
+
+	return [];
+}
+
+foreach( [ 'de_DE' => [ 'home' => 'Start', 'contact' => 'Kontakt', 'imprint' => '<script>x</script>Impressum' ], 'en_US' => [ 'home' => 'Home', 'contact' => 'Contact', 'imprint' => 'Imprint' ] ] as $locale => $names ) {
+
+	$texts = \Nino\Filesystem::getFileContent( $site, '/text/'. $locale. '.php', [] );
+
+	foreach( $names as $key => $name )
+		$texts['[[/_nino/webpage/'. $key. '/name]]'] = $name;
+
+	$texts['[[/template/page-contact/hero/title]]'] = 'Zebrafink';
+	\Nino\Filesystem::putFileContent( $site, '/text/'. $locale. '.php', $texts );
+}
+
+$site['/nino/http/routes']['GET://imprint'] = [ 'uri' => '/imprint', 'body' => '[template /templates/page-legal-imprint]' ];
+
+$hits = builderHits( builderFound( $site, 'kont' ) );
+
+check( 'the page Kontakt is found by "kont" in the working language: its name, its address and the part of the address that opens it in the panel, and no mark of another language',
+	count( $hits ) === 1 && $hits[0]['label'] === 'Kontakt' && $hits[0]['hint'] === '/contact' && $hits[0]['tab'] === 'builder' && $hits[0]['parts'] === [ 'contact' ] && $hits[0]['locale'] === '' );
+check( 'what a hit names as its part opens the page: the panel reads the part as the name of the template', ( static function() use ( &$site, $hits ): bool {
+
+	[ $status, $open ] = builderCall( $site, 'builder/open', [ 'template' => 'page-'. $hits[0]['parts'][0] ] );
+
+	return $status === 200 && is_array( $open['tree'] ?? null ) === true;
+} )() );
+check( 'the text of a page is not looked in: a word that only a block of the page has finds no page', builderHits( builderFound( $site, 'zebrafink' ) ) === [] );
+
+$only = builderHits( builderFound( $site, 'home' ) );
+
+check( 'a page that only the name of another language finds carries the code of that language, and the name it was found by',
+	count( $only ) === 1 && $only[0]['label'] === 'Home' && $only[0]['locale'] === 'en_US' && $only[0]['parts'] === [ 'home' ] );
+check( 'the same query in the other working language finds it as a hit of the working language',
+	( static function() use ( &$site ): bool {
+
+		$hits = builderHits( builderFound( $site, 'home', 'en_US' ) );
+
+		return count( $hits ) === 1 && $hits[0]['label'] === 'Home' && $hits[0]['locale'] === '';
+	} )() );
+
+$marked = builderHits( builderFound( $site, 'impressum' ) );
+
+check( 'markup in the name of a page is a text of the hit: it is sent as it is written, never as markup',
+	count( $marked ) === 1 && $marked[0]['label'] === '<script>x</script>Impressum' );
+
+// A file that no slot reads and that is older than the time uploads are kept: what the list of the panel takes away
+$picture = '/images/template/page-contact/probe/probe.s0123456789ab.1x1.svg';
+\Nino\Filesystem::putFileContent( $site, $picture, '<svg xmlns="http://www.w3.org/2000/svg"/>' );
+touch( \Nino\Filesystem::path( $site, $picture ), time() - 30 * 86400 );
+builderFound( $site, 'kont' );
+builderFound( $site, 'home' );
+check( 'a search takes no picture away: the file nobody reads is there after the pages were found', is_file( \Nino\Filesystem::path( $site, $picture ) ) === true );
+builderCall( $site, 'builder/list' );
+check( 'the file of that check is one the list takes away, which is what makes the check one', is_file( \Nino\Filesystem::path( $site, $picture ) ) === false );
+
+// The step of work: the door alone gives the content, an account described below the scope that holds none of the steps has none, and without the door there is no panel
+builderAccount( $site, 'nostep@example.com', [ '/_admin/builder/manage', '/_admin/builder/other/x' ] );
+check( 'an account with the door and no step of work gets no group of the Builder, where the list says it has no right', builderHits( builderFound( $site, 'kont' ) ) === [] && builderCall( $site, 'builder/list' )[0] === 403 );
+builderAccount( $site, 'nodoor@example.com', [ '/_admin/text/manage' ] );
+check( 'an account without the door gets no group of the Builder', builderHits( builderFound( $site, 'kont' ) ) === [] );
+builderAccount( $site, 'content@example.com', [ '/_admin/builder/manage', '/_admin/builder/content/edit' ] );
+check( 'an account with the door and the step of the content gets the group', count( builderHits( builderFound( $site, 'kont' ) ) ) === 1 );
+
 // The script of the panel has three suites of its own - the model, the list and the view that makes a page, and the surface of a page that is worked on - which run where node is
 $node = function_exists( 'shell_exec' ) === true ? trim( (string) @shell_exec( 'command -v node 2>/dev/null' ) ) : '';
 

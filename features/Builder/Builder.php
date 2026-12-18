@@ -155,6 +155,18 @@ namespace Nino\Modules {
 		}
 
 		/**
+		 *	Whether the signed-in account has a step of work of at least $least: the rule of the gate of every action of the panel and of what the search of the workbench finds
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		int				$least				LEVEL_CONTENT, LEVEL_BUILD or LEVEL_DESIGN
+		 *
+		 *	@return 	bool
+		 */
+		public static function reaches( array &$appData, int $least ): bool {
+			return self::level( $appData ) >= $least;
+		}
+
+		/**
 		 *	Whether the signed-in account is offered what is left out of the choice and may put it in: it holds the right HIDDEN, the permission of the panel or of the site covering it. It is no step
 		 *	of work: level() does not read it, and it is asked after the step has let the account in
 		 *
