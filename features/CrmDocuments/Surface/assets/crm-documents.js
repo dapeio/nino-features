@@ -684,24 +684,6 @@
 	};
 
 	/**
-	 *	The mark of a new draft: 32 hexadecimal characters that are made once, when the editor of the draft is opened, and posted with every save of the draft until an answer has said which document it is. A save whose answer was lost is stored all the same;
-	 *	the server makes a draft once for a mark, so that the save that follows meets it and makes no second one. A browser without a source of random numbers has no mark: the draft is saved, as it is saved by a server that does not know the mark, and what was lost is made twice
-	 *
-	 *	@return		{string}
-	 */
-	const newMark = function() {
-
-		if( wn.crypto === undefined || wn.crypto === null || typeof wn.crypto.getRandomValues !== 'function' )
-			return '';
-
-		let mark = '';
-
-		Array.from( wn.crypto.getRandomValues( new Uint8Array( 16 ) ) ).forEach( function( byte ) { mark += ( byte < 16 ? '0' : '' )+ byte.toString( 16 ) } );
-
-		return mark;
-	};
-
-	/**
 	 *	A draft of the editor for a document that is not made yet
 	 *
 	 *	@param		{string}	category
@@ -718,7 +700,7 @@
 			id : 0, category : category, vat_mode : settings.vat_mode, client_id : '', parent_id : offer || '', date : day,
 			due_date : category === 'invoice' ? daysAfter( day, settings.payment_days ) : '', valid_until : category === 'offer' ? daysAfter( day, settings.offer_days ) : '',
 			period_from : '', period_to : '', template_key : '', inputs : {}, reverse_charge : false, title : '', notes : '', project : '', buyer_reference : '', erechnung : null, division : null, divisionChosen : false,
-			lines : [], updated : '', version : 0, dirty : false, rev : 0, before : null, templates : [], mark : newMark(),
+			lines : [], updated : '', version : 0, dirty : false, rev : 0, before : null, templates : [],
 		};
 	};
 
@@ -778,9 +760,6 @@
 		}
 		else {
 			data.category = draft.category;
-
-			if( typeof draft.mark === 'string' && draft.mark !== '' )
-				data.mark = draft.mark;
 		}
 
 		if( draft.category === 'contract' )
@@ -815,57 +794,6 @@
 			data.buyer_reference = draft.buyer_reference;
 
 		return data;
-	};
-
-	/**
-	 *	Whether a document as the server stores it is what a save posted: the same fields, each taken as the server takes it - a text without the characters that show nothing and in the normal form C, a title, a line text and a buyer reference trimmed as well, an input
-	 *	not (the server keeps the blanks at the ends of an input), a number by what it is worth. A save whose answer was lost is stored all the same, and the next save meets it as if it were the write of another window; this tells the one from the other. Where it cannot say that they are the same, they are not
-	 *
-	 *	@param		{Object}	stored					The document of the answer of the server
-	 *	@param		{Object|null}	sent				What payloadOf() gave for the save
-	 *	@param		{Array}		templates				The templates of the draft, which say its inputs
-	 *
-	 *	@return		{boolean}
-	 */
-	const holds = function( stored, sent, templates ) {
-
-		if( sent === null || stored === null || typeof stored !== 'object' || Array.isArray( stored.lines ) === false || ( stored.inputs !== null && typeof stored.inputs !== 'object' ) )
-			return false;
-
-		const mine = Object.assign( draftOf( stored ), { templates : templates, divisionChosen : true } );
-		const theirs = payloadOf( mine );
-		const kept = function( value ) { return String( value ?? '' ).replace( INVISIBLE, '' ).normalize( 'NFC' ) };
-		const plain = function( value ) { return phpTrim( kept( value ) ) };
-
-		return Object.keys( sent ).every( function( key ) {
-
-			if( key === 'id' || key === 'version' || key === 'mark' )
-				return true;
-
-			// The kind of a draft is what it was made with
-			if( key === 'category' )
-				return stored.category === sent.category;
-
-			if( key === 'lines' )
-				return Array.isArray( theirs.lines ) === true && theirs.lines.length === sent.lines.length && sent.lines.every( function( line, at ) {
-
-					const other = theirs.lines[at];
-					const a = valuesOf( line );
-					const b = valuesOf( other );
-
-					// A reverse charge takes the rate of every line to nothing, whatever the line says
-					return a.valid === true && b.valid === true && a.qty === b.qty && a.price_net === b.price_net && ( sent.reverse_charge === true || line.vat_rate === other.vat_rate )
-						&& [ 'title', 'description', 'unit', 'unit_code' ].every( function( field ) { return plain( line[field] ) === plain( other[field] ) } );
-				} );
-
-			if( key === 'inputs' )
-				return Object.keys( sent.inputs ).every( function( name ) { return kept( sent.inputs[name] ) === kept( ( theirs.inputs || {} )[name] ) } );
-
-			if( typeof sent[key] === 'boolean' )
-				return sent[key] === theirs[key];
-
-			return plain( sent[key] ) === plain( theirs[key] );
-		} );
 	};
 
 	/**
@@ -1576,7 +1504,6 @@
 
 			if( again.ok === true ) {
 				again.body.tab = view.tab;
-				again.body.lost = view.lost;
 
 				// What was typed in the notes and not stored is in the document that is drawn: typed on the tab of the notes, or held while another tab is open. It is saved from the version it was typed on, so that a write of another window since
 				// is met with the question which text stands and nothing is overwritten
@@ -2286,9 +2213,9 @@
 	};
 
 	/**
-	 *	The notes of a finalised document. They are written from the version that was read, as a draft is: where they were written in another window since, the server answers with what it stores and nothing is overwritten. A save whose answer
-	 *	was lost is stored all the same, and the next save meets it: what the server stores being the text that was sent, that is no write of another window and the save goes on. Where the text is another one, both versions are on the screen and the
-	 *	person says which stands - what was typed is dropped by one of the two buttons only. A click on another tab does not drop it: the text stands in the field when the tab is opened a second time, and it is saved or decided from there
+	 *	The notes of a finalised document. They are written from the version that was read, as a draft is: where they were written in another window since, the server answers with what it stores and nothing is overwritten. What the server stores being
+	 *	the text that was sent, that is no write of another window and nothing is asked. Where the text is another one, both versions are on the screen and the person says which stands -
+	 *	what was typed is dropped by one of the two buttons only. A click on another tab does not drop it: the text stands in the field when the tab is opened a second time, and it is saved or decided from there
 	 *
 	 *	@param		{Object}	inner
 	 *	@param		{Object}	view
@@ -2306,10 +2233,6 @@
 
 		view.kept = null;
 		view.typed = function() { return area.value };
-
-		// The texts of the saves whose answer did not say they were stored: where the server stores one of them, it was stored by this window. The list stays with the document that is open, over a change of tab and over a second reading of the document
-		if( Array.isArray( view.lost ) === false )
-			view.lost = [];
 
 		const take = function( stored ) {
 			view.document.notes = stored.notes;
@@ -2359,7 +2282,6 @@
 				running = false;
 
 				if( answer.ok === true ) {
-					view.lost = [];
 					take( answer.body.document );
 					kit.clear( between );
 					kit.refresh();
@@ -2371,26 +2293,17 @@
 
 				if( answer.status === 409 && stored !== null && answer.body.code === 'crm_documents_notes_changed' ) {
 
-					// What is stored is what this window sent: nothing was written elsewhere, and nothing is lost
-					if( stored.notes === text || view.lost.includes( stored.notes ) === true ) {
-						view.lost = [];
+					// What is stored is the text this window sends: nothing to decide
+					if( stored.notes === text ) {
 						take( stored );
 						kit.clear( between );
-
-						if( area.value !== stored.notes )
-							save();
-						else
-							kit.toast( kit.t( 'doc.notes-done' ) );
-
+						kit.toast( kit.t( 'doc.notes-done' ) );
 						return;
 					}
 
 					decide( stored, answer );
 					return;
 				}
-
-				if( view.lost.includes( text ) === false )
-					view.lost.push( text );
 
 				inner.failed( answer, 'doc.error-save' );
 			} );
@@ -2767,7 +2680,6 @@
 
 		own.saving = false;
 		own.stale = false;
-		own.before = null;
 		own.queued = false;
 		own.loud = false;
 		own.running = Promise.resolve( false );
@@ -2912,27 +2824,7 @@
 					return false;
 
 				const loud = own.loud === true || quiet !== true;
-				const stored = codeOf( answer ) === 'crm_documents_draft_changed' && answer.body.document !== null && typeof answer.body.document === 'object' ? answer.body.document : null;
-				let saved = answer.ok === true ? answer.body.document : null;
-
-				// A save whose answer was lost is stored all the same, and the next one names the version it had before: it meets its own write. The server says what is stored, and where that is what was posted - by this save, or by the save before
-				// whose answer did not come - nothing was written elsewhere and nothing is lost. What is stored being another text is the write of another window
-				if( stored !== null && holds( stored, posted, draft.templates ) === true )
-					saved = stored;
-				else if( stored !== null && holds( stored, own.before, draft.templates ) === true ) {
-
-					own.before = null;
-					own.queued = false;
-					own.loud = false;
-					draft.version = stored.version ?? draft.version;
-					draft.updated = stored.updated;
-					draft.erechnung = stored.erechnung || null;
-
-					if( answer.body.credit_before !== undefined )
-						draft.before = beforeOf( answer.body.credit_before );
-
-					return save( loud === false );
-				}
+				const saved = answer.ok === true ? answer.body.document : null;
 
 				if( saved === null ) {
 
@@ -2944,9 +2836,6 @@
 						return false;
 					}
 
-					// The answer did not say whether it was stored
-					own.before = posted;
-
 					// What was refused is the state that was sent. The person typed on since - a position was taken out, a text was cut - and the sentence would name a position that is no longer there: the state that stands is sent instead
 					if( sent !== draft.rev )
 						return save( loud === false );
@@ -2957,22 +2846,6 @@
 					// The head says why, whether or not the person asked for the save
 					showSaved();
 					savedAt.textContent = kit.t( 'doc.editor-changed' )+ ' - '+ kit.errorText( answer, 'doc.error-save' );
-
-					return false;
-				}
-
-				const lostSend = own.before;
-
-				own.before = null;
-
-				// A new draft that met a draft which holds neither what was sent nor the save whose answer was lost was written by another window since: nothing is saved over it from here, the draft that is stored is the address,
-				// and the person decides in the view of a conflict
-				if( answer.body.replayed === true && holds( saved, posted, draft.templates ) !== true && ( lostSend === null || holds( saved, lostSend, draft.templates ) !== true ) ) {
-
-					draft.id = saved.id;
-					draft.version = saved.version ?? draft.version;
-					wn.history.replaceState( null, '', '#draft-'+ saved.id );
-					conflict( { ok : false, status : 409, handled : false, body : { error : 'the draft was written in another window', code : 'crm_documents_draft_changed' } } );
 
 					return false;
 				}
@@ -2996,9 +2869,8 @@
 				if( answer.body.credit_before !== undefined )
 					draft.before = beforeOf( answer.body.credit_before );
 
-				// The state that was sent is stored; a later one is not. A new draft that met the draft of a save whose answer was lost holds what that save wrote: where that is not what was sent, what was sent is not stored and follows
-				// as a save of the draft by its id
-				const current = sent === draft.rev && ( answer.body.replayed !== true || holds( saved, posted, draft.templates ) === true );
+				// The state that was sent is stored; a later one is not
+				const current = sent === draft.rev;
 
 				draft.dirty = current === false;
 				form.dirty = current === false;
