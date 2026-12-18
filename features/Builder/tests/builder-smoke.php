@@ -1369,7 +1369,7 @@ foreach( Tree::read( $site, builderTreeSource( $site ) ) as $node )
 
 check( 'a block that is put in as one of its variants carries the key of its block and the name of the variant at its root, and the one that is put in as block.tpl has no variant - saved, the page has the template of each, and the blocks are told by their marks when the page is opened',
 	$variantsSaved === 200 && ( $marks[$right['id']] ?? null ) === [ 'block' => 'split-image-text', 'variant' => 'image-right' ] && ( $marks[$bare['id']] ?? null ) === [ 'block' => 'hero-full', 'variant' => 'plain' ] && ( $marks[$full['id']] ?? null ) === [ 'block' => 'hero-full', 'variant' => '' ]
-	&& str_contains( builderTreeSource( $site ), '[section-wrap id="'. $bare['id']. '" block="hero-full" variant="plain" ground="dark" image="~background" dim height="100" picture="off"]' ) === true && str_contains( builderTreeSource( $site ), '[section-wrap id="'. $full['id']. '" block="hero-full" ground="dark"' ) === true
+	&& str_contains( builderTreeSource( $site ), '[section-wrap id="'. $bare['id']. '" block="hero-full" variant="plain" ground="dark" image="~background" height="100" picture="off"]' ) === true && str_contains( builderTreeSource( $site ), '[section-wrap id="'. $full['id']. '" block="hero-full" ground="dark"' ) === true
 	&& array_column( array_filter( $reopened['variants'], static fn( array $entry ): bool => ( $entry['key'] ?? '' ) === 'hero-full' ), 'current' ) === [ 'plain', '' ] && $tileOk === 200 && $tileNone === 404 && $blockNone === 404 );
 
 check( 'a copy of a block that was put in keeps its marks: the key of the block and the variant, whatever the id of the copy is',

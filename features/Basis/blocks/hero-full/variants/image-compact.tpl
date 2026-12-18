@@ -1,4 +1,4 @@
-[section-wrap id="hero" ground="dark" image="~background" dim height="60"]
+[section-wrap id="hero" ground="dark" image="~background" height="60"]
 	[section-row]
 		[section-col]
 			[section-title ~title tag="h1" size="xl"]
