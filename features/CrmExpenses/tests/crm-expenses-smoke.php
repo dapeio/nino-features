@@ -1467,8 +1467,8 @@ check( 'the sums are of the entries that were filtered: by kind, by category, by
 	&& ( $sums( [ 'division' => 'alpha' ] )['sums'] ?? [] ) === [ 'expenses' => 701, 'income' => 30000, 'count' => 2 ] && ( $sums( [ 'category' => 'assets' ] )['sums'] ?? [] ) === [ 'expenses' => 0, 'income' => 0, 'count' => 1 ] );
 check( 'a division of "" is the entries with none, and no division in the post is all of them', count( (array) ( $sums( [ 'division' => '' ] )['rows'] ?? [] ) ) === 8 && count( (array) ( $sums( [] )['rows'] ?? [] ) ) === 10 && count( (array) ( $sums( [ 'division' => 'beta' ] )['rows'] ?? [ 1 ] ) ) === 0 );
 check( 'another year is another list: its entries and its sums', ( ceBody( $w7, $o7, 'crm-expenses/list', [ 'year' => 2028 ] )['sums'] ?? [] ) === [ 'expenses' => 700, 'income' => 0, 'count' => 1 ] && ( ceBody( $w7, $o7, 'crm-expenses/list', [ 'year' => '2029' ] ) ) === [ 'rows' => [], 'sums' => [ 'expenses' => 0, 'income' => 0, 'count' => 0 ] ] );
-check( 'the one function that counts is Entries::sums(): the sums of the list are what it says of the rows - and a row of a category that is none counts for nothing', $list['sums'] === \Nino\Modules\CrmExpenses\Entries::sums( $rows )
-	&& \Nino\Modules\CrmExpenses\Entries::sums( [ [ 'kind' => 'expense', 'amount' => 100, 'share' => 100, 'category' => 'nonsense', 'state' => 'active' ], [ 'kind' => 'expense', 'amount' => -1001, 'share' => 70, 'category' => 'hospitality', 'state' => 'active' ] ] ) === [ 'expenses' => -701, 'income' => 0, 'count' => 2 ] );
+check( 'the one function that counts is Ledger::sums(): the sums of the list are what it says of the rows - and a row of a category that is none counts for nothing', $list['sums'] === \Nino\Modules\CrmExpenses\Ledger::sums( $rows )
+	&& \Nino\Modules\CrmExpenses\Ledger::sums( [ [ 'kind' => 'expense', 'amount' => 100, 'share' => 100, 'category' => 'nonsense', 'state' => 'active' ], [ 'kind' => 'expense', 'amount' => -1001, 'share' => 70, 'category' => 'hospitality', 'state' => 'active' ] ] ) === [ 'expenses' => -701, 'income' => 0, 'count' => 2 ] );
 
 $found = static fn( string $q ): array => array_column( (array) ( $sums( [ 'q' => $q ] )['rows'] ?? [] ), 'subject' );
 check( 'the search finds a text in the name, the subject, the reference and the number, without the case of the letters - also of an umlaut', $found( 'ÄPFEL' ) === [ 'Essen', 'Äpfel' ] && $found( 'alpha gmbh' ) === [ 'Waren' ] && $found( 'rE-1' ) === [ 'Waren' ] && $found( $made['goods']['number'] ) === [ 'Waren' ] && $found( 'ärztehaus' ) === [ 'Äpfel' ] );
@@ -2646,6 +2646,237 @@ else {
 	chmod( $folderZ, 0755 );
 	check( 'a folder that the web server may not write is told: not writable', $pz[0] === 200 && ( array_column( array_filter( (array) ( $bodyZ['lines'] ?? [] ), static fn( array $line ): bool => $line['key'] === 'expenses-dir' ), 'state' )[0] ?? '' ) === 'unwritable' );
 }
+
+echo "\nThe ledger of a tax year\n";
+
+$ledgerClass = \Nino\Modules\CrmExpenses\Ledger::class;
+
+/**
+ *	The signature of a method as a line: static, the name, each parameter with its type, its reference sign and its default, and the type it returns - what a package that calls into another one has to hold still
+ *
+ *	@param		string		$class
+ *	@param		string		$method
+ *
+ *	@return 	string
+ */
+function ceSignature( string $class, string $method ): string {
+
+	$one = new \ReflectionMethod( $class, $method );
+	$parts = [];
+
+	foreach( $one->getParameters() as $parameter )
+		$parts[] = ( $parameter->hasType() === true ? $parameter->getType(). ' ' : '' ). ( $parameter->isPassedByReference() === true ? '&' : '' ). '$'. $parameter->getName(). ( $parameter->isDefaultValueAvailable() === true ? ' = '. json_encode( $parameter->getDefaultValue() ) : '' );
+
+	return ( $one->isPublic() === true ? 'public ' : '' ). ( $one->isStatic() === true ? 'static ' : '' ). $method. '( '. implode( ', ', $parts ). ' ): '. $one->getReturnType();
+}
+
+check( 'the call into the documents is pinned: Figures::ledger() takes the app data by reference, the year or null and the ids, and answers an array - the income of a year is read from its answer', ceSignature( \Nino\Modules\CrmDocuments\Figures::class, 'ledger' ) === 'public static ledger( array &$appData, ?int $year, array $ids = [] ): array' );
+check( 'the call into the PDF is pinned: Pdf::compose() takes the app data by reference, the template, the data, the options and whether it is a preview, and answers the bytes of the file as a string', ceSignature( \Nino\Modules\Pdf::class, 'compose' ) === 'public static compose( array &$appData, array $template, array $data, array $options, bool $preview ): string' );
+check( 'the one that counts is the ledger: the entries have no sum of their own', method_exists( \Nino\Modules\CrmExpenses\Entries::class, 'sums' ) === false && method_exists( $ledgerClass, 'sums' ) === true && method_exists( $ledgerClass, 'counted' ) === true );
+
+[ $wl, $Sl ] = ceWorld( 'ledger', [ 'basis', 'crm', 'pdf', 'crm-documents', 'crm-expenses' ] );
+
+// The two handovers of the year 2026: the later one is the first row, so that the latest handover is the one of the latest time and not the one of the highest id
+$refused = [];
+
+foreach( [ [ '2026-12-20T10:00:00Z', 'books@example.org' ], [ '2026-11-01T00:00:00Z', 'admin@example.org' ] ] as [ $at, $by ] )
+	$refused[] = ceInsert( $wl, 'handovers', [ 'year' => 2026, 'at' => $at, 'by' => $by, 'entries' => 30, 'income' => 100, 'expenses' => 200 ] );
+
+$old = '2026-06-01T10:00:00Z';
+
+// Each entry: the number, the kind, the category, the amount in cents, the day it was paid, what else is not the default - share, year, state, foreign, created, updated - and how many files it has
+$made = [
+	[ 'B2026-0001', 'expense', 'goods', 10000, '2026-01-10', [], 1 ],
+	[ 'B2026-0002', 'expense', 'services', 25050, '2026-02-03', [], 1 ],
+	[ 'B2026-0003', 'expense', 'goods', -2000, '2026-02-15', [], 1 ],
+	[ 'B2026-0004', 'expense', 'hospitality', 3333, '2026-03-01', [ 'share' => 70, 'foreign_service' => 1 ], 1 ],
+	[ 'B2026-0005', 'expense', 'hospitality', 3333, '2026-03-02', [ 'share' => 70 ], 1 ],
+	[ 'B2026-0006', 'expense', 'hospitality', 3333, '2026-03-03', [ 'share' => 70 ], 1 ],
+	[ 'B2026-0007', 'expense', 'assets', 150000, '2026-03-10', [], 1 ],
+	[ 'B2026-0008', 'expense', 'other', 5000, '2026-03-11', [ 'state' => 'void', 'foreign_service' => 1 ], 1 ],
+	[ 'B2026-0042', 'expense', 'assets', 20000, '2026-03-12', [ 'state' => 'void' ], 1 ],
+	[ 'B2026-0043', 'expense', 'other', 3000, '2025-12-29', [ 'state' => 'void' ], 1 ],
+	[ 'B2026-0009', 'expense', 'supplies', 4000, '2025-12-30', [], 1 ],
+	[ 'B2025-0001', 'expense', 'supplies', 9900, '2026-01-02', [ 'year' => 2025 ], 0 ],
+	[ 'B2026-0011', 'expense', 'it', 1999, '2026-04-05', [ 'foreign_service' => 1 ], 1 ],
+	[ 'B2026-0012', 'expense', 'it', 4901, '2026-05-05', [ 'foreign_service' => 1 ], 0 ],
+	[ 'B2026-0013', 'expense', 'depreciation', 120000, '2026-12-31', [], 0 ],
+	[ 'B2026-0014', 'expense', 'mileage', 8750, '2026-11-30', [], 0 ],
+	[ 'B2026-0015', 'expense', 'telecom', 3000, '2026-06-05', [], 0 ],
+	[ 'B2026-0016', 'expense', 'rent', 60000, '2026-01-31', [], 1 ],
+	[ 'B2026-0017', 'expense', 'rent', 60000, '2026-02-28', [], 1 ],
+	[ 'B2026-0018', 'expense', 'rent', 60000, '2026-03-31', [], 1 ],
+	[ 'B2026-0019', 'expense', 'vat-paid', 45000, '2026-07-10', [], 1 ],
+	[ 'B2026-0020', 'expense', 'travel', 12345, '2026-08-01', [], 1 ],
+	[ 'B2026-0021', 'expense', 'hospitality', 5, '2026-08-02', [ 'share' => 70 ], 1 ],
+	[ 'B2026-0022', 'expense', 'hospitality', -1001, '2026-08-03', [ 'share' => 70 ], 1 ],
+	[ 'B2026-0023', 'income', 'income', 30000, '2026-02-20', [], 1 ],
+	[ 'B2026-0024', 'income', 'income', 15000, '2026-09-09', [], 0 ],
+	[ 'B2026-0025', 'income', 'vat-refund', 8000, '2026-10-01', [], 1 ],
+	[ 'B2026-0026', 'income', 'vat-refund', -1000, '2026-10-15', [], 1 ],
+	[ 'B2026-0027', 'income', 'private-use', 20000, '2026-12-31', [], 0 ],
+	[ 'B2026-0028', 'income', 'asset-sale', 50000, '2026-11-11', [], 1 ],
+	[ 'B2026-0029', 'income', 'income', 7777, '2026-09-10', [ 'state' => 'void' ], 0 ],
+	[ 'B2026-0030', 'income', 'income', 1000, '2027-01-03', [], 1 ],
+	[ 'B2026-0031', 'expense', 'other', 1001, '2026-09-20', [ 'share' => 50 ], 2 ],
+	// The entries that are measured against the handovers (the latest at 2026-12-20T10:00:00Z, the earlier at 2026-11-01T00:00:00Z); each has a file, so that none of them is listed as one that lacks it
+	[ 'B2026-0032', 'expense', 'supplies', 6000, '2026-11-15', [ 'created' => '2026-11-15T09:00:00Z', 'updated' => '2026-11-15T09:00:00Z' ], 1 ],
+	[ 'B2026-0033', 'expense', 'supplies', 700, '2026-12-21', [ 'created' => '2026-12-21T08:00:00Z', 'updated' => '2026-12-21T08:00:00Z' ], 1 ],
+	[ 'B2026-0034', 'expense', 'supplies', 800, '2026-12-01', [ 'updated' => '2026-12-22T08:00:00Z' ], 1 ],
+	[ 'B2026-0035', 'expense', 'supplies', 900, '2026-12-02', [ 'state' => 'void', 'updated' => '2026-12-22T08:00:00Z' ], 1 ],
+	[ 'B2026-0036', 'expense', 'supplies', 1100, '2026-12-20', [ 'created' => '2026-12-20T10:00:00Z', 'updated' => '2026-12-20T10:00:00Z' ], 1 ],
+	[ 'B2026-0037', 'expense', 'supplies', 1200, '2026-12-20', [ 'created' => '2026-12-20T10:00:01Z', 'updated' => '2026-12-20T10:00:01Z' ], 1 ],
+	[ 'B2026-0038', 'expense', 'supplies', 1300, '2026-12-03', [ 'updated' => '2026-12-20T10:00:00Z' ], 1 ],
+	[ 'B2026-0040', 'expense', 'supplies', 1500, '2026-12-23', [ 'state' => 'void', 'created' => '2026-12-23T08:00:00Z', 'updated' => '2026-12-23T08:00:00Z' ], 1 ],
+	[ 'B2026-0041', 'expense', 'supplies', 1600, '2026-11-16', [ 'created' => '2026-11-15T09:00:00Z', 'updated' => '2026-12-10T09:00:00Z' ], 1 ],
+];
+
+foreach( $made as [ $number, $kind, $category, $amount, $paid, $over, $files ] ) {
+
+	$year = (int) ( $over['year'] ?? ( $number === 'B2026-0009' ? 2026 : substr( $number, 1, 4 ) ) );
+	$refused[] = ceInsert( $wl, 'entries', ceEntry( array_merge( [ 'number' => $number, 'kind' => $kind, 'category' => $category, 'amount' => $amount, 'paid_on' => $paid, 'year' => $year, 'subject' => 'Entry '. $number, 'created' => $old, 'updated' => $old ], $over ) ) );
+	$id = (int) ceRows( $wl, 'SELECT id FROM entries WHERE number = \''. $number. '\'' )[0]['id'];
+
+	for( $at = 1; $at <= $files; $at++ )
+		$refused[] = ceInsert( $wl, 'entry_files', [ 'entry_id' => $id, 'path' => '/data/crm/receipts/'. $year. '/'. $number. '-'. $at. '.pdf', 'sha256' => str_repeat( 'c', 64 ), 'bytes' => 100 + $at, 'type' => 'pdf', 'name' => $number. '-'. $at. '.pdf', 'created' => $old ] );
+}
+
+// The invoices, the offer, the draft and the credit notes: rows of the tables of the documents, the way the documents write them - the client is frozen into client_json, the day of the payment is paid_at
+$a = ceRequest( $wl, $Sl['books@example.org'] );
+$client = \Nino\Modules\Crm\Clients::add( $a, [ 'company' => 'Probe GmbH', 'email' => 'probe@example.org' ] );
+\Nino\Modules\Crm\Db::close( $a );
+$clientId = (int) ( is_array( $client ) === true ? $client['id'] : 0 );
+$documents = [
+	// number, category, state, date, paid_at, gross, division
+	[ 'INV-2026-001', 'invoice', 'paid', '2026-01-15', '2026-01-20T00:00:00Z', 119000, 'alpha' ],
+	[ 'INV-2026-002', 'invoice', 'paid', '2026-03-02', '2026-06-10T00:00:00Z', 59500, '' ],
+	[ 'INV-2025-099', 'invoice', 'paid', '2025-12-31', '2026-01-05T00:00:00Z', 23800, '' ],
+	[ 'INV-2026-050', 'invoice', 'paid', '2026-12-20', '2027-01-08T00:00:00Z', 11900, '' ],
+	[ 'INV-2026-010', 'invoice', 'cancelled', '2026-05-05', '2026-05-20T00:00:00Z', 35700, '' ],
+	[ 'INV-2026-020', 'invoice', 'sent', '2026-06-01', null, 47600, '' ],
+	[ 'INV-2026-040', 'invoice', 'paid', '2026-12-31', '2026-12-31T23:59:59Z', 5950, '' ],
+	[ 'INV-2026-001B', 'invoice', 'paid', '2026-01-01', '2025-12-31T23:30:00Z', 4000, '' ],
+	[ '', 'invoice', 'draft', '2026-02-02', '2026-02-02T00:00:00Z', 99999, '' ],
+	[ 'OFR-2026-001', 'offer', 'accepted', '2026-04-04', '2026-04-04T00:00:00Z', 77700, '' ],
+	[ 'CR-2026-001', 'credit', 'sent', '2026-05-06', null, -35700, '' ],
+	[ 'CR-2025-001', 'credit', 'sent', '2025-12-15', null, -1000, '' ],
+];
+
+foreach( $documents as [ $number, $category, $state, $date, $paid, $gross, $division ] )
+	$refused[] = ceInsert( $wl, 'documents', [ 'category' => $category, 'client_id' => $clientId, 'number' => $number === '' ? null : $number, 'state' => $state, 'date' => $date, 'vat_mode' => 'small_business', 'net' => $gross, 'vat' => 0, 'gross' => $gross, 'client_json' => json_encode( [ 'company' => 'Kunde A' ] ), 'paid_at' => $paid, 'division' => $division, 'created' => $date. 'T08:00:00Z', 'updated' => $date. 'T08:00:00Z' ] );
+
+check( 'the rows of the world are taken by the tables: two handovers, 42 entries of the project, their files, the invoices, the offer, the draft and the credit notes', array_filter( $refused ) === [] && $clientId > 0 && count( ceRows( $wl, 'SELECT id FROM entries' ) ) === 42 && count( ceRows( $wl, 'SELECT id FROM documents' ) ) === 12 );
+
+$al = ceRequest( $wl, $Sl['books@example.org'] );
+$year = \Nino\Modules\CrmExpenses\Ledger::year( $al, 2026 );
+$ordered = array_column( $year['entries'], 'number' );
+ceQuiet( 'no warning or notice of PHP was raised by the ledger' );
+
+check( 'the year has the fields the docblock names, in that order', array_keys( $year ) === [ 'year', 'invoices', 'credits', 'entries', 'income', 'expenses', 'result', 'assets', 'foreign', 'missing', 'shifted', 'handover' ] && $year['year'] === 2026 );
+
+// Entries of the year 2026 by the day of the payment and then the number: B2026-0009 was paid on 2025-12-30 and counts in 2026, B2026-0030 was paid on 2027-01-03 and counts in 2026, B2025-0001 was paid in 2026 and counts in 2025 and is not here
+check( 'the entries are the ones that name the year, whatever the day of the payment is, cancelled ones included, by the day of the payment and then the number',
+	$ordered === [ 'B2026-0043', 'B2026-0009', 'B2026-0001', 'B2026-0016', 'B2026-0002', 'B2026-0003', 'B2026-0023', 'B2026-0017', 'B2026-0004', 'B2026-0005', 'B2026-0006', 'B2026-0007', 'B2026-0008', 'B2026-0042', 'B2026-0018', 'B2026-0011', 'B2026-0012', 'B2026-0015', 'B2026-0019', 'B2026-0020', 'B2026-0021', 'B2026-0022',
+		'B2026-0024', 'B2026-0029', 'B2026-0031', 'B2026-0025', 'B2026-0026', 'B2026-0028', 'B2026-0032', 'B2026-0041', 'B2026-0014', 'B2026-0034', 'B2026-0035', 'B2026-0038', 'B2026-0036', 'B2026-0037', 'B2026-0033', 'B2026-0040', 'B2026-0013', 'B2026-0027', 'B2026-0030' ] );
+
+// What each entry counts for, in cents: 3333 x 70 / 100 = 2333,1 -> 2333 for each of three entries (6999, not 7000 of 9999 x 70 percent); 5 x 70 / 100 = 3,5 -> 4; -1001 x 70 / 100 = -700,7 -> -701; 1001 x 50 / 100 = 500,5 -> 501;
+// the assets and the cancelled entries 0; the rest counts with its amount
+$counted = array_column( $year['entries'], 'counted', 'number' );
+check( 'each entry counts as the rule says: its share rounded half away from zero for the entry, a refund as a negative, 0 for the assets and for a cancelled entry',
+	$counted === [ 'B2026-0043' => 0, 'B2026-0009' => 4000, 'B2026-0001' => 10000, 'B2026-0016' => 60000, 'B2026-0002' => 25050, 'B2026-0003' => -2000, 'B2026-0023' => 30000, 'B2026-0017' => 60000, 'B2026-0004' => 2333, 'B2026-0005' => 2333, 'B2026-0006' => 2333, 'B2026-0007' => 0, 'B2026-0008' => 0, 'B2026-0042' => 0, 'B2026-0018' => 60000,
+		'B2026-0011' => 1999, 'B2026-0012' => 4901, 'B2026-0015' => 3000, 'B2026-0019' => 45000, 'B2026-0020' => 12345, 'B2026-0021' => 4, 'B2026-0022' => -701, 'B2026-0024' => 15000, 'B2026-0029' => 0, 'B2026-0031' => 501, 'B2026-0025' => 8000, 'B2026-0026' => -1000, 'B2026-0028' => 50000,
+		'B2026-0032' => 6000, 'B2026-0041' => 1600, 'B2026-0014' => 8750, 'B2026-0034' => 800, 'B2026-0035' => 0, 'B2026-0038' => 1300, 'B2026-0036' => 1100, 'B2026-0037' => 1200, 'B2026-0033' => 700, 'B2026-0040' => 0, 'B2026-0013' => 120000, 'B2026-0027' => 20000, 'B2026-0030' => 1000 ] );
+
+// The latest handover is at 2026-12-20T10:00:00Z (the row with the lower id: the earlier one is at 2026-11-01). Created after it: new. Created at its second: handed over. Written after it: changed, or voided where it is cancelled; written at its second: as handed over. A cancelled entry that was made after it is new.
+$since = array_filter( array_column( $year['entries'], 'since', 'number' ), static fn( string $word ): bool => $word !== '' );
+check( 'since is measured against the latest handover of the year: an entry made after it is new, one written after it is changed or voided, and an entry made or written in the second of the handover, or before it, is as it was handed over - also one the earlier handover did not have',
+	$since === [ 'B2026-0034' => 'changed', 'B2026-0035' => 'voided', 'B2026-0037' => 'new', 'B2026-0033' => 'new', 'B2026-0040' => 'new' ] );
+check( 'an entry made one second after the handover is new and one made in its second is not: the second of a handover belongs to what was handed over', $since['B2026-0037'] === 'new' && array_key_exists( 'B2026-0036', $since ) === false && array_key_exists( 'B2026-0038', $since ) === false );
+
+$byNumber = array_column( $year['entries'], null, 'number' );
+check( 'an entry has the fields of the entry as Entries::shape() gives them, then counted, its files and since - and no mark of a draft',
+	array_keys( $byNumber['B2026-0031'] ) === [ 'id', 'number', 'kind', 'paid_on', 'receipt_date', 'year', 'amount', 'category', 'share', 'party', 'subject', 'reference', 'foreign_service', 'division', 'note', 'state', 'version', 'created', 'updated', 'counted', 'files', 'since' ] );
+check( 'the files of an entry are its rows by id, each with its id, type, bytes, name, path and checksum; an entry with none has an empty list',
+	array_column( $byNumber['B2026-0031']['files'], 'name' ) === [ 'B2026-0031-1.pdf', 'B2026-0031-2.pdf' ] && array_keys( $byNumber['B2026-0031']['files'][1] ) === [ 'id', 'type', 'bytes', 'name', 'path', 'sha256' ] && $byNumber['B2026-0031']['files'][1]['bytes'] === 102
+	&& $byNumber['B2026-0031']['files'][1]['path'] === '/data/crm/receipts/2026/B2026-0031-2.pdf' && $byNumber['B2026-0012']['files'] === [] && $byNumber['B2026-0031']['files'][0]['id'] < $byNumber['B2026-0031']['files'][1]['id'] );
+
+// The invoices paid in 2026, by the day of the payment and then the number - INV-2026-002 is older than INV-2026-010 and was paid after it. INV-2025-099 was made on 2025-12-31 and paid on 2026-01-05: it counts in 2026. INV-2026-050 was made in 2026 and paid in 2027 and INV-2026-001B was paid at 23:30 UTC on 2025-12-31: not in 2026.
+// The cancelled invoice INV-2026-010 counts with its gross. The draft and the offer have a day of payment and count for nothing; the credit notes are not invoices.
+check( 'the invoices are the ones paid in the year, by the day of the payment: one made in the year before and paid in this one is in, one made in this year and paid in the next one is out, a cancelled one that was paid is in with its gross, and no offer, draft or credit note is',
+	$year['invoices'] === [
+		[ 'number' => 'INV-2025-099', 'paid_at' => '2026-01-05', 'date' => '2025-12-31', 'client_title' => 'Kunde A', 'gross' => 23800, 'state' => 'paid', 'division' => '' ],
+		[ 'number' => 'INV-2026-001', 'paid_at' => '2026-01-20', 'date' => '2026-01-15', 'client_title' => 'Kunde A', 'gross' => 119000, 'state' => 'paid', 'division' => 'alpha' ],
+		[ 'number' => 'INV-2026-010', 'paid_at' => '2026-05-20', 'date' => '2026-05-05', 'client_title' => 'Kunde A', 'gross' => 35700, 'state' => 'cancelled', 'division' => '' ],
+		[ 'number' => 'INV-2026-002', 'paid_at' => '2026-06-10', 'date' => '2026-03-02', 'client_title' => 'Kunde A', 'gross' => 59500, 'state' => 'paid', 'division' => '' ],
+		[ 'number' => 'INV-2026-040', 'paid_at' => '2026-12-31', 'date' => '2026-12-31', 'client_title' => 'Kunde A', 'gross' => 5950, 'state' => 'paid', 'division' => '' ],
+	] );
+check( 'the credit notes are the ones dated in the year, with their negative gross, and they count for nothing', $year['credits'] === [ [ 'number' => 'CR-2026-001', 'date' => '2026-05-06', 'client_title' => 'Kunde A', 'gross' => -35700, 'state' => 'sent', 'division' => '' ] ] );
+
+// Expenses of the active entries that count, in the order of the list of the categories; amount is the sum of the amounts, counted the sum of what each counts for
+// goods 10000 - 2000 = 8000 (2) · services 25050 (1) · depreciation 120000 (1) · rent 3 x 60000 = 180000 (3) · telecom 3000 (1) · travel 12345 (1) · it 1999 + 4901 = 6900 (2)
+// supplies 4000 + 6000 + 700 + 800 + 1100 + 1200 + 1300 + 1600 = 16700 (8; the two cancelled ones are none of it) · vat-paid 45000 (1)
+// hospitality: amount 3 x 3333 + 5 - 1001 = 9003, counted 3 x 2333 + 4 - 701 = 6302 (5) · mileage 8750 (1) · other amount 1001, counted 501 (1)
+check( 'the expenses are the active entries of the categories that count, one line for each category that has some, in the order of the list: the count, the sum of the amounts and the sum of what they count for',
+	$year['expenses']['categories'] === [ 'goods' => [ 'count' => 2, 'amount' => 8000, 'counted' => 8000 ], 'services' => [ 'count' => 1, 'amount' => 25050, 'counted' => 25050 ], 'depreciation' => [ 'count' => 1, 'amount' => 120000, 'counted' => 120000 ], 'rent' => [ 'count' => 3, 'amount' => 180000, 'counted' => 180000 ],
+		'telecom' => [ 'count' => 1, 'amount' => 3000, 'counted' => 3000 ], 'travel' => [ 'count' => 1, 'amount' => 12345, 'counted' => 12345 ], 'it' => [ 'count' => 2, 'amount' => 6900, 'counted' => 6900 ], 'supplies' => [ 'count' => 8, 'amount' => 16700, 'counted' => 16700 ],
+		'vat-paid' => [ 'count' => 1, 'amount' => 45000, 'counted' => 45000 ], 'hospitality' => [ 'count' => 5, 'amount' => 9003, 'counted' => 6302 ], 'mileage' => [ 'count' => 1, 'amount' => 8750, 'counted' => 8750 ], 'other' => [ 'count' => 1, 'amount' => 1001, 'counted' => 501 ] ] );
+// 8000 + 25050 + 120000 + 180000 + 3000 + 12345 + 6900 + 16700 + 45000 + 6302 + 8750 + 501 = 432548 counted; the amounts are the same up to hospitality (9003 for 6302) and other (1001 for 501): 432548 + 2701 + 500 = 435749; 27 entries
+check( 'the total of the expenses is the sum of the lines: the count, the amounts and what they count for', $year['expenses']['total'] === [ 'count' => 27, 'amount' => 435749, 'counted' => 432548 ] );
+
+// Income of the entries: income 30000 + 15000 + 1000 = 46000 (3) · vat-refund 8000 - 1000 = 7000 (2) · asset-sale 50000 (1) · private-use 20000 (1): 123000 (7)
+// Invoices: 23800 + 119000 + 59500 + 35700 + 5950 = 243950 (5). Together 366950 (12)
+check( 'the income has the invoices of the year with their count and sum, the entries of each category of income in the order of the list, and the total of both',
+	$year['income'] === [ 'invoices' => [ 'count' => 5, 'amount' => 243950 ], 'categories' => [ 'income' => [ 'count' => 3, 'amount' => 46000, 'counted' => 46000 ], 'vat-refund' => [ 'count' => 2, 'amount' => 7000, 'counted' => 7000 ], 'asset-sale' => [ 'count' => 1, 'amount' => 50000, 'counted' => 50000 ],
+		'private-use' => [ 'count' => 1, 'amount' => 20000, 'counted' => 20000 ] ], 'total' => [ 'count' => 12, 'amount' => 366950, 'counted' => 366950 ] ] );
+// 366950 - 432548 = -65598: a year may end below nothing
+check( 'the result is the income less the expenses, and may be below nothing', $year['result'] === -65598 );
+check( 'the assets are listed and not summed into the expenses: the active entries of the category that counts for nothing, with their sum', $year['assets'] === [ 'list' => [ [ 'id' => $byNumber['B2026-0007']['id'], 'number' => 'B2026-0007', 'paid_on' => '2026-03-10', 'party' => '', 'subject' => 'Entry B2026-0007', 'amount' => 150000 ] ], 'sum' => 150000 ] && isset( $year['expenses']['categories']['assets'] ) === false );
+// 1999 + 4901 + 3333 (the amount, not the 2333 it counts for) = 10233; the cancelled entry of 5000 that carries the mark is none of it
+check( 'the services bought from abroad are counted and summed with their amounts over the active entries that carry the mark, whatever each counts for', $year['foreign'] === [ 'count' => 3, 'sum' => 10233 ] );
+check( 'the entries that lack a file are the active ones of a category that expects one: a telecom entry, an IT entry and an income that have none are listed; a depreciation, a mileage and a private use that have none are not, nor is a cancelled entry',
+	$year['missing'] === [ [ 'id' => $byNumber['B2026-0012']['id'], 'number' => 'B2026-0012' ], [ 'id' => $byNumber['B2026-0015']['id'], 'number' => 'B2026-0015' ], [ 'id' => $byNumber['B2026-0024']['id'], 'number' => 'B2026-0024' ] ] );
+check( 'the entries whose tax year is not the year of their day are listed: paid on 2025-12-30 and counted in 2026, paid on 2027-01-03 and counted in 2026',
+	$year['shifted'] === [ [ 'id' => $byNumber['B2026-0009']['id'], 'number' => 'B2026-0009', 'paid_on' => '2025-12-30', 'year' => 2026 ], [ 'id' => $byNumber['B2026-0030']['id'], 'number' => 'B2026-0030', 'paid_on' => '2027-01-03', 'year' => 2026 ] ] );
+check( 'the handover is the latest one of the year, the one of the latest time and not the one of the highest id', ( $year['handover']['id'] ?? 0 ) === 1 && ( $year['handover']['at'] ?? '' ) === '2026-12-20T10:00:00Z' && ( $year['handover']['by'] ?? '' ) === 'books@example.org' && array_keys( (array) $year['handover'] ) === [ 'id', 'year', 'at', 'by', 'entries', 'income', 'expenses' ] && $year['handover']['year'] === 2026 );
+
+// The same rows, the other year: B2025-0001 was paid on 2026-01-02 and counts in 2025; the invoice that was paid at 23:30 UTC on 2025-12-31 (the day of a server that is ahead of Germany by an hour is the first of January) is of 2025
+$earlier = \Nino\Modules\CrmExpenses\Ledger::year( $al, 2025 );
+check( 'a year has its own entries and its own invoices: the entry that names 2025 is there and not in 2026 - whatever its day is - and the invoice paid at 23:30 UTC on the last day of 2025 is of 2025, not of the year of its date',
+	array_column( $earlier['entries'], 'number' ) === [ 'B2025-0001' ] && array_column( (array) $earlier['invoices'], 'number' ) === [ 'INV-2026-001B' ] && array_column( $earlier['shifted'], 'number' ) === [ 'B2025-0001' ] && $earlier['handover'] === null
+	&& array_filter( array_column( $earlier['entries'], 'since' ), static fn( string $word ): bool => $word !== '' ) === [] && $earlier['credits'] === [ [ 'number' => 'CR-2025-001', 'date' => '2025-12-15', 'client_title' => 'Kunde A', 'gross' => -1000, 'state' => 'sent', 'division' => '' ] ]
+	&& $earlier['expenses']['total'] === [ 'count' => 1, 'amount' => 9900, 'counted' => 9900 ] && $earlier['income']['total'] === [ 'count' => 1, 'amount' => 4000, 'counted' => 4000 ] && $earlier['result'] === -5900 );
+$none = \Nino\Modules\CrmExpenses\Ledger::year( $al, 2024 );
+check( 'a year with nothing has no entries and no invoices - [] and not null - and sums of 0', $none['entries'] === [] && $none['invoices'] === [] && $none['credits'] === [] && $none['income'] === [ 'invoices' => [ 'count' => 0, 'amount' => 0 ], 'categories' => [], 'total' => [ 'count' => 0, 'amount' => 0, 'counted' => 0 ] ]
+	&& $none['expenses'] === [ 'categories' => [], 'total' => [ 'count' => 0, 'amount' => 0, 'counted' => 0 ] ] && $none['result'] === 0 && $none['assets'] === [ 'list' => [], 'sum' => 0 ] && $none['foreign'] === [ 'count' => 0, 'sum' => 0 ] && $none['missing'] === [] && $none['shifted'] === [] && $none['handover'] === null );
+ceQuiet( 'no warning or notice of PHP was raised by the other years' );
+
+// The cancelled acquisition B2026-0042 (20000) is none of the assets and the cancelled B2026-0043 (paid on 2025-12-29, counted in 2026) is none of the shifted: the lists below name the active ones only
+// The list of the page takes its sums from the ledger: the entries of 2026 are 41 (39 and the two cancelled ones B2026-0042 and B2026-0043), the active ones that count are the same ones the year counts (432548 of expense, 123000 of income) - the invoices are no entries and are not in it
+$list2026 = ceBody( $wl, $Sl['books@example.org'], 'crm-expenses/list', [ 'year' => 2026 ] );
+$listBooks = ceBody( $wl, $Sl['books@example.org'], 'crm-expenses/list', [ 'year' => 2026, 'category' => 'hospitality' ] );
+check( 'the sums of the list are the sums of the ledger: all the entries of the year, and - where a filter keeps some - only those', ( $list2026['sums'] ?? [] ) === [ 'expenses' => 432548, 'income' => 123000, 'count' => 41 ] && ( $listBooks['sums'] ?? [] ) === [ 'expenses' => 6302, 'income' => 0, 'count' => 5 ] );
+// 5 x 70 / 100 = 3,5 -> 4 and -5 x 70 / 100 = -3,5 -> -4: half a cent goes away from zero for a refund as it does for a payment (a floor of 3,5 + 0,5 would make -3)
+check( 'half a cent is rounded away from zero by counted(), for a payment and for a refund alike, and a cancelled entry counts for 0', \Nino\Modules\CrmExpenses\Ledger::counted( [ 'kind' => 'expense', 'amount' => -5, 'share' => 70, 'category' => 'hospitality', 'state' => 'active' ] ) === -4
+	&& \Nino\Modules\CrmExpenses\Ledger::counted( [ 'kind' => 'expense', 'amount' => 5, 'share' => 70, 'category' => 'hospitality', 'state' => 'active' ] ) === 4 && \Nino\Modules\CrmExpenses\Ledger::counted( [ 'kind' => 'expense', 'amount' => 5, 'share' => 70, 'category' => 'hospitality', 'state' => 'void' ] ) === 0 );
+check( 'the one function that counts a set of entries is Ledger::sums(): the sums of the list are what it says of the rows - and a row of a category that is none counts for nothing',
+	$list2026['sums'] === \Nino\Modules\CrmExpenses\Ledger::sums( (array) $list2026['rows'] ) && \Nino\Modules\CrmExpenses\Ledger::sums( [ [ 'kind' => 'expense', 'amount' => 100, 'share' => 100, 'category' => 'nonsense', 'state' => 'active' ], [ 'kind' => 'expense', 'amount' => -1001, 'share' => 70, 'category' => 'hospitality', 'state' => 'active' ] ] ) === [ 'expenses' => -701, 'income' => 0, 'count' => 2 ] );
+
+// Without the package of the documents: the invoices are not there, and the answer says so with null and does not sum them as nothing
+[ $wn, $Sn ] = ceWorld( 'ledger-no-documents', [ 'basis', 'crm', 'crm-expenses' ] );
+ceInsert( $wn, 'entries', ceEntry( [ 'number' => 'B2026-0001', 'kind' => 'income', 'category' => 'income', 'amount' => 20000, 'year' => 2026, 'paid_on' => '2026-02-02' ] ) );
+ceInsert( $wn, 'entries', ceEntry( [ 'number' => 'B2026-0002', 'kind' => 'expense', 'category' => 'supplies', 'amount' => 7500, 'year' => 2026, 'paid_on' => '2026-02-03' ] ) );
+$an = ceRequest( $wn, $Sn['books@example.org'] );
+$bare = \Nino\Modules\CrmExpenses\Ledger::year( $an, 2026 );
+check( 'with the documents off the invoices and the credit notes are null - "not there" is something else than "none" - and the income has no invoices line; the entries are counted',
+	$bare['invoices'] === null && $bare['credits'] === null && $bare['income'] === [ 'invoices' => null, 'categories' => [ 'income' => [ 'count' => 1, 'amount' => 20000, 'counted' => 20000 ] ], 'total' => [ 'count' => 1, 'amount' => 20000, 'counted' => 20000 ] ] && $bare['expenses']['total'] === [ 'count' => 1, 'amount' => 7500, 'counted' => 7500 ] && $bare['result'] === 12500 );
+ceQuiet( 'no warning or notice of PHP was raised by the ledger of a project without the documents' );
+
+// The documents on in a project and the table empty: [] - not null
+[ $we, $Se ] = ceWorld( 'ledger-no-invoices', [ 'basis', 'crm', 'pdf', 'crm-documents', 'crm-expenses' ] );
+$ae = ceRequest( $we, $Se['books@example.org'] );
+$empty = \Nino\Modules\CrmExpenses\Ledger::year( $ae, 2026 );
+check( 'with the documents on and no invoice at all the invoices are an empty list and the income says 0 of them', $empty['invoices'] === [] && $empty['credits'] === [] && $empty['income']['invoices'] === [ 'count' => 0, 'amount' => 0 ] );
+ceQuiet( 'no warning or notice of PHP was raised by the ledger of a project without invoices' );
 
 echo "\nThe package switched off: no action of the entries\n";
 

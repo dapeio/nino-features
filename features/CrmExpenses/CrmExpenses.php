@@ -41,8 +41,10 @@ namespace Nino\Modules {
 	 *										THE SURFACE: the page Expenses of the CRM (#expenses, the form #expense-new, #expense-new-income and #expense-<id>) is Surface/assets/crm-expenses.js, entered after the documents in the menu. Its script reads an amount as the server does, in whole cents, and shows the sums of
 	 *										the answer of crm-expenses/list, never sums of its own.
 	 *
-	 *										WHAT IT CALLS ELSEWHERE: the core alone, through the calls its docblock offers (Api, Db, Sequences, Divisions, Wipe, Values, Surface, Status::add(), Crm::featureOn() and Crm::restore(), which the restore of the files asks to know whether the database of the archive is the live one). The export of a tax year will call two more, each behind Crm::featureOn() and pinned by
-	 *										reflection in the suite of the package: CrmDocuments\Figures::ledger() for the income of the invoices and Pdf::compose() for the overview.
+	 *										WHAT IT CALLS ELSEWHERE: the core alone, through the calls its docblock offers (Api, Db, Sequences, Divisions, Wipe, Values, Surface, Status::add(), Crm::featureOn() and Crm::restore(), which the restore of the files asks to know whether the database of the archive is the live one), and, behind Crm::featureOn() and pinned by reflection in the suite of the package,
+	 *										CrmDocuments\Figures::ledger() for the income of the invoices (Ledger, once for a year) and Pdf::compose() for the overview of the export of a tax year.
+	 *
+	 *										THE LEDGER: what a tax year counts is worked out by one class, Ledger - the entries with what each counts for, the income of the invoices, the sums by category, the result and the notes for the adviser - and the sums of the list of the page are its sums of the rows the filters keep.
 	 *
 	 *										THE FILES AND THE BACKUP: the folder /data/crm/receipts is named in the manifest, so that the daily backup holds the files with the database; a restore puts the files of the archive back where the database of the archive is the one that
 	 *										lives afterwards, and leaves the files of the entries as they are where the database stays (Hooks::callbackRestore()). The test phase takes the entries, and then the files that no entry names (Hooks::wipeFiles()). The status tells whether

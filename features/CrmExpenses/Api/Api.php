@@ -9,7 +9,7 @@ namespace Nino\Modules\CrmExpenses {
 	 *	Api		The actions of the entries behind the endpoint of the CRM (/crm/api):
 	 *
 	 *						crm-expenses/list				the entries of a year (year), with the filters kind, category, division ('' is the entries with none), state and q (a text searched in the name, the description, the reference and the number, without
-	 *																		the case of letters); rows (id, number, kind, paid_on, year, amount, category, share, party, subject, division, state, version, the newest day first) and sums (expenses, income, count - Entries::sums()). It only reads
+	 *																		the case of letters); rows (id, number, kind, paid_on, year, amount, category, share, party, subject, division, state, version, the newest day first) and sums (expenses, income, count - Ledger::sums(), over the rows the filters keep). It only reads
 	 *						crm-expenses/get				one entry (id) with all its fields and its version. It only reads
 	 *						crm-expenses/save				make an entry - kind, paid_on, amount (a text), category and subject, and any of receipt_date, year, party, reference, foreign_service, division and note, with the mark of the draft (mark: 32 hexadecimal
 	 *																		digits the page makes for each new entry) - or change one (id and the version that was read, with the same fields). A mark that was saved before answers that entry (replayed) and makes no second one, and

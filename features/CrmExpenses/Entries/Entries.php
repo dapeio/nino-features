@@ -10,7 +10,7 @@ namespace Nino\Modules\CrmExpenses {
 
 	/**
 	 *	Entries		The entries of the package, one expense or one income each: what a post is checked for (read()), how an entry is made, changed, deleted or cancelled, brought back and copied, how a file is added to it and taken from it, the list of a year with
-	 *						the filters and the sums, and the suggestions for a name. Nothing here knows a request: a refusal is an array under the key refused (status, error, code, field, params) that the actions of Api answer, and what a method makes is
+	 *						the filters and the sums (which Ledger counts), and the suggestions for a name. Nothing here knows a request: a refusal is an array under the key refused (status, error, code, field, params) that the actions of Api answer, and what a method makes is
 	 *						an array with the entry (shape()) under the key entry.
 	 *
 	 *						The number of an entry is 'B<year>-<4 digits>', drawn from the sequences of the core (category expense-entry) for the tax year of the entry, inside the transaction that inserts it and after every check: a post that is refused draws none,
@@ -479,26 +479,7 @@ namespace Nino\Modules\CrmExpenses {
 			$rows = array_map( static fn( array $row ): array => [ 'id' => (int) $row['id'], 'number' => $row['number'], 'kind' => $row['kind'], 'paid_on' => $row['paid_on'], 'year' => (int) $row['year'], 'amount' => (int) $row['amount'], 'category' => $row['category'],
 				'share' => (int) $row['share'], 'party' => $row['party'], 'subject' => $row['subject'], 'division' => $row['division'], 'state' => $row['state'], 'version' => (int) $row['version'], 'files' => (int) $row['files'] ], $rows );
 
-			return [ 'rows' => $rows, 'sums' => self::sums( $rows ) ];
-		}
-
-		/**
-		 *	What entries sum to: the one place that counts. An entry counts where it is active and its category counts; it counts with the part of its amount that the share says, rounded for each entry (Money::share()) and then added -
-		 *	a refund is a negative amount and takes from the sum. The count is the number of entries given, cancelled ones and ones that count for nothing included
-		 *
-		 *	@param		array 		$rows					Each with kind, amount, share, category and state
-		 *
-		 *	@return 	array											expenses and income (cents) and count
-		 */
-		public static function sums( array $rows ): array {
-
-			$sums = [ 'expense' => 0, 'income' => 0 ];
-
-			foreach( $rows as $row )
-				if( $row['state'] === 'active' && ( Categories::of( (string) $row['category'] )['counts'] ?? false ) === true && array_key_exists( (string) $row['kind'], $sums ) === true )
-					$sums[$row['kind']] += Money::share( (int) $row['amount'], (int) $row['share'] );
-
-			return [ 'expenses' => $sums['expense'], 'income' => $sums['income'], 'count' => count( $rows ) ];
+			return [ 'rows' => $rows, 'sums' => Ledger::sums( $rows ) ];
 		}
 
 		/**
