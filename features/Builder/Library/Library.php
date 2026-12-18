@@ -613,12 +613,12 @@ namespace Nino\Modules\Builder {
 		/**
 		 *	The looks the templates of the site name: for each component and each look the templates - every template below templates/, the page templates and the templates of a header or a
 		 *	footer, those a feature laid and the parts a page includes, as they stand, and the last state the Builder kept of each page and frame, so that a look a last state holds is not taken away unseen - that have a call of the component with that look, at any depth of the tree,
-		 *	counted once for a template; and for each component the calls that name no look, which draw its standard, under 'bare'. A look a call does not write is none and is not among
-		 *	the looks; nothing is told from the form of a tree. It reads what is on disk and writes nothing
+		 *	counted once for a template; for each component the calls that name no look, which draw its standard, under 'bare'; and for each component the words of its additions - the words of Components::MODS a call
+		 *	writes in mod - counted the same way under 'mods'. A look a call does not write is none and is not among the looks; nothing is told from the form of a tree. It reads what is on disk and writes nothing
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *
-		 *	@return 	array											[ 'looks' => component => look => entry, 'bare' => component => entry ]; an entry is [ 'pages' => how many page templates, 'frames' => how many templates of a header or a footer,
+		 *	@return 	array											[ 'looks' => component => look => entry, 'bare' => component => entry, 'mods' => component => word => entry ]; an entry is [ 'pages' => how many page templates, 'frames' => how many templates of a header or a footer,
 		 *																	'last' => how many of them only in the last state, 'other' => how many of the other templates of the folder, 'templates' => template => [ 'live' => bool, 'last' => bool ] ], and that of 'bare' has 'calls' as well: how many calls in the templates as they stand
 		 */
 		public static function looks( array &$appData ): array {
@@ -626,6 +626,7 @@ namespace Nino\Modules\Builder {
 			$registry = \Nino\Components::components( $appData );
 			$found = [];
 			$bare = [];
+			$added = [];
 
 			foreach( self::_names( $appData, true ) as $name ) {
 
@@ -638,7 +639,8 @@ namespace Nino\Modules\Builder {
 
 					$named = [];
 					$none = [];
-					self::_looksOf( Tree::read( $appData, $source ), $named, $none, $registry );
+					$words = [];
+					self::_looksOf( Tree::read( $appData, $source ), $named, $none, $registry, $words );
 
 					foreach( array_keys( $named ) as $key ) {
 
@@ -648,6 +650,12 @@ namespace Nino\Modules\Builder {
 
 					foreach( $none as $component => $calls )
 						$bare[$component][$name][$when] = $calls;
+
+					foreach( array_keys( $words ) as $key ) {
+
+						[ $component, $word ] = explode( "\0", (string) $key );
+						$added[$component][$word][$name][$when] = 1;
+					}
 				}
 			}
 
@@ -689,26 +697,40 @@ namespace Nino\Modules\Builder {
 				$calls[$component] = $entry( $templates ) + [ 'calls' => array_sum( array_column( $templates, 'live' ) ) ];
 			}
 
+			$mods = [];
+
+			foreach( $added as $component => $words )
+				foreach( $words as $word => $templates ) {
+
+					ksort( $templates, SORT_STRING );
+					$mods[$component][$word] = $entry( $templates );
+				}
+
 			foreach( array_keys( $looks ) as $component )
 				ksort( $looks[$component], SORT_STRING );
 
+			foreach( array_keys( $mods ) as $component )
+				ksort( $mods[$component], SORT_STRING );
+
 			ksort( $looks, SORT_STRING );
 			ksort( $calls, SORT_STRING );
+			ksort( $mods, SORT_STRING );
 
-			return [ 'looks' => $looks, 'bare' => $calls ];
+			return [ 'looks' => $looks, 'bare' => $calls, 'mods' => $mods ];
 		}
 
 		/**
-		 *	The looks the calls of a tree write, with the calls below them, and the calls of a component that write none
+		 *	The looks the calls of a tree write, with the calls below them, the calls of a component that write none, and the additions they write in mod
 		 *
 		 *	@param		array			$nodes
 		 *	@param		array			&$named				(reference) component, a null byte and the look => true
 		 *	@param		array			&$none				(reference) component => how many calls of it write no look at all
 		 *	@param		array			$registry			The components of the register, name => schema: a name that is none is no call of a component
+		 *	@param		array			&$words				(reference) component, a null byte and the word of an addition => true: each word of MODS the call writes in mod
 		 *
 		 *	@return 	void
 		 */
-		private static function _looksOf( array $nodes, array &$named, array &$none, array $registry ): void {
+		private static function _looksOf( array $nodes, array &$named, array &$none, array $registry, array &$words ): void {
 
 			foreach( $nodes as $node ) {
 
@@ -722,8 +744,14 @@ namespace Nino\Modules\Builder {
 				else if( ( $look === null || $look === '' ) && is_string( $node['n'] ) === true && isset( $registry[$node['n']] ) === true )
 					$none[$node['n']] = ( $none[$node['n']] ?? 0 ) + 1;
 
+				// The words of mod are the words of MODS, as the kernel reads them: split at white space, any other word is none
+				if( is_string( $node['n'] ) === true && is_string( $node['a']['mod'] ?? null ) === true )
+					foreach( (array) preg_split( '/\s+/', $node['a']['mod'], -1, PREG_SPLIT_NO_EMPTY ) as $word )
+						if( in_array( $word, array_merge( ...array_values( \Nino\Components::MODS ) ), true ) === true )
+							$words[$node['n']. "\0". $word] = true;
+
 				if( is_array( $node['c'] ?? null ) === true )
-					self::_looksOf( $node['c'], $named, $none, $registry );
+					self::_looksOf( $node['c'], $named, $none, $registry, $words );
 			}
 		}
 

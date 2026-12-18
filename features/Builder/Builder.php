@@ -92,14 +92,14 @@ namespace Nino\Modules {
 		/**
 		 *	What the pages and the frames of the site use, for whoever asks the hook USES - a feature that has to say what a change of the blocks would leave without a block: for each block
 		 *	and each of its variants how many pages carry its marks, as Library::uses() counts them, for each component and look how many pages and frames write it,
-		 *	and for each component how many write no look at all ('bare': they draw its standard), as Library::looks() counts them, and for each side of the page - header and footer - the words
+		 *	and for each component how many write no look at all ('bare': they draw its standard) and for each component and word of an addition how many write it in mod ('mods'), as Library::looks() counts them, and for each side of the page - header and footer - the words
 		 *	of the forms its pages choose with [frame /templates/frame-<side>-<word>], as Library::words() counts them. What an asker before this one answered is kept
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		mixed			&$answer			(reference) What the callbacks before this one answered: the map, [] where there is none
 		 *
 		 *	@return 	array											The map with 'blocks' => block => variant ('' for block.tpl) => [ 'pages', 'frames', ... ], 'looks' => component => look => [ 'pages', 'frames', 'last', 'other', 'templates' ],
-		 *																	'bare' => component => [ 'pages', 'frames', 'last', 'other', 'templates', 'calls' ] and 'words' => side => word => how many pages, and what the others put in it
+		 *																	'bare' => component => [ 'pages', 'frames', 'last', 'other', 'templates', 'calls' ], 'mods' => component => word => as 'looks' and 'words' => side => word => how many pages, and what the others put in it
 		 */
 		public static function uses( array &$appData, mixed &$answer = null ): array {
 
@@ -111,6 +111,7 @@ namespace Nino\Modules {
 			$found = \Nino\Modules\Builder\Library::looks( $appData );
 			$map['looks'] = array_replace_recursive( $found['looks'], is_array( $map['looks'] ?? null ) === true ? $map['looks'] : [] );
 			$map['bare'] = array_replace_recursive( $found['bare'], is_array( $map['bare'] ?? null ) === true ? $map['bare'] : [] );
+			$map['mods'] = array_replace_recursive( $found['mods'], is_array( $map['mods'] ?? null ) === true ? $map['mods'] : [] );
 			$map['words'] = array_replace_recursive( \Nino\Modules\Builder\Library::words( $appData ), is_array( $map['words'] ?? null ) === true ? $map['words'] : [] );
 
 			return $map;

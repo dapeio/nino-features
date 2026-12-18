@@ -533,7 +533,7 @@ namespace Nino\Modules\ThemeLab {
 			$look = \Nino\Admin\Admin::postString( $data, 'look' );
 			$mod = \Nino\Admin\Admin::postString( $data, 'mod' );
 
-			// An addition is taken away as a hard change always: no page can be asked, Theme::uses() does not know mod, so the state is saved first and the request has to say it knows (hard)
+			// An addition is taken away as a hard change always: the state is saved first and the request has to say it knows (hard); the screen counts the pages that write the word (Theme::uses(), 'mods') for its question
 			if( $mod !== '' ) {
 				self::_removeMod( $appData, $request, $data, $stamp, $group, $component, $mod );
 				return;
@@ -604,7 +604,7 @@ namespace Nino\Modules\ThemeLab {
 
 		/**
 		 *	Take an addition away: theme-lab/remove with the word in mod. It is a hard change - the state of the theme is saved first (Theme::change(), the occasion remove-mod with component.word) - because
-		 *	the pages that name the word cannot be counted and are drawn without it afterwards; the request says it knows (hard), else theme-lab_mod_hard. The maintenance mode is never switched on for it: an addition holds values alone. The answer is that of a look that was taken away
+		 *	the pages that write the word are drawn without it afterwards; the screen asks with their number (Theme::uses(), 'mods'); the request says it knows (hard), else theme-lab_mod_hard. The maintenance mode is never switched on for it: an addition holds values alone. The answer is that of a look that was taken away
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		array 		&$request			(reference) Current server request

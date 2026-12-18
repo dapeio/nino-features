@@ -4209,7 +4209,7 @@ const SOURCES = function() {
 };
 const SOURCE_PARTS = function() {
 	return { source : { kind : 'own', key : 'stock', version : '1.1.0', name : 'Stock', license : '' }, mode : { on : false, may : true, design : false }, parts : [
-		{ group : 'footer', label : 'Footer', known : true, has : true, mine : [ 'footer-wrap.dark' ], named : 3, contract : 'basis@^1.0', tokens : 0, css : false, standard : {}, looks : [ { component : 'footer-wrap', look : 'mine', label : 'Mine', taken : false, refused : '' }, { component : 'footer-ghost', look : 'g', label : '', taken : false, refused : 'component' } ] },
+		{ group : 'footer', label : 'Footer', known : true, has : true, mine : [ 'footer-wrap.dark' ], mods : [ { component : 'footer-wrap', word : 'round' } ], named : 3, contract : 'basis@^1.0', tokens : 0, css : false, standard : {}, looks : [ { component : 'footer-wrap', look : 'mine', label : 'Mine', taken : false, refused : '' }, { component : 'footer-ghost', look : 'g', label : '', taken : false, refused : 'component' } ] },
 		{ group : 'countdown', label : '', known : false, has : false, mine : [], contract : 'countdown@^1.0', tokens : 1, css : true, standard : {}, looks : [] },
 		{ group : 'section', label : 'Section', known : true, has : true, mine : [ 'section-wrap.band' ], contract : 'basis@^1.0', tokens : 0, css : true, standard : {}, looks : [ { component : 'section-wrap', look : 'band', label : '', taken : true, refused : '' } ] },
 	] };
@@ -4263,6 +4263,7 @@ const takeOf = function( w, group ) { return partItem( w, group === 'parts' || g
 
 	check( 'a part is taken in the dialog of the hard change: the group and the theme, that a state is saved first, and the looks of the own part that go - nothing is sent', hard !== null && text( hard ).indexOf( w.h.ui.format( T('take/part/message'), 'Footer', 'Stock' ) ) !== -1 && text( hard ).indexOf( T('take/part/replaces') ) !== -1
 		&& text( hard ).indexOf( w.h.ui.format( T('take/part/looks'), 'footer-wrap.dark' ) ) !== -1 && text( hard ).indexOf( w.h.ui.format( T('take/part/named'), 3 ) ) !== -1 && text( hard ).indexOf( T('take/part/off') ) === -1 && none( w, 'theme-lab/take' ) && fieldsOf( hard ).ticks.length === 1 );
+	check( '...and the additions of the own part that go, named by the component and the word of the lab, as the looks are: a part with none says nothing of them', text( hard ).indexOf( w.h.ui.format( T('take/part/mods'), 'footer-wrap.'+ own.en['/_admin/theme-lab/mod-word/round'] ) ) !== -1 && T('take/part/mods') !== '' && T('take/part/mods') !== T('take/part/looks') );
 	w.press( T('take/part/title') );
 
 	const sent = w.requests.find( function( r ) { return r.action === 'theme-lab/take' } );
@@ -10488,6 +10489,29 @@ const MODDED_ANSWER = function( looks ) {
 	const asked = d.dialog();
 
 	check( 'Delete on an addition the theme has asks first: the word and the component, that pages show the component without it, the state that is saved before - and no tick of the maintenance mode: an addition holds values alone', asked !== null && text( asked ).indexOf( d.h.ui.format( T('mods/remove/message'), MOD_TEXT('caps'), 'Title' ) ) !== -1 && text( asked ).indexOf( 'section-title' ) === -1 && fieldsOf( asked ).ticks.length === 0 );
+	// What the pages write is counted for the question: the templates of the word, as a style says them, and the sentence that says it cannot be told where nobody answers
+	const named = world();
+	const namedUses = USES();
+
+	namedUses.mods = { 'section-title' : { caps : NAMED( 2, [ 'page-home', 'page-contact' ] ) } };
+	named.open( Object.assign( MODDED_ANSWER( MODDED() ), { uses : namedUses } ), [ 'looks', 'section' ] );
+	fire( modButton( named, 'remove', 'caps' ), 'click' );
+	check( 'Delete on an addition that pages write names them: the count and the templates, in the sentence of the many', named.dialog() !== null && text( named.dialog() ).indexOf( named.h.ui.format( T('mods/remove/used'), MOD_TEXT('caps'), 'Title', 2, 'page-home, page-contact' ) ) !== -1 && T('mods/remove/used') !== T('mods/remove/message') );
+
+	const one = world();
+	const oneUses = USES();
+
+	oneUses.mods = { 'section-title' : { caps : NAMED( 1, [ 'page-home' ] ) } };
+	one.open( Object.assign( MODDED_ANSWER( MODDED() ), { uses : oneUses } ), [ 'looks', 'section' ] );
+	fire( modButton( one, 'remove', 'caps' ), 'click' );
+	check( '...one page has the sentence of the one', one.dialog() !== null && text( one.dialog() ).indexOf( one.h.ui.format( T('mods/remove/used/one'), MOD_TEXT('caps'), 'Title', 1, 'page-home' ) ) !== -1 );
+
+	const nobody = world();
+
+	nobody.open( Object.assign( MODDED_ANSWER( MODDED() ), { uses : { known : false, looks : {}, bare : {}, mods : {} } } ), [ 'looks', 'section' ] );
+	fire( modButton( nobody, 'remove', 'caps' ), 'click' );
+	check( '...and where nobody answers it says that it cannot be checked, and still asks', nobody.dialog() !== null && text( nobody.dialog() ).indexOf( nobody.h.ui.format( T('mods/remove/unknown'), MOD_TEXT('caps'), 'Title' ) ) !== -1 );
+
 	d.press( T('mods/remove/yes') );
 
 	const sentRemove = d.requests.find( function( r ) { return r.action === 'theme-lab/remove' } );

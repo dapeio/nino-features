@@ -1411,17 +1411,17 @@ namespace Nino\Modules {
 
 		/**
 		 *	What the pages and the frames name of the looks and of the blocks, for the screen: the answer of the hook of Theme (Theme::uses()) cut to what the screen draws - for each component and look, for
-		 *	each component the calls that name no look - for the page the pages that name no look of the page - and for each block - with the names of the templates, at most NAMED of them. A look that a block of the working theme names is named by that
+		 *	each component the calls that name no look - for each component and addition the pages that write its word in mod - for the page the pages that name no look of the page - and for each block - with the names of the templates, at most NAMED of them. A look that a block of the working theme names is named by that
 		 *	block, as one more place ('other', the name blocks/<key>): the pages that carry the block draw it. Nobody answering is said as it is: 'known' is false, and the lists are empty
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *
-		 *	@return 	array											[ 'known' => bool, 'looks' => component => look => entry, 'bare' => component => entry, 'blocks' => key => entry, 'forms' => key => form => entry ]; an entry is [ 'pages', 'frames', 'last', 'other', 'calls', 'templates' => [ name, ... ], 'more' => how many names are left out ]; a block's entry counts the templates that name it in any of its forms (block.tpl and every variant), and 'forms' has the entry of each form by itself - '' for block.tpl, else the name of the variant
+		 *	@return 	array											[ 'known' => bool, 'looks' => component => look => entry, 'bare' => component => entry, 'mods' => component => word => entry, 'blocks' => key => entry, 'forms' => key => form => entry ]; an entry is [ 'pages', 'frames', 'last', 'other', 'calls', 'templates' => [ name, ... ], 'more' => how many names are left out ]; a block's entry counts the templates that name it in any of its forms (block.tpl and every variant), and 'forms' has the entry of each form by itself - '' for block.tpl, else the name of the variant
 		 */
 		public static function uses( array &$appData ): array {
 
 			$asked = \Nino\Modules\Theme::uses( $appData );
-			$out = [ 'known' => $asked !== null, 'looks' => [], 'bare' => [], 'blocks' => [], 'forms' => [] ];
+			$out = [ 'known' => $asked !== null, 'looks' => [], 'bare' => [], 'mods' => [], 'blocks' => [], 'forms' => [] ];
 
 			if( $asked === null )
 				return $out;
@@ -1432,6 +1432,10 @@ namespace Nino\Modules {
 
 			foreach( is_array( $asked['bare'] ?? null ) === true ? $asked['bare'] : [] as $component => $entry )
 				$out['bare'][self::_clean( (string) $component, \Nino\Components::NAME_LENGTH )] = self::_named( $entry );
+
+			foreach( is_array( $asked['mods'] ?? null ) === true ? $asked['mods'] : [] as $component => $words )
+				foreach( is_array( $words ) === true ? $words : [] as $word => $entry )
+					$out['mods'][self::_clean( (string) $component, \Nino\Components::NAME_LENGTH )][self::_clean( (string) $word, \Nino\Components::NAME_LENGTH )] = self::_named( $entry );
 
 			foreach( is_array( $asked['blocks'] ?? null ) === true ? $asked['blocks'] : [] as $key => $forms ) {
 
@@ -1760,7 +1764,7 @@ namespace Nino\Modules {
 		 *	@param		string		$key					The key of the source
 		 *
 		 *	@return 	array											'problem' => as Theme::sourceParts() says it; 'source' => [ 'kind', 'key', 'version', 'name' ]; 'parts' => the part of the page first, where the source has one - its looks are of the component page, and the screen offers them and no part of it -, then [ [ 'group', 'label', 'known' => whether the project has the group,
-		 *																	'has' => whether the working theme has a part of it, 'mine' => the looks of that part as component.look, 'named' => how many places name them, 'contract', 'tokens', 'css', 'standard', 'looks' => [ [ 'component', 'look', 'label', 'taken' => whether the working theme has the word, 'refused' => '' or component (the group has no such component) or limit (the component has the most looks a part may) ], ... ] ], ... ]
+		 *																	'has' => whether the working theme has a part of it, 'mine' => the looks of that part as component.look, 'mods' => the additions of that part as [ 'component', 'word' ], 'named' => how many places name them, 'contract', 'tokens', 'css', 'standard', 'looks' => [ [ 'component', 'look', 'label', 'taken' => whether the working theme has the word, 'refused' => '' or component (the group has no such component) or limit (the component has the most looks a part may) ], ... ] ], ... ]
 		 */
 		public static function sourceParts( array &$appData, string $locale, string $kind, string $key ): array {
 
@@ -1820,12 +1824,20 @@ namespace Nino\Modules {
 					foreach( is_array( $words ) === true ? array_keys( $words ) : [] as $word )
 						$kept[] = self::_clean( $component. '.'. $word, 2 * \Nino\Components::NAME_LENGTH + 1 );
 
+				// The additions of that part go with it as the looks do: the word of each, which the screen names with the words of the lab
+				$held = [];
+
+				foreach( is_array( $mine['mods'] ?? null ) === true ? $mine['mods'] : [] as $component => $words )
+					foreach( is_array( $words ) === true ? array_keys( $words ) : [] as $word )
+						$held[] = [ 'component' => self::_clean( (string) $component, \Nino\Components::NAME_LENGTH ), 'word' => self::_clean( (string) $word, \Nino\Components::NAME_LENGTH ) ];
+
 				$answer['parts'][] = [
 					'group'			=> self::_clean( $group, \Nino\Components::NAME_LENGTH ),
 					'label'			=> isset( $groups[$group] ) === true ? self::_clean( \Nino\Features::localized( $groups[$group]['label'] ?? '', $locale ), 120 ) : '',
 					'known'			=> $page === true || isset( $groups[$group] ),
 					'has'				=> isset( $files[self::partPath( $group )] ),
 					'mine'			=> array_slice( $kept, 0, self::SOURCES ),
+					'mods'			=> array_slice( $held, 0, self::SOURCES ),
 					'named'			=> $counts[$group] ?? 0,
 					'contract'	=> self::_clean( $part['contract'], 80 ),
 					'tokens'		=> $part['tokens'],

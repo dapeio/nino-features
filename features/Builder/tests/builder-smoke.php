@@ -2182,6 +2182,20 @@ check( 'the words of a mod are saved in the order they are sent in and the call 
 	$withMod === 200 && str_contains( $withModFile, ' mod="dense round caps"' ) === true && $noMod === 200 && str_contains( (string) file_get_contents( builderFile( $site, 'page-home' ) ), 'mod=' ) === false );
 \Nino\Filesystem::putFileContent( $site, '/templates/page-home.tpl', $after );
 
+// the additions the pages and the frames write: the words of Components::MODS in mod, counted for each component and word once for a template, at any depth, for a page and for a frame as a look is; a word that is none of MODS is counted nowhere
+\Nino\Filesystem::putFileContent( $site, '/templates/page-mods.tpl', "[section-wrap id=\"mods\"]\n\t[button id=\"mods-a\" mod=\"pill caps\"]\n\t[/button]\n\t[button id=\"mods-b\" mod=\"pill\"]\n\t[/button]\n\t[button id=\"mods-c\" mod=\"Odd Word\"]\n\t[/button]\n[/section-wrap]\n" );
+\Nino\Filesystem::putFileContent( $site, '/templates/frame-header-mods.tpl', "[header-wrap id=\"mods-head\" mod=\"dense\"]\n[/header-wrap]\n" );
+$modsFound = \Nino\Modules\Builder\Library::looks( $site );
+$modsAsked = [];
+$modsAnswer = \Nino\Callbacks::doCallbacks( $site, '/theme/uses', $modsAsked );
+unlink( builderFile( $site, 'page-mods' ) );
+unlink( ninoSandboxDir( $site ). '/private/templates/frame-header-mods.tpl' );
+
+check( 'the finder counts the additions the templates write in mod: a word once for a template however often it is written, a page as a page and a frame as a frame, and no word that is none of the kernel\'s; the hook of what the pages use answers them under \'mods\'',
+	( $modsFound['mods']['button']['pill'] ?? [] ) === [ 'pages' => 1, 'frames' => 0, 'last' => 0, 'other' => 0, 'templates' => [ 'page-mods' => [ 'live' => true, 'last' => false ] ] ]
+	&& ( $modsFound['mods']['button']['caps']['pages'] ?? -1 ) === 1 && ( $modsFound['mods']['header-wrap']['dense']['frames'] ?? -1 ) === 1 && ( $modsFound['mods']['header-wrap']['dense']['pages'] ?? -1 ) === 0
+	&& array_keys( $modsFound['mods']['button'] ?? [] ) === [ 'caps', 'pill' ] && ( $modsAnswer['mods'] ?? null ) === $modsFound['mods'] );
+
 builderAccount( $site, 'designer-after-look@example.com', [ '/_admin/builder/manage', '/_admin/builder/design/*' ] );
 \Nino\Filesystem::putFileContent( $site, '/templates/page-home.tpl', $after );
 

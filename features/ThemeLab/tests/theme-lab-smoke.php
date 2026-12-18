@@ -1367,6 +1367,14 @@ $refuseMod( 'a save that leaves out an addition the working theme has', [ 'secti
 
 echo "\n- an addition is taken away: a hard change, the state first\n";
 
+// The pages that write the word in mod are counted for the question, as the pages that name a look are: the list has them under uses.mods, by component and word
+\Nino\Filesystem::putFileContent( $app, '/templates/page-modded.tpl', "[section-row id=\"modded\" mod=\"dense\"]\n[/section-row]\n" );
+[ , $list ] = labCall( $app, 'list' );
+unlink( \Nino\Filesystem::path( $app, '/templates/page-modded.tpl' ) );
+[ , $listNone ] = labCall( $app, 'list' );
+check( 'the pages that write an addition are in the list: the template and its count under uses.mods, and an addition no page writes has no entry', ( $list['uses']['mods']['section-row']['dense']['pages'] ?? 0 ) === 1 && ( $list['uses']['mods']['section-row']['dense']['templates'] ?? [] ) === [ 'page-modded' ] && ( $list['uses']['known'] ?? null ) === true
+	&& isset( $listNone['uses']['mods']['section-row']['dense'] ) === false && is_array( $listNone['uses']['mods'] ?? null ) === true );
+
 $statesBefore = $states();
 $treeRemove = labTreeStable( $dir );
 [ $status, $body ] = labCall( $app, 'remove', [ 'stamp' => Theme::stamp( $app ), 'group' => 'section', 'component' => 'section-row', 'mod' => 'dense' ] );
@@ -1794,6 +1802,13 @@ check( 'while the working theme has the key and version of the shipped theme the
 [ $status, $body ] = labCall( $app, 'source', [ 'kind' => 'shipped', 'key' => 'nino' ] );
 check( '...and its parts are read: a part can be taken back from the theme the work began with', $status === 200 && array_column( $body['parts'] ?? [], 'group' ) === [ 'footer', 'header', 'section' ] );
 $setVersion( '2.0.0' );
+$sectionPart = $working()[ThemeLab::partPath( 'section' )];
+$put( [ ThemeLab::partPath( 'section' ) => $modsPart( [ 'section-title' => [ 'caps' => [ 'tokens' => [ 'section-title.transform' => 'none' ] ], 'bold' => $bold ] ] ) ] );
+[ , $body ] = labCall( $app, 'source', [ 'kind' => 'shipped', 'key' => 'nino' ] );
+$partsMods = array_column( $body['parts'] ?? [], 'mods', 'group' );
+$put( [ ThemeLab::partPath( 'section' ) => $sectionPart ] );
+check( 'the parts of a source tell the additions the working theme has of each part as the component and the word, which the dialog names with the words of the lab: the two of the section part, none for a part without', is_array( $partsMods['section'] ?? null ) === true && count( $partsMods['section'] ) === 2
+	&& array_unique( array_column( $partsMods['section'], 'component' ) ) === [ 'section-title' ] && array_column( $partsMods['section'], 'word' ) === [ 'bold', 'caps' ] && ( $partsMods['footer'] ?? null ) === [] );
 [ $status, $body ] = labCall( $app, 'sources' );
 check( 'once the working theme has a version of its own the shipped theme is a source: kind, key, version, name in the language of the session and licence, and no path of the disk', $status === 200 && count( $body['sources'] ) === 1 && $body['sources'][0] === [ 'kind' => 'shipped', 'key' => 'nino', 'version' => '1.1.0', 'name' => 'Nino', 'license' => 'MIT', 'original' => false ] && str_contains( (string) json_encode( $body ), '/' ) === false );
 [ $status, $body ] = labCall( $app, 'source', [ 'kind' => 'shipped', 'key' => 'nino' ] );

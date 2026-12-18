@@ -3107,8 +3107,8 @@
 		} );
 	};
 
-	// An addition that only the draft has is taken out of it at once: nothing is saved of it. One the working theme has is taken away from the saved theme, as a style is: asked first, with the state of the theme saved before (the
-	// server does it, for a page that names the word cannot be counted - Theme::uses() does not know mod), so a draft that stands makes it wait
+	// An addition that only the draft has is taken out of it at once: nothing is saved of it. One the working theme has is taken away from the saved theme, as a style is: asked first, with the pages that write the word counted
+	// (L.uses.mods) and the state of the theme saved before (the server does it), so a draft that stands makes it wait
 	const removeMod = function( group, component, mod ) {
 
 		const taken = function() {
@@ -3135,6 +3135,8 @@
 
 		const hardTools = typeof Nino.admin.theme === 'object' && Nino.admin.theme !== null && typeof Nino.admin.theme.hard === 'object' ? Nino.admin.theme.hard : null;
 		const name = modText( mod );
+		const used = L.uses.known === true ? ( L.uses.mods?.[component.component]?.[mod] ?? { pages : 0, frames : 0, last : 0, other : 0, templates : [], more : 0 } ) : null;
+		const label = component.label !== '' ? component.label : component.component;
 
 		const send = function() {
 
@@ -3170,7 +3172,7 @@
 		};
 
 		// The question of a hard change without the tick of the maintenance mode: an addition holds values alone
-		Nino.adminUi.confirm( 'destructive', { title : word('mods/remove/title'), message : word( 'mods/remove/message', name, component.label !== '' ? component.label : component.component ), yes : word('mods/remove/yes'), no : Nino.content.getText('/_admin/common/label/cancel'), onChoose : function( yes_ ) { if( yes_ === true ) send() } } );
+		Nino.adminUi.confirm( 'destructive', { title : word('mods/remove/title'), message : used === null ? word( 'mods/remove/unknown', name, label ) : namedBy( used ) === 0 ? word( 'mods/remove/message', name, label ) : word( 'mods/remove/used'+ ( namedBy( used ) === 1 ? '/one' : '' ), name, label, namedBy( used ), namesOf( used ) ), yes : word('mods/remove/yes'), no : Nino.content.getText('/_admin/common/label/cancel'), onChoose : function( yes_ ) { if( yes_ === true ) send() } } );
 	};
 
 	/**
@@ -5635,6 +5637,10 @@
 				notes.push( counted( 'take/part/named', chosen.named ) );
 		}
 
+		// The additions of the part that goes are named like its looks: the component and the word of the lab
+		if( ( chosen.mods ?? [] ).length > 0 )
+			notes.push( word( 'take/part/mods', chosen.mods.map( function( one ) { return one.component+ '.'+ ( modText( one.word ) || one.word ) } ).join(', ') ) );
+
 		const said = function( text ) { Nino.adminUi.say( text, { kind : 'error' } ) };
 
 		const send = function( ticks ) {
@@ -5731,7 +5737,7 @@
 				response.parts.forEach( function( part ) {
 
 					const group = part.label !== '' ? part.label : part.group;
-					const base = { kind : kind, key : key, from : from, group : part.group, groupLabel : group, known : part.known === true, mine : part.mine, named : part.named ?? 0 };
+					const base = { kind : kind, key : key, from : from, group : part.group, groupLabel : group, known : part.known === true, mine : part.mine, mods : part.mods ?? [], named : part.named ?? 0 };
 
 					// The part of the page is the area's of the page, not a part to replace: its styles are offered, and no part of it
 					if( part.group !== 'page' ) {
