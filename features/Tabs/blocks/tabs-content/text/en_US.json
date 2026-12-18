@@ -17,5 +17,6 @@
 	"d-title": "Support",
 	"d-text": "After the work is done we stay within reach when questions come up or something needs adjusting.",
 	"d-button": "Get in touch",
-	"d-link": "page:/contact"
+	"d-link": "page:/contact",
+	"set-empty": "Your entries will appear here."
 }

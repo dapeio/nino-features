@@ -4,8 +4,8 @@
 		"en_US": "Offer in tabs"
 	},
 	"description": {
-		"de_DE": "Überschrift mit Einleitung und darunter vier Reiter mit je einem Text und einem Knopf. Weitere Formen: Text neben den Reitern, mit Bild je Reiter.",
-		"en_US": "A headline with an introduction and four tabs below it, each with a text and a button. Other forms: text beside the tabs, a picture in each tab."
+		"de_DE": "Überschrift mit Einleitung und darunter vier Reiter mit je einem Text und einem Knopf. Weitere Formen: Text neben den Reitern, mit Bild je Reiter, ein Reiter je Element eines Typs.",
+		"en_US": "A headline with an introduction and four tabs below it, each with a text and a button. Other forms: text beside the tabs, a picture in each tab, one tab for each element of a type."
 	},
 	"category": "offer",
 	"rank": 40,
@@ -62,6 +62,12 @@
 			"label": {
 				"de_DE": "Mit Bild je Reiter",
 				"en_US": "A picture in each tab"
+			}
+		},
+		"collection": {
+			"label": {
+				"de_DE": "Aus Sammlung",
+				"en_US": "From a collection"
 			}
 		}
 	}

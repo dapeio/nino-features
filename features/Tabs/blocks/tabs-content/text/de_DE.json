@@ -17,5 +17,6 @@
 	"d-title": "Service",
 	"d-text": "Auch nach dem Abschluss bleiben wir erreichbar, wenn Fragen auftauchen oder etwas angepasst werden soll.",
 	"d-button": "Kontakt aufnehmen",
-	"d-link": "page:/contact"
+	"d-link": "page:/contact",
+	"set-empty": "Hier erscheinen Ihre Einträge."
 }

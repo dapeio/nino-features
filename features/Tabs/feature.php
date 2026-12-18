@@ -55,7 +55,7 @@ return [
 	],
 	// It changes how what is already on the page behaves and manages no content of its own - the Features panel files that with the sliders and the lightboxes
 	'category'		=> 'ui',
-	'version'			=> '1.2.0',
+	'version'			=> '1.3.0',
 	'nino'				=> '^2.0',
 	'requires'		=> [ 'basis' ],
 	// Nothing under data/: what a tab holds is what stands between its tags
