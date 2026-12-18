@@ -303,6 +303,8 @@ The tokens of the page belong to the kernel. The part of the page names them wit
 
 The four `field-` tokens are how every field of the site looks - the contact form, the form, the newsletter signup, the search and the password of a protected area: `field-fill` is `ground`, `tint`, `ink` or `none` (a line under the field only), and a radius that a component sets for its own fields comes before `field-radius`. The lab shows them under **Shape and motion**.
 
+`gradient-1` and `gradient-2` are the switches of the two gradients of the page: `initial` is on, `none` is off. A theme that sets `none` turns that gradient off on every page of the site - a ground of the gradient shows its even colour under it, and a token of the kind `gradient` that reads it draws nothing and its writing is its own. A look of the page that sets `initial` turns it on for the pages in that look. A brand with `gradient-1-off` or `gradient-2-off` set to `none` has the last word: neither the theme nor a look of the page turns that gradient on. The angle is in degrees from 0 to 360, the start and the end in per cent of the run, each a number with no unit.
+
 `space-spread` is a number from .25 to 2 on steps of .05. Space 2 to 6 are no tokens: they follow from `space-1` and `space-spread`, in the ratios 2 · 4 · 6 · 10 · 16 to `space-1` at a multiplier of 1, so that a value for `space-2` to `space-6` in the part of the page or in a look of the page is dropped and named, and the rest of the part is built.
 
 The Theme lab shows these with the labels of the kernel, for example **Corner radius**.

@@ -303,6 +303,8 @@ Die Tokens der Seite gehören dem Kernel. Der Teil der Seite nennt sie ohne `--p
 
 Die vier `field-`-Tokens sagen, wie jedes Feld der Website aussieht – das Kontaktformular, das Formular, die Newsletter-Anmeldung, die Suche und das Passwort eines geschützten Bereichs: `field-fill` ist `ground`, `tint`, `ink` oder `none` (nur eine Linie unter dem Feld), und eine Rundung, die eine Komponente für ihre eigenen Felder setzt, geht vor `field-radius`. Das Lab zeigt sie unter **Form und Bewegung**.
 
+`gradient-1` und `gradient-2` sind die Schalter der beiden Verläufe der Seite: `initial` ist an, `none` aus. Ein Theme, das `none` setzt, stellt diesen Verlauf auf jeder Seite der Website ab - ein Grund des Verlaufs zeigt darunter seine ebene Farbe, und ein Token der Art `gradient`, das ihn liest, zeichnet nichts und behält seine eigene Schrift. Ein Stil der Seite, der `initial` setzt, stellt ihn für die Seiten in diesem Stil wieder an. Eine Marke, die `gradient-1-off` oder `gradient-2-off` auf `none` setzt, hat das letzte Wort: weder das Theme noch ein Stil der Seite stellt diesen Verlauf an. Der Winkel ist in Grad von 0 bis 360, Beginn und Ende in Prozent des Laufs, jeweils eine Zahl ohne Einheit.
+
 `space-spread` ist eine Zahl von .25 bis 2 in Schritten von .05. Abstand 2 bis 6 sind keine Tokens: Sie folgen aus `space-1` und `space-spread`, bei einem Multiplikator von 1 im Verhältnis 2 · 4 · 6 · 10 · 16 zu `space-1`; ein Wert für `space-2` bis `space-6` im Teil der Seite oder in einem Stil der Seite wird verworfen und genannt, der Rest des Teils wird gebaut.
 
 Das Theme-Lab zeigt sie mit den Bezeichnungen des Kernels, zum Beispiel **Rundung**.
