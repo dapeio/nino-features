@@ -13,5 +13,6 @@
 	"a-button": "Anfrage stellen",
 	"a-link": "page:/contact",
 	"b-button": "Anfrage stellen",
-	"b-link": "page:/contact"
+	"b-link": "page:/contact",
+	"empty": "Hier erscheinen Ihre Einträge."
 }

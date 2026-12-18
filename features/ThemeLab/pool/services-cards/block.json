@@ -4,8 +4,8 @@
 		"en_US": "Services as cards"
 	},
 	"description": {
-		"de_DE": "Überschrift mit Einleitung und darunter die Leistungen als Karten mit Bild oder Icon, zu zweit breit oder als Liste.",
-		"en_US": "A headline with an introduction and the services below it as cards with a picture or an icon, two wide or as a list."
+		"de_DE": "Überschrift mit Einleitung und darunter die Leistungen als Karten mit Bild oder Icon, zu zweit breit, als Liste oder eine Karte je Element eines Typs.",
+		"en_US": "A headline with an introduction and the services below it as cards with a picture or an icon, two wide, as a list, or one card for each element of a type."
 	},
 	"category": "offer",
 	"rank": 10,
@@ -65,6 +65,12 @@
 			"label": {
 				"de_DE": "Liste",
 				"en_US": "List"
+			}
+		},
+		"collection": {
+			"label": {
+				"de_DE": "Aus Sammlung",
+				"en_US": "From a collection"
 			}
 		}
 	}

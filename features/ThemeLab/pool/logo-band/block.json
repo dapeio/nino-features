@@ -4,8 +4,8 @@
 		"en_US": "Logo band"
 	},
 	"description": {
-		"de_DE": "Überschrift und darunter sechs Logos von Partnern, in einer Zeile, als Raster mit Rahmen oder mit der Überschrift links daneben.",
-		"en_US": "A headline with six logos of partners below it, in one row, as a grid with frames or with the headline beside them on the left."
+		"de_DE": "Überschrift und darunter sechs Logos von Partnern, in einer Zeile, als Raster mit Rahmen, mit der Überschrift links daneben oder ein Logo je Element eines Typs.",
+		"en_US": "A headline with six logos of partners below it, in one row, as a grid with frames, with the headline beside them on the left, or one logo for each element of a type."
 	},
 	"category": "trust",
 	"rank": 90,
@@ -80,6 +80,12 @@
 			"label": {
 				"de_DE": "Überschrift links",
 				"en_US": "Headline at the left"
+			}
+		},
+		"collection": {
+			"label": {
+				"de_DE": "Aus Sammlung",
+				"en_US": "From a collection"
 			}
 		}
 	}

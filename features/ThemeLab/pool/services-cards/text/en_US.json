@@ -13,5 +13,6 @@
 	"a-button": "Send an inquiry",
 	"a-link": "page:/contact",
 	"b-button": "Send an inquiry",
-	"b-link": "page:/contact"
+	"b-link": "page:/contact",
+	"empty": "Your entries will appear here."
 }

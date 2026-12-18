@@ -13,5 +13,6 @@
 	"c-contact": "selin@example.com\n01234 567 893",
 	"d-name": "Jonas Keller",
 	"d-role": "Customer care",
-	"d-contact": "jonas@example.com\n01234 567 894"
+	"d-contact": "jonas@example.com\n01234 567 894",
+	"empty": "Your entries will appear here."
 }
