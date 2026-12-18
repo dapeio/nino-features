@@ -18,8 +18,22 @@
 #expense-form .actions.bottom { margin-top: 12px }
 #expense-void .kv { grid-template-columns: 160px minmax(0, 1fr) }
 #expenses-list .clip { display: inline-flex; vertical-align: -2px; margin-left: 6px; color: var(--fg-2) }
-#expenses-nofile { margin-bottom: 6px }
-#expenses-nofile[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--fg) }
+#expenses-nofile, #expenses-since { margin-bottom: 6px }
+#expenses-nofile[aria-pressed="true"], #expenses-since[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--fg) }
+#expenses-list .since { height: 18px; margin-left: 6px; padding: 0 6px; font-size: 11px }
+/* The card of the income statement of the year under the list: the three figures as tiles, and the categories, the notes and the handover behind a fold */
+#expenses-euer { margin-top: 16px }
+#expenses-euer .tiles { margin-bottom: 8px }
+#expenses-euer .tile .v { overflow-wrap: anywhere }
+#expenses-euer details.fold { margin-top: 6px }
+#expenses-euer details.fold > summary { display: list-item; list-style-position: inside; padding-block: 4px; min-height: 28px; cursor: pointer; color: var(--accent) }
+#expenses-euer details.fold[open] > summary { margin-bottom: 8px }
+#expenses-euer h4 { margin: 14px 0 6px; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--fg-3) }
+#expenses-euer .tbl td.wrap { min-width: 0; overflow-wrap: anywhere }
+#expenses-euer .euer-notes { margin: 0; padding-left: 18px }
+#expenses-euer .euer-notes li { margin: 0 0 6px; overflow-wrap: anywhere }
+#expenses-euer details.fold p { margin: 6px 0; overflow-wrap: anywhere }
+#expenses-euer .actions { margin-top: 12px }
 #f-files-note:empty, #f-files-left:empty { display: none }
 #f-files-note { margin-bottom: 8px; color: var(--bad) }
 .attach-drop { border: 1px dashed var(--line-strong); border-radius: var(--radius); padding: 10px; background: var(--surface) }
@@ -53,7 +67,8 @@
 	#expense-form .kv dt { margin-top: 10px }
 	#expense-form .kv dt.top { padding-top: 0 }
 	#expense-form .kv dd .state-note { margin-bottom: 2px }
-	#expense-form details.fold > summary { min-height: 44px; padding-block: 10px }
+	#expense-form details.fold > summary, #expenses-euer details.fold > summary { min-height: 44px; padding-block: 10px }
+	#expenses-euer .actions .btn { flex: 1 1 auto; justify-content: center }
 	#expense-form .actions.bottom .btn { flex: 1 1 auto; justify-content: center }
 	#expense-conflict .actions .btn { flex: 1 1 auto; justify-content: center; height: auto; min-height: 44px; white-space: normal }
 	#expense-void .kv { grid-template-columns: minmax(0, 1fr); gap: 2px 0 }

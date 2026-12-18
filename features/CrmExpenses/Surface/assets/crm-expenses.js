@@ -6,6 +6,9 @@
  *					The finances of the owner are shown to an account that has the permission of the CRM and the one of the package, and to no other: the page data of the package say it (allowed). The data are read when the page starts, after
  *					this script has loaded, so that the entry of the rail asks for them each time it is drawn (visible) and the address #expenses is no page for an account that is not allowed - it is the overview.
  *
+ *					Under the list stands the card of the income statement of the year (#expenses-euer): the income, the expenses and the surplus of the ledger (crm-expenses/year), the categories and the notes behind a fold, and the state of the handover with the button
+ *					that records it. The card follows the year of the list and never the division of the rail; it adds nothing up: every figure is one the server gave. A button that records a handover asks first what holds afterwards, and what it records cannot be taken back.
+ *
  *					The list of a year has three tabs: the expenses, the income and the cancelled entries. Each tab is a request of its own, so that its sum is the one the server counts and the script adds nothing up; the three answers are
  *					read together, so that a tab says how many entries it holds before it is opened. The list follows the division of the switch of the rail (Nino.crm.division).
  *
@@ -21,7 +24,7 @@
 	const crm = wn.Nino.crm;
 	const kit = crm.kit.make( 'crm-expenses' );
 	const KEY = 'crm-expenses';
-	const own = crm.state.own( KEY, { year : 0, tab : 'expense', q : '', page : 1, files : false } );
+	const own = crm.state.own( KEY, { year : 0, tab : 'expense', q : '', page : 1, files : false, since : false } );
 
 	// The addresses: #expenses, #expense-new, #expense-new-income, #expense-<id>
 	const NEW = /^expense-new(?:-(income))?$/;
@@ -60,6 +63,9 @@
 	const copied = { quiet : false };
 
 	const learned = { years : [], recent : { expense : null, income : null } };
+
+	// The figures of the year the list shows (crm-expenses/year): the answer, null where it was not got, and the year it is of
+	const figures = { year : 0, data : null };
 
 	// --- the money: the reading of the server, in the browser --------------------------------------------------------
 
@@ -383,6 +389,10 @@
 		if( own.files === true )
 			data.files = 'none';
 
+		// The entries that stand as new, changed or cancelled against the latest handover of the year
+		if( own.since === true )
+			data.since = 'any';
+
 		return data;
 	};
 
@@ -420,7 +430,10 @@
 
 		inner.main.appendChild( kit.el( 'p', { class : 'state-note', role : 'status', text : kit.t( 'page.loading' ) } ) );
 
-		read( inner ).then( function( result ) {
+		// The figures of the year are asked with the list: the card under it is drawn from them, and a year that cannot be read leaves the list as it is
+		Promise.all( [ read( inner ), inner.api( 'crm-expenses/year', { year : own.year } ) ] ).then( function( both ) {
+
+			const result = both[0];
 
 			if( inner.alive() !== true || result.stale === true )
 				return;
@@ -429,6 +442,9 @@
 				inner.loadFailed( result.failed, 'error.load', function() { inner.route() } );
 				return;
 			}
+
+			figures.year = own.year;
+			figures.data = both[1].ok === true && both[1].body !== null && typeof both[1].body === 'object' ? both[1].body : null;
 
 			shown.inner = inner;
 			drawList( inner, result.answers );
@@ -467,6 +483,192 @@
 	};
 
 	/**
+	 *	The mark of an entry that stands as new, changed or cancelled against the latest handover of its year
+	 *
+	 *	@param		{string}	since						As crm-expenses/list has it: '', new, changed or voided
+	 *
+	 *	@return		{Object|null}							null for an entry as it was handed over
+	 */
+	const sinceMark = function( since ) {
+
+		if( typeof since !== 'string' || ( since !== 'new' && since !== 'changed' && since !== 'voided' ) )
+			return null;
+
+		return kit.el( 'span', { class : 'badge b-warn since', title : kit.t( 'exp.since-'+ since+ '-title' ), 'aria-label' : kit.t( 'exp.since-'+ since+ '-title' ), text : kit.t( 'exp.since-'+ since ) } );
+	};
+
+	// --- the income statement of the year ----------------------------------------------------------------------------------
+
+	/**
+	 *	A table of the card: the categories of one side with what each counts for, and the sum
+	 *
+	 *	@param		{string}	title
+	 *	@param		{Object[]}	lines						[ { title, count, amount, counted } ]
+	 *	@param		{Object}	total						{ count, amount, counted }
+	 *	@param		{string}	id
+	 *
+	 *	@return		{Object}
+	 */
+	const euerTable = function( title, lines, total, id ) {
+
+		const heading = function( word, right ) { return kit.el( 'th', { scope : 'col', class : right === true ? 'r' : null, text : kit.t( word ) } ) };
+
+		return kit.el( 'div', { class : 'wrap-x' }, kit.el( 'table', { class : 'tbl euer', id : id, 'aria-label' : title },
+			kit.el( 'thead', {}, kit.el( 'tr', {}, heading( 'exp.col-category' ), heading( 'exp.euer-col-count', true ), heading( 'exp.euer-col-counted', true ) ) ),
+			kit.el( 'tbody', {}, lines.length === 0 ? kit.el( 'tr', { class : 'plain' }, kit.el( 'td', { colspan : '3', class : 'muted', text : kit.t( 'exp.euer-none' ) } ) ) : lines.map( function( line ) {
+				return kit.el( 'tr', {}, kit.el( 'td', { class : 'wrap', text : line.title } ), kit.el( 'td', { class : 'r num', text : String( line.count ) } ), kit.el( 'td', { class : 'r num', text : money.show( line.counted ) } ) );
+			} ) ),
+			kit.el( 'tfoot', {}, kit.el( 'tr', {}, kit.el( 'td', { class : 'wrap', text : kit.t( 'exp.euer-total' ) } ), kit.el( 'td', { class : 'r num', text : String( total.count ) } ), kit.el( 'td', { class : 'r num', text : money.show( total.counted ) } ) ) ) ) );
+	};
+
+	/**
+	 *	The numbers of entries as a line: the numbers of the notes the ledger names, one after the other
+	 *
+	 *	@param		{Object[]}	list						Each with number
+	 *
+	 *	@return		{string}
+	 */
+	const numbersOf = function( list ) {
+		return list.map( function( one ) { return one.number } ).join( ', ' );
+	};
+
+	/**
+	 *	The notes of the card: what the figures leave out or count in another way than a reader would think
+	 *
+	 *	@param		{Object}	data						The answer of crm-expenses/year
+	 *
+	 *	@return		{string[]}
+	 */
+	const euerNotes = function( data ) {
+
+		const notes = [];
+
+		if( data.invoices === null )
+			notes.push( kit.t( 'exp.euer-no-invoices' ) );
+
+		if( data.missing.length > 0 )
+			notes.push( kit.t( 'exp.euer-missing', data.missing.length, numbersOf( data.missing ) ) );
+
+		if( data.foreign.count > 0 )
+			notes.push( kit.t( 'exp.euer-foreign', data.foreign.count, money.show( data.foreign.sum ) ) );
+
+		if( data.assets.list.length > 0 )
+			notes.push( kit.t( 'exp.euer-assets', data.assets.list.length, money.show( data.assets.sum ) ) );
+
+		if( data.shifted.length > 0 )
+			notes.push( kit.t( 'exp.euer-shifted', data.shifted.length, numbersOf( data.shifted ) ) );
+
+		if( Array.isArray( data.credits ) === true && data.credits.length > 0 )
+			notes.push( kit.t( 'exp.euer-credits', data.credits.length ) );
+
+		if( data.handover !== null && ( data.since.new > 0 || data.since.changed > 0 || data.since.voided > 0 ) )
+			notes.push( kit.t( 'exp.euer-since', data.since.new, data.since.changed, data.since.voided ) );
+
+		return notes;
+	};
+
+	/**
+	 *	Record the handover of the year after the question that says what holds afterwards: the entries of the year are not deleted any more, their tax year stays, and it cannot be taken back
+	 *
+	 *	@param		{Object}	inner
+	 *	@param		{Object}	button
+	 *
+	 *	@return		{void}
+	 */
+	const handOver = function( inner, button ) {
+
+		const year = own.year;
+
+		kit.ask( { title : kit.t( 'exp.handover-title', year ), text : kit.t( 'exp.handover-text' ), yes : kit.t( 'exp.handover' ), danger : true } ).then( function( yes ) {
+
+			if( yes !== true )
+				return;
+
+			button.disabled = true;
+
+			inner.api( 'crm-expenses/handover', { year : year } ).then( function( answer ) {
+
+				if( answer.ok !== true ) {
+					button.disabled = false;
+					kit.failed( answer, 'exp.error-handover' );
+					return;
+				}
+
+				kit.toast( kit.t( 'exp.handed', year ) );
+
+				if( inner.alive() === true )
+					inner.route();
+			} );
+		} );
+	};
+
+	/**
+	 *	The card of the income statement of the year under the list
+	 *
+	 *	@param		{Object}	inner
+	 *
+	 *	@return		{Object}
+	 */
+	const euerCard = function( inner ) {
+
+		const data = figures.data;
+		const box = kit.el( 'div', { class : 'card pad', id : 'expenses-euer' }, kit.el( 'h3', { text : kit.t( 'exp.euer-title', own.year ) } ) );
+
+		if( data === null ) {
+			box.appendChild( kit.el( 'p', { class : 'state-note', id : 'expenses-euer-failed', text : kit.t( 'exp.euer-failed', own.year ) } ) );
+			return box;
+		}
+
+		const tile = function( label, value, hint ) {
+			return kit.el( 'div', { class : 'card tile' }, kit.el( 'div', { class : 'l', text : label } ), kit.el( 'div', { class : 'v', text : value } ), kit.el( 'div', { class : 'h', text : hint } ) );
+		};
+		const lines = function( side ) {
+			return Object.keys( data[side].categories ).map( function( key ) { return Object.assign( { title : titleOf( key ) }, data[side].categories[key] ) } );
+		};
+		const income = lines( 'income' );
+
+		if( data.income.invoices !== null )
+			income.unshift( { title : kit.t( 'exp.euer-invoices' ), count : data.income.invoices.count, amount : data.income.invoices.amount, counted : data.income.invoices.amount } );
+
+		const expenses = lines( 'expenses' );
+		const shared = income.concat( expenses ).some( function( line ) { return line.amount !== line.counted } );
+		const handover = data.handover;
+		const open = data.count > 0 || ( data.income.invoices !== null && data.income.invoices.count > 0 );
+		const thisYear = Number( serverDay().slice( 0, 4 ) );
+		const notes = euerNotes( data );
+
+		// A year that is not the one of the clock yet has no handover to make, and a year with nothing in it has nothing to hand over
+		const button = open === true && own.year <= thisYear ? kit.el( 'button', { type : 'button', class : 'btn', id : 'expenses-handover', text : kit.t( 'exp.handover' ) } ) : null;
+
+		if( button !== null )
+			button.addEventListener( 'click', function() { handOver( inner, button ) } );
+
+		// The income statement counts every division, whatever the list above is narrowed to
+		if( crm.division.get() !== null )
+			box.appendChild( kit.el( 'p', { class : 'state-note', id : 'expenses-euer-division', text : kit.t( 'exp.euer-division' ) } ) );
+
+		box.appendChild( kit.el( 'div', { class : 'tiles' },
+			tile( kit.t( 'exp.euer-income' ), money.show( data.income.total.counted ), data.income.invoices === null ? '' : kit.t( 'exp.euer-income-invoices', data.income.invoices.count ) ),
+			tile( kit.t( 'exp.euer-expenses' ), money.show( data.expenses.total.counted ), kit.t( 'exp.euer-expenses-count', data.expenses.total.count ) ),
+			tile( kit.t( 'exp.euer-result' ), money.show( data.result ), kit.t( 'exp.euer-result-hint' ) ) ) );
+
+		box.appendChild( kit.el( 'details', { class : 'fold', id : 'expenses-euer-more' }, kit.el( 'summary', { text : kit.t( 'exp.euer-more' ) } ),
+			kit.el( 'h4', { text : kit.t( 'exp.euer-income' ) } ), euerTable( kit.t( 'exp.euer-income' ), income, data.income.total, 'expenses-euer-income' ),
+			kit.el( 'h4', { text : kit.t( 'exp.euer-expenses' ) } ), euerTable( kit.t( 'exp.euer-expenses' ), expenses, data.expenses.total, 'expenses-euer-expenses' ),
+			shared === true ? kit.el( 'p', { class : 'state-note', text : kit.t( 'exp.note-share' ) } ) : null,
+			kit.el( 'h4', { text : kit.t( 'exp.euer-notes' ) } ),
+			notes.length === 0 ? kit.el( 'p', { class : 'state-note', id : 'expenses-euer-notes', text : kit.t( 'exp.euer-notes-none' ) } ) : kit.el( 'ul', { class : 'euer-notes', id : 'expenses-euer-notes' }, notes.map( function( note ) { return kit.el( 'li', { text : note } ) } ) ),
+			kit.el( 'h4', { text : kit.t( 'exp.euer-handover' ) } ),
+			kit.el( 'p', { id : 'expenses-euer-handover', text : handover === null ? kit.t( 'exp.euer-handover-none' ) : kit.t( 'exp.euer-handover-done', kit.stamp( handover.at ), handover.by, handover.entries, money.show( handover.income ), money.show( handover.expenses ) ) } ),
+			kit.el( 'p', { class : 'state-note', text : kit.t( 'exp.euer-disclaimer' ) } ) ) );
+
+		if( button !== null )
+			box.appendChild( kit.el( 'div', { class : 'actions' }, button ) );
+
+		return box;
+	};
+
+	/**
 	 *	@param		{Object}	row
 	 *	@param		{string}	tab
 	 *
@@ -482,7 +684,7 @@
 			kit.el( 'td', { class : 'wrap' }, row.party === '' ? '' : linkTo( row, row.party ) ),
 			kit.el( 'td', { class : 'wrap' }, row.party === '' ? linkTo( row, row.subject ) : row.subject ),
 			kit.el( 'td', { class : 'wrap' }, tab === 'void' ? kit.t( 'exp.kind-'+ row.kind )+ ' · ' : '', titleOf( row.category ) ),
-			kit.el( 'td', { class : 'r num' }, kit.el( 'span', { class : 'amt', text : money.show( row.amount ) } ), share, kit.el( 'span', { class : 'no' }, row.number, row.files > 0 ? clipMark( row.files ) : null ) ) );
+			kit.el( 'td', { class : 'r num' }, kit.el( 'span', { class : 'amt', text : money.show( row.amount ) } ), share, kit.el( 'span', { class : 'no' }, row.number, row.files > 0 ? clipMark( row.files ) : null, sinceMark( row.since ) ) ) );
 	};
 
 	/**
@@ -506,7 +708,7 @@
 		const rows = body.rows.slice( ( own.page - 1 ) * kit.PAGE_SIZE, own.page * kit.PAGE_SIZE );
 		const what = tab === 'income' ? 'income' : 'expense';
 		const heading = function( word, right ) { return kit.el( 'th', { scope : 'col', class : right === true ? 'r' : null, text : kit.t( word ) } ) };
-		const empty = kit.el( 'tr', { class : 'plain' }, kit.el( 'td', { colspan : '5', class : 'muted', text : own.q.trim() !== '' ? kit.t( 'exp.none' ) : kit.t( own.files === true ? 'exp.empty-nofile' : 'exp.empty-'+ tab, own.year ) } ) );
+		const empty = kit.el( 'tr', { class : 'plain' }, kit.el( 'td', { colspan : '5', class : 'muted', text : own.q.trim() !== '' ? kit.t( 'exp.none' ) : kit.t( own.since === true ? ( figures.data !== null && figures.data.handover === null ? 'exp.empty-since-none' : 'exp.empty-since' ) : ( own.files === true ? 'exp.empty-nofile' : 'exp.empty-'+ tab ), own.year ) } ) );
 
 		inner.reveal();
 
@@ -556,7 +758,14 @@
 			inner.route();
 		} } } );
 
-		inner.main.appendChild( kit.el( 'div', { class : 'toolbar' }, tabs, year, nofile ) );
+		// The entries that stand as new, changed or cancelled since the latest handover of the year: the filter is the server's as well
+		const since = kit.el( 'button', { type : 'button', class : 'btn sm chip', id : 'expenses-since', 'aria-pressed' : own.since === true ? 'true' : 'false', text : kit.t( 'exp.filter-since' ), on : { click : function() {
+			own.since = own.since !== true;
+			own.page = 1;
+			inner.route();
+		} } } );
+
+		inner.main.appendChild( kit.el( 'div', { class : 'toolbar' }, tabs, year, nofile, since ) );
 
 		// What the list is narrowed to is said: a list that is short for no reason a person can see is a list that is wrong
 		if( division !== null )
@@ -586,6 +795,10 @@
 
 		if( notes.length > 0 )
 			inner.main.appendChild( kit.el( 'p', { class : 'state-note', id : 'expenses-notes', text : notes.join( ' ' ) } ) );
+
+		// The card of the year follows the year of the list: the figures that were read with it
+		if( figures.year === own.year )
+			inner.main.appendChild( euerCard( inner ) );
 
 		const on = tabs.querySelector( 'button.on' );
 

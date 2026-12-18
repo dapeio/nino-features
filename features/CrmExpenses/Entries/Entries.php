@@ -20,7 +20,7 @@ namespace Nino\Modules\CrmExpenses {
 	 *						Concurrency. Every write is one transaction that holds the write lock from its first statement (Db::transaction()) and asks inside it what decides: that no run of the test phase is open, that the mark of a draft is not
 	 *						there, that the entry is there, in which state and at which version, whether a handover of its year came after it, how many files it has. The orders two writes can meet are the orders of the transaction, and each answer is
 	 *						true of one of them: two saves of one mark are one after the other and the second finds the row of the first (replayed) and draws no number; two changes that name one version are one after the other and the second
-	 *						names an old version (409 changed, with the stored entry); a change and a delete are one after the other and the one that follows answers 404 or 409; a delete and the test phase are one after the other and the delete after
+	 *						names an old version (409 changed, with the stored entry); a change and a delete are one after the other and the one that follows answers 404 or 409; a change of the tax year and a handover of that year are one after the other, and the change that follows the handover is refused (409 year_handed_over), so that no entry leaves the year a handover covers and takes its cover away from the delete; a delete and the test phase are one after the other and the delete after
 	 *						the test phase answers 404; a delete takes the rows of the files and the entry in the one transaction and the files after the commit; a file that is added or taken is one write of the entry and moves its version, so that the window that read the entry before it names an old version. The key of a division is checked before the transaction, so that a division that is deleted between the check and the insert leaves an entry that names a key which no division has: it is
 	 *						shown as unknown, as the key of any division that is deleted later.
 	 *
@@ -202,7 +202,7 @@ namespace Nino\Modules\CrmExpenses {
 		 *	@param		array 		$data					The post
 		 *	@param		bool			$known				Whether the division the post names is one of the CRM
 		 *
-		 *	@return 	array											entry, or refused: 404 for an entry that is not there, 409 void for a cancelled one, 409 changed - with the stored entry - for a version that is not the stored one
+		 *	@return 	array											entry, or refused: 404 for an entry that is not there, 409 void for a cancelled one, 409 changed - with the stored entry - for a version that is not the stored one, 409 year_handed_over for a change of the tax year of an entry that a handover covers
 		 */
 		public static function change( array &$appData, int $id, int $version, array $data, bool $known ): array {
 
@@ -223,6 +223,11 @@ namespace Nino\Modules\CrmExpenses {
 					return $read;
 
 				$fields = $read['fields'];
+
+				// The tax year of an entry that a handover covers stays: the handover is what the adviser was given for that year, and an entry that moves to another year takes the cover with it (handedOver() asks the year the entry has). The year is
+				// read from the post by read() - an empty year with another day of the payment moves it as well - and the question is asked in this transaction, before the write
+				if( $fields['year'] !== $stored['year'] && self::handedOver( $appData, $stored ) === true )
+					return self::refuse( 409, 'the year of the entry was handed over', 'crm_expenses_year_handed_over', 'year' );
 
 				// A key that the entry has is allowed while it is not changed, also where its division was deleted
 				if( $fields['division'] !== '' && $fields['division'] !== $stored['division'] && $known === false )
@@ -437,9 +442,9 @@ namespace Nino\Modules\CrmExpenses {
 		 *	The entries of a year, filtered, and what they sum to
 		 *
 		 *	@param		array 		&$appData
-		 *	@param		array 		$filter				year, and where set kind, category, division ('' for none), state, files ('none': the entries whose category expects a file and that have none) and q (the text searched in the name, the description, the reference and the number); read by filter()
+		 *	@param		array 		$filter				year, and where set kind, category, division ('' for none), state, files ('none': the entries whose category expects a file and that have none), since ('any': the entries that stand as new, changed or cancelled against the latest handover of the year) and q (the text searched in the name, the description, the reference and the number); read by filter()
 		 *
-		 *	@return 	array											rows (newest day first, then the newest entry; each with files, how many it has) and sums
+		 *	@return 	array											rows (newest day first, then the newest entry; each with files, how many it has, and since, where it stands against the latest handover of the year, as Ledger::since() says) and sums
 		 */
 		public static function list( array &$appData, array $filter ): array {
 
@@ -467,7 +472,7 @@ namespace Nino\Modules\CrmExpenses {
 				$where[] = 'NOT EXISTS ( SELECT 1 FROM entry_files WHERE entry_files.entry_id = entries.id )';
 			}
 
-			$rows = Db::rows( $appData, 'SELECT id, number, kind, paid_on, year, amount, category, share, party, subject, reference, division, state, version, ( SELECT COUNT(*) FROM entry_files WHERE entry_files.entry_id = entries.id ) AS files FROM entries WHERE '. implode( ' AND ', $where ). ' ORDER BY paid_on DESC, id DESC', $params );
+			$rows = Db::rows( $appData, 'SELECT id, number, kind, paid_on, year, amount, category, share, party, subject, reference, division, state, version, created, updated, ( SELECT COUNT(*) FROM entry_files WHERE entry_files.entry_id = entries.id ) AS files FROM entries WHERE '. implode( ' AND ', $where ). ' ORDER BY paid_on DESC, id DESC', $params );
 
 			// The search is made here and not by LIKE of the database: the case of a letter beyond ASCII, and no sign of the text is a wildcard
 			if( ( $filter['q'] ?? '' ) !== '' ) {
@@ -476,8 +481,14 @@ namespace Nino\Modules\CrmExpenses {
 				$rows = array_values( array_filter( $rows, static fn( array $row ): bool => array_filter( [ $row['party'], $row['subject'], $row['reference'], $row['number'] ], static fn( string $text ): bool => str_contains( mb_strtolower( $text ), $needle ) ) !== [] ) );
 			}
 
+			// Against the latest handover of the year the list is of: the same word of the ledger for a row as for the year
+			$handover = Ledger::handover( $appData, $filter['year'] );
+
+			if( ( $filter['since'] ?? '' ) === 'any' )
+				$rows = array_values( array_filter( $rows, static fn( array $row ): bool => Ledger::since( $row, $handover ) !== '' ) );
+
 			$rows = array_map( static fn( array $row ): array => [ 'id' => (int) $row['id'], 'number' => $row['number'], 'kind' => $row['kind'], 'paid_on' => $row['paid_on'], 'year' => (int) $row['year'], 'amount' => (int) $row['amount'], 'category' => $row['category'],
-				'share' => (int) $row['share'], 'party' => $row['party'], 'subject' => $row['subject'], 'division' => $row['division'], 'state' => $row['state'], 'version' => (int) $row['version'], 'files' => (int) $row['files'] ], $rows );
+				'share' => (int) $row['share'], 'party' => $row['party'], 'subject' => $row['subject'], 'division' => $row['division'], 'state' => $row['state'], 'version' => (int) $row['version'], 'files' => (int) $row['files'], 'since' => Ledger::since( $row, $handover ) ], $rows );
 
 			return [ 'rows' => $rows, 'sums' => Ledger::sums( $rows ) ];
 		}
@@ -551,7 +562,24 @@ namespace Nino\Modules\CrmExpenses {
 		}
 
 		/**
-		 *	What a list is asked for, checked: the year (a whole number from 2000 to 2100) is needed; kind, category, state, files ('none' is the only value), division ('' is the entries with none) and q are used where they are there and are refused where they are no text or no
+		 *	The tax year a request names: a whole number from 2000 to 2100, as a number or as four digits
+		 *
+		 *	@param		array 		$data
+		 *
+		 *	@return 	array											year, or refused: 400 crm_expenses_year
+		 */
+		public static function taxYear( array $data ): array {
+
+			$year = $data['year'] ?? null;
+
+			if( ( is_int( $year ) === false && ( is_string( $year ) === false || preg_match( '/^\d{4}$/D', $year ) !== 1 ) ) || (int) $year < 2000 || (int) $year > 2100 )
+				return self::refuse( 400, 'the year is none', 'crm_expenses_year', 'year' );
+
+			return [ 'year' => (int) $year ];
+		}
+
+		/**
+		 *	What a list is asked for, checked: the year (a whole number from 2000 to 2100) is needed; kind, category, state, files ('none' is the only value), since ('any' is the only value), division ('' is the entries with none) and q are used where they are there and are refused where they are no text or no
 		 *	value of theirs - an empty choice is no "all" -; a field that is not there is no filter
 		 *
 		 *	@param		array 		$data
@@ -560,12 +588,12 @@ namespace Nino\Modules\CrmExpenses {
 		 */
 		public static function filter( array $data ): array {
 
-			$year = $data['year'] ?? null;
+			$asked = self::taxYear( $data );
 
-			if( ( is_int( $year ) === false && ( is_string( $year ) === false || preg_match( '/^\d{4}$/D', $year ) !== 1 ) ) || (int) $year < 2000 || (int) $year > 2100 )
-				return self::refuse( 400, 'the year is none', 'crm_expenses_year', 'year' );
+			if( array_key_exists( 'refused', $asked ) === true )
+				return $asked;
 
-			$filter = [ 'year' => (int) $year ];
+			$filter = [ 'year' => $asked['year'] ];
 
 			foreach( [ 'kind' => Categories::KINDS, 'state' => [ 'active', 'void' ] ] as $name => $values )
 				if( array_key_exists( $name, $data ) === true ) {
@@ -598,6 +626,14 @@ namespace Nino\Modules\CrmExpenses {
 					return self::refuse( 400, 'the filter is none', 'crm_expenses_filter', 'files' );
 
 				$filter['files'] = 'none';
+			}
+
+			if( array_key_exists( 'since', $data ) === true ) {
+
+				if( $data['since'] !== 'any' )
+					return self::refuse( 400, 'the filter is none', 'crm_expenses_filter', 'since' );
+
+				$filter['since'] = 'any';
 			}
 
 			if( array_key_exists( 'q', $data ) === true ) {

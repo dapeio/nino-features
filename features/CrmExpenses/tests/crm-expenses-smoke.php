@@ -490,7 +490,7 @@ check( 'the package is on with the core, and its key and permission are what the
 $ownActions = array_values( array_filter( array_keys( \Nino\Modules\Crm\Api::actions( $a ) ), static fn( string $action ): bool => str_starts_with( $action, 'crm-expenses/' ) ) );
 sort( $ownActions );
 check( 'the package enters its schema at version 1 and the actions of the entries, and nothing of the deletion of a client: no step of it', ( \Nino\Modules\Crm\Db::versions( $a )['crm-expenses'] ?? 0 ) === 1
-	&& $ownActions === [ 'crm-expenses/delete', 'crm-expenses/duplicate', 'crm-expenses/file-add', 'crm-expenses/file-remove', 'crm-expenses/get', 'crm-expenses/list', 'crm-expenses/restore', 'crm-expenses/save', 'crm-expenses/suggest' ]
+	&& $ownActions === [ 'crm-expenses/delete', 'crm-expenses/duplicate', 'crm-expenses/file-add', 'crm-expenses/file-remove', 'crm-expenses/get', 'crm-expenses/handover', 'crm-expenses/list', 'crm-expenses/restore', 'crm-expenses/save', 'crm-expenses/suggest', 'crm-expenses/year' ]
 	&& array_key_exists( 'expenses', \Nino\Modules\Crm\Erasure::entered( $a ) ) === false );
 $wipe = \Nino\Modules\Crm\Wipe::entered( $a )['expenses'] ?? [];
 check( 'the test phase has a step of the package that counts the entries and has the permission of the panel', ( $wipe['package'] ?? '' ) === 'crm-expenses' && ( $wipe['count'] ?? null ) === true && ( $wipe['rows'] ?? null ) === [ \Nino\Modules\CrmExpenses\Erasure::class, 'rowsAll' ]
@@ -1018,7 +1018,7 @@ check( 'an account with both permissions makes an entry: 200, number B<year>-<4 
 $ids = [ 'id' => $base['id'] ?? 0, 'version' => 1, 'mark' => ceMark(), 'party' => 'Sh', 'year' => 2027 ];
 $sample = [ 'crm-expenses/list' => [ 'year' => 2027 ], 'crm-expenses/get' => [ 'id' => $ids['id'] ], 'crm-expenses/save' => ceDraft( [ 'subject' => 'Not made' ] ) + [ 'mark' => ceMark() ], 'crm-expenses/delete' => [ 'id' => $ids['id'], 'version' => 1 ],
 	'crm-expenses/restore' => [ 'id' => $ids['id'], 'version' => 1 ], 'crm-expenses/duplicate' => [ 'id' => $ids['id'], 'mark' => ceMark() ], 'crm-expenses/suggest' => [ 'party' => 'Sh' ],
-	'crm-expenses/file-add' => [ 'id' => $ids['id'], 'version' => 1 ], 'crm-expenses/file-remove' => [ 'id' => $ids['id'], 'file' => 1, 'version' => 1 ] ];
+	'crm-expenses/file-add' => [ 'id' => $ids['id'], 'version' => 1 ], 'crm-expenses/file-remove' => [ 'id' => $ids['id'], 'file' => 1, 'version' => 1 ], 'crm-expenses/year' => [ 'year' => 2027 ], 'crm-expenses/handover' => [ 'year' => 2027 ] ];
 check( 'the suite asks every action of the package: the list of the actions is the list of the suite', array_keys( $sample ) === array_keys( \Nino\Modules\CrmExpenses\Api::actions() ) );
 
 $snapshot = static fn(): array => [ ceAll( $w ), ceRows( $w, 'SELECT * FROM sequences ORDER BY category, year' ), ceRows( $w, 'SELECT * FROM handovers' ) ];
@@ -1034,7 +1034,7 @@ check( 'and a visitor with no session is refused at every action', ceUnique( arr
 check( 'a refused request changed no row: the entries, the counters and the handovers are as they were', $snapshot() === $before );
 $granted = [];
 
-foreach( [ 'crm-expenses/list', 'crm-expenses/get', 'crm-expenses/suggest' ] as $action )
+foreach( [ 'crm-expenses/list', 'crm-expenses/get', 'crm-expenses/suggest', 'crm-expenses/year' ] as $action )
 	$granted[$action] = ceAnswer( $w, $owner, $action, $sample[$action] );
 
 check( 'the account with both permissions is answered at the actions that read, and the account of the administrator too', ceUnique( $granted ) === [ '200 -' ] && ceAnswer( $w, $admin, 'crm-expenses/list', [ 'year' => 2027 ] ) === '200 -' );
@@ -1045,7 +1045,7 @@ check( 'the actions that only read are the ones the endpoint knows as reading: t
 	$reading = array_keys( array_filter( \Nino\Modules\Crm\Api::actions( $a ), static fn( array $entry, string $action ): bool => str_starts_with( $action, 'crm-expenses/' ) && $entry['reads'] === true, ARRAY_FILTER_USE_BOTH ) );
 	sort( $reading );
 
-	return $reading === [ 'crm-expenses/get', 'crm-expenses/list', 'crm-expenses/suggest' ];
+	return $reading === [ 'crm-expenses/get', 'crm-expenses/list', 'crm-expenses/suggest', 'crm-expenses/year' ];
 } )() );
 ceQuiet( 'no warning or notice of PHP was raised by the permissions' );
 
@@ -1457,7 +1457,7 @@ ceTry( $w7, 'INSERT INTO handovers ( year, at, by, entries, income, expenses ) V
 ceBody( $w7, $o7, 'crm-expenses/delete', [ 'id' => $made['void']['id'], 'version' => 1 ] );
 $list = ceBody( $w7, $o7, 'crm-expenses/list', [ 'year' => 2027 ] );
 $rows = (array) ( $list['rows'] ?? [] );
-check( 'the list of a year has the entries of that year and no other, with the fields the page shows - and no field more', count( $rows ) === 10 && array_keys( $rows[0] ?? [] ) === [ 'id', 'number', 'kind', 'paid_on', 'year', 'amount', 'category', 'share', 'party', 'subject', 'division', 'state', 'version', 'files' ] && array_diff( array_column( $rows, 'subject' ), [ 'Next year' ] ) === array_column( $rows, 'subject' ) );
+check( 'the list of a year has the entries of that year and no other, with the fields the page shows - and no field more', count( $rows ) === 10 && array_keys( $rows[0] ?? [] ) === [ 'id', 'number', 'kind', 'paid_on', 'year', 'amount', 'category', 'share', 'party', 'subject', 'division', 'state', 'version', 'files', 'since' ] && array_diff( array_column( $rows, 'subject' ), [ 'Next year' ] ) === array_column( $rows, 'subject' ) );
 check( 'the list is by the day of the payment, the newest first, and the newest entry first within a day', array_column( $rows, 'id' ) === array_column( ceRows( $w7, 'SELECT id FROM entries WHERE year = 2027 ORDER BY paid_on DESC, id DESC' ), 'id' ) );
 // 10000 - 701 + 701 + 4 + 4 + 4: each entry is rounded and then added (three entries of 5 cents at 70 percent are 12 and not the 11 of their sum)
 check( 'the sums are the active entries that count, each entry with its share rounded half away from zero and then added: a refund takes away, the acquisition of assets and the cancelled entry count for nothing', ( $list['sums'] ?? [] ) === [ 'expenses' => 10012, 'income' => 29000, 'count' => 10 ] );
@@ -2877,6 +2877,156 @@ $ae = ceRequest( $we, $Se['books@example.org'] );
 $empty = \Nino\Modules\CrmExpenses\Ledger::year( $ae, 2026 );
 check( 'with the documents on and no invoice at all the invoices are an empty list and the income says 0 of them', $empty['invoices'] === [] && $empty['credits'] === [] && $empty['income']['invoices'] === [ 'count' => 0, 'amount' => 0 ] );
 ceQuiet( 'no warning or notice of PHP was raised by the ledger of a project without invoices' );
+
+echo "\nThe figures of a year on the page\n";
+
+$ol = $Sl['books@example.org'];
+$figures = ceBody( $wl, $ol, 'crm-expenses/year', [ 'year' => 2026 ] );
+check( 'the action year answers the figures of the ledger of the year and no line of an entry: the keys of the ledger less entries, then the number of the entries and how many stand as new, changed or voided', array_keys( $figures ) === [ 'year', 'invoices', 'credits', 'income', 'expenses', 'result', 'assets', 'foreign', 'missing', 'shifted', 'handover', 'count', 'since' ]
+	&& array_key_exists( 'entries', $figures ) === false && $figures['year'] === 2026 );
+// The numbers are the ones worked out by hand beside the ledger pins above: 366950 of income (243950 of invoices and 123000 of entries) less 432548 of expenses, 41 entries of the year (39 and the two cancelled ones), and the latest handover of 2026-12-20T10:00:00Z has five entries after it
+check( 'the figures are those of the year worked out by hand: the result, both totals, the invoices, the assets, the services from abroad and the entries that lack a file', $figures['result'] === -65598 && $figures['income']['total'] === [ 'count' => 12, 'amount' => 366950, 'counted' => 366950 ] && $figures['expenses']['total'] === [ 'count' => 27, 'amount' => 435749, 'counted' => 432548 ]
+	&& $figures['income']['invoices'] === [ 'count' => 5, 'amount' => 243950 ] && $figures['assets']['sum'] === 150000 && $figures['foreign'] === [ 'count' => 3, 'sum' => 10233 ] && array_column( $figures['missing'], 'number' ) === [ 'B2026-0012', 'B2026-0015', 'B2026-0024' ] && $figures['count'] === 41 );
+check( 'the notes carry the numbers of the entries they name and the year its latest handover, and the entries since it are counted: three new, one changed, one voided', array_column( $figures['shifted'], 'number' ) === [ 'B2026-0009', 'B2026-0030' ] && array_column( $figures['assets']['list'], 'number' ) === [ 'B2026-0007' ] && count( $figures['credits'] ) === 1
+	&& ( $figures['handover']['at'] ?? '' ) === '2026-12-20T10:00:00Z' && $figures['since'] === [ 'new' => 3, 'changed' => 1, 'voided' => 1 ] );
+$other = ceBody( $wl, $ol, 'crm-expenses/year', [ 'year' => '2025' ] );
+check( 'a year that was never handed over has no handover and nothing since; the year may be sent as four digits', $other['handover'] === null && $other['since'] === [ 'new' => 0, 'changed' => 0, 'voided' => 0 ] && $other['count'] === 1 && $other['result'] === -5900 );
+$bareFigures = ceBody( $wn, $Sn['books@example.org'], 'crm-expenses/year', [ 'year' => 2026 ] );
+check( 'without the documents the invoices are null and not none, and the result is the one of the entries alone: 20000 less 7500', $bareFigures['invoices'] === null && $bareFigures['credits'] === null && $bareFigures['income']['invoices'] === null && $bareFigures['result'] === 12500 );
+$badYears = [ 'no year' => [], 'a year that is a word' => [ 'year' => 'abc' ], 'the year 1999' => [ 'year' => 1999 ], 'the year 2101' => [ 'year' => 2101 ], 'a year that is a list' => [ 'year' => [ 2026 ] ], 'a year with SQL' => [ 'year' => '2026 OR 1=1' ] ];
+$wrongYears = [];
+
+foreach( [ 'crm-expenses/year', 'crm-expenses/handover' ] as $action )
+	foreach( $badYears as $why => $data )
+		if( ceAnswer( $wl, $ol, $action, $data ) !== '400 crm_expenses_year year' )
+			$wrongYears[$action. ' '. $why] = ceAnswer( $wl, $ol, $action, $data );
+
+check( 'a year that is none is refused with the code and the field at both actions', $wrongYears === [] );
+
+$handoversBefore = ceRows( $wl, 'SELECT * FROM handovers ORDER BY id' );
+$sinceList = ceBody( $wl, $ol, 'crm-expenses/list', [ 'year' => 2026 ] );
+$sinceOf = array_filter( array_column( $sinceList['rows'], 'since', 'number' ), static fn( string $word ): bool => $word !== '' );
+ksort( $sinceOf );
+check( 'each row of the list says where it stands against the latest handover: the five entries that were made or written after it, new, changed or voided, and no other', count( $sinceList['rows'] ) === 41 && $sinceOf === [ 'B2026-0033' => 'new', 'B2026-0034' => 'changed', 'B2026-0035' => 'voided', 'B2026-0037' => 'new', 'B2026-0040' => 'new' ]
+	&& ( static function() use ( $sinceList, $al ): bool { $one = array_column( $sinceList['rows'], 'since', 'number' ); $two = array_column( \Nino\Modules\CrmExpenses\Ledger::year( $al, 2026 )['entries'], 'since', 'number' ); ksort( $one ); ksort( $two ); return $one === $two; } )() );
+$onlySince = ceBody( $wl, $ol, 'crm-expenses/list', [ 'year' => 2026, 'since' => 'any' ] );
+check( 'the filter since keeps the rows that stand as new, changed or voided, in the order of the list, with the sums of those rows', array_column( $onlySince['rows'], 'number' ) === [ 'B2026-0040', 'B2026-0033', 'B2026-0037', 'B2026-0035', 'B2026-0034' ] && $onlySince['sums'] === [ 'expenses' => 2700, 'income' => 0, 'count' => 5 ] );
+check( 'it goes with the other filters: the active ones are three entries of 700, 1200 and 800, the cancelled ones two', ( ceBody( $wl, $ol, 'crm-expenses/list', [ 'year' => 2026, 'since' => 'any', 'state' => 'active' ] )['sums'] ?? [] ) === [ 'expenses' => 2700, 'income' => 0, 'count' => 3 ]
+	&& array_column( ceBody( $wl, $ol, 'crm-expenses/list', [ 'year' => 2026, 'since' => 'any', 'state' => 'void' ] )['rows'] ?? [], 'number' ) === [ 'B2026-0040', 'B2026-0035' ] );
+check( 'a year with no handover has no row that stands since one, and the filter keeps none', ceBody( $wl, $ol, 'crm-expenses/list', [ 'year' => 2025, 'since' => 'any' ] ) === [ 'rows' => [], 'sums' => [ 'expenses' => 0, 'income' => 0, 'count' => 0 ] ] && array_column( ceBody( $wl, $ol, 'crm-expenses/list', [ 'year' => 2025 ] )['rows'], 'since' ) === [ '' ] );
+$wrongSince = [];
+
+foreach( [ 'empty' => '', 'a word of the ledger' => 'new', 'none' => null, 'true' => true, 'a list' => [ 'any' ] ] as $why => $value )
+	if( ceAnswer( $wl, $ol, 'crm-expenses/list', [ 'year' => 2026, 'since' => $value ] ) !== '400 crm_expenses_filter since' )
+		$wrongSince[$why] = ceAnswer( $wl, $ol, 'crm-expenses/list', [ 'year' => 2026, 'since' => $value ] );
+
+check( 'a since that is not any is refused, and an empty choice is no all', $wrongSince === [] );
+ceQuiet( 'no warning or notice of PHP was raised by the figures and the list since a handover' );
+
+echo "\nThe handover of a year\n";
+
+$logLines = static function( string $where ): array {
+
+	$a = ceRequest( $where );
+
+	return array_values( array_filter( array_map( 'strval', \Nino\Modules\Logs\Admin::recentLines( $a, 2000 ) ), static fn( string $line ): bool => str_contains( $line, 'Handed over' ) ) );
+};
+$handedOver = static fn( string $where ): array => ceRows( $where, 'SELECT * FROM handovers ORDER BY id' );
+$ob = $Sn['books@example.org'];
+check( 'no handover is made by asking for the figures or the list', $handedOver( $wn ) === [] && $handoversBefore === $handedOver( $wl ) );
+[ $status, $body ] = cePost( $wn, $ob, 'crm-expenses/handover', [ 'year' => 2026 ] );
+$row = (array) ( $handedOver( $wn )[0] ?? [] );
+// 2 entries, 20000 of income and 7500 of expenses: the rows of the world, worked out by hand
+check( 'a handover writes one row with the time of the clock, the account, the number of the entries and the two sums of the year, and answers it', $status === 200 && count( $handedOver( $wn ) ) === 1 && ( $body['handover'] ?? [] ) === [ 'id' => 1, 'year' => 2026, 'at' => (string) $row['at'], 'by' => 'books@example.org', 'entries' => 2, 'income' => 20000, 'expenses' => 7500 ]
+	&& preg_match( '/^2027-03-10T\d\d:\d\d:\d\dZ$/D', (string) $row['at'] ) === 1 && array_map( 'strval', $row ) === [ 'id' => '1', 'year' => '2026', 'at' => (string) $row['at'], 'by' => 'books@example.org', 'entries' => '2', 'income' => '20000', 'expenses' => '7500' ] );
+$lines = $logLines( $wn );
+check( 'the log has one line for it that names the year and the number of the entries and no amount', count( $lines ) === 1 && str_contains( $lines[0], 'Handed over the tax year 2026 with 2 entries' ) === true && preg_match( '/\d[.,]\d\d|20000|7500/', $lines[0] ) === 0 );
+$ledgerNow = ceBody( $wn, $ob, 'crm-expenses/year', [ 'year' => 2026 ] );
+check( 'the year says the handover it has, with the same figures, and nothing stands since it', ( $ledgerNow['handover'] ?? [] ) === $body['handover'] && $ledgerNow['since'] === [ 'new' => 0, 'changed' => 0, 'voided' => 0 ] );
+[ $status2, $body2 ] = cePost( $wn, $ob, 'crm-expenses/handover', [ 'year' => '2026' ] );
+check( 'a second handover of the year is made as well - a later one adds what was missed -: its own row, the latest of the year', $status2 === 200 && count( $handedOver( $wn ) ) === 2 && ( $body2['handover']['id'] ?? 0 ) === 2 && ( ceBody( $wn, $ob, 'crm-expenses/year', [ 'year' => 2026 ] )['handover']['id'] ?? 0 ) === 2 );
+$kept = $handedOver( $wn );
+ceInsert( $wn, 'entries', ceEntry( [ 'number' => 'B2028-0001', 'kind' => 'expense', 'category' => 'supplies', 'amount' => 100, 'year' => 2028, 'paid_on' => '2027-03-10' ] ) );
+$refusedYears = [ 'a year with no entry and no invoice' => ceAnswer( $wn, $ob, 'crm-expenses/handover', [ 'year' => 2025 ] ), 'the year of the clock, with none' => ceAnswer( $wn, $ob, 'crm-expenses/handover', [ 'year' => 2027 ] ), 'a year after the one of the clock' => ceAnswer( $wn, $ob, 'crm-expenses/handover', [ 'year' => 2029 ] ),
+	'a year after it, with an entry' => ceAnswer( $wn, $ob, 'crm-expenses/handover', [ 'year' => 2028 ] ) ];
+check( 'a year that has no entry and no invoice is refused 409 crm_expenses_handover_empty, and a year after the one of the clock 409 crm_expenses_handover_future - one that has an entry as well - and nothing is written', $refusedYears === [ 'a year with no entry and no invoice' => '409 crm_expenses_handover_empty year', 'the year of the clock, with none' => '409 crm_expenses_handover_empty year',
+	'a year after the one of the clock' => '409 crm_expenses_handover_future year', 'a year after it, with an entry' => '409 crm_expenses_handover_future year' ] && $handedOver( $wn ) === $kept );
+ceTry( $wn, 'INSERT INTO settings ( key, value ) VALUES ( \'wiping.run\', \'{}\' )' );
+check( 'while a run of the test phase is open no handover is made: 409 crm_wipe_unfinished, and no row is written', ceAnswer( $wn, $ob, 'crm-expenses/handover', [ 'year' => 2026 ] ) === '409 crm_wipe_unfinished' && $handedOver( $wn ) === $kept );
+ceTry( $wn, 'DELETE FROM settings WHERE key = \'wiping.run\'' );
+// The year 2025 of the world with the documents: the one entry (9900 of expenses) and the one invoice paid at the end of 2025 (4000) - and 2027: no entry, and the invoice that was paid on 2027-01-08 (11900)
+[ $statusA, $bodyA ] = cePost( $wl, $ol, 'crm-expenses/handover', [ 'year' => 2025 ] );
+[ $statusB, $bodyB ] = cePost( $wl, $ol, 'crm-expenses/handover', [ 'year' => 2027 ] );
+check( 'the invoices of the CRM are read in the transaction of the handover: a year with an entry and an invoice is handed over with the sums of both, and a year with an invoice and no entry is handed over too', $statusA === 200 && array_merge( (array) ( $bodyA['handover'] ?? [] ), [ 'at' => '' ] ) === [ 'id' => 3, 'year' => 2025, 'at' => '', 'by' => 'books@example.org', 'entries' => 1, 'income' => 4000, 'expenses' => 9900 ]
+	&& $statusB === 200 && array_merge( (array) ( $bodyB['handover'] ?? [] ), [ 'at' => '' ] ) === [ 'id' => 4, 'year' => 2027, 'at' => '', 'by' => 'books@example.org', 'entries' => 0, 'income' => 11900, 'expenses' => 0 ] && count( ceRows( $wl, 'SELECT id FROM handovers' ) ) === 4 );
+check( 'the row has the sums of the ledger of that moment: what the year says of itself afterwards is what the row says', array_map( static fn( string $year ): array => array_intersect_key( (array) ( ceBody( $wl, $ol, 'crm-expenses/year', [ 'year' => $year ] )['handover'] ?? [] ), [ 'entries' => 0, 'income' => 0, 'expenses' => 0 ] ), [ '2025', '2027' ] ) === [ [ 'entries' => 1, 'income' => 4000, 'expenses' => 9900 ], [ 'entries' => 0, 'income' => 11900, 'expenses' => 0 ] ] );
+ceQuiet( 'no warning or notice of PHP was raised by the handovers' );
+
+// A handover and a save meet at the lock: the handover waits for the entry that is being made and counts it. Three rounds, each with a new entry of 12,50
+[ $wh, $Sh ] = ceWorld( 'handover-race' );
+$oh = $Sh['books@example.org'];
+ceInsert( $wh, 'entries', ceEntry( [ 'number' => 'B2026-9001', 'kind' => 'income', 'category' => 'income', 'amount' => 20000, 'year' => 2026, 'paid_on' => '2026-02-02' ] ) );
+ceInsert( $wh, 'entries', ceEntry( [ 'number' => 'B2026-9002', 'kind' => 'expense', 'category' => 'supplies', 'amount' => 7500, 'year' => 2026, 'paid_on' => '2026-02-03' ] ) );
+$raced = [];
+
+for( $round = 1; $round <= 3; $round++ ) {
+
+	$answers = ceRace( $features, $wh, [ [ $oh, [ [ 'crm-expenses/save', ceDraft( [ 'subject' => "Handover race $round", 'paid_on' => '2026-03-03', 'year' => 2026 ] ) + [ 'mark' => ceMark() ] ] ], [ 'hold' => 'insert' ] ], [ $oh, [ [ 'crm-expenses/handover', [ 'year' => 2026 ] ] ], [ 'afterHeld' => true ] ] ], $hold );
+	$last = (array) ( ceRows( $wh, 'SELECT * FROM handovers ORDER BY id DESC LIMIT 1' )[0] ?? [] );
+	$raced[$round] = [ $answers[0][0][0] ?? 0, $answers[1][0][0] ?? 0, (int) ( $last['entries'] ?? 0 ), (int) ( $last['expenses'] ?? 0 ), count( ceRows( $wh, 'SELECT id FROM handovers' ) ) ];
+}
+
+$expectedRaced = [];
+
+foreach( [ 1, 2, 3 ] as $round )
+	$expectedRaced[$round] = [ 200, 200, 2 + $round, 7500 + 1250 * $round, $round ];
+
+check( 'a handover that meets a save at the lock waits for it and counts the entry it made: the entries and the expenses of the row are those of the year with the new entry, in each of three rounds', $raced === $expectedRaced );
+
+if( $raced !== $expectedRaced )
+	echo '        '. json_encode( $raced ). "\n";
+
+echo "\nThe tax year of an entry that a handover covers\n";
+
+[ $wy, $Sy ] = ceWorld( 'year-handed-over' );
+$oy = $Sy['books@example.org'];
+$covered = ceMake( $wy, $oy, [ 'subject' => 'Covered', 'paid_on' => '2027-03-04' ] );
+[ , $body ] = ceAttach( $wy, $oy, $covered, cePdf(), [ 'name' => 'covered.pdf' ] );
+$covered = $body['entry'] ?? $covered;
+$coveredFile = (array) ( ceRows( $wy, 'SELECT * FROM entry_files WHERE entry_id = '. $covered['id'] )[0] ?? [] );
+ceTry( $wy, 'INSERT INTO handovers ( year, at, by, entries, income, expenses ) VALUES ( 2027, \'2027-03-11T00:00:00Z\', \'x\', 1, 0, 0 )' );
+$stateY = static fn(): array => [ ceAll( $wy ), ceRows( $wy, 'SELECT * FROM entry_files' ), ceRows( $wy, 'SELECT * FROM sequences ORDER BY category, year' ) ];
+$beforeY = $stateY();
+$saveY = static fn( array $entry, array $over ): string => ceAnswer( $wy, $oy, 'crm-expenses/save', ceDraft( $over + [ 'subject' => 'Covered', 'party' => 'Shop', 'paid_on' => $entry['paid_on'] ] ) + [ 'id' => $entry['id'], 'version' => $entry['version'] ] );
+
+check( 'the tax year of an entry that a handover covers is not changed: the year before is 409 crm_expenses_year_handed_over at the field year, and nothing is written', $saveY( $covered, [ 'year' => 2026 ] ) === '409 crm_expenses_year_handed_over year' && $stateY() === $beforeY );
+check( 'nor is the year after it', $saveY( $covered, [ 'year' => 2028 ] ) === '409 crm_expenses_year_handed_over year' && $stateY() === $beforeY );
+check( 'an empty year is the year of the day of the payment: a day of the year before moves the entry out of its year and is refused as well', $saveY( $covered, [ 'year' => '', 'paid_on' => '2026-12-30' ] ) === '409 crm_expenses_year_handed_over year' && $stateY() === $beforeY );
+check( 'a save that names the year the entry has is a change of the entry and is taken, also with a day of the year before: the year stays', ( static function() use ( $wy, $oy, $covered ): bool {
+
+	$kept = ceBody( $wy, $oy, 'crm-expenses/save', ceDraft( [ 'subject' => 'Covered, changed', 'paid_on' => '2026-12-30', 'year' => 2027 ] ) + [ 'id' => $covered['id'], 'version' => $covered['version'] ] );
+
+	return ( $kept['entry']['year'] ?? 0 ) === 2027 && ( $kept['entry']['version'] ?? 0 ) === $covered['version'] + 1;
+} )() );
+$covered = (array) ( ceBody( $wy, $oy, 'crm-expenses/get', [ 'id' => $covered['id'] ] )['entry'] ?? [] );
+$beforeY = $stateY();
+$answerY = cePost( $wy, $oy, 'crm-expenses/save', ceDraft( [ 'subject' => 'Covered', 'year' => 2026 ] ) + [ 'id' => $covered['id'], 'version' => $covered['version'] ] );
+check( 'the refusal is at the field year, and a request that is refused moves no version', ( $answerY[1]['field'] ?? '' ) === 'year' && $answerY[0] === 409 && $stateY() === $beforeY );
+$deletedY = cePost( $wy, $oy, 'crm-expenses/delete', [ 'id' => $covered['id'], 'version' => $covered['version'] ] );
+check( 'the delete that follows a refused change of the year cancels the entry and keeps its file: voided, the row of the file, the file on the disk, the year as it was', ( $deletedY[1]['voided'] ?? false ) === true && ( $deletedY[1]['entry']['year'] ?? 0 ) === 2027
+	&& ceRows( $wy, 'SELECT id FROM entry_files WHERE id = '. (int) ( $coveredFile['id'] ?? 0 ) ) !== [] && is_file( ceAbs( $wy, (string) ( $coveredFile['path'] ?? '' ) ) ) === true );
+
+ceTry( $wy, 'DELETE FROM handovers' );
+ceTry( $wy, 'INSERT INTO handovers ( year, at, by, entries, income, expenses ) VALUES ( 2027, \'2027-03-09T00:00:00Z\', \'x\', 1, 0, 0 )' );
+$later = ceMake( $wy, $oy, [ 'subject' => 'Made after the handover', 'paid_on' => '2027-03-04' ] );
+check( 'an entry that was made after the handover is not covered by it: its year is changed', ( ceBody( $wy, $oy, 'crm-expenses/save', ceDraft( [ 'subject' => 'Made after the handover', 'year' => 2028 ] ) + [ 'id' => $later['id'], 'version' => $later['version'] ] )['entry']['year'] ?? 0 ) === 2028 );
+ceTry( $wy, 'DELETE FROM handovers' );
+ceTry( $wy, 'INSERT INTO handovers ( year, at, by, entries, income, expenses ) VALUES ( 2026, \'2027-03-11T00:00:00Z\', \'x\', 1, 0, 0 )' );
+$other = ceMake( $wy, $oy, [ 'subject' => 'Another year', 'paid_on' => '2027-03-04' ] );
+check( 'a handover of another year does not cover it: the year of an entry of 2027 is changed while only 2026 is handed over', ( ceBody( $wy, $oy, 'crm-expenses/save', ceDraft( [ 'subject' => 'Another year', 'year' => 2026 ] ) + [ 'id' => $other['id'], 'version' => $other['version'] ] )['entry']['year'] ?? 0 ) === 2026 );
+$wordsY = [ (array) include $source. '/Surface/text/de_DE.php', (array) include $source. '/Surface/text/en_US.php' ];
+check( 'the code of the refusal has its sentence in both languages, and they are two sentences', is_string( $wordsY[0]['error.crm_expenses_year_handed_over'] ?? null ) === true && is_string( $wordsY[1]['error.crm_expenses_year_handed_over'] ?? null ) === true && ( $wordsY[0]['error.crm_expenses_year_handed_over'] ?? '' ) !== ( $wordsY[1]['error.crm_expenses_year_handed_over'] ?? '' ) && trim( (string) $wordsY[0]['error.crm_expenses_year_handed_over'] ) !== '' );
+ceQuiet( 'no warning or notice of PHP was raised by the changes of the year' );
 
 echo "\nThe package switched off: no action of the entries\n";
 

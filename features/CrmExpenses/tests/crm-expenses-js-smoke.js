@@ -6,7 +6,8 @@
  *									A. the script: it compiles, builds no markup from data and names only what the core declares for a package
  *									B. the money: the rules of the server in the browser - tests/money-cases.json
  *									C. the places it docks to: the page and the rail for an account that is allowed and none for one that is not, the line of the test phase
- *									D. the list: the three tabs and their requests, the sums of the server, the division of the rail, the search, the year, the pages, the rows
+ *									D. the list: the three tabs and their requests, the sums of the server, the division of the rail, the search, the year, the pages, the rows - and the card of the income statement of the year under it: the figures of the server, the fold,
+ *									   the notes, the state of the handover, the question before a handover is recorded and the chip of what changed since it
  *									E. the form: the fields, the mark of a new entry, what is checked before it is sent and what the server refuses at the field, the suggestions, the two windows, the copy, the deletion and the cancelled entry
  *									F. both languages: no key is shown as it is
  *
@@ -539,8 +540,28 @@ const rowOf = function( one ) {
 	const row = {};
 	LISTED.forEach( function( name ) { row[name] = one[name] } );
 	row.files = one.files.length;
+	row.since = one.since ?? '';
 	return row;
 };
+
+// The figures of the year as crm-expenses/year gives them: worked out by hand, and not the sums of the rows of the list - 119000 + 25000 of income, 1250 + 70 % of 8740 = 6118 of expenses
+const FIGURES = {
+	year : 2026,
+	invoices : [ { number : 'INV-2026-001', paid_at : '2026-01-20', date : '2026-01-15', client_title : 'Kunde A', gross : 119000, state : 'paid', division : '' } ],
+	credits : [ { number : 'CR-2026-001', date : '2026-05-06', client_title : 'Kunde A', gross : -35700, state : 'sent', division : '' } ],
+	income : { invoices : { count : 1, amount : 119000 }, categories : { income : { count : 1, amount : 25000, counted : 25000 } }, total : { count : 2, amount : 144000, counted : 144000 } },
+	expenses : { categories : { supplies : { count : 1, amount : 1250, counted : 1250 }, hospitality : { count : 1, amount : 8740, counted : 6118 } }, total : { count : 2, amount : 9990, counted : 7368 } },
+	result : 136632,
+	assets : { list : [ { id : 5, number : 'B2026-0005', paid_on : '2026-10-02', party : 'Notebook Shop', subject : 'Notebook', amount : 129900 } ], sum : 129900 },
+	foreign : { count : 1, sum : 4000 },
+	missing : [ { id : 1, number : 'B2026-0001' }, { id : 4, number : 'B2026-0004' } ],
+	shifted : [ { id : 3, number : 'B2026-0003', paid_on : '2027-01-03', year : 2026 } ],
+	handover : null,
+	count : 5,
+	since : { new : 0, changed : 0, voided : 0 },
+};
+const HANDOVER = { id : 7, year : 2026, at : '2026-12-20T10:00:00Z', by : 'books@example.org', entries : 31, income : 144000, expenses : 7368 };
+const figuresOf = function( over ) { return JSON.parse( JSON.stringify( Object.assign( {}, FIGURES, over || {} ) ) ) };
 
 const STORE = [
 	entry( 1 ),
@@ -569,12 +590,14 @@ function answers( over, store ) {
 		'crm-expenses/list' : function( data ) {
 
 			const rows = kept.filter( function( one ) {
-				return one.year === Number( data.year ) && ( data.kind === undefined || one.kind === data.kind ) && ( data.state === undefined || one.state === data.state ) && ( data.division === undefined || one.division === data.division )
+				return one.year === Number( data.year ) && ( data.kind === undefined || one.kind === data.kind ) && ( data.state === undefined || one.state === data.state ) && ( data.division === undefined || one.division === data.division ) && ( data.since === undefined || ( one.since ?? '' ) !== '' )
 					&& ( data.q === undefined || ( one.party+ ' '+ one.subject+ ' '+ one.number ).toLowerCase().includes( data.q.toLowerCase() ) );
 			} ).map( rowOf );
 
 			return ok( { rows : rows, sums : { expenses : 7777, income : 3333, count : rows.length } } );
 		},
+		'crm-expenses/year' : function( data ) { return ok( figuresOf( { year : Number( data.year ), count : kept.filter( function( one ) { return one.year === Number( data.year ) } ).length } ) ) },
+		'crm-expenses/handover' : function( data ) { return ok( { handover : Object.assign( {}, HANDOVER, { year : Number( data.year ) } ) } ) },
 		'crm-expenses/get' : function( data ) {
 			const one = kept.find( function( stored ) { return stored.id === Number( data.id ) } );
 			return one === undefined ? [ 404, { error : 'x', code : 'crm_expenses_unknown', field : 'id' } ] : ok( { entry : one } );
@@ -742,7 +765,7 @@ function fillIn( w, over ) {
 	check( 'every name the script calls under Nino.crm is declared by the core: '+ [ ...usedNames ].filter( function( one ) { return names.has( one ) === false } ).join( ', ' ), usedNames.size > 5 && [ ...usedNames ].every( function( one ) { return names.has( one ) } ) );
 	check( 'every member of the kit the script uses is declared by the core: '+ [ ...usedKit ].filter( function( one ) { return kitMembers.has( one ) === false } ).join( ', ' ), usedKit.size > 20 && [ ...usedKit ].every( function( one ) { return kitMembers.has( one ) } ) );
 	check( 'every member of the object of a page the script uses is declared by the core: '+ [ ...usedPage ].filter( function( one ) { return pageMembers.has( one ) === false } ).join( ', ' ), usedPage.size > 5 && [ ...usedPage ].every( function( one ) { return pageMembers.has( one ) } ) );
-	check( 'it posts to the actions of the package and to no other', ( code.match( /'(crm|crm-[a-z]+)\/[a-z-]+'/g ) || [] ).every( function( name ) { return /^'crm-expenses\/(list|get|save|delete|restore|duplicate|suggest|file-add|file-remove)'$/.test( name ) } ) );
+	check( 'it posts to the actions of the package and to no other', ( code.match( /'(crm|crm-[a-z]+)\/[a-z-]+'/g ) || [] ).every( function( name ) { return /^'crm-expenses\/(list|get|save|delete|restore|duplicate|suggest|file-add|file-remove|year|handover)'$/.test( name ) } ) );
 	// A key that the script puts together from a part and a kind ('exp.tab-' + kind) is asked for by its part: some word begins with it, in both languages
 	check( 'the words are all in the files of the package or of the core: every key the script asks for is a word in both languages', ( code.match( /kit\.t\( '[a-z0-9._-]+'/g ) || [] ).map( function( call ) { return call.slice( 8, -1 ) } ).every( function( key ) {
 		const has = function( map ) { return /[-.]$/.test( key ) === true ? Object.keys( map ).some( function( word ) { return word.indexOf( key ) === 0 } ) : map[key] !== undefined };
@@ -803,7 +826,7 @@ function fillIn( w, over ) {
 		&& JSON.stringify( lists.map( function( call ) { return call.data } ) ) === JSON.stringify( [ { year : 2026, kind : 'expense', state : 'active' }, { year : 2026, kind : 'income', state : 'active' }, { year : 2026, state : 'void' } ] ) );
 	check( 'the tabs are the expenses, the income and the cancelled, each with the number of its entries, and the expenses are open', inMain( w, '#expenses-tabs button' ).map( textOf ).join( '|' ) === [ 'exp.tab-expense|3', 'exp.tab-income|1', 'exp.tab-void|1' ].map( function( one ) { return texts[one.split( '|' )[0]]+ one.split( '|' )[1] } ).join( '|' )
 		&& inMain( w, '#expenses-tabs button.on' )[0].dataset.tab === 'expense' && inMain( w, '#expenses-tabs button' ).every( function( node ) { return node.getAttribute( 'role' ) === 'tab' } ) );
-	check( 'the list has a row for each entry of the tab, the newest as the server sends it, each with a link to its entry', inMain( w, 'tbody tr' ).map( function( node ) { return node.dataset.id } ).join() === '1,4,5' && inMain( w, 'tbody tr' ).every( function( node ) { return node.querySelectorAll( 'a' ).length === 1 } )
+	check( 'the list has a row for each entry of the tab, the newest as the server sends it, each with a link to its entry', inMain( w, '#expenses-list tbody tr' ).map( function( node ) { return node.dataset.id } ).join() === '1,4,5' && inMain( w, '#expenses-list tbody tr' ).every( function( node ) { return node.querySelectorAll( 'a' ).length === 1 } )
 		&& inMain( w, 'tr[data-id="1"] a' )[0].getAttribute( 'href' ) === '#expense-1' );
 	check( 'a row is a table that is cards on the phone: the cells carry the names the style sheet places by', inMain( w, 'table.cards' )[0].dataset.cards === 'expenses' && inMain( w, 'tr[data-id="1"] td' ).map( function( node ) { return node.dataset.col } ).join() === 'paid,party,subject,category,amount' );
 	check( 'the style sheet has a rule for the kind of card the list sets and for the id of the list: the places the script and the sheet meet', sheet.indexOf( 'data-cards="'+ inMain( w, 'table.cards' )[0].dataset.cards+ '"' ) !== -1 && sheet.indexOf( '#'+ inMain( w, 'table.cards' )[0].id ) !== -1 );
@@ -816,13 +839,13 @@ function fillIn( w, over ) {
 	click( w, inMain( w, '#expenses-tabs button' )[1] );
 	await settle();
 
-	check( 'a tab is opened with no request: the rows and the sum are the ones of its answer, and the number of an income is its sum of the server', w.all( 'crm-expenses/list' ).length === 3 && inMain( w, 'tbody tr' ).map( function( node ) { return node.dataset.id } ).join() === '2'
+	check( 'a tab is opened with no request: the rows and the sum are the ones of its answer, and the number of an income is its sum of the server', w.all( 'crm-expenses/list' ).length === 3 && inMain( w, '#expenses-list tbody tr' ).map( function( node ) { return node.dataset.id } ).join() === '2'
 		&& textOf( inMain( w, '#sum' )[0] ) === money( 3333 ) && hasText( inMain( w, 'tfoot' )[0], texts['exp.sum-income'] ) && inMain( w, '.btn.primary' )[0].getAttribute( 'href' ) === '#expense-new-income' );
 
 	click( w, inMain( w, '#expenses-tabs button' )[2] );
 	await settle();
 
-	check( 'the cancelled entries have no sum - they count for nothing -, say what a cancelled entry is, and show of which kind each is', inMain( w, '#sum' ).length === 0 && inMain( w, 'tfoot' ).length === 0 && hasText( inMain( w, '#expenses-notes' )[0], texts['exp.note-void'] )
+	check( 'the cancelled entries have no sum - they count for nothing -, say what a cancelled entry is, and show of which kind each is', inMain( w, '#sum' ).length === 0 && inMain( w, '#expenses-list tfoot' ).length === 0 && hasText( inMain( w, '#expenses-notes' )[0], texts['exp.note-void'] )
 		&& hasText( inMain( w, 'tr[data-id="3"]' )[0], texts['exp.kind-expense'] ) && inMain( w, 'tr[data-id="3"]' )[0].className.indexOf( 'cancelled' ) !== -1 );
 
 	click( w, inMain( w, 'tr[data-id="3"]' )[0] );
@@ -836,7 +859,7 @@ function fillIn( w, over ) {
 	await runTimers( w2 );
 
 	check( 'what is typed is the search of all three tabs, after the wait: the text is asked for as it is, and the list is drawn with the rows that were found', w2.all( 'crm-expenses/list' ).length === 6 && w2.all( 'crm-expenses/list' ).slice( 3 ).every( function( call ) { return call.data.q === 'Büro' } )
-		&& inMain( w2, 'tbody tr' ).map( function( node ) { return node.dataset.id } ).join() === '1' && inMain( w2, '#q' )[0].value === 'Büro ' );
+		&& inMain( w2, '#expenses-list tbody tr' ).map( function( node ) { return node.dataset.id } ).join() === '1' && inMain( w2, '#q' )[0].value === 'Büro ' );
 
 	type( inMain( w2, '#q' )[0], 'nothing', false );
 	await runTimers( w2 );
@@ -857,10 +880,10 @@ function fillIn( w, over ) {
 	select( sw, 'alpha' );
 	await settle();
 	check( 'a choice of the switch is the filter: asked for anew with that division in every tab, drawn with its rows, and said under the tabs', d.all( 'crm-expenses/list' ).length === 6 && d.all( 'crm-expenses/list' ).slice( 3 ).every( function( call ) { return call.data.division === 'alpha' } )
-		&& inMain( d, 'tbody tr' ).map( function( node ) { return node.dataset.id } ).join() === '4' && hasText( inMain( d, '#expenses-division' )[0], texts['exp.division-some'] ) );
+		&& inMain( d, '#expenses-list tbody tr' ).map( function( node ) { return node.dataset.id } ).join() === '4' && hasText( inMain( d, '#expenses-division' )[0], texts['exp.division-some'] ) );
 	select( sw, '' );
 	await settle();
-	check( 'none is asked for with the empty text, which is the entries that have none - never all of them', d.last( 'crm-expenses/list' ).data.division === '' && 'division' in d.last( 'crm-expenses/list' ).data && inMain( d, 'tbody tr' ).map( function( node ) { return node.dataset.id } ).join() === '1'
+	check( 'none is asked for with the empty text, which is the entries that have none - never all of them', d.last( 'crm-expenses/list' ).data.division === '' && 'division' in d.last( 'crm-expenses/list' ).data && inMain( d, '#expenses-list tbody tr' ).map( function( node ) { return node.dataset.id } ).join() === '1'
 		&& hasText( inMain( d, '#expenses-division' )[0], texts['exp.division-none'] ) );
 	select( sw, '*' );
 	await settle();
@@ -881,14 +904,141 @@ function fillIn( w, over ) {
 
 	const long = open( { answers : answers( {}, many ) } );
 	await settle();
-	check( 'a long list is in pages of the surface: fifty rows and a button for the next, which shows the rest', inMain( long, 'tbody tr' ).length === 50 && inMain( long, '#next' ).length === 1 );
+	check( 'a long list is in pages of the surface: fifty rows and a button for the next, which shows the rest', inMain( long, '#expenses-list tbody tr' ).length === 50 && inMain( long, '#next' ).length === 1 );
 	click( long, inMain( long, '#next' )[0] );
 	await settle();
-	check( '...the next page is the last row and no other request', inMain( long, 'tbody tr' ).length === 1 && long.all( 'crm-expenses/list' ).length === 3 );
+	check( '...the next page is the last row and no other request', inMain( long, '#expenses-list tbody tr' ).length === 1 && long.all( 'crm-expenses/list' ).length === 3 );
 
 	const failing = open( { answers : answers( { 'crm-expenses/list' : function() { return [ 500, { error : 'x', code : 'crm_database' } ] } } ) } );
 	await settle();
 	check( 'a list that cannot be read says so, with a button to retry, and no empty list in its place', inMain( failing, '.note.bad' ).length === 1 && inMain( failing, 'table' ).length === 0 );
+
+	// === D2. the card of the income statement of the year
+	const y = open();
+	await settle();
+	const card = inMain( y, '#expenses-euer' )[0];
+
+	check( 'the page asks for the figures of the year of the list once, with the lists, and the card is the last thing on the page, after the notes under the list', y.all( 'crm-expenses/year' ).length === 1 && y.all( 'crm-expenses/year' )[0].data.year === 2026 && card !== undefined && y.main.children[y.main.children.length - 1] === card
+		&& y.main.children.indexOf( inMain( y, '#expenses-notes' )[0] ) === y.main.children.indexOf( card ) - 1 && hasText( card, say( 'exp.euer-title', 2026 ) ) );
+	check( 'the card has the three figures of the server as tiles - income, expenses and the surplus - and none is the sum of the rows of the list or of the lines under the fold', all( card, '.tile' ).map( function( node ) { return textOf( node.children[0] )+ '|'+ textOf( node.children[1] ) } ).join( ';' )
+		=== [ say( 'exp.euer-income' )+ '|'+ money( 144000 ), say( 'exp.euer-expenses' )+ '|'+ money( 7368 ), say( 'exp.euer-result' )+ '|'+ money( 136632 ) ].join( ';' ) && all( card, '.tiles' ).length === 1 );
+	const more = inMain( y, 'details#expenses-euer-more' )[0];
+	check( 'the categories, the notes and the handover are behind a fold that is closed', more !== undefined && more.open !== true && more.className.indexOf( 'fold' ) !== -1 && more.children[0].tagName === 'SUMMARY' && card.children.indexOf( more ) !== -1 );
+	check( 'the fold has a table of the income - the invoices of the CRM, then the categories - and one of the expenses, each category with its count and what it counts for, and the sum: 70 % of 87,40 is 61,18',
+		all( more, '#expenses-euer-income tbody tr' ).map( function( node ) { return node.children.map( textOf ).join( '|' ) } ).join( ';' ) === [ [ say( 'exp.euer-invoices' ), '1', money( 119000 ) ], [ texts['cat.income'], '1', money( 25000 ) ] ].map( function( one ) { return one.join( '|' ) } ).join( ';' )
+		&& all( more, '#expenses-euer-expenses tbody tr' ).map( function( node ) { return node.children.map( textOf ).join( '|' ) } ).join( ';' ) === [ [ texts['cat.supplies'], '1', money( 1250 ) ], [ texts['cat.hospitality'], '1', money( 6118 ) ] ].map( function( one ) { return one.join( '|' ) } ).join( ';' )
+		&& textOf( all( more, '#expenses-euer-expenses tfoot' )[0] ) === say( 'exp.euer-total' )+ '2'+ money( 7368 ) && hasText( more, texts['exp.note-share'] ) );
+	const notes = textOf( inMain( y, '#expenses-euer-notes' )[0] );
+	check( 'the notes say what has no attachment - with the numbers -, what was bought from abroad, the acquisitions, the entries counted in another year and the credit notes with the sentence of the refund, and nothing of a handover that was not made',
+		notes.indexOf( say( 'exp.euer-missing', 2, 'B2026-0001, B2026-0004' ) ) !== -1 && notes.indexOf( say( 'exp.euer-foreign', 1, money( 4000 ) ) ) !== -1 && notes.indexOf( say( 'exp.euer-assets', 1, money( 129900 ) ) ) !== -1 && notes.indexOf( say( 'exp.euer-shifted', 1, 'B2026-0003' ) ) !== -1
+		&& notes.indexOf( say( 'exp.euer-credits', 1 ) ) !== -1 && notes.indexOf( texts['exp.euer-no-invoices'] ) === -1 && notes.indexOf( say( 'exp.euer-since', 0, 0, 0 ) ) === -1 );
+	check( 'the state of the handover says there is none, and the card says what it is not: no tax review', textOf( inMain( y, '#expenses-euer-handover' )[0] ) === texts['exp.euer-handover-none'] && hasText( more, texts['exp.euer-disclaimer'] ) );
+	check( 'a year that has entries has the button that records the handover, and the card says nothing of a division where none is chosen', inMain( y, '#expenses-euer #expenses-handover' ).length === 1 && textOf( inMain( y, '#expenses-handover' )[0] ) === texts['exp.handover'] && inMain( y, '#expenses-euer-division' ).length === 0 );
+
+	// The question: what holds afterwards - nothing is sent before the yes, and a no sends nothing
+	click( y, inMain( y, '#expenses-handover' )[0] );
+	const asked = y.dialogs[y.dialogs.length - 1];
+	check( 'the button asks first, with the year and what holds afterwards - the entries are cancelled and not deleted, the tax year stays, the next export shows the changes, it cannot be taken back - and sends nothing',
+		y.dialogs.length === 1 && asked.open === true && hasText( asked, say( 'exp.handover-title', 2026 ) ) && hasText( asked, texts['exp.handover-text'] ) && all( asked, '.btn.danger' ).length === 1 && y.all( 'crm-expenses/handover' ).length === 0 );
+	const no = all( asked, '.btn' ).filter( function( node ) { return node.className.indexOf( 'danger' ) === -1 && node.className.indexOf( 'primary' ) === -1 } )[0];
+	click( y, no );
+	await settle();
+	check( 'a no records nothing and leaves the card as it is', y.all( 'crm-expenses/handover' ).length === 0 && y.all( 'crm-expenses/year' ).length === 1 && inMain( y, '#expenses-handover' )[0].disabled !== true );
+	click( y, inMain( y, '#expenses-handover' )[0] );
+	yes( y );
+	await settle();
+	check( 'the yes sends the year and nothing more, says it in a toast and reads the page anew - the lists and the figures - so that the state of the handover is the server\'s', y.all( 'crm-expenses/handover' ).length === 1 && JSON.stringify( y.last( 'crm-expenses/handover' ).data ) === '{"year":2026}'
+		&& textOf( y.toast ).indexOf( say( 'exp.handed', 2026 ) ) !== -1 && y.all( 'crm-expenses/year' ).length === 2 && y.all( 'crm-expenses/list' ).length === 6 );
+
+	// A year that was handed over: the state with the time, the account, the entries and the two sums, and what stands since it
+	const handed = open( { answers : answers( { 'crm-expenses/year' : function() { return [ 200, figuresOf( { handover : HANDOVER, since : { new : 2, changed : 1, voided : 3 } } ) ] } } ) } );
+	await settle();
+	const state = textOf( inMain( handed, '#expenses-euer-handover' )[0] );
+	check( 'the state of a handover says when, by whom, how many entries and the income and the expenses it was made with; the notes say how many are new, changed or cancelled since it',
+		state.indexOf( 'books@example.org' ) !== -1 && state.indexOf( '31' ) !== -1 && state.indexOf( money( 144000 ) ) !== -1 && state.indexOf( money( 7368 ) ) !== -1 && state.indexOf( String( 2026 ) ) !== -1 && state !== texts['exp.euer-handover-none']
+		&& textOf( inMain( handed, '#expenses-euer-notes' )[0] ).indexOf( say( 'exp.euer-since', 2, 1, 3 ) ) !== -1 );
+
+	// Without the documents the invoices are not there: no line of them, no sum of them, and the note that says so
+	const bare = open( { answers : answers( { 'crm-expenses/year' : function() { return [ 200, figuresOf( { invoices : null, credits : null, income : { invoices : null, categories : FIGURES.income.categories, total : { count : 1, amount : 25000, counted : 25000 } } } ) ] } } ) } );
+	await settle();
+	check( 'where the invoices of the CRM are not there the note says so, the income has no line for them and no tile says they were none', textOf( inMain( bare, '#expenses-euer-notes' )[0] ).indexOf( texts['exp.euer-no-invoices'] ) !== -1 && all( inMain( bare, '#expenses-euer-income' )[0], 'tbody tr' ).length === 1
+		&& textOf( all( inMain( bare, '#expenses-euer' )[0], '.tile' )[0] ).indexOf( say( 'exp.euer-income-invoices', 0 ) ) === -1 && all( inMain( bare, '#expenses-euer' )[0], '.tile .h' )[0].textContent === ''
+		&& textOf( inMain( bare, '#expenses-euer-notes' )[0] ).indexOf( texts['exp.euer-credits'].split( '%s' )[0] ) === -1 );
+
+	// A year with nothing in it has nothing to hand over
+	const nothing = open( { answers : answers( { 'crm-expenses/year' : function() { return [ 200, figuresOf( { count : 0, invoices : [], credits : [], income : { invoices : { count : 0, amount : 0 }, categories : {}, total : { count : 0, amount : 0, counted : 0 } }, expenses : { categories : {}, total : { count : 0, amount : 0, counted : 0 } }, result : 0, assets : { list : [], sum : 0 }, foreign : { count : 0, sum : 0 }, missing : [], shifted : [] } ) ] } } ) } );
+	await settle();
+	check( 'a year that has no entry and no invoice has no button for the handover, and notes that say there are none', inMain( nothing, '#expenses-handover' ).length === 0 && inMain( nothing, '#expenses-euer' ).length === 1 && textOf( inMain( nothing, '#expenses-euer-notes' )[0] ) === texts['exp.euer-notes-none']
+		&& textOf( all( inMain( nothing, '#expenses-euer' )[0], '.tile' )[2] ).indexOf( money( 0 ) ) !== -1 );
+
+	// The refusal of the server is said in its words, and the button can be used for another try
+	const refusedOnce = open( { answers : answers( { 'crm-expenses/handover' : function() { return [ 409, { error : 'x', code : 'crm_expenses_handover_empty', field : 'year' } ] } } ) } );
+	await settle();
+	click( refusedOnce, inMain( refusedOnce, '#expenses-handover' )[0] );
+	yes( refusedOnce );
+	await settle();
+	check( 'a handover the server refuses is said with the words of its code, and nothing is read anew; the button is there for another try', textOf( refusedOnce.toast ).indexOf( own.de_DE['error.crm_expenses_handover_empty'] ) !== -1 && inMain( refusedOnce, '#expenses-handover' )[0].disabled !== true && refusedOnce.all( 'crm-expenses/year' ).length === 1 );
+
+	// The figures that cannot be read leave the list and say so
+	const unreadable = open( { answers : answers( { 'crm-expenses/year' : function() { return [ 500, { error : 'x', code : 'crm_database' } ] } } ) } );
+	await settle();
+	check( 'figures that cannot be read leave the list as it is: the card says it could not load them, and has no tile and no button', inMain( unreadable, '#expenses-list' ).length === 1 && textOf( inMain( unreadable, '#expenses-euer-failed' )[0] ) === say( 'exp.euer-failed', 2026 )
+		&& inMain( unreadable, '#expenses-euer .tile' ).length === 0 && inMain( unreadable, '#expenses-handover' ).length === 0 );
+
+	// The year of the card is the year of the list
+	select( inMain( y, '#year' )[0], '2025' );
+	await settle();
+	check( 'a year chosen in the list is the year of the card: the figures are asked for it', y.last( 'crm-expenses/year' ).data.year === 2025 && hasText( inMain( y, '#expenses-euer' )[0], say( 'exp.euer-title', 2025 ) ) );
+
+	// A year after the day of the server has the card and its figures, and no button: the server would refuse the handover
+	const ahead = open( { packages : { 'crm-expenses' : Object.assign( {}, PART, { years : [ 2028, 2026, 2025 ] } ) }, answers : answers( { 'crm-expenses/year' : function( data ) { return [ 200, figuresOf( { year : Number( data.year ), count : 4 } ) ] } } ) } );
+	await settle();
+	const before = inMain( ahead, '#expenses-handover' ).length;
+	select( inMain( ahead, '#year' )[0], '2028' );
+	await settle();
+	check( 'for a year after the day of the server the card is there with its figures and has no button for a handover, where the year of the day has one', before === 1 && ahead.last( 'crm-expenses/year' ).data.year === 2028 && inMain( ahead, '#expenses-euer .tile' ).length === 3 && inMain( ahead, '#expenses-handover' ).length === 0 );
+
+	// The card counts every division: where the list is narrowed, the card says it is not
+	const dd = open( { divisions : DIVS } );
+	await settle();
+	check( 'with no division chosen the card says nothing of one', inMain( dd, '#expenses-euer-division' ).length === 0 );
+	select( all( dd.divisionHost, 'select' )[0], 'alpha' );
+	await settle();
+	check( 'a division chosen narrows the list and not the card: the figures are asked for with the year alone and the card says it counts all divisions', 'division' in dd.last( 'crm-expenses/year' ).data === false && textOf( inMain( dd, '#expenses-euer-division' )[0] ) === texts['exp.euer-division'] && hasText( inMain( dd, '#expenses-euer' )[0], money( 136632 ) ) );
+	select( all( dd.divisionHost, 'select' )[0], '' );
+	await settle();
+	check( 'none chosen says it the same: the card counts all of them', 'division' in dd.last( 'crm-expenses/year' ).data === false && inMain( dd, '#expenses-euer-division' ).length === 1 );
+
+	// The chip: what changed since the handover is a filter of the server, and the rows say it with a mark
+	const store = [ entry( 1, { since : 'new' } ), entry( 2, { since : 'changed', kind : 'income', category : 'income' } ), entry( 3, { state : 'void', since : 'voided' } ), entry( 4 ) ];
+	const sc = open( { answers : answers( { 'crm-expenses/year' : function() { return [ 200, figuresOf( { handover : HANDOVER } ) ] } }, store ) } );
+	await settle();
+	const chip = inMain( sc, '#expenses-since' )[0];
+	check( 'the chip is a button of the toolbar, off at first, and the list is asked for with no since', chip !== undefined && chip.tagName === 'BUTTON' && chip.className.indexOf( 'chip' ) !== -1 && chip.className.indexOf( 'sm' ) !== -1 && chip.getAttribute( 'aria-pressed' ) === 'false' && textOf( chip ) === texts['exp.filter-since']
+		&& sc.all( 'crm-expenses/list' ).every( function( call ) { return 'since' in call.data === false } ) && chip.parentNode === inMain( sc, '.toolbar' )[0] );
+	check( 'a row that stands as new, changed or cancelled since the handover has the mark with its words and an entry as it was handed over has none', textOf( inMain( sc, 'tr[data-id="1"] .since' )[0] ) === texts['exp.since-new'] && inMain( sc, 'tr[data-id="1"] .since' )[0].title === texts['exp.since-new-title']
+		&& inMain( sc, 'tr[data-id="4"] .since' ).length === 0 );
+	click( sc, chip );
+	await settle();
+	const chipAgain = inMain( sc, '#expenses-since' )[0];
+	check( 'the chip is on after a press, and asks the server for the entries since the handover in every tab; the rows are those that answer', chipAgain.getAttribute( 'aria-pressed' ) === 'true' && sc.all( 'crm-expenses/list' ).slice( -3 ).every( function( call ) { return call.data.since === 'any' } )
+		&& inMain( sc, '#expenses-list tbody tr' ).map( function( node ) { return node.dataset.id } ).join() === '1' );
+	click( sc, inMain( sc, '#expenses-tabs button' )[2] );
+	check( 'a cancelled entry since the handover has its mark, and one that was changed has another word than one that is new', textOf( inMain( sc, 'tr[data-id="3"] .since' )[0] ) === texts['exp.since-voided'] && texts['exp.since-voided'] !== texts['exp.since-new'] && texts['exp.since-changed'] !== texts['exp.since-new'] );
+	click( sc, inMain( sc, '#expenses-since' )[0] );
+	await settle();
+	check( 'a second press turns it off, and the list is asked for with no since', inMain( sc, '#expenses-since' )[0].getAttribute( 'aria-pressed' ) === 'false' && 'since' in sc.last( 'crm-expenses/list' ).data === false );
+	const emptied = open( { answers : answers( { 'crm-expenses/year' : function() { return [ 200, figuresOf( { handover : HANDOVER } ) ] } }, [ entry( 1 ) ] ) } );
+	await settle();
+	click( emptied, inMain( emptied, '#expenses-since' )[0] );
+	await settle();
+	check( 'a year with a handover and nothing since says so in the list', hasText( inMain( emptied, 'tbody' )[0], say( 'exp.empty-since', 2026 ) ) );
+	const never = open( { answers : answers( {}, [ entry( 1 ) ] ) } );
+	await settle();
+	click( never, inMain( never, '#expenses-since' )[0] );
+	await settle();
+	check( 'a year with no handover says that in the list, and not that nothing changed', hasText( inMain( never, 'tbody' )[0], say( 'exp.empty-since-none', 2026 ) ) && hasText( inMain( never, 'tbody' )[0], say( 'exp.empty-since', 2026 ) ) === false );
+	check( 'the style sheet has the rules for the ids the card and the chip carry', sheet.indexOf( '#expenses-euer' ) !== -1 && sheet.indexOf( '#expenses-since' ) !== -1 && /#expenses-euer details\.fold\s*>\s*summary/.test( sheet ) === true );
 
 	// === E. the form
 	const f = open( { hash : '#expense-new', divisions : DIVS } );

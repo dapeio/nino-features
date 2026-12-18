@@ -19,6 +19,9 @@ namespace Nino\Modules\CrmExpenses {
 	 *						A paid_at that holds no day (the owner marks an invoice as paid without naming one) is the time of the server in UTC: shortly after midnight on the first of January in Germany it is the last day of the year before and the invoice counts there. This is
 	 *						meant: one invoice has one year, the same in every count of the CRM, and it is not corrected here.
 	 *
+	 *						figures() is year() for the page: the same figures without the lines of the entries, with their number and how many stand as new, changed or voided since the latest handover. handover() is the latest handover of a year; since() is where a row
+	 *						of the table stands against it (the list of the page asks it for each of its rows), so that the list and the year say the same of an entry.
+	 *
 	 *						WHAT year() ANSWERS, every list in the order given and every amount in cents:
 	 *							year				the tax year asked for
 	 *							invoices		null, or the invoices paid in the year, by the day of the payment and then the number: number, paid_at (Y-m-d), date (the day of the invoice), client_title, gross, state, division ('' for none)
@@ -58,8 +61,7 @@ namespace Nino\Modules\CrmExpenses {
 			foreach( Db::rows( $appData, 'SELECT entry_files.* FROM entry_files JOIN entries ON entries.id = entry_files.entry_id WHERE entries.year = :year ORDER BY entry_files.id', [ 'year' => $year ] ) as $row )
 				$files[(int) $row['entry_id']][] = [ 'id' => (int) $row['id'], 'type' => (string) $row['type'], 'bytes' => (int) $row['bytes'], 'name' => (string) $row['name'], 'path' => (string) $row['path'], 'sha256' => (string) $row['sha256'] ];
 
-			$handover = Db::row( $appData, 'SELECT * FROM handovers WHERE year = :year ORDER BY at DESC, id DESC LIMIT 1', [ 'year' => $year ] );
-			$handover = $handover === null ? null : [ 'id' => (int) $handover['id'], 'year' => (int) $handover['year'], 'at' => (string) $handover['at'], 'by' => (string) $handover['by'], 'entries' => (int) $handover['entries'], 'income' => (int) $handover['income'], 'expenses' => (int) $handover['expenses'] ];
+			$handover = self::handover( $appData, $year );
 
 			$expenses = [];
 			$income = [];
@@ -119,6 +121,45 @@ namespace Nino\Modules\CrmExpenses {
 
 			return [ 'year' => $year, 'invoices' => $invoices, 'credits' => $credits, 'entries' => $entries, 'income' => $income, 'expenses' => $expenses, 'result' => $income['total']['counted'] - $expenses['total']['counted'], 'assets' => $assets, 'foreign' => $foreign,
 				'missing' => $missing, 'shifted' => $shifted, 'handover' => $handover ];
+		}
+
+		/**
+		 *	The figures of a tax year without its lines: what year() answers, less entries, and with the number of the entries of the year (count: the cancelled ones too) and how many of them stand as new, changed or voided against the latest handover (since) - what the page shows
+		 *	of a year, and nothing a person has typed
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		int				$year
+		 *
+		 *	@return 	array											The keys of year() but entries, then count and since (new, changed, voided)
+		 */
+		public static function figures( array &$appData, int $year ): array {
+
+			$figures = self::year( $appData, $year );
+			$since = [ 'new' => 0, 'changed' => 0, 'voided' => 0 ];
+
+			foreach( $figures['entries'] as $entry )
+				if( $entry['since'] !== '' )
+					$since[$entry['since']]++;
+
+			$count = count( $figures['entries'] );
+			unset( $figures['entries'] );
+
+			return $figures + [ 'count' => $count, 'since' => $since ];
+		}
+
+		/**
+		 *	The latest handover of a year: the one of the latest time, the highest id among the ones of a time
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		int				$year
+		 *
+		 *	@return 	array|null								id, year, at, by, entries, income, expenses; null where the year was never handed over
+		 */
+		public static function handover( array &$appData, int $year ): ?array {
+
+			$row = Db::row( $appData, 'SELECT * FROM handovers WHERE year = :year ORDER BY at DESC, id DESC LIMIT 1', [ 'year' => $year ] );
+
+			return $row === null ? null : [ 'id' => (int) $row['id'], 'year' => (int) $row['year'], 'at' => (string) $row['at'], 'by' => (string) $row['by'], 'entries' => (int) $row['entries'], 'income' => (int) $row['income'], 'expenses' => (int) $row['expenses'] ];
 		}
 
 		/**
@@ -191,7 +232,7 @@ namespace Nino\Modules\CrmExpenses {
 		 *
 		 *	@return 	string										'', new, voided or changed
 		 */
-		private static function since( array $entry, ?array $handover ): string {
+		public static function since( array $entry, ?array $handover ): string {
 
 			if( $handover === null )
 				return '';

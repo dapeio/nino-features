@@ -18,20 +18,24 @@ return [
 		],
 		'panel' => [
 			'/crm#expenses' => [
-				'en_US' => 'The Expenses page of the CRM: the entries of a tax year with their sums, and the form of one entry with its attachments; a photo is made smaller in the browser before it is sent.',
-				'de_DE' => 'Die Seite „Ausgaben“ im CRM: die Einträge eines Steuerjahrs mit ihren Summen und das Formular eines Eintrags mit Anhängen; ein Foto wird vor dem Senden im Browser verkleinert.',
+				'en_US' => 'The Expenses page of the CRM: the entries of a tax year with their sums, the card of its income statement with the handover button, and the form of an entry with attachments.',
+				'de_DE' => 'Die Seite „Ausgaben“ im CRM: die Einträge eines Steuerjahrs mit Summen, die Karte seiner EÜR mit dem Übergabe-Knopf und das Formular eines Eintrags mit Anhängen.',
 			],
 			'/_admin/crm-expenses' => [
 				'en_US' => 'The CRM expenses panel, which offers the permission that lets an account with the right of the CRM work on expenses and income, and says where that is done: in the CRM, on the page Expenses.',
 				'de_DE' => 'Das Panel „CRM-Ausgaben“, das die Berechtigung anbietet, mit der ein Konto mit dem Recht des CRM Ausgaben und Einnahmen bearbeiten darf, und sagt, wo das geschieht: im CRM auf der Seite „Ausgaben“.',
 			],
-			'crm-expenses/list, crm-expenses/get, crm-expenses/suggest' => [
-				'en_US' => 'The CRM endpoint actions that read the entries of a year with their sums, one entry and the names that begin as a typed name does; they need the permission of the CRM and the one of this panel.',
-				'de_DE' => 'Die Aktionen des CRM-Endpunkts, die die Einträge eines Jahres mit ihren Summen, einen Eintrag und die Namen zu einer Eingabe lesen; sie brauchen die Berechtigung des CRM und die dieses Panels.',
+			'crm-expenses/list, crm-expenses/get, crm-expenses/suggest, crm-expenses/year' => [
+				'en_US' => 'The CRM actions that read the entries of a year, one entry, matching names and the figures of a tax year; they need the permission of the CRM and the one of this panel.',
+				'de_DE' => 'Die CRM-Aktionen, die die Einträge eines Jahres, einen Eintrag, passende Namen und die Zahlen eines Steuerjahrs lesen; sie brauchen die Berechtigung des CRM und die dieses Panels.',
 			],
 			'crm-expenses/save, crm-expenses/delete, crm-expenses/restore, crm-expenses/duplicate' => [
 				'en_US' => 'The CRM endpoint actions that make, change, delete, cancel, restore and copy an entry; they need the permission of the CRM and the one of this panel.',
 				'de_DE' => 'Die Aktionen des CRM-Endpunkts, die einen Eintrag anlegen, ändern, löschen, stornieren, zurückholen und duplizieren; sie brauchen die Berechtigung des CRM und die dieses Panels.',
+			],
+			'crm-expenses/handover' => [
+				'en_US' => 'The CRM action that records the handover of a tax year to the adviser; it cannot be taken back and needs the permission of the CRM and the one of this panel.',
+				'de_DE' => 'Die CRM-Aktion, die die Übergabe eines Steuerjahrs an die Steuerberatung festhält; sie lässt sich nicht zurücknehmen und braucht die Berechtigung des CRM und die dieses Panels.',
 			],
 			'crm-expenses/file-add, crm-expenses/file-remove' => [
 				'en_US' => 'The CRM endpoint actions that add a file to an entry, up to five, and take one from it; they need the permission of the CRM and the one of this panel.',

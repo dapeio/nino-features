@@ -8,8 +8,8 @@ namespace Nino\Modules\CrmExpenses {
 	/**
 	 *	Api		The actions of the entries behind the endpoint of the CRM (/crm/api):
 	 *
-	 *						crm-expenses/list				the entries of a year (year), with the filters kind, category, division ('' is the entries with none), state and q (a text searched in the name, the description, the reference and the number, without
-	 *																		the case of letters); rows (id, number, kind, paid_on, year, amount, category, share, party, subject, division, state, version, the newest day first) and sums (expenses, income, count - Ledger::sums(), over the rows the filters keep). It only reads
+	 *						crm-expenses/list				the entries of a year (year), with the filters kind, category, division ('' is the entries with none), state, files ('none'), since ('any': the entries that stand as new, changed or cancelled against the latest handover of the year) and q (a text searched in the name, the description, the reference and the number, without
+	 *																		the case of letters); rows (id, number, kind, paid_on, year, amount, category, share, party, subject, division, state, version, files, since, the newest day first) and sums (expenses, income, count - Ledger::sums(), over the rows the filters keep). It only reads
 	 *						crm-expenses/get				one entry (id) with all its fields and its version. It only reads
 	 *						crm-expenses/save				make an entry - kind, paid_on, amount (a text), category and subject, and any of receipt_date, year, party, reference, foreign_service, division and note, with the mark of the draft (mark: 32 hexadecimal
 	 *																		digits the page makes for each new entry) - or change one (id and the version that was read, with the same fields). A mark that was saved before answers that entry (replayed) and makes no second one, and
@@ -21,12 +21,15 @@ namespace Nino\Modules\CrmExpenses {
 	 *						crm-expenses/file-add		add a file to an entry: a multipart post whose fields are action and data (id, version) and whose part file is the file. What the file is, is read from its bytes (PDF, JPEG, PNG or an XML invoice,
 	 *																		Receipts::kind()), never from its name or the type the browser gave; an entry has at most five. The answer is the entry, with the version one more and its files, and the file (id, type, bytes, name)
 	 *						crm-expenses/file-remove	take a file from an entry (id, file, version). Where a handover of the year came after the entry was made the file stays and the answer is 409 crm_expenses_handed_over. The answer is the entry
+	 *						crm-expenses/year				the figures of a tax year (year) as Ledger::figures() has them: the income and the expenses by category, the result, the invoices of the CRM (null where the documents are off), the notes (what has no attachment, what was bought from abroad,
+	 *																		the assets, the entries counted in another year than they were paid in, the credit notes) with the numbers of the entries, the latest handover and how many entries are new, changed or cancelled since it. No line of an entry is in it. It only reads
+	 *						crm-expenses/handover		hand a tax year over (year): one row of the handovers with the time of the clock, the account, the number of the entries and the income and the expenses of the ledger of that moment (Handovers::make()). It is never taken back. The answer is the row (handover)
 	 *
 	 *						The guard of every action, those that read among them, is Values::permit() twice: the permission of the CRM, then the permission of the panel of this package (CrmExpenses::PERM) - the entries are the finances of the owner. An account
 	 *						with one and not the other is refused with 403 not_allowed before the post is read. Every field is checked before it is used and a refusal is a code and a status, never a partial save: crm_expenses_format (400, a
 	 *						mark, a version or a field that is none), crm_expenses_id (400), crm_expenses_missing, crm_expenses_kind, crm_expenses_paid_on, crm_expenses_receipt_date, crm_expenses_year, crm_expenses_amount,
 	 *						crm_expenses_category, crm_expenses_text, crm_expenses_foreign_service, crm_expenses_division and crm_expenses_filter (400, with the field), crm_expenses_unknown (404, no such entry), crm_expenses_changed (409, the version is not
-	 *						the stored one: the answer has the stored entry), crm_expenses_void (409, the entry is cancelled), crm_expenses_active (409, the entry is not cancelled), crm_expenses_file_limit (409, the entry has five files), crm_expenses_handed_over (409, a file of a handed over entry is not taken),
+	 *						the stored one: the answer has the stored entry), crm_expenses_void (409, the entry is cancelled), crm_expenses_active (409, the entry is not cancelled), crm_expenses_file_limit (409, the entry has five files), crm_expenses_handed_over (409, a file of a handed over entry is not taken), crm_expenses_year_handed_over (409, with the field year: the tax year of an entry that a handover covers is not changed), crm_expenses_handover_future and crm_expenses_handover_empty (409, with the field year: the year lies after the one of the clock; the year has no entry and no invoice),
 	 *						crm_expenses_file_unknown (404, no such file of the entry), crm_expenses_file_type, crm_expenses_file_xml and crm_expenses_file_pixels (400, with the field file: the bytes are none of the four types,
 	 *						an XML file is not one the package takes, a picture has more pixels than the server decodes), crm_expenses_file_too_large (413, more bytes than the server takes), crm_expenses_file_write (500, the file could not be written),
 	 *						the codes of \Nino\Admin\Admin::uploadError() for an upload that did not arrive, and crm_wipe_unfinished (409, a run of the test phase is not finished: nothing is written then). The orders two writes can meet are in the class Entries.
@@ -53,6 +56,8 @@ namespace Nino\Modules\CrmExpenses {
 				self::KEY. '/suggest' => [ self::class, 'apiSuggest' ],
 				self::KEY. '/file-add' => [ self::class, 'apiFileAdd' ],
 				self::KEY. '/file-remove' => [ self::class, 'apiFileRemove' ],
+				self::KEY. '/year' => [ self::class, 'apiYear' ],
+				self::KEY. '/handover' => [ self::class, 'apiHandover' ],
 			];
 		}
 
@@ -69,7 +74,7 @@ namespace Nino\Modules\CrmExpenses {
 		 */
 		public static function reads(): array {
 
-			return [ self::KEY. '/list', self::KEY. '/get', self::KEY. '/suggest' ];
+			return [ self::KEY. '/list', self::KEY. '/get', self::KEY. '/suggest', self::KEY. '/year' ];
 		}
 
 		/**
@@ -479,6 +484,66 @@ namespace Nino\Modules\CrmExpenses {
 
 				\Nino\Http::ok( $request, Entries::suggest( $appData, $party ) );
 			}, true );
+		}
+
+		/**
+		 *	The figures of a tax year: year
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		array 		&$request
+		 *
+		 *	@return 	void
+		 */
+		public static function apiYear( array &$appData, array &$request ): void {
+
+			if( self::guard( $appData, $request ) === false )
+				return;
+
+			$read = Entries::taxYear( Values::posted() );
+
+			if( array_key_exists( 'refused', $read ) === true ) {
+				self::refused( $request, $read );
+				return;
+			}
+
+			\Nino\Modules\Crm\Api::run( $request, static function() use ( &$appData, &$request, $read ): void {
+
+				\Nino\Http::ok( $request, Ledger::figures( $appData, $read['year'] ) );
+			}, true );
+		}
+
+		/**
+		 *	Hand a tax year over: year
+		 *
+		 *	@param		array 		&$appData
+		 *	@param		array 		&$request
+		 *
+		 *	@return 	void
+		 */
+		public static function apiHandover( array &$appData, array &$request ): void {
+
+			if( self::guard( $appData, $request ) === false )
+				return;
+
+			$read = Entries::taxYear( Values::posted() );
+
+			if( array_key_exists( 'refused', $read ) === true ) {
+				self::refused( $request, $read );
+				return;
+			}
+
+			\Nino\Modules\Crm\Api::run( $request, static function() use ( &$appData, &$request, $read ): void {
+
+				$made = Handovers::make( $appData, $read['year'] );
+
+				if( array_key_exists( 'refused', $made ) === true ) {
+					self::refused( $request, $made );
+					return;
+				}
+
+				\Nino\Modules\Crm\Api::made( $appData, 'Handed over the tax year '. $made['handover']['year']. ' with '. $made['handover']['entries']. ' entries' );
+				\Nino\Http::ok( $request, [ 'handover' => $made['handover'] ] );
+			} );
 		}
 
 		/**
