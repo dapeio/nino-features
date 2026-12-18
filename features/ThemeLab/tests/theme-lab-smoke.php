@@ -30,6 +30,9 @@ declare(strict_types=1);
  *												O. taking from a theme: the sources, a part (hard, whole, a copy with its source, byte-equal, the source gone afterwards), a part whose feature is off, a look (soft, taken
  *												   word, replace), what is not taken, a save that forges a source, the log and the words of the occasion
  *												J. the words of the refusals: a sentence in both languages for each code the actions said, and for no other
+ *												P. the tokens of the page that a feature names: the list carries them with their feature while it is on; a theme and a look of the page set them and the build writes them;
+ *												   off or removed, the values stay in the part.json, the build names them as dropped, the list has none, a save that leaves them is 200 and one that changes one is 400,
+ *												   an entry of the look pool that has one is taken with 200 and says it as dropped
  *												K. the script: theme-lab-js-smoke.js and theme-lab-stepper-js-smoke.js
  *
  *	Usage: php features/ThemeLab/tests/theme-lab-smoke.php
@@ -37,7 +40,54 @@ declare(strict_types=1);
  */
 
 $root = getenv( 'NINO_ROOT' ) ?: dirname( __DIR__, 3 );
-defined( 'NINO_FEATURES_DIR' ) === true || define( 'NINO_FEATURES_DIR', dirname( __DIR__, 2 ) );
+
+/** Remove a folder this test made; a link in it is removed, never followed */
+function labRemove( string $dir ): void {
+
+	foreach( is_dir( $dir ) === true ? (array) scandir( $dir ) : [] as $name )
+		if( $name !== '.' && $name !== '..' )
+			is_dir( $dir. '/'. $name ) === true && is_link( $dir. '/'. $name ) === false ? labRemove( $dir. '/'. $name ) : unlink( $dir. '/'. $name );
+
+	@rmdir( $dir );
+}
+
+/** Copy a folder: a feature is read where its files are, and a link would be read as the folder of the catalogue, which is no folder of the features of the run */
+function labCopy( string $from, string $to ): void {
+
+	mkdir( $to, 0755, true );
+
+	foreach( (array) scandir( $from ) as $name )
+		if( $name !== '.' && $name !== '..' )
+			is_dir( $from. '/'. $name ) === true ? labCopy( $from. '/'. $name, $to. '/'. $name ) : copy( $from. '/'. $name, $to. '/'. $name );
+}
+
+/** The feature of this run that names tokens of the page - the catalogue has none -: its manifest and its class, in the folder Reveal of the features of the run */
+function labReveal( string $features ): void {
+
+	is_dir( $features. '/Reveal' ) === true || mkdir( $features. '/Reveal', 0755, true );
+	file_put_contents( $features. '/Reveal/feature.php', '<?php return '. var_export( [
+		'key' => 'reveal', 'name' => [ 'de_DE' => 'Einblenden', 'en_US' => 'Reveal' ], 'description' => [ 'de_DE' => 'Tokens der Seite.', 'en_US' => 'Tokens of the page.' ], 'category' => 'content', 'version' => '1.0.0',
+		'page' => [
+			'image' => [ 'kind' => 'choice', 'label' => [ 'de_DE' => 'Bild', 'en_US' => 'Image' ], 'value' => 'rise', 'options' => [ 'rise' => [ 'de_DE' => 'Aufsteigen', 'en_US' => 'Rise' ], 'fade' => [ 'de_DE' => 'Blenden', 'en_US' => 'Fade' ] ] ],
+			'pace' => [ 'kind' => 'number', 'label' => [ 'de_DE' => 'Tempo', 'en_US' => 'Pace' ], 'value' => '1', 'min' => 1, 'max' => 8, 'step' => .5 ],
+		],
+	], true ). ';' );
+	file_put_contents( $features. '/Reveal/Reveal.php', "<?php\nnamespace Nino\\Modules {\n\tclass Reveal {\n\t}\n}\n" );
+}
+
+// The features of this run: a copy of every feature of the catalogue and beside them the feature that names tokens of the page. The catalogue is never written. A copy and
+// not a link: a panel names its assets by the path of its class, which is the path in the catalogue, and with the catalogue outside of the kernel (NINO_ROOT) that is no
+// path of the features of the run - every panel warned, measured with the catalogue and the kernel side by side
+$features = sys_get_temp_dir(). '/nino-theme-lab-features-'. bin2hex( random_bytes( 6 ) );
+mkdir( $features, 0755, true );
+register_shutdown_function( static fn() => labRemove( $features ) );
+
+foreach( (array) glob( dirname( __DIR__, 2 ). '/*', GLOB_ONLYDIR ) as $folder )
+	labCopy( $folder, $features. '/'. basename( $folder ) );
+
+labReveal( $features );
+
+defined( 'NINO_FEATURES_DIR' ) === true || define( 'NINO_FEATURES_DIR', $features );
 require $root. '/tests/harness.php';
 
 use Nino\Modules\Theme;
@@ -398,8 +448,8 @@ check( 'the page comes first and then each group of the project that has tokens,
 
 $page = $answer['tokens'][0];
 $pageTokens = $page['components'][0]['tokens'];
-check( 'the page is one part with one list of tokens: the tokens of the kernel in its order, as part.json names them (no --page-), each with its kind and its value as the default', count( $page['components'] ) === 1
-	&& array_column( $pageTokens, 'key' ) === array_map( static fn( string $token ): string => substr( $token, 7 ), array_keys( \Nino\Components::PAGE ) )
+check( 'the page is one part with one list of tokens: the tokens of the page in the order of \Nino\Components::page() - those of the kernel, and those of a feature that is on - as part.json names them (no --page-), each with its kind and its value as the default', count( $page['components'] ) === 1
+	&& array_column( $pageTokens, 'key' ) === array_map( static fn( string $token ): string => substr( $token, 7 ), array_keys( \Nino\Components::page( $app ) ) )
 	&& array_column( $pageTokens, 'default', 'key' )['width'] === '72rem' && array_column( $pageTokens, 'kind', 'key' )['leading'] === 'number' && array_column( $pageTokens, 'token', 'key' )['space-1'] === '--page-space-1' );
 $leading = array_column( $pageTokens, null, 'key' )['leading'];
 check( 'a number says its limits and its step, a time none; the label is in the language of the session', ( $leading['min'] ?? null ) === 0.8 && ( $leading['max'] ?? null ) === 2.4 && ( $leading['step'] ?? null ) === 0.05
@@ -2088,6 +2138,115 @@ $log = \Nino\Modules\ThemeLab\Admin::log( 'theme-lab/take', [ 'group' => 'footer
 check( 'the activity log has a line for taking, with the group and the theme', str_contains( $log, 'footer' ) === true && str_contains( $log, 'nino' ) === true );
 $themeWords = [ 'en_US' => (array) include dirname( __DIR__, 2 ). '/Theme/text/en_US.php', 'de_DE' => (array) include dirname( __DIR__, 2 ). '/Theme/text/de_DE.php' ];
 check( 'the panel Theme has words for the occasion take-part, in both languages, with the group in them', ( $themeWords['en_US']['[[/_admin/theme/occasion/take-part]]'] ?? '' ) !== '' && ( $themeWords['de_DE']['[[/_admin/theme/occasion/take-part]]'] ?? '' ) !== '' && substr_count( $themeWords['en_US']['[[/_admin/theme/occasion/take-part]]'], '%s' ) === 1 && substr_count( $themeWords['de_DE']['[[/_admin/theme/occasion/take-part]]'], '%s' ) === 1 );
+
+echo "\nP. The tokens of the page that a feature names\n";
+
+$app = $project( false );
+$dir = ninoSandboxDir( $app );
+$revealOn = static function() use ( &$app ): void {
+
+	\Nino\Features::activate( $app, 'reveal' );
+	unset( $app['./nino/features/listed'] );
+	\Nino\Features::registerPage( $app );
+	labRestart( $app );
+};
+$revealOff = static function() use ( &$app ): void {
+
+	\Nino\Features::deactivate( $app, 'reveal' );
+	unset( $app['./nino/features/listed'] );
+	\Nino\Features::registerPage( $app );
+	labRestart( $app );
+};
+$working = static function() use ( &$app ): array { return Theme::current( $app )['files']; };
+$sheet = static function() use ( &$app ): string { return (string) file_get_contents( \Nino\Filesystem::path( $app, Theme::SHEET ) ); };
+$pagePart = static function() use ( $working ): array { return (array) json_decode( $working()['parts/page/part.json'] ?? '[]', true ); };
+$pageTokens = static function() use ( &$app ): array { return array_column( labCall( $app, 'list' )[1]['tokens'][0]['components'][0]['tokens'], null, 'key' ); };
+/** The part of the page as the screen sends it: the part of the working theme with the tokens and the looks of the draft */
+$pageSave = static function( array $tokens, ?array $looks = null ) use ( &$app, $pagePart ): array {
+
+	$json = $pagePart() + [ 'contract' => ThemeLab::contract( $app, 'page' ) ];
+	$json['tokens'] = $tokens;
+
+	if( $looks !== null )
+		$json['looks'] = [ 'page' => $looks ];
+
+	return labCall( $app, 'save', [ 'stamp' => Theme::stamp( $app ), 'files' => [ 'parts/page/part.json' => (string) json_encode( $json, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES ) ] ] );
+};
+$calm = [ 'calm' => [ 'label' => [ 'de_DE' => 'Ruhig', 'en_US' => 'Calm' ], 'tokens' => [ 'width' => '70%', 'reveal-image' => 'rise' ] ] ];
+$droppedOf = static function() use ( &$app ): array { return array_map( static fn( array $one ): string => $one['token']. ( isset( $one['look'] ) === true ? '@'. $one['look'] : '' ), array_filter( Theme::report( $app )['dropped'], static fn( array $one ): bool => $one['part'] === 'page' ) ); };
+
+// On: the list, a theme and a look of the page
+$revealOn();
+$tokens = $pageTokens();
+$manifestName = \Nino\Features::localized( \Nino\Features::all( $app )['reveal']['name'], 'de_DE' );
+check( 'the list has the tokens of a feature that is on behind those of the kernel, in the order of page(); each of them says its feature with the key and the name in the language of the session, and no token of the kernel says one',
+	array_keys( $tokens ) === array_map( static fn( string $token ): string => substr( $token, 7 ), array_keys( \Nino\Components::page( $app ) ) ) && array_slice( array_keys( $tokens ), -2 ) === [ 'reveal-image', 'reveal-pace' ]
+	&& $tokens['reveal-image']['feature'] === [ 'key' => 'reveal', 'name' => $manifestName ] && $tokens['reveal-pace']['feature'] === $tokens['reveal-image']['feature'] && $manifestName !== '' && array_filter( array_slice( $tokens, 0, -2 ), static fn( array $one ): bool => isset( $one['feature'] ) ) === [] );
+check( '...with the shape of any token of the page: the custom property, the kind, the value of the feature as the default, the options of a choice and the limits of a number in the language of the session',
+	$tokens['reveal-image']['token'] === '--page-reveal-image' && $tokens['reveal-image']['kind'] === 'choice' && $tokens['reveal-image']['default'] === 'rise' && array_column( $tokens['reveal-image']['options'], 0 ) === [ 'rise', 'fade' ]
+	&& $tokens['reveal-pace']['default'] === '1' && $tokens['reveal-pace']['min'] === 1 && $tokens['reveal-pace']['max'] === 8 && $tokens['reveal-pace']['step'] === 0.5 );
+
+[ $status, $body ] = $pageSave( [ 'radius' => '120%', 'reveal-image' => 'fade', 'reveal-pace' => '2.5' ], $calm );
+check( 'a theme and a look of the page that set tokens of the feature are saved with 200: the part.json has them, the stylesheet has the values of the theme in the rule of the page and the value of the look in the rule of the look',
+	$status === 200 && ( $pagePart()['tokens']['reveal-image'] ?? '' ) === 'fade' && ( $pagePart()['looks']['page']['calm']['tokens']['reveal-image'] ?? '' ) === 'rise' && str_contains( $sheet(), "\t--page-reveal-image: fade;\n\t--page-reveal-pace: 2.5;\n" ) === true
+	&& str_contains( $sheet(), ':root.page--look-calm {' ) === true && preg_match( '~:root\\.page--look-calm \\{[^}]*--page-reveal-image: rise;~', $sheet() ) === 1 && $droppedOf() === [] );
+[ $status, $body ] = $pageSave( [ 'reveal-image' => 'zoom' ] );
+check( 'a word the choice of the feature has not is refused: 400 with the code theme-lab_value, the token and the value, and nothing is written', $status === 400 && ( $body['code'] ?? '' ) === 'theme-lab_value' && ( $body['params'] ?? [] ) === [ 'reveal-image', 'zoom' ] && ( $pagePart()['tokens']['reveal-image'] ?? '' ) === 'fade' );
+[ $status, $body ] = $pageSave( [ 'reveal-image' => 'fade', 'reveal-gap' => '1rem' ] );
+check( 'a token that no feature that is on has is refused: 400 with the code theme-lab_token and its key', $status === 400 && ( $body['code'] ?? '' ) === 'theme-lab_token' && ( $body['params'] ?? [] ) === [ 'reveal-gap' ] );
+
+// A look of the pool of the lab that sets the token: the pool entry is made while the feature is on
+[ $status, $copied ] = labCall( $app, 'lookpool-copy', [ 'group' => 'page', 'component' => 'page', 'look' => 'calm', 'entry' => 'my-calm', 'stamp' => Theme::stamp( $app ) ] );
+check( 'the look of the page that sets a token of the feature is copied to the look pool of the lab', $status === 200 );
+
+// Off: the values stay, the compiler names them, the lab does not show them
+$revealOff();
+$themeBytes = $working()['parts/page/part.json'];
+$treeOff = $pageTokens();
+Theme::write( $app, [], Theme::stamp( $app ) );
+check( 'with the feature off the list is the list of the kernel, and the values of its tokens are still in the part.json of the page, of the theme and of the look',
+	array_keys( $treeOff ) === array_map( static fn( string $token ): string => substr( $token, 7 ), array_keys( \Nino\Components::PAGE ) ) && array_filter( $treeOff, static fn( array $one ): bool => isset( $one['feature'] ) ) === [] && ( $pagePart()['tokens']['reveal-image'] ?? '' ) === 'fade' && ( $pagePart()['looks']['page']['calm']['tokens']['reveal-image'] ?? '' ) === 'rise' );
+check( '...the build leaves them out of the stylesheet and names them in its report, the other values of the part are written', str_contains( $sheet(), 'reveal' ) === false && $droppedOf() === [ 'reveal-image', 'reveal-pace', 'reveal-image@page.calm' ] && str_contains( $sheet(), '--page-radius' ) === true );
+[ $status, $body ] = $pageSave( [ 'radius' => '110%', 'reveal-image' => 'fade', 'reveal-pace' => '2.5' ] );
+check( 'a token of the kernel is saved with 200 while the feature is off, and the values of the feature stay as they were', $status === 200 && ( $pagePart()['tokens']['radius'] ?? '' ) === '110%' && ( $pagePart()['tokens']['reveal-image'] ?? '' ) === 'fade' && ( $pagePart()['tokens']['reveal-pace'] ?? '' ) === '2.5' );
+[ $status, $body ] = $pageSave( [ 'radius' => '110%', 'reveal-image' => 'rise', 'reveal-pace' => '2.5' ] );
+check( 'a changed value of the feature is refused while it is off: 400 with the code theme-lab_token and the key, and nothing is written', $status === 400 && ( $body['code'] ?? '' ) === 'theme-lab_token' && ( $body['params'] ?? [] ) === [ 'reveal-image' ] && ( $pagePart()['tokens']['reveal-image'] ?? '' ) === 'fade' );
+
+// The look of the pool, taken while the feature is off: the look goes into the theme with its value, and the build names it
+[ $removed ] = labCall( $app, 'remove', [ 'stamp' => Theme::stamp( $app ), 'group' => 'page', 'component' => 'page', 'look' => 'calm', 'hard' => true ] );
+$lookGone = isset( $pagePart()['looks']['page']['calm'] ) === false;
+[ $status, $taken ] = labCall( $app, 'lookpool-take', [ 'entry' => 'my-calm', 'stamp' => Theme::stamp( $app ) ] );
+check( 'an entry of the look pool of the page with a token of the feature is taken with 200 while the feature is off: the look is in the theme with the value, the answer names the token as dropped, and the stylesheet has none of it',
+	$removed === 200 && $lookGone === true && $status === 200 && ( $pagePart()['looks']['page']['calm']['tokens']['reveal-image'] ?? '' ) === 'rise' && in_array( 'reveal-image', array_column( (array) ( $taken['part']['dropped'] ?? [] ), 'token' ), true ) === true && str_contains( $sheet(), 'reveal' ) === false );
+
+// Switched on once more: the same files apply, nothing is edited
+$stampOff = Theme::stamp( $app );
+$revealOn();
+$stampOn = Theme::stamp( $app );
+$revealOff();
+check( 'the stamp of the working theme moves with the feature: it is not the same with the feature on and off, and it is the one it was when the feature is off once more and no file has changed', $stampOn !== $stampOff && Theme::stamp( $app ) === $stampOff );
+$revealOn();
+// A request of the workbench, with nothing saved: the stamp has moved with the feature, so the theme is built for it
+Theme::refresh( $app, true );
+check( 'a request of the workbench after the feature is switched on builds the theme without a save: the stylesheet has the value of the theme and the report names none of the page as dropped', str_contains( $sheet(), "\t--page-reveal-image: fade;" ) === true && $droppedOf() === [] );
+[ $status, $body ] = labCall( $app, 'save', [ 'stamp' => $stampOff, 'files' => [ 'parts/page/part.json' => json_encode( $pagePart() ) ] ] );
+check( 'a draft that was opened with the feature off has the stamp of then: saving it is refused with the usual 409 and its code, and nothing is written', $status === 409 && ( $body['code'] ?? '' ) !== '' );
+$revealOn();
+[ $status ] = $pageSave( [ 'radius' => '110%', 'reveal-image' => 'fade', 'reveal-pace' => '2.5' ], $pagePart()['looks']['page'] );
+check( 'with the feature switched on once more the list has its tokens, the values that stayed are written by the next build without an edit of them, and a changed value is saved', $status === 200 && array_keys( $pageTokens() ) === array_keys( $tokens ) && str_contains( $sheet(), "\t--page-reveal-image: fade;" ) === true && $droppedOf() === [] );
+[ $status ] = $pageSave( [ 'radius' => '110%', 'reveal-image' => 'rise', 'reveal-pace' => '2.5' ], $pagePart()['looks']['page'] );
+check( '...and a value of the feature that is changed is saved with 200 as it is while the feature has always been on', $status === 200 && ( $pagePart()['tokens']['reveal-image'] ?? '' ) === 'rise' );
+
+// Removed: the folder is gone and the class is still listed
+labRemove( NINO_FEATURES_DIR. '/Reveal' );
+unset( $app['./nino/features/listed'] );
+\Nino\Features::registerPage( $app );
+labRestart( $app );
+[ $status ] = $pageSave( [ 'radius' => '110%', 'reveal-image' => 'rise', 'reveal-pace' => '2.5' ], $pagePart()['looks']['page'] );
+[ $changed ] = $pageSave( [ 'radius' => '110%', 'reveal-image' => 'fade', 'reveal-pace' => '2.5' ], $pagePart()['looks']['page'] );
+check( 'a feature that is removed is as one that is off: no token in the list, the values stay in the part.json, a save that leaves them as they are is 200 and one that changes one is 400', array_keys( $pageTokens() ) === array_keys( $treeOff ) && $status === 200 && $changed === 400 && ( $pagePart()['tokens']['reveal-image'] ?? '' ) === 'rise' );
+labReveal( NINO_FEATURES_DIR );
+check( 'no section of the tokens of a feature raised a warning', ninoWarnings() === [] );
 
 echo "\nJ. The words\n";
 

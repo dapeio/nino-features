@@ -279,10 +279,11 @@ function packageRegister( array $features ): array {
 	} );
 
 	\Nino\Features::registerComponents( $appData );
+	\Nino\Features::registerPage( $appData );
 
 	restore_error_handler();
 
-	return [ $appData, $warnings === [] ? [] : [ 'The components of the features do not register:'. "\n  ". implode( "\n  ", $warnings ) ] ];
+	return [ $appData, $warnings === [] ? [] : [ 'The components and the tokens of the page of the features do not register:'. "\n  ". implode( "\n  ", $warnings ) ] ];
 }
 
 /**

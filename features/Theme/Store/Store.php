@@ -141,7 +141,10 @@ namespace Nino\Modules\Theme {
 
 			sort( $groups, SORT_STRING );
 
-			return sha1( implode( "\n", $lines ). "\n\n". \Nino\Components::version( $appData ). "\n". implode( "\n", $groups ). "\n". \Nino\VERSION );
+			// Nothing is added where no feature that is on names a token of the page: the stamp of such a project is the one it has without them
+			$brought = array_diff_key( \Nino\Components::page( $appData ), \Nino\Components::PAGE );
+
+			return sha1( implode( "\n", $lines ). "\n\n". \Nino\Components::version( $appData ). "\n". implode( "\n", $groups ). "\n". \Nino\VERSION. ( $brought === [] ? '' : "\n". sha1( serialize( $brought ) ) ) );
 		}
 
 		/**

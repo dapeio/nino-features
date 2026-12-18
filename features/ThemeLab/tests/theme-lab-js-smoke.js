@@ -264,7 +264,7 @@ const OVERWRITE = workbench['/_admin/common/conflict/overwrite'];
 const CANCEL = workbench['/_admin/common/label/cancel'];
 const CLOSE = workbench['/_admin/common/label/close'];
 // The keys of the panel whose words the checks below compare with: each a fill of both languages, none of them empty
-const COMPARED = [ 'take/rests/feature', 'blocks/category/intro', 'blocks/category/content', 'blocks/category/trust', 'pool/form/base', 'page/ground/base', 'page/ground/alt', 'page/ground/tint', 'page/ground/primary', 'page/ground/dark', 'lookpool/category/all', 'pool/category/all', 'components/page', 'components/col/name', 'components/col/looks', 'components/col/tokens', 'components/looks', 'components/looks/one', 'components/looks/groups', 'components/looks/standard', 'token/more', 'token/less', 'token/default/page', 'token/default/space', 'token/default/calculated', 'font/title', 'font/text', 'font/button', 'font/mono', 'component/tab/tokens', 'component/tab/css', 'component/tab/details', 'area/looks', 'area/blocks', 'area/frames', 'area/details', 'page/section/size', 'page/section/space', 'page/section/text', 'page/section/shape', 'page/section/other', 'tokens/only' ];
+const COMPARED = [ 'take/rests/feature', 'blocks/category/intro', 'blocks/category/content', 'blocks/category/trust', 'pool/form/base', 'page/ground/base', 'page/ground/alt', 'page/ground/tint', 'page/ground/primary', 'page/ground/dark', 'lookpool/category/all', 'pool/category/all', 'components/page', 'components/col/name', 'components/col/looks', 'components/col/tokens', 'components/looks', 'components/looks/one', 'components/looks/groups', 'components/looks/standard', 'token/more', 'token/less', 'token/default/page', 'token/default/space', 'token/default/calculated', 'font/title', 'font/text', 'font/button', 'font/mono', 'component/tab/tokens', 'component/tab/css', 'component/tab/details', 'area/looks', 'area/blocks', 'area/frames', 'area/details', 'page/section/size', 'page/section/space', 'page/section/text', 'page/section/shape', 'page/section/other', 'page/section/feature', 'tokens/only' ];
 
 check( 'the workbench has the words Reload, Overwrite, Cancel and Close, none of them empty and no two the same', [ RELOAD, OVERWRITE, CANCEL, CLOSE ].every( function( word ) { return typeof word === 'string' && word !== '' } ) && new Set( [ RELOAD, OVERWRITE, CANCEL, CLOSE ] ).size === 4 );
 // The labels of the buttons - and + of a token: the sentence with the name of the token in it
@@ -9602,6 +9602,73 @@ const pagePart = function( w ) { const files = w.h.admin['theme-lab'].model.stat
 
 	check( 'the copy has the tokens of the style, its label, and the css file with the class of the new word; it is not hidden', copied.looks.page['narrow-2'].tokens.radius === '1rem' && copied.looks.page['narrow-2'].hidden === undefined && copied.looks.page.narrow.hidden === true
 		&& dup.h.admin['theme-lab'].model.state.files['parts/page/looks/page.narrow-2.css'].indexOf( '.page--look-narrow-2 .section' ) !== -1 );
+}
+
+{
+	// The tokens a feature brings to the page: one heading for each feature, behind the headings of the kernel, with the sign of where they come from; the four fields of a form are of the shape
+	const reveal = { key : 'reveal', name : 'Reveal' };
+	const drift = { key : 'drift', name : 'Drift' };
+	const extra = [
+		{ key : 'field-radius', token : '--page-field-radius', label : 'Field radius', kind : 'length', default : '.375rem' },
+		{ key : 'field-line', token : '--page-field-line', label : 'Field line', kind : 'length', default : '1px' },
+		{ key : 'field-height', token : '--page-field-height', label : 'Field height', kind : 'length', default : '2.5rem' },
+		{ key : 'field-fill', token : '--page-field-fill', label : 'Field fill', kind : 'choice', default : 'ground', options : [ [ 'ground', 'Ground' ], [ 'none', 'None' ] ] },
+		{ key : 'gradient-1-angle', token : '--page-gradient-1-angle', label : 'Gradient 1 angle', kind : 'number', default : '135', min : 0, max : 360, step : 1 },
+		{ key : 'reveal-image', token : '--page-reveal-image', label : 'Reveal image', kind : 'choice', default : 'rise', options : [ [ 'rise', 'Rise' ], [ 'fade', 'Fade' ] ], feature : reveal },
+		{ key : 'reveal-pace', token : '--page-reveal-pace', label : 'Reveal pace', kind : 'number', default : '1', min : 1, max : 8, step : 0.5, feature : reveal },
+		{ key : 'drift-pace', token : '--page-drift-pace', label : 'Drift pace', kind : 'number', default : '1', min : 1, max : 8, step : 0.5, feature : drift },
+	];
+	const answer = ANSWER();
+
+	answer.tokens[0].components[0].tokens.push( ...extra );
+	// The theme holds a value of a token that no field is shown for - the feature of it is off
+	answer.tokens[0].part = JSON.stringify( { contract : 'kernel@^2.0', tokens : { radius : '2rem', 'reveal-image' : 'fade', 'gone-token' : '3' } } );
+
+	const w = world();
+
+	w.open( answer, [ 'looks', 'page', 'page', 'regular' ] );
+	w.rest();
+	w.answer( 200, { token : 'tok1', query : 'nino-preview=tok1', ttl : 900 } );
+
+	const area = findAll( w.mount, function( n ) { return n.dataset !== undefined && n.dataset.group === 'page' } )[0];
+	const byClass = function( name ) { return findAll( area, function( n ) { return String( n.className ).split(' ').indexOf( name ) !== -1 } ) };
+	const sectionBoxes = function() { return findAll( area, function( n ) { return n.dataset !== undefined && n.dataset.section !== undefined } ) };
+	const keysOf = function( key ) {
+
+		const box = sectionBoxes().find( function( n ) { return n.dataset.section === key } );
+
+		return box === undefined ? '' : findAll( box, function( n ) { return n.dataset !== undefined && n.dataset.key !== undefined && ( n.tagName === 'INPUT' || n.tagName === 'SELECT' ) } ).map( function( n ) { return n.dataset.key.replace( 'page/', '' ) } ).join('+');
+	};
+	const fmt = w.h.ui.format;
+	const only = findAll( w.mount, function( n ) { return n.id === 'theme-lab-page-only' } )[0];
+
+	check( 'a feature that brings tokens to the page has a heading of its own with its name, behind the headings of the kernel and in the order the server lists the features: Reveal, Drift', byClass('nino-admin-accordion-label').map( function( n ) { return n.textContent } ).join() === [ T('page/section/size'), T('page/section/text'), T('page/section/shape'), T('page/section/other'), 'Reveal', 'Drift' ].join()
+		&& sectionBoxes().map( function( n ) { return n.dataset.section } ).join() === 'size,text,shape,other,feature-reveal,feature-drift' );
+	check( '...each heading of a feature says where its tokens come from, "from feature <name>", and the headings of the kernel say nothing of the kind', byClass('nino-admin-accordion-badge').filter( function( n ) { return n.textContent !== '' } ).map( function( n ) { return n.textContent } ).join() === [ fmt( T('page/section/feature'), 'Reveal' ), fmt( T('page/section/feature'), 'Drift' ) ].join()
+		&& T('page/section/feature').indexOf('%s') !== -1 );
+	check( '...the tokens of a feature stand under its heading in the order of the list, and under no other', keysOf('feature-reveal') === 'reveal-image+reveal-pace' && keysOf('feature-drift') === 'drift-pace' && [ 'size', 'text', 'shape', 'other' ].every( function( key ) { return keysOf( key ).indexOf('reveal') === -1 && keysOf( key ).indexOf('drift') === -1 } ) );
+	check( 'the four fields of a form are under Shape and motion, with the radius; the gradients stay where they were, under Other', keysOf('shape') === 'radius+field-radius+field-line+field-height+field-fill' && keysOf('other') === 'gradient-1-angle' );
+	check( '"Only set" counts the fields that are shown: the value of the theme that has no field - the token of a feature that is off - is not counted, the two with a field are', only.textContent === ONLY( 2 ) );
+
+	fire( only, 'click' );
+
+	const shown = findAll( area, function( n ) { return String( n.className ).split(' ').indexOf('theme-lab-token') !== -1 && n.hidden !== true } );
+
+	check( '...and the switch lists exactly those two fields', shown.length === 2 && only.textContent === ONLY( 2 ) );
+
+	// A style of the page has the same headings
+	const look = world();
+
+	look.open( PAGE_ANSWER( [ PAGE_NARROW( { tokens : [] } ) ], undefined, { tokens : ( function() { const held = TOKENS(); held[0].components[0].tokens.push( ...extra ); return held } )() } ), [ 'looks', 'page', 'page', 'narrow' ] );
+
+	// The switch of a style of the page counts the fields that are shown: a value of the style that has no field is not counted
+	const held = world();
+
+	held.open( PAGE_ANSWER( [ PAGE_NARROW( { tokens : { radius : '1rem', 'reveal-image' : 'fade', 'gone-token' : '3' } } ) ], undefined, { tokens : ( function() { const held = TOKENS(); held[0].components[0].tokens.push( ...extra ); return held } )() } ), [ 'looks', 'page', 'page', 'narrow' ] );
+
+	check( 'the switch "Only set" of a style of the page counts the fields that are shown - radius and the token of the feature - and not the value that has no field', findAll( held.mount, function( n ) { return n.id === 'theme-lab-tokens-only-page-page-narrow' } )[0]?.textContent === ONLY( 2 ) );
+	check( 'the editor of a style of the page has them as well: the heading of each feature with its sign, and the fields of a form under Shape and motion', pageField( look, 'narrow', 'reveal-image' ) !== undefined && text( look.mount ).indexOf( fmt( T('page/section/feature'), 'Drift' ) ) !== -1
+		&& findAll( look.mount, function( n ) { return n.dataset !== undefined && n.dataset.section === 'shape' } ).some( function( box ) { return findAll( box, function( n ) { return n.dataset !== undefined && n.dataset.key === 'page/page.narrow/field-fill' } ).length === 1 } ) );
 }
 
 {

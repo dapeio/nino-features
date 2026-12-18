@@ -50,6 +50,7 @@ return [
 	'[[/_admin/theme-lab/page/section/text]]'	=> 'Text',
 	'[[/_admin/theme-lab/page/section/shape]]'	=> 'Form und Bewegung',
 	'[[/_admin/theme-lab/page/section/other]]'	=> 'Weitere',
+	'[[/_admin/theme-lab/page/section/feature]]'	=> 'aus Feature %s',
 	'[[/_admin/theme-lab/token/default/page]]'	=> 'Seite: %s',
 	'[[/_admin/theme-lab/token/default/ground]]'	=> 'Grundstil: %s',
 	'[[/_admin/theme-lab/token/default/space]]'	=> 'Abstand %s',

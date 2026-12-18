@@ -875,7 +875,7 @@
 
 				const own = component === undefined ? undefined : T.groups.find( function( one ) { return one.group === group } )?.components.find( function( one ) { return one.component === component } );
 
-				return component === undefined ? Object.keys( this.values() ).length : ( own === undefined ? 0 : own.tokens.filter( function( spec ) { return Object.prototype.hasOwnProperty.call( T.values[group] ?? {}, spec.key ) } ).length );
+				return component === undefined ? shownCount( this.values(), group ) : ( own === undefined ? 0 : own.tokens.filter( function( spec ) { return Object.prototype.hasOwnProperty.call( T.values[group] ?? {}, spec.key ) } ).length );
 			},
 			change			: function( key, text ) {
 
@@ -1460,14 +1460,34 @@
 
 	// The headings of the tokens - of the page and of a component - and what stands under each. A token of the page goes by its key. A token of a component goes by its kind where that is a text (a size of type,
 	// a font, a colour) or a time, else by the word of its key (what follows the dot: "radius" of "button.radius"), and a space the word leaves open by its kind: the size of a text is no measure, the height of
-	// an image, a space by its kind, is one. What no heading knows is "other", and a heading with no token is left out
+	// an image, a space by its kind, is one. What no heading knows is "other", and a heading with no token is left out. The tokens that a feature brings to the page stand under a heading of their own
+	// for each feature, behind these (boxesOf()). "page" is the pattern of the keys of the page that stand under a heading its key alone does not name: the four fields of a form
 	const SECTIONS = [
 		{ key : 'size', kinds : [], keys : /^(?:size(?:-[a-z]+)?|height(?:-[a-z]+)?|width|gutter|narrow|wide|toggle|measure)$/, rest : [] },
 		{ key : 'space', kinds : [], keys : /^(?:space(?:-[a-z0-9]+)?|gap|pad|scroll-pad)$/, rest : [ 'space' ] },
 		{ key : 'text', kinds : [ 'text', 'font', 'colour' ], keys : /^(?:text-\d+|leading|weight(?:-[a-z]+)?|tracking|transform)$/, rest : [] },
-		{ key : 'shape', kinds : [ 'time' ], keys : /^(?:radius|line|rule|stroke|motion)$/, rest : [] },
+		{ key : 'shape', kinds : [ 'time' ], keys : /^(?:radius|line|rule|stroke|motion)$/, page : /^field-(?:radius|line|height|fill)$/, rest : [] },
 		{ key : 'other', kinds : [], keys : null, rest : [] },
 	];
+
+	// The keys of the tokens the fields show: those of a component, or of every component of the group where none is named (the page). A value the draft holds for another key - a token of a feature that is off -
+	// has no field
+	const shownKeys = function( group, component ) {
+
+		const entry = T.groups.find( function( one ) { return one.group === group } );
+
+		return entry === undefined ? [] : entry.components.filter( function( one ) { return component === undefined || group === 'page' || one.component === component } ).reduce( function( all, one ) {
+			return all.concat( one.tokens.map( function( spec ) { return spec.key } ) );
+		}, [] );
+	};
+
+	// How many of the values of a map are of the tokens the fields show
+	const shownCount = function( values, group, component ) {
+
+		const keys = shownKeys( group, component );
+
+		return Object.keys( values ).filter( function( key ) { return keys.indexOf( key ) !== -1 } ).length;
+	};
 
 	// How many tokens of a group the draft has a value for
 	const setCount = function( group ) {
@@ -1554,7 +1574,7 @@
 	 *	of its tokens. Where there are several boxes they are the sections of an accordion, any number of them open, the first at the start; a single box stands as it is, with its fields and no head
 	 *
 	 *	@param		{string|Object}	group				A group, or the owner of the values (baseOwner(), lookOwner())
-	 *	@param		{Array}			boxes						[ { title, section, component, specs } ] - title the heading of the box, section its mark, component the component its tokens are of, specs the tokens
+	 *	@param		{Array}			boxes						[ { title, section, badge, component, specs } ] - title the heading of the box, section its mark, badge the sign beside the heading (the feature a box of tokens comes from), component the component its tokens are of, specs the tokens
 	 *	@param		{Object}		ids							{ search, only, sections } - the ids of the field of the search, of the switch and of the accordion
 	 *
 	 *	@return		{Object}									{ bar, none, list }
@@ -1587,7 +1607,7 @@
 				filter.entries.push( entry );
 			} );
 
-			filter.boxes.push( { el : box, section : one.section, title : one.title, entries : entries, shown : true } );
+			filter.boxes.push( { el : box, section : one.section, title : one.title, badge : one.badge, entries : entries, shown : true } );
 
 			if( folded === false )
 				list.appendChild( box );
@@ -1604,7 +1624,7 @@
 				level		: 4,
 				multiple	: true,
 				open		: T.open[owner.prefix],
-				sections	: filter.boxes.map( function( box ) { return { key : box.section, label : box.title } } ),
+				sections	: filter.boxes.map( function( box ) { return { key : box.section, label : box.title, badge : box.badge } } ),
 				onToggle	: function( open ) { T.open[owner.prefix] = open },
 			} );
 
@@ -1632,7 +1652,7 @@
 		return { bar : bar.el, none : filter.none, list : list };
 	};
 
-	// The heading a token stands under: a token of the page by its key alone; a token of a component by its kind where that is a text or a time, else by the word of its key, else by its kind
+	// The heading a token stands under: a token of the page by its key alone (and the pattern of the section for the keys that name it by more); a token of a component by its kind where that is a text or a time, else by the word of its key, else by its kind
 	const sectionOf = function( spec ) {
 
 		const dot = spec.key.lastIndexOf('.');
@@ -1640,7 +1660,7 @@
 		const named = SECTIONS.find( function( one ) { return one.keys !== null && one.keys.test( name ) } );
 
 		if( dot === -1 )
-			return named ?? SECTIONS[SECTIONS.length - 1];
+			return SECTIONS.find( function( one ) { return one.page !== undefined && one.page.test( name ) } ) ?? named ?? SECTIONS[SECTIONS.length - 1];
 
 		return SECTIONS.find( function( one ) { return one.kinds.indexOf( spec.kind ) !== -1 } )
 			?? named
@@ -1648,12 +1668,25 @@
 			?? SECTIONS[SECTIONS.length - 1];
 	};
 
-	// Tokens by heading, as the boxes of tokenArea() take them: the base style of the page, each style of it and each component have the same fields
+	// Tokens by heading, as the boxes of tokenArea() take them: the base style of the page, each style of it and each component have the same fields. The tokens of the kernel stand under the
+	// headings of SECTIONS; behind them each feature that brings tokens to the page has one heading, its name, with the sign where the tokens come from, in the order the server lists them
 	const boxesOf = function( specs, component ) {
 
-		return SECTIONS.map( function( section ) {
-			return { title : word( 'page/section/'+ section.key ), section : section.key, component : component, specs : specs.filter( function( spec ) { return sectionOf( spec ) === section } ) };
-		} ).filter( function( box ) { return box.specs.length > 0 } );
+		const boxes = SECTIONS.map( function( section ) {
+			return { title : word( 'page/section/'+ section.key ), section : section.key, component : component, specs : specs.filter( function( spec ) { return spec.feature === undefined && sectionOf( spec ) === section } ) };
+		} );
+
+		specs.forEach( function( spec ) {
+
+			if( spec.feature === undefined || boxes.some( function( box ) { return box.section === 'feature-'+ spec.feature.key } ) )
+				return;
+
+			const name = spec.feature.name !== '' ? spec.feature.name : spec.feature.key;
+
+			boxes.push( { title : name, section : 'feature-'+ spec.feature.key, badge : word( 'page/section/feature', name ), component : component, specs : specs.filter( function( one ) { return one.feature !== undefined && one.feature.key === spec.feature.key } ) } );
+		} );
+
+		return boxes.filter( function( box ) { return box.specs.length > 0 } );
 	};
 
 	const pageBoxes = function() {
@@ -2056,7 +2089,7 @@
 			look				: look,
 			values			: function() { return lookEntry( group, component, look, false )?.tokens ?? {} },
 			working			: function() { return L.working[group]?.looks[component]?.[look]?.tokens ?? {} },
-			count				: function() { return Object.keys( this.values() ).length },
+			count				: function() { return group === 'page' ? shownCount( this.values(), group ) : Object.keys( this.values() ).length },
 			change			: function( key, text ) {
 
 				const entry = lookEntry( group, component, look, text !== null );

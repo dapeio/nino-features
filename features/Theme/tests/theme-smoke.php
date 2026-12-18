@@ -42,6 +42,9 @@ declare(strict_types=1);
  *										   and before the theme.css; a component with additions and no look has an entry in looks.php and the kernel's answer; a call with mod draws the classes; a value the token does not
  *										   take is left out and named under mod; the form of a part.json puts mods last and keeps an empty one a map; a theme without additions is built to the same bytes
 
+ *										W. the tokens of the page that a feature brings: the compiler writes them for the theme and for a look of the page while the feature is on; off or removed they are left out and named; a theme
+ *										   that sets none is the same bytes with the feature on and off
+
  *										P. a restore of a backup of the kernel: the working theme, the themes of the project and the states are those of the archive, whole, and what is built is what the folder builds; an archive
  *										   from before the working theme leaves no working theme and the conversion is offered; the entries of git are not touched; the marker of an unfinished change goes with the archive
 
@@ -3770,6 +3773,99 @@ check( 'the form of a part.json sorts the additions by component and word and th
 	&& Store::form( 'parts/button/part.json', '{"contract":"basis@^1.0","mods":{"button":{"caps":{"tokens":{"button.tracking":"1px","button.transform":"uppercase"}},"pill":{"tokens":{"button.height":"125%","button.radius":"999px"}}},"button-group":{"round":{"tokens":{"button-group.gap":"1rem"}}}}}' ) === $moOrdered );
 
 check( 'no section of the additions raised a warning', ninoWarnings() === [] );
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+echo "\nW. The tokens of the page that a feature brings\n";
+
+// A feature of this run that names tokens of the page: the catalogue has none, so it is made in the directory of the run
+$pfDir = $features. '/Reveal';
+mkdir( $pfDir, 0755, true );
+file_put_contents( $pfDir. '/feature.php', '<?php return '. var_export( [
+	'key' => 'reveal', 'name' => $words( 'Einblenden', 'Reveal' ), 'description' => $words( 'Tokens der Seite.', 'Tokens of the page.' ), 'category' => 'content', 'version' => '1.0.0',
+	'page' => [
+		'image' => [ 'kind' => 'choice', 'label' => $words( 'Bild', 'Image' ), 'value' => 'rise', 'options' => [ 'rise' => $words( 'Aufsteigen', 'Rise' ), 'fade' => $words( 'Blenden', 'Fade' ) ] ],
+		'pace' => [ 'kind' => 'number', 'label' => $words( 'Tempo', 'Pace' ), 'value' => '1', 'min' => 1, 'max' => 8, 'step' => .5 ],
+	],
+], true ). ';' );
+file_put_contents( $pfDir. '/Reveal.php', "<?php\nnamespace Nino\\Modules {\n\tclass Reveal {\n\t}\n}\n" );
+
+$pf = ninoSandbox( 'theme-page-feature' );
+
+foreach( [ 'basis', 'design', 'theme' ] as $key )
+	\Nino\Features::activate( $pf, $key );
+
+// The stamp of the working theme of a project that has no feature with tokens of the page
+$pfStamp = Theme::stamp( $pf );
+\Nino\Features::activate( $pf, 'reveal' );
+
+$pf['/nino/modules'] = (array) ( \Nino\Filesystem::getFileContent( $pf, '/config.php', [] )['/nino/modules'] ?? [] );
+\Nino\Features::registerPage( $pf );
+ninoWarnings();
+
+/** The state of the feature as the next request reads it: the modules the project lists, and what the features that are on name of the page */
+$pfBoot = static function( array &$appData, array $modules ): void {
+
+	$appData['/nino/modules'] = $modules;
+	unset( $appData['./nino/features/listed'] );
+	\Nino\Features::registerPage( $appData );
+};
+$pfModules = $pf['/nino/modules'];
+
+$pfFiles = themeFiles( 'probe-feature' );
+$pfPart = (array) json_decode( $pfFiles['parts/page/part.json'], true );
+$pfPart['tokens'] += [ 'reveal-image' => 'fade', 'reveal-pace' => '2' ];
+$pfPart['looks']['page'] = [ 'calm' => [ 'label' => $words( 'Ruhig', 'Calm' ), 'tokens' => [ 'reveal-image' => 'rise', 'width' => '70%' ] ] ];
+$pfFiles['parts/page/part.json'] = $json( $pfPart );
+$pfNames = static fn( array $report ): array => array_map( static fn( array $one ): string => $one['token']. ( isset( $one['look'] ) === true ? '@'. $one['look'] : '' ), array_filter( $report['dropped'], static fn( array $one ): bool => $one['part'] === 'page' ) );
+$pfOn = Compiler::compile( $pf, $pfFiles );
+$pfOnStamp = Theme::stamp( $pf );
+
+check( 'the page list of a project with the feature on has its tokens behind those of the kernel', array_keys( \Nino\Components::page( $pf ) ) === [ ...array_keys( \Nino\Components::PAGE ), '--page-reveal-image', '--page-reveal-pace' ] && ninoWarnings() === [] );
+check( 'a theme and a look of the page that set a token of the feature are built with it: the values of the theme in the :root of the page, the value of the look in the rule of the look, and nothing of the page is dropped',
+	str_contains( $pfOn['css'], "\t--page-reveal-image: fade;\n\t--page-reveal-pace: 2;\n" ) === true && str_contains( $pfOn['css'], ":root.page--look-calm {\n\t--page-width: calc( ( 72rem ) * 0.7 );\n\t--page-reveal-image: rise;\n}" ) === true && $pfNames( $pfOn ) === [] );
+
+// The same theme with the feature off: the values stay in the files, the compiler leaves them out and names them
+$pfBoot( $pf, array_values( array_diff( $pfModules, [ '\\Nino\\Modules\\Reveal' ] ) ) );
+$pfOff = Compiler::compile( $pf, $pfFiles );
+check( 'with the feature off the values of its tokens - of the theme and of the look - are left out of the stylesheet and named, the rest of the part is written, and the page list is the list of the kernel',
+	\Nino\Components::page( $pf ) === \Nino\Components::PAGE && str_contains( $pfOff['css'], 'reveal' ) === false && $pfNames( $pfOff ) === [ 'reveal-image', 'reveal-pace', 'reveal-image@page.calm' ]
+	&& str_contains( $pfOff['css'], ":root.page--look-calm {\n\t--page-width: calc( ( 72rem ) * 0.7 );\n}" ) === true && str_contains( $pfOff['css'], '--page-radius' ) === true );
+check( '...the files of the theme are not changed by it: the part of the page still says the values', ( (array) json_decode( $pfFiles['parts/page/part.json'], true ) )['tokens']['reveal-image'] === 'fade' );
+
+// Switched on once more: no change of the files is needed
+$pfBoot( $pf, $pfModules );
+check( 'with the feature switched on once more the same files are built as they were the first time, byte for byte', Compiler::compile( $pf, $pfFiles )['css'] === $pfOn['css'] );
+
+// Removed: the class is still listed, the folder is gone
+themeRemove( $pfDir );
+$pfBoot( $pf, $pfModules );
+$pfGone = Compiler::compile( $pf, $pfFiles );
+check( 'a feature that is removed is as one that is off', \Nino\Components::page( $pf ) === \Nino\Components::PAGE && $pfGone['css'] === $pfOff['css'] && $pfNames( $pfGone ) === $pfNames( $pfOff ) );
+check( '...and the stamp of the working theme is then the one it had before the feature was switched on, and it differs from it while the feature is on', Theme::stamp( $pf ) === $pfStamp && $pfOnStamp !== $pfStamp );
+
+// A value the kind of the token refuses is named with its reason, for a token of a feature as for one of the kernel
+mkdir( $pfDir, 0755, true );
+file_put_contents( $pfDir. '/feature.php', '<?php return '. var_export( [ 'key' => 'reveal', 'name' => 'Reveal', 'version' => '1.0.0', 'page' => [
+	'image' => [ 'kind' => 'choice', 'label' => 'Image', 'value' => 'rise', 'options' => [ 'rise' => 'Rise', 'zoom' => 'Zoom' ] ],
+	'pace' => [ 'kind' => 'number', 'label' => 'Pace', 'value' => '1', 'min' => 1, 'max' => 8, 'step' => .5 ],
+] ], true ). ';' );
+file_put_contents( $pfDir. '/Reveal.php', "<?php\nnamespace Nino\\Modules {\n\tclass Reveal {\n\t}\n}\n" );
+$pfBoot( $pf, $pfModules );
+$pfWord = Compiler::compile( $pf, $pfFiles );
+check( 'a feature that changes the words of a token in its manifest, with the same tokens, moves the stamp of the working theme, so that the next request of the workbench builds',
+	array_keys( array_diff_key( \Nino\Components::page( $pf ), \Nino\Components::PAGE ) ) === [ '--page-reveal-image', '--page-reveal-pace' ] && Theme::stamp( $pf ) !== $pfOnStamp );
+check( 'a word of the choice that the feature has dropped is no value of it: the value is left out and named with the reason value, and the value that is still a word is written',
+	in_array( [ 'part' => 'page', 'token' => 'reveal-image', 'value' => 'fade', 'why' => 'value' ], $pfWord['dropped'], true ) === true && str_contains( $pfWord['css'], '--page-reveal-image: fade' ) === false && str_contains( $pfWord['css'], "\t--page-reveal-pace: 2;\n" ) === true
+	&& str_contains( $pfWord['css'], ":root.page--look-calm {\n\t--page-width: calc( ( 72rem ) * 0.7 );\n\t--page-reveal-image: rise;\n}" ) === true );
+
+// A theme that sets nothing of a feature is the same bytes whether the feature is on or not
+$pfPlain = themeFiles( 'probe-feature-plain' );
+$pfBoot( $pf, $pfModules );
+$pfPlainOn = Compiler::compile( $pf, $pfPlain )['css'];
+$pfBoot( $pf, array_values( array_diff( $pfModules, [ '\\Nino\\Modules\\Reveal' ] ) ) );
+check( 'a theme that names no token of a feature is built to the same stylesheet with the feature on and with it off', Compiler::compile( $pf, $pfPlain )['css'] === $pfPlainOn );
+
+check( 'no section of the tokens of a feature raised a warning', ninoWarnings() === [] );
 
 // Nothing the theme says of itself is a fault of the kernel's reading: not a single warning of the whole suite
 check( 'the kernel read the blocks of the long name without a word, and no section of this suite raised a warning', ninoWarnings() === [] );

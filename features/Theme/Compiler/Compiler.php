@@ -122,6 +122,7 @@ namespace Nino\Modules\Theme {
 
 			$groups = \Nino\Components::groups( $appData );
 			$schemas = \Nino\Components::components( $appData );
+			$pageList = \Nino\Components::page( $appData );
 			$answer = [ 'absent' => [], 'resting' => [], 'dropped' => [], 'brand' => null, 'suggestion' => [] ];
 			$page = [];
 			$pageBeside = [];
@@ -158,7 +159,7 @@ namespace Nino\Modules\Theme {
 				foreach( (array) ( $part['json']['tokens'] ?? [] ) as $key => $value ) {
 
 					$key = (string) $key;
-					$spec = $group === 'page' ? ( isset( \Nino\Components::PAGE['--page-'. $key] ) === true ? \Nino\Components::PAGE['--page-'. $key] + [ 'token' => '--page-'. $key ] : null ) : ( $declared['tokens'][$key] ?? null );
+					$spec = $group === 'page' ? ( isset( $pageList['--page-'. $key] ) === true ? $pageList['--page-'. $key] + [ 'token' => '--page-'. $key ] : null ) : ( $declared['tokens'][$key] ?? null );
 
 					if( is_array( $spec ) === false )
 						$answer['dropped'][] = [ 'part' => (string) $group, 'token' => $key, 'value' => (string) $value, 'why' => 'token' ];
@@ -299,7 +300,7 @@ namespace Nino\Modules\Theme {
 			// is the entry --page-gradient-<n> and is written as --page-gradient-<n>-off, never as the gradient that Nino.css works out
 			$lines = [];
 
-			foreach( \Nino\Components::PAGE as $key => $entry )
+			foreach( $pageList as $key => $entry )
 				if( isset( $page[$entry['token'] ?? $key] ) === true )
 					$lines = array_merge( $lines, [ $entry['token'] ?? $key => $page[$entry['token'] ?? $key] ], $pageBeside[$entry['token'] ?? $key] );
 
@@ -318,7 +319,7 @@ namespace Nino\Modules\Theme {
 				foreach( (array) $values as $key => $value ) {
 
 					$key = (string) $key;
-					$spec = isset( \Nino\Components::PAGE['--page-'. $key] ) === true ? \Nino\Components::PAGE['--page-'. $key] : null;
+					$spec = $pageList['--page-'. $key] ?? null;
 					$why = is_array( $spec ) === false ? 'token' : ( is_scalar( $value ) === true && \Nino\Components::validValue( $spec, $value ) === true ? null : 'value' );
 
 					if( $why === null ) {
@@ -333,7 +334,7 @@ namespace Nino\Modules\Theme {
 				// In the order of the list of the kernel, as the tokens of the page are
 				$ordered = [];
 
-				foreach( \Nino\Components::PAGE as $key => $entry )
+				foreach( $pageList as $key => $entry )
 					if( isset( $rule[$entry['token'] ?? $key] ) === true )
 						$ordered = array_merge( $ordered, [ $entry['token'] ?? $key => $rule[$entry['token'] ?? $key] ], $ruleBeside[$entry['token'] ?? $key] );
 

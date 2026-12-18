@@ -421,7 +421,7 @@ namespace Nino\Modules {
 		 *
 		 *	@return 	array											[ [ 'group' => 'page' or a group, 'label' => its name, 'contract', 'part', 'components' => [ [ 'component', 'label', 'tokens' => [ token, ... ] ], ... ] ], ... ];
 		 *																	a token is [ 'key' => as part.json names it, 'token' => the custom property, 'label', 'kind', 'default' => what it is without a theme, and 'min', 'max', 'step',
-		 *																	'options' => [ [ word, label ], ... ], 'signed' where its kind has them ]
+		 *																	'options' => [ [ word, label ], ... ], 'signed' where its kind has them; a token of the page that a feature brings has 'feature' => [ 'key', 'name' ] ]
 		 */
 		public static function tokens( array &$appData, string $locale ): array {
 
@@ -433,8 +433,10 @@ namespace Nino\Modules {
 
 			$page = [];
 
-			foreach( \Nino\Components::PAGE as $token => $declared )
-				$page[] = self::_token( substr( $token, 7 ), $token, $declared + [ 'default' => $declared['value'] ], $locale );
+			$features = \Nino\Features::all( $appData );
+
+			foreach( \Nino\Components::page( $appData ) as $token => $declared )
+				$page[] = self::_token( substr( $token, 7 ), $token, $declared + [ 'default' => $declared['value'] ], $locale, isset( $declared['feature'] ) === true ? [ 'key' => (string) $declared['feature'], 'name' => \Nino\Features::localized( $features[$declared['feature']]['name'] ?? '', $locale ) ] : null );
 
 			$answer = [ [ 'group' => self::PAGE, 'label' => '', 'contract' => self::contract( $appData, self::PAGE ), 'part' => (string) ( $files[self::partPath( self::PAGE )] ?? '' ), 'components' => [ [ 'component' => '', 'label' => '', 'tokens' => $page ] ] ] ];
 
@@ -641,10 +643,11 @@ namespace Nino\Modules {
 		 *	@param		string		$token				The custom property
 		 *	@param		array			$declared			The token of a group, or of the page with its value as 'default'
 		 *	@param		string		$locale
+		 *	@param		array|null	$feature			[ 'key', 'name' ] of the feature that brings a token of the page, null for every other token
 		 *
 		 *	@return 	array
 		 */
-		private static function _token( string $key, string $token, array $declared, string $locale ): array {
+		private static function _token( string $key, string $token, array $declared, string $locale, ?array $feature = null ): array {
 
 			$one = [ 'key' => $key, 'token' => $token, 'label' => \Nino\Features::localized( $declared['label'] ?? '', $locale ), 'kind' => (string) $declared['kind'], 'default' => (string) ( $declared['default'] ?? '' ) ];
 
@@ -662,6 +665,9 @@ namespace Nino\Modules {
 			if( ( $declared['signed'] ?? false ) === true )
 				$one['signed'] = true;
 
+			if( $feature !== null )
+				$one['feature'] = $feature;
+
 			return $one;
 		}
 
@@ -670,14 +676,18 @@ namespace Nino\Modules {
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		string		$group				PAGE or a group
-		 *	@param		string		$key					As part.json names it: the name of a token of the page, <component>.<name> of a group
+		 *	@param		string		$key					As part.json names it: the name of a token of the page (of the kernel, or of a feature that is on), <component>.<name> of a group
 		 *
 		 *	@return 	array|null								The token with 'token' (the custom property) and 'default'; null where the project has none of that name
 		 */
 		public static function spec( array &$appData, string $group, string $key ): ?array {
 
-			if( $group === self::PAGE )
-				return isset( \Nino\Components::PAGE['--page-'. $key] ) === true ? \Nino\Components::PAGE['--page-'. $key] + [ 'token' => '--page-'. $key, 'default' => \Nino\Components::PAGE['--page-'. $key]['value'] ] : null;
+			if( $group === self::PAGE ) {
+
+				$page = \Nino\Components::page( $appData );
+
+				return isset( $page['--page-'. $key] ) === true ? $page['--page-'. $key] + [ 'token' => '--page-'. $key, 'default' => $page['--page-'. $key]['value'] ] : null;
+			}
 
 			$token = \Nino\Components::groups( $appData )[$group]['tokens'][$key] ?? null;
 

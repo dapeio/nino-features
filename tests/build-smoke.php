@@ -399,6 +399,14 @@ check( 'a block of a theme is sorted into its parts with the templates of its va
 // the components of a feature that the repository does not have
 [ $repoFeatures ] = readFeatures( dirname( __DIR__ ). '/features' );
 [ $register ] = packageRegister( $repoFeatures );
+
+// A feature whose token of the page is refused is a problem of the build, as a refused component is: the line names the feature and the token
+mkdir( NINO_FEATURES_DIR. '/Badpage', 0755, true );
+file_put_contents( NINO_FEATURES_DIR. '/Badpage/feature.php', '<?php return '. var_export( [ 'key' => 'badpage', 'name' => 'Badpage', 'description' => 'A refused token of the page.', 'category' => 'system', 'version' => '1.0.0', 'nino' => '^2.0', 'page' => [ 'tone' => [ 'kind' => 'nothing', 'label' => 'Tone', 'value' => '1' ] ] ], true ). ';' );
+file_put_contents( NINO_FEATURES_DIR. '/Badpage/Badpage.php', "<?php\nnamespace Nino\\Modules {\n\tclass Badpage {\n\t}\n}\n" );
+[ $badFeatures ] = readFeatures( NINO_FEATURES_DIR );
+[ , $badRegister ] = packageRegister( array_intersect_key( $badFeatures, [ 'badpage' => 1 ] ) );
+check( 'a feature with a refused token of the page is a problem of the register of the build, naming the feature and the token', count( $badRegister ) === 1 && str_contains( $badRegister[0], 'badpage' ) === true && str_contains( $badRegister[0], 'tone' ) === true );
 $words = static fn( string $word ): array => [ 'de_DE' => $word, 'en_US' => $word ];
 $image = imagecreatetruecolor( 8, 8 );
 ob_start();
