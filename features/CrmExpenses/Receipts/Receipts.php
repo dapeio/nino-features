@@ -565,7 +565,7 @@ namespace Nino\Modules\CrmExpenses {
 		 *
 		 *	@return 	array
 		 */
-		private static function years( string $root ): array {
+		public static function years( string $root ): array {
 
 			return array_values( array_filter( is_dir( $root ) === true ? (array) scandir( $root ) : [], static fn( mixed $name ): bool => is_string( $name ) === true && preg_match( '/^[0-9]{4}$/D', $name ) === 1 ) );
 		}
@@ -580,7 +580,19 @@ namespace Nino\Modules\CrmExpenses {
 		private static function lying( string $dir ): array {
 
 			return array_values( array_filter( is_dir( $dir ) === true ? (array) scandir( $dir ) : [], static fn( mixed $name ): bool => is_string( $name ) === true
-				&& preg_match( '/^B[0-9]{4}-[0-9]{4,}'. preg_quote( self::PENDING, '/' ). '[0-9a-f]{12}$/D', $name ) === 1 && is_file( $dir. '/'. $name ) === true && is_link( $dir. '/'. $name ) === false ) );
+				&& self::pending( $name ) !== null && is_file( $dir. '/'. $name ) === true && is_link( $dir. '/'. $name ) === false ) );
+		}
+
+		/**
+		 *	The number of the entry a pending name belongs to
+		 *
+		 *	@param		string		$name					The name of a file in the folder of a year
+		 *
+		 *	@return 	string|null								The number (B<year>-<at least 4 digits>) where the name is <number>.pending-<12 hex>; null for any other name
+		 */
+		public static function pending( string $name ): ?string {
+
+			return preg_match( '/^(B[0-9]{4}-[0-9]{4,})'. preg_quote( self::PENDING, '/' ). '[0-9a-f]{12}$/D', $name, $found ) === 1 ? $found[1] : null;
 		}
 
 		/**

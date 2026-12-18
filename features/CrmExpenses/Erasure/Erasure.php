@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace Nino\Modules\CrmExpenses {
 
 	/**
-	 *	Erasure		What the package holds that the test phase takes: every entry, the rows of the files that belong to them and the handovers; the files themselves lie below /data/crm/receipts and are none of this step. The entries name no client, so that the deletion of a client touches none of the package and there is no step
+	 *	Erasure		What the package holds that the test phase takes: every entry, the rows of the files that belong to them and the handovers; the files themselves lie below /data/crm/receipts and are taken by the leftover of the step, which runs after the commit (Hooks::wipeFiles()). The entries name no client, so that the deletion of a client touches none of the package and there is no step
 	 *						of it (Erasure::add() of the core is not used). The step of the test phase counts the entries (key expenses).
 	 *
 	 *	@package						Dape/Nino

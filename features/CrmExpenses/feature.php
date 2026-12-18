@@ -43,19 +43,30 @@ return [
 			],
 		],
 		'callbacks' => [
+			'/nino/admin/restore' => [
+				'en_US' => 'Puts the files of the entries back with the database of a restore, and leaves them as they are where the database of the CRM stays as it is.',
+				'de_DE' => 'Spielt die Dateien der Einträge zusammen mit der Datenbank eines Restores zurück und lässt sie, wie sie sind, wo die Datenbank des CRM bleibt, wie sie ist.',
+			],
 			'/crm/division/holds' => [
 				'en_US' => 'Prevents a division from being deleted while an entry, a cancelled one included, names it.',
 				'de_DE' => 'Verhindert das Löschen einer Sparte, solange ein Eintrag, auch ein stornierter, sie verwendet.',
 			],
 		],
-		'install' => [],
+		'install' => [
+			'/data/crm/receipts' => [
+				'en_US' => 'The files of the entries in one folder per year, written once and never replaced; the daily backup includes them, the test phase deletes them and removing the package leaves them.',
+				'de_DE' => 'Die Dateien der Einträge in einem Ordner je Jahr, einmal geschrieben und nie ersetzt; das tägliche Backup enthält sie, die Testphase löscht sie, und beim Entfernen des Pakets bleiben sie liegen.',
+			],
+		],
 	],
 	'category'		=> 'business',
 	'version'			=> '2.0.0',
 	'nino'				=> '^2.0',
 	'php'					=> [],
 	'requires'		=> [ 'crm' ],
-	'data'				=> [],  // the entries are rows in the database of the CRM, which its backup carries
+	// The files of the entries: the database that names them is in the backup of the core, and the files are what its rows point at
+	'data'				=> [ '/data/crm/receipts' ],
+	'answers'			=> [ '/nino/admin/restore' ],
 	'assets'			=> [],
 	'settings'		=> [],
 ];

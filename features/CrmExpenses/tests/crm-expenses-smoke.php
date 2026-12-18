@@ -60,8 +60,8 @@ function ceRemove( string $folder ): void {
 	rmdir( $folder );
 }
 
-/*	A worker is a run of this file of its own, started by a run of it to be a second process of a project the run made (ceRace()): it takes the features directory of that run and makes none	*/
-$worker = ( $argv[1] ?? '' ) === 'worker';
+/*	A worker is a run of this file of its own, started by a run of it to be a second process of a project the run made (ceRace()): it takes the features directory of that run and makes none. A locker is one that holds the database	*/
+$worker = in_array( $argv[1] ?? '', [ 'worker', 'locker' ], true );
 
 /*	The features directory of the suite: a folder of its own, made for the run, with copies of the features the package stands on and the package itself - never the folder of the catalogue	*/
 $features = $worker === true ? (string) $argv[2] : sys_get_temp_dir(). '/nino-crm-expenses-features-'. bin2hex( random_bytes( 6 ) );
@@ -387,6 +387,21 @@ function ceRace( string $features, string $where, array $jobs, ?callable $betwee
 	}
 
 	return $answers;
+}
+
+// A process that holds the database locked until the signal file is gone: argv is the features directory, the file of the database, the signal file and, for a lock that lets others read and keeps them from writing, 'write'
+if( ( $argv[1] ?? '' ) === 'locker' ) {
+
+	$held = new \PDO( 'sqlite:'. $argv[3] );
+	$held->setAttribute( \PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION );
+	$held->exec( ( $argv[5] ?? '' ) === 'write' ? 'BEGIN IMMEDIATE' : 'BEGIN EXCLUSIVE' );
+	touch( (string) $argv[4] );
+
+	while( clearstatcache( true ) === null && is_file( (string) $argv[4] ) === true )
+		usleep( 2000 );
+
+	$held->exec( 'ROLLBACK' );
+	exit( 0 );
 }
 
 if( $worker === true ) {
@@ -817,6 +832,22 @@ function ceLying( string $where ): array {
 	sort( $names );
 
 	return $names;
+}
+
+/**
+ *	The session of an account that is signed in to a world: the account signs in anew, as it does after a restore has replaced the files of the project
+ *
+ *	@param		string		$where
+ *	@param		string		$mail
+ *
+ *	@return 	array											What the session holds
+ */
+function ceSignIn( string $where, string $mail ): array {
+
+	$a = ceRequest( $where );
+	\Nino\Auth::loginUser( $a, $mail, CE_ACCOUNTS[$mail][0] );
+
+	return $_SESSION;
 }
 
 /**
@@ -1334,22 +1365,22 @@ echo "\nA copy\n";
 [ $w5, $S5 ] = ceWorld( 'copy' );
 $o5 = $S5['books@example.org'];
 ceAnswer( $w5, $S5['admin@example.org'], 'elements/save', [ 'type' => 'crm-divisions', 'uri' => 'alpha', 'locale' => 'de_DE', 'isNew' => true, 'fields' => [ 'title' => 'Alpha', 'order' => 10 ] ] );
-$source = ceMake( $w5, $o5, [ 'category' => 'hospitality', 'party' => 'Café Ö', 'subject' => 'Lunch', 'reference' => 'RE-7', 'receipt_date' => '2027-01-14', 'paid_on' => '2027-01-15', 'year' => 2026, 'note' => 'N', 'foreign_service' => 1, 'division' => 'alpha', 'amount' => '-10,01' ] );
+$original = ceMake( $w5, $o5, [ 'category' => 'hospitality', 'party' => 'Café Ö', 'subject' => 'Lunch', 'reference' => 'RE-7', 'receipt_date' => '2027-01-14', 'paid_on' => '2027-01-15', 'year' => 2026, 'note' => 'N', 'foreign_service' => 1, 'division' => 'alpha', 'amount' => '-10,01' ] );
 $mark = ceMark();
-$copy = cePost( $w5, $o5, 'crm-expenses/duplicate', [ 'id' => $source['id'], 'mark' => $mark ] );
+$copy = cePost( $w5, $o5, 'crm-expenses/duplicate', [ 'id' => $original['id'], 'mark' => $mark ] );
 $c = $copy[1]['entry'] ?? [];
-check( 'a copy is a new entry with a number of its own, paid today, in the tax year of today, with no receipt day and no reference, active, at version 1', $copy[0] === 200 && ( $c['id'] ?? 0 ) !== $source['id'] && ( $c['number'] ?? '' ) === 'B2027-0001' && ( $c['paid_on'] ?? '' ) === CE_DAY && ( $c['year'] ?? 0 ) === 2027 && ( $c['receipt_date'] ?? '*' ) === ''
+check( 'a copy is a new entry with a number of its own, paid today, in the tax year of today, with no receipt day and no reference, active, at version 1', $copy[0] === 200 && ( $c['id'] ?? 0 ) !== $original['id'] && ( $c['number'] ?? '' ) === 'B2027-0001' && ( $c['paid_on'] ?? '' ) === CE_DAY && ( $c['year'] ?? 0 ) === 2027 && ( $c['receipt_date'] ?? '*' ) === ''
 	&& ( $c['reference'] ?? '*' ) === '' && ( $c['state'] ?? '' ) === 'active' && ( $c['version'] ?? 0 ) === 1 && ( $copy[1]['created'] ?? false ) === true );
 check( 'and the rest is what the entry had: the kind, the amount, the category, the name, the subject, the note, the flag and the division, with the share of the category', ( $c['kind'] ?? '' ) === 'expense' && ( $c['amount'] ?? 0 ) === -1001 && ( $c['category'] ?? '' ) === 'hospitality' && ( $c['party'] ?? '' ) === 'Café Ö' && ( $c['subject'] ?? '' ) === 'Lunch' && ( $c['note'] ?? '' ) === 'N'
 	&& ( $c['foreign_service'] ?? 0 ) === 1 && ( $c['division'] ?? '' ) === 'alpha' && ( $c['share'] ?? 0 ) === 70 );
-check( 'the copy is one line of the log with its number and the number it was made from', array_values( array_filter( ceLog( $w5 ), static fn( string $line ): bool => str_contains( $line, 'entry '. ( $c['number'] ?? '?' ) ) && str_contains( $line, $source['number'] ) ) ) !== [] );
-$replay = cePost( $w5, $o5, 'crm-expenses/duplicate', [ 'id' => $source['id'], 'mark' => $mark ] );
+check( 'the copy is one line of the log with its number and the number it was made from', array_values( array_filter( ceLog( $w5 ), static fn( string $line ): bool => str_contains( $line, 'entry '. ( $c['number'] ?? '?' ) ) && str_contains( $line, $original['number'] ) ) ) !== [] );
+$replay = cePost( $w5, $o5, 'crm-expenses/duplicate', [ 'id' => $original['id'], 'mark' => $mark ] );
 check( 'a copy that is sent twice is one copy: the second answer is the first, marked replayed, and no row and no number is made', ( $replay[1]['entry']['id'] ?? 0 ) === ( $c['id'] ?? -1 ) && ( $replay[1]['replayed'] ?? false ) === true && ( $replay[1]['created'] ?? true ) === false && count( ceAll( $w5 ) ) === 2 && ceNext( $w5, 2027 ) === 2 );
-ceTry( $w5, 'UPDATE entries SET share = 50, state = \'void\', division = \'gone\' WHERE id = '. $source['id'] );
-$second = cePost( $w5, $o5, 'crm-expenses/duplicate', [ 'id' => $source['id'], 'mark' => ceMark() ] );
+ceTry( $w5, 'UPDATE entries SET share = 50, state = \'void\', division = \'gone\' WHERE id = '. $original['id'] );
+$second = cePost( $w5, $o5, 'crm-expenses/duplicate', [ 'id' => $original['id'], 'mark' => ceMark() ] );
 check( 'a cancelled entry is copied as well: the copy is active, has the share of the category and no division where the division is gone', $second[0] === 200 && ( $second[1]['entry']['state'] ?? '' ) === 'active' && ( $second[1]['entry']['share'] ?? 0 ) === 70 && ( $second[1]['entry']['division'] ?? '*' ) === '' && ( $second[1]['entry']['number'] ?? '' ) === 'B2027-0002' );
 check( 'an entry that is not there is 404 crm_expenses_unknown, an id that is none is 400, a mark that has no form is 400 crm_expenses_format', ceAnswer( $w5, $o5, 'crm-expenses/duplicate', [ 'id' => 99999, 'mark' => ceMark() ] ) === '404 crm_expenses_unknown id' && ceAnswer( $w5, $o5, 'crm-expenses/duplicate', [ 'id' => 'x', 'mark' => ceMark() ] ) === '400 crm_expenses_id id'
-	&& ceAnswer( $w5, $o5, 'crm-expenses/duplicate', [ 'id' => $source['id'] ] ) === '400 crm_expenses_format mark' && ceAnswer( $w5, $o5, 'crm-expenses/duplicate', [ 'id' => $source['id'], 'mark' => 'abc' ] ) === '400 crm_expenses_format mark' && count( ceAll( $w5 ) ) === 3 );
+	&& ceAnswer( $w5, $o5, 'crm-expenses/duplicate', [ 'id' => $original['id'] ] ) === '400 crm_expenses_format mark' && ceAnswer( $w5, $o5, 'crm-expenses/duplicate', [ 'id' => $original['id'], 'mark' => 'abc' ] ) === '400 crm_expenses_format mark' && count( ceAll( $w5 ) ) === 3 );
 ceQuiet( 'no warning or notice of PHP was raised by the copies' );
 
 echo "\nThe suggestions\n";
@@ -2187,6 +2218,413 @@ check( 'no key of the words of the package is a key of the words of the core or 
 [ $status, $page ] = ceGet( $wd, '/crm', $Sd['books@example.org'] );
 $texts = preg_match( '~<script type="application/json" id="crm-data">(.*?)</script>~s', (string) $page, $found ) === 1 ? (array) ( json_decode( $found[1], true )['texts'] ?? [] ) : [];
 check( 'with the documents package on as well, the page of an account that is allowed has the words of the package - the sentences of its refusals and the words of the hold of a division - and no warning of PHP was raised', $status === 200 && isset( $texts['error.crm_expenses_amount'] ) === true && isset( $texts['expenses.division-hold-why'] ) === true && isset( $texts['division-hold.why'] ) === true && ninoWarnings() === [] );
+
+echo "\nThe attachments: the backup and the restore\n";
+
+[ $wk, $Sk ] = ceWorld( 'keeping' );
+$ok = $Sk['books@example.org'];
+$bytesA = cePdf();
+$bytesB = cePicture( 'png' );
+$keep1 = ceMake( $wk, $ok, [ 'subject' => 'Kept one' ] );
+$keep1 = (array) ( ceAttach( $wk, $ok, $keep1, $bytesA, [ 'name' => 'a.pdf' ] )[1]['entry'] ?? [] );
+$keep2 = ceMake( $wk, $ok, [ 'subject' => 'Kept two' ] );
+$keep2 = (array) ( ceAttach( $wk, $ok, $keep2, $bytesB, [ 'name' => 'b.png', 'type' => 'image/png' ] )[1]['entry'] ?? [] );
+$keepRows = ceFiles( $wk );
+$keepAbs = array_map( static fn( array $row ): string => ceAbs( $wk, (string) $row['path'] ), $keepRows );
+$manifestApp = ceRequest( $wk );
+$manifest = \Nino\Backup::manifest( $manifestApp );
+
+check( 'the daily backup holds the files of the entries, by the folder the manifest of the package names', count( $keepRows ) === 2 && array_filter( $keepAbs, static fn( string $file ): bool => isset( $manifest[$file] ) === true && str_starts_with( (string) $manifest[$file], ltrim( \Nino\Modules\CrmExpenses\Receipts::DIR, '/' ). '/' ) === true ) === $keepAbs
+	&& ( (array) include dirname( __DIR__ ). '/feature.php' )['data'] === [ \Nino\Modules\CrmExpenses\Receipts::DIR ] && ( (array) include dirname( __DIR__ ). '/feature.php' )['answers'] === [ '/nino/admin/restore' ] );
+
+$archiveApp = ceRequest( $wk, $Sk['admin@example.org'] );
+$archive = \Nino\Modules\Backups::now( $archiveApp );
+
+check( 'a backup is made of the project with the files', is_string( $archive ) === true && $archive !== '' );
+
+// After the backup: the file of the first entry is taken away and another file lies at its name, a second file is added, the second entry goes with its file, and a third entry is made with a file
+$one = $keepRows[0];
+$ceFileOf = static fn( array $entry, int $at ): array => (array) ( $entry['files'][$at] ?? [] );
+$removed = cePost( $wk, $ok, 'crm-expenses/file-remove', [ 'id' => $keep1['id'], 'file' => $one['id'], 'version' => $keep1['version'] ] );
+$keep1 = (array) ( $removed[1]['entry'] ?? [] );
+$bytesC = cePdf();
+$keep1 = (array) ( ceAttach( $wk, $ok, $keep1, $bytesC )[1]['entry'] ?? [] );
+$bytesD = cePdf();
+$keep1 = (array) ( ceAttach( $wk, $ok, $keep1, $bytesD )[1]['entry'] ?? [] );
+$deleted = ceAnswer( $wk, $ok, 'crm-expenses/delete', [ 'id' => $keep2['id'], 'version' => $keep2['version'] ] );
+$keep3 = ceMake( $wk, $ok, [ 'subject' => 'Kept three' ] );
+$bytesF = cePdf();
+$keep3 = (array) ( ceAttach( $wk, $ok, $keep3, $bytesF )[1]['entry'] ?? [] );
+$liveRows = ceFiles( $wk );
+$liveAbs = array_column( array_map( static fn( array $row ): array => [ $row['path'], ceAbs( $wk, (string) $row['path'] ) ], $liveRows ), 1, 0 );
+
+check( 'before the restore the first entry has its name given to another file and a file the archive does not have, the second entry is gone and a third has a file', $deleted === '200 -' && count( $liveRows ) === 3 && file_get_contents( $keepAbs[0] ) === $bytesC && is_file( $keepAbs[1] ) === false
+	&& array_map( static fn( array $row ): string => (string) $row['number'], $liveRows ) === [ $keep1['number'], $keep1['number'], $keep3['number'] ] );
+
+// The restore of the archive: the database of the archive is the live one afterwards
+$notice = null;
+$restoreApp = ceRequest( $wk, $Sk['admin@example.org'] );
+$restored = \Nino\Modules\Backups\Admin::restore( $restoreApp, (string) $archive, $notice );
+ninoWarnings();
+$backRows = ceFiles( $wk );
+$S2k = [ 'books' => ceSignIn( $wk, 'books@example.org' ) ];
+$firstGet = ceReceipt( $wk, $keepRows[0]['id'], $S2k['books'] );
+$secondGet = ceReceipt( $wk, $keepRows[1]['id'], $S2k['books'] );
+$strayApp = ceRequest( $wk, $S2k['books'] );
+$strayLines = \Nino\Modules\CrmExpenses\Status::files( $strayApp );
+$laterFiles = array_values( array_filter( $liveAbs, static fn( string $file ): bool => in_array( $file, $keepAbs, true ) === false ) );
+
+check( 'a restore that puts the database of the archive in place brings back the entries and the rows of the files of the archive, and the files with them: the file at the name of the archive is the file of the archive, byte for byte, and the entry that was deleted has its file',
+	$restored === true && array_map( static fn( array $row ): array => [ $row['id'], $row['path'], $row['sha256'], $row['number'] ], $backRows ) === array_map( static fn( array $row ): array => [ $row['id'], $row['path'], $row['sha256'], $row['number'] ], $keepRows )
+	&& file_get_contents( $keepAbs[0] ) === $bytesA && file_get_contents( $keepAbs[1] ) === $bytesB );
+check( 'and the files are handed out by their route with the bytes of the archive', $firstGet[0] === 200 && $firstGet[2] === $bytesA && $secondGet[0] === 200 && $secondGet[2] === $bytesB );
+check( 'a file that was made after the backup stays where it is - nobody deletes it - and the status tells it as a file without an entry, with how many', count( $laterFiles ) === 2 && array_filter( $laterFiles, 'is_file' ) === $laterFiles && $strayLines['state'] === 'stray' && $strayLines['files'] === 2 );
+
+// The database stays as it is: another process holds it. A file of the live entry lies at the name of the archive's file
+$keptRow = ceFiles( $wk )[0];
+$keptEntry = (array) ceRows( $wk, 'SELECT * FROM entries WHERE id = '. (int) $keptRow['entry_id'] )[0];
+$removed = cePost( $wk, $ok, 'crm-expenses/file-remove', [ 'id' => $keptEntry['id'], 'file' => $keptRow['id'], 'version' => $keptEntry['version'] ] );
+$bytesG = cePdf();
+ceAttach( $wk, $ok, (array) ( $removed[1]['entry'] ?? [] ), $bytesG );
+$beforeKept = ceFiles( $wk );
+$keptAbs = ceAbs( $wk, (string) $beforeKept[count( $beforeKept ) - 1]['path'] );
+$lockMark = $wk. '/locked-keeping';
+$locker = proc_open( [ PHP_BINARY, __FILE__, 'locker', $features, ceAbs( $wk, \Nino\Modules\Crm\Db::FILE ), $lockMark ], [ 1 => [ 'pipe', 'w' ], 2 => [ 'pipe', 'w' ] ], $lockerPipes );
+
+for( $waited = 0; is_file( $lockMark ) === false && $waited < 10000; $waited++ )
+	usleep( 1000 );
+
+// A connection of the suite waits one second for the lock another process holds, not the five of a site
+$heldRequest = ceRequest( $wk, $Sk['admin@example.org'] );
+$heldRequest['./crm/db/wait'] = 1000;
+$heldNotice = null;
+$held = \Nino\Modules\Backups\Admin::restore( $heldRequest, (string) $archive, $heldNotice );
+unlink( $lockMark );
+stream_get_contents( $lockerPipes[1] );
+stream_get_contents( $lockerPipes[2] );
+proc_close( $locker );
+ninoWarnings();
+$heldDownload = ceReceipt( $wk, $beforeKept[count( $beforeKept ) - 1]['id'], ceSignIn( $wk, 'books@example.org' ) );
+
+check( 'a restore that leaves the database as it is does not write over one file of a live entry: the file at the name the archive has is the live one, byte for byte, the rows are what they were, and the route hands the file out',
+	is_array( $held ) === true && basename( (string) $beforeKept[count( $beforeKept ) - 1]['path'] ) === basename( (string) $keepRows[0]['path'] ) && file_get_contents( $keptAbs ) === $bytesG && ceFiles( $wk ) === $beforeKept && $heldDownload[0] === 200 && $heldDownload[2] === $bytesG );
+
+// What the restore gives the callback: the staging of the archive. Where the database is kept the folder of the files goes out of it whole, and nothing else does
+$outside = $wk. '/outside-of-the-staging';
+mkdir( $outside. '/2003', 0755, true );
+file_put_contents( $outside. '/2003/outside.pdf', 'outside' );
+file_put_contents( $outside. '/outside.pdf', 'outside' );
+$staging = $wk. '/staging-kept';
+mkdir( $staging. '/data/crm/receipts/2000', 0755, true );
+file_put_contents( $staging. '/data/crm/receipts/2000/B2000-0001-1.pdf', 'x' );
+file_put_contents( $staging. '/data/crm/receipts/2000/B2000-0001.pending-0123456789ab', 'y' );
+symlink( $outside, $staging. '/data/crm/receipts/2001' );
+symlink( $outside. '/outside.pdf', $staging. '/data/crm/receipts/outside.pdf' );
+file_put_contents( $staging. '/data/crm.sqlite', 'not a database' );
+file_put_contents( $staging. '/data/other.txt', 'z' );
+$stageApp = ceRequest( $wk );
+$stageArgs = [ 'dataDir' => ceAbs( $wk, '/data' ), 'staging' => $staging ];
+$stageThrown = '';
+
+try {
+	\Nino\Modules\CrmExpenses\Hooks::callbackRestore( $stageApp, $stageArgs );
+}
+catch( \RuntimeException $e ) {
+	$stageThrown = $e->getMessage();
+}
+
+ninoWarnings();
+
+check( 'where the database is kept the folder of the files is taken out of the staging whole - the pending names and the links in it with it, and no link is followed - and nothing else is: what the links lead to is untouched',
+	$stageThrown === '' && file_exists( $staging. '/data/crm/receipts' ) === false && is_link( $staging. '/data/crm/receipts' ) === false && is_file( $staging. '/data/other.txt' ) === true && is_file( $outside. '/2003/outside.pdf' ) === true && is_file( $outside. '/outside.pdf' ) === true );
+
+$linked = $wk. '/staging-linked';
+mkdir( $linked. '/data/crm', 0755, true );
+file_put_contents( $linked. '/data/crm.sqlite', 'not a database' );
+symlink( $outside, $linked. '/data/crm/receipts' );
+$linkedArgs = [ 'dataDir' => ceAbs( $wk, '/data' ), 'staging' => $linked ];
+$linkedApp = ceRequest( $wk );
+\Nino\Modules\CrmExpenses\Hooks::callbackRestore( $linkedApp, $linkedArgs );
+
+ninoWarnings();
+
+check( 'a staging whose folder of the files is a link loses the link and nothing it leads to', is_link( $linked. '/data/crm/receipts' ) === false && file_exists( $linked. '/data/crm/receipts' ) === false && is_file( $outside. '/2003/outside.pdf' ) === true );
+
+$above = $wk. '/staging-above';
+mkdir( $above. '/data', 0755, true );
+file_put_contents( $above. '/data/crm.sqlite', 'not a database' );
+mkdir( $outside. '/receipts/2004', 0755, true );
+file_put_contents( $outside. '/receipts/2004/B2004-0001-1.pdf', 'outside' );
+symlink( $outside, $above. '/data/crm' );
+$aboveArgs = [ 'dataDir' => ceAbs( $wk, '/data' ), 'staging' => $above ];
+$aboveApp = ceRequest( $wk );
+$aboveThrown = '';
+
+try {
+	\Nino\Modules\CrmExpenses\Hooks::callbackRestore( $aboveApp, $aboveArgs );
+}
+catch( \RuntimeException $e ) {
+	$aboveThrown = get_class( $e );
+}
+
+ninoWarnings();
+
+check( 'a staging in which a link leads out of it above the folder of the files is refused, and nothing outside it is touched', $aboveThrown === \RuntimeException::class && is_file( $outside. '/receipts/2004/B2004-0001-1.pdf' ) === true );
+check( 'a restore that does not say where the data is and where the copy lies is refused', ( static function() use ( $aboveApp ): string {
+	$args = [ 'dataDir' => '', 'staging' => '' ];
+
+	try {
+		\Nino\Modules\CrmExpenses\Hooks::callbackRestore( $aboveApp, $args );
+	}
+	catch( \RuntimeException $e ) {
+		return get_class( $e );
+	}
+
+	return '';
+} )() === \RuntimeException::class );
+
+check( 'the restore of the package asks the core: with the core off it takes the folder out of the staging, as a database that is kept', ( static function() use ( $wk, $features ): bool {
+	$staging = $wk. '/staging-off';
+	mkdir( $staging. '/data/crm/receipts/2000', 0755, true );
+	file_put_contents( $staging. '/data/crm/receipts/2000/B2000-0001-1.pdf', 'x' );
+	$off = [ './nino/uid' => $wk ];
+	$args = [ 'dataDir' => ceAbs( $wk, '/data' ), 'staging' => $staging ];
+	\Nino\Modules\CrmExpenses\Hooks::callbackRestore( $off, $args );
+
+	return file_exists( $staging. '/data/crm/receipts' ) === false;
+} )() );
+
+echo "\nThe attachments: the test phase\n";
+
+[ $wp, $Sp ] = ceWorld( 'wiping-files' );
+$op = $Sp['books@example.org'];
+$dir = \Nino\Modules\CrmExpenses\Receipts::DIR;
+$wipe1 = ceMake( $wp, $op, [ 'subject' => 'Wiped one' ] );
+$wipe1 = (array) ( ceAttach( $wp, $op, $wipe1, cePdf() )[1]['entry'] ?? [] );
+$wipe2 = ceMake( $wp, $op, [ 'subject' => 'Wiped two' ] );
+$wipe2 = (array) ( ceAttach( $wp, $op, $wipe2, cePdf() )[1]['entry'] ?? [] );
+$wipe2 = (array) ( ceAttach( $wp, $op, $wipe2, cePicture( 'jpg' ), [ 'name' => 'p.jpg', 'type' => 'image/jpeg' ] )[1]['entry'] ?? [] );
+$tracked = array_map( static fn( array $row ): string => ceAbs( $wp, (string) $row['path'] ), ceFiles( $wp ) );
+$out = $wp. '/outside-of-the-folder';
+mkdir( $out. '/dir', 0755, true );
+file_put_contents( $out. '/file.pdf', 'outside' );
+file_put_contents( $out. '/dir/inner.pdf', 'outside' );
+ceLay( $wp, $dir. '/2027/B2027-0099-1.pdf', 'no entry' );
+ceLay( $wp, $dir. '/2027/B2027-0099.pending-0123456789ab', 'no entry' );
+ceLay( $wp, $dir. '/2026/note.txt', 'no entry' );
+ceLay( $wp, $dir. '/2027/folder/inner.pdf', 'in a folder' );
+symlink( $out. '/file.pdf', ceAbs( $wp, $dir ). '/2027/link.pdf' );
+symlink( $out. '/dir', ceAbs( $wp, $dir ). '/2025' );
+symlink( $out. '/dir', ceAbs( $wp, $dir ). '/2027/dirlink' );
+$lyingBefore = ceLying( $wp );
+
+[ $status, $body ] = cePost( $wp, $Sp['admin@example.org'], 'crm/wipe', [ 'confirm' => $wipeWord ] );
+$lyingAfter = ceLying( $wp );
+
+check( 'the test phase deletes the files of the entries and every other file in the folders of the years that no entry names, links as the links they are: nothing a link leads to is touched and no folder of a folder is looked into',
+	$status === 200 && ( $body['expenses'] ?? -1 ) === 2 && count( $tracked ) === 3 && array_filter( $tracked, 'file_exists' ) === [] && $lyingAfter === [ '/2027/folder' ] && is_file( ceAbs( $wp, $dir. '/2027/folder/inner.pdf' ) ) === true
+	&& is_file( $out. '/file.pdf' ) === true && is_file( $out. '/dir/inner.pdf' ) === true && is_link( ceAbs( $wp, $dir ). '/2025' ) === false && count( $lyingBefore ) > count( $lyingAfter ) && ceRows( $wp, 'SELECT * FROM entry_files' ) === [] );
+
+// An entry is made after the test phase, with the number of the first entry of the old run, and a file of the old run is still there: the leftover that runs later takes what no entry names and not what one does
+$madeAfter = ceMake( $wp, $op, [ 'subject' => 'Made after' ] );
+$oldNumber = (string) $wipe1['number'];
+$staleAbs = ceLay( $wp, $dir. '/2027/'. $oldNumber. '-1.pdf', 'file of the old entry' );
+$waitingAbs = ceLay( $wp, $dir. '/2027/'. $oldNumber. '.pending-0123456789ab', 'waits for the entry that has the number' );
+$strayWaitingAbs = ceLay( $wp, $dir. '/2027/B2027-0777.pending-0123456789ab', 'waits for no entry' );
+$bytesNew = cePdf();
+$madeAfter = (array) ( ceAttach( $wp, $op, $madeAfter, $bytesNew )[1]['entry'] ?? [] );
+$newRow = ceFiles( $wp )[0];
+$newAbs = ceAbs( $wp, (string) $newRow['path'] );
+$leftApp = ceRequest( $wp, $Sp['admin@example.org'] );
+$leftDone = [];
+$leftover = \Nino\Modules\CrmExpenses\Hooks::wipeFiles( $leftApp, $leftDone );
+$leftSession = ceSignIn( $wp, 'books@example.org' );
+$leftRoute = ceReceipt( $wp, $newRow['id'], $leftSession );
+
+check( 'the number of the old run goes to the new entry, and the leftover that runs after the new entry has its file takes the old file at that number and keeps the file of the new entry, the file that waits for an entry that has the number and no row\'s',
+	$madeAfter['number'] === $oldNumber && $leftover === true && is_file( $staleAbs ) === false && is_file( $strayWaitingAbs ) === false && is_file( $waitingAbs ) === true && is_file( $newAbs ) === true && basename( $newAbs ) !== basename( $staleAbs ) && $leftRoute[0] === 200 && $leftRoute[2] === $bytesNew && $leftDone === [] );
+
+// The leftover holds the write lock while it reads the rows and takes the files: another process that holds that lock - it may read, it may not write - stops it, and it takes nothing
+$heldStray = ceLay( $wp, $dir. '/2027/B2027-0098-1.pdf', 'no entry' );
+$lockMark = $wp. '/locked-wiping';
+$locker = proc_open( [ PHP_BINARY, __FILE__, 'locker', $features, ceAbs( $wp, \Nino\Modules\Crm\Db::FILE ), $lockMark, 'write' ], [ 1 => [ 'pipe', 'w' ], 2 => [ 'pipe', 'w' ] ], $lockerPipes );
+
+for( $waited = 0; is_file( $lockMark ) === false && $waited < 10000; $waited++ )
+	usleep( 1000 );
+
+$lockedApp = ceRequest( $wp );
+$lockedApp['./crm/db/wait'] = 1000;
+$lockedDone = [];
+$lockedThrown = '';
+
+try {
+	\Nino\Modules\CrmExpenses\Hooks::wipeFiles( $lockedApp, $lockedDone );
+}
+catch( \PDOException $e ) {
+	$lockedThrown = get_class( $e );
+}
+
+unlink( $lockMark );
+stream_get_contents( $lockerPipes[1] );
+stream_get_contents( $lockerPipes[2] );
+proc_close( $locker );
+ninoWarnings();
+
+check( 'where another process holds the write lock the leftover does not run and takes nothing', $lockedThrown === \PDOException::class && is_file( $heldStray ) === true && is_file( $newAbs ) === true );
+
+// A file the leftover cannot delete: the step is reported as not through, the run stops at the package with the failure, and the next press takes the file
+if( posix_getuid() === 0 )
+	echo "  --  - run as root: the case of a file the test phase cannot delete was NOT run\n";
+else {
+	[ $wf, $Sf ] = ceWorld( 'wiping-stuck' );
+	$of = $Sf['books@example.org'];
+	$stuck = (array) ( ceAttach( $wf, $of, ceMake( $wf, $of, [ 'subject' => 'Stuck' ] ), cePdf() )[1]['entry'] ?? [] );
+	$stuckFile = ceAbs( $wf, (string) ceFiles( $wf )[0]['path'] );
+	chmod( dirname( $stuckFile ), 0555 );
+	[ $stuckStatus, $stuckBody ] = cePost( $wf, $Sf['admin@example.org'], 'crm/wipe', [ 'confirm' => $wipeWord ] );
+	chmod( dirname( $stuckFile ), 0755 );
+	$stuckLeft = is_file( $stuckFile );
+	[ $freedStatus ] = cePost( $wf, $Sf['admin@example.org'], 'crm/wipe', [ 'confirm' => $wipeWord ] );
+	ninoWarnings();
+
+	check( 'where a file cannot be deleted the test phase does not say it is through: the run ends with the failure of the step, the file is still there, and the next press takes it', $stuckStatus === 500 && ( $stuckBody['code'] ?? '' ) === 'crm_wipe_step' && $stuckLeft === true && $freedStatus === 200 && is_file( $stuckFile ) === false );
+}
+
+echo "\nThe attachments: the status\n";
+
+[ $wx, $Sx ] = ceWorld( 'attachment-state' );
+$ox = $Sx['books@example.org'];
+$statusOf = static function( ?array $session ) use ( $wx ): array {
+
+	[ $status, $body ] = cePost( $wx, $session, 'crm/status' );
+
+	return $status === 200 ? array_column( array_filter( (array) ( $body['lines'] ?? [] ), static fn( array $line ): bool => str_starts_with( (string) $line['key'], 'expenses-' ) ), null, 'key' ) : [ 'status' => $status ];
+};
+$empty = $statusOf( $ox );
+
+check( 'the package enters three lines of the status, the folder of the files, the files against the rows and the weight in the backup, the last two as hints, and with no file they are all in order', array_keys( $empty ) === [ 'expenses-dir', 'expenses-files', 'expenses-backup' ] && array_column( $empty, 'hint' ) === [ false, true, true ]
+	&& array_column( $empty, 'state' ) === [ 'ok', 'ok', 'ok' ] && array_filter( $empty, static fn( array $line ): bool => is_string( $line['label'] ) === false || $line['label'] === '' || is_string( $line['detail'] ) === false || $line['detail'] === '' ) === [] );
+
+$numbersX = [];
+$bytesX = [];
+
+for( $i = 1; $i <= 7; $i++ ) {
+
+	$entry = ceMake( $wx, $ox, [ 'subject' => 'Status '. $i ] );
+	$bytesX[$i] = cePdf();
+	$entry = (array) ( ceAttach( $wx, $ox, $entry, $bytesX[$i] )[1]['entry'] ?? [] );
+	$numbersX[$i] = (string) $entry['number'];
+}
+
+$rowsX = ceFiles( $wx );
+$absX = array_map( static fn( array $row ): string => ceAbs( $wx, (string) $row['path'] ), $rowsX );
+$full = $statusOf( $ox );
+$weight = array_sum( array_map( 'filesize', $absX ) );
+
+check( 'with files that are all there the lines are in order, and the line of the backup says how many files and megabytes the files weigh', array_column( $full, 'state' ) === [ 'ok', 'ok', 'ok' ] && $full['expenses-backup']['files'] === 7 && $full['expenses-backup']['megabytes'] === (int) ceil( $weight / 1048576 ) );
+
+\Nino\Backup::$diskFree = 1024;
+$short = $statusOf( $ox );
+$shortHidden = $statusOf( $Sx['crm@example.org'] );
+\Nino\Backup::$diskFree = null;
+
+check( 'where the disk that packs the backup has no room for it the line says so, with what is needed and what is free', $short['expenses-backup']['state'] === 'short' && $short['expenses-backup']['free'] === 0 && $short['expenses-backup']['need'] > 0 );
+
+// A file that is not there and a file that has not the size of its row
+unlink( $absX[0] );
+file_put_contents( $absX[1], 'x', FILE_APPEND );
+$broken = $statusOf( $ox )['expenses-files'];
+$brokenHidden = $statusOf( $Sx['crm@example.org'] );
+
+check( 'a file that a row names and that is not there, and one that has not the size of the row, are told with how many and the numbers of their entries', $broken['state'] === 'missing' && $broken['missing'] === 2 && $broken['numbers'] === [ $numbersX[1], $numbersX[2] ] && str_contains( $broken['detail'], $numbersX[1] ) === true && str_contains( $broken['detail'], $numbersX[2] ) === true );
+
+foreach( $absX as $at => $file )
+	file_put_contents( $file, $bytesX[$at + 1] );
+
+foreach( $absX as $file )
+	unlink( $file );
+
+$seven = $statusOf( $ox )['expenses-files'];
+
+foreach( $absX as $at => $file )
+	file_put_contents( $file, $bytesX[$at + 1] );
+
+check( 'of seven files that are missing the status tells how many and the numbers of five entries', $seven['missing'] === 7 && $seven['numbers'] === array_slice( $numbersX, 0, 5 ) && str_contains( $seven['detail'], $numbersX[5] ) === true && str_contains( $seven['detail'], $numbersX[6] ) === false
+	&& array_column( $statusOf( $ox ), 'state' ) === [ 'ok', 'ok', 'ok' ] );
+
+// A file that waits under its pending name for its name is given it before the line is read
+rename( $absX[2], dirname( $absX[2] ). '/'. $numbersX[3]. '.pending-0123456789ab' );
+$settled = $statusOf( $ox )['expenses-files'];
+
+check( 'a file of a row that waits under its pending name is given its name first, and the line is in order', $settled['state'] === 'ok' && is_file( $absX[2] ) === true && file_get_contents( $absX[2] ) === $bytesX[3] && glob( dirname( $absX[2] ). '/*.pending-*' ) === [] );
+
+// Files that no row names: one that lies at a name of an entry, a pending file that waits for nothing and is old, one that is young and one that waits for an entry that has its number
+$folderX = ceAbs( $wx, $dir ). '/2027';
+$laid = [ 'B2027-0900-1.pdf' => 0, 'B2027-0901.pending-0123456789ab' => 7200, 'B2027-0902.pending-0123456789ab' => 0, $numbersX[4]. '.pending-0123456789ab' => 7200 ];
+
+foreach( $laid as $name => $age ) {
+	file_put_contents( $folderX. '/'. $name, 'no row' );
+	$age === 0 || touch( $folderX. '/'. $name, time() - $age );
+}
+
+mkdir( $folderX. '/folder' );
+$strays = $statusOf( $ox )['expenses-files'];
+$strayHidden = $statusOf( $Sx['crm@example.org'] );
+
+check( 'files that no row names are counted - a file with the name of an entry and an old pending file of no entry - and a file on its way to a row, a folder and what an entry waits for are not', $strays['state'] === 'stray' && $strays['files'] === 2 && $strays['missing'] === 0 );
+
+unlink( $absX[0] );
+$both = $statusOf( $ox )['expenses-files'];
+$mixedHidden = $statusOf( $Sx['crm@example.org'] );
+file_put_contents( $absX[0], $bytesX[1] );
+$wordApp = ceRequest( $wx, $Sx['crm@example.org'] );
+
+check( 'a file that is missing is the worse state, and the line tells the files without an entry after it', $both['state'] === 'missing' && $both['files'] === 2 && $both['missing'] === 1 && str_contains( $both['detail'], explode( '%s', \Nino\Modules\Crm\Surface\Texts::word( $wordApp, 'expenses.detail-files-stray' ) )[0] ) === true );
+
+// An account that has the permission of the CRM and not the one of the package is told the state and no number: not in the sentence and not in a value
+$noNumber = static function( array $lines ) use ( $numbersX ): bool {
+
+	$text = (string) json_encode( $lines );
+
+	foreach( $numbersX as $number )
+		if( str_contains( $text, $number ) === true )
+			return false;
+
+	return array_filter( $lines, static fn( array $line ): bool => array_diff( array_keys( $line ), [ 'key', 'hint', 'fixable', 'state', 'label', 'detail' ] ) !== [] ) === [];
+};
+$wordOf = static fn( string $key ): string => \Nino\Modules\Crm\Surface\Texts::word( $wordApp, $key );
+
+check( 'an account with the permission of the CRM and none of the package sees the lines as ok or warning with a sentence that has no number, and the same account is told nothing of the entries or the files in any value',
+	$noNumber( $shortHidden ) && $noNumber( $brokenHidden ) && $noNumber( $strayHidden ) && $noNumber( $mixedHidden ) && $shortHidden['expenses-backup']['state'] === 'warning' && $brokenHidden['expenses-files']['state'] === 'warning' && $strayHidden['expenses-files']['state'] === 'warning'
+	&& $brokenHidden['expenses-files']['detail'] === $wordOf( 'expenses.detail-files-hidden-warning' ) && $shortHidden['expenses-backup']['detail'] === $wordOf( 'expenses.detail-backup-hidden-warning' ) );
+
+foreach( array_keys( $laid ) as $name )
+	unlink( $folderX. '/'. $name );
+
+rmdir( $folderX. '/folder' );
+$healthy = $statusOf( $Sx['crm@example.org'] );
+
+check( 'and the same account is told ok, in the words that have no number, where all is in order', array_column( $healthy, 'state' ) === [ 'ok', 'ok', 'ok' ] && $noNumber( $healthy ) && $healthy['expenses-files']['detail'] === $wordOf( 'expenses.detail-files-hidden-ok' ) && $healthy['expenses-backup']['detail'] === $wordOf( 'expenses.detail-backup-hidden-ok' ) );
+
+// The folder of the files can be written: something that is no folder at its place, and - where an account may not write - a folder with no right to write
+[ $wy, $Sy ] = ceWorld( 'attachment-folder' );
+ceLay( $wy, $dir, 'a file where the folder is to be' );
+[ , $bodyY ] = cePost( $wy, $Sy['books@example.org'], 'crm/status' );
+$dirLine = array_column( array_filter( (array) ( $bodyY['lines'] ?? [] ), static fn( array $line ): bool => $line['key'] === 'expenses-dir' ), null, 'key' )['expenses-dir'] ?? [];
+
+check( 'a file where the folder of the files is to be is told: the folder is not writable', ( $dirLine['state'] ?? '' ) === 'unwritable' && ( $dirLine['hint'] ?? true ) === false );
+
+if( posix_getuid() === 0 )
+	echo "  --  - run as root: the case of a folder the account has no right to write was NOT run\n";
+else {
+	[ $wz, $Sz ] = ceWorld( 'attachment-rights' );
+	$pz = ceAttach( $wz, $Sz['books@example.org'], ceMake( $wz, $Sz['books@example.org'], [ 'subject' => 'Folder' ] ), cePdf() );
+	$folderZ = ceAbs( $wz, $dir );
+	chmod( $folderZ, 0555 );
+	[ , $bodyZ ] = cePost( $wz, $Sz['books@example.org'], 'crm/status' );
+	chmod( $folderZ, 0755 );
+	check( 'a folder that the web server may not write is told: not writable', $pz[0] === 200 && ( array_column( array_filter( (array) ( $bodyZ['lines'] ?? [] ), static fn( array $line ): bool => $line['key'] === 'expenses-dir' ), 'state' )[0] ?? '' ) === 'unwritable' );
+}
 
 echo "\nThe package switched off: no action of the entries\n";
 

@@ -22,6 +22,7 @@ namespace Nino\Modules {
 	use Nino\Modules\CrmExpenses\Erasure;
 	use Nino\Modules\CrmExpenses\Hooks;
 	use Nino\Modules\CrmExpenses\Receipts;
+	use Nino\Modules\CrmExpenses\Status;
 	use Nino\Modules\CrmExpenses\Surface;
 
 	/**
@@ -40,10 +41,15 @@ namespace Nino\Modules {
 	 *										THE SURFACE: the page Expenses of the CRM (#expenses, the form #expense-new, #expense-new-income and #expense-<id>) is Surface/assets/crm-expenses.js, entered after the documents in the menu. Its script reads an amount as the server does, in whole cents, and shows the sums of
 	 *										the answer of crm-expenses/list, never sums of its own.
 	 *
-	 *										WHAT IT CALLS ELSEWHERE: the core alone, through the calls its docblock offers (Api, Db, Sequences, Divisions, Wipe, Values, Surface). The export of a tax year will call two more, each behind Crm::featureOn() and pinned by
+	 *										WHAT IT CALLS ELSEWHERE: the core alone, through the calls its docblock offers (Api, Db, Sequences, Divisions, Wipe, Values, Surface, Status::add(), Crm::featureOn() and Crm::restore(), which the restore of the files asks to know whether the database of the archive is the live one). The export of a tax year will call two more, each behind Crm::featureOn() and pinned by
 	 *										reflection in the suite of the package: CrmDocuments\Figures::ledger() for the income of the invoices and Pdf::compose() for the overview.
 	 *
-	 *										init() registers behaviour and writes nothing: it enters the schema, the actions, the numbers, the step of the test phase, the words and the data of the page and the hook when the core and the package are on, and the database is opened on first use, never in an init().
+	 *										THE FILES AND THE BACKUP: the folder /data/crm/receipts is named in the manifest, so that the daily backup holds the files with the database; a restore puts the files of the archive back where the database of the archive is the one that
+	 *										lives afterwards, and leaves the files of the entries as they are where the database stays (Hooks::callbackRestore()). The test phase takes the entries, and then the files that no entry names (Hooks::wipeFiles()). The status tells whether
+	 *										the folder can be written, whether the files the rows name are there and no other lies there, and what the files weigh in the backup (Status): to an account without the permission of the package it says ok or warning and no number.
+	 *										Removing the package takes the tables and leaves the files.
+	 *
+	 *										init() registers behaviour and writes nothing: it enters the schema, the actions, the numbers, the step of the test phase, the lines of the status, the restore, the words and the data of the page and the hook when the core and the package are on, and the database is opened on first use, never in an init().
 	 *
 	 *	@package					Dape/Nino
 	 */
@@ -75,8 +81,9 @@ namespace Nino\Modules {
 			Sequences::add( $appData, [ 'category' => 'expense-entry' ] + $package );
 			\Nino\Modules\Crm\Api::add( $appData, Api::actions(), $package + [ 'reads' => Api::reads(), 'files' => Api::files() ] );
 
-			// The test phase takes every entry; the deletion of a client has no step, as no entry names a client
-			Wipe::add( $appData, $package + [ 'key' => Erasure::KEY, 'count' => true, 'rows' => [ Erasure::class, 'rowsAll' ], 'perm' => self::PERM ] );
+			// The test phase takes every entry and, once it is through, the files that no entry names; the deletion of a client has no step, as no entry names a client
+			Wipe::add( $appData, $package + [ 'key' => Erasure::KEY, 'count' => true, 'rows' => [ Erasure::class, 'rowsAll' ], 'leftover' => [ Hooks::class, 'wipeFiles' ], 'perm' => self::PERM ] );
+			Status::register( $appData );
 
 			Texts::add( $appData, __DIR__. '/Surface/text', $package );
 			Scripts::addStyle( $appData, 'crm-expenses.css', __DIR__. '/Surface/assets/crm-expenses.css', $package );
@@ -84,6 +91,9 @@ namespace Nino\Modules {
 			Data::add( $appData, [ Surface::class, 'data' ], $package );
 
 			\Nino\Callbacks::registerCallback( $appData, \Nino\Modules\Crm\Divisions::HOLDS, [ Hooks::class, 'callbackDivisionHolds' ] );
+
+			// The files of the entries follow the database of a restore (the manifest names the hook, the kernel asks it)
+			\Nino\Callbacks::registerCallback( $appData, '/nino/admin/restore', [ Hooks::class, 'callbackRestore' ] );
 
 			// The files of the entries are handed out by one route, to the accounts that have both permissions; it is not shared with the other hosts of the project (Hosts::share() is not called) and answers where /crm does
 			$appData['/nino/http/routes']['GET://crm/receipt/*'] = [ 'uri' => '/crm/receipt/*', 'maintenance' => false ];
