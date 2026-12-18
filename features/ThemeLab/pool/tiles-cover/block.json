@@ -1,0 +1,80 @@
+{
+	"name": {
+		"de_DE": "Kacheln mit Bild",
+		"en_US": "Tiles with a picture"
+	},
+	"description": {
+		"de_DE": "Überschrift mit Einleitung und darunter Kacheln, die ganz aus einem Bild bestehen; Titel und kurzer Text stehen unten auf dem Bild. Drei Kacheln führen jede zu einer Seite, oder sechs stehen in zwei Reihen.",
+		"en_US": "A headline with an introduction and tiles below it that are a picture each, with a title and a short text at the bottom of the picture. Three tiles each lead to a page, or six stand in two rows."
+	},
+	"category": "offer",
+	"rank": 50,
+	"images": {
+		"a-picture": {
+			"placeholder": "/nino/placeholder/landscape",
+			"width": 800,
+			"height": 600,
+			"label": {
+				"de_DE": "Bild der ersten Kachel",
+				"en_US": "Picture of the first tile"
+			}
+		},
+		"b-picture": {
+			"placeholder": "/nino/placeholder/landscape",
+			"width": 800,
+			"height": 600,
+			"label": {
+				"de_DE": "Bild der zweiten Kachel",
+				"en_US": "Picture of the second tile"
+			}
+		},
+		"c-picture": {
+			"placeholder": "/nino/placeholder/landscape",
+			"width": 800,
+			"height": 600,
+			"label": {
+				"de_DE": "Bild der dritten Kachel",
+				"en_US": "Picture of the third tile"
+			}
+		},
+		"d-picture": {
+			"placeholder": "/nino/placeholder/landscape",
+			"width": 800,
+			"height": 600,
+			"label": {
+				"de_DE": "Bild der vierten Kachel",
+				"en_US": "Picture of the fourth tile"
+			}
+		},
+		"e-picture": {
+			"placeholder": "/nino/placeholder/landscape",
+			"width": 800,
+			"height": 600,
+			"label": {
+				"de_DE": "Bild der fünften Kachel",
+				"en_US": "Picture of the fifth tile"
+			}
+		},
+		"f-picture": {
+			"placeholder": "/nino/placeholder/landscape",
+			"width": 800,
+			"height": 600,
+			"label": {
+				"de_DE": "Bild der sechsten Kachel",
+				"en_US": "Picture of the sixth tile"
+			}
+		}
+	},
+	"label": {
+		"de_DE": "Drei",
+		"en_US": "Three"
+	},
+	"variants": {
+		"six": {
+			"label": {
+				"de_DE": "Sechs",
+				"en_US": "Six"
+			}
+		}
+	}
+}
