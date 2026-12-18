@@ -21,7 +21,7 @@
 	const crm = wn.Nino.crm;
 	const kit = crm.kit.make( 'crm-expenses' );
 	const KEY = 'crm-expenses';
-	const own = crm.state.own( KEY, { year : 0, tab : 'expense', q : '', page : 1 } );
+	const own = crm.state.own( KEY, { year : 0, tab : 'expense', q : '', page : 1, files : false } );
 
 	// The addresses: #expenses, #expense-new, #expense-new-income, #expense-<id>
 	const NEW = /^expense-new(?:-(income))?$/;
@@ -379,6 +379,10 @@
 		if( division !== null )
 			data.division = division;
 
+		// The entries that expect a file and have none
+		if( own.files === true )
+			data.files = 'none';
+
 		return data;
 	};
 
@@ -432,6 +436,27 @@
 	};
 
 	/**
+	 *	The mark of an entry that has files: a paperclip that a reader of the screen hears as the words (Lucide, the notice of the licence is in the kernel's THIRD-PARTY-NOTICES.md)
+	 *
+	 *	@param		{number}	count
+	 *
+	 *	@return		{Object}
+	 */
+	const clipMark = function( count ) {
+
+		const space = 'http://www.w3.org/2000/svg';
+		const svg = wn.document.createElementNS( space, 'svg' );
+		const path = wn.document.createElementNS( space, 'path' );
+		const label = kit.t( count === 1 ? 'exp.has-file' : 'exp.has-files', count );
+
+		[ [ 'width', '14' ], [ 'height', '14' ], [ 'viewBox', '0 0 24 24' ], [ 'fill', 'none' ], [ 'stroke', 'currentColor' ], [ 'stroke-width', '2' ], [ 'stroke-linecap', 'round' ], [ 'stroke-linejoin', 'round' ], [ 'aria-hidden', 'true' ], [ 'focusable', 'false' ] ].forEach( function( pair ) { svg.setAttribute( pair[0], pair[1] ) } );
+		path.setAttribute( 'd', 'm21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48' );
+		svg.appendChild( path );
+
+		return kit.el( 'span', { class : 'clip', role : 'img', title : label, 'aria-label' : label }, svg );
+	};
+
+	/**
 	 *	@param		{Object}	row							As crm-expenses/list has it
 	 *	@param		{string}	text
 	 *
@@ -457,7 +482,7 @@
 			kit.el( 'td', { class : 'wrap' }, row.party === '' ? '' : linkTo( row, row.party ) ),
 			kit.el( 'td', { class : 'wrap' }, row.party === '' ? linkTo( row, row.subject ) : row.subject ),
 			kit.el( 'td', { class : 'wrap' }, tab === 'void' ? kit.t( 'exp.kind-'+ row.kind )+ ' · ' : '', titleOf( row.category ) ),
-			kit.el( 'td', { class : 'r num' }, kit.el( 'span', { class : 'amt', text : money.show( row.amount ) } ), share, kit.el( 'span', { class : 'no', text : row.number } ) ) );
+			kit.el( 'td', { class : 'r num' }, kit.el( 'span', { class : 'amt', text : money.show( row.amount ) } ), share, kit.el( 'span', { class : 'no' }, row.number, row.files > 0 ? clipMark( row.files ) : null ) ) );
 	};
 
 	/**
@@ -481,7 +506,7 @@
 		const rows = body.rows.slice( ( own.page - 1 ) * kit.PAGE_SIZE, own.page * kit.PAGE_SIZE );
 		const what = tab === 'income' ? 'income' : 'expense';
 		const heading = function( word, right ) { return kit.el( 'th', { scope : 'col', class : right === true ? 'r' : null, text : kit.t( word ) } ) };
-		const empty = kit.el( 'tr', { class : 'plain' }, kit.el( 'td', { colspan : '5', class : 'muted', text : own.q.trim() !== '' ? kit.t( 'exp.none' ) : kit.t( 'exp.empty-'+ tab, own.year ) } ) );
+		const empty = kit.el( 'tr', { class : 'plain' }, kit.el( 'td', { colspan : '5', class : 'muted', text : own.q.trim() !== '' ? kit.t( 'exp.none' ) : kit.t( own.files === true ? 'exp.empty-nofile' : 'exp.empty-'+ tab, own.year ) } ) );
 
 		inner.reveal();
 
@@ -524,7 +549,14 @@
 				}, 250 );
 			} } ),
 			kit.link( newHash( what ), kit.t( 'exp.new-'+ what ), { class : 'btn primary', id : 'expense-new' } ) ) );
-		inner.main.appendChild( kit.el( 'div', { class : 'toolbar' }, tabs, year ) );
+		// The entries that expect a file and have none: the filter is the server's, and the button says whether it is on
+		const nofile = kit.el( 'button', { type : 'button', class : 'btn sm chip', id : 'expenses-nofile', 'aria-pressed' : own.files === true ? 'true' : 'false', text : kit.t( 'exp.filter-nofile' ), on : { click : function() {
+			own.files = own.files !== true;
+			own.page = 1;
+			inner.route();
+		} } } );
+
+		inner.main.appendChild( kit.el( 'div', { class : 'toolbar' }, tabs, year, nofile ) );
 
 		// What the list is narrowed to is said: a list that is short for no reason a person can see is a list that is wrong
 		if( division !== null )
@@ -566,6 +598,616 @@
 		if( shown.inner !== null && shown.inner.alive() === true )
 			kit.route();
 	} );
+
+	// --- the attachments ----------------------------------------------------------------------------------------------------
+
+	// The files an entry takes: a photograph, a PDF and an XML invoice. No capture: a phone then offers its camera, its library and its files
+	const ACCEPT = 'image/jpeg,image/png,application/pdf,text/xml,application/xml,.xml';
+	const ROUTE = '/crm/receipt/';
+	const RELOAD_KEY = 'crm-expenses-csrf-reload';
+	const FIVE = 5;
+
+	// What the rules of the files say to do with a file (crm-expenses-files.js, which the page loads before this script)
+	const rules = crm['crm-expenses'];
+
+	// The files of a new entry that did not all arrive: the entry stands, and the screen of the entry that is opened next takes what is left
+	const carried = { id : 0, items : [] };
+
+	/**
+	 *	@return		{Object}									bytes (the most the page sends of one file; 0 where the server told none) and max (how many files an entry takes), as the page data of the package say
+	 */
+	const receipts = function() {
+
+		const data = part();
+		const held = data !== null && data.receipts !== null && typeof data.receipts === 'object' ? data.receipts : {};
+
+		return { bytes : Number.isInteger( held.bytes ) === true && held.bytes > 0 ? held.bytes : 0, max : Number.isInteger( held.max ) === true && held.max > 0 ? held.max : FIVE };
+	};
+
+	/**
+	 *	@param		{number}	bytes
+	 *
+	 *	@return		{string}									Megabytes with one decimal, rounded down, so that a limit is never named larger than it is; the decimal sign of the language of the page
+	 */
+	const megabytes = function( bytes ) {
+		return String( Math.floor( bytes / 104857.6 ) / 10 ).replace( '.', sign() );
+	};
+
+	/**
+	 *	@param		{number}	bytes
+	 *
+	 *	@return		{string}									The size of a file as a person reads it: kilobytes below a megabyte
+	 */
+	const sizeText = function( bytes ) {
+
+		const mb = bytes / 1048576;
+
+		return mb >= 1 ? kit.t( 'exp.size-mb', String( Math.round( mb * 10 ) / 10 ).replace( '.', sign() ) ) : kit.t( 'exp.size-kb', String( Math.max( 1, Math.round( bytes / 1024 ) ) ) );
+	};
+
+	/**
+	 *	@param		{string}	type						The kind the server found in the bytes of a stored file: pdf, jpg, png or xml
+	 *
+	 *	@return		{string}									pdf, image or xml
+	 */
+	const kindWord = function( type ) {
+		return type === 'pdf' ? 'pdf' : ( type === 'jpg' || type === 'png' ? 'image' : 'xml' );
+	};
+
+	/**
+	 *	What the server put in the data block of the page: the address the site is served from and the token of the session
+	 *
+	 *	@return		{Object}									base and csrf; empty texts where the block cannot be read
+	 */
+	const channel = function() {
+
+		try {
+			const data = JSON.parse( wn.document.getElementById( 'crm-data' ).textContent );
+
+			return { base : typeof data.base === 'string' ? data.base : '', csrf : typeof data.csrf === 'string' ? data.csrf : '' };
+		}
+		catch( e ) {
+			return { base : '', csrf : '' };
+		}
+	};
+
+	/**
+	 *	A file is the one request of the page that is a form, and the kit posts JSON only: the post is made here, with the token of the session, and a request object says how far the file is. A session that ended and a token that is stale are
+	 *	handled as the core handles them for every other action - the dialog of the session, and the page reloaded once
+	 *
+	 *	@param		{Object}		data						The fields of the action: id and version
+	 *	@param		{Blob}			blob
+	 *	@param		{string}		name						The name the browser sends the file under; the server shows it and keeps no path of it
+	 *	@param		{Function}	progress				Called with the percent of the file that has gone
+	 *
+	 *	@return		{Promise}									{ ok, status, body, handled }; a request that did not arrive has status 0
+	 */
+	const upload = function( data, blob, name, progress ) {
+
+		return new Promise( function( resolve ) {
+
+			const page = channel();
+			const form = new wn.FormData();
+			const request = new wn.XMLHttpRequest();
+			const lost = function() { resolve( { ok : false, status : 0, body : { code : 'offline' }, handled : false } ) };
+
+			form.append( 'action', 'crm-expenses/file-add' );
+			form.append( 'data', JSON.stringify( data ) );
+			form.append( 'file', blob, name );
+
+			request.open( 'POST', page.base+ '/crm/api' );
+			request.setRequestHeader( 'X-CSRF-Token', page.csrf );
+			request.upload.addEventListener( 'progress', function( event ) {
+
+				if( event.lengthComputable === true && event.total > 0 )
+					progress( Math.round( event.loaded * 100 / event.total ) );
+			} );
+			[ 'error', 'abort', 'timeout' ].forEach( function( name ) { request.addEventListener( name, lost ) } );
+			request.addEventListener( 'load', function() {
+
+				let body = null;
+
+				try {
+					body = JSON.parse( request.responseText );
+				}
+				catch( e ) {
+					body = null;
+				}
+
+				const answer = { ok : request.status >= 200 && request.status < 300, status : request.status, body : body, handled : false };
+				const code = body !== null && typeof body === 'object' ? body.code : '';
+
+				if( answer.status === 401 && code === 'session' ) {
+					answer.handled = true;
+					kit.dialog( { title : kit.t( 'session.title' ), text : kit.t( 'session.text' ), link : { href : wn.location.pathname+ wn.location.hash, text : kit.t( 'session.link' ), reload : true } } );
+				}
+
+				if( answer.status === 403 && code === 'csrf' ) {
+
+					try {
+						if( wn.sessionStorage.getItem( RELOAD_KEY ) !== '1' ) {
+							wn.sessionStorage.setItem( RELOAD_KEY, '1' );
+							wn.location.reload();
+							answer.handled = true;
+						}
+					}
+					catch( e ) {
+						answer.handled = false;
+					}
+				}
+
+				if( answer.ok === true ) {
+					try {
+						wn.sessionStorage.removeItem( RELOAD_KEY );
+					}
+					catch( e ) {
+						// No storage, no flag was set
+					}
+				}
+
+				resolve( answer );
+			} );
+			request.send( form );
+		} );
+	};
+
+	/**
+	 *	@param		{Blob}		file
+	 *
+	 *	@return		{Promise}									The picture as the person sees it - upright, whatever the camera wrote in its EXIF -, or null where the browser cannot read it
+	 */
+	const decode = function( file ) {
+
+		if( typeof wn.createImageBitmap !== 'function' )
+			return Promise.resolve( null );
+
+		const plain = function() {
+
+			try {
+				return wn.createImageBitmap( file ).then( function( bitmap ) { return bitmap }, function() { return null } );
+			}
+			catch( e ) {
+				return Promise.resolve( null );
+			}
+		};
+
+		// A browser that does not know the option reads the picture without it: what it does then is its own default, which is the orientation the picture says
+		try {
+			return wn.createImageBitmap( file, { imageOrientation : 'from-image' } ).then( function( bitmap ) { return bitmap }, plain );
+		}
+		catch( e ) {
+			return plain();
+		}
+	};
+
+	/**
+	 *	A picture drawn on white ground at the size a step of the rules says, as the type and quality it says
+	 *
+	 *	@param		{Object}	bitmap
+	 *	@param		{Object}	step						edge, type and quality
+	 *
+	 *	@return		{Promise}									The Blob, or null where the browser made none
+	 */
+	const draw = function( bitmap, step ) {
+
+		return new Promise( function( resolve ) {
+
+			try {
+				const scale = Math.min( 1, step.edge / Math.max( bitmap.width, bitmap.height ) );
+				const canvas = wn.document.createElement( 'canvas' );
+
+				canvas.width = Math.max( 1, Math.round( bitmap.width * scale ) );
+				canvas.height = Math.max( 1, Math.round( bitmap.height * scale ) );
+
+				const paint = canvas.getContext( '2d' );
+
+				if( paint === null ) {
+					resolve( null );
+					return;
+				}
+
+				// A PNG with a transparent ground would be black as a JPEG
+				paint.fillStyle = '#ffffff';
+				paint.fillRect( 0, 0, canvas.width, canvas.height );
+				paint.imageSmoothingQuality = 'high';
+				paint.drawImage( bitmap, 0, 0, canvas.width, canvas.height );
+				canvas.toBlob( function( blob ) { resolve( blob ) }, step.type, step.quality );
+			}
+			catch( e ) {
+				resolve( null );
+			}
+		} );
+	};
+
+	/**
+	 *	What goes out for a file the person chose: the file itself, a copy that is drawn smaller, or nothing - the rules decide (crm-expenses-files.js), this function reads the picture and draws the copy. A picture the browser cannot read goes as it is
+	 *	where it fits: the server decides what it is, and an empty copy is never sent
+	 *
+	 *	@param		{File}		file
+	 *	@param		{number}	limit						The most bytes the page sends; 0 where there is no limit known
+	 *
+	 *	@return		{Promise}									{ blob, name } for what to send, or { refuse } with the reason (empty, type or size)
+	 */
+	const prepare = function( file, limit ) {
+
+		const base = { type : file.type, name : file.name, bytes : file.size, limit : limit };
+		const first = rules.plan( base );
+		const kind = rules.kindOf( file.type, file.name );
+		const asIs = function( step ) { return step.action === 'send' ? { blob : file, name : file.name } : { refuse : step.reason } };
+
+		if( ( kind !== 'jpeg' && kind !== 'png' ) || ( first.action === 'refuse' && first.reason !== 'size' ) )
+			return Promise.resolve( asIs( first ) );
+
+		return decode( file ).then( function( bitmap ) {
+
+			if( bitmap === null )
+				return asIs( first );
+
+			const step = rules.plan( Object.assign( { width : bitmap.width, height : bitmap.height }, base ) );
+			const close = function() {
+
+				if( typeof bitmap.close === 'function' )
+					bitmap.close();
+			};
+
+			if( step.action !== 'shrink' ) {
+				close();
+				return asIs( step );
+			}
+
+			return draw( bitmap, step ).then( function( copy ) {
+
+				close();
+
+				const after = rules.fitted( copy === null ? 0 : copy.size, limit );
+
+				if( after.action === 'send' )
+					return { blob : copy, name : ( String( file.name ).replace( /\.[A-Za-z0-9]{1,5}$/, '' ) || 'photo' )+ '.jpg' };
+
+				return after.action === 'refuse' ? { refuse : after.reason } : asIs( first );
+			} );
+		} );
+	};
+
+	/**
+	 *	A line of the files an entry has: the name as text, what kind and how large it is, the link that opens it in a tab of its own and, for a picture, a small view of it - the route, as the policy of the page allows only its own address for a picture
+	 *
+	 *	@param		{Object}		one							id, type, bytes and name, as crm-expenses/get has them
+	 *	@param		{Function}	[remove]				Called to take the file out of the entry; no button where there is none
+	 *
+	 *	@return		{Object}
+	 */
+	const fileRow = function( one, remove ) {
+
+		const href = channel().base+ ROUTE+ one.id;
+		const word = kindWord( one.type );
+		const name = one.name === '' ? kit.t( 'exp.file-type-'+ word ) : one.name;
+
+		return kit.el( 'div', { class : 'attach-row', role : 'listitem', dataset : { file : one.id } },
+			word === 'image' ? kit.el( 'img', { class : 'attach-thumb', src : href, alt : '', loading : 'lazy' } ) : null,
+			kit.el( 'span', { class : 'attach-name', text : name } ),
+			kit.el( 'span', { class : 'attach-meta', text : kit.t( 'exp.file-type-'+ word )+ ' · '+ sizeText( one.bytes ) } ),
+			kit.el( 'a', { class : 'attach-view', href : href, target : '_blank', rel : 'noopener', 'aria-label' : kit.t( 'exp.file-view-label', name ), text : kit.t( 'exp.file-view' ) } ),
+			remove === undefined ? null : kit.el( 'button', { type : 'button', class : 'btn sm', 'aria-label' : kit.t( 'exp.file-remove-label', name ), text : kit.t( 'exp.file-remove' ), on : { click : function() { remove( one ) } } } ) );
+	};
+
+	/**
+	 *	The field Attachment of the form of an entry: the control that takes the files (and the drop of files on it), what the entry has, what waits to be sent and how it goes. A new entry sends its files after it is saved; an entry that exists sends them as they are chosen
+	 *
+	 *	@param		{Object}	inner
+	 *	@param		{Object|null}	entry					The entry as the server has it, with its files; null for a new one
+	 *
+	 *	@return		{Object}									input, row (for kit.formList), bind( hooks ), lock( on ), pending(), busy(), left(), flush( saved ) and restore( items, number )
+	 */
+	const attachments = function( inner, entry ) {
+
+		const limit = receipts();
+		const input = kit.el( 'input', { id : 'f-files', type : 'file', accept : ACCEPT, multiple : 'multiple' } );
+		const zone = kit.el( 'div', { class : 'attach-drop' }, input );
+		const say = kit.el( 'div', { id : 'f-files-note', role : 'alert' } );
+		const list = kit.el( 'div', { id : 'f-files-list', class : 'attach-list', role : 'list', 'aria-label' : kit.t( 'exp.files-list' ) } );
+		const room = kit.el( 'span', { class : 'state-note', id : 'f-files-left', 'aria-live' : 'polite' } );
+		let stored = entry !== null && Array.isArray( entry.files ) === true ? entry.files.slice() : [];
+		let items = [];
+		let target = entry === null ? null : { id : entry.id, number : entry.number };
+		let running = false;
+		let flushing = false;
+		let hooks = null;
+
+		let locked = false;
+
+		const live = function() { return items.filter( function( one ) { return one.state === 'wait' || one.state === 'prepare' || one.state === 'send' } ) };
+		const left = function() { return rules.room( limit.max, stored.length + live().length ) };
+		const reasonText = function( reason ) {
+
+			if( reason === 'size' )
+				return kit.t( 'error.crm_expenses_file_too_large', megabytes( limit.bytes ) );
+
+			return reason === 'empty' ? kit.t( 'exp.file-refuse-empty' ) : kit.t( 'exp.file-refuse-type' );
+		};
+
+		const row = function( item ) {
+
+			const node = kit.el( 'div', { class : 'attach-row', role : 'listitem', dataset : { state : item.state } }, kit.el( 'span', { class : 'attach-name', text : item.name } ) );
+
+			if( item.state === 'wait' )
+				node.appendChild( kit.el( 'span', { class : 'attach-meta', text : kit.t( target === null ? 'exp.file-wait-save' : 'exp.file-wait' ) } ) );
+			else if( item.state === 'prepare' )
+				node.appendChild( kit.el( 'span', { class : 'attach-meta', text : kit.t( 'exp.file-prepare' ) } ) );
+			else if( item.state === 'send' ) {
+				item.bar = kit.el( 'progress', { max : 100, value : item.percent, 'aria-label' : item.name } );
+				item.said = kit.el( 'span', { class : 'attach-meta', text : kit.t( 'exp.file-sending', item.percent ) } );
+				node.appendChild( item.said );
+				node.appendChild( item.bar );
+			}
+			else
+				node.appendChild( kit.el( 'span', { class : 'attach-meta attach-bad', text : item.message } ) );
+
+			if( item.state === 'failed' )
+				node.appendChild( kit.el( 'button', { type : 'button', class : 'btn sm', text : kit.t( 'exp.file-retry' ), on : { click : function() {
+					item.state = 'wait';
+					draw();
+					pump();
+				} } } ) );
+
+			if( item.state === 'failed' || item.state === 'refused' || item.state === 'wait' )
+				node.appendChild( kit.el( 'button', { type : 'button', class : 'btn sm', 'aria-label' : kit.t( 'exp.file-drop' )+ ': '+ item.name, text : kit.t( 'exp.file-drop' ), on : { click : function() {
+					items = items.filter( function( one ) { return one !== item } );
+					draw();
+
+					if( hooks !== null )
+						hooks.changed();
+				} } } ) );
+
+			return node;
+		};
+
+		const draw = function() {
+
+			const free = left();
+
+			kit.clear( list );
+			stored.forEach( function( one ) { list.appendChild( fileRow( one, target === null ? undefined : remove ) ) } );
+			items.forEach( function( one ) { list.appendChild( row( one ) ) } );
+			room.textContent = free === 0 ? kit.t( 'exp.files-full', limit.max ) : kit.t( free === 1 ? 'exp.files-left-one' : 'exp.files-left', free );
+			input.disabled = free === 0 || locked === true;
+			zone.dataset.full = free === 0 ? 'true' : 'false';
+		};
+
+		// A file the person took out of the entry: asked first, as the file is deleted with it
+		const remove = function( one ) {
+
+			kit.ask( { title : kit.t( 'exp.file-remove-title', one.name ), text : kit.t( 'exp.file-remove-text' ), yes : kit.t( 'exp.file-remove' ), danger : true } ).then( function( yes ) {
+
+				if( yes !== true || inner.alive() !== true )
+					return;
+
+				inner.api( 'crm-expenses/file-remove', { id : target.id, file : one.id, version : hooks.version() } ).then( function( answer ) {
+
+					if( answer.ok !== true ) {
+						refused( answer );
+						return;
+					}
+
+					hooks.adopt( rules.versionAfter( answer, hooks.version() ) );
+					stored = Array.isArray( answer.body.entry.files ) === true ? answer.body.entry.files : stored.filter( function( kept ) { return kept.id !== one.id } );
+					kit.toast( kit.t( 'exp.file-removed' ) );
+
+					if( inner.alive() === true )
+						draw();
+				} );
+			} );
+		};
+
+		// An entry that was changed in another window is the form's to settle: it shows what is stored and the two ways on
+		const conflicted = function( answer ) {
+
+			const body = answer.body !== null && typeof answer.body === 'object' ? answer.body : {};
+
+			if( answer.status !== 409 || body.code !== 'crm_expenses_changed' || body.entry === null || typeof body.entry !== 'object' )
+				return false;
+
+			hooks.conflict( body.entry );
+
+			return true;
+		};
+
+		// The refusal of a step on the files: the conflict is settled by the form, any other refusal is said
+		const refused = function( answer ) {
+
+			if( conflicted( answer ) === false )
+				kit.failed( answer, 'exp.file-error' );
+		};
+
+		/**
+		 *	The next file that waits: made ready, sent, and its answer taken into the entry - one at a time, as each answer carries the version the next one names
+		 *
+		 *	@param		{Object}	item
+		 *
+		 *	@return		{Promise}
+		 */
+		const send = function( item ) {
+
+			item.state = 'prepare';
+			draw();
+
+			return prepare( item.file, limit.bytes ).then( function( made ) {
+
+				if( made.refuse !== undefined ) {
+					item.state = 'refused';
+					item.message = reasonText( made.refuse );
+					return null;
+				}
+
+				item.state = 'send';
+				item.percent = 0;
+				draw();
+
+				return upload( { id : target.id, version : hooks.version() }, made.blob, made.name, function( percent ) {
+
+					item.percent = percent;
+
+					if( item.bar !== undefined && item.bar !== null ) {
+						item.bar.value = percent;
+						item.said.textContent = kit.t( 'exp.file-sending', percent );
+					}
+				} ).then( function( answer ) {
+
+					const big = rules.tooLarge( answer, Number( megabytes( limit.bytes ).replace( ',', '.' ) ) );
+
+					if( answer.ok === true ) {
+						hooks.adopt( rules.versionAfter( answer, hooks.version() ) );
+						stored = Array.isArray( answer.body.entry.files ) === true ? answer.body.entry.files : stored.concat( [ answer.body.file ] );
+						items = items.filter( function( one ) { return one !== item } );
+						item.state = 'done';
+						kit.toast( kit.t( 'exp.file-sent' ) );
+						return null;
+					}
+
+					// A file over a limit says so with the limit, whichever of the three answers it was; it is not a lost session and it is not offered for a new try
+					if( big !== null ) {
+						item.state = 'refused';
+						item.message = kit.t( 'error.crm_expenses_file_too_large', String( big ).replace( '.', sign() ) );
+						return null;
+					}
+
+					item.state = 'failed';
+					item.message = answer.handled === true ? kit.t( 'exp.file-error' ) : kit.errorText( answer, 'exp.file-error' );
+					conflicted( answer );
+
+					return null;
+				} );
+			} );
+		};
+
+		// The files that wait are sent one after the other; the promise is the end of the whole queue
+		const pump = function() {
+
+			if( running === true || target === null || hooks === null || hooks.saving() === true )
+				return Promise.resolve();
+
+			const next = items.find( function( one ) { return one.state === 'wait' } );
+
+			if( next === undefined )
+				return Promise.resolve();
+
+			running = true;
+			hooks.changed();
+
+			return send( next ).then( function() {
+
+				running = false;
+
+				if( inner.alive() === true )
+					draw();
+
+				hooks.changed();
+
+				return pump();
+			} );
+		};
+
+		/**
+		 *	What the person chose or dropped: each file is looked at - the kind, the size - and put in the list; the ones beyond what the entry takes, and the ones the rules refuse at once, say why
+		 *
+		 *	@param		{Array|FileList}	chosen
+		 *
+		 *	@return		{void}
+		 */
+		const take = function( chosen ) {
+
+			Array.from( chosen ).forEach( function( file ) {
+
+				const item = { file : file, name : String( file.name ), state : 'wait', percent : 0, message : '' };
+				const step = rules.plan( { type : file.type, name : file.name, bytes : file.size, limit : limit.bytes } );
+				const kind = rules.kindOf( file.type, file.name );
+
+				if( left() === 0 ) {
+					item.state = 'refused';
+					item.message = kit.t( 'exp.file-refuse-count', limit.max );
+				}
+				// A picture that is over the limit is drawn smaller first: it is refused only where the copy is
+				else if( step.action === 'refuse' && ( step.reason !== 'size' || ( kind !== 'jpeg' && kind !== 'png' ) ) ) {
+					item.state = 'refused';
+					item.message = reasonText( step.reason );
+				}
+
+				items.push( item );
+			} );
+
+			draw();
+
+			if( hooks !== null )
+				hooks.changed();
+
+			pump();
+		};
+
+		input.addEventListener( 'change', function() {
+			take( input.files );
+			input.value = '';
+		} );
+		zone.addEventListener( 'dragover', function( event ) {
+
+			if( input.disabled === true )
+				return;
+
+			event.preventDefault();
+			zone.classList.add( 'over' );
+		} );
+		zone.addEventListener( 'dragleave', function() { zone.classList.remove( 'over' ) } );
+		zone.addEventListener( 'drop', function( event ) {
+
+			event.preventDefault();
+			zone.classList.remove( 'over' );
+
+			if( input.disabled !== true && event.dataTransfer !== undefined && event.dataTransfer !== null )
+				take( event.dataTransfer.files );
+		} );
+
+		draw();
+
+		return {
+			input : input,
+			row : { name : 'files', label : kit.t( 'exp.f-files' ), control : input, node : zone, hint : limit.bytes > 0 ? kit.t( 'exp.hint-files', megabytes( limit.bytes ) ) : undefined, extra : kit.el( 'div', {}, say, list, room ) },
+			bind : function( given ) { hooks = given },
+
+			// While the entry is being saved no file is taken: a file chosen then would go to an entry that the page is about to leave
+			lock : function( on ) {
+
+				locked = on === true;
+				draw();
+			},
+			pending : function() { return items.filter( function( one ) { return one.state === 'wait' } ).length },
+			busy : function() { return running === true || flushing === true },
+			left : function() { return items.filter( function( one ) { return one.state === 'failed' || one.state === 'refused' } ) },
+
+			// The entry was saved: the files that wait are sent to it, and the answer says how many did not arrive
+			flush : function( saved ) {
+
+				target = { id : saved.id, number : saved.number };
+				flushing = true;
+				draw();
+				hooks.changed();
+
+				return pump().then( function() {
+
+					flushing = false;
+					hooks.changed();
+
+					return items.length;
+				} );
+			},
+
+			// The files a new entry could not send, on the screen of the entry that was saved: each with its reason, to be sent once more or left out
+			restore : function( kept, number ) {
+
+				items = kept;
+				say.textContent = kit.t( 'exp.files-missing', number );
+				draw();
+			},
+		};
+	};
 
 	// --- the form ---------------------------------------------------------------------------------------------------------
 
@@ -613,10 +1255,11 @@
 	/**
 	 *	@param		{string}	kind
 	 *	@param		{Object|null}	entry				As crm-expenses/get has it; null for a new one
+	 *	@param		{Object}	attach					The field Attachment (attachments())
 	 *
 	 *	@return		{Object}									form, first (the list of the main fields), fold (the details with the rest), names (the datalist of the name field) and hint (the node of the hint at the category)
 	 */
-	const makeForm = function( kind, entry ) {
+	const makeForm = function( kind, entry, attach ) {
 
 		const form = kit.formOf();
 		const field = function( name ) { return 'f-'+ name };
@@ -632,6 +1275,7 @@
 			kit.el( 'option', { value : '', text : kit.t( 'division.none' ) } ), divisions.map( function( one ) { return kit.el( 'option', { value : one.key, text : one.title } ) } ),
 			kept !== '' && divisions.some( function( one ) { return one.key === kept } ) === false ? kit.el( 'option', { value : kept, text : divisionWord( kept ) } ) : null );
 		const rows = [
+			attach.row,
 			{ name : 'amount', label : kit.t( 'exp.f-amount' ), control : kit.el( 'input', { id : field( 'amount' ), type : 'text', inputmode : 'decimal', autocomplete : 'off', value : entry === null ? '' : money.field( entry.amount ) } ), hint : kit.t( 'exp.hint-amount' ) },
 			{ name : 'paid_on', label : kit.t( 'exp.f-paid_on' ), control : kit.el( 'input', { id : field( 'paid_on' ), type : 'date', value : entry === null ? kit.today( new Date() ) : entry.paid_on } ) },
 			{ name : 'party', label : kit.t( 'exp.f-party-'+ kind ), control : text( 'party', { list : 'f-party-names' } ), extra : names, hint : kit.t( 'form.optional' ) },
@@ -791,7 +1435,8 @@
 	 */
 	const drawForm = function( inner, kind, entry ) {
 
-		const made = makeForm( kind, entry );
+		const attach = attachments( inner, entry );
+		const made = makeForm( kind, entry, attach );
 		const form = made.form;
 		const title = entry === null ? kit.t( 'exp.new-'+ kind ) : kit.t( 'exp.edit-'+ kind, entry.number );
 		const mark = newMark();
@@ -805,6 +1450,33 @@
 		let andNext = false;
 		let typing = 0;
 		let timer = 0;
+
+		// The buttons of the save wait while a save runs and while a file is on its way: the version a save names is the one the last file answered
+		const sync = function() {
+
+			const off = saving === true || attach.busy() === true;
+
+			save.disabled = off;
+			next.disabled = off;
+			attach.lock( saving );
+		};
+
+		attach.bind( { version : function() { return version }, adopt : function( value ) { version = value }, saving : function() { return saving }, changed : sync, conflict : function( stored ) { conflicted( stored ) } } );
+
+		// What is chosen for an entry that exists is sent at once: the choice is no change of the form that is not saved
+		if( entry !== null ) {
+
+			let before = false;
+
+			attach.input.addEventListener( 'click', function() { before = form.dirty } );
+			attach.input.addEventListener( 'change', function() { form.dirty = before } );
+
+			if( carried.id === entry.id && carried.items.length > 0 ) {
+				attach.restore( carried.items, entry.number );
+				carried.id = 0;
+				carried.items = [];
+			}
+		}
 
 		const unmark = function() {
 
@@ -905,7 +1577,7 @@
 
 			andNext = false;
 
-			if( saving === true )
+			if( saving === true || attach.busy() === true )
 				return;
 
 			unmark();
@@ -929,14 +1601,12 @@
 			}
 
 			saving = true;
-			save.disabled = true;
-			next.disabled = true;
+			sync();
 
 			inner.api( 'crm-expenses/save', post ).then( function( answer ) {
 
 				saving = false;
-				save.disabled = false;
-				next.disabled = false;
+				sync();
 
 				if( answer.ok !== true ) {
 
@@ -962,15 +1632,57 @@
 				kit.toast( kit.t( entry === null ? 'exp.made' : 'exp.saved', saved.number ) );
 				form.dirty = false;
 
-				if( inner.alive() !== true )
-					return;
+				const advance = function() {
 
-				if( following === false )
-					toList( saved );
-				else if( wn.location.hash === newHash( kind ) )
-					inner.route();
-				else
-					wn.location.hash = newHash( kind );
+					if( inner.alive() !== true )
+						return;
+
+					if( following === false )
+						toList( saved );
+					else if( wn.location.hash === newHash( kind ) )
+						inner.route();
+					else
+						wn.location.hash = newHash( kind );
+				};
+
+				// A file the page turned away at the choice (a format it does not take, a file over the limit) is not attached; the entry is saved all the same and its screen says which file is missing, as for a file that did not arrive
+				const missed = function() {
+
+					carried.id = saved.id;
+					carried.items = attach.left();
+					kit.toast( kit.t( 'exp.files-missing', saved.number ), true );
+
+					if( inner.alive() !== true )
+						return;
+
+					if( wn.location.hash === '#expense-'+ saved.id )
+						inner.route();
+					else
+						wn.location.hash = '#expense-'+ saved.id;
+				};
+
+				// The files of a new entry go after it is saved, one at a time. Where one does not arrive the entry stands, and the screen of the entry says which is missing
+				if( entry === null && attach.pending() > 0 ) {
+
+					version = saved.version;
+
+					attach.flush( saved ).then( function( missing ) {
+
+						if( missing === 0 )
+							advance();
+						else
+							missed();
+					} );
+
+					return;
+				}
+
+				if( attach.left().length > 0 ) {
+					missed();
+					return;
+				}
+
+				advance();
 			} );
 		};
 
@@ -1140,6 +1852,7 @@
 			[ kit.t( 'exp.f-foreign_service' ), entry.foreign_service === 1 ? kit.t( 'exp.yes' ) : '' ],
 			[ kit.t( 'exp.f-division' ), entry.division === '' ? '' : divisionWord( entry.division ) ],
 			[ kit.t( 'exp.f-note' ), entry.note ],
+			[ kit.t( 'exp.f-files' ), Array.isArray( entry.files ) === true && entry.files.length > 0 ? kit.el( 'div', { class : 'attach-list', role : 'list', 'aria-label' : kit.t( 'exp.files-list' ) }, entry.files.map( function( one ) { return fileRow( one ) } ) ) : '' ],
 		] ) ) );
 	};
 

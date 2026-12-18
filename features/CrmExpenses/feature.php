@@ -18,8 +18,8 @@ return [
 		],
 		'panel' => [
 			'/crm#expenses' => [
-				'en_US' => 'The Expenses page of the CRM: the entries of a tax year with their sums, in tabs for expenses, income and cancelled entries, and the form of one entry, amount first.',
-				'de_DE' => 'Die Seite „Ausgaben“ im CRM: die Einträge eines Steuerjahrs mit ihren Summen, in Reitern für Ausgaben, Einnahmen und Storniertes, und das Formular eines Eintrags, Betrag zuerst.',
+				'en_US' => 'The Expenses page of the CRM: the entries of a tax year with their sums, and the form of one entry with its attachments; a photo is made smaller in the browser before it is sent.',
+				'de_DE' => 'Die Seite „Ausgaben“ im CRM: die Einträge eines Steuerjahrs mit ihren Summen und das Formular eines Eintrags mit Anhängen; ein Foto wird vor dem Senden im Browser verkleinert.',
 			],
 			'/_admin/crm-expenses' => [
 				'en_US' => 'The CRM expenses panel, which offers the permission that lets an account with the right of the CRM work on expenses and income, and says where that is done: in the CRM, on the page Expenses.',

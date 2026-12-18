@@ -356,7 +356,7 @@ function ceRace( string $features, string $where, array $jobs, ?callable $betwee
 	foreach( $jobs as $at => $job ) {
 
 		[ $session, $posts ] = $job;
-		$command = [ PHP_BINARY, '-d', 'error_reporting=-1', __FILE__, 'worker', $features, $where, $signals. '/go', $signals. '/up-'. $at ];
+		$command = [ PHP_BINARY, '-d', 'error_reporting=-1', ...array_merge( ...array_map( static fn( string $setting ): array => [ '-d', $setting ], (array) ( $job[2]['ini'] ?? [] ) ) ), __FILE__, 'worker', $features, $where, $signals. '/go', $signals. '/up-'. $at ];
 		$env = [ 'NINO_ROOT' => (string) $GLOBALS['root'], 'CE_JOB' => (string) json_encode( [ 'session' => $session, 'posts' => $posts, 'flags' => (array) ( $job[2] ?? [] ) ] ), 'PATH' => (string) getenv( 'PATH' ) ];
 		$process = proc_open( $command, [ 0 => [ 'pipe', 'r' ], 1 => [ 'pipe', 'w' ], 2 => [ 'file', $signals. '/err-'. $at, 'w' ] ], $pipes, null, $env );
 		$running[$at] = [ $process, $pipes ];
@@ -449,6 +449,14 @@ if( $worker === true ) {
 			usleep( 200 );
 
 		touch( $signals. '/started-'. getmypid() );
+	}
+
+	// A job that asks for the page data of the package reads them from the page /crm of a process that has the php limits the job names: post_max_size and upload_max_filesize cannot be changed in a running process
+	if( isset( $flags['page'] ) === true ) {
+
+		[ , $page ] = ceGet( (string) $argv[3], '/crm', (array) $job['session'] );
+		$answers[] = [ preg_match( '~<script type="application/json" id="crm-data">(.*?)</script>~s', (string) $page, $found ) === 1 ? ( json_decode( $found[1], true )['packages']['crm-expenses']['receipts'] ?? null ) : null ];
+		$job['posts'] = [];
 	}
 
 	// A post may carry a third element: file (the path of a file to upload with it) and fresh (the version of the entry is read just before the post, so that two processes meet at the lock and not at a version that is old)
@@ -1054,7 +1062,16 @@ $block = static function( ?array $session ) use ( $w ): array {
 [ $statusBooks, $dataBooks ] = $block( $owner );
 check( 'an account that lacks either permission is given the one word allowed: false - no category, no year, no figure', $dataCrm === [ 'allowed' => false ] && ( $dataPanel['allowed'] ?? false ) === false );
 check( 'an account with both is given allowed, the day of the clock, the categories without a title, the years that have entries and the categories used last', $statusBooks === 200 && $dataBooks['allowed'] === true && $dataBooks['today'] === CE_DAY
-	&& $dataBooks['categories'] === \Nino\Modules\CrmExpenses\Categories::all() && $dataBooks['years'] === [ 2027 ] && $dataBooks['recent'] === [ 'expense' => [ 'supplies' ], 'income' => [] ] && array_diff( array_keys( $dataBooks ), [ 'allowed', 'today', 'categories', 'years', 'recent' ] ) === [] );
+	&& $dataBooks['categories'] === \Nino\Modules\CrmExpenses\Categories::all() && $dataBooks['years'] === [ 2027 ] && $dataBooks['recent'] === [ 'expense' => [ 'supplies' ], 'income' => [] ] && array_diff( array_keys( $dataBooks ), [ 'allowed', 'today', 'categories', 'years', 'recent', 'receipts' ] ) === [] );
+check( 'the data of the page for an account with both permissions carry what the page needs to send a file: the most bytes of one file and how many files an entry takes, and nothing else of the files', array_keys( $dataBooks['receipts'] ?? [] ) === [ 'bytes', 'max' ] && $dataBooks['receipts']['max'] === \Nino\Modules\CrmExpenses\Receipts::MAX
+	&& $dataBooks['receipts']['bytes'] === \Nino\Modules\CrmExpenses\Surface::bytes( \Nino\Images::limits() ) && $dataBooks['receipts']['bytes'] > 0 && $dataBooks['receipts']['bytes'] <= \Nino\Images::limits()['bytes'] && array_key_exists( 'receipts', $dataCrm ) === false && array_key_exists( 'receipts', $dataPanel ) === false );
+$bytesOf = static fn( string $upload, string $post ): int => \Nino\Modules\CrmExpenses\Surface::bytes( \Nino\Images::_limits( $upload, $post ) );
+check( 'the bytes the page sends of one file are what the server takes - and, where php limits a whole request, that limit less the room of the fields: a file as large as post_max_size alone is dropped by php with no field at all', $bytesOf( '2M', '2M' ) === 2 * 1048576 - 65536 && $bytesOf( '8M', '8M' ) === 8 * 1048576 - 65536
+	&& $bytesOf( '2M', '8M' ) === 2 * 1048576 && $bytesOf( '8M', '2M' ) === 2 * 1048576 - 65536 && $bytesOf( '16M', '64M' ) === \Nino\Images::MAX_UPLOAD_BYTES );
+check( 'where php sets no limit for a request (post_max_size 0) the limit of the server stands as it is, and a limit smaller than the room of the fields is one byte, which refuses every file and divides by nothing', $bytesOf( '8M', '0' ) === \Nino\Images::MAX_UPLOAD_BYTES && $bytesOf( '8M', '32K' ) === 1 && $bytesOf( '0', '0' ) === \Nino\Images::MAX_UPLOAD_BYTES );
+$limitedRun = ceRace( $features, $w, [ [ $owner, [], [ 'page' => true, 'ini' => [ 'post_max_size=2M', 'upload_max_filesize=8M' ] ] ] ] );
+$limited = (array) ( $limitedRun[0][0][0] ?? [] );
+check( 'in a process whose php takes 2 MB for a request and 8 MB for a file the data of the page name the limit of the request less the room of the fields, not the limit of the file: a file as large as the request is dropped by php with no field', ( $limited['bytes'] ?? 0 ) === 2 * 1048576 - 65536 && ( $limited['max'] ?? 0 ) === \Nino\Modules\CrmExpenses\Receipts::MAX );
 check( 'no amount and no name of an entry is in the data of the page', str_contains( (string) json_encode( $dataBooks ), 'Shop' ) === false && str_contains( (string) json_encode( $dataBooks ), 'Paper' ) === false && str_contains( (string) json_encode( $dataBooks ), '1250' ) === false );
 check( 'the data of the same page are not the same for the next account: the account that lacks a permission is told so right after the account that has it', $block( $S['crm@example.org'] )[1] === [ 'allowed' => false ] && $block( $owner )[1]['allowed'] === true );
 ceQuiet( 'no warning or notice of PHP was raised by the data of the page' );
@@ -1062,11 +1079,15 @@ ceQuiet( 'no warning or notice of PHP was raised by the data of the page' );
 echo "\nThe surface: the style sheet, the script and the words\n";
 
 $entered = array_values( array_filter( \Nino\Modules\Crm\Surface\Scripts::entries( $first ), static fn( array $one ): bool => $one['package'] === 'crm-expenses' ) );
-check( 'the style sheet and the script of the package are on the list of the page, the style first, each of the package and in its folder, and none was refused', array_column( $entered, 'name' ) === [ 'crm-expenses.css', 'crm-expenses.js' ] && \Nino\Modules\Crm\Surface\Scripts::refused( $first ) === []
+check( 'the style sheet and the script of the package are on the list of the page, the style first, each of the package and in its folder, and none was refused', array_column( $entered, 'name' ) === [ 'crm-expenses.css', 'crm-expenses-files.js', 'crm-expenses.js' ] && \Nino\Modules\Crm\Surface\Scripts::refused( $first ) === []
 	&& array_filter( $entered, static fn( array $one ): bool => str_starts_with( (string) realpath( $one['file'] ), (string) realpath( $one['folder'] ) ) === false || is_file( $one['file'] ) === false ) === [] );
 [ $statusPage, $page ] = ceGet( $w, '/crm', $owner );
 check( 'the page of the account that holds both permissions loads the style sheet and the script of the package, and a visitor is given none of it', $statusPage === 200 && preg_match( '~<link[^>]+crm-expenses\.css~', (string) $page ) === 1 && preg_match( '~<script[^>]+crm-expenses\.js~', (string) $page ) === 1
 	&& str_contains( (string) ceGet( $w, '/crm', null )[1], 'crm-expenses' ) === false );
+
+$rulesAt = strpos( (string) $page, 'crm-expenses-files.js' );
+$pageAt = strpos( (string) $page, 'crm-expenses.js' );
+check( 'the script with the rules of the files comes before the script of the page in the page: the one publishes what the other reads', $rulesAt !== false && $pageAt !== false && $rulesAt < $pageAt );
 
 $surface = [ 'de_DE' => (array) include dirname( __DIR__ ). '/Surface/text/de_DE.php', 'en_US' => (array) include dirname( __DIR__ ). '/Surface/text/en_US.php' ];
 check( 'the words of the surface are the same keys in both languages, none is empty and none is the key', array_keys( $surface['de_DE'] ) === array_keys( $surface['en_US'] ) && array_filter( array_merge( $surface['de_DE'], $surface['en_US'] ), static fn( mixed $word, string|int $key ): bool => is_string( $word ) === false || $word === '' || $word === $key, ARRAY_FILTER_USE_BOTH ) === [] );

@@ -39,6 +39,7 @@ const coreDir = path.join( featureDir, '../Crm' );
 const OWN = path.relative( root, path.join( coreDir, 'Surface' ) )+ '/';
 const SCRIPTS = [ 'crm-format.js', 'crm-kit.js', 'crm-points.js', 'crm-screens.js', 'crm-boot.js' ];
 const PACKAGE = path.relative( root, path.join( featureDir, 'Surface/assets/crm-expenses.js' ) );
+const RULES = path.relative( root, path.join( featureDir, 'Surface/assets/crm-expenses-files.js' ) );
 
 /**
  *	@param		{string}	file
@@ -88,6 +89,9 @@ const sheet = fs.readFileSync( path.join( featureDir, 'Surface/assets/crm-expens
 function world( options ) {
 
 	const opts = Object.assign( { hash : '', answers : {}, perms : undefined, pdfAvailable : undefined, blocked : false }, options || {} );
+	const uploads = [];
+	const drawn = [];
+	const decoded = [];
 	const calls = [];
 	const timers = [];
 	const hashListeners = [];
@@ -177,6 +181,23 @@ function world( options ) {
 			} );
 		}
 
+		// A canvas draws nothing here and says what it was asked: its size, the ground, the picture and, at toBlob, the type and the quality; the copy it makes is the size the test gives
+		if( tag === 'canvas' ) {
+			const record = { size : null, calls : [] };
+			el.getContext = function() {
+				return {
+					fillRect : function() { record.calls.push( 'fillRect' ) },
+					drawImage : function() { record.calls.push( 'drawImage' ) },
+					set fillStyle( value ) { record.ground = value },
+					set imageSmoothingQuality( value ) { record.smoothing = value },
+				};
+			};
+			el.toBlob = function( done, type, quality ) {
+				drawn.push( Object.assign( record, { width : el.width, height : el.height, type : type, quality : quality } ) );
+				done( opts.copy === null ? null : { size : opts.copy ?? 150000, type : type, copy : true } );
+			};
+		}
+
 		// A node that is appended where it already stands elsewhere moves, as in a browser
 		const attach = el.appendChild;
 
@@ -241,6 +262,7 @@ function world( options ) {
 	};
 
 	const win = {
+		document : page,
 		location : location,
 		history : { replaceState : function( a, b, hash ) { location._hash = hash } },
 		addEventListener : function( name, fn ) {
@@ -268,8 +290,57 @@ function world( options ) {
 		FormData : function FormData() {
 			const fields = [];
 			this.fields = fields;
-			this.append = function( name, value ) { fields.push( [ name, value ] ) };
+			this.append = function( name, value, filename ) { fields.push( [ name, value, filename ] ) };
+			this.filename = function( name ) { const one = fields.find( function( field ) { return field[0] === name } ); return one === undefined ? null : one[2] };
 			this.get = function( name ) { const one = fields.find( function( field ) { return field[0] === name } ); return one === undefined ? null : one[1] };
+		},
+		// The request of a file: one object that keeps what the page sent (the url, the token, the fields) and answers as the test says - an answer may be a promise the test keeps back; progress is said once, halfway, before the answer
+		XMLHttpRequest : function XMLHttpRequest() {
+
+			const request = this;
+			const heard = {};
+			const upload = {};
+
+			request.headers = {};
+			request.upload = { addEventListener : function( name, fn ) { ( upload[name] = upload[name] || [] ).push( fn ) } };
+			request.addEventListener = function( name, fn ) { ( heard[name] = heard[name] || [] ).push( fn ) };
+			request.open = function( method, url ) { request.method = method; request.url = url };
+			request.setRequestHeader = function( name, value ) { request.headers[name] = value };
+			request.send = function( form ) {
+
+				const action = form.get( 'action' );
+				const data = JSON.parse( form.get( 'data' ) );
+				const file = form.get( 'file' );
+				const answer = typeof opts.answers[action] === 'function' ? opts.answers[action]( data, file ) : [ 404, { error : 'no answer in the test for '+ action, code : 'action' } ];
+				const call = { method : request.method, url : request.url, headers : request.headers, action : action, data : data, file : file, name : form.filename( 'file' ), request : request };
+
+				uploads.push( call );
+
+				// The file is half way while the answer is awaited
+				Promise.resolve().then( function() { ( upload.progress || [] ).forEach( function( fn ) { fn( { lengthComputable : true, loaded : 50, total : 100 } ) } ) } );
+
+				Promise.resolve( answer ).then( function( given ) {
+
+					if( given === 'offline' ) {
+						( heard.error || [] ).forEach( function( fn ) { fn() } );
+						return;
+					}
+
+					request.status = given[0];
+					request.responseText = typeof given[1] === 'string' ? given[1] : JSON.stringify( given[1] );
+					( heard.load || [] ).forEach( function( fn ) { fn() } );
+				} );
+			};
+		},
+		createImageBitmap : opts.bitmap === undefined ? undefined : function( file, options ) {
+
+			decoded.push( [ file, options ] );
+
+			// A browser that does not know the option refuses a call that names it
+			if( opts.strictOption === true && options !== undefined )
+				return Promise.reject( new TypeError( 'unknown option' ) );
+
+			return opts.bitmap === null ? Promise.reject( new Error( 'cannot decode' ) ) : Promise.resolve( Object.assign( { close : function() {} }, opts.bitmap ) );
 		},
 		fetch : function( url, init ) {
 
@@ -300,6 +371,9 @@ function world( options ) {
 
 	SCRIPTS.forEach( function( name ) { load( OWN+ 'assets/'+ name, context ) } );
 
+	// The rules of the files are the second script of the package and load before the page's one, as the package registers them
+	load( RULES, context );
+
 	// A test that plays a script of a package gives it here, to run after the core and before the page starts
 	// A test that pins the arithmetic and the model of the script reaches them where the script hands them over at its end: the file as it is, with one line more
 	if( opts.expose === true )
@@ -315,7 +389,7 @@ function world( options ) {
 	const made = {
 		errors : errors, app : app, win : win, page : page, divisionHost : divisionHost, calls : calls, tabs : tabs, main : main, toast : toast, dialogRoot : dialogRoot, nav : nav, timers : timers, dialogs : dialogs, opened : opened, downloads : downloads, reloads : reloads, storage : storage, answers : opts.answers,
 		location : location, documentListeners : documentListeners, windowListeners : windowListeners, scrolled : scrolled, scrolls : scrolls,
-		queries : queries, local : local,
+		queries : queries, local : local, uploads : uploads, drawn : drawn, decoded : decoded,
 		send : function( name, event ) { ( windowListeners[name] || [] ).forEach( function( fn ) { fn( event ) } ) },
 		setPhone : function( on ) { narrow = on; mediaListeners.forEach( function( fn ) { fn() } ) },
 		loaded : function() { ( documentListeners.DOMContentLoaded || [] ).slice().forEach( function( fn ) { fn() } ) },
@@ -451,18 +525,20 @@ const CATEGORIES = [
 	{ key : 'income', kind : 'income', share : 100, counts : true, receipt : true }, { key : 'vat-refund', kind : 'income', share : 100, counts : true, receipt : true },
 ];
 
-const PART = { allowed : true, today : DAY, categories : CATEGORIES, years : [ 2026, 2025 ], recent : { expense : [ 'it', 'supplies' ], income : [] } };
+const LIMIT = 2031616;
+const PART = { allowed : true, today : DAY, categories : CATEGORIES, years : [ 2026, 2025 ], recent : { expense : [ 'it', 'supplies' ], income : [] }, receipts : { bytes : LIMIT, max : 5 } };
 const DIVS = [ { key : 'alpha', title : 'Alpha Title', order : 10 }, { key : 'beta', title : 'Beta Title', order : 20 } ];
 
 const entry = function( id, over ) {
 	return Object.assign( { id : id, number : 'B2026-'+ String( id ).padStart( 4, '0' ), kind : 'expense', paid_on : '2026-11-20', receipt_date : '', year : 2026, amount : 1250, category : 'supplies', share : 100, party : 'Büroland GmbH', subject : 'Paper',
-		reference : '', foreign_service : 0, division : '', note : '', state : 'active', version : 1, created : '2026-11-20T10:00:00Z', updated : '2026-11-20T10:00:00Z' }, over || {} );
+		reference : '', foreign_service : 0, division : '', note : '', state : 'active', version : 1, files : [], created : '2026-11-20T10:00:00Z', updated : '2026-11-20T10:00:00Z' }, over || {} );
 };
 
 const LISTED = [ 'id', 'number', 'kind', 'paid_on', 'year', 'amount', 'category', 'share', 'party', 'subject', 'division', 'state', 'version' ];
 const rowOf = function( one ) {
 	const row = {};
 	LISTED.forEach( function( name ) { row[name] = one[name] } );
+	row.files = one.files.length;
 	return row;
 };
 
@@ -666,7 +742,7 @@ function fillIn( w, over ) {
 	check( 'every name the script calls under Nino.crm is declared by the core: '+ [ ...usedNames ].filter( function( one ) { return names.has( one ) === false } ).join( ', ' ), usedNames.size > 5 && [ ...usedNames ].every( function( one ) { return names.has( one ) } ) );
 	check( 'every member of the kit the script uses is declared by the core: '+ [ ...usedKit ].filter( function( one ) { return kitMembers.has( one ) === false } ).join( ', ' ), usedKit.size > 20 && [ ...usedKit ].every( function( one ) { return kitMembers.has( one ) } ) );
 	check( 'every member of the object of a page the script uses is declared by the core: '+ [ ...usedPage ].filter( function( one ) { return pageMembers.has( one ) === false } ).join( ', ' ), usedPage.size > 5 && [ ...usedPage ].every( function( one ) { return pageMembers.has( one ) } ) );
-	check( 'it posts to the actions of the package and to no other', ( code.match( /'(crm|crm-[a-z]+)\/[a-z-]+'/g ) || [] ).every( function( name ) { return /^'crm-expenses\/(list|get|save|delete|restore|duplicate|suggest)'$/.test( name ) } ) );
+	check( 'it posts to the actions of the package and to no other', ( code.match( /'(crm|crm-[a-z]+)\/[a-z-]+'/g ) || [] ).every( function( name ) { return /^'crm-expenses\/(list|get|save|delete|restore|duplicate|suggest|file-add|file-remove)'$/.test( name ) } ) );
 	// A key that the script puts together from a part and a kind ('exp.tab-' + kind) is asked for by its part: some word begins with it, in both languages
 	check( 'the words are all in the files of the package or of the core: every key the script asks for is a word in both languages', ( code.match( /kit\.t\( '[a-z0-9._-]+'/g ) || [] ).map( function( call ) { return call.slice( 8, -1 ) } ).every( function( key ) {
 		const has = function( map ) { return /[-.]$/.test( key ) === true ? Object.keys( map ).some( function( word ) { return word.indexOf( key ) === 0 } ) : map[key] !== undefined };
@@ -821,7 +897,7 @@ function fillIn( w, over ) {
 
 	check( 'a new expense is a form of its own with the amount first and the focus on it, and the paid day is the day of the browser - not the day of the server', f.all( 'crm-expenses/list' ).length === 0 && inMain( f, '#expense-form' ).length === 1 && inMain( f, '#f-amount' )[0].focused === true
 		&& inMain( f, '#f-amount' )[0].getAttribute( 'inputmode' ) === 'decimal' && inMain( f, '#f-paid_on' )[0].type === 'date' && inMain( f, '#f-paid_on' )[0].value === browserDay() );
-	check( 'the fields are in the order of use: the amount, the day, the name, the description, the category - and the rest is folded', inMain( f, '#expense-form dt label' ).map( function( node ) { return node.getAttribute( 'for' ) } ).slice( 0, 5 ).join() === order.map( function( name ) { return 'f-'+ name } ).join()
+	check( 'the fields are in the order of use: the attachment, the amount, the day, the name, the description, the category - and the rest is folded', inMain( f, '#expense-form dt label' ).map( function( node ) { return node.getAttribute( 'for' ) } ).slice( 0, 6 ).join() === [ 'files' ].concat( order ).map( function( name ) { return 'f-'+ name } ).join()
 		&& inMain( f, 'details#f-more' ).length === 1 && inMain( f, 'details#f-more' )[0].open !== true && [ 'receipt_date', 'reference', 'year', 'foreign_service', 'division', 'note' ].every( function( name ) { return inMain( f, 'details#f-more #f-'+ name ).length === 1 } ) );
 	check( 'the share is no field of the form: it is the category\'s', inMain( f, '#f-share' ).length === 0 && inMain( f, '[name="share"]' ).length === 0 );
 	check( 'the category is a choice with a group of the ones used last on top, then the groups in the order of the list; every category of the kind is there once in its group', ( function() {
@@ -837,7 +913,7 @@ function fillIn( w, over ) {
 	const income = open( { hash : '#expense-new-income' } );
 	await settle();
 	check( 'a new income has the categories of the income - the ones used last are none, so there is no group - and the label of the payer, and no field for a service from abroad', inMain( income, '#f-category option' ).map( function( node ) { return node.value } ).join() === ',income,vat-refund'
-		&& inMain( income, '#f-category optgroup' ).length === 0 && hasText( inMain( income, '#expense-form dt' )[2], texts['exp.f-party-income'] ) && inMain( income, '#f-foreign_service' ).length === 0 );
+		&& inMain( income, '#f-category optgroup' ).length === 0 && hasText( inMain( income, '#expense-form dt' )[3], texts['exp.f-party-income'] ) && inMain( income, '#f-foreign_service' ).length === 0 );
 	const nodiv = open( { hash : '#expense-new' } );
 	await settle();
 	check( 'the form of an expense has the field for a service from abroad as a switch and the division as a choice with none first, where the business has divisions, and none where it has none', inMain( f, '#f-foreign_service' )[0].getAttribute( 'role' ) === 'switch' && inMain( f, '#f-division option' ).map( function( node ) { return node.value } ).join() === ',alpha,beta'
@@ -861,7 +937,7 @@ function fillIn( w, over ) {
 	await settle();
 	submit( c );
 	check( 'nothing is sent that the page can refuse: an empty form says the amount is missing, at the amount, and asks nothing', c.all( 'crm-expenses/save' ).length === 0 && inMain( c, '#f-amount' )[0].classList.contains( 'err' ) && inMain( c, '#f-amount' )[0].getAttribute( 'aria-invalid' ) === 'true'
-		&& hasText( inMain( c, '#expense-form dd' )[0], say( 'exp.missing', texts['exp.f-amount'] ) ) && inMain( c, '#f-amount' )[0].focused === true );
+		&& hasText( inMain( c, '#expense-form dd' )[1], say( 'exp.missing', texts['exp.f-amount'] ) ) && inMain( c, '#f-amount' )[0].focused === true );
 
 	const problems = [
 		[ { amount : '12,345' }, 'f-amount', 'error.crm_expenses_amount' ], [ { amount : '0' }, 'f-amount', 'error.crm_expenses_amount' ], [ { amount : '12 €' }, 'f-amount', 'error.crm_expenses_amount' ], [ { amount : '12\u00a0' }, 'f-amount', 'error.crm_expenses_amount' ],
@@ -943,7 +1019,7 @@ function fillIn( w, over ) {
 	fillIn( r );
 	submit( r );
 	await settle();
-	check( 'a refusal of the server is said at the field it names, with its sentence, and the form stays with what was typed', inMain( r, '#f-amount' )[0].classList.contains( 'err' ) && hasText( inMain( r, '#expense-form dd' )[0], texts['error.crm_expenses_amount'] ) && r.location.hash === '#expense-new'
+	check( 'a refusal of the server is said at the field it names, with its sentence, and the form stays with what was typed', inMain( r, '#f-amount' )[0].classList.contains( 'err' ) && hasText( inMain( r, '#expense-form dd' )[1], texts['error.crm_expenses_amount'] ) && r.location.hash === '#expense-new'
 		&& inMain( r, '#f-amount' )[0].focused === true && inMain( r, '#f-subject' )[0].value === 'Paper' );
 
 	const u = open( { hash : '#expense-new', answers : answers( { 'crm-expenses/save' : function() { return [ 400, { error : 'x', code : 'crm_expenses_text', field : 'reference', params : [ 60 ] } ] } } ) } );
@@ -1107,6 +1183,451 @@ function fillIn( w, over ) {
 	await settle();
 	check( 'what is typed is asked about before the page lets go of the form: a question, and the form stays', guard.dialogs.length === 1 && guard.location.hash === '#expense-new' && inMain( guard, '#expense-form' ).length === 1 );
 	check( 'a form that was saved is left with no question', s.dialogs.length === 0 && n.dialogs.length === 0 );
+
+	// === G. the files: the rules without a browser, then the screen with the request, the picture and the canvas as stand-ins
+	{
+	const R = boot.win.Nino.crm['crm-expenses'];
+	const same = function( a, b ) { return JSON.stringify( a ) === JSON.stringify( b ) };
+	const plan = function( over ) { return R.plan( Object.assign( { type : 'image/jpeg', name : 'a.jpg', bytes : 100000, limit : LIMIT, width : 1000, height : 800 }, over ) ) };
+	const SHRINK = function( edge, type ) { return { action : 'shrink', edge : edge, type : 'image/jpeg', quality : R.QUALITY } };
+	const REFUSE = function( reason ) { return { action : 'refuse', reason : reason } };
+
+	check( 'the rules are published once, frozen, under the key of the package', Object.isFrozen( R ) === true && R.EDGE === 2000 && R.QUALITY === 0.8 && R.PIXELS === 20000000 );
+	check( 'a file is known by its type, and by the ending of its name where the browser gave none or the plain stream; any other type is none, and so is no ending', R.kindOf( 'image/jpeg', 'x' ) === 'jpeg' && R.kindOf( 'IMAGE/PNG', 'x' ) === 'png' && R.kindOf( 'application/pdf', '' ) === 'pdf'
+		&& R.kindOf( 'text/xml', '' ) === 'xml' && R.kindOf( 'application/xml', '' ) === 'xml' && R.kindOf( '', 'Scan.JPG' ) === 'jpeg' && R.kindOf( 'application/octet-stream', 'r.xml' ) === 'xml' && R.kindOf( '', 'r.jpeg' ) === 'jpeg'
+		&& R.kindOf( 'image/heic', 'x.jpg' ) === '' && R.kindOf( 'image/svg+xml', 'x.svg' ) === '' && R.kindOf( '', 'x.heic' ) === '' && R.kindOf( '', 'noending' ) === '' && R.kindOf( 'application/zip', 'x.pdf' ) === '' );
+
+	check( 'a PDF and an XML invoice are never touched: they go as they are up to the limit - the limit itself too - and are refused above it, whatever dimensions they are given',
+		[ 'application/pdf', 'text/xml' ].every( function( type ) {
+			return same( plan( { type : type, bytes : LIMIT, width : undefined, height : undefined } ), { action : 'send' } ) && same( plan( { type : type, bytes : LIMIT + 1, width : undefined, height : undefined } ), REFUSE( 'size' ) )
+				&& same( plan( { type : type, bytes : 5000, width : 9000, height : 9000 } ), { action : 'send' } );
+		} ) );
+	check( 'a JPEG that fits in bytes and has a longer side of at most 2000 goes as it is: at 2000 and at the limit, in either position', same( plan( { width : 2000, height : 1500, bytes : LIMIT } ), { action : 'send' } ) && same( plan( { width : 1500, height : 2000 } ), { action : 'send' } ) );
+	check( 'a JPEG with a longer side over 2000 is drawn at 2000, as a JPEG of the measured quality, also when the portrait is the long one; one that is over the limit is drawn too, and never larger than it is', same( plan( { width : 2001, height : 1000 } ), SHRINK( 2000 ) ) && same( plan( { width : 3000, height : 4000, bytes : 5043169 } ), SHRINK( 2000 ) )
+		&& same( plan( { width : 1000, height : 3000 } ), SHRINK( 2000 ) ) && same( plan( { width : 1500, height : 1000, bytes : LIMIT + 1 } ), SHRINK( 1500 ) ) && same( plan( { width : 2000, height : 1000, bytes : LIMIT + 1 } ), SHRINK( 2000 ) ) );
+	check( 'a PNG that fits in bytes and has at most 20 megapixels goes as it is - also with a long side far over 2000, the text of a screenshot stays sharp -, any other becomes a JPEG at the size of the rules',
+		same( plan( { type : 'image/png', name : 'a.png', width : 1170, height : 2532, bytes : 1488840 } ), { action : 'send' } ) && same( plan( { type : 'image/png', name : 'a.png', width : 5000, height : 4000 } ), { action : 'send' } )
+		&& same( plan( { type : 'image/png', name : 'a.png', width : 5000, height : 4001 } ), SHRINK( 2000 ) ) && same( plan( { type : 'image/png', name : 'a.png', width : 1170, height : 2532, bytes : LIMIT + 1 } ), SHRINK( 2000 ) ) && same( plan( { type : 'image/png', name : 'a.png', width : 800, height : 600, bytes : LIMIT + 1 } ), SHRINK( 800 ) ) );
+	check( 'a picture the browser could not read has no size to draw by: it goes as it is where it fits - at the limit too - and is refused where it does not, and neither a zero nor a word is a size', [ 'image/jpeg', 'image/png' ].every( function( type ) {
+		return same( plan( { type : type, width : undefined, height : undefined } ), { action : 'send' } ) && same( plan( { type : type, width : 0, height : 100, bytes : LIMIT } ), { action : 'send' } ) && same( plan( { type : type, width : 'x', height : 'y', bytes : LIMIT + 1 } ), REFUSE( 'size' ) ) && same( plan( { type : type, width : 100, height : NaN, bytes : LIMIT + 1 } ), REFUSE( 'size' ) );
+	} ) );
+	check( 'any other kind of file is refused with the reason type - HEIC, SVG, GIF, a file with no kind - and a file with no bytes with the reason empty, before the size is asked', same( plan( { type : 'image/heic', name : 'a.heic' } ), REFUSE( 'type' ) ) && same( plan( { type : 'image/svg+xml', name : 'a.svg' } ), REFUSE( 'type' ) )
+		&& same( plan( { type : '', name : 'a.gif' } ), REFUSE( 'type' ) ) && same( plan( { type : 'image/gif', name : 'a', bytes : LIMIT + 1 } ), REFUSE( 'type' ) ) && same( plan( { bytes : 0 } ), REFUSE( 'empty' ) ) && same( plan( { type : 'application/pdf', bytes : 0 } ), REFUSE( 'empty' ) ) && same( plan( { bytes : 'x' } ), REFUSE( 'empty' ) ) );
+	check( 'where the page has no limit to name (0) nothing is over it', same( plan( { limit : 0, bytes : 999999999, type : 'application/pdf' } ), { action : 'send' } ) && same( plan( { limit : 0, bytes : 999999999, width : 3000, height : 1000 } ), SHRINK( 2000 ) ) );
+	check( 'a copy that was drawn is sent where it fits - at the limit - and refused where it is over it, with no second pass; no copy (none made, none bytes) is the original\'s to decide', same( R.fitted( LIMIT, LIMIT ), { action : 'send' } ) && same( R.fitted( LIMIT + 1, LIMIT ), REFUSE( 'size' ) )
+		&& same( R.fitted( 0, LIMIT ), { action : 'original' } ) && same( R.fitted( -5, LIMIT ), { action : 'original' } ) && same( R.fitted( null, LIMIT ), { action : 'original' } ) && same( R.fitted( 'x', LIMIT ), { action : 'original' } ) && same( R.fitted( 999999999, 0 ), { action : 'send' } ) );
+
+	const refusal = function( status, code, params ) { return { ok : false, status : status, body : { code : code, params : params } } };
+	check( 'a 413 of a file over a limit is read as "too large" with the megabytes of the answer, whichever of the three it is: the post over post_max_size, the file over upload_max_filesize and the file over the limit of the package',
+		R.tooLarge( refusal( 413, 'post_too_large', [ 2 ] ) ) === 2 && R.tooLarge( refusal( 413, 'upload_too_large', [ 8 ] ) ) === 8 && R.tooLarge( refusal( 413, 'crm_expenses_file_too_large', [ 1.9 ] ) ) === 1.9 && R.tooLarge( refusal( 413, 'post_too_large', [ '2' ] ) ) === 2 );
+	check( 'it names the fallback where the answer names none, and 0 where there is neither', R.tooLarge( refusal( 413, 'post_too_large', [] ), 1.9 ) === 1.9 && R.tooLarge( { status : 413, body : { code : 'upload_too_large' } }, 3 ) === 3 && R.tooLarge( refusal( 413, 'post_too_large', [ 0 ] ) ) === 0 && R.tooLarge( refusal( 413, 'post_too_large', [ 'a' ] ), 'b' ) === 0 );
+	check( 'no other answer is "too large": not the lost session, not the stale token, not another 413 or the code of another status, not a request that did not arrive, not no answer', R.tooLarge( refusal( 401, 'session', [] ) ) === null && R.tooLarge( refusal( 403, 'csrf', [] ) ) === null && R.tooLarge( refusal( 413, 'crm_expenses_file_xml', [ 2 ] ) ) === null
+		&& R.tooLarge( refusal( 400, 'post_too_large', [ 2 ] ) ) === null && R.tooLarge( refusal( 0, 'offline', [] ) ) === null && R.tooLarge( { status : 413, body : null } ) === null && R.tooLarge( null ) === null && R.tooLarge( { status : 413 } ) === null );
+
+	check( 'the form goes on with the version the answer of a file names, and with the one it had where the answer names none or is none', R.versionAfter( { ok : true, body : { entry : { version : 7 } } }, 3 ) === 7 && R.versionAfter( { ok : false, body : { entry : { version : 7 } } }, 3 ) === 3 && R.versionAfter( { ok : true, body : {} }, 3 ) === 3
+		&& R.versionAfter( { ok : true, body : { entry : { version : '7' } } }, 3 ) === 3 && R.versionAfter( { ok : true, body : { entry : { version : 0 } } }, 3 ) === 3 && R.versionAfter( { ok : true, body : null }, 3 ) === 3 && R.versionAfter( null, 3 ) === 3 );
+	check( 'an entry takes as many files as it has room for and never fewer than none', R.room( 5, 0 ) === 5 && R.room( 5, 4 ) === 1 && R.room( 5, 5 ) === 0 && R.room( 5, 7 ) === 0 );
+
+	// the screen
+	const PDF = function( name, size ) { return { name : name ?? 'invoice.pdf', type : 'application/pdf', size : size ?? 120000 } };
+	const JPEG = function( name, size ) { return { name : name ?? 'photo.jpg', type : 'image/jpeg', size : size ?? 5043169 } };
+	const STORED = function( id, over ) { return Object.assign( { id : id, type : 'pdf', bytes : 120000, name : 'stored-'+ id+ '.pdf' }, over || {} ) };
+	const pick = function( w, files ) {
+		const input = inMain( w, '#f-files' )[0];
+		fire( input, 'click', { target : input } );
+		input.files = files;
+		input.value = 'C:\\fakepath\\'+ ( files[0] === undefined ? '' : files[0].name );
+		fire( input, 'change', { target : input } );
+	};
+	const rowsOf = function( w ) { return inMain( w, '#f-files-list .attach-row' ) };
+	const hold = function() { let release; const promise = new Promise( function( resolve ) { release = resolve } ); return { promise : promise, release : release } };
+
+	// The entries of these tests: the server's file-add moves the version of the entry and answers the files it holds after the call
+	const FILED = function( over ) {
+		const store = { entry : entry( 1, { files : [ STORED( 21 ) ], version : 3 } ), next : 30 };
+		return {
+			store : store,
+			answers : answers( Object.assign( {
+				'crm-expenses/get' : function() { return [ 200, { entry : store.entry } ] },
+				'crm-expenses/file-add' : function( data, file ) {
+					store.entry = Object.assign( {}, store.entry, { version : store.entry.version + 1, files : store.entry.files.concat( [ STORED( store.next++, { name : file.name, type : { 'application/pdf' : 'pdf', 'image/jpeg' : 'jpg', 'image/png' : 'png' }[file.type] ?? 'xml', bytes : file.size } ) ] ) } );
+					return [ 200, { entry : store.entry, file : store.entry.files[store.entry.files.length - 1] } ];
+				},
+				'crm-expenses/file-remove' : function( data ) {
+					store.entry = Object.assign( {}, store.entry, { version : store.entry.version + 1, files : store.entry.files.filter( function( one ) { return one.id !== data.file } ) } );
+					return [ 200, { entry : store.entry, removed : true } ];
+				},
+			}, over || {} ), [ entry( 1, { files : [ STORED( 21 ) ] } ), entry( 2, { files : [] } ) ] ),
+		};
+	};
+
+	const fresh = open( { hash : '#expense-new' } );
+	await settle();
+	const field = inMain( fresh, '#f-files' )[0];
+	check( 'the form has the field Attachment: a file field with the types the package takes, for several files, labelled, with the limit in its hint - and no capture, so that a phone offers its camera, its library and its files', field.type === 'file'
+		&& field.getAttribute( 'accept' ) === 'image/jpeg,image/png,application/pdf,text/xml,application/xml,.xml' && field.getAttribute( 'multiple' ) !== null && field.getAttribute( 'capture' ) === null && field.hasAttribute( 'capture' ) === false
+		&& inMain( fresh, '#expense-form dt label' )[0].getAttribute( 'for' ) === 'f-files' && textOf( inMain( fresh, '#expense-form dt label' )[0] ) === texts['exp.f-files'] && hasText( inMain( fresh, '#hint-f-files' )[0], '1,9' ) && textOf( inMain( fresh, '#f-files-left' )[0] ) === say( 'exp.files-left', 5 ) );
+	check( 'the field is the control itself - it takes the keyboard - and the drop of files lands on it: a file dropped on the field is taken as a chosen one', ( function() {
+		const zone = inMain( fresh, '.attach-drop' )[0];
+		let prevented = false;
+		fire( zone, 'dragover', { preventDefault : function() { prevented = true } } );
+		const over = zone.classList.contains( 'over' ) && prevented;
+		fire( zone, 'drop', { preventDefault : function() {}, dataTransfer : { files : [ PDF( 'dropped.pdf' ) ] } } );
+		return over === true && zone.classList.contains( 'over' ) === false && rowsOf( fresh ).length === 1 && textOf( rowsOf( fresh )[0] ).indexOf( 'dropped.pdf' ) !== -1 && field.tabIndex !== -1;
+	}() ) );
+
+	// an entry that exists sends what is chosen at once, one file at a time, each with the version the answer before it gave
+	const a = FILED();
+	const held = hold();
+	let first = true;
+	a.answers['crm-expenses/file-add'] = ( function( inner ) { return function( data, file ) { return first === true ? ( first = false, held.promise.then( function() { return inner( data, file ) } ) ) : inner( data, file ) } }( a.answers['crm-expenses/file-add'] ) );
+	const w = open( { hash : '#expense-1', answers : a.answers } );
+	await settle();
+	check( 'an entry that exists lists its files: the name as text, the kind and the size, the link that opens it in a tab of its own, a button to remove it, and says how many more it takes', rowsOf( w ).length === 1 && rowsOf( w )[0].dataset.file === '21' && hasText( rowsOf( w )[0], 'stored-21.pdf' )
+		&& hasText( rowsOf( w )[0], texts['exp.file-type-pdf'] ) && hasText( rowsOf( w )[0], '117 KB' ) && textOf( inMain( w, '#f-files-left' )[0] ) === say( 'exp.files-left', 4 ) );
+	const link = inMain( w, '#f-files-list a' )[0];
+	check( 'the link goes to the route of the file in a tab of its own, with no opener, and is named for the file', link.getAttribute( 'href' ) === '/crm/receipt/21' && link.getAttribute( 'target' ) === '_blank' && link.getAttribute( 'rel' ) === 'noopener' && link.getAttribute( 'aria-label' ) === say( 'exp.file-view-label', 'stored-21.pdf' ) );
+
+	pick( w, [ PDF( 'one.pdf', 4000 ), PDF( 'two.pdf', 5000 ) ] );
+	await settle();
+	check( 'a file that is chosen is sent at once with the token of the session: one request, the action, the id and the version of the entry, the file itself - a PDF is not touched - and the sending is shown while it goes', w.uploads.length === 1 && w.uploads[0].method === 'POST' && w.uploads[0].url === '/crm/api'
+		&& w.uploads[0].headers['X-CSRF-Token'] === 'token-1' && w.uploads[0].action === 'crm-expenses/file-add' && same( w.uploads[0].data, { id : 1, version : 3 } ) && w.uploads[0].file.name === 'one.pdf' && w.uploads[0].file.size === 4000
+		&& inMain( w, '#f-files-list progress' ).length === 1 && Number( inMain( w, '#f-files-list progress' )[0].value ) === 50 && hasText( rowsOf( w )[1], say( 'exp.file-sending', 50 ) ) && hasText( rowsOf( w )[2], texts['exp.file-wait'] ) );
+	check( 'the buttons of the save wait while a file is on its way', inMain( w, '#expense-save' )[0].disabled === true && inMain( w, '#expense-next' )[0].disabled === true );
+	held.release();
+	await settle();
+	check( 'the second file is sent after the first and names the version the first answered - 4, not 3 -, and the screen has both files', w.uploads.length === 2 && same( w.uploads[1].data, { id : 1, version : 4 } ) && w.uploads[1].file.name === 'two.pdf' && rowsOf( w ).length === 3
+		&& rowsOf( w ).every( function( node ) { return node.dataset.file !== null } ) && textOf( inMain( w, '#f-files-left' )[0] ) === say( 'exp.files-left', 2 ) && inMain( w, '#f-files-list progress' ).length === 0 );
+	check( 'the buttons of the save are free once more, and a file that was chosen is no change of the form that is not saved', inMain( w, '#expense-save' )[0].disabled === false && inMain( w, '#expense-next' )[0].disabled === false );
+	// the files that were sent are no change of the form that is not saved: leaving the entry asks nothing; a text typed as well is one, and asks
+	w.location.hash = '#expenses';
+	await settle();
+	check( 'files that were sent for an entry that exists are no change that is not saved: the page leaves the entry with no question', w.dialogs.length === 0 && w.location.hash === '#expenses' );
+	const typed = FILED();
+	const tw = open( { hash : '#expense-1', answers : typed.answers } );
+	await settle();
+	type( inMain( tw, '#f-subject' )[0], 'Changed' );
+	pick( tw, [ PDF( 'one.pdf', 4000 ) ] );
+	await settle();
+	tw.location.hash = '#expenses';
+	await settle();
+	check( 'a text typed before a file was chosen is still a change that is not saved: leaving the entry asks', tw.dialogs.length === 1 && tw.location.hash !== '#expenses' );
+	w.location.hash = '#expense-1';
+	await settle();
+	submit( w );
+	await settle();
+	check( 'a save after the files names the version the last file answered, so that the entry is not refused as one that was changed elsewhere', w.all( 'crm-expenses/save' ).length === 1 && w.last( 'crm-expenses/save' ).data.version === 5 && w.last( 'crm-expenses/save' ).data.id === 1 );
+
+	// a file the page can refuse is refused before it is sent
+	const rf = FILED();
+	rf.store.entry = entry( 1, { files : [], version : 3 } );
+	const r = open( { hash : '#expense-1', answers : rf.answers } );
+	await settle();
+	pick( r, [ { name : 'photo.heic', type : 'image/heic', size : 3000 }, PDF( 'big.pdf', LIMIT + 1 ), PDF( 'empty.pdf', 0 ), { name : 'drawing.svg', type : 'image/svg+xml', size : 800 } ] );
+	await settle();
+	check( 'a format the package does not take, a file over the limit and a file with no bytes are refused where they are chosen: nothing is sent, each says why - the limit in megabytes at the file that is too large - and can be left out', r.uploads.length === 0 && rowsOf( r ).length === 4
+		&& hasText( rowsOf( r )[0], texts['exp.file-refuse-type'] ) && hasText( rowsOf( r )[1], say( 'error.crm_expenses_file_too_large', '1,9' ) ) && hasText( rowsOf( r )[2], texts['exp.file-refuse-empty'] ) && hasText( rowsOf( r )[3], texts['exp.file-refuse-type'] )
+		&& rowsOf( r ).every( function( node ) { return all( node, 'button' ).length === 1 } ) && textOf( inMain( r, '#f-files-left' )[0] ) === say( 'exp.files-left', 5 ) );
+	click( r, all( rowsOf( r )[0], 'button' )[0] );
+	check( 'a refused file leaves the list with its button', rowsOf( r ).length === 3 );
+
+	const many = FILED();
+	many.store.entry = entry( 1, { files : [ STORED( 21 ), STORED( 22 ), STORED( 23 ), STORED( 24 ) ], version : 3 } );
+	const m = open( { hash : '#expense-1', answers : many.answers } );
+	await settle();
+	pick( m, [ PDF( 'a.pdf' ), PDF( 'b.pdf' ) ] );
+	await settle();
+	check( 'an entry takes five: the file that is one too many is refused with the number, the other is sent, and the field says there is no room left', m.uploads.length === 1 && m.uploads[0].file.name === 'a.pdf' && hasText( rowsOf( m )[5], say( 'exp.file-refuse-count', 5 ) )
+		&& textOf( inMain( m, '#f-files-left' )[0] ) === say( 'exp.files-full', 5 ) && inMain( m, '#f-files' )[0].disabled === true );
+
+	// the three answers of a file that is too large are one sentence with the limit - never the session -, and the session is the session
+	const big = [ [ 'post_too_large', [ 2 ], '2' ], [ 'upload_too_large', [ 8 ], '8' ], [ 'crm_expenses_file_too_large', [ 1.9 ], '1,9' ] ];
+
+	for( const one of big ) {
+
+		const t = FILED( { 'crm-expenses/file-add' : function() { return [ 413, { error : 'x', code : one[0], params : one[1] } ] } } );
+		const lw = open( { hash : '#expense-1', answers : t.answers } );
+		await settle();
+		pick( lw, [ PDF( 'a.pdf', 1000 ) ] );
+		await settle();
+		check( 'a 413 "'+ one[0]+ '" is said as a file that is too large, with its limit, at the file, with no dialog of the session and no new reading of the page, and the file is not offered once more', hasText( rowsOf( lw )[1], say( 'error.crm_expenses_file_too_large', one[2] ) ) && lw.dialogs.length === 0 && lw.reloads.length === 0
+			&& rowsOf( lw )[1].dataset.state === 'refused' && all( rowsOf( lw )[1], 'button' ).length === 1 );
+	}
+
+	const lost = open( { hash : '#expense-1', answers : FILED( { 'crm-expenses/file-add' : function() { return [ 401, { error : 'x', code : 'session' } ] } } ).answers } );
+	await settle();
+	pick( lost, [ PDF( 'a.pdf', 1000 ) ] );
+	await settle();
+	check( 'a session that ended says so in the dialog of the page, and the file stays to be sent once more', lost.dialogs.length === 1 && rowsOf( lost )[1].dataset.state === 'failed' && all( rowsOf( lost )[1], 'button' ).length === 2 );
+	const stale = open( { hash : '#expense-1', answers : FILED( { 'crm-expenses/file-add' : function() { return [ 403, { error : 'x', code : 'csrf' } ] } } ).answers } );
+	await settle();
+	pick( stale, [ PDF( 'a.pdf', 1000 ) ] );
+	await settle();
+	check( 'a token that is stale reads the page anew once', stale.reloads.length === 1 && stale.storage['crm-expenses-csrf-reload'] === '1' );
+	const down = open( { hash : '#expense-1', answers : FILED( { 'crm-expenses/file-add' : function() { return 'offline' } } ).answers } );
+	await settle();
+	pick( down, [ PDF( 'a.pdf', 1000 ) ] );
+	await settle();
+	check( 'a request that did not arrive says there is no connection, and the file can be sent once more - and goes, with the version the entry has', hasText( rowsOf( down )[1], texts['error.offline'] ) );
+
+	const retry = FILED();
+	let failing = true;
+	retry.answers['crm-expenses/file-add'] = ( function( inner ) { return function( data, file ) { return failing === true ? [ 500, { error : 'x', code : 'crm_expenses_file_write' } ] : inner( data, file ) } }( retry.answers['crm-expenses/file-add'] ) );
+	const rt = open( { hash : '#expense-1', answers : retry.answers } );
+	await settle();
+	pick( rt, [ PDF( 'a.pdf', 1000 ) ] );
+	await settle();
+	check( 'a file that did not arrive says why in the words of the server\'s code and offers to be sent once more', hasText( rowsOf( rt )[1], texts['error.crm_expenses_file_write'] ) && all( rowsOf( rt )[1], 'button' ).map( function( node ) { return textOf( node ) } ).join() === [ texts['exp.file-retry'], texts['exp.file-drop'] ].join() );
+	failing = false;
+	click( rt, all( rowsOf( rt )[1], 'button' )[0] );
+	await settle();
+	check( 'sent once more, it arrives and takes its place among the files', rt.uploads.length === 2 && same( rt.uploads[1].data, { id : 1, version : 3 } ) && rowsOf( rt ).length === 2 && rowsOf( rt )[1].dataset.file !== null );
+
+	// the entry that was changed elsewhere: the form says what is stored, and the file is left to be sent once more
+	const clash = open( { hash : '#expense-1', answers : FILED( { 'crm-expenses/file-add' : function() { return [ 409, { error : 'x', code : 'crm_expenses_changed', entry : entry( 1, { version : 9, subject : 'Elsewhere' } ) } ] } } ).answers } );
+	await settle();
+	pick( clash, [ PDF( 'a.pdf', 1000 ) ] );
+	await settle();
+	check( 'an entry that was changed elsewhere shows what is stored and the two ways on, as a save does; the file waits to be sent once more', inMain( clash, '#expense-conflict .btn' ).length === 2 && hasText( inMain( clash, '#expense-conflict' )[0], 'Elsewhere' ) && rowsOf( clash )[1].dataset.state === 'failed' );
+
+	// removing a file
+	const removal = FILED();
+	let handed = true;
+	removal.answers['crm-expenses/file-remove'] = ( function( inner ) { return function( data ) { return handed === true ? [ 409, { error : 'x', code : 'crm_expenses_handed_over' } ] : inner( data ) } }( removal.answers['crm-expenses/file-remove'] ) );
+	const rm = open( { hash : '#expense-1', answers : removal.answers } );
+	await settle();
+	click( rm, all( rowsOf( rm )[0], 'button' )[0] );
+	check( 'a file is not removed without a question: the title names it, the sentence says it cannot be undone', rm.dialogs.length === 1 && hasText( rm.dialogs[0], say( 'exp.file-remove-title', 'stored-21.pdf' ) ) && hasText( rm.dialogs[0], texts['exp.file-remove-text'] ) && rm.all( 'crm-expenses/file-remove' ).length === 0 );
+	yes( rm );
+	await settle();
+	check( 'a file of a year that was handed over stays, and the sentence says why; the entry keeps its version', rm.all( 'crm-expenses/file-remove' ).length === 1 && same( rm.last( 'crm-expenses/file-remove' ).data, { id : 1, file : 21, version : 3 } ) && rowsOf( rm ).length === 1 && textOf( rm.toast ) === texts['error.crm_expenses_handed_over'] );
+	handed = false;
+	click( rm, all( rowsOf( rm )[0], 'button' )[0] );
+	yes( rm );
+	await settle();
+	check( 'a file that is removed leaves the list, the entry has room for it once more and the form goes on with the version of the answer', rowsOf( rm ).length === 0 && textOf( inMain( rm, '#f-files-left' )[0] ) === say( 'exp.files-left', 5 ) && textOf( rm.toast ) === texts['exp.file-removed'] );
+	submit( rm );
+	await settle();
+	check( 'the save after the removal names the new version', rm.last( 'crm-expenses/save' ).data.version === 4 );
+
+	// the name of a file is text; a picture has its small view on the route; a PDF has none
+	const names = FILED();
+	names.store.entry = entry( 1, { files : [ STORED( 21, { name : '<img src=x onerror=alert(1)>.pdf' } ), STORED( 22, { type : 'jpg', name : 'photo.jpg' } ), STORED( 23, { type : 'xml', name : 'invoice.xml' } ) ], version : 3 } );
+	const nw = open( { hash : '#expense-1', answers : names.answers } );
+	await settle();
+	check( 'the name of a file is shown as text, never as markup; a picture has a small view that is the route of the file and a PDF and an XML invoice have none; every kind is named', rowsOf( nw ).length === 3 && all( rowsOf( nw )[0], '.attach-name' )[0].children.length === 0 && all( rowsOf( nw )[0], '.attach-name' )[0].textContent === '<img src=x onerror=alert(1)>.pdf'
+		&& inMain( nw, '#f-files-list img' ).length === 1 && inMain( nw, '#f-files-list img' )[0].src === '/crm/receipt/22' && inMain( nw, '#f-files-list img' )[0].getAttribute( 'alt' ) === '' && inMain( nw, '#f-files-list img.attach-thumb' ).length === 1
+		&& hasText( rowsOf( nw )[1], texts['exp.file-type-image'] ) && hasText( rowsOf( nw )[2], texts['exp.file-type-xml'] ) );
+
+	// a new entry: saved first, then each file with the id and the version of the saved entry
+	const flow = function( over ) {
+
+		const filed = FILED( Object.assign( {
+			'crm-expenses/save' : function( data ) { return [ 200, { entry : entry( 9, { version : 1, kind : data.kind, paid_on : data.paid_on, category : data.category, subject : data.subject, party : data.party, files : [] } ), created : true } ] },
+			'crm-expenses/get' : function( data ) { return [ 200, { entry : filed.store.entry } ] },
+		}, over || {} ) );
+
+		filed.store.entry = entry( 9, { version : 1, files : [] } );
+
+		return filed;
+	};
+	const n = flow();
+	const nr = open( { hash : '#expense-new', answers : n.answers } );
+	await settle();
+	fillIn( nr );
+	pick( nr, [ PDF( 'one.pdf', 4000 ), PDF( 'two.pdf', 5000 ) ] );
+	await settle();
+	check( 'on a new entry nothing is sent before the save: the files wait in the list and say so', nr.uploads.length === 0 && rowsOf( nr ).length === 2 && hasText( rowsOf( nr )[0], texts['exp.file-wait-save'] ) );
+	submit( nr );
+	await settle();
+	check( 'the entry is saved first - the same save as without files, with no file in it - and then each file goes to it, one at a time, with the id of the entry and the version the answer before gave; then the page goes to the list', nr.all( 'crm-expenses/save' ).length === 1 && Object.keys( nr.last( 'crm-expenses/save' ).data ).indexOf( 'files' ) === -1
+		&& nr.uploads.length === 2 && same( nr.uploads[0].data, { id : 9, version : 1 } ) && same( nr.uploads[1].data, { id : 9, version : 2 } ) && nr.sent().indexOf( 'crm-expenses/save' ) < nr.sent().length && nr.location.hash === '#expenses' );
+
+	const half = flow();
+	let count = 0;
+	half.answers['crm-expenses/file-add'] = ( function( inner ) { return function( data, file ) { return ++count === 2 ? [ 500, { error : 'x', code : 'crm_expenses_file_write' } ] : inner( data, file ) } }( half.answers['crm-expenses/file-add'] ) );
+	const hw = open( { hash : '#expense-new', answers : half.answers } );
+	await settle();
+	fillIn( hw );
+	pick( hw, [ PDF( 'one.pdf', 4000 ), PDF( 'two.pdf', 5000 ) ] );
+	submit( hw );
+	await settle();
+	check( 'where a file does not arrive the entry stands and its screen opens: it says which file is missing and why, the one that arrived is attached, and the missing one can be sent once more', hw.location.hash === '#expense-9' && hw.all( 'crm-expenses/save' ).length === 1 && rowsOf( hw ).length === 2
+		&& rowsOf( hw )[0].dataset.file !== null && rowsOf( hw )[1].dataset.state === 'failed' && hasText( rowsOf( hw )[1], 'two.pdf' ) && hasText( rowsOf( hw )[1], texts['error.crm_expenses_file_write'] )
+		&& hasText( inMain( hw, '#f-files-note' )[0], say( 'exp.files-missing', 'B2026-0009' ) ) );
+	click( hw, all( rowsOf( hw )[1], 'button' )[0] );
+	await settle();
+	check( 'the file that was missing is sent from there, to the entry that was saved, and arrives', hw.uploads.length === 3 && same( hw.uploads[2].data, { id : 9, version : 2 } ) && rowsOf( hw ).every( function( node ) { return node.dataset.file !== null } ) );
+
+	const next = flow();
+	const nx = open( { hash : '#expense-new', answers : next.answers } );
+	await settle();
+	fillIn( nx );
+	pick( nx, [ PDF( 'one.pdf', 4000 ) ] );
+	click( nx, inMain( nx, '#expense-next' )[0] );
+	await settle();
+	check( 'Save and next keeps the flow: the entry is saved, the file goes, and the form is a new one with the field empty', nx.uploads.length === 1 && nx.location.hash === '#expense-new' && rowsOf( nx ).length === 0 && inMain( nx, '#f-amount' )[0].value === '' );
+
+	const none = flow();
+	const nn = open( { hash : '#expense-new', answers : none.answers } );
+	await settle();
+	fillIn( nn );
+	submit( nn );
+	await settle();
+	check( 'an entry with no file is saved as it was: no request for a file', nn.uploads.length === 0 && nn.location.hash === '#expenses' );
+
+	// a file that is chosen while another is on its way waits for it; a file is not taken while the entry is being saved
+	const slow = FILED();
+	const gate = hold();
+	let gated = true;
+	slow.answers['crm-expenses/file-add'] = ( function( inner ) { return function( data, file ) { return gated === true ? ( gated = false, gate.promise.then( function() { return inner( data, file ) } ) ) : inner( data, file ) } }( slow.answers['crm-expenses/file-add'] ) );
+	const sw = open( { hash : '#expense-1', answers : slow.answers } );
+	await settle();
+	pick( sw, [ PDF( 'one.pdf', 4000 ) ] );
+	await settle();
+	pick( sw, [ PDF( 'two.pdf', 5000 ) ] );
+	await settle();
+	check( 'a file chosen while another is on its way waits for it: one request is out, the second is not sent in parallel', sw.uploads.length === 1 && hasText( rowsOf( sw )[2], texts['exp.file-wait'] ) );
+	gate.release();
+	await settle();
+	check( 'and goes after it, with the version the first answered', sw.uploads.length === 2 && same( sw.uploads[1].data, { id : 1, version : 4 } ) );
+
+	const lockedSave = hold();
+	const ls = open( { hash : '#expense-1', answers : answers( { 'crm-expenses/get' : function() { return [ 200, { entry : entry( 1, { files : [ STORED( 21 ) ], version : 3 } ) } ] }, 'crm-expenses/save' : function() { return lockedSave.promise.then( function() { return [ 400, { error : 'x', code : 'crm_expenses_text', field : 'subject', params : [ 200 ] } ] } ) } } ) } );
+	await settle();
+	submit( ls );
+	await settle();
+	check( 'while the entry is being saved the field takes no file: a file chosen then would go to an entry that the page is about to leave', inMain( ls, '#f-files' )[0].disabled === true );
+	lockedSave.release();
+	await settle();
+	check( 'a save that is refused leaves the entry open and the field takes files once more', inMain( ls, '#f-files' )[0].disabled === false && inMain( ls, '#expense-form' ).length === 1 );
+
+	// a new entry: a file that cannot go is refused where it is chosen, before any save
+	const early = open( { hash : '#expense-new', answers : flow().answers } );
+	await settle();
+	pick( early, [ { name : 'photo.heic', type : 'image/heic', size : 3000 }, PDF( 'big.pdf', LIMIT + 1 ) ] );
+	check( 'on a new entry a file that cannot go is refused at the choice and says why: it does not wait for the save to be told', rowsOf( early ).length === 2 && rowsOf( early ).every( function( node ) { return node.dataset.state === 'refused' } ) && hasText( rowsOf( early )[0], texts['exp.file-refuse-type'] ) && early.uploads.length === 0 && early.all( 'crm-expenses/save' ).length === 0 );
+
+	// a file that is turned away before the save: the entry is saved all the same and its screen names the file that is not attached
+	const turned = flow();
+	const tr = open( { hash : '#expense-new', answers : turned.answers } );
+	await settle();
+	fillIn( tr );
+	pick( tr, [ { name : 'photo.heic', type : 'image/heic', size : 3000 } ] );
+	submit( tr );
+	await settle();
+	check( 'an entry whose only file was turned away at the choice is saved and its screen opens: it names the file that is not attached and why, and says the entry is saved', tr.all( 'crm-expenses/save' ).length === 1 && tr.uploads.length === 0 && tr.location.hash === '#expense-9'
+		&& rowsOf( tr ).length === 1 && rowsOf( tr )[0].dataset.state === 'refused' && hasText( rowsOf( tr )[0], 'photo.heic' ) && hasText( rowsOf( tr )[0], texts['exp.file-refuse-type'] ) && hasText( inMain( tr, '#f-files-note' )[0], say( 'exp.files-missing', 'B2026-0009' ) ) && textOf( tr.toast ) === say( 'exp.files-missing', 'B2026-0009' ) );
+	const turnedNext = flow();
+	const tn = open( { hash : '#expense-new', answers : turnedNext.answers } );
+	await settle();
+	fillIn( tn );
+	pick( tn, [ PDF( 'big.pdf', LIMIT + 1 ) ] );
+	click( tn, inMain( tn, '#expense-next' )[0] );
+	await settle();
+	check( 'Save and next stays on the entry where a file was turned away, so that the attachment can be sent later: the file is listed, and the form is not a new one', tn.location.hash === '#expense-9' && rowsOf( tn ).length === 1 && hasText( rowsOf( tn )[0], say( 'error.crm_expenses_file_too_large', '1,9' ) ) && inMain( tn, '#f-amount' )[0].value !== '' );
+	const turnedOne = FILED();
+	const to = open( { hash : '#expense-1', answers : turnedOne.answers } );
+	await settle();
+	pick( to, [ { name : 'photo.heic', type : 'image/heic', size : 3000 } ] );
+	submit( to );
+	await settle();
+	check( 'the same for an entry that exists: saved, and its screen names the file that was turned away', to.all( 'crm-expenses/save' ).length === 1 && to.location.hash === '#expense-1' && rowsOf( to ).some( function( node ) { return node.dataset.state === 'refused' && hasText( node, 'photo.heic' ) } ) );
+
+	// the field is emptied after a choice, so that the same file can be chosen once more
+	const second = open( { hash : '#expense-new', answers : flow().answers } );
+	await settle();
+	pick( second, [ PDF( 'one.pdf', 4000 ) ] );
+	check( 'the file field is emptied after a choice: the same file chosen once more is a new choice', inMain( second, '#f-files' )[0].value === '' );
+
+	// a failed file offered for another try, and a drop, while the entry is being saved
+	const busy = FILED( { 'crm-expenses/file-add' : function() { return [ 500, { error : 'x', code : 'crm_expenses_file_write' } ] } } );
+	const pause = hold();
+	busy.answers['crm-expenses/save'] = function() { return pause.promise.then( function() { return [ 400, { error : 'x', code : 'crm_expenses_text', field : 'subject', params : [ 200 ] } ] } ) };
+	const bw = open( { hash : '#expense-1', answers : busy.answers } );
+	await settle();
+	pick( bw, [ PDF( 'a.pdf', 1000 ) ] );
+	await settle();
+	check( 'a file that did not arrive waits as failed', rowsOf( bw )[1].dataset.state === 'failed' && bw.uploads.length === 1 );
+	submit( bw );
+	await settle();
+	click( bw, all( rowsOf( bw )[1], 'button' )[0] );
+	await settle();
+	check( 'a file offered for another try while the entry is being saved is not sent before the save is over', bw.uploads.length === 1 );
+	let stopped = false;
+	fire( inMain( bw, '.attach-drop' )[0], 'dragover', { preventDefault : function() { stopped = true } } );
+	fire( inMain( bw, '.attach-drop' )[0], 'drop', { preventDefault : function() {}, dataTransfer : { files : [ PDF( 'dropped.pdf', 1000 ) ] } } );
+	await settle();
+	check( 'a file dropped on the field while it is shut is not taken, and the drag is not accepted', stopped === false && rowsOf( bw ).length === 2 && bw.uploads.length === 1 );
+	pause.release();
+	await settle();
+
+	// the list: the mark, the chip
+	const withFiles = [ entry( 1, { files : [ STORED( 21 ) ] } ), entry( 2, { kind : 'income', category : 'income', files : [ STORED( 22 ), STORED( 23 ) ] } ), entry( 4, { category : 'hospitality', share : 70 } ) ];
+	const lst = open( { hash : '#expenses', answers : answers( {}, withFiles ) } );
+	await settle();
+	check( 'a row of the list that has a file carries the mark, which a reader of the screen hears as the words for one file or for several; a row with none carries none', inMain( lst, '#expenses-list .clip' ).length === 1 && inMain( lst, '#expenses-list .clip' )[0].getAttribute( 'aria-label' ) === texts['exp.has-file'] && inMain( lst, '#expenses-list .clip' )[0].getAttribute( 'role' ) === 'img' );
+	click( lst, inMain( lst, '#expenses-tabs button' )[1] );
+	await settle();
+	check( 'the mark of several files says how many', inMain( lst, '#expenses-list .clip' ).length === 1 && inMain( lst, '#expenses-list .clip' )[0].getAttribute( 'aria-label' ) === say( 'exp.has-files', 2 ) );
+	const chip = inMain( lst, '#expenses-nofile' )[0];
+	check( 'the chip Without attachment is a button that is off, and the list asks for no filter', chip.getAttribute( 'aria-pressed' ) === 'false' && textOf( chip ) === texts['exp.filter-nofile'] && lst.all( 'crm-expenses/list' ).every( function( call ) { return call.data.files === undefined } ) );
+	const before = lst.all( 'crm-expenses/list' ).length;
+	click( lst, chip );
+	await settle();
+	check( 'the chip asks the server for the entries that have no file, in all three tabs, and says it is on', lst.all( 'crm-expenses/list' ).length === before + 3 && lst.all( 'crm-expenses/list' ).slice( before ).every( function( call ) { return call.data.files === 'none' } ) && inMain( lst, '#expenses-nofile' )[0].getAttribute( 'aria-pressed' ) === 'true' );
+	click( lst, inMain( lst, '#expenses-nofile' )[0] );
+	await settle();
+	check( 'a second press turns it off once more', inMain( lst, '#expenses-nofile' )[0].getAttribute( 'aria-pressed' ) === 'false' && lst.all( 'crm-expenses/list' ).slice( -3 ).every( function( call ) { return call.data.files === undefined } ) );
+
+	// a cancelled entry keeps its files in view and offers no way to change them
+	const voided = open( { hash : '#expense-3', answers : answers( {}, [ entry( 3, { state : 'void', version : 4, files : [ STORED( 31 ) ] } ) ] ) } );
+	await settle();
+	check( 'a cancelled entry lists its files with the link and no button to remove or to add', hasText( inMain( voided, '#expense-void' )[0], 'stored-31.pdf' ) && inMain( voided, '#expense-void a.attach-view' ).length === 1 && inMain( voided, '#expense-void button' ).length === 0 && inMain( voided, '#f-files' ).length === 0 );
+
+	// the picture is made smaller in the browser: the wiring, with the picture and the canvas as stand-ins (the real ones are measured in Chromium by the probe of the package)
+	const photo = function( over, file ) {
+		const filed = FILED();
+		const world_ = open( Object.assign( { hash : '#expense-2', answers : filed.answers, bitmap : { width : 4000, height : 3000 } }, over || {} ) );
+		return settle().then( function() { pick( world_, [ file ?? JPEG() ] ); return settle() } ).then( function() { return world_ } );
+	};
+	const big_ = await photo();
+	check( 'a photograph over the edge is read upright - the orientation of the picture is asked for - drawn on white ground at 2000 pixels on the long side as a JPEG of the quality of the rules, and the copy is what is sent, under the name of a JPEG',
+		big_.decoded.length === 1 && big_.decoded[0][1].imageOrientation === 'from-image' && big_.drawn.length === 1 && big_.drawn[0].width === 2000 && big_.drawn[0].height === 1500 && big_.drawn[0].type === 'image/jpeg' && big_.drawn[0].quality === 0.8
+		&& big_.drawn[0].ground === '#ffffff' && big_.drawn[0].calls.join() === 'fillRect,drawImage' && big_.uploads.length === 1 && big_.uploads[0].file.copy === true && big_.uploads[0].name === 'photo.jpg' );
+	const upright = await photo( { bitmap : { width : 3000, height : 4000 } } );
+	check( 'a picture that is upright after the orientation is drawn upright: the long side is the height', upright.drawn[0].width === 1500 && upright.drawn[0].height === 2000 );
+	const small = await photo( { bitmap : { width : 1000, height : 800 } }, JPEG( 'small.jpg', 100000 ) );
+	check( 'a picture that fits goes as it is: it is read, and not drawn a second time', small.drawn.length === 0 && small.uploads.length === 1 && small.uploads[0].file.name === 'small.jpg' && small.uploads[0].file.copy === undefined );
+	const shot = await photo( { bitmap : { width : 1170, height : 2532 } }, { name : 'shot.png', type : 'image/png', size : 1488840 } );
+	check( 'a screenshot that fits goes as it is, a PNG', shot.drawn.length === 0 && shot.uploads[0].file.name === 'shot.png' );
+	const wide = await photo( { bitmap : { width : 6000, height : 4000 } }, { name : 'shot.png', type : 'image/png', size : 3000000 } );
+	check( 'a PNG that does not fit becomes a JPEG on white ground at 2000 pixels', wide.drawn.length === 1 && wide.drawn[0].type === 'image/jpeg' && wide.drawn[0].width === 2000 && wide.drawn[0].ground === '#ffffff' && wide.uploads[0].name === 'shot.jpg' );
+	const over = await photo( { copy : LIMIT + 1 } );
+	check( 'a copy that is still over the limit is refused with the limit, and nothing is sent - there is no second pass', over.uploads.length === 0 && hasText( rowsOf( over )[1], say( 'error.crm_expenses_file_too_large', '1,9' ) ) );
+	const fitsButCopyNot = await photo( { copy : LIMIT + 1 }, JPEG( 'fits.jpg', 1000000 ) );
+	check( 'a copy that is over the limit is refused by the rule, there is no second pass - also where the original would have fitted', fitsButCopyNot.uploads.length === 0 && fitsButCopyNot.drawn.length === 1 && hasText( rowsOf( fitsButCopyNot )[1], say( 'error.crm_expenses_file_too_large', '1,9' ) ) );
+	const strict = await photo( { strictOption : true } );
+	check( 'a browser that refuses the orientation option reads the picture without it and the copy is drawn as before', strict.decoded.length === 2 && strict.decoded[1][1] === undefined && strict.drawn.length === 1 && strict.drawn[0].width === 2000 && strict.uploads.length === 1 && strict.uploads[0].file.copy === true );
+	const undecodable = await photo( { bitmap : null }, JPEG( 'odd.jpg', 900000 ) );
+	check( 'a picture the browser cannot read goes as it is where it fits: the server decides what it is', undecodable.drawn.length === 0 && undecodable.uploads.length === 1 && undecodable.uploads[0].file.name === 'odd.jpg' );
+	const undecodableBig = await photo( { bitmap : null } );
+	check( 'a picture the browser cannot read and that is over the limit is refused with the limit: no copy of nothing, nothing sent', undecodableBig.uploads.length === 0 && undecodableBig.drawn.length === 0 && hasText( rowsOf( undecodableBig )[1], say( 'error.crm_expenses_file_too_large', '1,9' ) ) );
+	const nothing = await photo( { copy : null }, JPEG( 'odd.jpg', 900000 ) );
+	check( 'a canvas that makes no copy leaves the original, never an empty one', nothing.uploads.length === 1 && nothing.uploads[0].file.name === 'odd.jpg' && nothing.uploads[0].file.copy === undefined );
+	const nobrowser = await photo( { bitmap : undefined }, JPEG( 'old.jpg', 900000 ) );
+	check( 'a browser that has no way to read a picture sends the original where it fits', nobrowser.uploads.length === 1 && nobrowser.uploads[0].file.name === 'old.jpg' );
+
+	// both languages: the screens of the files say no key as they are
+	for( const locale of [ 'de_DE', 'en_US' ] ) {
+
+		const lw = open( { hash : '#expense-1', locale : locale, answers : FILED( { 'crm-expenses/file-add' : function() { return [ 413, { error : 'x', code : 'post_too_large', params : [ 2 ] } ] } } ).answers } );
+		await settle();
+		pick( lw, [ PDF( 'a.pdf', 1000 ), { name : 'x.heic', type : 'image/heic', size : 5 } ] );
+		await settle();
+		check( 'the screen of the files in '+ locale+ ' shows no key as it is', shown( lw.main ).filter( function( one ) { return /(?:^|[^A-Za-z0-9])(?:exp|error)\.[a-z0-9_-]+/.test( one ) } ).length === 0 && shown( lw.main ).length > 12 );
+	}
+	}
 
 	// === F. both languages: no key is shown as it is
 	const raw = /(?:^|[^A-Za-z0-9])(?:exp|cat|error|division|form|page)\.[a-z0-9_-]+/;

@@ -87,6 +87,7 @@ namespace Nino\Modules {
 
 			Texts::add( $appData, __DIR__. '/Surface/text', $package );
 			Scripts::addStyle( $appData, 'crm-expenses.css', __DIR__. '/Surface/assets/crm-expenses.css', $package );
+			Scripts::add( $appData, 'crm-expenses-files.js', __DIR__. '/Surface/assets/crm-expenses-files.js', $package );
 			Scripts::add( $appData, 'crm-expenses.js', __DIR__. '/Surface/assets/crm-expenses.js', $package );
 			Data::add( $appData, [ Surface::class, 'data' ], $package );
 
