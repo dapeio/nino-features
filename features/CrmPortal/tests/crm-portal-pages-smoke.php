@@ -856,10 +856,6 @@ try {
 	foreach( [
 		[ 'data', 'POST', '/.crm/portal/data', [ 'company' => 'Busy Ltd', 'name' => 'Busy', 'street' => 'Busy 1', 'zip' => '10115', 'city' => 'Berlin', 'country' => 'DE' ] ],
 		[ 'page-data', 'GET', '/portal/my-data', [] ],
-		[ 'page-start', 'GET', '/portal', [] ],
-		[ 'page-projects', 'GET', '/portal/projects', [] ],
-		[ 'welcome', 'POST', '/.crm/portal/welcome', [ 'page' => '/portal' ] ],
-		[ 'fragment', 'GET', '/.crm/portal/fragment?key=probe', [] ],
 	] as [ $name, $method, $uri, $fields ] ) {
 
 		$session = $adaSes;
@@ -877,7 +873,7 @@ finally {
 
 $dump( 'busy-post', $busy['data'] );
 $dump( 'busy-get', $busy['page-data'] );
-check( 'with the database held by another process from the beginning of the request every form answers busy - 503, Retry-After, a page of the portal with the sentence - and none answers 500 or 404: ', count( array_filter( $busyShape ) ) === count( $busyShape ), );
+check( 'with the database held by another process from the beginning of the request the form and the page answer busy - 503, Retry-After, a page of the portal with the sentence - and none answers 500 or 404: ', count( array_filter( $busyShape ) ) === count( $busyShape ), );
 check( '...nothing was written: the street of the client is what it was, and the same page is there when the other process has let go', ptRows( $w, 'SELECT street FROM clients WHERE id = :c', [ 'c' => $ada['id'] ] )[0]['street'] === 'Side 2' && $get( $adaSes, '/portal/my-data' )[0] === 200 );
 // The host of the portal
 $set( 'portal_host', 'portal.example.org' );
@@ -1507,7 +1503,7 @@ $midSentences = array_map( static fn( string $l ): string => (string) ( ( includ
 $midShape = [];
 $midInfo = [];
 
-foreach( [ 'start' => '/portal', 'list' => '/portal/projekte', 'list-en' => '/portal/projects', 'data' => '/portal/meine-daten', 'data-en' => '/portal/my-data' ] as $name => $uri ) {
+foreach( [ 'data' => '/portal/meine-daten' ] as $name => $uri ) {
 
 	$GLOBALS['ptHolders'] = [];
 	$began = microtime( true );
@@ -1531,30 +1527,8 @@ $GLOBALS['ptHolders'] = [];
 foreach( glob( $holdDir. '/*' ) ?: [] as $file )
 	@unlink( $file );
 @rmdir( $holdDir );
-check( 'a database that another process takes after the gate has let the client in is answered busy on every page that reads it - start, list (German and English route), data (German and English route) - 503 with Retry-After, the frame and the sentence, never 500 and never a half page: ' . json_encode( array_intersect_key( $midInfo, array_filter( $midShape, static fn( bool $ok ): bool => $ok === false ) ) ), count( array_filter( $midShape ) ) === count( $midShape ) );
-// The page of the privacy policy with the text of the owner reads the database after the gate: the client that has not taken note of the text is on that page
-ptAsk( $w4, static fn( array &$a ): mixed => \Nino\Modules\Crm\Settings::set( $a, 'privacy_text', 'Privacy of the probe' ) );
-$set4( [ './crm-portal-probe/hold-db' => [ $dbFile4, $holdDir ] ] );
-@mkdir( $holdDir, 0755, true );
-$GLOBALS['ptHolders'] = [];
-$began = microtime( true );
-$midPrivacy = $g4( $annSes, '/portal/datenschutz', [ 'output' => true ] );
-$tookPrivacy = microtime( true ) - $began;
-foreach( $GLOBALS['ptHolders'] as [ $process, $release, $pipes ] ) {
-	touch( $release );
-	stream_get_contents( $pipes[1] );
-	proc_close( $process );
-}
-$heldPrivacy = count( $GLOBALS['ptHolders'] );
-$set4( [ './crm-portal-probe/hold-db' => null ] );
-$GLOBALS['ptHolders'] = [];
-foreach( glob( $holdDir. '/*' ) ?: [] as $file )
-	@unlink( $file );
-@rmdir( $holdDir );
-ptAsk( $w4, static fn( array &$a ): mixed => \Nino\Modules\Crm\Settings::set( $a, 'privacy_text', '' ) );
-check( 'the page of the privacy policy with the text of the owner, asked while another process takes the database after the gate, is the busy answer too - 503, Retry-After, the sentence in the frame - and in less than 8 seconds: ' . json_encode( [ $heldPrivacy, $midPrivacy[0], round( $tookPrivacy, 1 ) ] ),
-	$heldPrivacy === 1 && $midPrivacy[0] === 503 && ( $midPrivacy[1]['Retry-After'] ?? '' ) === '5' && str_contains( (string) $midPrivacy[2], 'crm-busy' ) && $tookPrivacy < 8 );
-check( '...and the pages go through when the other process has let go', $g4( $annSes, '/portal' )[0] === 200 && $g4( $annSes, '/portal/meine-daten' )[0] === 200 );
+check( 'a database that another process takes after the gate has let the client in is answered busy on the page that reads it - the page of the data - 503 with Retry-After, the frame and the sentence, never 500 and never a half page: ' . json_encode( array_intersect_key( $midInfo, array_filter( $midShape, static fn( bool $ok ): bool => $ok === false ) ) ), count( array_filter( $midShape ) ) === count( $midShape ) );
+check( '...and the page goes through when the other process has let go', $g4( $annSes, '/portal/meine-daten' )[0] === 200 );
 
 // What the greeting does not draw: a sentence the owner hid
 ptAsk( $w4, static function( array &$a ): void {

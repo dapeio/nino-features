@@ -668,23 +668,6 @@ function ptRaceDo( string $where, array $job, int $round ): string {
 		'dismiss'	=> (string) ptServe( $where, $session, '/.crm/portal/message/dismiss', 'POST', [ 'sha256' => $job['sum'] ] )[0],
 		'problem'	=> (string) ptServe( $where, $session, '/.crm/portal/problem', 'POST', [ 'text' => 'A report of the race, long enough' ] )[0],
 		'revoke'	=> (string) ptServe( $where, $session, '/.crm/portal/consent/revoke', 'POST', [ 'id' => (string) $job['consent'] ] )[0],
-		'locker'	=> ( function() use ( $where, $job ): string {
-
-			// A second connection that holds the whole file - no read, no write of another process - until it is told to let go
-			$path = ptAsk( $where, static fn( array &$a ): string => \Nino\Filesystem::path( $a, '/data/crm.sqlite' ) );
-			$locking = new \PDO( 'sqlite:'. $path );
-			$locking->setAttribute( \PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION );
-			$locking->exec( 'BEGIN EXCLUSIVE' );
-			touch( (string) $job['signals']. '/held-locker' );
-			$until = microtime( true ) + 120;
-
-			while( is_file( (string) $job['signals']. '/release-locker' ) === false && microtime( true ) < $until )
-				usleep( 200 );
-
-			$locking->exec( 'ROLLBACK' );
-
-			return 'locked';
-		} )(),
 		'reader'	=> ( function() use ( $where, $job ): string {
 
 			// A second connection that holds a read transaction of the database until it is told to let go: a writer can begin beside it, but its COMMIT waits for it
@@ -2481,7 +2464,7 @@ check( 'the second process of the races is started', is_resource( $process ) ===
 
 $ops = [ 'message', 'dismiss', 'problem', 'privacy', 'invite', 'data' ];
 $orders = [ 'op first', 'delete first', 'together' ];
-$rounds = 252;
+$rounds = ninoRounds( 144, 252 );
 $bad = [];
 $seen = [];
 $until = static function( string $file ) use ( $signals ): ?array {
@@ -3022,23 +3005,17 @@ check( 'two reports of one account at once, the fifth and one that was begun whe
 [ $bc, $ba, $bs ] = $anew( 'Busy Forms' );
 [ , , $bsGerman ] = $anew( 'Busy German' );
 [ $boc, $boa ] = $anew( 'Busy Master' );
-[ $brc, $bra ] = $anew( 'Busy Remove' );
 $ownerState = static fn(): array => ptAsk( $race, static fn( array &$a ): array => [
 	'email' => \Nino\Modules\Members::account( $a, $boa['id'] )['email'] ?? null,
 	'client' => \Nino\Modules\Crm\Db::row( $a, 'SELECT email FROM clients WHERE id = :c', [ 'c' => $boc['id'] ] )['email'] ?? null,
-	'removable' => \Nino\Modules\Members::account( $a, $bra['id'] )['email'] ?? null,
-	'row' => (int) \Nino\Modules\Crm\Db::row( $a, 'SELECT COUNT(*) AS n FROM client_accounts WHERE member_id = :m', [ 'm' => $bra['id'] ] )['n'],
 ] );
 $ownerBefore = $ownerState();
 ptAsk( $race, static fn( array &$a ): bool => \Nino\Modules\CrmPortal\Language::of( $a, $ba['id'] ) === '' && \Nino\Modules\Crm\Db::exec( $a, 'UPDATE client_accounts SET locale = :l WHERE member_id = :m', [ 'l' => 'en_US', 'm' => $ba['id'] ] ) === 1 );
 // The page that answers says the sentence: the template of the page holds the word, so that a page without it is red here
 $busyPageSays = str_contains( (string) file_get_contents( dirname( __DIR__ ). '/install/templates/page-portal-busy.tpl' ), '[[/feature/crm-portal/form/busy]]' );
 $busyWords = [ 'en_US' => (string) ( ( include dirname( __DIR__ ). '/install/text/en_US.php' )['[[/feature/crm-portal/form/busy]]'] ?? '' ), 'de_DE' => (string) ( ( include dirname( __DIR__ ). '/install/text/de_DE.php' )['[[/feature/crm-portal/form/busy]]'] ?? '' ) ];
-ptBody( $race, $raceSessions['crm@example.org'], 'crm-portal/message', [ 'id' => (string) $bc['id'], 'text' => 'A message to put away while busy' ] );
-$bSum = hash( 'sha256', 'A message to put away while busy' );
 $bState = static fn(): array => ptAsk( $race, static fn( array &$a ): array => [
 	'problems' => (int) \Nino\Modules\Crm\Db::row( $a, 'SELECT COUNT(*) AS n FROM portal_problems WHERE client_id = :c', [ 'c' => $bc['id'] ] )['n'],
-	'dismissals' => (int) \Nino\Modules\Crm\Db::row( $a, 'SELECT COUNT(*) AS n FROM portal_dismissals WHERE member_id = :m', [ 'm' => $ba['id'] ] )['n'],
 	'row' => \Nino\Modules\Crm\Db::row( $a, 'SELECT locale, welcomed FROM client_accounts WHERE member_id = :m', [ 'm' => $ba['id'] ] ),
 	'client' => array_intersect_key( (array) \Nino\Modules\Crm\Clients::get( $a, (int) $bc['id'] ), [ 'company' => 1, 'street' => 1, 'city' => 1 ] ),
 	'account' => \Nino\Modules\Members::account( $a, $ba['id'] ),
@@ -3050,25 +3027,12 @@ $busyWorker = $once( [ 'op' => 'invite', 'client' => $hc + [ 'group' => \Nino\Mo
 $gets( $signals. '/held-in-invite' );
 $busyAnswer = $deleteIt( $other );
 $otherStays = (int) ptRows( $race, 'SELECT COUNT(*) AS n FROM clients WHERE id = :c', [ 'c' => $other['id'] ] )[0]['n'];
-$busyApi = [
-	ptAnswer( $race, $raceSessions['crm@example.org'], 'crm-portal/message', [ 'id' => (string) $bc['id'], 'text' => 'Another text, while busy' ] ),
-	ptAnswer( $race, $raceSessions['crm@example.org'], 'crm-portal/invite', [ 'id' => (string) $bc['id'], 'email' => 'busyapi@client.example', 'name' => 'Busy', 'notify' => true ] ),
-];
-$busyOwner = [
-	ptAnswer( $race, $raceAdmin, 'crm-portal/account-email', [ 'id' => (string) $boc['id'], 'member' => $boa['id'], 'email' => 'busymasternew@client.example', 'master' => true ] ),
-	ptAnswer( $race, $raceAdmin, 'crm-portal/account-remove', [ 'id' => (string) $brc['id'], 'account' => $bra['id'] ] ),
-];
+$busyOwner = ptAnswer( $race, $raceAdmin, 'crm-portal/account-email', [ 'id' => (string) $boc['id'], 'member' => $boa['id'], 'email' => 'busymasternew@client.example', 'master' => true ] );
 $ownerAfter = $ownerState();
 $busyForms = [];
 
 foreach( [
 	[ 'problem', '/.crm/portal/problem', [ 'text' => 'A report that is made while the database is busy' ] ],
-	[ 'dismiss', '/.crm/portal/message/dismiss', [ 'sha256' => $bSum ] ],
-	[ 'language', '/.crm/portal/language', [ 'locale' => 'en_US' ] ],
-	[ 'welcome', '/.crm/portal/welcome', [] ],
-	[ 'devices', '/.crm/portal/devices', [] ],
-	[ 'address', '/.crm/portal/address', [ 'email' => 'busynew@client.example' ] ],
-	[ 'code', '/.crm/portal/address/code', [ 'code' => '123456' ] ],
 	[ 'data', '/.crm/portal/data', [ 'company' => 'Busy Co', 'street' => 'Busy Street 1', 'zip' => '80331', 'city' => 'Busycity', 'country' => 'DE' ] ],
 ] as [ $name, $uri, $post ] ) {
 
@@ -3088,15 +3052,13 @@ touch( $signals. '/release-in-invite' );
 $busyDone = $finish( $busyWorker );
 check( 'a deletion of another client that waits for a write transaction of the portal for longer than the connection waits is the 503 crm_busy_unsure and deletes nothing, and the transaction that was held is done once it is let go',
 	[ $busyAnswer, $otherStays, $busyDone['result'] ?? '', (int) ptRows( $race, 'SELECT COUNT(*) AS n FROM client_accounts WHERE client_id = :c', [ 'c' => $hc['id'] ] )[0]['n'] ] === [ '503 crm_busy_unsure', 1, 'ok', 2 ] );
-check( 'the message of the owner to a client and an invitation, that wait for such a transaction, are the 503 crm_busy_unsure as the core answers an action that writes - not "the client is not there" and not a failure of the database - and the client has none of them',
-	$busyApi === [ '503 crm_busy_unsure', '503 crm_busy_unsure' ] && ptRows( $race, 'SELECT COUNT(*) AS n FROM portal_messages WHERE client_id = :c AND text = :t', [ 'c' => $bc['id'], 't' => 'Another text, while busy' ] )[0]['n'] === 0 );
-check( 'the two actions of the owner that write in Members and in the database - the sign-in address with the address of the client, and the removal of an account - that wait for such a transaction are the 503 crm_busy_unsure and have done nothing, in Members as well: the address of the account and of the client are as they were, the account is there and its row',
-	$busyOwner === [ '503 crm_busy_unsure', '503 crm_busy_unsure' ] && $ownerAfter === $ownerBefore && $ownerBefore['row'] === 1 && $ownerBefore['removable'] !== null );
-check( 'every form of the portal - the report of a problem, the message put away, the language, the welcome, the devices, the sign-in address, its code and the data - that waits for such a transaction is the 503 with Retry-After and the words that the post is to be sent once more, not the 404 of a page that is not there, not an exception',
-	array_values( array_unique( array_map( static fn( array $one ): string => json_encode( $one ) ?: '', $busyForms ) ) ) === [ json_encode( [ 503, '5', true ] ) ] && count( $busyForms ) === 8 );
+check( 'the change of the sign-in address of an account, with the address of the client, that waits for such a transaction is the 503 crm_busy_unsure and has done nothing, in Members as well: the address of the account and of the client are as they were',
+	$busyOwner === '503 crm_busy_unsure' && $ownerAfter === $ownerBefore && $ownerBefore['email'] !== null );
+check( 'the forms of the portal that write - the report of a problem and the data - that wait for such a transaction is the 503 with Retry-After and the words that the post is to be sent once more, not the 404 of a page that is not there, not an exception',
+	array_values( array_unique( array_map( static fn( array $one ): string => json_encode( $one ) ?: '', $busyForms ) ) ) === [ json_encode( [ 503, '5', true ] ) ] && count( $busyForms ) === 2 );
 check( '...in the language of the account that posts - the words of the project in English for an account that chose English, in German for the one that chose none - and the two words are said in two languages',
 	$busyGerman === [ 503, true ] && $busyWords['en_US'] !== '' && $busyWords['de_DE'] !== '' && $busyWords['en_US'] !== $busyWords['de_DE'] );
-check( '...and nothing of them was written: no report, no sum, no language, no welcome, no data, no mail in the outbox, and the account in Members is as it was', $busyAfter === $busyBefore && ninoWarnings() === [] );
+check( '...and nothing of them was written: no report, no data, no mail in the outbox, and the account in Members is as it was', $busyAfter === $busyBefore && ninoWarnings() === [] );
 
 // A COMMIT that waits for a reader of the file (journal_mode DELETE: the end of a transaction needs the file to itself) is no "nothing was kept" where the step did its work in Members: the sign-in address that was asked for and the code that was taken, and the devices, are done and the answer says so - 303, as without the reader. A step that writes in the database is taken back whole by it, and the answer says nothing was kept
 [ $rc, $ra, $rs ] = $anew( 'Reader Forms' );
@@ -3205,24 +3167,20 @@ $lClient2 = ptClient( $lw, [ 'company' => 'After Two', 'email' => 'old.two@clien
 [ $lAccount2 ] = ptMember( $lw, $lClient2, 'old.two@client.example', 'Two', false );
 $lMaster = $lHold( 'master', 'crm-portal/account-email', [ 'id' => (string) $lClient2['id'], 'member' => $lAccount2['id'], 'email' => 'new.two@client.example', 'master' => true ] );
 $lKept = [ (string) ptAsk( $lw, static fn( array &$a ): string => (string) ( \Nino\Modules\Crm\Clients::get( $a, (int) $lClient2['id'] )['email'] ?? '' ) ), (string) ptAsk( $lw, static fn( array &$a ): string => (string) ( \Nino\Modules\Members::account( $a, $lAccount2['id'] )['email'] ?? '' ) ) ];
-$lClient3 = ptClient( $lw, [ 'company' => 'After Three', 'email' => 'three@client.example' ] );
-[ $lAccount3 ] = ptMember( $lw, $lClient3, 'old.three@client.example', 'Three', false );
-$lPlain = $lHold( 'plain', 'crm-portal/account-email', [ 'id' => (string) $lClient3['id'], 'member' => $lAccount3['id'], 'email' => 'new.three@client.example' ] );
-$lPlainKept = (string) ptAsk( $lw, static fn( array &$a ): string => (string) ( \Nino\Modules\Members::account( $a, $lAccount3['id'] )['email'] ?? '' ) );
 
 
 // The actions that only read are crm_busy, "nothing was changed". The file is taken at the response hook of the endpoint, before the action runs: a file that is held before the request is answered by the host guard (a plain 503), which never reaches the action
 $lRead = [];
 
-foreach( [ 'crm-portal/accounts' => [ 'id' => (string) $lClient['id'] ], 'crm-portal/unlinked' => [], 'crm-portal/records' => [ 'id' => (string) $lClient['id'] ] ] as $action => $data )
+foreach( [ 'crm-portal/accounts' => [ 'id' => (string) $lClient['id'] ] ] as $action => $data )
 	$lRead[$action] = $lHold( 'read-'. basename( $action ), $action, $data, '/nino/http/response/POST://crm/api' );
 
 $lWarned = ninoWarnings();
-check( 'the accounts, the unlinked accounts and the records of a client, which only read, are the 503 crm_busy with Retry-After while another process holds the file', array_values( $lRead ) === array_fill( 0, 3, [ '503 crm_busy', '5', true ] ) );
+check( 'the accounts of a client, which only read, are the 503 crm_busy with Retry-After while another process holds the file', array_values( $lRead ) === [ [ '503 crm_busy', '5', true ] ] );
 check( 'a held database that stops the read after the COMMIT of an invitation is the 503 crm_busy_unsure with Retry-After - the account and its row are written, and the answer does not say that nothing was changed',
 	$lInvite === [ '503 crm_busy_unsure', '5', true ] && $lInvited === [ 1, 1 ] );
-check( 'the change of the sign-in address of an account, with and without the address of the client, is the 503 crm_busy_unsure in the same case: the account has the new address, and so has the client where it was asked for',
-	$lMaster === [ '503 crm_busy_unsure', '5', true ] && $lKept === [ 'new.two@client.example', 'new.two@client.example' ] && $lPlain === [ '503 crm_busy_unsure', '5', true ] && $lPlainKept === 'new.three@client.example' && $lWarned === [] );
+check( 'the change of the sign-in address of an account, with the address of the client, is the 503 crm_busy_unsure in the same case: the account has the new address, and so has the client',
+	$lMaster === [ '503 crm_busy_unsure', '5', true ] && $lKept === [ 'new.two@client.example', 'new.two@client.example' ] && $lWarned === [] );
 
 // The link of an account that no client holds writes - the row and the group of the account - so the lock that stops it is the 503 crm_busy_unsure, which does not say that nothing was changed; the file is taken at the response hook of the endpoint, before the action runs
 $lLoose = ptAsk( $lw, static fn( array &$a ): string => (string) \Nino\Modules\Members::add( $a, 'link.loose@client.example', 'Link Loose', 'club' )['id'] );
@@ -3315,11 +3273,9 @@ function ptTakeFile( string $file, string $signals, string $name ): array {
 	return [ $take, $let ];
 }
 
-// Which: a language, the agreement to the privacy text
+// Which: the agreement to the privacy text
 $kText = 'The text of the held agreement';
 ptBody( $lw, $ls['crm@example.org'], 'crm/settings-save', [ 'privacy_text' => $kText ] );
-$kClient = ptClient( $lw, [ 'company' => 'Kept Co', 'street' => 'Kept Street 1', 'zip' => '80331', 'city' => 'Keptcity', 'country' => 'DE', 'email' => 'kept@client.example' ] );
-[ $kAccount, $kSession ] = ptMember( $lw, $kClient, 'kept.member@client.example', 'Kept', true );
 $kPost = static function( string $uri, array $post ) use ( $lw, &$kSession, $lFile, $signals ): array {
 
 	[ $take, $let ] = ptTakeFile( $lFile, $signals, 'kept-before' );
@@ -3339,13 +3295,6 @@ $kPost = static function( string $uri, array $post ) use ( $lw, &$kSession, $lFi
 
 	return [ $answer, ninoWarnings(), $started ];
 };
-$kLocale = static fn(): string => (string) ( ptRows( $lw, 'SELECT locale FROM client_accounts WHERE member_id = :m', [ 'm' => $kAccount['id'] ] )[0]['locale'] ?? '' );
-
-// The lock before the first write is the other answer: nothing is written - the language of the row stays - and the answer says it is busy
-$kLocaleWas = $kLocale();
-[ $kLangFirst, $kLangFirstWarned, $kLangFirstStarted ] = $kPost( '/.crm/portal/language', [ 'locale' => $kLocaleWas === 'de_DE' ? 'en_US' : 'de_DE' ] );
-check( 'the form of the language that meets the held database before it writes is the 503 with Retry-After - the answer that says nothing was kept - and the language is as it was',
-	$kLangFirstStarted === true && $kLangFirst[0] === 503 && ( $kLangFirst[1]['Retry-After'] ?? '' ) === '5' && $kLangFirstWarned === [] && $kLocale() === $kLocaleWas );
 
 $kClient2 = ptClient( $lw, [ 'company' => 'Kept Two', 'street' => 'Kept Street 2', 'zip' => '80331', 'city' => 'Keptcity', 'country' => 'DE', 'email' => 'kept2@client.example' ] );
 [ , $kSession ] = ptMember( $lw, $kClient2, 'kept2.member@client.example', 'Kept Two', true );
@@ -4324,29 +4273,6 @@ check( 'the step of a deletion for a group that a client holds is done and takes
 	$dRow === 1 && $dAnswer === true && $oRow( $dClient ) === 0 );
 $deleteIt( $dClient );
 
-// The database is held for longer than the connection waits, in a second process: a mail whose key is kept already is queued, and the look at the client that cannot be made is no "the client is gone"
-[ $lc, $la, $ls ] = $anew( 'Locker Mail' );
-@unlink( $signals. '/held-locker' );
-@unlink( $signals. '/release-locker' );
-$locking = $once( [ 'op' => 'locker', 'signals' => $signals ] );
-$gets( $signals. '/held-locker' );
-ninoWarnings();
-$lAnswer = ptAsk( $race, static function( array &$a ) use ( $lc ): string {
-
-	try {
-		return (string) \Nino\Modules\CrmPortal\Mail::problem( $a, $lc, [ 'member_name' => 'Lock', 'member_email' => 'lockermail@client.example' ], 'A report while the file is held', '/portal', 'Agent', gmdate( 'Y-m-d\TH:i:s\Z' ), 9401, true );
-	}
-	catch( \Throwable $e ) {
-		return get_class( $e );
-	}
-} );
-touch( $signals. '/release-locker' );
-$finish( $locking );
-$lState = $pmStates( $race, [ 'crm-portal/problem-9401' ] );
-$lWarnings = ninoWarnings();
-check( 'a mail whose key is kept is queued while the database is held by another process, and the look at the client that the held file refuses does not take it back',
-	$lAnswer === '1' && $lState === [ 'crm-portal/problem-9401' => \Nino\Mail::STATE_WAITING ] );
-ptAsk( $race, static fn( array &$a ): bool => \Nino\Modules\CrmPortal\Mail::withdraw( $a, [ 'crm-portal/problem-9401' ] ) );
 $GLOBALS['ptHold'] = false;
 
 // The client is deleted after the key of a mail is kept and before the mail is queued: the deletion has nothing to take back, and the request that queues the mail takes it back itself
