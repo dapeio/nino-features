@@ -15,11 +15,15 @@ return [
 				'en_US' => 'Hands out the file of an entry to an account with the permission of the CRM and the one of this package, and answers no one else.',
 				'de_DE' => 'Liefert die Datei eines Eintrags an ein Konto mit der Berechtigung des CRM und der dieses Pakets aus und antwortet niemandem sonst.',
 			],
+			'/crm/euer/*' => [
+				'en_US' => 'Hands out the journal of a tax year (/crm/euer/<year>.csv) and, with the PDF feature on, its overview (/crm/euer/<year>.pdf) to an account with both permissions; it writes nothing.',
+				'de_DE' => 'Liefert das Journal eines Steuerjahrs (/crm/euer/<Jahr>.csv) und, mit dem Feature PDF, seine Übersicht (/crm/euer/<Jahr>.pdf) an ein Konto mit beiden Berechtigungen; sie schreibt nichts.',
+			],
 		],
 		'panel' => [
 			'/crm#expenses' => [
-				'en_US' => 'The Expenses page of the CRM: the entries of a tax year with their sums, the card of its income statement with the handover button, and the form of an entry with attachments.',
-				'de_DE' => 'Die Seite „Ausgaben“ im CRM: die Einträge eines Steuerjahrs mit Summen, die Karte seiner EÜR mit dem Übergabe-Knopf und das Formular eines Eintrags mit Anhängen.',
+				'en_US' => 'The Expenses page of the CRM: the entries of a tax year with sums, the card of its income statement with the handover and the links to journal and overview, and the entry form.',
+				'de_DE' => 'Die Seite „Ausgaben“ im CRM: die Einträge eines Steuerjahrs mit Summen, die Karte seiner EÜR mit dem Übergabe-Knopf und den Links zu Journal und Übersicht und das Formular eines Eintrags mit Anhängen.',
 			],
 			'/_admin/crm-expenses' => [
 				'en_US' => 'The CRM expenses panel, which offers the permission that lets an account with the right of the CRM work on expenses and income, and says where that is done: in the CRM, on the page Expenses.',

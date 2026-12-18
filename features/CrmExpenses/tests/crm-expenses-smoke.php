@@ -6,7 +6,7 @@ declare(strict_types=1);
  *	crm-expenses-smoke.php		The test of the feature CrmExpenses, the expenses and the income without an invoice in the CRM: the package is installed on an instance that has none and holds the three tables with their checks, raising the
  *														schema a second time changes nothing, the package that is off enters nothing and has no action and no script, the core that is off lets init() enter nothing, and the panel carries the permission. Then the
  *														rules and the actions - the categories, the amounts that are read as cents and never as a float, what a save checks and what it draws a number for, the two windows and the double save, the cancelling after a
- *														handover, the copy, the suggestions, the list with its filters and its sums, the test phase and the divisions - and the permissions of every action: the permission of the CRM and the one of the package, also
+ *														handover, the copy, the suggestions, the list with its filters and its sums, the test phase and the divisions, the ledger of a tax year and the handover, the journal of a year as a CSV and its overview as a PDF behind their route (the cells, what is counted, what a person typed, the sections of the sheet) - and the permissions of every action: the permission of the CRM and the one of the package, also
  *														for what only reads. Every request goes the way a request of the site goes - the route, the guard of the token, the session, the permission, the endpoint /crm/api - over a project whose features Basis, Crm and
  *														CrmExpenses are on; a race is a second process of its own, told what to do by files and never by a length of time. One pin for each behaviour, over the structure and never the words. It travels with the feature and
  *														runs against the checkout three levels up, or the one NINO_ROOT names.
@@ -1061,8 +1061,8 @@ $block = static function( ?array $session ) use ( $w ): array {
 [ , $dataPanel ] = $block( $S['panel@example.org'] );
 [ $statusBooks, $dataBooks ] = $block( $owner );
 check( 'an account that lacks either permission is given the one word allowed: false - no category, no year, no figure', $dataCrm === [ 'allowed' => false ] && ( $dataPanel['allowed'] ?? false ) === false );
-check( 'an account with both is given allowed, the day of the clock, the categories without a title, the years that have entries and the categories used last', $statusBooks === 200 && $dataBooks['allowed'] === true && $dataBooks['today'] === CE_DAY
-	&& $dataBooks['categories'] === \Nino\Modules\CrmExpenses\Categories::all() && $dataBooks['years'] === [ 2027 ] && $dataBooks['recent'] === [ 'expense' => [ 'supplies' ], 'income' => [] ] && array_diff( array_keys( $dataBooks ), [ 'allowed', 'today', 'categories', 'years', 'recent', 'receipts' ] ) === [] );
+check( 'an account with both is given allowed, the day of the clock, the categories without a title, the years that have entries, the categories used last and whether the PDF is on', $statusBooks === 200 && $dataBooks['allowed'] === true && $dataBooks['today'] === CE_DAY
+	&& $dataBooks['categories'] === \Nino\Modules\CrmExpenses\Categories::all() && $dataBooks['years'] === [ 2027 ] && $dataBooks['recent'] === [ 'expense' => [ 'supplies' ], 'income' => [] ] && array_diff( array_keys( $dataBooks ), [ 'allowed', 'today', 'categories', 'years', 'recent', 'pdf', 'receipts' ] ) === [] && is_bool( $dataBooks['pdf'] ) === true );
 check( 'the data of the page for an account with both permissions carry what the page needs to send a file: the most bytes of one file and how many files an entry takes, and nothing else of the files', array_keys( $dataBooks['receipts'] ?? [] ) === [ 'bytes', 'max' ] && $dataBooks['receipts']['max'] === \Nino\Modules\CrmExpenses\Receipts::MAX
 	&& $dataBooks['receipts']['bytes'] === \Nino\Modules\CrmExpenses\Surface::bytes( \Nino\Images::limits() ) && $dataBooks['receipts']['bytes'] > 0 && $dataBooks['receipts']['bytes'] <= \Nino\Images::limits()['bytes'] && array_key_exists( 'receipts', $dataCrm ) === false && array_key_exists( 'receipts', $dataPanel ) === false );
 $bytesOf = static fn( string $upload, string $post ): int => \Nino\Modules\CrmExpenses\Surface::bytes( \Nino\Images::_limits( $upload, $post ) );
@@ -2877,6 +2877,535 @@ $ae = ceRequest( $we, $Se['books@example.org'] );
 $empty = \Nino\Modules\CrmExpenses\Ledger::year( $ae, 2026 );
 check( 'with the documents on and no invoice at all the invoices are an empty list and the income says 0 of them', $empty['invoices'] === [] && $empty['credits'] === [] && $empty['income']['invoices'] === [ 'count' => 0, 'amount' => 0 ] );
 ceQuiet( 'no warning or notice of PHP was raised by the ledger of a project without invoices' );
+
+echo "\nThe journal and the overview of a tax year\n";
+
+/**
+ *	One GET of the route of the exports, the whole way a request of the site takes
+ *
+ *	@param		string		$where
+ *	@param		array|null	$session
+ *	@param		string		$name					What follows /crm/euer/
+ *
+ *	@return 	array											[ status, the headers, the body ]
+ */
+function ceEuer( string $where, ?array $session, string $name ): array {
+
+	$a = ceRequest( $where, $session );
+	$request = \Nino\request( $a, [ 'REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/crm/euer/'. $name, 'REMOTE_ADDR' => '127.0.0.1' ] );
+	$response = $request['/nino/http/response'];
+	$headers = (array) ( $response['header'] ?? [] );
+	ksort( $headers );
+
+	return [ (int) $response['statusCode'], $headers, (string) ( $response['body'] ?? '' ) ];
+}
+
+/**
+ *	The cells of a CSV file as a spreadsheet reads them: a semicolon between the cells, CRLF at the end of a line, a cell in quotes where it holds a semicolon, a quote or a line break
+ *
+ *	@param		string		$bytes				Without the byte order mark
+ *
+ *	@return 	array											The lines, each a list of cells
+ */
+function ceCsv( string $bytes ): array {
+
+	$rows = [];
+	$row = [];
+	$cell = '';
+	$quoted = false;
+	$length = strlen( $bytes );
+
+	for( $at = 0; $at < $length; $at++ ) {
+
+		$char = $bytes[$at];
+
+		if( $quoted === true ) {
+
+			if( $char !== '"' )
+				$cell .= $char;
+			elseif( ( $bytes[$at + 1] ?? '' ) === '"' ) {
+				$cell .= '"';
+				$at++;
+			}
+			else
+				$quoted = false;
+		}
+		elseif( $char === '"' )
+			$quoted = true;
+		elseif( $char === ';' ) {
+			$row[] = $cell;
+			$cell = '';
+		}
+		elseif( $char === "\r" && ( $bytes[$at + 1] ?? '' ) === "\n" ) {
+			$row[] = $cell;
+			$rows[] = $row;
+			$row = [];
+			$cell = '';
+			$at++;
+		}
+		else
+			$cell .= $char;
+	}
+
+	return $rows;
+}
+
+/**
+ *	Cents of an amount as the journal writes it: 1234,56 and -12,50
+ *
+ *	@param		string		$text
+ *
+ *	@return 	int
+ */
+function ceCents( string $text ): int {
+
+	[ $whole, $part ] = explode( ',', ltrim( $text, '-' ) ) + [ 1 => '0' ];
+
+	return ( str_starts_with( $text, '-' ) === true ? -1 : 1 ) * ( (int) $whole * 100 + (int) $part );
+}
+
+/**
+ *	The text of a PDF, its blanks as one, or null where the tool is not there
+ *
+ *	@param		string		$bytes
+ *	@param		int|null	$page					Only this page
+ *
+ *	@return 	string|null
+ */
+function cePdfText( string $bytes, ?int $page = null ): ?string {
+
+	if( trim( (string) shell_exec( 'command -v pdftotext 2>/dev/null' ) ) === '' )
+		return null;
+
+	$file = ceTmp( $bytes );
+	$text = (string) shell_exec( 'pdftotext -q '. ( $page === null ? '' : '-f '. $page. ' -l '. $page. ' ' ). escapeshellarg( $file ). ' - 2>/dev/null' );
+	unlink( $file );
+
+	return trim( (string) preg_replace( '/[\s\x{00A0}]+/u', ' ', $text ) );
+}
+
+/**
+ *	The number of pages of a PDF, 0 where the tool is not there
+ *
+ *	@param		string		$bytes
+ *
+ *	@return 	int
+ */
+function cePdfPages( string $bytes ): int {
+
+	if( trim( (string) shell_exec( 'command -v pdfinfo 2>/dev/null' ) ) === '' )
+		return 0;
+
+	$file = ceTmp( $bytes );
+	$info = (string) shell_exec( 'pdfinfo '. escapeshellarg( $file ). ' 2>/dev/null' );
+	unlink( $file );
+
+	return preg_match( '/^Pages:\s+(\d+)/m', $info, $found ) === 1 ? (int) $found[1] : 0;
+}
+
+/**
+ *	Every row of every table of a world: what a request that may not write has to leave as it found it
+ *
+ *	@param		string		$where
+ *
+ *	@return 	string										A hash of the rows
+ */
+function ceHash( string $where ): string {
+
+	$all = [];
+
+	foreach( ceRows( $where, 'SELECT name FROM sqlite_master WHERE type = \'table\' ORDER BY name' ) as $table )
+		$all[$table['name']] = ceRows( $where, 'SELECT * FROM "'. $table['name']. '" ORDER BY 1' );
+
+	return md5( serialize( $all ) );
+}
+
+$wordsDe = (array) include $source. '/Surface/text/de_DE.php';
+$wordsEn = (array) include $source. '/Surface/text/en_US.php';
+$say = static fn( string $key ): string => (string) $wordsDe[$key];
+$normal = static fn( string $text ): string => trim( (string) preg_replace( '/[\s\x{00A0}]+/u', ' ', $text ) );
+$hasPdfText = cePdfText( '%PDF-1.4' ) !== null;
+
+check( 'the call into the PDF that tells what it cannot print is pinned: Pdf::unprintableHtml() takes the html and answers the characters', ceSignature( \Nino\Modules\Pdf::class, 'unprintableHtml' ) === 'public static unprintableHtml( string $html ): array' );
+
+echo "\n  The cells\n";
+
+$csv = \Nino\Modules\CrmExpenses\Csv::class;
+check( 'a text that begins with = + - @, a tab or a carriage return is led by an apostrophe; any other text is as it is, and a null byte is dropped', array_map( [ $csv, 'text' ], [ '=1+1', '+1', '-1', '@x', "\tx", "\rx", 'plain', '', 'a=b', "a\0b" ] ) === [ '\'=1+1', '\'+1', '\'-1', '\'@x', "'\tx", "'\rx", 'plain', '', 'a=b', 'ab' ] );
+check( 'an amount has the comma, the cents and a minus for a refund, no thousands mark and never an apostrophe', array_map( [ $csv, 'amount' ], [ 123456, 5, 0, -1250, -5, 100000000, 1000 ] ) === [ '1234,56', '0,05', '0,00', '-12,50', '-0,05', '1000000,00', '10,00' ] );
+check( 'a line is quoted where a cell holds a semicolon, a quote or a line break, a quote inside doubled, and the file has the byte order mark and ends every line with CRLF',
+	$csv::line( [ 'a;b', 'say "x"', "two\nlines", 'plain', '' ] ) === '"a;b";"say ""x""";"two'. "\n". 'lines";plain;' && $csv::file( [ 'one', 'two' ] ) === "\xEF\xBB\xBFone\r\ntwo\r\n" && $csv::day( '2026-03-02' ) === '02.03.2026' && $csv::day( '' ) === '' && $csv::day( 'x' ) === '' );
+
+echo "\n  The right to the route\n";
+
+[ $wx, $Sx ] = ceWorld( 'export-cells', [ 'basis', 'crm', 'pdf', 'crm-documents', 'crm-expenses' ] );
+ceAnswer( $wx, $Sx['admin@example.org'], 'elements/save', [ 'type' => 'crm-divisions', 'uri' => 'alpha', 'locale' => 'de_DE', 'isNew' => true, 'fields' => [ 'title' => 'Alpha', 'order' => 10 ] ] );
+
+$sessions = [ 'nobody' => null, 'no right at all' => $Sl['plain@example.org'], 'the CRM only' => $Sl['crm@example.org'], 'the package only' => $Sl['panel@example.org'], 'both' => $Sl['books@example.org'], 'everything' => $Sl['admin@example.org'] ];
+$rights = [];
+
+foreach( [ '2026.csv', '2026.pdf', '2026.zip', 'x' ] as $name )
+	foreach( $sessions as $who => $session )
+		$rights[$name][$who] = ceEuer( $wl, $session, $name )[0];
+
+check( 'nobody is told 401 whatever the name is - a visitor learns nothing from an answer - and an account that lacks the permission of the CRM or the one of the package is told 403, before the name is looked at',
+	array_map( static fn( array $one ): array => array_intersect_key( $one, [ 'nobody' => 0, 'no right at all' => 0, 'the CRM only' => 0, 'the package only' => 0 ] ), $rights ) === array_fill_keys( [ '2026.csv', '2026.pdf', '2026.zip', 'x' ], [ 'nobody' => 401, 'no right at all' => 403, 'the CRM only' => 403, 'the package only' => 403 ] ) );
+check( 'an account with both permissions has the journal and the overview, and one with everything has them too; a name that is no year with csv or pdf is 404 for both', $rights['2026.csv']['both'] === 200 && $rights['2026.csv']['everything'] === 200 && $rights['2026.pdf']['both'] === 200 && $rights['2026.pdf']['everything'] === 200
+	&& $rights['2026.zip']['both'] === 404 && $rights['x']['both'] === 404 );
+
+$refusals = [];
+
+foreach( [ '2026.csv', '2026.pdf', '2026.zip' ] as $name )
+	foreach( [ 'nobody', 'no right at all', 'both' ] as $who ) {
+		[ $statusR, $headersR, ] = ceEuer( $wl, $sessions[$who], $name );
+
+		if( $statusR !== 200 )
+			$refusals[$name. ' '. $who. ' '. $statusR] = [ $headersR['Cache-Control'] ?? null, $headersR['X-Content-Type-Options'] ?? null ];
+	}
+
+check( 'every refusal of the route - 401, 403 and 404 - is never stored by a cache and never read as another type', array_keys( $refusals ) === [ '2026.csv nobody 401', '2026.csv no right at all 403', '2026.pdf nobody 401', '2026.pdf no right at all 403', '2026.zip nobody 401', '2026.zip no right at all 403', '2026.zip both 404' ]
+	&& array_unique( array_map( 'json_encode', array_values( $refusals ) ) ) === [ json_encode( [ 'private, no-store', 'nosniff' ] ) ] );
+
+$bad = [];
+
+foreach( [ '', '26.csv', '202.csv', '20260.csv', 'abcd.csv', '2026', '2026.', '2026.CSV', '2026.csv/x', '2026.csv.pdf', '-2026.csv', '2026.csv?x', '../2026.csv', '2026.xml' ] as $name )
+	$bad[$name] = ceEuer( $wl, $Sl['books@example.org'], $name )[0];
+
+check( 'a year is four digits and the ending is csv or pdf, in lower case: any other name is 404, and nothing of it reaches the ledger', array_unique( array_values( array_diff_key( $bad, [ '2026.csv?x' => 0 ] ) ) ) === [ 404 ] && ceEuer( $wl, $Sl['books@example.org'], '2026.csv?x' )[0] === 200 );
+check( 'a year that has nothing is still a file: the journal is the head of the columns alone', ( static function() use ( $wl, $Sl ): bool {
+
+	[ $status, , $body ] = ceEuer( $wl, $Sl['books@example.org'], '1999.csv' );
+
+	return $status === 200 && count( ceCsv( substr( $body, 3 ) ) ) === 1;
+} )() );
+ceQuiet( 'no warning or notice of PHP was raised by the refusals of the route' );
+
+echo "\n  The journal\n";
+
+[ $status, $headers, $body ] = ceEuer( $wl, $Sl['books@example.org'], '2026.csv' );
+$lines = ceCsv( substr( $body, 3 ) );
+$head = array_shift( $lines );
+$columns = array_map( static fn( string $key ): string => $say( 'exp.csv-col-'. $key ), \Nino\Modules\CrmExpenses\Journal::COLUMNS );
+check( 'the journal is the file of the tax year: the byte order mark, the columns of the sheet in their order in the words of the language of the page, CRLF at the end of every line and one line for each of the 5 invoices and the 41 entries',
+	$status === 200 && str_starts_with( $body, "\xEF\xBB\xBF" ) === true && $head === $columns && count( $columns ) === 17 && count( array_unique( $columns ) ) === 17 && count( $lines ) === 46 && array_unique( array_map( 'count', $lines ) ) === [ 17 ]
+	&& substr_count( $body, "\r\n" ) === 47 && substr_count( $body, "\n" ) === 47 && str_ends_with( $body, "\r\n" ) === true );
+check( 'the answer is an attachment with the name of the year in ASCII, never stored by a cache and never read as another type',
+	$headers['Content-Type'] === 'text/csv; charset=utf-8' && $headers['Content-Disposition'] === 'attachment; filename="EUER-2026-journal.csv"' && $headers['X-Content-Type-Options'] === 'nosniff' && $headers['Cache-Control'] === 'private, no-store' && preg_match( '/^[\x20-\x7e]+$/D', $headers['Content-Disposition'] ) === 1 );
+
+$byNumber = [];
+
+foreach( $lines as $line )
+	$byNumber[$line[0]] = $line;
+
+$days = array_map( static fn( array $line ): string => implode( '-', array_reverse( explode( '.', $line[2] ) ) ), $lines );
+$sorted = array_map( null, $days, array_column( $lines, 0 ) );
+$expect = $sorted;
+usort( $expect, static fn( array $one, array $two ): int => $one <=> $two );
+check( 'the lines are by the day of the payment and then the number; every day is d.m.Y', $sorted === $expect && array_filter( array_column( $lines, 2 ), static fn( string $day ): bool => preg_match( '/^\d{2}\.\d{2}\.\d{4}$/D', $day ) !== 1 ) === [] && array_filter( array_column( $lines, 3 ), static fn( string $day ): bool => preg_match( '/^\d{2}\.\d{2}\.\d{4}$/D', $day ) !== 1 ) === [] && $lines[0][0] === 'B2026-0043' );
+check( 'the numbers are the ones of the ledger: every invoice that was paid in the year and every entry of it, the cancelled ones and the acquisitions too, each once', ( static function() use ( $lines, $al ): bool {
+
+	$ledger = \Nino\Modules\CrmExpenses\Ledger::year( $al, 2026 );
+	$numbers = array_merge( array_column( (array) $ledger['invoices'], 'number' ), array_column( $ledger['entries'], 'number' ) );
+	$got = array_column( $lines, 0 );
+	sort( $numbers );
+	sort( $got );
+
+	return $numbers === $got && count( $got ) === count( array_unique( $got ) );
+} )() );
+
+// The Gezählt of the income - the invoices and the entries of income - less the Gezählt of the expenses, read out of the file: 366950 - 432548 = -65598, the result the ledger has and the figure that was worked out by hand for it
+$income = 0;
+$expense = 0;
+
+foreach( $lines as $line ) {
+
+	if( in_array( $line[1], [ $say( 'exp.csv-kind-invoice' ), $say( 'exp.kind-income' ) ], true ) === true )
+		$income += ceCents( $line[10] );
+	elseif( $line[1] === $say( 'exp.kind-expense' ) )
+		$expense += ceCents( $line[10] );
+}
+
+$ledger2026 = \Nino\Modules\CrmExpenses\Ledger::year( $al, 2026 );
+check( 'the journal is the calculation: the counted column of the income less the one of the expenses is the result of the ledger and the figure worked out by hand - 3669,50 less 4325,48', $income === 366950 && $expense === 432548 && $income - $expense === $ledger2026['result'] && $ledger2026['result'] === -65598 );
+check( 'the income of the journal splits as the ledger has it: 5 invoices of 2439,50', array_sum( array_map( static fn( array $line ): int => $line[1] === $say( 'exp.csv-kind-invoice' ) ? ceCents( $line[10] ) : 0, $lines ) ) === 243950
+	&& count( array_filter( $lines, static fn( array $line ): bool => $line[1] === $say( 'exp.csv-kind-invoice' ) ) ) === 5 );
+
+$void = $byNumber['B2026-0042'];
+$asset = $byNumber['B2026-0007'];
+$cancelledInvoice = $byNumber['INV-2026-010'];
+$refund = $byNumber['B2026-0022'];
+check( 'a cancelled entry and an acquisition stand in the journal with their amount and count for 0; the amount of a refund keeps its minus and the counted column has no sign of its own', [ $void[8], $void[10], $void[15] ] === [ '200,00', '0,00', $say( 'exp.csv-state-void' ) ] && [ $asset[8], $asset[10], $asset[15] ] === [ '1500,00', '0,00', '' ]
+	&& [ $refund[8], $refund[9], $refund[10] ] === [ '-10,01', '70', '-7,01' ] );
+check( 'a cancelled invoice that was paid counts with its gross and has no state of an entry; an invoice has the kind, the day of the payment and of its date, the year, the client as it was frozen, the gross as the amount, a share of 100 and its division as stored',
+	[ $cancelledInvoice[1], $cancelledInvoice[2], $cancelledInvoice[3], $cancelledInvoice[4], $cancelledInvoice[5], $cancelledInvoice[8], $cancelledInvoice[9], $cancelledInvoice[10], $cancelledInvoice[15] ] === [ $say( 'exp.csv-kind-invoice' ), '20.05.2026', '05.05.2026', '2026', 'Kunde A', '357,00', '100', '357,00', '' ]
+	&& $byNumber['INV-2026-001'][13] === 'alpha' && $byNumber['INV-2026-002'][13] === '' );
+check( 'an entry has its category in the words of the page, the mark of the service from abroad, the names of its files joined by a space and the state against the latest handover: new, changed, cancelled or nothing',
+	$byNumber['B2026-0004'][7] === $say( 'cat.hospitality' ) && $byNumber['B2026-0004'][12] === $say( 'exp.yes' ) && $byNumber['B2026-0005'][12] === '' && $byNumber['B2026-0031'][14] === 'B2026-0031-1.pdf B2026-0031-2.pdf' && $byNumber['B2026-0012'][14] === ''
+	&& $byNumber['B2026-0033'][15] === $say( 'exp.csv-state-new' ) && $byNumber['B2026-0034'][15] === $say( 'exp.csv-state-changed' ) && $byNumber['B2026-0035'][15] === $say( 'exp.csv-state-void' ) && $byNumber['B2026-0036'][15] === '' && $byNumber['B2026-0001'][15] === ''
+	&& count( array_unique( [ $say( 'exp.csv-state-new' ), $say( 'exp.csv-state-changed' ), $say( 'exp.csv-state-void' ) ] ) ) === 3 );
+check( 'the day of the invoice of an entry that names none is the day of its payment, and the one it names is its own', $byNumber['B2026-0001'][2] === '10.01.2026' && $byNumber['B2026-0001'][3] === '10.01.2026' && $byNumber['B2026-0001'][4] === '2026' && array_key_exists( 'B2025-0001', $byNumber ) === false );
+
+// The journal says it in the language of the page and the lines are the same
+$english = $Sl['books@example.org'];
+$english[$wl]['./admin/locale'] = 'en_US';
+$linesEn = ceCsv( substr( ceEuer( $wl, $english, '2026.csv' )[2], 3 ) );
+$headEn = array_shift( $linesEn );
+check( 'the head of the journal is in the language of the request and its lines are the same cells in any language but the words of the kind, the category and the state',
+	$headEn === array_map( static fn( string $key ): string => (string) $wordsEn['exp.csv-col-'. $key], \Nino\Modules\CrmExpenses\Journal::COLUMNS ) && $headEn !== $head && count( $linesEn ) === count( $lines )
+	&& array_column( $linesEn, 0 ) === array_column( $lines, 0 ) && array_column( $linesEn, 8 ) === array_column( $lines, 8 ) && array_column( $linesEn, 10 ) === array_column( $lines, 10 ) && array_column( $linesEn, 2 ) === array_column( $lines, 2 ) );
+
+$again = ceEuer( $wl, $Sl['books@example.org'], '2026.csv' )[2];
+check( 'the same rows give the same bytes: the journal made twice is the same file', $again === $body && hash( 'sha256', $again ) === hash( 'sha256', $body ) );
+ceQuiet( 'no warning or notice of PHP was raised by the journal' );
+
+echo "\n  What a person typed\n";
+
+$triggers = [ '=1+1', '+1', '-1', '@x', "\tx", "\rx" ];
+$formula = [ 'a;b', 'say "x"', "two\nlines", 'tail' ];
+
+foreach( $triggers as $at => $trigger )
+	ceInsert( $wx, 'entries', ceEntry( [ 'number' => 'B2026-1'. sprintf( '%03d', $at ), 'year' => 2026, 'paid_on' => '2026-04-0'. ( $at + 1 ), 'party' => $trigger, 'subject' => $trigger, 'note' => $trigger, 'reference' => $trigger, 'amount' => 1000 + $at ] ) );
+
+foreach( $formula as $at => $text )
+	ceInsert( $wx, 'entries', ceEntry( [ 'number' => 'B2026-2'. sprintf( '%03d', $at ), 'year' => 2026, 'paid_on' => '2026-05-0'. ( $at + 1 ), 'party' => $text, 'subject' => $text, 'note' => $text, 'reference' => $text, 'amount' => 2000 + $at ] ) );
+
+ceInsert( $wx, 'entries', ceEntry( [ 'number' => 'B2026-3000', 'year' => 2026, 'paid_on' => '2026-06-01', 'amount' => -1250, 'subject' => 'Refund' ] ) );
+ceInsert( $wx, 'entries', ceEntry( [ 'number' => 'B2026-3001', 'year' => 2026, 'paid_on' => '2026-06-02', 'kind' => 'income', 'category' => 'income', 'amount' => -4000, 'subject' => 'Income refund' ] ) );
+ceInsert( $wx, 'entries', ceEntry( [ 'number' => 'B2026-3002', 'year' => 2026, 'paid_on' => '2026-06-03', 'division' => 'alpha', 'subject' => 'Of a division' ] ) );
+ceInsert( $wx, 'entries', ceEntry( [ 'number' => 'B2026-3003', 'year' => 2026, 'paid_on' => '2026-06-04', 'division' => 'gone', 'subject' => 'Of a division that is gone' ] ) );
+$cells = ceCsv( substr( ceEuer( $wx, $Sx['books@example.org'], '2026.csv' )[2], 3 ) );
+array_shift( $cells );
+$typed = array_column( $cells, null, 0 );
+
+check( 'a text a person typed that begins with = + - @, a tab or a carriage return is led by an apostrophe in the party, the description, the number of the invoice and the note - and the cell is read back as it was typed behind it',
+	( static function() use ( $typed, $triggers ): bool {
+
+		foreach( $triggers as $at => $trigger ) {
+
+			$line = $typed['B2026-1'. sprintf( '%03d', $at )] ?? [];
+
+			if( ( $line[5] ?? '' ) !== '\''. $trigger || $line[6] !== '\''. $trigger || $line[11] !== '\''. $trigger || $line[16] !== '\''. $trigger )
+				return false;
+		}
+
+		return true;
+	} )() );
+check( 'a text with a semicolon, a quote or a line break is quoted and read back whole, and the lines of the file stay whole', ( static function() use ( $typed, $formula ): bool {
+
+	foreach( $formula as $at => $text ) {
+
+		$line = $typed['B2026-2'. sprintf( '%03d', $at )] ?? [];
+
+		if( $line === [] || $line[5] !== $text || $line[6] !== $text || $line[11] !== $text || $line[16] !== $text || count( $line ) !== 17 )
+			return false;
+	}
+
+	return true;
+} )() );
+check( 'an amount is no text: a refund of an expense and of income is -12,50 and -40,00 with no apostrophe, in the amount and in the counted column - and no cell of the file that is no amount begins with a sign or a mark of a formula',
+	[ $typed['B2026-3000'][8], $typed['B2026-3000'][10], $typed['B2026-3001'][8], $typed['B2026-3001'][10] ] === [ '-12,50', '-12,50', '-40,00', '-40,00' ] && ( static function() use ( $cells ): bool {
+
+		foreach( $cells as $line )
+			foreach( $line as $column => $cell ) {
+
+				if( in_array( $column, [ 8, 10 ], true ) === true ? str_starts_with( $cell, '\'' ) === true || preg_match( '/^-?\d+,\d{2}$/D', $cell ) !== 1 : ( $cell !== '' && str_contains( "=+-@\t\r", $cell[0] ) === true ) )
+					return false;
+			}
+
+		return true;
+	} )() );
+check( 'the division is its title in the native language of the site and a key that no division has any more as it was stored', $typed['B2026-3002'][13] === 'Alpha' && $typed['B2026-3003'][13] === 'gone' );
+$divisionEn = ceAnswer( $wx, $Sx['admin@example.org'], 'elements/save', [ 'type' => 'crm-divisions', 'uri' => 'alpha', 'locale' => 'en_US', 'isNew' => false, 'fields' => [ 'title' => 'Alpha in English', 'order' => 10 ] ] );
+$englishX = $Sx['books@example.org'];
+$englishX[$wx]['./admin/locale'] = 'en_US';
+$typedEn = [];
+
+foreach( ceCsv( substr( ceEuer( $wx, $englishX, '2026.csv' )[2], 3 ) ) as $line )
+	$typedEn[$line[0]] = $line;
+
+check( 'the division of a line is its title in the main language of the site, whatever language the request has: a division with a title in another language does not change the cell', $divisionEn === '200 -' && ( $typedEn['B2026-3002'][13] ?? null ) === 'Alpha' && ( $typedEn['B2026-3003'][13] ?? null ) === 'gone'
+	&& ( $typedEn['B2026-3002'][13] ?? null ) === $typed['B2026-3002'][13] );
+ceQuiet( 'no warning or notice of PHP was raised by what a person typed' );
+
+echo "\n  Nothing is written\n";
+
+$before = ceHash( $wl );
+$beforeX = ceHash( $wx );
+$sent = [ ceEuer( $wl, $Sl['books@example.org'], '2026.csv' )[0], ceEuer( $wl, $Sl['books@example.org'], '2026.pdf' )[0], ceEuer( $wl, $Sl['books@example.org'], '2025.csv' )[0], ceEuer( $wx, $Sx['books@example.org'], '2026.pdf' )[0], ceEuer( $wl, $Sl['plain@example.org'], '2026.csv' )[0] ];
+check( 'a request of the route reads and writes no row of any table: the rows of the world are the same before and after the journal and the overview of two years, and of a world with typed text', $sent === [ 200, 200, 200, 200, 403 ] && ceHash( $wl ) === $before && ceHash( $wx ) === $beforeX );
+check( 'the answers of the route name no client, no number and no amount in the log of the workbench: one line that counts', ( static function() use ( $wl ): bool {
+
+	$a = ceRequest( $wl );
+	$lines = array_values( array_filter( array_map( 'strval', \Nino\Modules\Logs\Admin::recentLines( $a, 2000 ) ), static fn( string $line ): bool => str_contains( $line, 'Exported the EÜR of' ) ) );
+
+	return count( $lines ) >= 3 && count( array_filter( $lines, static fn( string $line ): bool => preg_match( '/Exported the EÜR of [0-9]{4} as a (csv|pdf)$/D', $line ) === 1 ) ) === count( $lines ) && count( array_filter( $lines, static fn( string $line ): bool => str_ends_with( $line, 'as a pdf' ) ) ) >= 1;
+} )() );
+
+echo "\n  The overview\n";
+
+[ $statusPdf, $headersPdf, $pdf ] = ceEuer( $wl, $Sl['books@example.org'], '2026.pdf' );
+check( 'the overview is a PDF as an attachment with a name in ASCII, never stored by a cache and never read as another type', $statusPdf === 200 && str_starts_with( $pdf, '%PDF-' ) === true && $headersPdf['Content-Type'] === 'application/pdf' && $headersPdf['Content-Disposition'] === 'attachment; filename="EUER-2026-uebersicht.pdf"'
+	&& $headersPdf['X-Content-Type-Options'] === 'nosniff' && $headersPdf['Cache-Control'] === 'private, no-store' );
+check( 'the same rows and the same day give the same bytes: the overview made twice is the same file', ceEuer( $wl, $Sl['books@example.org'], '2026.pdf' )[2] === $pdf && ceEuer( $wl, $Sl['admin@example.org'], '2026.pdf' )[2] === $pdf );
+check( 'nothing is stored by the overview: no template and no file of the PDF is made below /data/pdf or anywhere else in the project', is_dir( ceAbs( $wl, '/data/pdf' ) ) === false || array_diff( scandir( ceAbs( $wl, '/data/pdf' ) ) ?: [], [ '.', '..' ] ) === [] );
+ceQuiet( 'no warning or notice of PHP was raised by the overview' );
+
+if( $hasPdfText === false )
+	echo "  --  - pdftotext is not on this machine: the structure of the overview was NOT read\n";
+else {
+
+	$text = (string) cePdfText( $pdf );
+	$order = [];
+
+	foreach( [ 'exp.pdf-income', 'exp.pdf-expenses', 'exp.pdf-result', 'exp.pdf-assets', 'exp.pdf-foreign', 'exp.euer-notes', 'exp.euer-disclaimer' ] as $key )
+		$order[$key] = mb_strpos( $text, $normal( $say( $key ) ) );
+
+	$positions = array_values( $order );
+	$ascending = $positions;
+	sort( $ascending );
+	check( 'the sections stand in the order of the sheet - the income, the expenses, the surplus, the acquisitions that are not counted, the services from abroad, the notes - and the sentence that this is no tax review comes after them', in_array( false, $positions, true ) === false && $positions === $ascending && count( array_unique( $positions ) ) === 7 );
+	check( 'the title has the year and the sum is there: the income of 3.669,50, the expenses of 4.325,48 and the surplus of -655,98 - the minus is the hyphen - are in the text, and so is the sum of the invoices, 2.439,50',
+		str_contains( $text, '2026' ) === true && str_contains( $text, '3.669,50' ) === true && str_contains( $text, '4.325,48' ) === true && str_contains( $text, '-655,98' ) === true && str_contains( $text, '2.439,50' ) === true && str_contains( $text, "\u{2212}" ) === false && str_contains( $text, $normal( $say( 'exp.euer-total' ) ) ) === true );
+	check( 'a category without an entry is not in the expenses and the acquisition is: the entry of the acquisition is in the text with its amount, 1.500,00', str_contains( $text, $normal( $say( 'cat.goods' ) ) ) === true && str_contains( $text, $normal( $say( 'cat.staff' ) ) ) === false && str_contains( $text, '1.500,00' ) === true && str_contains( $text, 'B2026-0042' ) === false );
+	check( 'the sentence of the small business is there where the documents are on and the owner is a small business', str_contains( $text, $normal( $say( 'exp.pdf-small-business' ) ) ) === true );
+	$sinceAccount = ceRequest( $wl, $Sl['books@example.org'] );
+	$sinceBy = [];
+
+	foreach( \Nino\Modules\CrmExpenses\Ledger::year( $sinceAccount, 2026 )['entries'] as $entry )
+		if( $entry['since'] !== '' )
+			$sinceBy[$entry['since']][] = $entry['number'];
+
+	$sinceText = $normal( $text );
+	$sinceOk = count( $sinceBy ) === 3;
+
+	foreach( [ 'new', 'changed', 'voided' ] as $kind ) {
+
+		$parts = explode( '%s', $say( 'exp.pdf-since-'. $kind ) );
+		$count = count( $sinceBy[$kind] ?? [] );
+		$found = preg_match( '/'. preg_quote( $normal( $parts[0] ), '/' ). ' \S+ '. preg_quote( trim( $parts[1] ), '/' ). '(\d+)'. preg_quote( trim( $parts[2] ), '/' ). '(.*?)'. preg_quote( trim( $parts[3] ), '/' ). '/u', $sinceText, $line ) === 1;
+		$sinceOk = $sinceOk && $found === true && (int) $line[1] === $count && $count > 0 && array_reduce( $sinceBy[$kind] ?? [], static fn( bool $all, string $number ): bool => $all && str_contains( $line[2], $number ), true );
+	}
+
+	check( 'the notes say of each of the three kinds - new, changed, cancelled - how many entries stand after the handover and which, by their numbers, and each kind has its own sentence', $sinceOk === true && count( array_unique( [ $say( 'exp.pdf-since-new' ), $say( 'exp.pdf-since-changed' ), $say( 'exp.pdf-since-voided' ) ] ) ) === 3 );
+	check( 'the notes name what lacks an attachment, a different tax year and the entries that came after the handover, by their numbers', str_contains( $text, 'B2026-0012' ) === true && str_contains( $text, 'B2026-0030' ) === true && str_contains( $text, 'B2026-0037' ) === true && str_contains( $text, 'CR-2026-001' ) === true );
+
+	// The particulars of the footer: where the documents are on the footer carries what the owner entered
+	$settingsA = ceRequest( $wx, $Sx['books@example.org'] );
+	\Nino\Modules\Pdf::install( $settingsA, [], [], [ 'footer' => '<p>Tax [[/site/tax]] IBAN [[/site/iban]]</p>' ] );
+	$setTax = \Nino\Modules\Crm\Settings::set( $settingsA, 'tax_id', '12/345/67890' );
+	$setMode = \Nino\Modules\Crm\Settings::set( $settingsA, 'vat_mode', 'regular' );
+	\Nino\Modules\Crm\Db::close( $settingsA );
+	$textX = (string) cePdfText( ceEuer( $wx, $Sx['books@example.org'], '2026.pdf' )[2] );
+	check( 'the footer says the tax number the owner entered, and the sentence of the small business is not there once the owner is none', $setTax === true && $setMode === true && str_contains( $textX, '12/345/67890' ) === true && str_contains( $textX, $normal( $say( 'exp.pdf-small-business' ) ) ) === false );
+
+	// The sentence of the arrangement of the English page
+	$pdfEn = ceEuer( $wl, $english, '2026.pdf' );
+	$textEn = (string) cePdfText( $pdfEn[2] );
+	check( 'the overview is in the language of the request, with the sums the same', $pdfEn[0] === 200 && str_contains( $textEn, $normal( (string) $wordsEn['exp.pdf-income'] ) ) === true && str_contains( $textEn, $normal( $say( 'exp.pdf-income' ) ) ) === false && str_contains( $textEn, '3,669.50' ) === true && str_contains( $textEn, '-655.98' ) === true );
+}
+
+echo "\n  What the sheet cannot print\n";
+
+ceInsert( $wx, 'entries', ceEntry( [ 'number' => 'B2026-4000', 'year' => 2026, 'paid_on' => '2026-07-01', 'category' => 'assets', 'amount' => 90000, 'party' => 'Shop <b>&</b>', 'subject' => "Laptop \u{1F600}" ] ) );
+ceInsert( $wx, 'entries', ceEntry( [ 'number' => 'B2026-4001', 'year' => 2026, 'paid_on' => '2026-07-02', 'category' => 'assets', 'amount' => 11100, 'party' => '<script>alert(1)</script>', 'subject' => 'https://example.org/'. str_repeat( 'abcdefghij', 12 ) ] ) );
+$ap = ceRequest( $wx, $Sx['books@example.org'] );
+$slot = \Nino\Modules\CrmExpenses\Overview::slot( $ap, \Nino\Modules\CrmExpenses\Ledger::year( $ap, 2026 ), CE_DAY );
+$plain = html_entity_decode( (string) preg_replace( '/<[^>]*>/', ' ', $slot['html'] ), ENT_QUOTES, 'UTF-8' );
+check( 'a character the PDF does not print is a question mark and is counted - one emoji is one - and a text that is html is text: nothing of it is a tag of the sheet', $slot['replaced'] === 1 && str_contains( $plain, 'Laptop ?' ) === true && str_contains( $slot['html'], '<script' ) === false && str_contains( $slot['html'], '&lt;script&gt;' ) === true
+	&& str_contains( $slot['html'], 'Shop &lt;b&gt;&amp;&lt;/b&gt;' ) === true && str_contains( $slot['html'], "\u{1F600}" ) === false );
+check( 'a word of more than 60 characters without a blank is cut to 60 in the sheet and the journal has it whole', preg_match( '/\S{61,}/u', $plain ) !== 1 && preg_match( '/\S{60}/u', $plain ) === 1 && ( static function() use ( $wx, $Sx ): bool {
+
+	$long = ceCsv( substr( ceEuer( $wx, $Sx['books@example.org'], '2026.csv' )[2], 3 ) );
+
+	return in_array( 'https://example.org/'. str_repeat( 'abcdefghij', 12 ), array_column( $long, 6 ), true );
+} )() );
+check( 'the sheet that has an emoji is made and the question mark is counted in the notes - it does not fail', ( static function() use ( $wx, $Sx, $say, $normal, $hasPdfText ): bool {
+
+	[ $status, , $bytes ] = ceEuer( $wx, $Sx['books@example.org'], '2026.pdf' );
+
+	return $status === 200 && str_starts_with( $bytes, '%PDF-' ) === true && ( $hasPdfText === false || str_contains( (string) cePdfText( $bytes ), $normal( sprintf( $say( 'exp.pdf-replaced' ), 1 ) ) ) === true );
+} )() );
+$an2 = ceRequest( $wl, $Sl['books@example.org'] );
+$slotPlain = \Nino\Modules\CrmExpenses\Overview::slot( $an2, \Nino\Modules\CrmExpenses\Ledger::year( $an2, 2026 ), CE_DAY );
+check( 'a sheet with nothing it cannot print counts none and has no sentence for it', $slotPlain['replaced'] === 0 && str_contains( $slotPlain['html'], htmlspecialchars( explode( '%s', $say( 'exp.pdf-replaced' ) )[0], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8' ) ) === false );
+$countedYear = \Nino\Modules\CrmExpenses\Ledger::year( $an2, 2026 );
+$tables = array_values( array_filter( explode( '<table>', $slotPlain['html'] ), static fn( string $table ): bool => str_contains( $table, '>'. htmlspecialchars( $say( 'exp.euer-col-counted' ), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8' ). '</th>' ) === true ) );
+preg_match_all( '/<tr>(.*?)<\/tr>/s', (string) ( $tables[0] ?? '' ), $trs );
+$countedCells = [];
+
+foreach( $trs[1] as $tr )
+	if( preg_match_all( '/<td[^>]*>(.*?)<\/td>/s', $tr, $tds ) === 4 )
+		$countedCells[] = $tds[1][3];
+
+$expectCounted = array_map( static fn( array $line ): bool => $line['counted'] !== $line['amount'], array_values( $countedYear['expenses']['categories'] ) );
+check( 'the column counted of the expenses has a figure only on a line where it differs from the amount, and the last line has the total of what counts', count( $tables ) === 1 && in_array( true, $expectCounted, true ) === true && in_array( false, $expectCounted, true ) === true
+	&& count( $countedCells ) === count( $expectCounted ) + 1 && array_map( static fn( string $cell ): bool => $cell !== '', array_slice( $countedCells, 0, -1 ) ) === $expectCounted && end( $countedCells ) !== '' );
+ceQuiet( 'no warning or notice of PHP was raised by the sheet with text that is no text of a sheet' );
+
+echo "\n  Without the documents and without the PDF\n";
+
+[ $wp, $Sp ] = ceWorld( 'export-no-documents', [ 'basis', 'crm', 'pdf', 'crm-expenses' ] );
+ceInsert( $wp, 'entries', ceEntry( [ 'number' => 'B2026-0001', 'kind' => 'income', 'category' => 'income', 'amount' => 20000, 'year' => 2026, 'paid_on' => '2026-02-02' ] ) );
+ceInsert( $wp, 'entries', ceEntry( [ 'number' => 'B2026-0002', 'category' => 'supplies', 'amount' => 7500, 'year' => 2026, 'paid_on' => '2026-02-03' ] ) );
+$noDocs = ceEuer( $wp, $Sp['books@example.org'], '2026.pdf' );
+$noDocsCsv = ceCsv( substr( ceEuer( $wp, $Sp['books@example.org'], '2026.csv' )[2], 3 ) );
+check( 'without the documents the journal has the entries and no invoice, and the overview is made: where the invoices would be it says they are not included, and it has no sum of them', $noDocs[0] === 200 && count( $noDocsCsv ) === 3 && array_slice( array_column( $noDocsCsv, 0 ), 1 ) === [ 'B2026-0001', 'B2026-0002' ]
+	&& ( $hasPdfText === false || ( str_contains( (string) cePdfText( $noDocs[2] ), $normal( $say( 'exp.euer-no-invoices' ) ) ) === true && str_contains( (string) cePdfText( $noDocs[2] ), $normal( $say( 'exp.pdf-small-business' ) ) ) === false ) ) );
+if( $hasPdfText === true ) {
+
+	$textNoDocs = $normal( (string) cePdfText( $noDocs[2] ) );
+	$sentenceNoInvoices = $normal( $say( 'exp.euer-no-invoices' ) );
+	check( 'without the documents the income has no line of invoices: with the sentence taken out the name of that line is nowhere in the overview', str_contains( $textNoDocs, $sentenceNoInvoices ) === true && str_contains( str_replace( $sentenceNoInvoices, '', $textNoDocs ), $normal( $say( 'exp.euer-invoices' ) ) ) === false );
+}
+
+$handedP = cePost( $wp, $Sp['books@example.org'], 'crm-expenses/handover', [ 'year' => 2026 ] );
+$handedText = $hasPdfText === true ? $normal( (string) cePdfText( ceEuer( $wp, $Sp['books@example.org'], '2026.pdf' )[2] ) ) : '';
+$sinceNone = explode( '%s', $say( 'exp.pdf-since-none' ) );
+check( 'a year that was handed over and has no entry after it says that nothing changed since the handover, with the day of it, and names no entry as new, changed or cancelled', $handedP[0] === 200 && ( $hasPdfText === false || (
+	preg_match( '/'. preg_quote( $normal( $sinceNone[0] ), '/' ). ' \S+ '. preg_quote( trim( $sinceNone[1] ), '/' ). '/u', $handedText ) === 1
+	&& array_sum( array_map( static fn( string $kind ): int => preg_match( '/'. preg_quote( $normal( explode( '%s', $say( 'exp.pdf-since-'. $kind ) )[0] ), '/' ). ' \S+ '. preg_quote( trim( explode( '%s', $say( 'exp.pdf-since-'. $kind ) )[1] ), '/' ). ' \(/u', $handedText ), [ 'new', 'changed', 'voided' ] ) ) === 0 ) ) );
+ceQuiet( 'no warning or notice of PHP was raised by the overview of a project without the documents' );
+
+$noPdf = ceEuer( $wn, $Sn['books@example.org'], '2026.pdf' );
+$noPdfCsv = ceEuer( $wn, $Sn['books@example.org'], '2026.csv' );
+check( 'without the PDF the overview is 404 with a sentence and the journal is still made, and the data of the page say whether the PDF is on', $noPdf[0] === 404 && $noPdf[2] === $say( 'exp.out-pdf-off' ) && $noPdf[2] !== 'exp.out-pdf-off' && $noPdfCsv[0] === 200 && count( ceCsv( substr( $noPdfCsv[2], 3 ) ) ) === 3
+	&& ( static function() use ( $wn, $Sn ): bool { $a = ceRequest( $wn, $Sn['books@example.org'] ); return \Nino\Modules\CrmExpenses\Surface::data( $a )['pdf'] === false; } )()
+	&& ( static function() use ( $wl, $Sl ): bool { $a = ceRequest( $wl, $Sl['books@example.org'] ); return \Nino\Modules\CrmExpenses\Surface::data( $a )['pdf'] === true; } )() );
+ceQuiet( 'no warning or notice of PHP was raised by the journal of a project without the PDF' );
+
+echo "\n  Many lines\n";
+
+[ $wb, $Sb ] = ceWorld( 'export-many', [ 'basis', 'crm', 'pdf', 'crm-documents', 'crm-expenses' ] );
+
+for( $at = 1; $at <= 60; $at++ )
+	ceInsert( $wb, 'entries', ceEntry( [ 'number' => 'B2026-'. sprintf( '%04d', $at ), 'year' => 2026, 'paid_on' => '2026-'. sprintf( '%02d', 1 + $at % 12 ). '-'. sprintf( '%02d', 1 + $at % 28 ), 'category' => 'assets', 'amount' => 100000 + $at * 37, 'party' => 'Supplier number '. $at. ' of the many', 'subject' => 'Machine '. $at. ' with a description that is long enough to run over to a second line of the table' ] ) );
+
+$many = ceEuer( $wb, $Sb['books@example.org'], '2026.pdf' );
+$pages = cePdfPages( $many[2] );
+
+if( $pages === 0 || $hasPdfText === false )
+	echo "  --  - pdfinfo or pdftotext is not on this machine: the head of the table on the next page was NOT read\n";
+else {
+
+	$thead = $normal( $say( 'exp.col-subject' ) );
+	$withRows = [];
+	$withHead = [];
+
+	for( $page = 1; $page <= $pages; $page++ ) {
+
+		$onPage = (string) cePdfText( $many[2], $page );
+
+		if( preg_match( '/Machine \d+ with/', $onPage ) === 1 )
+			$withRows[] = $page;
+
+		if( str_contains( $onPage, $thead ) === true )
+			$withHead[] = $page;
+	}
+
+	check( 'sixty acquisitions run over to the next page and the head of the table is repeated on each page that has a line of it', $many[0] === 200 && $pages >= 2 && count( $withRows ) >= 2 && array_diff( $withRows, $withHead ) === [] );
+}
+
+ceQuiet( 'no warning or notice of PHP was raised by the sheet of many lines' );
 
 echo "\nThe figures of a year on the page\n";
 

@@ -527,7 +527,7 @@ const CATEGORIES = [
 ];
 
 const LIMIT = 2031616;
-const PART = { allowed : true, today : DAY, categories : CATEGORIES, years : [ 2026, 2025 ], recent : { expense : [ 'it', 'supplies' ], income : [] }, receipts : { bytes : LIMIT, max : 5 } };
+const PART = { allowed : true, today : DAY, categories : CATEGORIES, years : [ 2026, 2025 ], recent : { expense : [ 'it', 'supplies' ], income : [] }, pdf : true, receipts : { bytes : LIMIT, max : 5 } };
 const DIVS = [ { key : 'alpha', title : 'Alpha Title', order : 10 }, { key : 'beta', title : 'Beta Title', order : 20 } ];
 
 const entry = function( id, over ) {
@@ -934,6 +934,16 @@ function fillIn( w, over ) {
 		&& notes.indexOf( say( 'exp.euer-credits', 1 ) ) !== -1 && notes.indexOf( texts['exp.euer-no-invoices'] ) === -1 && notes.indexOf( say( 'exp.euer-since', 0, 0, 0 ) ) === -1 );
 	check( 'the state of the handover says there is none, and the card says what it is not: no tax review', textOf( inMain( y, '#expenses-euer-handover' )[0] ) === texts['exp.euer-handover-none'] && hasText( more, texts['exp.euer-disclaimer'] ) );
 	check( 'a year that has entries has the button that records the handover, and the card says nothing of a division where none is chosen', inMain( y, '#expenses-euer #expenses-handover' ).length === 1 && textOf( inMain( y, '#expenses-handover' )[0] ) === texts['exp.handover'] && inMain( y, '#expenses-euer-division' ).length === 0 );
+	check( 'the two files of the year are links in the card to the route that hands them out, for the year of the card: the journal and, where the PDF is on, the overview - and the card has no sentence that the overview is missing', ( function() {
+		const journal = inMain( y, '#expenses-euer a#expenses-journal' )[0];
+		const overview = inMain( y, '#expenses-euer a#expenses-overview' )[0];
+
+		return journal !== undefined && overview !== undefined && journal.getAttribute( 'href' ) === '/crm/euer/2026.csv' && overview.getAttribute( 'href' ) === '/crm/euer/2026.pdf' && textOf( journal ) === texts['exp.out-csv'] && textOf( overview ) === texts['exp.out-pdf']
+			&& texts['exp.out-csv'] !== texts['exp.out-pdf'] && inMain( y, '#expenses-overview-off' ).length === 0;
+	} )() );
+	const noPdf = open( { packages : { 'crm-expenses' : Object.assign( {}, PART, { pdf : false } ) } } );
+	await settle();
+	check( 'where the PDF is off the card has the journal and says the overview is missing: no link to it', inMain( noPdf, '#expenses-journal' ).length === 1 && inMain( noPdf, '#expenses-overview' ).length === 0 && textOf( inMain( noPdf, '#expenses-overview-off' )[0] ) === texts['exp.out-pdf-off'] );
 
 	// The question: what holds afterwards - nothing is sent before the yes, and a no sends nothing
 	click( y, inMain( y, '#expenses-handover' )[0] );
@@ -968,7 +978,7 @@ function fillIn( w, over ) {
 	// A year with nothing in it has nothing to hand over
 	const nothing = open( { answers : answers( { 'crm-expenses/year' : function() { return [ 200, figuresOf( { count : 0, invoices : [], credits : [], income : { invoices : { count : 0, amount : 0 }, categories : {}, total : { count : 0, amount : 0, counted : 0 } }, expenses : { categories : {}, total : { count : 0, amount : 0, counted : 0 } }, result : 0, assets : { list : [], sum : 0 }, foreign : { count : 0, sum : 0 }, missing : [], shifted : [] } ) ] } } ) } );
 	await settle();
-	check( 'a year that has no entry and no invoice has no button for the handover, and notes that say there are none', inMain( nothing, '#expenses-handover' ).length === 0 && inMain( nothing, '#expenses-euer' ).length === 1 && textOf( inMain( nothing, '#expenses-euer-notes' )[0] ) === texts['exp.euer-notes-none']
+	check( 'a year that has no entry and no invoice has no button for the handover and no file to hand over, and notes that say there are none', inMain( nothing, '#expenses-handover' ).length === 0 && inMain( nothing, '#expenses-journal' ).length === 0 && inMain( nothing, '#expenses-overview' ).length === 0 && inMain( nothing, '#expenses-euer' ).length === 1 && textOf( inMain( nothing, '#expenses-euer-notes' )[0] ) === texts['exp.euer-notes-none']
 		&& textOf( all( inMain( nothing, '#expenses-euer' )[0], '.tile' )[2] ).indexOf( money( 0 ) ) !== -1 );
 
 	// The refusal of the server is said in its words, and the button can be used for another try
@@ -982,13 +992,14 @@ function fillIn( w, over ) {
 	// The figures that cannot be read leave the list and say so
 	const unreadable = open( { answers : answers( { 'crm-expenses/year' : function() { return [ 500, { error : 'x', code : 'crm_database' } ] } } ) } );
 	await settle();
-	check( 'figures that cannot be read leave the list as it is: the card says it could not load them, and has no tile and no button', inMain( unreadable, '#expenses-list' ).length === 1 && textOf( inMain( unreadable, '#expenses-euer-failed' )[0] ) === say( 'exp.euer-failed', 2026 )
+	check( 'figures that cannot be read leave the list as it is: the card says it could not load them, and has no tile and no button', inMain( unreadable, '#expenses-journal' ).length === 0 && inMain( unreadable, '#expenses-overview' ).length === 0 && inMain( unreadable, '#expenses-list' ).length === 1 && textOf( inMain( unreadable, '#expenses-euer-failed' )[0] ) === say( 'exp.euer-failed', 2026 )
 		&& inMain( unreadable, '#expenses-euer .tile' ).length === 0 && inMain( unreadable, '#expenses-handover' ).length === 0 );
 
 	// The year of the card is the year of the list
 	select( inMain( y, '#year' )[0], '2025' );
 	await settle();
-	check( 'a year chosen in the list is the year of the card: the figures are asked for it', y.last( 'crm-expenses/year' ).data.year === 2025 && hasText( inMain( y, '#expenses-euer' )[0], say( 'exp.euer-title', 2025 ) ) );
+	check( 'a year chosen in the list is the year of the card: the figures are asked for it, and the two files are those of that year', y.last( 'crm-expenses/year' ).data.year === 2025 && hasText( inMain( y, '#expenses-euer' )[0], say( 'exp.euer-title', 2025 ) )
+		&& inMain( y, '#expenses-journal' )[0].getAttribute( 'href' ) === '/crm/euer/2025.csv' && inMain( y, '#expenses-overview' )[0].getAttribute( 'href' ) === '/crm/euer/2025.pdf' );
 
 	// A year after the day of the server has the card and its figures, and no button: the server would refuse the handover
 	const ahead = open( { packages : { 'crm-expenses' : Object.assign( {}, PART, { years : [ 2028, 2026, 2025 ] } ) }, answers : answers( { 'crm-expenses/year' : function( data ) { return [ 200, figuresOf( { year : Number( data.year ), count : 4 } ) ] } } ) } );
