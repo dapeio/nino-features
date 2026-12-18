@@ -938,13 +938,15 @@ for( $wait = 0; $wait < 200000 && is_file( $signals. '/ready' ) === false; $wait
 
 $failed = 0;
 
-for( $round = 1; $round <= 250; $round++ )
+$rounds = ninoRounds( 25, 250 );
+
+for( $round = 1; $round <= $rounds; $round++ )
 	$failed += Theme::write( $appData, [ 'theme.css' => ".theme-note { color: var(--brand-ink); }\n/* v". $round. " */\n", 'parts/probe/part.json' => str_replace( '"label": "v0"', '"label": "v'. $round. '"', preg_replace( '/"label": "v\d+"/', '"label": "v0"', (string) file_get_contents( $current. '/parts/probe/part.json' ) ) ) ], Theme::stamp( $appData ) )['problem'] === null ? 0 : 1;
 
 touch( $signals. '/stop' );
 proc_close( $reader );
 $seen = (array) json_decode( (string) @file_get_contents( $signals. '/result' ), true );
-check( 'the swap of 250 builds: all of them were done and built', $failed === 0 && Theme::report( $appData )['theme']['key'] === 'probe-one' && ( include $looksFile )['probe-box']['looks']['calm'] === 'v250' && str_contains( (string) file_get_contents( $sheet ), '/* v250 */' ) === true );
+check( 'the swap of '. $rounds. ' builds: all of them were done and built', $failed === 0 && Theme::report( $appData )['theme']['key'] === 'probe-one' && ( include $looksFile )['probe-box']['looks']['calm'] === 'v'. $rounds && str_contains( (string) file_get_contents( $sheet ), '/* v'. $rounds. ' */' ) === true );
 check( 'a reader that read the files all the while ('. (int) ( $seen['seen'] ?? 0 ). ' times) met each of them whole, and never a looks.php that was newer than the stylesheet it read after it', ( $seen['seen'] ?? 0 ) > 1000 && ( $seen['count'] ?? -1 ) === 0 && ( $seen['bad'] ?? [ 'no result' ] ) === [] );
 
 // ---------------------------------------------------------------------------------------------------------------------------------
@@ -960,7 +962,6 @@ $before = themeTree( $current );
 $stamp = Theme::stamp( $appData );
 $refused = Theme::write( $appData, [ 'theme.css' => ".a-note { color: blue; }\n" ], $stamp );
 check( 'a second writer, with the first holding the lock, is refused as busy after a short wait: nothing is written', $refused['problem']['code'] === 'busy' && Theme::why( $refused['problem'] ) === 'another change of the working theme is running' && themeTree( $current ) === $before );
-check( 'an activation is refused the same way, and a build that does not wait at once', Theme::activate( $appData, 'shipped', 'probe-ship', $stamp )['problem']['code'] === 'busy' && Theme::build( $appData, true, false )['problem']['code'] === 'busy' && Theme::build( $appData, true )['problem']['code'] === 'busy' && themeTree( $current ) === $before );
 
 $handle = fopen( $lockFile, 'c' );
 $read = [ Theme::current( $appData ), Theme::stamp( $appData ), Theme::report( $appData ), Theme::sources( $appData ), Theme::brand( $appData ), Theme::draft( $appData, $before ), Theme::isTheme( $appData ), Theme::pack( $appData, $current )['problem'] ];

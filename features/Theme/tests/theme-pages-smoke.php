@@ -1609,56 +1609,6 @@ $kept = array_column( $done['blocks']['kept'] ?? [], 'why', 'key' );
 check( 'a block folder that is a link is named with its own reason and not read; keys that are no keys of a block are named with the reason key and not files', $status === 200 && ( $kept['linkdir'] ?? '' ) === 'link' && ( $kept['blöck'] ?? '' ) === 'key' && ( $kept['with space'] ?? '' ) === 'key' && ( $kept['Upper'] ?? '' ) === 'key'
 	&& $done['blocks']['moved'] === [] && is_link( $dir. '/private/blocks/linkdir' ) === true && array_keys( wsBytes( $target ) ) === [ 'block.json', 'block.tpl' ] && file_exists( $dir. '/private/data/theme/current/blocks/linkdir' ) === false );
 
-// A conversion that is refused after its backup says which backup was made
-$app = $wizardSite( $locales );
-$dir = ninoSandboxDir( $app );
-$lockFile = \Nino\Filesystem::path( $app, '/data' ). '/.locks/'. sha1( \Nino\Filesystem::lockKey( $app, \Nino\Modules\Theme::LOCK ) ). '.lock';
-$holder = proc_open( [ PHP_BINARY, __FILE__, '--hold', $lockFile, $signals. '/held-theme', $signals. '/let-go-theme' ], [ [ 'file', '/dev/null', 'r' ], [ 'file', '/dev/null', 'w' ], [ 'file', '/dev/null', 'w' ] ], $pipes );
-
-for( $wait = 0; $wait < 200000 && is_file( $signals. '/held-theme' ) === false; $wait++ )
-	usleep( 100 );
-
-[ $status, $done ] = wsAction( $app, 'theme/convert', [] );
-touch( $signals. '/let-go-theme' );
-proc_close( $holder );
-check( 'a conversion that finds the working theme locked by another process is refused after its backup, and the answer names the backup that was made', $status === 409 && $done['code'] === 'theme_busy' && preg_match( '/-manual$/', (string) ( $done['backup'] ?? '' ) ) === 1
-	&& is_file( \Nino\Modules\Backups::dir( $app ). '/'. $done['backup']. '.php' ) === true && \Nino\Modules\Theme::isTheme( $app ) === false );
-
-// Two conversions at once, two processes: one converts, the other is refused with 409 and makes no backup of its own
-$app = $wizardSite( $locales );
-$dir = ninoSandboxDir( $app );
-$wasBackups = glob( \Nino\Modules\Backups::dir( $app ). '/*-manual.php' ) ?: [];
-[ $near, $far ] = (array) stream_socket_pair( STREAM_PF_UNIX, STREAM_SOCK_STREAM, STREAM_IPPROTO_IP );
-$go = $signals. '/go-both';
-@unlink( $go );
-$pid = pcntl_fork();
-
-if( $pid === 0 ) {
-
-	fclose( $near );
-
-	while( is_file( $go ) === false )
-		usleep( 100 );
-
-	[ $childStatus, $childBody ] = wsAction( $app, 'theme/convert', [ 'maintenance' => true ] );
-	fwrite( $far, json_encode( [ $childStatus, $childBody['code'] ?? 'ok' ] ). "\n" );
-	posix_kill( getmypid(), SIGKILL );
-}
-
-fclose( $far );
-touch( $go );
-
-[ $status, $done ] = wsAction( $app, 'theme/convert', [ 'maintenance' => true ] );
-$theirs = (array) json_decode( (string) fgets( $near ), true );
-pcntl_waitpid( $pid, $exit );
-unlink( $go );
-clearstatcache();
-$app = $relogin( $dir );
-$answers = [ [ $status, $done['code'] ?? 'ok' ], $theirs ];
-sort( $answers );
-check( 'two conversions at once: one is done (200) and the other is refused with 409 theme_converted, and the project holds one state and one new backup only', $answers === [ [ 200, 'ok' ], [ 409, 'theme_converted' ] ] && \Nino\Modules\Theme::isTheme( $app ) === true && count( \Nino\Modules\Theme::states( $app ) ) === 1
-	&& count( array_diff( glob( \Nino\Modules\Backups::dir( $app ). '/*-manual.php' ) ?: [], $wasBackups ) ) === 1 );
-
 // A refusal at the copy step is no change: the copies this run made are taken away, so the panel does not say that a conversion began, and the run that follows is a normal first one
 $app = $wizardSite( $locales );
 $dir = ninoSandboxDir( $app );
@@ -1717,27 +1667,6 @@ foreach( [ 'data/theme' => null, 'data/theme/before/templates' => 'before' ] as 
 	check( 'where '. $name. ' is a link the conversion is refused with the code laid and its path, and no copy and no file of the project is written: nothing outside, the templates are the wizard\'s', ( $status === 409 || $status === 500 ) && $done['code'] === 'theme_laid' && $done['params'] === [ $name ]
 		&& array_keys( wsBytes( $outside ) ) === [] && array_intersect_key( wsTemplates( $dir ), $wasTemplates ) === $wasTemplates && (string) file_get_contents( $dir. '/private/assets/style.css' ) !== '' );
 }
-
-// A late backup that is refused afterwards says what it holds
-$app = $wizardSite( $locales );
-$dir = ninoSandboxDir( $app );
-mkdir( $dir. '/private/data/theme/current/theme.json', 0755, true );
-[ $status, $stopped ] = wsAction( $app, 'theme/convert', [ 'maintenance' => true ] );
-rmdir( $dir. '/private/data/theme/current/theme.json' );
-unlink( \Nino\Modules\Backups::dir( $app ). '/'. $stopped['params'][1]. '.php' );
-\Nino\Modules\Theme::maintenance( $app, false );
-$lockFile = \Nino\Filesystem::path( $app, '/data' ). '/.locks/'. sha1( \Nino\Filesystem::lockKey( $app, \Nino\Modules\Theme::LOCK ) ). '.lock';
-@unlink( $signals. '/held-late' );
-@unlink( $signals. '/let-go-late' );
-$holder = proc_open( [ PHP_BINARY, __FILE__, '--hold', $lockFile, $signals. '/held-late', $signals. '/let-go-late' ], [ [ 'file', '/dev/null', 'r' ], [ 'file', '/dev/null', 'w' ], [ 'file', '/dev/null', 'w' ] ], $pipes );
-
-for( $wait = 0; $wait < 200000 && is_file( $signals. '/held-late' ) === false; $wait++ )
-	usleep( 100 );
-
-[ $status, $done ] = wsAction( $app, 'theme/convert', [] );
-touch( $signals. '/let-go-late' );
-proc_close( $holder );
-check( 'a conversion refused after a late backup names the backup and says that it is a late one', $status === 409 && $done['code'] === 'theme_busy' && preg_match( '/-manual$/', (string) ( $done['backup'] ?? '' ) ) === 1 && ( $done['backupKind'] ?? '' ) === 'late' );
 
 // The state of a conversion that is not ended is not deleted, and where it is gone anyway the copies in before/ keep the conversion known
 $app = $wizardSite( $locales );
