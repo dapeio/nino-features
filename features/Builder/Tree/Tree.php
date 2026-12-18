@@ -1676,6 +1676,19 @@ namespace Nino\Modules\Builder {
 		}
 
 		/**
+		 *	Whether the account signed in may read the elements of the types of the project: the door of the Elements panel, the one check of what that panel lists and
+		 *	finds - no type has a right of its own to be read. A loop draws its elements for every visitor of the page, so only such an account is offered the types and
+		 *	may name one in a loop that is new; what a page holds already stays. Measured: an account of the builder alone looped the projects of the CRM onto a public page
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *
+		 *	@return 	bool
+		 */
+		public static function readsTypes( array &$appData ): bool {
+			return \Nino\Auth::checkPermission( $appData, \Nino\Modules\Elements\Admin::MANAGE_PERM );
+		}
+
+		/**
 		 *	Whether a source is one: a name of the form ~word in a place that has an id above it, a key of four words, the address of a picture, or a field of the
 		 *	loop the place stands in - a field of the type of that loop, and of a type that suits what is read there. A link takes an address as well, and a page of the
 		 *	site written page:/path. What is written for a text or a picture and is none of these is no source
@@ -1697,7 +1710,7 @@ namespace Nino\Modules\Builder {
 			if( $kind === 'type' )
 				// The type of example elements the kernel brings is one as well - a block that loops it is put in, and the person chooses what it shows after that.
 				// Its name is none a type of the project has, so it is asked for by itself
-				return isset( \Nino\Elements::PLACEHOLDERS[$written] ) === true || ( preg_match( self::TYPE, $written ) === 1 && \Nino\Elements::getElementModel( $appData, $written ) !== [] );
+				return isset( \Nino\Elements::PLACEHOLDERS[$written] ) === true || ( preg_match( self::TYPE, $written ) === 1 && \Nino\Elements::getElementModel( $appData, $written ) !== [] && self::readsTypes( $appData ) === true );
 
 			// An attribute that is written like no reference - a space in it, a dot and no field - is the text it is
 			if( $first === false && $written[0] !== '.' && preg_match( self::SHAPE, $written ) !== 1 )

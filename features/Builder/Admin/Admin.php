@@ -2330,14 +2330,15 @@ namespace Nino\Modules\Builder {
 		}
 
 		/**
-		 *	What a loop may show: the types of elements the project has, with their titles - the example type of the kernel is none of them
+		 *	What a loop may show: the types of elements the project has, with their titles - the example type of the kernel is none of them -, and none to an account
+		 *	that may not read the elements (Tree::readsTypes())
 		 *
 		 *	@param		array 		&$appData
 		 *
 		 *	@return 	array											[ [ type, title ] ]
 		 */
 		public static function typesOf( array &$appData ): array {
-			return array_map( static fn( array $type ): array => [ 'type' => '/'. $type['uri'], 'title' => (string) $type['title'] ], \Nino\Modules\Elements\Types::summaries( $appData ) );
+			return Tree::readsTypes( $appData ) === false ? [] : array_map( static fn( array $type ): array => [ 'type' => '/'. $type['uri'], 'title' => (string) $type['title'] ], \Nino\Modules\Elements\Types::summaries( $appData ) );
 		}
 
 		/**

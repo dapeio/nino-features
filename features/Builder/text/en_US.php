@@ -379,7 +379,7 @@ return [
 	'[[/_admin/builder/type/is]]'	=> 'Shows: %s',
 	'[[/_admin/builder/type/example]]'	=> 'Placeholder elements',
 	'[[/_admin/builder/type/change]]'	=> 'Change type',
-	'[[/_admin/builder/type/empty]]'	=> 'The project has no elements yet that could be shown.',
+	'[[/_admin/builder/type/empty]]'	=> 'There are no elements you can show. Either the project has none yet, or you don\'t have the right to the elements.',
 	'[[/_admin/builder/type/title]]'	=> 'Choose collection type',
 	'[[/_admin/builder/type/note]]'	=> 'The collection shows the elements of this type.',
 	'[[/_admin/builder/source/loop-first]]'	=> 'The collection shows nothing yet. First choose what it shows; then you can use a field of the element here.',

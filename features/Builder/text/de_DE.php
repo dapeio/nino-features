@@ -379,7 +379,7 @@ return [
 	'[[/_admin/builder/type/is]]'	=> 'Zeigt: %s',
 	'[[/_admin/builder/type/example]]'	=> 'Platzhalter-Elemente',
 	'[[/_admin/builder/type/change]]'	=> 'Typ ändern',
-	'[[/_admin/builder/type/empty]]'	=> 'Das Projekt hat noch keine Elemente, die sich anzeigen lassen.',
+	'[[/_admin/builder/type/empty]]'	=> 'Es gibt keine Elemente, die Du anzeigen kannst. Entweder hat das Projekt noch keine, oder Dir fehlt das Recht für die Elemente.',
 	'[[/_admin/builder/type/title]]'	=> 'Typ der Sammlung wählen',
 	'[[/_admin/builder/type/note]]'	=> 'Die Sammlung zeigt die Elemente dieses Typs.',
 	'[[/_admin/builder/source/loop-first]]'	=> 'Die Sammlung zeigt noch nichts. Wähle zuerst, was sie zeigt; dann kannst Du hier ein Feld des Elements verwenden.',

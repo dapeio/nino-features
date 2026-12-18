@@ -254,10 +254,27 @@ check( 'the start of a fill is no value of a picture and no text of a call: a te
 \Nino\Elements::insertElementType( $site, '/services', [ 'title' => [ 'type' => 'string' ] ] );
 $collection = sourceAt( $loop['tree'], 'collection', '/_placeholder' );
 $shows = static fn( string $type ): int => sourceCall( $site, 'builder/preview', [ 'template' => 'page-loop', 'tree' => sourceEdit( $loop['tree'], $collection, static fn( array $node ): array => sourceWith( $node, $type ) ), 'texts' => [], 'base' => $loop['stamp'] ] )[0];
+
+// An account that may not read the elements - the door of the Elements panel - is offered no type and names none in a loop that is new, as a draft and as a save: a loop draws its
+// elements for every visitor, and the projects of the CRM stood on a public page after an account of the builder alone chose them. Nothing is written for it
+\Nino\Elements::insertElementType( $site, '/secrets', [ 'title' => [ 'type' => 'string' ] ] );
+\Nino\Elements::insertElement( $site, '/secrets/one', [ 'title' => 'Geheimprojekt' ] );
+$closed = sourceSnapshot( $site );
+[ , $offered ] = sourceCall( $site, 'builder/keys', [ 'kind' => 'types' ] );
+$named = sourceEdit( $loop['tree'], $collection, static fn( array $node ): array => sourceWith( $node, '/secrets' ) );
+[ $savedClosed ] = sourceCall( $site, 'builder/save', [ 'template' => 'page-loop', 'tree' => $named, 'texts' => [], 'base' => $loop['stamp'] ] );
+
+check( 'an account without the door of the Elements panel is offered no type, and a loop it names a type in is refused with 403 as a draft and as a save - the example type of the kernel is taken - and nothing is written',
+	$offered['types'] === [] && $shows( '/secrets' ) === 403 && $shows( '/services' ) === 403 && $savedClosed === 403 && $shows( '/_placeholder' ) === 200
+	&& sourceSnapshot( $site ) === $closed && str_contains( (string) file_get_contents( $sandbox. '/private/templates/page-loop.tpl' ), '/secrets' ) === false );
+
+ninoUser( $site, 'typed@example.com', [ '/_admin/builder/manage', '/_admin/builder/design/*', '/_admin/routes/manage', '/_admin/elements/manage' ] );
+// The draft is asked as the account that is signed in now: the arrow function holds the data of the site as it was made
+$shows = static fn( string $type ): int => sourceCall( $site, 'builder/preview', [ 'template' => 'page-loop', 'tree' => sourceEdit( $loop['tree'], $collection, static fn( array $node ): array => sourceWith( $node, $type ) ), 'texts' => [], 'base' => $loop['stamp'] ] )[0];
 check( 'the search of a source in a language the request does not name, or the site does not have, is refused', sourceCall( $site, 'builder/keys', [ 'template' => 'page-home', 'kind' => 'text', 'locale' => null ] )[0] === 400 && sourceCall( $site, 'builder/keys', [ 'template' => 'page-home', 'kind' => 'text', 'locale' => 'xx_XX' ] )[0] === 400 );
 [ , $types ] = sourceCall( $site, 'builder/keys', [ 'kind' => 'types' ] );
 
-check( 'a loop shows a type of elements the project has: its types are listed with their titles - the example type of the kernel is none of them - a type it has is taken and a type it has not is refused', $shows( '/services' ) === 200 && $shows( '/nope' ) === 403 && $shows( '/../x' ) === 403 && array_column( $types['types'], 'type' ) === [ '/services' ] );
+check( 'a loop shows a type of elements the project has: its types are listed with their titles - the example type of the kernel is none of them - a type it has is taken and a type it has not is refused', $shows( '/services' ) === 200 && $shows( '/nope' ) === 403 && $shows( '/../x' ) === 403 && array_column( $types['types'], 'type' ) === [ '/secrets', '/services' ] );
 
 // A loop that is given another type, and the fields its children read that the type has under other names: the panel writes the new names into the children of that loop and into no
 // other, and the page is saved as it was sent. A name that stays where the type lacks the field is no obstacle - it was there before -, and a name that is written new is held to the type
@@ -296,6 +313,16 @@ foreach( [ 'the type is changed and a loop of another type is added' => false, '
 
 check( 'a loop that is given another type is saved with 200 as it stands, the fields of the new type are written into it - a picture field into a picture, a text field into the address of a text - and the loop beside it keeps its own: '. json_encode( $remapped ),
 	$remapped === [ 'the type is changed and a loop of another type is added' => [ 200, 200, true, false, true ], 'the fields of the first loop are those of its new type' => [ 200, 200, true, true, true ] ] );
+
+// What a page holds stays the page's: an account without the door of the Elements panel changes the field a loop that stands there shows, and the loop keeps its type
+ninoUser( $site, 'designer@example.com', [ '/_admin/builder/manage', '/_admin/builder/design/*', '/_admin/routes/manage' ] );
+[ , $page ] = sourceCall( $site, 'builder/open', [ 'template' => 'page-remap' ] );
+$bio = sourceEdit( $page['tree'], sourceAt( $page['tree'], 'section-title', '.name' ), static fn( array $node ): array => sourceWith( $node, '.bio' ) );
+[ $kept ] = sourceCall( $site, 'builder/save', [ 'template' => 'page-remap', 'tree' => $bio, 'texts' => [], 'base' => $page['stamp'] ] );
+$stored = (string) file_get_contents( $sandbox. '/private/templates/page-remap.tpl' );
+
+check( 'an account without the door of the Elements panel changes a field of a loop the page holds, 200, and the loop keeps its type', $kept === 200 && str_contains( $stored, '[section-title .bio]' ) && str_contains( $stored, '[collection /team' ) );
+ninoUser( $site, 'typed@example.com', [ '/_admin/builder/manage', '/_admin/builder/design/*', '/_admin/routes/manage', '/_admin/elements/manage' ] );
 
 // A table is a call that holds nodes and has a text for its first word: its ~name is a text and no type of elements. The page builder gives each new table the text ~table, and a table
 // of rows, of a loop of rows or of nothing but its text is saved as it was sent - a loop is the call that has no source of its own, and its first word is its type
