@@ -11,7 +11,7 @@
 			[section-title ~email-title tag="h3" size="s"]
 			[text ~email]
 		[/section-col]
-		[section-col size="100 m:50" look="shadow"]
+		[section-col size="100 m:50" ground="base" mod="shadow"]
 			[form look="filled"]
 		[/section-col]
 	[/section-row]

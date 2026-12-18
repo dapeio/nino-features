@@ -1,4 +1,4 @@
-[section-wrap id="logo-band" ground="alt" look="slim"]
+[section-wrap id="logo-band" ground="alt" mod="slim"]
 	[section-row width="narrow"]
 		[section-col align="center"]
 			[section-title ~title tag="h2" size="s"]

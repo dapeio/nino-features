@@ -1,4 +1,4 @@
-[section-wrap id="icon-features" ground="primary" look="slim"]
+[section-wrap id="icon-features" ground="primary" mod="slim"]
 	[section-row width="narrow"]
 		[section-col align="center"]
 			[section-title ~title tag="h2" size="m"]

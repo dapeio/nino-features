@@ -20,18 +20,11 @@
 					"section-subtitle.weight": "600"
 				}
 			}
-		},
+		}
+	},
+	"mods": {
 		"section-wrap": {
 			"slim": {
-				"label": {
-					"de_DE": "Schmales Band",
-					"en_US": "Slim band"
-				},
-				"ground": "alt",
-				"directions": [
-					"clear",
-					"technical"
-				],
 				"tokens": {
 					"section-wrap.space": "40%"
 				}

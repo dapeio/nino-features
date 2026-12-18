@@ -1,0 +1,7 @@
+[section-wrap id="mods-band" ground="alt" mod="slim"]
+	[section-row]
+		[section-col id="mods-band-a" size="100" ground="base" mod="shadow"]
+			[text ~text]
+		[/section-col]
+	[/section-row]
+[/section-wrap]

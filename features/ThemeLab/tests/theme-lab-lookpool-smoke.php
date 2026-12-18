@@ -1310,10 +1310,10 @@ check( 'the file of the pool packs the entry of an addition: its part.json, byte
 [ $status, $removed ] = $call( 'lookpool-remove', [ 'entry' => 'mod-button-bold' ] );
 check( 'an entry that holds an addition is removed like any entry of the own pool', $status === 200 && ( $removed['key'] ?? '' ) === 'mod-button-bold' && is_dir( $own. '/mod-button-bold' ) === false );
 
-// The block pool has no additions: the part of a block holds a contract and looks and no more
+// The block pool holds additions beside the looks: the part of a block holds a contract, looks and additions and no more
 $blockFolder = [ 'parts/button/part.json' => $modEntry( 'button', 'bold', $boldTokens )['parts/button/part.json'] ];
-check( 'the block pool refuses a part with additions, as it refuses any key but the contract and the looks', str_contains( BlockPool::partsProblem( $appData, 'a-block', $blockFolder ), 'the part of a block has a contract and looks and no more' ) === true
-	&& BlockPool::partsProblem( $appData, 'a-block', $blockFolder, [ 'contract', 'mods' ] ) === '' );
+$blockMore = [ 'parts/button/part.json' => (string) json_encode( (array) json_decode( $blockFolder['parts/button/part.json'], true ) + [ 'tokens' => [] ] ) ];
+check( 'the block pool accepts a part with additions and refuses any other key but the contract and the looks', BlockPool::partsProblem( $appData, 'a-block', $blockFolder ) === '' && str_starts_with( BlockPool::partsProblem( $appData, 'a-block', $blockMore ), 'parts/button/part.json: ' ) === true );
 check( 'it ended without a warning', ninoWarnings() === [] );
 
 echo "\nL. The words\n";

@@ -1,4 +1,4 @@
-[section-wrap id="page-header-image" look="slim"]
+[section-wrap id="page-header-image" ground="alt" mod="slim"]
 	[section-row gap="3" valign="center"]
 		[section-col size="100 m:50"]
 			[section-subtitle ~eyebrow look="kicker"]

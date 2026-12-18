@@ -502,7 +502,7 @@ foreach( $withParts as $name ) {
 
 			$json = (array) json_decode( $bytes, true );
 
-			if( array_diff( array_keys( $json ), [ 'contract', 'looks' ] ) !== [] )
+			if( array_diff( array_keys( $json ), [ 'contract', 'looks', 'mods' ] ) !== [] )
 				$extra[] = $path;
 
 			foreach( (array) ( $json['looks'] ?? [] ) as $component => $looks )
@@ -514,7 +514,7 @@ foreach( $withParts as $name ) {
 		if( str_starts_with( $path, 'parts/' ) === true && str_ends_with( $path, '/part.json' ) === false && isset( $named[$path] ) === false )
 			$stray[] = $path;
 
-	check( $name. ': a part.json holds the contract and the looks and no more, and the list of the pool has no reason for the block with its looks', $extra === [] && ( $rows[$name]['reason'] ?? 'not listed' ) === '' );
+	check( $name. ': a part.json holds the contract, the looks and the additions and no more, and the list of the pool has no reason for the block with its looks', $extra === [] && ( $rows[$name]['reason'] ?? 'not listed' ) === '' );
 	check( $name. ': every look file belongs to a look the part.json of its part names, and no part.css is delivered'. ( $stray !== [] ? ': '. json_encode( $stray ) : '' ), $stray === [] && array_filter( array_keys( $files ), static fn( string $path ): bool => str_ends_with( $path, '/part.css' ) === true ) === [] );
 }
 
@@ -549,6 +549,20 @@ $looksOf = static function( array $folder ): array {
 			foreach( (array) ( ( (array) json_decode( $bytes, true ) )['looks'] ?? [] ) as $component => $words )
 				foreach( array_keys( (array) $words ) as $look )
 					$own[(string) $component][] = (string) $look;
+
+	return $own;
+};
+
+/** The additions the parts of a block name: component => the words */
+$modsOf = static function( array $folder ): array {
+
+	$own = [];
+
+	foreach( $folder as $path => $bytes )
+		if( preg_match( '#^parts/[a-z-]+/part\.json$#D', $path ) === 1 )
+			foreach( (array) ( ( (array) json_decode( $bytes, true ) )['mods'] ?? [] ) as $component => $words )
+				foreach( array_keys( (array) $words ) as $word )
+					$own[(string) $component][] = (string) $word;
 
 	return $own;
 };
@@ -676,6 +690,31 @@ if( $shared === [] )
 check( 'a look that several blocks bring has the same bytes in each of them'. ( $differ !== [] ? ': '. json_encode( $differ ) : '' ), $differ === [] );
 check( 'a look that several blocks bring has the same entry in the part.json of each of them'. ( $entryDiffer !== [] ? ': '. json_encode( $entryDiffer ) : '' ), $entryDiffer === [] );
 
+// The same holds for an addition: the entry of a word of a component is one in every block that brings it
+$modEntries = [];
+
+foreach( $folders as $name => $folder )
+	foreach( $folder as $path => $bytes )
+		if( preg_match( '#^parts/([a-z-]+)/part\.json$#D', $path ) === 1 )
+			foreach( (array) ( ( (array) json_decode( $bytes, true ) )['mods'] ?? [] ) as $component => $words )
+				foreach( (array) $words as $word => $entry )
+					$modEntries[$component. '.'. $word][$name] = json_encode( $entry );
+
+$modDiffer = array_keys( array_filter( $modEntries, static fn( array $blocks ): bool => count( array_unique( $blocks ) ) > 1 ) );
+
+if( array_filter( $modEntries, static fn( array $blocks ): bool => count( $blocks ) > 1 ) === [] )
+	echo "  --  no addition is brought by more than one block, so there is none to compare between blocks\n";
+
+check( 'an addition that several blocks bring has the same entry in the part.json of each of them'. ( $modDiffer !== [] ? ': '. json_encode( $modDiffer ) : '' ), $modDiffer === [] );
+$modFiles = [];
+
+foreach( $folders as $name => $folder )
+	foreach( array_keys( $folder ) as $path )
+		if( preg_match( '#^parts/[a-z-]+/looks/([a-z-]+)\.([a-z-]+)\.css$#D', $path, $found ) === 1 && in_array( $found[2], $modsOf( $folder )[$found[1]] ?? [], true ) === true )
+			$modFiles[] = $name. '/'. $path;
+
+check( 'an addition has tokens and nothing else in the part.json of a block, and no css file: no label, no ground'. ( $modFiles !== [] ? ': '. json_encode( $modFiles ) : '' ), array_filter( $modEntries, static fn( array $blocks ): bool => array_filter( $blocks, static fn( string $entry ): bool => array_keys( (array) json_decode( $entry, true ) ) !== [ 'tokens' ] ) !== [] ) === [] && $modFiles === [] );
+
 // A look a block brings that the look pool has under the same name is that look: the bytes of its file and its entry are the ones of the look pool, so taking it from either place gives one result
 $poolLooks = dirname( $pool ). '/pool-looks';
 $poolDiffer = [];
@@ -711,10 +750,33 @@ foreach( $folders as $name => $folder )
 		}
 	}
 
+// An addition a block brings that the look pool has under the same name (mod-<component>-<word>) is that addition: the tokens are the ones of the look pool
+$comparedMods = 0;
+
+foreach( $folders as $name => $folder )
+	foreach( $folder as $path => $bytes )
+		if( preg_match( '#^parts/([a-z-]+)/part\.json$#D', $path, $found ) === 1 )
+			foreach( (array) ( ( (array) json_decode( $bytes, true ) )['mods'] ?? [] ) as $component => $words )
+				foreach( (array) $words as $word => $entry ) {
+
+					$base = $poolLooks. '/mod-'. $component. '-'. $word. '/parts/'. $found[1];
+
+					if( is_dir( $poolLooks. '/mod-'. $component. '-'. $word ) === false )
+						continue;
+
+					$comparedMods++;
+
+					if( $entry !== ( ( (array) json_decode( (string) @file_get_contents( $base. '/part.json' ), true ) )['mods'][$component][$word] ?? null ) )
+						$poolDiffer[] = $name. ': '. $component. '.'. $word. ' addition';
+				}
+
+if( $comparedMods === 0 )
+	echo "  --  no addition a block brings is one the look pool has under the same name, so there is none to compare with the look pool\n";
+
 if( $comparedEntries === 0 )
 	echo "  --  no look a block brings is one the look pool has under the same name, so there is none to compare with the look pool\n";
 
-check( 'a look that a block brings and the look pool has has the bytes of the look pool and its entry'. ( $poolDiffer !== [] ? ': '. json_encode( $poolDiffer ) : '' ), $poolDiffer === [] && $comparedEntries >= $comparedFiles );
+check( 'a look or an addition that a block brings and the look pool has has the bytes of the look pool and its entry'. ( $poolDiffer !== [] ? ': '. json_encode( $poolDiffer ) : '' ), $poolDiffer === [] && $comparedEntries >= $comparedFiles );
 
 // A theme holds at most MAX_LOOKS looks of a component, so the blocks of the pool together bring no more words of a component than that
 $most = array_map( 'count', $words );
@@ -735,6 +797,22 @@ foreach( $folders as $name => $folder ) {
 }
 
 check( 'each look that a template of the pool names is one the block brings or one the component has'. ( $named !== [] ? ': '. json_encode( $named ) : '' ), $named === [] );
+
+// Each addition a template names is one the block brings in its own part.json: a block calls nothing it does not carry (the word is not a look of the component beside)
+$namedMods = [];
+
+foreach( $folders as $name => $folder ) {
+
+	$own = $modsOf( $folder );
+
+	foreach( $templates( $folder ) as $path => $bytes )
+		foreach( dlvNodes( $parse( $bytes ) ) as $node )
+			foreach( isset( $node['a']['mod'] ) === true ? preg_split( '/\s+/', trim( (string) $node['a']['mod'] ) ) : [] as $word )
+				if( in_array( $word, $own[$node['n']] ?? [], true ) === false )
+					$namedMods[] = $name. '/'. $path. ': '. $node['n']. ' mod="'. $word. '"';
+}
+
+check( 'each addition that a template of the pool names is one the block brings'. ( $namedMods !== [] ? ': '. json_encode( $namedMods ) : '' ), $namedMods === [] );
 
 // Each look a block of pages brings in a part.json is named by one of its templates: a block brings what it uses and nothing else. Heads and feet bring looks to choose from
 $unused = [];
@@ -758,6 +836,29 @@ foreach( $folders as $name => $folder ) {
 }
 
 check( 'each look a block of pages brings is named by one of its templates'. ( $unused !== [] ? ': '. json_encode( $unused ) : '' ), $unused === [] );
+
+// Each addition a block of pages brings is named by one of its templates
+$unusedMods = [];
+
+foreach( $folders as $name => $folder ) {
+
+	if( $sideOf( $name ) !== 'page' )
+		continue;
+
+	$used = [];
+
+	foreach( $templates( $folder ) as $bytes )
+		foreach( dlvNodes( $parse( $bytes ) ) as $node )
+			foreach( isset( $node['a']['mod'] ) === true ? preg_split( '/\s+/', trim( (string) $node['a']['mod'] ) ) : [] as $word )
+				$used[$node['n']][$word] = true;
+
+	foreach( $modsOf( $folder ) as $component => $words )
+		foreach( $words as $word )
+			if( isset( $used[$component][$word] ) === false )
+				$unusedMods[] = $name. ': '. $component. '.'. $word;
+}
+
+check( 'each addition a block of pages brings is named by one of its templates'. ( $unusedMods !== [] ? ': '. json_encode( $unusedMods ) : '' ), $unusedMods === [] );
 
 // Every rule of the css of a look starts with the class of that look: the kernel does not ask it of the look of a component, and a rule that starts otherwise meets the forms of other looks
 $loose = [];

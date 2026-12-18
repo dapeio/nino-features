@@ -1,4 +1,4 @@
-[section-wrap id="cta-band" look="slim"]
+[section-wrap id="cta-band" ground="alt" mod="slim"]
 	[section-row valign="center" halign="between"]
 		[section-col size="100 m:66"]
 			[section-title ~title tag="h2"]

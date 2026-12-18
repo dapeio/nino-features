@@ -1,4 +1,4 @@
-[section-wrap id="hero-slides" look="slim"]
+[section-wrap id="hero-slides" ground="alt" mod="slim"]
 	[section-row width="full"]
 		[section-col]
 			[slider id="hero-slides-set" loop]

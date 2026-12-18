@@ -14,17 +14,6 @@
 				"tokens": {
 					"section-col.line": "200%"
 				}
-			},
-			"shadow": {
-				"label": {
-					"de_DE": "Schatten",
-					"en_US": "Shadow"
-				},
-				"ground": "base",
-				"directions": [
-					"classic",
-					"modern"
-				]
 			}
 		},
 		"section-row": {
@@ -57,6 +46,15 @@
 					"section-subtitle.tracking": "0.12em",
 					"section-subtitle.transform": "uppercase",
 					"section-subtitle.weight": "600"
+				}
+			}
+		}
+	},
+	"mods": {
+		"section-col": {
+			"shadow": {
+				"tokens": {
+					"section-col.shadow": "1"
 				}
 			}
 		}

@@ -21,11 +21,12 @@ namespace Nino\Modules\ThemeLab {
 	 *										Packages::read() reads a folder that is a theme, which pool/ is not, so the paths are put under blocks/<block>/ for the question of their form. Each block goes through
 	 *										\Nino\Blocks::validate() with the parts Theme::blockParts() makes of its files, and the one the kernel refuses is listed with the reason.
 	 *
-	 *										A block of the pool may bring looks, in the form a theme has them: parts/<group>/part.json - the contract and the looks, no more - and parts/<group>/looks/<component>.<look>.css beside the files of
+	 *										A block of the pool may bring looks and additions, in the form a theme has them: parts/<group>/part.json - the contract, the looks and the additions, no more - and parts/<group>/looks/<component>.<look>.css beside the files of
 	 *										the block. They are read, held to the limits, counted, duplicated and packed with the other files of the block, and the kernel checks them as it checks the parts of a theme
 	 *										(\Nino\Packages::check() over the files, with a theme.json that is made for it): what it refuses is the reason of the block, which then has no tile and cannot be taken. The tile of a block that has
 	 *										looks is drawn with those the working theme has not. Taking the block copies its files below blocks/<key>/ and no part; its looks are offered after it and taken one by one (takeLook(), theme-lab/take
-	 *										with the kind pool), and none of them replaces a look the working theme has
+	 *										with the kind pool), and none of them replaces a look the working theme has. The additions - words of \Nino\Components::MODS with tokens, no label and no css - are put to the part.json of the working theme by the take itself, those it lacks (_modFiles()):
+	 *										the tile is drawn with them as it is with the looks
 	 *
 	 *										theme-lab/pool-list lists the sources and every block of every source in one answer - a source is the pool or a theme of Theme::takeSources(), and a block is told by its source (kind and
 	 *										key) and its key, never by the key alone, for two sources have blocks of the same key. theme-lab/pool-tile makes the draft of one block for the preview of the kernel (kind
@@ -103,9 +104,9 @@ namespace Nino\Modules\ThemeLab {
 		// The folders of a block below its own: the pictures, the variants and the texts
 		private const array BELOW = [ 'images', 'variants', 'text' ];
 
-		// The folder of a block that holds its looks in the form of a theme, parts/<group>/part.json and parts/<group>/looks/<component>.<look>.css; the part.json of such a part has these keys and no others
+		// The folder of a block that holds its looks and additions in the form of a theme, parts/<group>/part.json, parts/<group>/looks/<component>.<look>.css and, for an addition, tokens in the part.json alone; the part.json of such a part has these keys and no others
 		private const string PARTS = 'parts';
-		private const array PART_KEYS = [ 'contract', 'looks' ];
+		private const array PART_KEYS = [ 'contract', 'looks', 'mods' ];
 
 		/** The most looks one part of a theme has of one component: the limit of the kernel (\Nino\Packages), which holds it private */
 		public const int MAX_LOOKS = 8;
@@ -722,12 +723,13 @@ namespace Nino\Modules\ThemeLab {
 		}
 
 		/**
-		 *	The parts of a block of the pool: for each group that a part.json of the block is of - the contract it says and the looks it has, each with its entry as the part.json writes it - the looks that have
-		 *	their css as well or set tokens. A look whose entry has no label, or has neither its css nor tokens, is none of them. Looking changes nothing
+		 *	The parts of a block of the pool: for each group that a part.json of the block is of - the contract it says, the looks it has, each with its entry as the part.json writes it - the looks that have
+		 *	their css as well or set tokens, and the additions it has, each with the entry of the part.json - the additions that set tokens. A look whose entry has no label, or has neither its css nor tokens, is none of them,
+		 *	nor is an addition that sets no tokens. Looking changes nothing
 		 *
 		 *	@param		array			$folder				path below the folder of the block => bytes
 		 *
-		 *	@return 	array											[ [ 'group', 'contract', 'looks' => [ [ 'component', 'look', 'entry' => the entry of the part.json ], ... ] ], ... ] by group, each by component and look
+		 *	@return 	array											[ [ 'group', 'contract', 'looks' => [ [ 'component', 'look', 'entry' => the entry of the part.json ], ... ], 'mods' => [ [ 'component', 'word', 'entry' => the entry of the part.json ], ... ] ], ... ] by group, each by component and look or word
 		 */
 		public static function parts( array $folder ): array {
 
@@ -740,6 +742,12 @@ namespace Nino\Modules\ThemeLab {
 
 				$json = json_decode( (string) $bytes, true );
 				$looks = [];
+				$mods = [];
+
+				foreach( is_array( $json ) === true && is_array( $json['mods'] ?? null ) === true ? $json['mods'] : [] as $component => $words )
+					foreach( is_array( $words ) === true ? $words : [] as $word => $entry )
+						if( Theme::tokened( $entry ) === true )
+							$mods[] = [ 'component' => (string) $component, 'word' => (string) $word, 'entry' => $entry ];
 
 				foreach( is_array( $json ) === true && is_array( $json['looks'] ?? null ) === true ? $json['looks'] : [] as $component => $words )
 					foreach( is_array( $words ) === true ? $words : [] as $look => $entry )
@@ -747,7 +755,8 @@ namespace Nino\Modules\ThemeLab {
 							$looks[] = [ 'component' => (string) $component, 'look' => (string) $look, 'entry' => $entry ];
 
 				usort( $looks, static fn( array $one, array $other ): int => strcmp( $one['component']. '.'. $one['look'], $other['component']. '.'. $other['look'] ) );
-				$parts[$found[1]] = [ 'group' => $found[1], 'contract' => is_array( $json ) === true ? (string) ( $json['contract'] ?? '' ) : '', 'looks' => $looks ];
+				usort( $mods, static fn( array $one, array $other ): int => strcmp( $one['component']. '.'. $one['word'], $other['component']. '.'. $other['word'] ) );
+				$parts[$found[1]] = [ 'group' => $found[1], 'contract' => is_array( $json ) === true ? (string) ( $json['contract'] ?? '' ) : '', 'looks' => $looks, 'mods' => $mods ];
 			}
 
 			ksort( $parts, SORT_STRING );
@@ -757,7 +766,7 @@ namespace Nino\Modules\ThemeLab {
 
 		/**
 		 *	What the kernel finds in the parts of a block of the pool, as it finds it in the parts of a theme: the files of the block - its looks below parts/ and the block itself below blocks/<key>/ - go through
-		 *	\Nino\Packages::check() with a theme.json that is made for it, and the fault is the sentence of the kernel. A part.json that holds more than the contract and the looks is refused: the values and the
+		 *	\Nino\Packages::check() with a theme.json that is made for it, and the fault is the sentence of the kernel. A part.json that holds more than the contract, the looks and the additions is refused: the values and the
 		 *	css of a part are the theme's. A block with no parts has nothing to find
 		 *
 		 *	@internal		Shared with the look pool of the Theme lab (ThemeLab\LookPool), whose entries are the parts of a block and no block
@@ -765,7 +774,7 @@ namespace Nino\Modules\ThemeLab {
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		string		$key					The key of the block
 		 *	@param		array			$folder				path below the folder of the block => bytes
-		 *	@param		array			$keys					The keys a part.json may have: the contract and the looks for a block, which has no additions - the look pool passes its own
+		 *	@param		array			$keys					The keys a part.json may have: the contract, the looks and the additions for a block - the look pool passes its own
 		 *
 		 *	@return 	string											'' where the parts are good, or there are none; else the reason
 		 */
@@ -781,7 +790,7 @@ namespace Nino\Modules\ThemeLab {
 
 			foreach( $files as $path => $bytes )
 				if( \Nino\Packages::shape( \Nino\Packages::THEME, $path ) === 'part-json' && ( is_array( $json = json_decode( $bytes, true ) ) === false || array_diff( array_keys( $json ), $keys ) !== [] ) )
-					return $path. ': the part of a block has a contract and looks and no more';
+					return $path. ': the part of a block has a contract, looks and additions and no more';
 
 			$name = [ 'de_DE' => 'Blockpool', 'en_US' => 'Block pool' ];
 			$files['theme.json'] = (string) json_encode( [ 'key' => self::KEY, 'version' => '1.0.0', 'name' => $name, 'description' => $name, 'license' => 'MIT' ] );
@@ -808,7 +817,7 @@ namespace Nino\Modules\ThemeLab {
 
 		/**
 		 *	The files a tile of a block is drawn with besides the working theme: the looks of the block's parts that the working theme has not - the entry in the part.json of the group, made with the contract of the
-		 *	block's part where the theme has none, and the css file of the look. Where the working theme has the look - the entry or the file - it is the theme's. A part holds at most MAX_LOOKS looks of a component:
+		 *	block's part where the theme has none, and the css file of the look; the additions of the block's parts that the working theme has not are put to the part.json the same way (they have no file and no room to keep). Where the working theme has the look - the entry or the file - it is the theme's. A part holds at most MAX_LOOKS looks of a component:
 		 *	where those of the theme and of the block are more, the looks the template that is drawn names come first and as many as fit are drawn, the others are left off. Nothing is written
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
@@ -864,7 +873,140 @@ namespace Nino\Modules\ThemeLab {
 					$added = true;
 				}
 
+				if( self::_withMods( $appData, $json, $part['mods'] ) === true )
+					$added = true;
+
 				if( $added === true )
+					$files[$held] = (string) json_encode( $json );
+			}
+
+			return $files;
+		}
+
+		/**
+		 *	Put the additions of a part of a block to the part.json of the working theme, as it is decoded: the ones the part.json has not. A word the part.json already has - as an addition, which is the theme's, or as a
+		 *	look - is left as it is, and so is a word that the schema of the component lists as a look: the kernel refuses a word that is an addition and a look of one component (mod-look)
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array			&$json				(reference) The part.json of the working theme, or the one a part is made with
+		 *	@param		array			$mods					The additions of the part of the block, as parts() has them
+		 *
+		 *	@return 	bool											Whether an addition was put
+		 */
+		private static function _withMods( array &$appData, array &$json, array $mods ): bool {
+
+			$put = false;
+
+			foreach( $mods as $mod ) {
+
+				if( isset( $json['mods'][$mod['component']][$mod['word']] ) === true || isset( $json['looks'][$mod['component']][$mod['word']] ) === true || array_key_exists( $mod['word'], \Nino\Components::looks( $appData, $mod['component'] )['looks'] ) === true )
+					continue;
+
+				$json['mods'][$mod['component']][$mod['word']] = $mod['entry'];
+				$put = true;
+			}
+
+			return $put;
+		}
+
+		/**
+		 *	Write the part.json files of the additions of a block that was taken as a new block of the working theme, on the stamp the take left. A refusal is answered here
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array 		&$request			(reference) Current server request
+		 *	@param		string		$block				The key of the block in the source
+		 *	@param		array			$files				What _modFiles() answered
+		 *
+		 *	@return 	bool											False after the answer
+		 */
+		private static function _bringMods( array &$appData, array &$request, string $block, array $files ): bool {
+
+			if( $files === [] )
+				return true;
+
+			$done = Theme::write( $appData, $files, Theme::stamp( $appData ) );
+
+			if( $done['problem'] !== null ) {
+				self::_refused( $request, $done['problem'], $block );
+				return false;
+			}
+
+			return true;
+		}
+
+		/**
+		 *	The additions a block of the working theme calls, as the parts a block of the pool brings them in: for each group of the working theme whose part.json holds an addition that a template of the block - block.tpl
+		 *	or a form - calls with mod, a part.json with the contract of that part and those additions. An addition the working theme has no tokens of is not brought
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array			$read					What \Nino\Blocks::validate() answered for the block
+		 *
+		 *	@return 	array											path => bytes, parts/<group>/part.json; [] where no template calls an addition the theme holds
+		 */
+		private static function _callMods( array &$appData, array $read ): array {
+
+			$called = [];
+			$sources = array_merge( [ (string) ( $read['source'] ?? '' ) ], array_column( (array) ( $read['variants'] ?? [] ), 'source' ) );
+
+			foreach( $sources as $source ) {
+
+				$stack = \Nino\Markup::parse( (string) $source, \Nino\Components::containers( $appData ) );
+
+				while( $stack !== [] ) {
+
+					$node = array_pop( $stack );
+
+					if( is_string( $node['n'] ?? null ) === true && is_string( $node['a']['mod'] ?? null ) === true )
+						foreach( (array) preg_split( '/\s+/', trim( $node['a']['mod'] ) ) as $word )
+							$called[$node['n']][(string) $word] = true;
+
+					foreach( is_array( $node['c'] ?? null ) === true ? $node['c'] : [] as $child )
+						$stack[] = $child;
+				}
+			}
+
+			$files = [];
+
+			foreach( Theme::current( $appData )['files'] as $path => $bytes ) {
+
+				if( preg_match( '#^parts/([^/]+)/part\.json$#D', (string) $path, $found ) !== 1 || is_array( $json = json_decode( (string) $bytes, true ) ) === false )
+					continue;
+
+				$brought = [];
+
+				foreach( (array) ( $json['mods'] ?? [] ) as $component => $words )
+					foreach( (array) $words as $word => $entry )
+						if( isset( $called[$component][$word] ) === true && Theme::tokened( $entry ) === true )
+							$brought[$component][$word] = [ 'tokens' => $entry['tokens'] ];
+
+				if( $brought !== [] )
+					$files[self::PARTS. '/'. $found[1]. '/part.json'] = (string) json_encode( [ 'contract' => (string) ( $json['contract'] ?? '' ), 'mods' => $brought ] );
+			}
+
+			return $files;
+		}
+
+		/**
+		 *	The part.json files that bring the additions of the parts of a block into the working theme: for each part that has additions the working theme lacks, the part.json of the working theme - made with the contract of
+		 *	the block's part where the theme has none - with those additions put to it. An addition has no css, no label and no ground: the entry is its tokens and nothing else. A look of the block is not put here - the screen offers it, see Take::looks()
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array			$folder				path below the folder of the block => bytes
+		 *
+		 *	@return 	array											path => bytes; [] where the block has no additions to bring
+		 */
+		private static function _modFiles( array &$appData, array $folder ): array {
+
+			$working = Theme::current( $appData )['files'];
+			$files = [];
+
+			foreach( self::parts( $folder ) as $part ) {
+
+				$held = 'parts/'. $part['group']. '/part.json';
+				$mine = json_decode( (string) ( $working[$held] ?? '' ), true );
+				$json = is_array( $mine ) === true ? $mine : [ 'contract' => $part['contract'] ];
+
+				if( self::_withMods( $appData, $json, $part['mods'] ) === true )
 					$files[$held] = (string) json_encode( $json );
 			}
 
@@ -1239,8 +1381,12 @@ namespace Nino\Modules\ThemeLab {
 
 				// The block is taken as a block of a theme is: its looks are the part of a theme and are offered after it (theme-lab/take), none of them goes below blocks/<key>/
 				$folder = array_filter( $found['folder'], static fn( string $path ): bool => str_starts_with( $path, self::PARTS. '/' ) === false, ARRAY_FILTER_USE_KEY );
+				$mods = self::_modFiles( $appData, $found['folder'] );
 				$done = Theme::takeFolder( $appData, $folder, [ 'theme' => 'theme-lab', 'name' => $source['name'], 'version' => $source['version'] ], $block, $stamp );
 				$done['source'] = $source;
+
+				if( $done['problem'] === null && self::_bringMods( $appData, $request, $block, $mods ) === false )
+					return;
 			}
 			else
 				$done = Theme::take( $appData, $kind, $key, 'blocks/'. $block, $stamp );
@@ -1351,6 +1497,8 @@ namespace Nino\Modules\ThemeLab {
 				return;
 			}
 
+			// The additions of the parts go with the block: they are the tokens of a word a template calls, and no screen offers them
+			$mods = self::_modFiles( $appData, $found );
 			$found = array_filter( $found, static fn( string $path ): bool => str_starts_with( $path, self::PARTS. '/' ) === false, ARRAY_FILTER_USE_KEY );
 
 			// A block the kernel refuses has the one form block.tpl: any other form is none, as it is for the picture
@@ -1374,7 +1522,7 @@ namespace Nino\Modules\ThemeLab {
 
 			if( is_array( $meta ) === true ) {
 
-				$done = self::_putForms( $appData, $request, $block, $found, $json, $asked, $mine, $meta, $stamp );
+				$done = self::_putForms( $appData, $request, $block, $found, $json, $asked, $mine, $meta, $stamp, $mods );
 
 				if( $done === null )
 					return;
@@ -1427,6 +1575,9 @@ namespace Nino\Modules\ThemeLab {
 				self::_refused( $request, $done['problem'], $block );
 				return;
 			}
+
+			if( self::_bringMods( $appData, $request, $block, $mods ) === false )
+				return;
 
 			self::_taken( $appData, $request, $kind, $key, $block, [ 'source' => $source ] + $done, $locale, array_map( static fn( string $form ): array => [ 'form' => $form, 'as' => $form ], $asked ) );
 		}
@@ -1516,10 +1667,11 @@ namespace Nino\Modules\ThemeLab {
 		 *	@param		array			$mine					The parts of the block of the working theme, as Sheet::partsOf() has them
 		 *	@param		array			$meta					Its block.json, decoded
 		 *	@param		string		$stamp				The stamp the screen read
+		 *	@param		array			$mods					The part.json files that bring the additions of the block's parts (_modFiles()): they are written with the forms
 		 *
 		 *	@return 	array|null								Theme::write()'s answer with 'forms' => [ [ 'form', 'as' ], ... ]; null after the answer
 		 */
-		private static function _putForms( array &$appData, array &$request, string $block, array $found, array $json, array $asked, array $mine, array $meta, string $stamp ): ?array {
+		private static function _putForms( array &$appData, array &$request, string $block, array $found, array $json, array $asked, array $mine, array $meta, string $stamp, array $mods = [] ): ?array {
 
 			$locales = array_keys( $mine['texts'] );
 			$mapped = static function( mixed $map ) use ( $locales, $block ): array {
@@ -1635,7 +1787,7 @@ namespace Nino\Modules\ThemeLab {
 					$files['blocks/'. $block. '/text/'. $locale. '.json'] = ( $have === [] ? '{}' : (string) json_encode( $have, $flags ) ). "\n";
 			}
 
-			$done = Theme::write( $appData, $files, $stamp );
+			$done = Theme::write( $appData, $files + $mods, $stamp );
 
 			if( $done['problem'] !== null ) {
 				self::_refused( $request, $done['problem'], $block );
@@ -2038,6 +2190,9 @@ namespace Nino\Modules\ThemeLab {
 
 				return;
 			}
+
+			// The additions the templates of the block call go with it, as the parts of the block that bring them: the working theme holds their tokens, and a copy without them draws the word as nothing
+			$folder += self::_callMods( $appData, $read );
 
 			$code = self::under( $appData, static function() use ( &$appData, $block, $folder ): string { return self::write( $appData, self::OWN, $block, $folder, self::_isBlock( ... ) ); } ) ?? 'write';
 

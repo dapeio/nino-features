@@ -1,0 +1,25 @@
+{
+	"name": {
+		"de_DE": "Band mit Zusätzen",
+		"en_US": "Band with additions"
+	},
+	"description": {
+		"de_DE": "Ein Band mit einer Karte, deren Wörter Zusätze sind.",
+		"en_US": "A band with a card whose words are additions."
+	},
+	"category": "content",
+	"rank": 900,
+	"images": {},
+	"label": {
+		"de_DE": "Mit Karte",
+		"en_US": "With a card"
+	},
+	"variants": {
+		"band": {
+			"label": {
+				"de_DE": "Nur Band",
+				"en_US": "Band alone"
+			}
+		}
+	}
+}

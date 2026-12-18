@@ -1,4 +1,4 @@
-[section-wrap id="usp-bar" look="slim"]
+[section-wrap id="usp-bar" ground="alt" mod="slim"]
 	[section-row gap="3"]
 		[section-col id="usp-bar-a" size="50 m:25" align="center"]
 			[icon name="handshake" size="m" look="circle"]

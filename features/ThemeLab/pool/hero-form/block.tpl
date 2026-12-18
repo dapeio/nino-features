@@ -4,7 +4,7 @@
 			[section-title ~title tag="h1" size="xl"]
 			[text ~text size="l"]
 		[/section-col]
-		[section-col size="100 m:50" look="shadow" pad="3"]
+		[section-col size="100 m:50" ground="base" mod="shadow" pad="3"]
 			[form]
 		[/section-col]
 	[/section-row]

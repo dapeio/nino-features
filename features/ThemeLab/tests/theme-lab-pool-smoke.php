@@ -288,11 +288,11 @@ poolPut( $ownLooks. '/look-header', $classic );
 poolPut( $ownLooks. '/look-broken', array_merge( $classic, [ 'parts/header/looks/header-wrap.pill-menu.css' => "body { color: red; }\n" ] ) );
 poolPut( $ownLooks. '/look-extra', array_merge( $classic, [ 'parts/header/part.json' => (string) json_encode( $partJson + [ 'tokens' => [ 'header-nav' => [ 'align' => 'center' ] ] ] ) ] ) );
 poolPut( $ownLooks. '/look-stray', array_merge( $classic, [ 'parts/header/part.css' => "a { color: red; }\n" ] ) );
-// A key of part.json that the kernel itself reads - the tokens, here none - is still no key of the part of a block: the pool holds the contract and the looks
+// A key of part.json that the kernel itself reads - the tokens, here none - is still no key of the part of a block: the pool holds the contract, the looks and the additions
 // A file of a look that part.json does not name is no look of the block
 poolPut( $ownLooks. '/look-ghost', array_merge( $classic, [ 'parts/header/looks/header-wrap.ghost.css' => ".header-wrap--look-ghost { margin: 0; }\n" ] ) );
 poolPut( $ownLooks. '/look-values', array_merge( $classic, [ 'parts/header/part.json' => (string) json_encode( $partJson + [ 'tokens' => [] ] ) ] ) );
-// The additions of a part are the look pool's: the part of a block has no mods, though the kernel reads them in a part
+// The additions of a part: the part of a block holds them beside its looks
 poolPut( $ownLooks. '/look-mods', array_merge( $classic, [ 'parts/header/part.json' => (string) json_encode( $partJson + [ 'mods' => [ 'header-wrap' => [ 'dense' => [ 'tokens' => [ 'header-wrap.pad' => '1rem' ] ] ] ] ] ) ] ) );
 
 [ , $list ] = poolCall( $appData, 'pool-list' );
@@ -304,10 +304,10 @@ foreach( $list['blocks'] ?? [] as $row )
 
 check( 'the limit of looks the lab holds is the limit of the kernel: the private constant MAX_LOOKS of Packages', ( new \ReflectionClassConstant( \Nino\Packages::class, 'MAX_LOOKS' ) )->getValue() === \Nino\Modules\ThemeLab\BlockPool::MAX_LOOKS );
 check( 'a block with looks is listed with no reason, and the files of its parts do not make it a block the kernel refuses', ( $lookRows['look-header']['reason'] ?? 'not listed' ) === '' && $lookRows['look-header']['variants'] === 6 );
-check( 'a look whose css the kernel refuses is the reason of the block, and so is a part.json that holds more than the contract and the looks', str_contains( (string) ( $lookRows['look-broken']['reason'] ?? '' ), 'pill-menu' ) === true
+check( 'a look whose css the kernel refuses is the reason of the block, and so is a part.json that holds more than the contract, the looks and the additions', str_contains( (string) ( $lookRows['look-broken']['reason'] ?? '' ), 'pill-menu' ) === true
 	&& str_contains( (string) ( $lookRows['look-extra']['reason'] ?? '' ), 'parts/header/part.json' ) === true );
-check( 'a part.json that holds a key the kernel reads as well - tokens - is refused by the pool all the same: the reason says the part holds a contract and looks and no more', str_contains( (string) ( $lookRows['look-values']['reason'] ?? '' ), 'parts/header/part.json: the part of a block has a contract and looks and no more' ) === true );
-check( 'a part.json that holds additions is refused by the block pool as well: the reason says the part holds a contract and looks and no more', str_contains( (string) ( $lookRows['look-mods']['reason'] ?? '' ), 'parts/header/part.json: the part of a block has a contract and looks and no more' ) === true );
+check( 'a part.json that holds a key the kernel reads as well - tokens - is refused by the pool all the same: the reason names the part.json', str_starts_with( (string) ( $lookRows['look-values']['reason'] ?? '' ), 'parts/header/part.json: ' ) === true );
+check( 'a part.json that holds additions is a part of a block: the block is listed with no reason', ( $lookRows['look-mods']['reason'] ?? 'not listed' ) === '' );
 check( 'a look file that the part.json of its part does not name is the reason of the block, with the file', str_contains( (string) ( $lookRows['look-ghost']['reason'] ?? '' ), 'header-wrap.ghost.css' ) === true );
 check( 'a file of a part that is none of the contract and the looks - a part.css - is not read: the block has no reason, and the files the pool reads of it have none', ( $lookRows['look-stray']['reason'] ?? 'not listed' ) === '' && isset( \Nino\Modules\ThemeLab\BlockPool::block( $appData, 'look-stray' )['folder']['parts/header/part.css'] ) === false );
 
@@ -318,6 +318,24 @@ $lookPage = poolAnswer( $appData, (string) ( $tileLooks['address'] ?? '/' ). '?'
 check( 'the tile of a block with looks is drawn with them: the working theme has none of them, and the page has the css of its looks, which the stylesheet of the working theme has not', ( $tileLooks['state'] ?? '' ) === 'ok' && $lookPage['statusCode'] === 200
 	&& str_contains( (string) $lookPage['body'], 'header-wrap--look-pill-menu' ) === true && str_contains( (string) $lookPage['body'], 'header-wrap--look-side-rail' ) === true && poolTree( $dir ) === $treeLooks );
 check( '...the working theme is not changed by drawing it', array_filter( array_keys( $working() ), static fn( string $path ): bool => str_contains( $path, 'pill-menu' ) === true ) === [] );
+
+// A block with additions: the tile is drawn with the additions the working theme lacks, as it is with the looks, and the working theme is not changed by drawing it
+$band = poolFilesOf( __DIR__. '/fixtures/pool/mods-band' );
+poolPut( $ownLooks. '/mods-band', $band );
+$treeBand = poolTree( $dir );
+[ , $bandTile ] = poolCall( $appData, 'pool-tile', [ 'kind' => 'pool', 'key' => 'pool', 'block' => 'mods-band' ] );
+unset( $appData['./nino/template/swapped'] );
+$bandPage = ( $bandTile['state'] ?? '' ) === 'ok' ? poolAnswer( $appData, (string) $bandTile['address']. '?'. $bandTile['query'] ) : [ 'body' => '', 'statusCode' => 0 ];
+$bandMods = (array) ( (array) json_decode( $band['parts/section/part.json'], true ) )['mods'];
+$bandRules = [];
+
+foreach( $bandMods as $component => $words )
+	foreach( array_keys( $words ) as $word )
+		$bandRules[] = '.'. $component. '--mod-'. $word. ' {';
+
+check( 'the tile of a block that brings additions is drawn with them: the page has the rule of each addition, which the stylesheet of the working theme has not, and drawing changes nothing on the disk', ( $bandTile['state'] ?? '' ) === 'ok' && $bandPage['statusCode'] === 200 && $bandRules !== []
+	&& array_filter( $bandRules, static fn( string $rule ): bool => str_contains( (string) $bandPage['body'], $rule ) === false ) === [] && poolTree( $dir ) === $treeBand );
+poolRemove( $ownLooks. '/mods-band' );
 
 // A part holds at most 8 looks of a component: the theme's looks and the block's together may be more. The looks of the working theme this part of the suite sets, and puts back
 $headerPart = (string) ( $working()['parts/header/part.json'] ?? '' );
@@ -943,6 +961,81 @@ poolRestart( $appData );
 check( 'a part of the working theme that holds eight looks of the component is no reason to refuse the block: it is taken, and the offer says that no room is left for the looks of the header', $fullStatus === 200 && ( $fullTake['as'] ?? '' ) !== ''
 	&& array_values( array_unique( array_map( static fn( array $one ): int => $one['room'], array_filter( (array) ( $fullTake['looks'] ?? [] ), static fn( array $one ): bool => $one['component'] === 'header-wrap' && $one['fetch'] === true ) ) ) ) === [ 0 ] );
 $setHeaderLooks( [] );
+
+echo "\nC3. A block that brings additions\n";
+
+// The part of a block may hold additions - words of the kernel that set tokens and have no label, no css and no ground -, and taking the block puts them into the working theme beside the looks of its parts: a template that calls the word has the tokens of it
+$modsOf = static fn(): array => (array) ( ( (array) json_decode( (string) ( $working()['parts/section/part.json'] ?? '' ), true ) )['mods'] ?? [] );
+poolPut( $dir. '/private/data/theme-lab/pool/mods-band', $band );
+poolRestart( $appData );
+[ , $bandList ] = poolCall( $appData, 'pool-list' );
+$bandRow = array_values( array_filter( $bandList['blocks'] ?? [], static fn( array $row ): bool => $row['key'] === 'mods-band' ) )[0] ?? [];
+check( 'a block whose part holds additions is listed with no reason: the pool reads the contract, the looks and the additions of a part', ( $bandRow['reason'] ?? 'not listed' ) === '' && ( $bandRow['variants'] ?? 0 ) === 1 );
+
+$stampBand = static fn(): string => Theme::stamp( $appData );
+$sorted = static function( array $mods ): array {
+
+	foreach( $mods as &$words )
+		ksort( $words );
+
+	ksort( $mods );
+
+	return $mods;
+};
+$bandFiles = static fn( array $mods ): array => array_filter( array_keys( $working() ), static fn( string $path ): bool => array_filter( array_keys( $mods ), static fn( string $component ): bool => array_filter( array_keys( $mods[$component] ), static fn( string $word ): bool => $path === 'parts/section/looks/'. $component. '.'. $word. '.css' ) !== [] ) !== [] );
+$before = $modsOf();
+[ $bandStatus, $bandTaken ] = poolCall( $appData, 'pool-take', [ 'kind' => 'pool', 'key' => 'pool', 'block' => 'mods-band', 'forms' => [ 'band' ], 'stamp' => $stampBand() ] );
+check( 'a block taken with some of its forms - as a new block - brings its additions into the part of the working theme: the tokens of the part of the block, each under its component and word, and nothing else of them', $bandStatus === 200 && ( $bandTaken['as'] ?? '' ) === 'mods-band'
+	&& array_diff_key( $bandMods, $before ) !== [] && $sorted( $modsOf() ) === $sorted( $before + $bandMods ) );
+$imagePart = (array) json_decode( (string) ( $working()['parts/image/part.json'] ?? '' ), true );
+check( 'an addition of a group the working theme has no part of makes the part: it has the contract of the part of the block and the addition', ( $imagePart['contract'] ?? '' ) === ( (array) json_decode( $band['parts/image/part.json'], true ) )['contract'] && ( $imagePart['mods'] ?? [] ) === ( (array) json_decode( $band['parts/image/part.json'], true ) )['mods'] );
+check( '...an addition is no look: the answer offers none of them to fetch, and the part has no css file of it', array_filter( (array) ( $bandTaken['looks'] ?? [] ), static fn( array $one ): bool => isset( $bandMods[$one['component']][$one['look']] ) === true ) === []
+	&& $bandFiles( $bandMods ) === [] );
+
+// The working theme's own value of an addition is the theme's: a second take of the block puts the forms to the block and leaves the tokens the theme has; an addition the theme lacks comes
+$kept = $bandMods;
+$kept['section-wrap']['slim']['tokens'] = [ 'section-wrap.space' => '10%' ];
+$theme = (array) json_decode( (string) $working()['parts/section/part.json'], true );
+$theme['mods'] = [ 'section-wrap' => $kept['section-wrap'] ];
+Theme::write( $appData, [ 'parts/section/part.json' => (string) json_encode( $theme ) ], $stampBand() );
+poolRestart( $appData );
+[ $joinStatus, $joined ] = poolCall( $appData, 'pool-take', [ 'kind' => 'pool', 'key' => 'pool', 'block' => 'mods-band', 'forms' => [ '' ], 'stamp' => $stampBand() ] );
+check( 'a form put to the block the working theme has brings the additions the theme lacks and keeps the ones it has with its own tokens', $joinStatus === 200 && ( $joined['joined'] ?? false ) === true && ( $modsOf()['section-wrap'] ?? [] ) === $kept['section-wrap'] && ( $modsOf()['section-col'] ?? [] ) === $bandMods['section-col'] );
+
+// A word is an addition or a look of a component, never both: where the working theme has the word as a look, the kernel would refuse the part, and the block does not put it
+$theme = (array) json_decode( (string) $working()['parts/section/part.json'], true );
+unset( $theme['mods']['section-col'] );
+$theme['looks']['section-col']['shadow'] = [ 'label' => [ 'de_DE' => 'Schatten', 'en_US' => 'Shadow' ], 'tokens' => [ 'section-col.line' => '100%' ] ];
+Theme::write( $appData, [ 'parts/section/part.json' => (string) json_encode( $theme ) ], $stampBand() );
+poolRestart( $appData );
+[ $lookStatus ] = poolCall( $appData, 'pool-take', [ 'kind' => 'pool', 'key' => 'pool', 'block' => 'mods-band', 'stamp' => $stampBand() ] );
+check( 'a word the working theme has as a look of the component is not put as an addition: the take is 200, the look stays and the part has no such addition', $lookStatus === 200 && isset( $modsOf()['section-col']['shadow'] ) === false
+	&& isset( ( (array) json_decode( (string) $working()['parts/section/part.json'], true ) )['looks']['section-col']['shadow'] ) === true );
+
+// The whole block taken as a copy brings them as well
+$theme = (array) json_decode( (string) $working()['parts/section/part.json'], true );
+unset( $theme['mods'], $theme['looks']['section-col']['shadow'] );
+
+if( ( $theme['looks']['section-col'] ?? null ) === [] )
+	unset( $theme['looks']['section-col'] );
+
+Theme::write( $appData, [ 'parts/section/part.json' => (string) json_encode( $theme ) ], $stampBand() );
+poolRestart( $appData );
+[ $wholeStatus, $whole ] = poolCall( $appData, 'pool-take', [ 'kind' => 'pool', 'key' => 'pool', 'block' => 'mods-band', 'stamp' => $stampBand() ] );
+check( 'the whole block taken as a copy of the block the theme has brings its additions into the part: the key of the copy is another and the part has every addition of the block', $wholeStatus === 200 && ( $whole['as'] ?? 'mods-band' ) !== 'mods-band' && $sorted( $modsOf() ) === $sorted( $bandMods ) );
+
+// Copying a block of the working theme into the own pool: the additions its templates call go with it, as the part of the block, and the copy is no question - an addition is no style that stays behind
+poolRestart( $appData );
+$copyKey = (string) ( $whole['as'] ?? '' );
+[ $copyStatus, $copied ] = poolCall( $appData, 'pool-copy', [ 'block' => $copyKey, 'stamp' => $stampBand() ] );
+$copyFolder = \Nino\Modules\ThemeLab\BlockPool::block( $appData, $copyKey )['folder'] ?? [];
+$copyPart = (array) json_decode( (string) ( $copyFolder['parts/section/part.json'] ?? '' ), true );
+check( 'a block of the working theme that calls additions is copied into the own pool with no question, and the copy holds the additions as the part of the block: the tokens of the theme, no more', $copyStatus === 200 && ( $copied['looks'] ?? null ) === []
+	&& $sorted( (array) ( $copyPart['mods'] ?? [] ) ) === $sorted( $bandMods ) && isset( $copyFolder['parts/image/part.json'] ) === false && \Nino\Modules\ThemeLab\BlockPool::partsProblem( $appData, $copyKey, $copyFolder ) === '' );
+poolRemove( $dir. '/private/data/theme-lab/pool/'. $copyKey );
+
+poolRemove( $dir. '/private/data/theme-lab/pool/mods-band' );
+poolRestart( $appData );
 
 echo "\nC. Taking a block of the pool\n";
 
