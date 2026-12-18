@@ -94,5 +94,6 @@
 				"en_US": "Headline at the left"
 			}
 		}
-	}
+	},
+	"requires": [ "slider" ]
 }

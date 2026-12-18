@@ -27,5 +27,6 @@
 				"en_US": "Text left"
 			}
 		}
-	}
+	},
+	"requires": [ "events" ]
 }

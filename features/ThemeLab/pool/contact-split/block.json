@@ -33,5 +33,6 @@
 				"en_US": "Details only"
 			}
 		}
-	}
+	},
+	"requires": [ "embed", "forms", "hours" ]
 }

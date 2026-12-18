@@ -49,5 +49,6 @@
 				"en_US": "Text beside"
 			}
 		}
-	}
+	},
+	"requires": [ "slider" ]
 }

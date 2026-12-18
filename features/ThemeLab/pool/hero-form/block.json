@@ -31,5 +31,6 @@
 				"en_US": "On a picture"
 			}
 		}
-	}
+	},
+	"requires": [ "forms" ]
 }

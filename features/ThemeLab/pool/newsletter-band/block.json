@@ -31,5 +31,6 @@
 				"en_US": "With a picture"
 			}
 		}
-	}
+	},
+	"requires": [ "newsletter" ]
 }

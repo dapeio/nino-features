@@ -58,5 +58,6 @@
 				"en_US": "Slider above"
 			}
 		}
-	}
+	},
+	"requires": [ "slider" ]
 }

@@ -21,5 +21,6 @@
 				"en_US": "Three cards in view"
 			}
 		}
-	}
+	},
+	"requires": [ "slider" ]
 }

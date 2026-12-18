@@ -27,5 +27,6 @@
 				"en_US": "Without a map"
 			}
 		}
-	}
+	},
+	"requires": [ "embed", "hours" ]
 }

@@ -64,5 +64,6 @@
 				"en_US": "A picture in each tab"
 			}
 		}
-	}
+	},
+	"requires": [ "tabs" ]
 }
