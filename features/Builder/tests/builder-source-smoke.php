@@ -322,7 +322,64 @@ $bio = sourceEdit( $page['tree'], sourceAt( $page['tree'], 'section-title', '.na
 $stored = (string) file_get_contents( $sandbox. '/private/templates/page-remap.tpl' );
 
 check( 'an account without the door of the Elements panel changes a field of a loop the page holds, 200, and the loop keeps its type', $kept === 200 && str_contains( $stored, '[section-title .bio]' ) && str_contains( $stored, '[collection /team' ) );
+
+// A restore is held to the same rule as a save: a last state whose loops the page loops already is put back by an account without the door of the Elements panel; a last state that brings
+// back a loop which an account with the door took off the page - kept by a save of the same step - is not, and nothing is written. Measured: the loop stood on the public page after Restore
+[ , $page ] = sourceCall( $site, 'builder/open', [ 'template' => 'page-remap' ] );
+[ $ownBack ] = sourceCall( $site, 'builder/restore', [ 'template' => 'page-remap', 'base' => $page['stamp'] ] );
 ninoUser( $site, 'typed@example.com', [ '/_admin/builder/manage', '/_admin/builder/design/*', '/_admin/routes/manage', '/_admin/elements/manage' ] );
+[ , $page ] = sourceCall( $site, 'builder/open', [ 'template' => 'page-remap' ] );
+$unlooped = sourceEdit( $page['tree'], sourceAt( $page['tree'], 'section-col' ), static function( array $node ): array {
+
+	$at = array_keys( array_filter( $node['c'], static fn( array $held ): bool => ( $held['n'] ?? '' ) === 'collection' && ( $held['s'] ?? '' ) === '/services' ) )[0];
+	array_splice( $node['c'], $at - 1, 2 );
+
+	return $node;
+} );
+[ $taken ] = sourceCall( $site, 'builder/save', [ 'template' => 'page-remap', 'tree' => $unlooped, 'texts' => [], 'base' => $page['stamp'] ] );
+ninoUser( $site, 'designer@example.com', [ '/_admin/builder/manage', '/_admin/builder/design/*', '/_admin/routes/manage' ] );
+[ , $page ] = sourceCall( $site, 'builder/open', [ 'template' => 'page-remap' ] );
+$closed = sourceSnapshot( $site );
+[ $backStatus, $back ] = sourceCall( $site, 'builder/restore', [ 'template' => 'page-remap', 'base' => $page['stamp'] ] );
+$refused = [ $ownBack, $taken, $page['unback'] ?? null, $backStatus, $back['code'] ?? null, sourceSnapshot( $site ) === $closed, str_contains( (string) file_get_contents( $sandbox. '/private/templates/page-remap.tpl' ), '[collection /services' ) ];
+ninoUser( $site, 'typed@example.com', [ '/_admin/builder/manage', '/_admin/builder/design/*', '/_admin/routes/manage', '/_admin/elements/manage' ] );
+[ , $page ] = sourceCall( $site, 'builder/open', [ 'template' => 'page-remap' ] );
+[ $typedBack ] = sourceCall( $site, 'builder/restore', [ 'template' => 'page-remap', 'base' => $page['stamp'] ] );
+
+check( 'a restore brings back no loop the page does not hold for an account without the door of the Elements panel - its own last state is put back (200), one with a loop an admin took off is refused with 403 and the code of the source, the screen is told so, and nothing is written - and an account with the door puts it back: '. json_encode( $refused ),
+	$refused === [ 200, 200, 'builder_refused_source', 403, 'builder_refused_source', true, false ] && $typedBack === 200 && str_contains( (string) file_get_contents( $sandbox. '/private/templates/page-remap.tpl' ), '[collection /services' ) );
+
+// The same at the build step: an account of the build with the door takes the block that holds the loops off the page, and an account of the build without it may not put it back
+ninoUser( $site, 'builder@example.com', [ '/_admin/builder/manage', '/_admin/builder/build/*', '/_admin/routes/manage', '/_admin/elements/manage' ] );
+[ , $page ] = sourceCall( $site, 'builder/open', [ 'template' => 'page-remap' ] );
+$unblocked = [];
+
+foreach( $page['tree'] as $node ) {
+
+	if( ( $node['a']['id'] ?? '' ) === 'list' ) {
+
+		if( $unblocked !== [] && isset( end( $unblocked )['t'] ) === true )
+			array_pop( $unblocked );
+
+		continue;
+	}
+
+	$unblocked[] = $node;
+}
+
+[ $taken ] = sourceCall( $site, 'builder/save', [ 'template' => 'page-remap', 'tree' => $unblocked, 'texts' => [], 'base' => $page['stamp'] ] );
+ninoUser( $site, 'build@example.com', [ '/_admin/builder/manage', '/_admin/builder/build/*', '/_admin/routes/manage' ] );
+[ , $page ] = sourceCall( $site, 'builder/open', [ 'template' => 'page-remap' ] );
+$closed = sourceSnapshot( $site );
+[ $backStatus, $back ] = sourceCall( $site, 'builder/restore', [ 'template' => 'page-remap', 'base' => $page['stamp'] ] );
+$refused = [ $taken, $page['unback'] ?? null, $backStatus, $back['code'] ?? null, sourceSnapshot( $site ) === $closed, str_contains( (string) file_get_contents( $sandbox. '/private/templates/page-remap.tpl' ), '[collection /team' ) ];
+ninoUser( $site, 'builder@example.com', [ '/_admin/builder/manage', '/_admin/builder/build/*', '/_admin/routes/manage', '/_admin/elements/manage' ] );
+[ , $page ] = sourceCall( $site, 'builder/open', [ 'template' => 'page-remap' ] );
+[ $builderBack ] = sourceCall( $site, 'builder/restore', [ 'template' => 'page-remap', 'base' => $page['stamp'] ] );
+ninoUser( $site, 'typed@example.com', [ '/_admin/builder/manage', '/_admin/builder/design/*', '/_admin/routes/manage', '/_admin/elements/manage' ] );
+
+check( 'at the build step a restore brings back no block with a loop for an account without the door of the Elements panel - 403 with the code of the source, the screen is told so, nothing is written - and an account of the build with the door puts it back: '. json_encode( $refused ),
+	$refused === [ 200, 'builder_refused_source', 403, 'builder_refused_source', true, false ] && $builderBack === 200 && str_contains( (string) file_get_contents( $sandbox. '/private/templates/page-remap.tpl' ), '[collection /team' ) );
 
 // A table is a call that holds nodes and has a text for its first word: its ~name is a text and no type of elements. The page builder gives each new table the text ~table, and a table
 // of rows, of a loop of rows or of nothing but its text is saved as it was sent - a loop is the call that has no source of its own, and its first word is its type

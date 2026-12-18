@@ -574,6 +574,18 @@ namespace Nino\Modules\Builder {
 				return [ 403, 'the last state may not be put back: '. $why, 'builder_refused_'. $why, [], 'tree' ];
 			}
 
+			// A loop draws its elements for every visitor of the page: an account that may not read the elements (Tree::readsTypes()) brings back no loop of a type that the page as
+			// it is does not loop as often, whichever step kept the last state - its own included, as a save of it names no type in a loop that is new. Measured: an admin took a loop
+			// of an inner type off a page, and a designer without the door of the Elements panel put it back with a restore
+			if( Tree::readsTypes( $appData ) === false ) {
+
+				$stands = array_count_values( self::_looped( $nodes, $registry ) );
+
+				foreach( array_count_values( self::_looped( $back, $registry ) ) as $type => $count )
+					if( $count > ( $stands[$type] ?? 0 ) )
+						return [ 403, 'the last state may not be put back: source', 'builder_refused_source', [], 'tree' ];
+			}
+
 			// What the last state brings back is held to the rule for where a link goes, as the block that is put in is: by the form of the target, not by whether the page is there -
 			// a block of the catalogue brings page:/contact on a site that may have no such page (measured: Undo of a put in hero-full)
 			$links = Tree::linksOk( $appData, $back, $registry, false );
@@ -588,6 +600,34 @@ namespace Nino\Modules\Builder {
 			}
 
 			return null;
+		}
+
+		/**
+		 *	The types of elements the loops of a tree show, once for each loop - a loop is a call that holds calls and has no source of its own, and its first word is its type
+		 *	(as Tree reads the references of a tree); the type of example elements of the kernel is none of them
+		 *
+		 *	@param		array			$nodes
+		 *	@param		array			$registry
+		 *
+		 *	@return 	array											[ '/services', ... ]
+		 */
+		private static function _looped( array $nodes, array $registry ): array {
+
+			$types = [];
+
+			foreach( $nodes as $node ) {
+
+				if( isset( $node['n'] ) === false || isset( $registry[$node['n']] ) === false )
+					continue;
+
+				if( ( $registry[$node['n']]['children'] ?? '' ) === 'nodes' && ( $registry[$node['n']]['source'] ?? 'none' ) === 'none' && is_string( $node['s'] ?? null ) === true && $node['s'] !== '' && isset( \Nino\Elements::PLACEHOLDERS[$node['s']] ) === false )
+					$types[] = $node['s'];
+
+				if( is_array( $node['c'] ?? null ) === true )
+					array_push( $types, ...self::_looped( $node['c'], $registry ) );
+			}
+
+			return $types;
 		}
 
 		/**
