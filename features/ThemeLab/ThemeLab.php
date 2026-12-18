@@ -661,6 +661,8 @@ namespace Nino\Modules {
 				$one['options'] = array_map( static fn( string $word ): array => [ $word, '' ], \Nino\Components::COLOURS );
 			else if( $declared['kind'] === 'font' )
 				$one['options'] = array_map( static fn( string $word ): array => [ $word, '' ], \Nino\Components::FONTS );
+			else if( $declared['kind'] === 'gradient' )
+				$one['options'] = array_map( static fn( string $word ): array => [ $word, '' ], \Nino\Components::GRADIENTS );
 
 			if( ( $declared['signed'] ?? false ) === true )
 				$one['signed'] = true;

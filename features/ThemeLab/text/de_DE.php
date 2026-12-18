@@ -77,6 +77,9 @@ return [
 	'[[/_admin/theme-lab/font/text]]'	=> 'Schrift für Text',
 	'[[/_admin/theme-lab/font/button]]'	=> 'Schrift für Buttons',
 	'[[/_admin/theme-lab/font/mono]]'	=> 'Mono-Schrift',
+	'[[/_admin/theme-lab/gradient/none]]'	=> 'Ohne',
+	'[[/_admin/theme-lab/gradient/gradient-1]]'	=> 'Verlauf 1',
+	'[[/_admin/theme-lab/gradient/gradient-2]]'	=> 'Verlauf 2',
 	'[[/_admin/theme-lab/error/save]]'	=> 'Die Änderungen konnten nicht gespeichert werden.',
 
 	// The preview: its name, what it shows besides the pages of the project, and the draft that went with it
@@ -329,6 +332,8 @@ return [
 	'[[/_admin/theme-lab/page/ground/tint]]'	=> 'Getönt',
 	'[[/_admin/theme-lab/page/ground/primary]]'	=> 'Markenfarbe',
 	'[[/_admin/theme-lab/page/ground/dark]]'	=> 'Dunkel',
+	'[[/_admin/theme-lab/page/ground/gradient-1]]'	=> 'Verlauf 1',
+	'[[/_admin/theme-lab/page/ground/gradient-2]]'	=> 'Verlauf 2',
 	'[[/_admin/theme-lab/error/remove]]'	=> 'Der Stil konnte nicht gelöscht werden.',
 
 	// What the refusals of a look say

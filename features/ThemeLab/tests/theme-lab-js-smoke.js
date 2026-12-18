@@ -264,7 +264,7 @@ const OVERWRITE = workbench['/_admin/common/conflict/overwrite'];
 const CANCEL = workbench['/_admin/common/label/cancel'];
 const CLOSE = workbench['/_admin/common/label/close'];
 // The keys of the panel whose words the checks below compare with: each a fill of both languages, none of them empty
-const COMPARED = [ 'take/rests/feature', 'blocks/category/intro', 'blocks/category/content', 'blocks/category/trust', 'pool/form/base', 'page/ground/base', 'page/ground/alt', 'page/ground/tint', 'page/ground/primary', 'page/ground/dark', 'lookpool/category/all', 'pool/category/all', 'components/page', 'components/col/name', 'components/col/looks', 'components/col/tokens', 'components/looks', 'components/looks/one', 'components/looks/groups', 'components/looks/standard', 'token/more', 'token/less', 'token/default/page', 'token/default/space', 'token/default/calculated', 'font/title', 'font/text', 'font/button', 'font/mono', 'component/tab/tokens', 'component/tab/css', 'component/tab/details', 'area/looks', 'area/blocks', 'area/frames', 'area/details', 'page/section/size', 'page/section/space', 'page/section/text', 'page/section/shape', 'page/section/other', 'page/section/feature', 'tokens/only' ];
+const COMPARED = [ 'take/rests/feature', 'blocks/category/intro', 'blocks/category/content', 'blocks/category/trust', 'pool/form/base', 'page/ground/base', 'page/ground/alt', 'page/ground/tint', 'page/ground/primary', 'page/ground/dark', 'page/ground/gradient-1', 'page/ground/gradient-2', 'gradient/none', 'gradient/gradient-1', 'gradient/gradient-2', 'lookpool/category/all', 'pool/category/all', 'components/page', 'components/col/name', 'components/col/looks', 'components/col/tokens', 'components/looks', 'components/looks/one', 'components/looks/groups', 'components/looks/standard', 'token/more', 'token/less', 'token/default/page', 'token/default/space', 'token/default/calculated', 'font/title', 'font/text', 'font/button', 'font/mono', 'component/tab/tokens', 'component/tab/css', 'component/tab/details', 'area/looks', 'area/blocks', 'area/frames', 'area/details', 'page/section/size', 'page/section/space', 'page/section/text', 'page/section/shape', 'page/section/other', 'page/section/feature', 'tokens/only' ];
 
 check( 'the workbench has the words Reload, Overwrite, Cancel and Close, none of them empty and no two the same', [ RELOAD, OVERWRITE, CANCEL, CLOSE ].every( function( word ) { return typeof word === 'string' && word !== '' } ) && new Set( [ RELOAD, OVERWRITE, CANCEL, CLOSE ] ).size === 4 );
 // The labels of the buttons - and + of a token: the sentence with the name of the token in it
@@ -877,6 +877,8 @@ console.log( 'Theme lab - the frame, the draft and the preview\n' );
 	answer.tokens[1].components[0].tokens.push( { key : 'section-title.same', token : '--section-title-same', label : 'Same as size', kind : 'text', default : 'var(--section-title-size)' } );
 
 	answer.tokens[1].components[0].tokens.push( { key : 'section-title.weight', token : '--section-title-weight', label : 'Weight of the title', kind : 'number', default : 'var(--page-weight-title)', min : 100, max : 900, step : 100 } );
+	answer.tokens[1].components[0].tokens.push( { key : 'section-title.corner', token : '--section-title-corner', label : 'Corner of the title', kind : 'length', default : 'calc( var(--page-radius) )' } );
+	answer.tokens[1].components[0].tokens.push( { key : 'section-title.corner-s', token : '--section-title-corner-s', label : 'Small corner of the title', kind : 'length', default : 'calc( var(--page-radius) * .875 )' } );
 
 	const w = world();
 
@@ -894,6 +896,7 @@ console.log( 'Theme lab - the frame, the draft and the preview\n' );
 	check( 'what is calculated - clamp(), calc() - is one word: Calculated', hint('page/text-5') === T('token/default/calculated') && hint('section/section-title.regular/section-title.size-s') === T('token/default/calculated') );
 	check( 'a plain default is the value, and a number has it as the hint too', hint('page/space-1') === '.25rem' && hint('page/space-spread') === '1' && hint('page/weight-title') === '700' && hint('page/radius') === '.375rem' );
 	check( 'the empty number field names its default as well: "Page: Weight of titles"', hint('section/section-title.regular/section-title.weight') === PAGE( 'Weight of titles' ) );
+	check( 'a calc() around one var() and nothing else is that token: "Page: Corner radius" - and with a factor behind the var() it is calculated', hint('section/section-title.regular/section-title.corner') === PAGE( 'Corner radius' ) && hint('section/section-title.regular/section-title.corner-s') === T('token/default/calculated') );
 	check( 'a custom property that no token of the list has - the brand\'s - stays as the group wrote it', hint('section/section-title.regular/section-title.mark') === 'var(--brand-mark)' );
 }
 
@@ -924,6 +927,69 @@ console.log( 'Theme lab - the frame, the draft and the preview\n' );
 	buttonOf( LESS( 'Multiplier' ) ).click();
 	buttonOf( LESS( 'Multiplier' ) ).click();
 	check( '...a press on - goes back by it: 1.2', inputOf('page/space-spread').value === '1.2' );
+}
+
+{
+	// A token of the kind gradient is a list of the words of the kernel, with the words of the lab; the angle, the start and the end of a gradient of the page say their unit behind the label, and a press on the angle goes by fifteen
+	const WORDS = [ 'none', 'gradient-1', 'gradient-2' ];
+	const answer = ANSWER();
+
+	answer.tokens[0].components[0].tokens.push( { key : 'gradient-1-angle', token : '--page-gradient-1-angle', label : 'Angle of gradient 1', kind : 'number', default : '135', min : 0, max : 360, step : 1 } );
+	answer.tokens[0].components[0].tokens.push( { key : 'gradient-1-start', token : '--page-gradient-1-start', label : 'Start of gradient 1', kind : 'number', default : '0', min : 0, max : 100, step : 1 } );
+	answer.tokens[1].components[0].tokens.push( { key : 'section-title.gradient', token : '--section-title-gradient', label : 'Gradient of the title', kind : 'gradient', default : 'none', options : WORDS.map( function( word ) { return [ word, '' ] } ) } );
+	answer.looks = LOOKS_TITLE();
+
+	const w = world();
+
+	w.open( answer, EDITOR );
+	w.rest();
+
+	const model = w.h.admin['theme-lab'].model;
+	const inputOf = function( key ) { return findAll( w.mount, function( n ) { return n.dataset !== undefined && n.dataset.key === key } )[0] };
+	const buttonOf = function( label ) { return findAll( w.mount, function( n ) { return n.tagName === 'BUTTON' && n.getAttribute('aria-label') === label } )[0] };
+	const draftOf = function( group ) { return model.state.files['parts/'+ group+ '/part.json'] === undefined ? null : JSON.parse( model.state.files['parts/'+ group+ '/part.json'] ) };
+	const type = function( input, value ) { input.value = value; fire( input, 'input' ); };
+	// The name of a field: the element its input says it is labelled by
+	const labelOf = function( key ) {
+
+		const id = inputOf( key ).getAttribute('aria-labelledby');
+
+		return findAll( w.mount, function( n ) { return n.id === id } )[0].textContent;
+	};
+	const field = inputOf('section/section-title.regular/section-title.gradient');
+	const options = findAll( field, function( n ) { return n.tagName === 'OPTION' } );
+
+	check( 'a token of the kind gradient is a list with the words of the kernel, each with a name of the lab and no word raw: None, Gradient 1, Gradient 2', field.tagName === 'SELECT' && options.map( function( n ) { return n.value } ).join() === WORDS.join()
+		&& options.map( function( n ) { return n.textContent } ).join() === WORDS.map( function( word ) { return T('gradient/'+ word) } ).join() && new Set( WORDS.map( function( word ) { return T('gradient/'+ word) } ) ).size === 3 );
+	check( 'it shows the word of its default, has Default and no - and +', field.value === 'none' && buttonOf( RESET( 'Gradient of the title' ) ) !== undefined && buttonOf( LESS( 'Gradient of the title' ) ) === undefined && buttonOf( MORE( 'Gradient of the title' ) ) === undefined );
+	field.value = 'gradient-1';
+	fire( field, 'change' );
+	check( 'a word of it is the value: gradient-1 is in the draft of the group', draftOf('section') !== null && draftOf('section').tokens['section-title.gradient'] === 'gradient-1' && model.isDirty() === true );
+
+	check( 'the angle says degrees and the start percent behind the label, a number of another range says nothing', labelOf('page/gradient-1-angle').endsWith( 'Angle of gradient 1 (\u00B0)' ) && labelOf('page/gradient-1-start').endsWith( 'Start of gradient 1 (%)' ) && labelOf('page/weight-title').indexOf('(') === -1 );
+	check( '...and the buttons are named by the label alone', buttonOf( MORE( 'Angle of gradient 1' ) ) !== undefined && buttonOf( LESS( 'Start of gradient 1' ) ) !== undefined );
+	buttonOf( MORE( 'Angle of gradient 1' ) ).click();
+	check( 'a press on + at an angle that is not set goes from 135 to 150', inputOf('page/gradient-1-angle').value === '150' && draftOf('page').tokens['gradient-1-angle'] === '150' );
+	buttonOf( LESS( 'Angle of gradient 1' ) ).click();
+	buttonOf( LESS( 'Angle of gradient 1' ) ).click();
+	check( '...and - goes by fifteen too: 135, then 120', inputOf('page/gradient-1-angle').value === '120' );
+	type( inputOf('page/gradient-1-angle'), '140' );
+	check( 'a typed angle is held to the degree, not to the press: 140 is in the draft', draftOf('page').tokens['gradient-1-angle'] === '140' );
+	buttonOf( MORE( 'Angle of gradient 1' ) ).click();
+	check( 'a press from it goes to the next place of fifteen: 150', inputOf('page/gradient-1-angle').value === '150' );
+	type( inputOf('page/gradient-1-angle'), '361' );
+	check( 'a degree beyond the turn is not taken: 361 leaves the draft at 150', draftOf('page').tokens['gradient-1-angle'] === '150' );
+	buttonOf( MORE( 'Start of gradient 1' ) ).click();
+	check( 'the start goes by its own step, one: from 0 to 1', inputOf('page/gradient-1-start').value === '1' );
+
+	// A style names the word the base style has by the name of the lab
+	const card = world();
+
+	card.open( answer, [ 'looks', 'section', 'section-title', 'card' ] );
+
+	const empty = findAll( findAll( card.mount, function( n ) { return n.dataset !== undefined && n.dataset.key === 'section/section-title.card/section-title.gradient' } )[0], function( n ) { return n.tagName === 'OPTION' && n.value === '' } )[0];
+
+	check( 'the empty choice of a style says the base style\'s word by its name in the lab: "Base style: None"', empty !== undefined && empty.textContent === card.h.ui.format( T('token/default/ground'), T('gradient/none') ) );
 }
 
 // --- the headings of the tokens: the page, and a component under the heads of an accordion ------------------------------------------------
@@ -9464,7 +9530,7 @@ const lookSelect = function( w, id ) { return findAll( looksIn( w ), function( n
 
 // The page is a group of the list with one component, page: the list of its looks is the list of a component's, its editor has the tokens of the page, the css and the details - with the switch Hidden -, and the
 // preview is asked for the page in the look that is open
-const PAGE_GROUNDS = [ { word : 'base', label : '' }, { word : 'alt', label : '' }, { word : 'tint', label : '' }, { word : 'primary', label : '' }, { word : 'dark', label : '' } ];
+const PAGE_GROUNDS = [ { word : 'base', label : '' }, { word : 'alt', label : '' }, { word : 'tint', label : '' }, { word : 'primary', label : '' }, { word : 'dark', label : '' }, { word : 'gradient-1', label : '' }, { word : 'gradient-2', label : '' } ];
 const PAGE_NARROW = function( extra ) { return Object.assign( { look : 'narrow', label : { en_US : 'Narrow', de_DE : 'Schmal' }, text : 'Narrow', ground : '', css : '.page--look-narrow .section { padding: 0; }\n', tokens : { radius : '1rem' }, source : false, colours : false, hidden : false }, extra ?? {} ) };
 const PAGE_DARK = function( extra ) { return Object.assign( { look : 'dark', label : { en_US : 'Dark', de_DE : 'Dunkel' }, text : 'Dark', ground : 'dark', css : '', tokens : [], source : false, colours : false, hidden : true }, extra ?? {} ) };
 const PAGE_PART = function( own, standard ) {
@@ -9774,7 +9840,7 @@ const pagePart = function( w ) { const files = w.h.admin['theme-lab'].model.stat
 	const hidden = findAll( pane, function( n ) { return n.tagName === 'INPUT' && n.type === 'checkbox' } )[0];
 
 	check( 'the details have the label, the ground with the words of the lab for the grounds of the kernel but none, and the switch Hidden, off', select !== undefined && hidden !== undefined && hidden.checked === false
-		&& Array.from( select.options ?? select.children ).map( function( o ) { return o.textContent.trim() } ).join() === [ T('looks/ground/none') ].concat( [ 'base', 'alt', 'tint', 'primary', 'dark' ].map( function( ground ) { return T('page/ground/'+ ground)+ ' ('+ ground+ ')' } ) ).join()
+		&& Array.from( select.options ?? select.children ).map( function( o ) { return o.textContent.trim() } ).join() === [ T('looks/ground/none') ].concat( PAGE_GROUNDS.map( function( ground ) { return ground.word } ).map( function( ground ) { return T('page/ground/'+ ground)+ ' ('+ ground+ ')' } ) ).join()
 		&& text( pane ).indexOf( T('page/ground/help') ) !== -1 && text( pane ).indexOf( T('looks/hidden/help') ) !== -1 );
 	hidden.checked = true;
 	fire( hidden, 'change' );

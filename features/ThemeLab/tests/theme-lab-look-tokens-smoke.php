@@ -449,6 +449,17 @@ foreach( $listed['looks'] ?? [] as $group )
 
 check( 'the list of the lab has the tokens of each own look, as a map, and an empty list for a look with none', ( $own1['pillar']['tokens'] ?? null ) === $tokens && ( $own1['round']['tokens'] ?? null ) === $tokens );
 
+$gradientTokens = [];
+
+foreach( $listed['tokens'] ?? [] as $group )
+	foreach( $group['components'] as $component )
+		foreach( $component['tokens'] as $token )
+			if( $token['kind'] === 'gradient' )
+				$gradientTokens[] = $token;
+
+check( 'the list of the lab gives every token of the kind gradient the words of the kernel as its options, a word each with no label of its own', $gradientTokens !== []
+	&& array_filter( $gradientTokens, static fn( array $token ): bool => ( $token['options'] ?? null ) !== array_map( static fn( string $word ): array => [ $word, '' ], \Nino\Components::GRADIENTS ) ) === [] );
+
 echo "\nE. A theme: the sources, keeping, the file\n";
 
 [ $status, $kept ] = lookCall( $appData, 'keep', [ 'stamp' => $stamp(), 'name' => 'Tokens probe' ] );

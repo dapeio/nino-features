@@ -10,6 +10,7 @@
  *												E. the coarse check of a typed value: what it takes and what it refuses, as the kernel's rule does, for every kind
  *												F. the measured value: pixels with one place, and the rule that says the CSS sets the token where the value on :root is at no element of the component
  *												G. the default of a token, read for the words of the empty field: a var() that names one custom property, what is calculated, a plain value
+ *												H. the angle of a gradient: a press goes by fifteen degrees, a typed value is held to the grid of the token, and a number of 0 to 100 goes by its own step
  *
  *												The script is loaded over the kernel's stand-in of a page, as theme-lab-js-smoke.js does. theme-lab-smoke.php runs this where node is on the path.
  *
@@ -52,6 +53,9 @@ const leading = { key : 'section-title.leading', kind : 'number', default : '1.2
 const motion = { key : 'page.motion', kind : 'time', default : '.15s' };
 const choice = { key : 'section-title.transform', kind : 'choice', default : 'none', options : [ [ 'none', 'None' ], [ 'uppercase', 'Upper' ] ] };
 const colour = { key : 'section-title.colour', kind : 'colour', default : 'var(--brand-ink)', options : [ [ 'ink', '' ], [ 'accent', '' ] ] };
+const gradient = { key : 'button.gradient', kind : 'gradient', default : 'none', options : [ [ 'none', '' ], [ 'gradient-1', '' ], [ 'gradient-2', '' ] ] };
+const angle = { key : 'gradient-1-angle', kind : 'number', default : '135', min : 0, max : 360, step : 1 };
+const stretch = { key : 'gradient-1-start', kind : 'number', default : '0', min : 0, max : 100, step : 1 };
 const font = { key : 'header-nav.font', kind : 'font', default : 'var(--brand-font-text)', options : [ [ 'title', '' ], [ 'text', '' ] ] };
 
 const up = function( spec, text, context ) { return S.step( spec, text, 1, context ) };
@@ -111,7 +115,7 @@ check( 'where the default reads another token the page measures it: a weight of 
 check( 'and where nothing is measured it starts from the lowest', up( weight, '' ) === '200' && up( weight, '', { measured : 'bold' } ) === '200' );
 check( 'a time goes by a twentieth of a second, and by fifty milliseconds', up( motion, '0.3s' ) === '0.35s' && down( motion, '0.3s' ) === '0.25s' && up( motion, '150ms' ) === '200ms' && down( motion, '150ms' ) === '100ms' );
 check( 'a time does not go below zero and starts from its default: 0s down is 0s, an empty field is .15s up', down( motion, '0s' ) === '0s' && down( motion, '30ms' ) === '0ms' && up( motion, '' ) === '0.2s' && down( motion, '' ) === '0.1s' );
-check( 'a list has no steps, a text that is no value of the kind has none either', up( choice, 'none' ) === null && up( colour, 'ink' ) === null && up( font, 'title' ) === null && up( size, 'big' ) === null && up( size, '3 rem' ) === null && up( weight, '650x' ) === null && up( motion, '3' ) === null && up( size, '0.5%' ) === null );
+check( 'a list has no steps, a text that is no value of the kind has none either', up( choice, 'none' ) === null && up( colour, 'ink' ) === null && up( font, 'title' ) === null && up( gradient, 'none' ) === null && up( size, 'big' ) === null && up( size, '3 rem' ) === null && up( weight, '650x' ) === null && up( motion, '3' ) === null && up( size, '0.5%' ) === null );
 
 // --- E. the check of a typed value ---------------------------------------------------------------------------------------------
 
@@ -123,6 +127,7 @@ check( 'it refuses what the kernel refuses: nothing, a share out of 1% to 1000%,
 check( 'a length takes the same, and a minus only where it is signed and not for zero', takes( radius, [ '999px', '50%' ] ) && refuses( radius, [ '-0.02em', '-1px', '-5%' ] ) && takes( tracking, [ '-0.02em', '-1px', '0.05em', '0em', '100%' ] ) && refuses( tracking, [ '-0em', '-0', '-0.0px', '-5%', '-', '--1px' ] ) );
 check( 'a number takes a number of its grid inside its bounds: 600 and 1.25, not 650 or 1000 or 50 or 600px', takes( weight, [ '100', '600', '900' ] ) && refuses( weight, [ '650', '1000', '50', '600px', '', 'bold' ] ) && takes( leading, [ '0.8', '1.25', '2.4', '1.2' ] ) && refuses( leading, [ '0.75', '1.22', '2.45' ] ) );
 check( 'a time takes a number with s or ms', takes( motion, [ '0.3s', '150ms', '0s', '.5s' ] ) && refuses( motion, [ '3', '1h', 's', '-1s', '0.3 s', '' ] ) );
+check( 'a gradient takes the words of its list and nothing else, as the server does: none and the two gradients, no third, no percentage, no empty text', takes( gradient, [ 'none', 'gradient-1', 'gradient-2' ] ) && refuses( gradient, [ '', 'gradient-3', '120%', 'Gradient-1', 'var(--page-gradient-1)', 'initial' ] ) );
 check( 'a list takes its words', takes( choice, [ 'none', 'uppercase' ] ) && refuses( choice, [ '', 'lowercase', 'None' ] ) && takes( colour, [ 'ink', 'accent' ] ) && refuses( colour, [ '#fff', 'var(--brand-ink)' ] ) && takes( font, [ 'title' ] ) && refuses( font, [ 'mono' ] ) );
 check( 'what is parsed is what is checked: a value is read as a share, a length with its sign, a number or a time, and a text of none is null', JSON.stringify( S.parse( size, '120%' ) ) === JSON.stringify( { type : 'share', n : 120, unit : '%' } ) && S.parse( tracking, '-0.02em' ).minus === true && S.parse( tracking, '-0.02em' ).n === -0.02
 	&& S.parse( weight, '600' ).type === 'number' && S.parse( motion, '150ms' ).unit === 'ms' && S.parse( size, '1001%' ) === null && S.parse( size, 'x' ) === null && S.parse( size, 5 ) === null && S.parse( choice, 'none' ) === null );
@@ -141,6 +146,17 @@ const read = function( text ) { return JSON.stringify( S.defaultOf( text ) ) };
 
 check( 'a var() that names one custom property is that token, with or without spaces inside it', read('var(--page-space-2)') === JSON.stringify( { type : 'token', token : '--page-space-2' } ) && read('var( --page-radius )') === JSON.stringify( { type : 'token', token : '--page-radius' } ) && read(' var(--brand-ink) ') === JSON.stringify( { type : 'token', token : '--brand-ink' } ) );
 check( 'what the browser works out is calculated: calc(), clamp(), min(), max(), a var() with a fallback, a list', [ 'calc( 3rem + 2 * var(--page-space-3) )', 'clamp( 2rem, 1.3rem + 3.2vw, 3.5rem )', 'min( 20rem, 100% )', 'max( 1rem, 2vw )', 'var(--page-gutter, 1rem)', 'a, b, serif', 'calc( var(--button-size) * .875 )' ].every( function( text ) { return read( text ) === JSON.stringify( { type : 'calculated' } ) } ) );
+check( 'a calc() around one var() and nothing else is that token too, with or without spaces: the corners of a form follow the corners of the page', read('calc( var(--page-radius) )') === JSON.stringify( { type : 'token', token : '--page-radius' } ) && read('calc(var(--page-radius))') === JSON.stringify( { type : 'token', token : '--page-radius' } ) && read(' calc( var( --page-radius ) ) ') === JSON.stringify( { type : 'token', token : '--page-radius' } ) );
+check( 'a calc() with a factor or a sum behind the var() is worked out: calculated', [ 'calc( var(--page-radius) * .875 )', 'calc( var(--page-radius) + 1px )', 'calc( 2 * var(--page-radius) )', 'calc( var(--page-radius) )x' ].every( function( text ) { return read( text ) === JSON.stringify( { type : 'calculated' } ) } ) );
 check( 'a plain value is itself: a length, a number, a time, a word, nothing', read('.375rem') === JSON.stringify( { type : 'plain', text : '.375rem' } ) && read('1.6') === JSON.stringify( { type : 'plain', text : '1.6' } ) && read('.15s') === JSON.stringify( { type : 'plain', text : '.15s' } ) && read('none') === JSON.stringify( { type : 'plain', text : 'none' } ) && read('') === JSON.stringify( { type : 'plain', text : '' } ) && read( undefined ) === JSON.stringify( { type : 'plain', text : '' } ) );
+
+// --- H. the angle of a gradient ------------------------------------------------------------------------------------------------
+
+check( 'a press on the angle goes by fifteen degrees: 135 is 150 and 120, an empty field starts from the default and goes to 150', up( angle, '135' ) === '150' && down( angle, '135' ) === '120' && up( angle, '' ) === '150' && down( angle, '' ) === '120' );
+check( 'it stays inside the turn: 360 up is 360, 0 down is 0, 350 up is 360, 10 down is 0', up( angle, '360' ) === '360' && down( angle, '0' ) === '0' && up( angle, '350' ) === '360' && down( angle, '10' ) === '0' );
+check( 'an angle that is off the grid of fifteen goes to the next place in the direction of the press: 140 up is 150 and down is 135', up( angle, '140' ) === '150' && down( angle, '140' ) === '135' );
+check( 'the check of a typed angle stays on the grid of the token, one degree, as the server takes it: 140 and 359 are values, 361 and 12.5 are not', takes( angle, [ '0', '140', '150', '359', '360' ] ) && refuses( angle, [ '361', '-15', '12.5', '45deg', '' ] ) );
+check( 'the start and the end of a gradient go by the step of the token: 0 up is 1, 100 up is 100', up( stretch, '0' ) === '1' && down( stretch, '1' ) === '0' && up( stretch, '100' ) === '100' && up( stretch, '' ) === '1' );
+check( 'a number of another range goes by its own step: a weight by a hundred, a leading by its twentieth', up( weight, '600' ) === '700' && up( leading, '1.2' ) === '1.25' );
 
 done();

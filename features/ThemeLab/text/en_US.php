@@ -77,6 +77,9 @@ return [
 	'[[/_admin/theme-lab/font/text]]'	=> 'Text font',
 	'[[/_admin/theme-lab/font/button]]'	=> 'Button font',
 	'[[/_admin/theme-lab/font/mono]]'	=> 'Mono font',
+	'[[/_admin/theme-lab/gradient/none]]'	=> 'None',
+	'[[/_admin/theme-lab/gradient/gradient-1]]'	=> 'Gradient 1',
+	'[[/_admin/theme-lab/gradient/gradient-2]]'	=> 'Gradient 2',
 	'[[/_admin/theme-lab/error/save]]'	=> 'The changes couldn\'t be saved.',
 
 	// The preview: its name, what it shows besides the pages of the project, and the draft that went with it
@@ -329,6 +332,8 @@ return [
 	'[[/_admin/theme-lab/page/ground/tint]]'	=> 'Tinted',
 	'[[/_admin/theme-lab/page/ground/primary]]'	=> 'Brand color',
 	'[[/_admin/theme-lab/page/ground/dark]]'	=> 'Dark',
+	'[[/_admin/theme-lab/page/ground/gradient-1]]'	=> 'Gradient 1',
+	'[[/_admin/theme-lab/page/ground/gradient-2]]'	=> 'Gradient 2',
 	'[[/_admin/theme-lab/error/remove]]'	=> 'The look couldn\'t be deleted.',
 
 	// What the refusals of a look say

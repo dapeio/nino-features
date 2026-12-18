@@ -535,7 +535,20 @@
 
 	// The kinds that are a length, and the kinds whose value is a word of a list
 	const LENGTHS = [ 'space', 'text', 'length' ];
-	const WORDS = [ 'choice', 'colour', 'font' ];
+	const WORDS = [ 'choice', 'colour', 'font', 'gradient' ];
+
+	// The unit a number is written in, and by how much a press moves it. The kernel's entry of a number carries neither and the lab may not ask the workbench for a word of a unit, so
+	// they come from the range the token has: a number from 0 to 360 is a turn in degrees (a press goes by fifteen; the server takes every whole degree, so valid() stays on the
+	// step of the token), a number from 0 to 100 a percentage. The angle, the start and the end of a gradient of the page are the tokens of these ranges
+	const UNITS = [ { min : 0, max : 360, unit : '\u00B0', jump : 15 }, { min : 0, max : 100, unit : '%', jump : null } ];
+
+	const unitOf = function( spec ) {
+
+		if( spec.kind !== 'number' )
+			return null;
+
+		return UNITS.find( function( entry ) { return Number( spec.min ) === entry.min && Number( spec.max ) === entry.max } ) ?? null;
+	};
 
 	// A value as it is written: no more than the places the kernel reads, and no trailing zero
 	const written = function( number, places ) {
@@ -723,7 +736,7 @@
 		}
 
 		// A number: its grid is counted from the lowest value, and the highest is the last place of the grid below it
-		const min = Number( spec.min ), max = Number( spec.max ), by = Number( spec.step );
+		const min = Number( spec.min ), max = Number( spec.max ), by = unitOf( spec )?.jump ?? Number( spec.step );
 		const places = Math.max( placesOf( by ), placesOf( min ) );
 		const last = Math.floor( ( max - min ) / by + 1e-6 );
 		const place = ( read.n - min ) / by;
@@ -1056,9 +1069,10 @@
 		sync();
 	};
 
-	// What the default of a token is made of: a var() with nothing else in it (a custom property that is the value), something the browser works out - calc(), clamp(), min(), max(), a var()
-	// with a fallback, a list - or a plain value
-	const REFERENCE = /^\s*var\(\s*(--[a-z0-9-]+)\s*\)\s*$/;
+	// What the default of a token is made of: a var() with nothing else in it (a custom property that is the value) - or a calc() around such a var() and nothing more, which the groups of
+	// the forms write so that a style query can tell their default from a value that is set -, something the browser works out - calc(), clamp(), min(), max(), a var() with a
+	// fallback, a list - or a plain value. A calc() with a sum or a factor behind the var() is worked out
+	const REFERENCE = /^\s*(?:var\(\s*(--[a-z0-9-]+)\s*\)|calc\(\s*var\(\s*(--[a-z0-9-]+)\s*\)\s*\))\s*$/;
 	const SPACE_STEP = /^--page-space-[2-6]$/;
 	const CALCULATED = /(?:calc|clamp|min|max|var)\s*\(|,/;
 
@@ -1075,7 +1089,7 @@
 		const found = REFERENCE.exec( value );
 
 		if( found !== null )
-			return { type : 'token', token : found[1] };
+			return { type : 'token', token : found[1] ?? found[2] };
 
 		return CALCULATED.test( value ) === true ? { type : 'calculated' } : { type : 'plain', text : value };
 	};
@@ -1132,7 +1146,7 @@
 		const id = owner.prefix+ '/'+ spec.key;
 		const holder = el( 'div', 'theme-lab-token nino-admin-field' );
 		const isWord = WORDS.indexOf( spec.kind ) !== -1;
-		const name = function( text ) { return spec.kind === 'colour' ? word( 'colour/'+ text ) : ( spec.kind === 'font' ? word( 'font/'+ text ) : text ) };
+		const name = function( text ) { return [ 'colour', 'font', 'gradient' ].indexOf( spec.kind ) !== -1 ? word( spec.kind+ '/'+ text ) : text };
 
 		const has = function() { return Object.prototype.hasOwnProperty.call( owner.values(), spec.key ) };
 
@@ -1183,7 +1197,10 @@
 			input = field.querySelector('select');
 		} else if( spec.kind === 'number' ) {
 
-			field = Nino.adminUi.numberField( { key : id, label : spec.label, value : shown(), min : spec.min, max : spec.max, step : spec.step } );
+			// numberField() writes a unit as the word /_admin/common/unit/<unit> and, where the workbench has none, as that key: the unit is written behind the label here
+			const unit = unitOf( spec )?.unit;
+
+			field = Nino.adminUi.numberField( { key : id, label : unit === undefined ? spec.label : spec.label+ ' ('+ unit+ ')', value : shown(), min : spec.min, max : spec.max, step : spec.step } );
 			input = field.querySelector('input');
 			// The number field has no option for it
 			input.placeholder = owner.placeholder( spec );
