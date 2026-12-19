@@ -93,7 +93,7 @@ $readRules = static function( string $css, string $in ) use ( &$readRules, &$rul
 };
 $readRules( $sheet, '' );
 $styled = array_values( array_filter( $rules, static fn( array $rule ): bool => str_starts_with( $rule[1], '@' ) === false ) );
-$classes = [ 'reveal-item', 'reveal-image', 'reveal-column', 'reveal-title', 'reveal-in', 'reveal-now', 'reveal-top' ];
+$classes = [ 'reveal-item', 'reveal-image', 'reveal-column', 'reveal-title', 'reveal-in', 'reveal-now', 'reveal-top', 'reveal-next' ];
 $ruleOf = static function( string $selector, string $in = '' ) use ( $styled ): string {
 	foreach( $styled as $rule )
 		if( $rule[0] === $in && $rule[1] === $selector )
@@ -108,11 +108,22 @@ $ownRules = $rules;
 $rules = [];
 $readRules( $basisHeader, '' );
 $basisRules = $rules;
+$rules = [];
+$readRules( $basisCss, '' );
+$basisSectionRules = $rules;
 $rules = $ownRules;
 $overBasis = array_values( array_filter( $basisRules, static fn( array $rule ): bool => str_contains( $rule[1], 'header-wrap--over' ) === true && str_contains( $rule[2], 'animation-timeline' ) === true ) );
 $overSelector = '.header-wrap'. ( $overBasis[0][1] ?? '' );
 $stick = '.header-wrap--sticky:not( :has( [open] ) )';
-$foreign = [ '.section-wrap', '.section-wrap:not( .section-wrap--look-window ) > .section-wrap-image > img', '[data-nino-preview]', $stick, $stick. ' > :not( .header-wrap-image )', $stick. ' .header-logo', $stick. ' > *', $overSelector ];
+// The arrow of reveal-next reaches Basis in four ways, each named from the rule of Basis it follows: the room of the section (both rules name the arrow as a child, so a section without one is never touched), the light scheme
+// of the row on a bright veil, the preview, and the anchor of Basis under a header over the picture
+$room = [ '.section-wrap:has( > .reveal-next )', '.section-wrap--height-100:has( > .reveal-next )' ];
+$staticOver = array_values( array_filter( $basisRules, static fn( array $rule ): bool => str_contains( $rule[1], 'header-wrap--over' ) === true && str_contains( $rule[2], 'anchor-name:' ) === true ) );
+$brightRow = array_values( array_filter( $basisSectionRules, static fn( array $rule ): bool => $rule[1] === '.section-wrap--veil-bright > .section-wrap-image ~ .section-row' && str_contains( $rule[2], 'color-scheme: light' ) === true ) );
+$veilSelector = '.section-wrap--veil-bright > .section-wrap-image ~ .reveal-next';
+$previewSelector = '[data-nino-preview] .reveal-next[hidden]';
+$anchorSelector = ( $staticOver[0][1] ?? '' ). ' > .reveal-next';
+$foreign = [ ...$room, $veilSelector, $previewSelector, $anchorSelector, '.section-wrap', '.section-wrap:not( .section-wrap--look-window ) > .section-wrap-image > img', '[data-nino-preview]', $stick, $stick. ' > :not( .header-wrap-image )', $stick. ' .header-logo', $stick. ' > *', $overSelector ];
 $selectors = static fn( string $head ): array => array_map( 'trim', (array) preg_split( '/,(?![^(]*\))/', $head ) );
 check( 'every selector of the stylesheet is made of the classes of the feature, or is one of those that reach the picture of a section or the header, and nothing else, and Basis has the classes of those',
 	$styled !== [] && count( $overBasis ) === 1 && array_filter( $styled, static fn( array $rule ): bool => array_filter( $selectors( $rule[1] ), static fn( string $one ): bool => preg_match( '/^(\.reveal-[a-z]+)+$/', $one ) !== 1 && in_array( $one, $foreign, true ) === false ) !== [] ) === []
@@ -134,7 +145,7 @@ check( 'the class that shows an element at once takes the animation away', preg_
 // The button of reveal-top is the one thing the stylesheet may hide, and only for print: on a screen the script hides it with the attribute hidden, which the kernel's stylesheet answers
 $hiding = static fn( array $rule ): bool => array_intersect( array_keys( $declared( $rule[2] ) ), [ 'opacity', 'visibility', 'display', 'content-visibility', 'clip-path' ] ) !== [];
 check( 'no rule but the keyframes hides anything: none sets opacity, visibility, display, content-visibility or clip-path, so the paused animation is all that hides a marked element, and the one rule that hides the button of reveal-top is a rule of print for that class alone',
-	array_filter( $styled, static fn( array $rule ): bool => $hiding( $rule ) === true && ( $rule[1] !== '.reveal-top' || $rule[0] !== 'print' ) ) === [] && count( array_filter( $styled, $hiding ) ) === 1 );
+	array_filter( $styled, static fn( array $rule ): bool => $hiding( $rule ) === true && ( $rule[1] !== '.reveal-top' || $rule[0] !== 'print' ) && $rule[1] !== $previewSelector ) === [] && count( array_filter( $styled, $hiding ) ) === 2 );
 check( 'the duration reads the pace and the motion of the page, and the delay reads the stagger of the page and the place of the column in its row',
 	str_contains( $item['animation-duration'] ?? '', 'var(--page-reveal-pace)' ) === true && str_contains( $item['animation-duration'] ?? '', 'var(--page-motion)' ) === true
 	&& str_contains( $item['animation-delay'] ?? '', 'var(--page-reveal-stagger)' ) === true && str_contains( $item['animation-delay'] ?? '', 'var(--reveal-step' ) === true && str_contains( $item['animation-delay'] ?? '', 'var(--page-motion)' ) === true );
@@ -150,7 +161,7 @@ check( 'every word of the choices the stylesheet reads but none is the name of a
 
 // The picture of a section: it moves slower than the page only where a browser has the timelines, on a screen, off a window, and by an amount that is nothing for less motion, a preview and a theme that stopped motion
 $bare = static fn( string $css ): string => (string) preg_replace( '/\s+/', '', $css );
-$headed = static fn( array $rule ): bool => str_contains( $rule[1], 'header-wrap' ) === true;
+$headed = static fn( array $rule ): bool => str_contains( $rule[1], 'header-wrap' ) === true && $rule[1] !== $anchorSelector;
 $timed = array_values( array_filter( $styled, static fn( array $rule ): bool => preg_match( '/(animation|view)-timeline/', $rule[2] ) === 1 && $headed( $rule ) === false ) );
 check( 'a rule gives a timeline only on a screen and only where the browser has timelines: both wrap every such rule, so print and a browser without them show a plain picture',
 	count( $timed ) === 2 && array_filter( $timed, static fn( array $rule ): bool => str_starts_with( $rule[0], 'screen' ) === false || preg_match( '/^screen supports \(\s*animation-timeline\s*:\s*[a-z-]+\(\)\s*\)$/', $rule[0] ) !== 1 ) === [] );
@@ -160,7 +171,7 @@ $picked = $declared( $picture[0][2] ?? '' );
 // With the token at none nothing of the page may change: a rule that reaches a foreign element declares the timelines and the animation and nothing that paints or lays out (custom properties paint nothing)
 $quiet = [ 'view-timeline', 'animation', 'animation-name', 'animation-timeline', 'animation-range', 'animation-timing-function' ];
 check( 'a rule of the stylesheet that reaches an element of Basis declares only timelines and the animation, and the rule of the section declares its timeline and nothing else, so a page with none looks as it did',
-	array_filter( $styled, static fn( array $rule ): bool => preg_match( '/^(\.reveal-[a-z]+)+$/', $rule[1] ) !== 1
+	array_filter( $styled, static fn( array $rule ): bool => preg_match( '/^(\.reveal-[a-z]+)+$/', $rule[1] ) !== 1 && in_array( $rule[1], [ ...$room, $veilSelector, $previewSelector, $anchorSelector ], true ) === false
 		&& array_filter( array_keys( $declared( $rule[2] ) ), static fn( string $property ): bool => in_array( $property, $quiet, true ) === false && str_starts_with( $property, '--' ) === false ) !== [] ) === []
 	&& array_keys( $declared( $section[0][2] ?? '' ) ) === [ 'view-timeline' ] );
 $named = (string) preg_replace( '/^.*view-timeline:(--[\w-]+).*$/s', '$1', $bare( $section[0][2] ?? '' ) );
@@ -275,9 +286,68 @@ check( 'the button takes its colours from the brand and its shape from the page:
 $unit = [ 'de_DE' => (array) include $dir. '/install/text/de_DE.php', 'en_US' => (array) include $dir. '/install/text/en_US.php' ];
 check( 'the unit has the same keys in German and English, each with a word, and the two words differ', array_keys( $unit['de_DE'] ) === array_keys( $unit['en_US'] ) && $unit['de_DE'] !== []
 	&& array_filter( $unit['de_DE'], static fn( string $word, string $key ): bool => $word === '' || $unit['en_US'][$key] === '' || $unit['en_US'][$key] === $word, ARRAY_FILTER_USE_BOTH ) === [] );
-$prefixes = array_map( static fn( string $key ): string => (string) preg_replace( '~^\[\[(.*/)[^/]+\]\]$~', '$1', $key ), array_keys( $unit['en_US'] ) );
-check( 'the page publishes the prefix of each key the unit brings to the script while the feature is on, and with it off the page publishes none of them',
+// A key the unit brings is read by the script (through Nino.content) or by a template (at the request): only the first kind is published
+preg_match_all( "~getText\( '([^']+)'~", (string) file_get_contents( $dir. '/assets/reveal.js' ), $read );
+$prefixes = array_map( static fn( string $key ): string => (string) preg_replace( '~^(.*/)[^/]+$~', '$1', $key ), $read[1] );
+check( 'the page publishes the prefix of each key the script reads while the feature is on, and with it off the page publishes none of them',
+	$prefixes !== [] && array_filter( $read[1], static fn( string $key ): bool => isset( $unit['en_US']['[['. $key. ']]'] ) === false ) === [] &&
 	array_diff( $prefixes, (array) ( $on['./nino/jstext/keys'] ?? [] ) ) === [] && array_intersect( $prefixes, (array) ( $off['./nino/jstext/keys'] ?? [] ) ) === [] );
+
+// The arrow of reveal-next: a component of the feature that stands in a section, once, and is drawn hidden: the renderer does not know the section after it, so the script gives it its address and shows it
+$notes = [];
+$inSection = \Nino\Components::offer( $on, [ 'section-wrap' ], [] );
+check( 'with the feature on the arrow is offered in a section, once there, and in no other place; with it off it is offered nowhere', ( $inSection['reveal-next'] ?? null ) === true
+	&& ( \Nino\Components::offer( $on, [ 'section-wrap' ], \Nino\Markup::parse( '[reveal-next /]', \Nino\Components::containers( $on ), $notes ) )['reveal-next'] ?? null ) === 'once'
+	&& in_array( 'reveal-next', \Nino\Components::allowed( $on, 'section-col' ), true ) === false && in_array( 'reveal-next', \Nino\Components::allowed( $on, '' ), true ) === false
+	&& array_key_exists( 'reveal-next', \Nino\Components::offer( $off, [ 'section-wrap' ], [] ) ) === false );
+$drawn = \Nino\Html::renderSource( $on, '[section-wrap][reveal-next][/section-wrap]', \Nino\Html::context( $on ) );
+$names = array_column( $unit, '[[/feature/reveal/next/label]]' );
+preg_match( '~<a class="([^"]*)"([^>]*)>~', $drawn, $anchor );
+check( 'the template draws a link of the class the stylesheet knows, hidden, with no address yet and a name of its own that is the word the unit brings, and its icon is for the eye alone',
+	$anchor !== [] && preg_match( '/(^|\s)reveal-next(\s|$)/', $anchor[1] ) === 1 && preg_match( '/\shidden(\s|$)/', ' '. $anchor[2] ) === 1 && str_contains( $anchor[2], 'href' ) === false && str_contains( $anchor[2], 'tabindex' ) === false
+	&& count( $names ) === 2 && array_filter( $names, static fn( string $name ): bool => $name === '' ) === [] && array_filter( $names, static fn( string $name ): bool => str_contains( $drawn, 'aria-label="'. $name. '"' ) === true ) !== []
+	&& str_contains( $drawn, '[[' ) === false && str_contains( $drawn, 'aria-hidden="true"' ) === true );
+$partCss = (string) file_get_contents( $dir. '/groups/reveal/part/part.css' );
+check( 'the group of the arrow has its part, which keeps the rule of mixing of the kernel, and its demo, and the feature names the component', \Nino\Components::partProblems( $partCss, [ 'reveal-next' ] ) === []
+	&& is_file( $dir. '/groups/reveal/demo.tpl' ) === true && in_array( 'reveal-next', \Nino\Features::componentNames( $dir ), true ) === true );
+// The arrow stands still where nothing may move: its centring is a translation of its own and the hop a transform, so they add; the hop needs the factor of the drift (0 for less motion, motion at 0s and a preview) and a screen
+$rules = [];
+$readRules( $partCss, '' );
+$partStyled = array_values( array_filter( $rules, static fn( array $rule ): bool => str_starts_with( $rule[1], '@' ) === false ) );
+$rules = $ownRules;
+$partRule = static function( string $selector, string $in = '' ) use ( $partStyled, $declared ): array {
+	foreach( $partStyled as $rule )
+		if( $rule[0] === $in && $rule[1] === $selector )
+			return $declared( $rule[2] );
+	return [];
+};
+$hopRule = array_values( array_filter( $styled, static fn( array $rule ): bool => $rule[1] === '.reveal-next' && array_key_exists( 'animation-duration', $declared( $rule[2] ) ) === true ) );
+$hopKeys = '';
+foreach( $rules as $rule )
+	if( $rule[1] === '@keyframes reveal-next' )
+		$hopKeys = $rule[2];
+check( 'the arrow hops by a transform alone, the centring is a translation, so the arrow stays in the middle; the hop runs on a screen only and its duration is multiplied by the factor that is 0 for less motion, motion at 0s and a preview',
+	count( $hopRule ) === 1 && $hopRule[0][0] === 'screen' && str_ends_with( $declared( $hopRule[0][2] )['animation-duration'] ?? '', '*'. $factor. ')' ) === true
+	&& array_keys( $declared( preg_replace( '/^[^{]*\{|\}\s*$/', '', $hopKeys ) ) ) === [ 'transform' ] && array_key_exists( 'translate', $partRule( '.reveal-next' ) ) === true && array_key_exists( 'transform', $partRule( '.reveal-next' ) ) === false );
+check( 'a hidden arrow is not displayed, though the rule of the link sets a display, and print draws no arrow', ( $partRule( '.reveal-next[hidden]' )['display'] ?? '' ) === 'none' && ( $partRule( '.reveal-next', 'print' )['display'] ?? '' ) === 'none' );
+$roomRules = array_values( array_filter( $styled, static fn( array $rule ): bool => in_array( $rule[1], $room, true ) === true ) );
+check( 'the room of the arrow under the content of a section is the padding of the section and nothing else, only where it has the arrow as a child; the rise of a section as high as the screen is the measure the kernel names for a bar at the top',
+	count( $roomRules ) === 2 && array_filter( $roomRules, static fn( array $rule ): bool => array_diff( array_keys( $declared( $rule[2] ) ), [ 'padding-bottom', '--reveal-lift' ] ) !== [] ) === []
+	&& str_contains( $ruleOf( $room[1] ), 'var(--page-scroll-pad)' ) === true && str_contains( (string) file_get_contents( $root. '/_nino/Nino.css' ), '--page-scroll-pad:' ) === true );
+// The room and the place of the arrow are one measure: both read the rise, so that the arrow never stands higher than the room it has under the content, nor the room smaller than the rise
+check( 'the padding that makes room and the bottom of the arrow both read the rise of the section, and the arrow is hung at the foot and at the middle of the section',
+	str_contains( $declared( $ruleOf( $room[0] ) )['padding-bottom'] ?? '', 'var(--reveal-lift)' ) === true && str_contains( $declared( $ruleOf( '.reveal-next' ) )['bottom'] ?? '', 'var(--reveal-lift' ) === true
+	&& ( $partRule( '.reveal-next' )['position'] ?? '' ) === 'absolute' && ( $partRule( '.reveal-next' )['left'] ?? '' ) === '50%' );
+check( 'the arrow takes the ink of its section as the row does, and on a bright veil the light scheme of the row of Basis, so that it is never the dark ink on the bright veil',
+	count( $brightRow ) === 1 && count( array_filter( $styled, static fn( array $rule ): bool => $rule[1] === $veilSelector && $declared( $rule[2] ) === [ 'color-scheme' => 'light' ] ) ) === 1
+	&& str_contains( $partRule( '.reveal-next' )['color'] ?? '', 'var(--brand-ink)' ) === true );
+$previewRule = array_values( array_filter( $styled, static fn( array $rule ): bool => $rule[1] === $previewSelector ) );
+check( 'in a preview a hidden arrow is displayed: the page of the preview may not run the script, and the editor has to see where the arrow is',
+	count( $previewRule ) === 1 && ( $declared( $previewRule[0][2] )['display'] ?? 'none' ) !== 'none' && $declared( $previewRule[0][2] ) !== [] && count( $staticOver ) === 1 );
+$anchorRule = array_values( array_filter( $styled, static fn( array $rule ): bool => $rule[1] === $anchorSelector ) );
+check( 'under a header over the picture, where Basis makes the section static, the arrow is hung on the anchor Basis names, under the same support as Basis, so that it stays at the foot of the section',
+	count( $anchorRule ) === 1 && str_contains( $declared( $anchorRule[0][2] )['bottom'] ?? '', 'anchor('. ( (string) preg_replace( '/^.*anchor-name:\s*(--[\w-]+).*$/s', '$1', $staticOver[0][2] ?? '' ) ). 'bottom)' ) === true
+	&& str_contains( $declared( $anchorRule[0][2] )['bottom'] ?? '', 'var(--reveal-lift' ) === true && str_contains( $bare( $anchorRule[0][0] ), 'supports(anchor-name:' ) === true );
 
 // The sizes: the script and the stylesheet are part of every page of the site, so they have a ceiling that was measured. The ceilings hold the whole of the round that brings the way back to the top, the arrow
 // below a section and the curtain: the script was measured at 5.9 KB with the first of them and the stylesheet at 3.7 KB

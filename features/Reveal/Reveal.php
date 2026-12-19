@@ -5,7 +5,7 @@ namespace Nino\Modules {
 	/**
 	 *	Reveal: images, columns and the titles of sections move into view as the page scrolls, and a button takes the visitor back
 	 *	to the top. The manifest names the tokens of the page and the assets; the stylesheet holds the movements and the script
-	 *	marks what moves and makes the button, so there is nothing to do at the request but tell the script its word
+	 *	marks what moves, makes the button and shows the arrow of a section, so there is nothing to do at the request but tell the script its word
 	 *
 	 *	@package	Nino
 	 *	@subpackage	Modules

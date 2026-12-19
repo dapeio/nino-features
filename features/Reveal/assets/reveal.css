@@ -32,3 +32,15 @@
 /*	the button of reveal-top: the script sets it hidden above the second screen; under the menu (100), the viewer and the banner of Consent, so none of them is ever covered by it	*/
 .reveal-top { position: fixed; z-index: 90; right: max( var(--page-space-3), env( safe-area-inset-right ) ); bottom: max( var(--page-space-3), env( safe-area-inset-bottom ) ); box-sizing: border-box; width: 2.75rem; height: 2.75rem; padding: .625rem; border: var(--page-line) solid var(--brand-accent); border-radius: var(--page-radius); background: var(--brand-accent); color: var(--brand-on-accent); }
 @media print { .reveal-top { display: none; } }
+/*	reveal-next: room under the content, shown or not; a screen-high section has its foot a header (77 px) below the fold: both rise by the bar measure	*/
+.section-wrap:has( > .reveal-next ) { --reveal-lift: 0px; padding-bottom: max( var(--section-wrap-space), calc( var(--reveal-lift) + var(--page-space-3) * 2 + 2.75rem ) ); }
+.section-wrap--height-100:has( > .reveal-next ) { --reveal-lift: var(--page-scroll-pad); }
+.reveal-next { bottom: calc( var(--reveal-lift, 0px) + var(--page-space-3) ); }
+/*	twice; the factor is 0 for less motion, motion 0s and a preview, as for the drift	*/
+@media screen { .reveal-next { animation: reveal-next 1.8s ease-in-out 2; animation-duration: calc( 1.8s * var(--reveal-on, sign( var(--page-motion) )) ); } }
+@keyframes reveal-next { 50% { transform: translateY( .5rem ); } }
+/*	the light scheme of the row on a bright veil (1.01 : 1 without); shown in a preview too	*/
+.section-wrap--veil-bright > .section-wrap-image ~ .reveal-next { color-scheme: light; }
+[data-nino-preview] .reveal-next[hidden] { display: grid; }
+/*	a header over the picture makes the section static (Basis): hang the arrow on its anchor	*/
+@supports ( anchor-name: --a ) { .header-wrap--over:has( + main > section:first-child > div:first-child > img ) + * > :first-child > .reveal-next { bottom: calc( anchor( --header-wrap--over bottom ) + var(--reveal-lift) + var(--page-space-3) ); } }

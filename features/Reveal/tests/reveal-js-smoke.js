@@ -15,7 +15,10 @@
  *												for no other, shown below the first screen, and on a
  *												click it scrolls to the top, smoothly unless the
  *												visitor asked for less motion, with the focus on the
- *												start of the page.
+ *												start of the page. The arrow of reveal-next: shown with the
+ *												address of the next section, rolling there on a click
+ *												where that section has no id, hidden in the last section,
+ *												shown in a preview.
  *
  *												No jsdom, no dependency: the element stand-in the other
  *												feature tests build, with the layout of the page, the
@@ -91,6 +94,10 @@ function make( world, tag, classes, options, kids ) {
 		listeners : {},
 		addEventListener : function( type, fn ) { ( el.listeners[type] = el.listeners[type] || [] ).push( fn ) },
 		appendChild : function( kid ) { world.log.push( 'write' ); kid.parentNode = el; el.children.push( kid ); return kid },
+		// What the arrow of reveal-next is shown and aimed with: the next element of the parent and the roll to an element
+		hidden : o.hidden === true,
+		get nextElementSibling() { return el.parentNode === null ? null : ( el.parentNode.children[el.parentNode.children.indexOf( el ) + 1] || null ) },
+		scrollIntoView : function( options ) { world.rolled.push( { el : el, options : options } ) },
 		focus : function( options ) { world.focused.push( { el : el, options : options } ); world.log.push( 'focus' ) },
 		contains : function( other ) { return all( el ).indexOf( other ) !== -1 },
 		closest : function( selector ) {
@@ -144,11 +151,15 @@ function build( world ) {
 	const link = e( 'a', 'link', 'link', 1500 );
 	const spread = [ 1, 2, 3 ].map( function( n ) { return col( 'spread'+ n, 1000, n === 3 ? [ image( 'spread-image'+ n, 1010 ), title( 'spread-title'+ n, 1300 ), link ] : [ image( 'spread-image'+ n, 1010 ), title( 'spread-title'+ n, 1300 ) ] ) } );
 
+	// The arrow of reveal-next is drawn hidden, with no address: in the first section (the next one has no id), the one before the jump target and the last one
+	const arrow = function( name ) { return world.noArrows === true ? make( world, 'span', '', { name : name } ) : make( world, 'a', 'reveal-next', { name : name, hidden : true } ) };
+
 	const parts = {
 		header : e( 'header', 'header-wrap', 'header', 0, [ row( 'header-row', 0, [ col( 'header-col1', 0, [ title( 'header-title', 10 ) ] ), col( 'header-col2', 0, [ image( 'header-image', 10 ) ] ) ] ) ] ),
 		hero : e( 'section', 'section-wrap', 'hero', 0, [
 			row( 'hero-row', 100, [ col( 'hero-col', 100, [ title( 'hero-title', 120 ), image( 'hero-image', 300 ) ] ) ] ),
 			row( 'hero-pair', 400, [ col( 'hero-pair1', 400 ), col( 'hero-pair2', 400 ) ] ),
+			arrow( 'hero-arrow' ),
 		] ),
 		spread : e( 'section', 'section-wrap', 'spread-section', 1000, [ row( 'spread-row', 1000, spread ) ] ),
 		single : e( 'section', 'section-wrap', 'single', 2000, [
@@ -156,10 +167,11 @@ function build( world ) {
 		], 'mid' ),
 		window : e( 'section', 'section-wrap section-wrap--look-window', 'window', 3000, [
 			row( 'window-row', 3000, [ col( 'window-col1', 3000, [ image( 'window-image', 3010 ) ] ), col( 'window-col2', 3000, [ title( 'window-title', 3100 ) ] ) ] ),
+			arrow( 'window-arrow' ),
 		] ),
 		// The jump target of the page, where the focus goes
 		main : e( 'main', '', 'main', 0, [], 'nino-main' ),
-		goal : e( 'section', 'section-wrap', 'goal', 4000, [ row( 'goal-row', 4000, [ col( 'goal-col', 4000, [ title( 'goal-title', 4050 ), image( 'goal-image', 4100 ) ] ) ] ) ], 'goal' ),
+		goal : e( 'section', 'section-wrap', 'goal', 4000, [ row( 'goal-row', 4000, [ col( 'goal-col', 4000, [ title( 'goal-title', 4050 ), image( 'goal-image', 4100 ) ] ) ] ), arrow( 'goal-arrow' ) ], 'goal' ),
 		// A header and a ticker that stand below the first screen: the header of a page is above it, so only these can show that they are never marked
 		late : e( 'header', 'header-wrap', 'late-header', 5500, [ row( 'late-row', 5500, [ col( 'late-col1', 5500, [ image( 'late-image', 5510 ) ] ), col( 'late-col2', 5500, [ title( 'late-title', 5600 ) ] ) ] ) ] ),
 		ticker : e( 'div', 'ticker', 'ticker', 5800, [ row( 'ticker-row', 5800, [ col( 'ticker-col1', 5800, [ image( 'ticker-image1', 5810 ) ] ), col( 'ticker-col2', 5800, [ title( 'ticker-title', 5900 ) ] ) ] ), image( 'ticker-image2', 5950 ), title( 'ticker-title2', 5960 ) ] ),
@@ -174,13 +186,13 @@ const WORDS = { 'reveal-image' : 'rise', 'reveal-column' : 'rise', 'reveal-title
 
 /**
  *	The page with the script loaded over it, the window, the observer and the values of the tokens in the hands of the test.
- *	options: { words, reduced, noObserver, attributes, scroll, height, hash, allowErrors, rectFails, addFails, stored, storage, label, noMain }
+ *	options: { arrows, words, reduced, noObserver, attributes, scroll, height, hash, allowErrors, rectFails, addFails, stored, storage, label, noMain }
  *	stored is what the tab kept of the last load (the five values as the script writes them), storage 'none', 'get', 'set' or 'access' makes the tab's storage absent or refuse
  */
 function page( options ) {
 
 	const o = options || {};
-	const world = { log : [], focused : [], rectFails : o.rectFails, addFails : o.addFails, window : null };
+	const world = { log : [], focused : [], rolled : [], noArrows : o.arrows === false, rectFails : o.rectFails, addFails : o.addFails, window : null };
 	const tree = build( world );
 	const listeners = {};
 	const observers = [];
@@ -511,6 +523,31 @@ check( 'the preview has the button too and marks nothing: nothing scrolls until 
 	const p = page( { words : TOP, attributes : { 'data-nino-preview' : word } } ); return p.buttons().length === 1 && p.items().length === 0 && p.scrolls.length === 0 && p.world.focused.length === 0 } ) );
 check( 'a browser without an observer and the page of a visitor who asked for less motion have the button as well: it does not depend on the movement', page( { words : TOP, noObserver : true } ).buttons().length === 1 && stillTop.items().length === 0 );
 check( 'the button changes nothing about what is marked: the same ones as without it', withButton.names().join() === main.names().join() );
+
+// --- The arrow of reveal-next ---------------------------------------------------------------------
+
+const arrows = page();
+const clickArrow = function( p, name, prevented ) { const heard = p.by( name ).listeners.click; check( 'the arrow '+ name+ ' listens to the click', heard !== undefined ); ( heard || [] ).forEach( function( fn ) { fn( { type : 'click', preventDefault : function() { prevented.push( name ) } } ) } ) };
+check( 'an arrow whose section has another one after it is drawn hidden and is shown by the script, the one in the last section of the page stays hidden',
+	arrows.by( 'hero-arrow' ).hidden === false && arrows.by( 'window-arrow' ).hidden === false && arrows.by( 'goal-arrow' ).hidden === true );
+check( 'it leads to the next section: with an id the address of it, which the browser follows with no script of ours, and the arrow of the last section has none',
+	arrows.by( 'window-arrow' ).attributes.href === '#goal' && ( arrows.by( 'window-arrow' ).listeners.click || [] ).length === 0 && arrows.by( 'goal-arrow' ).hasAttribute( 'href' ) === false );
+const noId = [];
+clickArrow( arrows, 'hero-arrow', noId );
+check( 'a next section with no id gets a link that rolls there on a click: the click does not follow the link, and the section is rolled into view, smoothly',
+	arrows.by( 'hero-arrow' ).hasAttribute( 'href' ) === true && noId.join() === 'hero-arrow' && arrows.world.rolled.length === 1 && arrows.world.rolled[0].el === arrows.by( 'spread-section' ) && arrows.world.rolled[0].options.behavior === 'smooth' );
+const calmArrows = [ page( { reduced : true } ), page( { words : { motion : '0s' } } ) ];
+calmArrows.forEach( function( p ) { clickArrow( p, 'hero-arrow', [] ) } );
+check( 'for a visitor who asked for less motion and for a theme that stopped the motion the roll is at once', calmArrows.every( function( p ) { return p.world.rolled.length === 1 && p.world.rolled[0].options.behavior === 'instant' } ) );
+check( 'the arrows do not depend on the movement: they are shown with no observer, for less motion and with the three entrances off', [ { noObserver : true }, { reduced : true }, { words : { 'reveal-image' : 'none', 'reveal-column' : 'none', 'reveal-title' : 'none' } } ].every( function( o ) {
+	const p = page( o ); return p.by( 'hero-arrow' ).hidden === false && p.by( 'window-arrow' ).attributes.href === '#goal' } ) );
+check( 'in a preview every arrow is shown, the last one too, though it leads nowhere: the editor finds it there, and it is still - it has an address only where there is a section to go to',
+	[ 'loose', 'lab', 'builder' ].every( function( word ) { const p = page( { attributes : { 'data-nino-preview' : word } } ); return p.by( 'goal-arrow' ).hidden === false && p.by( 'goal-arrow' ).hasAttribute( 'href' ) === false && p.by( 'window-arrow' ).attributes.href === '#goal' && p.world.rolled.length === 0 } ) );
+const bare = page( { arrows : false } );
+check( 'the arrow is no mark of the movement and adds no listener of its own: the page with arrows listens to the same events as the page without them, and marks the same elements', arrows.items().indexOf( arrows.by( 'hero-arrow' ) ) === -1 && arrows.listening().join() === bare.listening().join()
+	&& arrows.listening().length === 4 && ( arrows.listeners.scroll || [] ).length === ( bare.listeners.scroll || [] ).length && arrows.names().join() === bare.names().join() );
+check( 'a shown arrow is reachable by the keyboard: a link with an address, no tabindex, and it is not hidden - in the page and in a preview', [ arrows, page( { attributes : loose } ) ].every( function( p ) {
+	return [ 'hero-arrow', 'window-arrow' ].every( function( n ) { const a = p.by( n ); return a.tag === 'a' && a.hidden === false && a.hasAttribute( 'href' ) === true && a.hasAttribute( 'tabindex' ) === false } ) } ) );
 
 console.log( '\n'+ checks+ ' checks, '+ failures+ ' failed' );
 

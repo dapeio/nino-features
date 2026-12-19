@@ -64,7 +64,9 @@ function labCopy( string $from, string $to ): void {
 /** The feature of this run that names tokens of the page - the catalogue has none -: its manifest and its class, in the folder Reveal of the features of the run */
 function labReveal( string $features ): void {
 
-	is_dir( $features. '/Reveal' ) === true || mkdir( $features. '/Reveal', 0755, true );
+	// The copy of the catalogue brings the folders of the real Reveal (its groups, its demo): the stand-in is the manifest alone
+	labRemove( $features. '/Reveal' );
+	mkdir( $features. '/Reveal', 0755, true );
 	file_put_contents( $features. '/Reveal/feature.php', '<?php return '. var_export( [
 		'key' => 'reveal', 'name' => [ 'de_DE' => 'Einblenden', 'en_US' => 'Reveal' ], 'description' => [ 'de_DE' => 'Tokens der Seite.', 'en_US' => 'Tokens of the page.' ], 'category' => 'content', 'version' => '1.0.0',
 		'page' => [

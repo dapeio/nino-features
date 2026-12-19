@@ -1,0 +1,5 @@
+/*	reveal - the standard part: the arrow at the foot of a section. The script shows it and gives it its target; until then it stays hidden	*/
+.reveal-next { position: absolute; z-index: 1; left: 50%; translate: -50% 0; display: grid; place-items: center; box-sizing: border-box; width: 2.75rem; height: 2.75rem; padding: .6rem; color: var(--brand-ink); border-radius: var(--page-radius); }
+.reveal-next[hidden] { display: none; }
+.reveal-next:focus-visible { outline: calc( var(--page-line) * 2 ) solid currentColor; outline-offset: 2px; }
+@media print { .reveal-next { display: none; } }

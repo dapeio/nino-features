@@ -20,6 +20,31 @@
 		movement( root, value );
 		if( value( 'reveal-top' ) === 'button' )
 			toTop( value );
+		[].forEach.call( document.querySelectorAll( '.reveal-next' ), function( arrow ) { toNext( arrow, root.getAttribute( 'data-nino-preview' ) !== null, value ) } );
+	}
+
+	// Drawn hidden, for the renderer does not know the next section: it gets its target here. With none it stays hidden, but not in a preview, where the editor has to find it
+	function toNext( arrow, preview, value ) {
+
+		var next = arrow.closest( '.section-wrap' );
+
+		do
+			next = next === null ? null : next.nextElementSibling;
+		while( next !== null && next.classList.contains( 'section-wrap' ) === false );
+
+		if( next === null && preview === false )
+			return;
+
+		if( next !== null ) {
+			arrow.setAttribute( 'href', '#'+ next.id );
+			// No id, no address: the click rolls there, smoothly unless the visitor asked for less motion
+			if( !next.id )
+				arrow.addEventListener( 'click', function( e ) {
+					e.preventDefault();
+					next.scrollIntoView( { behavior: matchMedia( '(prefers-reduced-motion: reduce)' ).matches || parseFloat( value( 'motion' ) ) === 0 ? 'instant' : 'smooth' } );
+				} );
+		}
+		arrow.hidden = false;
 	}
 
 	// A button below the first screen, in a preview too (nothing moves until it is clicked); with no published word it would have no name, so there is none

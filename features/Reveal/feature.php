@@ -26,11 +26,16 @@ return [
 	'key'					=> 'reveal',
 	'name'				=> [ 'en_US' => 'Reveal', 'de_DE' => 'Bewegung' ],
 	'description'	=> [
-		'en_US' => 'Reveal moves the images, the columns and the titles of sections into view as the page scrolls, lets the picture of a section drift slower than the page and lets a header that stays at the top shrink as the page scrolls. A button can take the visitor back to the top of the page. The movement, its pace and the delay between columns are tokens of the page, so a theme sets them and each can be switched off. Nothing fades in on the first screen, and everything stands still for a visitor who asked for less motion or prints the page.',
-		'de_DE' => 'Bewegung lässt Bilder, Spalten und Titel von Abschnitten ins Bild kommen, während die Seite gerollt wird, das Bild eines Abschnitts langsamer wandern als die Seite und einen Kopf, der oben bleibt, beim Rollen schrumpfen. Ein Knopf kann die Besucher zurück an den Anfang der Seite bringen. Die Bewegung, ihr Tempo und der Abstand zwischen den Spalten sind Tokens der Seite, ein Theme stellt sie also ein, und jede lässt sich ausschalten. Auf dem ersten Bildschirm wird nichts eingeblendet, und alles steht still bei Besuchern, die weniger Bewegung eingestellt haben oder die Seite drucken.',
+		'en_US' => 'Reveal moves the images, the columns and the titles of sections into view as the page scrolls, lets the picture of a section drift slower than the page and lets a header that stays at the top shrink as the page scrolls. A button can take the visitor back to the top of the page, and an arrow at the foot of a section leads to the next one. The movement, its pace and the delay between columns are tokens of the page, so a theme sets them and each can be switched off. Nothing fades in on the first screen, and everything stands still for a visitor who asked for less motion or prints the page.',
+		'de_DE' => 'Bewegung lässt Bilder, Spalten und Titel von Abschnitten ins Bild kommen, während die Seite gerollt wird, das Bild eines Abschnitts langsamer wandern als die Seite und einen Kopf, der oben bleibt, beim Rollen schrumpfen. Ein Knopf kann die Besucher zurück an den Anfang der Seite bringen, und ein Pfeil am Fuß eines Abschnitts führt zum nächsten. Die Bewegung, ihr Tempo und der Abstand zwischen den Spalten sind Tokens der Seite, ein Theme stellt sie also ein, und jede lässt sich ausschalten. Auf dem ersten Bildschirm wird nichts eingeblendet, und alles steht still bei Besuchern, die weniger Bewegung eingestellt haben oder die Seite drucken.',
 	],
 	'manual'			=> [
-		'shortcodes' => [],
+		'shortcodes' => [
+			'[reveal-next]' => [
+				'en_US' => 'An arrow at the foot of a section that leads to the next section; it stays hidden where JavaScript does not run and in the last section of the page.',
+				'de_DE' => 'Ein Pfeil am Fuß eines Abschnitts, der zum nächsten Abschnitt führt; er bleibt verborgen, wo JavaScript nicht läuft und im letzten Abschnitt der Seite.',
+			],
+		],
 		'markup' => [
 			'reveal-item' => [
 				'en_US' => 'The class the script puts on an image, a column or a title below the first screen: only an element with it is hidden until it is in view, so a page without the script shows everything.',
@@ -51,6 +56,10 @@ return [
 			'reveal-top' => [
 				'en_US' => 'The class of the button the script adds for the token reveal-top: a real button at the bottom right, shown below the first screen, that takes the visitor back to the top.',
 				'de_DE' => 'Die Klasse des Knopfs, den das Skript für das Token reveal-top ergänzt: ein echter Knopf unten rechts, unterhalb des ersten Bildschirms sichtbar, der die Besucher zurück nach oben bringt.',
+			],
+			'reveal-next' => [
+				'en_US' => 'The class of the arrow of the component reveal-next: a link the script points at the next section and shows, hopping twice unless the visitor asked for less motion.',
+				'de_DE' => 'Die Klasse des Pfeils der Komponente reveal-next: ein Link, den das Skript auf den nächsten Abschnitt richtet und zeigt; er hüpft zweimal, außer bei Besuchern, die weniger Bewegung eingestellt haben.',
 			],
 		],
 		'routes' => [],
@@ -75,8 +84,12 @@ return [
 		'callbacks' => [],
 		'install' => [
 			'text/<locale>.php' => [
-				'en_US' => 'Puts the name of the button, [[/feature/reveal/top/label]], into the Text panel.',
-				'de_DE' => 'Bringt den Namen des Knopfs, [[/feature/reveal/top/label]], ins Panel Texte.',
+				'en_US' => 'Puts the name of the button, [[/feature/reveal/top/label]], and the name of the arrow, [[/feature/reveal/next/label]], into the Text panel.',
+				'de_DE' => 'Bringt den Namen des Knopfs, [[/feature/reveal/top/label]], und den Namen des Pfeils, [[/feature/reveal/next/label]], ins Panel Texte.',
+			],
+			'blocks/reveal-hero/' => [
+				'en_US' => 'A block: a hero that fills the screen, with the arrow at its foot.',
+				'de_DE' => 'Ein Block: ein Hero über die ganze Höhe, am Fuß mit dem Pfeil.',
 			],
 		],
 	],
