@@ -53,7 +53,7 @@ echo "The pictures: the folder, the list and the register\n";
 $schema = \Nino\Components::components( $appData )['icon'] ?? [];
 $options = $schema['attributes']['name']['options'] ?? [];
 sort( $options );
-check( 'the 80 files of icons/ are the 80 names the method answers and the 80 options of the attribute name - no picture without an option, no option without a picture', count( $files ) === 80 && $files === $names && $options === $names );
+check( 'the 118 files of icons/ are the 118 names the method answers and the 118 options of the attribute name - no picture without an option, no option without a picture', count( $files ) === 118 && $files === $names && $options === $names );
 
 $bare = [];
 
@@ -82,7 +82,7 @@ foreach( $names as $name ) {
 		$empty[] = $name;
 }
 
-check( 'each of the 80 pictures is drawn: one span with one svg that holds at least one shape, and nothing else'. ( $empty === [] ? '' : ' - '. implode( ', ', $empty ) ), $empty === [] && count( $names ) === 80 );
+check( 'each of the 118 pictures is drawn: one span with one svg that holds at least one shape, and nothing else'. ( $empty === [] ? '' : ' - '. implode( ', ', $empty ) ), $empty === [] && count( $names ) === 118 );
 
 echo "\nA name that is none of the pictures\n";
 
@@ -141,7 +141,7 @@ check( 'every picture is one line of an svg that draws in currentColor, hidden f
 $isc = (string) file_get_contents( $basisDir. '/icons/LICENSE' );
 $older = (string) file_get_contents( $basisDir. '/icons/LICENSE-0.577.0' );
 check( 'the two licences of Lucide stand beside the pictures: the ISC licence of the project with the list of what it took from Feather, and the licence of the version the pictures are from', str_starts_with( $isc, 'ISC License' ) && str_contains( $isc, 'Lucide Icons and Contributors' ) && str_contains( $isc, 'Cole Bemis' )
-	&& str_starts_with( $older, 'ISC License' ) && str_contains( $older, 'Lucide Contributors' ) && str_contains( $older, 'Feather' ) && count( (array) glob( $basisDir. '/icons/*' ) ) === 82 );
+	&& str_starts_with( $older, 'ISC License' ) && str_contains( $older, 'Lucide Contributors' ) && str_contains( $older, 'Feather' ) && count( (array) glob( $basisDir. '/icons/*' ) ) === 120 );
 
 echo "\nThe renderer called itself\n";
 

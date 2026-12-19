@@ -209,21 +209,9 @@ return [
 				'en_US' => 'The tokens of header-actions: display shows or hides the actions of a header that holds them straight in header-wrap (a header of rows is changed in the Theme lab), and gap.',
 				'de_DE' => 'Die Tokens von header-actions: display zeigt oder verbirgt die Aktionen eines Kopfs, der sie direkt in header-wrap hat (ein Kopf aus Zeilen wird im Theme-Lab geändert), und gap.',
 			],
-			'icons: accessibility to chef-hat' => [
-				'en_US' => 'Names: accessibility, activity, arrow-down, arrow-left, arrow-right, arrow-up, arrow-up-right, award, badge-check, banknote, beer, briefcase, cake, calendar, calendar-check, car, check, chef-hat.',
-				'de_DE' => 'Namen: accessibility, activity, arrow-down, arrow-left, arrow-right, arrow-up, arrow-up-right, award, badge-check, banknote, beer, briefcase, cake, calendar, calendar-check, car, check, chef-hat.',
-			],
-			'icons: chevron-right to heart' => [
-				'en_US' => 'Names: chevron-right, circle-check, clipboard-check, clock, coffee, cog, contact, credit-card, drill, droplet, euro, file-text, flower-2, folder, gavel, globe, hammer, handshake, hard-hat, heart.',
-				'de_DE' => 'Namen: chevron-right, circle-check, clipboard-check, clock, coffee, cog, contact, credit-card, drill, droplet, euro, file-text, flower-2, folder, gavel, globe, hammer, handshake, hard-hat, heart.',
-			],
-			'icons: heart-pulse to printer' => [
-				'en_US' => 'Names: heart-pulse, hospital, house, landmark, leaf, lightbulb, mail, map, map-pin, message-circle, mountain, navigation, paintbrush, phone, phone-call, piggy-bank, pill, pizza, plug, printer.',
-				'de_DE' => 'Namen: heart-pulse, hospital, house, landmark, leaf, lightbulb, mail, map, map-pin, message-circle, mountain, navigation, paintbrush, phone, phone-call, piggy-bank, pill, pizza, plug, printer.',
-			],
-			'icons: receipt to zap' => [
-				'en_US' => 'Names: receipt, recycle, ruler, scale, send, shield-check, smartphone, square-check, star, stethoscope, sun, syringe, thumbs-up, tree-pine, truck, user, users, utensils, wallet, wine, wrench, zap.',
-				'de_DE' => 'Namen: receipt, recycle, ruler, scale, send, shield-check, smartphone, square-check, star, stethoscope, sun, syringe, thumbs-up, tree-pine, truck, user, users, utensils, wallet, wine, wrench, zap.',
+			'icons: names' => [
+				'en_US' => 'The names of icon are the options of its attribute name, listed in the builder under Symbol; a name outside that list draws check.',
+				'de_DE' => 'Die Namen von icon sind die Optionen seines Attributs name, im Builder unter Symbol aufgeführt; ein Name außerhalb dieser Liste zeichnet check.',
 			],
 			'Tokens: icon / text / quote' => [
 				'en_US' => 'The tokens of icon: size, size-s, size-l, size-xl, stroke, colour (follows the ground); of text: size, size-s, size-l, gap, measure, columns; of quote: size, line, gap.',
