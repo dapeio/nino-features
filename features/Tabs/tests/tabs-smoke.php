@@ -14,7 +14,7 @@ check( 'the manifest validates and is written for this kernel: category ui, vers
 
 $appData = ninoSandbox( 'tabs' );
 $appData['./nino/filesystem/path'] = $root;
-check( 'Basis, Collections (the filter around a loop) and the feature are switched on', \Nino\Features::activate( $appData, 'basis' ) === true && \Nino\Features::activate( $appData, 'collections' ) === true && \Nino\Features::activate( $appData, 'tabs' ) === true );
+check( 'Basis (with the filter around a loop) and the feature are switched on', \Nino\Features::activate( $appData, 'basis' ) === true && \Nino\Features::activate( $appData, 'tabs' ) === true );
 $appData['/nino/modules'] = (array) ( \Nino\Filesystem::getFileContent( $appData, '/config.php', [] )['/nino/modules'] ?? [] );
 \Nino\Html::init( $appData );
 \Nino\Features::registerComponents( $appData );

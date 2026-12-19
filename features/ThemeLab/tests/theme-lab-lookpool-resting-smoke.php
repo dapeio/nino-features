@@ -7,7 +7,7 @@ declare(strict_types=1);
  *																					.table-cell, slider-cards styles .slide), and the look of a feature that is off rests - the lab is not refused for it, through the real actions of the panel with every feature of
  *																					the catalogue installed
  *
- *																					A. the file of the look pool is made with Collections switched off, and holds the looks of its components
+ *																					A. the file of the look pool is made with Tabs switched off, and holds the looks of its components
  *																					B. a look of Slider is taken, Slider is switched off, and the lab saves
  *																					C. a state that holds the working theme with the look of Slider is put back with Slider switched off, and the build says the group rests
  *																					D. a class of a component that is no component of the feature stays foreign with the feature off
@@ -87,16 +87,16 @@ $problem = static function( array $answer ): string { return (string) ( $answer[
 
 echo "A. The file of the look pool\n";
 
-check( 'the features of the looks are on: Collections, Slider and the lab', array_diff( [ 'collections', 'slider', 'theme', 'theme-lab' ], array_keys( \Nino\Features::all( $appData ) ) ) === [] && array_intersect( [ 'collections', 'slider', 'theme', 'theme-lab' ], array_keys( $off ) ) === [] );
-check( 'Collections is switched off, its components are not in the register, and the table of Basis is', restOff( $appData, 'collections' ) === true && array_key_exists( 'collection-list', \Nino\Components::components( $appData ) ) === false && array_key_exists( 'table-cell', \Nino\Components::components( $appData ) ) === true );
+check( 'the features of the looks are on: Tabs, Slider and the lab', array_diff( [ 'tabs', 'slider', 'theme', 'theme-lab' ], array_keys( \Nino\Features::all( $appData ) ) ) === [] && array_intersect( [ 'tabs', 'slider', 'theme', 'theme-lab' ], array_keys( $off ) ) === [] );
+check( 'Tabs is switched off, its components are not in the register, and the table of Basis is', restOff( $appData, 'tabs' ) === true && array_key_exists( 'tabs', \Nino\Components::components( $appData ) ) === false && array_key_exists( 'table-cell', \Nino\Components::components( $appData ) ) === true );
 
 $file = restCall( $appData, 'theme-lab/pool-download' );
 $in = is_string( $file[1] ) === true ? \Nino\Archive::read( $file[1], 'ThemeLab', \Nino\Modules\ThemeLab\BlockPool::fileEntries(), \Nino\Blocks::MAX_PICTURE, \Nino\Packages::LIMITS[\Nino\Packages::THEME]['bytes'] ) : null;
 check( 'the file of the pool is made: 200'. ( $file[0] === 200 ? '' : ' - '. $problem( $file ) ), $file[0] === 200 && is_array( $in ) === true );
 check( 'it holds the look table-price, which styles .table-cell, byte for byte as it is delivered', is_array( $in ) === true && count( array_filter( array_keys( $in ), static fn( string $path ): bool => str_starts_with( $path, 'pool-looks/table-price/' ) === true ) ) === 2
 	&& ( $in['pool-looks/table-price/parts/table/looks/table.price.css'] ?? '' ) === (string) file_get_contents( NINO_FEATURES_DIR. '/ThemeLab/pool-looks/table-price/parts/table/looks/table.price.css' ) );
-check( 'it holds the look collection-list-cards of the feature that is off, byte for byte as well', is_array( $in ) === true && ( $in['pool-looks/collection-list-cards/parts/collection/looks/collection-list.cards.css'] ?? '' ) === (string) file_get_contents( NINO_FEATURES_DIR. '/ThemeLab/pool-looks/collection-list-cards/parts/collection/looks/collection-list.cards.css' ) );
-check( 'Collections is switched on', restOn( $appData, 'collections' ) === true );
+check( 'it holds the look tabs-vertical of the feature that is off, byte for byte as well', is_array( $in ) === true && ( $in['pool-looks/tabs-vertical/parts/tabs/looks/tabs.vertical.css'] ?? '' ) === (string) file_get_contents( NINO_FEATURES_DIR. '/ThemeLab/pool-looks/tabs-vertical/parts/tabs/looks/tabs.vertical.css' ) );
+check( 'Tabs is switched on', restOn( $appData, 'tabs' ) === true );
 
 echo "\nB. A look of Slider, Slider switched off, a save\n";
 
@@ -144,10 +144,10 @@ $cards = static function( string $css ) use ( &$appData, $stamp ): array {
 
 $own = $cards( ".slider--look-cards .slide { padding: 0; }\n" );
 $basis = $cards( ".slider--look-cards .section-col { padding: 0; }\n" );
-$collection = $cards( ".slider--look-cards .collection-list-row { padding: 0; }\n" );
+$tabsTitle = $cards( ".slider--look-cards .tab-title { padding: 0; }\n" );
 check( 'with Slider off the preview takes the class .slide, which is a component of Slider: 200'. ( $own[0] === 200 ? '' : ' - '. $problem( $own ) ), $own[0] === 200 );
 check( 'and refuses .section-col, a class of Basis: 400', $basis[0] === 400 && str_contains( json_encode( $basis[1] ), 'section-col' ) === true );
-check( 'and refuses .collection-list-row with Collections on: 400', $collection[0] === 400 && str_contains( json_encode( $collection[1] ), 'collection-list-row' ) === true );
-check( 'and refuses .collection-list-row with Collections off as well: 400', restOff( $appData, 'collections' ) === true && ( $also = $cards( ".slider--look-cards .collection-list-row { padding: 0; }\n" ) )[0] === 400 && str_contains( json_encode( $also[1] ), 'collection-list-row' ) === true );
+check( 'and refuses .tab-title with Tabs on: 400', $tabsTitle[0] === 400 && str_contains( json_encode( $tabsTitle[1] ), 'tab-title' ) === true );
+check( 'and refuses .tab-title with Tabs off as well: 400', restOff( $appData, 'tabs' ) === true && ( $also = $cards( ".slider--look-cards .tab-title { padding: 0; }\n" ) )[0] === 400 && str_contains( json_encode( $also[1] ), 'tab-title' ) === true );
 
 ninoDone( $appData );

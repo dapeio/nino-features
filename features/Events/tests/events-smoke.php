@@ -603,7 +603,6 @@ for( $i = 0; $i < 2500; $i++ ) {
 }
 \Nino\Filesystem::putFileContent( $loops, '/elements/big.php', [ 'model' => [ 'title' => [ 'type' => 'string', 'locale' => true ] ], '*' => [ '*' => [] ] + $loopRows, 'de_DE' => $loopText ] );
 \Nino\Features::activate( $loops, 'basis' );
-\Nino\Features::activate( $loops, 'collections' );
 eventsReload( $loops );
 eventsPlant( $loops );
 $dates = count( eventsList( $loops, 'scope="all"' ) );

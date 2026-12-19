@@ -5,7 +5,7 @@ declare(strict_types=1);
  *	Nino features
  *	basis-blocks-smoke.php	Contract test for the blocks of the feature Basis, as \Nino\Blocks reads them:
  *
- *												A. the eight blocks of basis: listed, within their sizes, written back byte for byte, and drawn with their texts
+ *												A. the twelve blocks of basis: listed, within their sizes, written back byte for byte, and drawn with their texts
  *												B. what is told of them where a block is listed: their origin and the label of it, the order of the roots - Basis first, then the
  *													 project, then the other features by key - and the variants two of them name
  *												C. the roots of a block that Basis brings: the three components, each with the side of its page
@@ -135,12 +135,12 @@ $own = ninoSandboxDir( $appData ). '/private/blocks';
 echo "\nA. The blocks that basis brings\n";
 
 $all = \Nino\Blocks::all( $appData );
-$wanted = [ 'hero-full', 'hero-centered', 'page-header', 'split-image-text', 'text-narrow', 'three-columns', 'header-line', 'footer-columns' ];
+$wanted = [ 'hero-full', 'hero-centered', 'page-header', 'split-image-text', 'text-narrow', 'three-columns', 'list-over-elements', 'table-over-elements', 'jobs-list', 'logo-row', 'header-line', 'footer-columns' ];
 
-check( 'the eight blocks of basis are listed, all of basis and made of its components, and nothing is refused or said', array_keys( $all ) === array_values( array_filter( $wanted, static fn( string $key ): bool => isset( $all[$key] ) ) )
-	&& count( $all ) === 8 && array_unique( array_column( $all, 'origin' ) ) === [ 'basis' ] && array_unique( array_merge( ...array_column( $all, 'features' ) ) ) === [ 'basis' ]
+check( 'the twelve blocks of basis are listed, all of basis and made of its components, and nothing is refused or said', array_keys( $all ) === array_values( array_filter( $wanted, static fn( string $key ): bool => isset( $all[$key] ) ) )
+	&& count( $all ) === 12 && array_unique( array_column( $all, 'origin' ) ) === [ 'basis' ] && array_unique( array_merge( ...array_column( $all, 'features' ) ) ) === [ 'basis' ]
 	&& \Nino\Blocks::rejected( $appData ) === [] && ninoWarnings() === [] );
-check( 'they are listed by category and rank, the header and the footer last, each with its words in both languages', array_column( $all, 'category' ) === [ 'intro', 'intro', 'intro', 'content', 'content', 'content', 'header', 'footer' ]
+check( 'they are listed by category and rank, the header and the footer last, each with its words in both languages', array_column( $all, 'category' ) === [ 'intro', 'intro', 'intro', 'content', 'content', 'content', 'content', 'content', 'content', 'trust', 'header', 'footer' ]
 	&& array_unique( array_map( static fn( array $block ): string => implode( ',', array_keys( $block['name'] ) ), $all ) ) === [ 'hero-full' => 'de_DE,en_US' ] );
 check( 'a look the block names is told, with the component that has it', $all['three-columns']['looks'] === [ 'section-col' => [ 'card' ] ] && $all['hero-full']['looks'] === [] );
 
@@ -180,19 +180,22 @@ foreach( $all as $key => $listed ) {
 
 	$links = array_column( array_filter( $block['slots'], static fn( array $slot ): bool => $slot['kind'] === 'link' ), 'name' );
 
+	// A text that block.tpl does not read is one a variant reads (the cards of a list of jobs have a button of their own)
+	$ofVariants = array_merge( [], ...array_map( static fn( array $variant ): array => array_column( $variant['slots'], 'name' ), array_values( (array) $block['variants'] ) ) );
+
 	foreach( $block['texts']['de_DE'] as $name => $text )
-		$drawn[$key] = $drawn[$key] && ( in_array( $name, $links, true ) === true || str_contains( $html, htmlspecialchars( $text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8' ) ) );
+		$drawn[$key] = $drawn[$key] && ( in_array( $name, array_column( $block['slots'], 'name' ), true ) === true ? in_array( $name, $links, true ) === true || str_contains( $html, htmlspecialchars( $text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8' ) ) : in_array( $name, $ofVariants, true ) === true );
 
 	$buttons[$key] = [ preg_match_all( '/<(?:a|span) class="button[ "]/', $html ), preg_match_all( '/<a class="button[ "]/', $html ) ];
 
 	$drawn[$key] = $drawn[$key] && ( $block['images'] === [] || str_contains( $html, '<img' ) );
 }
 
-check( 'each is at most 2 KB of template and 1 KB of text for a language, and the eight templates together at most 16 KB', $tight === true && $bytes <= 16384 );
+check( 'each is at most 2 KB of template and 1 KB of text for a language, and the twelve templates together at most 16 KB', $tight === true && $bytes <= 16384 );
 check( 'each is written back byte for byte from its tree, the same text a tool is handed', $back === true );
 check( 'each is drawn with its texts and its picture slot as a page that holds it, and says nothing in the log', array_keys( array_filter( $drawn ) ) === $wanted );
 
-check( 'the buttons of the blocks are links whose target is a text of the block, and are links where the page it names is there', array_sum( array_column( $buttons, 0 ) ) === 5 && array_sum( array_column( $buttons, 1 ) ) === 5
+check( 'the buttons of the blocks are links whose target is a text of the block, and are links where the page it names is there', array_sum( array_column( $buttons, 0 ) ) === 6 && array_sum( array_column( $buttons, 1 ) ) === 6
 	&& preg_match_all( '/<a class="button/', basisLessDraw( $appData, '[button text="x" href="page:/nowhere" /]' ) ) === 0 );
 
 $cards = \Nino\Blocks::get( $appData, 'three-columns' );

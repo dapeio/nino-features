@@ -9,6 +9,7 @@ return [
 	'offers'     => [ 'flow' ],
 	'children'   => 'nodes',
 	'looks'      => [ 'check', 'numbered', 'plain' ],
+	'labels'     => [ 'check' => [ 'de_DE' => 'Haken', 'en_US' => 'Check' ], 'numbered' => [ 'de_DE' => 'Nummeriert', 'en_US' => 'Numbered' ], 'plain' => [ 'de_DE' => 'Schlicht', 'en_US' => 'Plain' ] ],
 	'preview'    => 'text',
 	'attributes' => [
 		'sort'   => [ 'type' => 'string', 'default' => '', 'label' => [ 'de_DE' => 'Sortierung', 'en_US' => 'Sort' ], 'hint' => [ 'de_DE' => 'Felder mit Komma, ein Minus davor kehrt um: -date', 'en_US' => 'Fields with a comma, a minus in front reverses: -date' ] ],

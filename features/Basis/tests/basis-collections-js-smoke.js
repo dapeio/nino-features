@@ -1,6 +1,6 @@
 /**
  *	Nino
- *	collections-js-smoke.js	What the script of the filter does over the kernel's stand-in of a page: a box that holds
+ *	basis-collections-js-smoke.js	What the script of the filter does over the kernel's stand-in of a page: a box that holds
  *													rows marked with a value gets a row of buttons - one for all and one for each value, in the
  *													order the box says in data-order, the values it does not name after them in the order they
  *													first stand - and a status; a button hides the rows of the other values with
@@ -11,10 +11,10 @@
  *
  *													The helpers - check(), done(), findAll(), fire(), element() and documentOf() - are those of
  *													tests/harness.js of the checkout, three levels up or the one NINO_ROOT names.
- *													collections-smoke.php runs this where node is on the path.
+ *													basis-collections-smoke.php runs this where node is on the path.
  *
- *	Usage: node features/Collections/tests/collections-js-smoke.js
- *	       NINO_ROOT=../nino node features/Collections/tests/collections-js-smoke.js
+ *	Usage: node features/Basis/tests/basis-collections-js-smoke.js
+ *	       NINO_ROOT=../nino node features/Basis/tests/basis-collections-js-smoke.js
  */
 
 'use strict';

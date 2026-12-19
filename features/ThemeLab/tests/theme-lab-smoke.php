@@ -1652,7 +1652,7 @@ echo "\n- what the list says\n";
 
 $before = labTree( $dir );
 $listed = $parts();
-check( 'the list carries each group of the register and each group the working theme has a part of, by group, and the part of the page is not among them - it is the area Tokens\'', array_keys( $listed ) === [ 'accordion', 'button', 'countdown', 'footer', 'header', 'icon', 'image', 'locale', 'loop', 'quote', 'section', 'table', 'text' ] && array_keys( array_filter( $listed, static fn( array $one ): bool => $one['exists'] === true ) ) === [ 'countdown', 'footer', 'header', 'section' ] && labTree( $dir ) === $before );
+check( 'the list carries each group of the register and each group the working theme has a part of, by group, and the part of the page is not among them - it is the area Tokens\'', array_keys( $listed ) === [ 'accordion', 'button', 'collection', 'countdown', 'footer', 'header', 'icon', 'image', 'locale', 'loop', 'quote', 'section', 'table', 'text' ] && array_keys( array_filter( $listed, static fn( array $one ): bool => $one['exists'] === true ) ) === [ 'countdown', 'footer', 'header', 'section' ] && labTree( $dir ) === $before );
 check( 'a group of the register that the working theme has no part of is listed as drawing the standard part: no part, no source, the contract a part would be made with, no css, no looks, applies, and its css can be edited', ( $listed['button'] ?? [] ) === [ 'group' => 'button', 'exists' => false, 'label' => $listed['button']['label'], 'contract' => ThemeLab::contract( $app, 'button' ), 'source' => null, 'css' => '', 'applies' => true, 'why' => '', 'have' => '', 'dropped' => [], 'looks' => [], 'editable' => true ] && $listed['button']['label'] !== '' );
 check( 'a part with a source says it: the theme, its name in the language of the session and its version; a part with none says null', ( $listed['footer']['source'] ?? null ) === [ 'theme' => 'cosy', 'name' => 'Gemütlich', 'version' => '1.2.0' ] && $listed['header']['source'] === null && $listed['section']['source'] === null );
 check( '...with its contract and its css as the working theme has them, and the label of its group', $listed['footer']['contract'] === 'basis@^1.0' && $listed['header']['css'] === $working()['parts/header/part.css'] && $listed['footer']['css'] === '' && ( $listed['header']['label'] ?? '' ) !== '' );
@@ -2286,7 +2286,7 @@ check( 'both languages have the same keys, and every key is of the panel or an e
 echo "\nM. The demos\n";
 
 // A demo shows each component in the standard style the editor of a style takes over for its preview: a component a demo calls with a look is also called with none, whatever look the preview sets
-foreach( [ 'Basis/groups/section', 'Collections/groups/collection', 'Countdown/groups/countdown', 'Forms/groups/form', 'Gallery/groups/gallery', 'Social/groups/social' ] as $demo ) {
+foreach( [ 'Basis/groups/section', 'Basis/groups/collection', 'Countdown/groups/countdown', 'Forms/groups/form', 'Gallery/groups/gallery', 'Social/groups/social' ] as $demo ) {
 	$source = (string) @file_get_contents( NINO_FEATURES_DIR. '/'. $demo. '/demo.tpl' );
 	$plain = [];
 	$styled = [];

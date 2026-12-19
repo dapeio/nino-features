@@ -33,7 +33,7 @@ $site = static function( array $closures = [], array $overrides = [], string $zo
 
 	$appData = ninoSandbox( 'hours' );
 	$appData['./nino/filesystem/path'] = $root;
-	$appData['/nino/modules'] = [ '\\Nino\\Modules\\Basis', '\\Nino\\Modules\\Hours', '\\Nino\\Modules\\Elements', '\\Nino\\Modules\\Collections' ];
+	$appData['/nino/modules'] = [ '\\Nino\\Modules\\Basis', '\\Nino\\Modules\\Hours', '\\Nino\\Modules\\Elements' ];
 	\Nino\Html::init( $appData );
 	\Nino\Features::registerComponents( $appData );
 	\Nino\Modules::callModules( $appData, 'init' );

@@ -15,7 +15,7 @@ declare(strict_types=1);
  *														G. a page copied and taken away: the right and the names the actions hold to, what a page that is taken leaves of the Builder's own, what a new page
  *														   does not write over, the copy and what it is answered with
  *
- *														One sandbox with the kernel's Basis and the collections; the pages are written into it as the starter site has them.
+ *														One sandbox with the kernel's Basis; the pages are written into it as the starter site has them.
  *
  *	Usage: php features/Builder/tests/builder-source-smoke.php
  *				 NINO_ROOT=../nino php features/Builder/tests/builder-source-smoke.php
@@ -146,7 +146,7 @@ $sandbox = ninoSandboxDir( $site );
 $site['./nino/filesystem/path'] = $root;
 $site['/nino/html/assets'] = [];
 $site['/nino/html/navs'] = [ 'main' ];
-$site['/nino/modules'] = [ '\\Nino\\Modules\\Assets', '\\Nino\\Modules\\Template', '\\Nino\\Modules\\Navigation', '\\Nino\\Modules\\Basis', '\\Nino\\Modules\\Collections', '\\Nino\\Modules\\Builder' ];
+$site['/nino/modules'] = [ '\\Nino\\Modules\\Assets', '\\Nino\\Modules\\Template', '\\Nino\\Modules\\Navigation', '\\Nino\\Modules\\Basis', '\\Nino\\Modules\\Builder' ];
 \Nino\Html::init( $site );
 \Nino\Features::registerComponents( $site );
 \Nino\Modules::callModules( $site, 'init' );
@@ -850,7 +850,7 @@ check( 'a page whose words could not be written is answered 500 builder_write an
 // ---------------------------------------------------------------------------------------------------------------------------------
 echo "\nE. A link that reads a text\n";
 
-// the type of example elements of the kernel is a type a loop may name - the blocks of Collections loop it - and a name like it that is none is not
+// the type of example elements of the kernel is a type a loop may name - the blocks of Basis over elements loop it - and a name like it that is none is not
 check( 'a loop may name the type of example elements the kernel brings, as a block that is put in does, and no other name that is no type of the project',
 	\Nino\Modules\Builder\Tree::sourced( $site, (string) array_key_first( \Nino\Elements::PLACEHOLDERS ), 'type', true, '', null ) === true
 	&& \Nino\Modules\Builder\Tree::sourced( $site, '/_nothing', 'type', true, '', null ) === false && \Nino\Modules\Builder\Tree::sourced( $site, '/no-such-type', 'type', true, '', null ) === false );

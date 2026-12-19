@@ -40,7 +40,7 @@ function tableSite( string $locale = 'en_US', bool $words = true ): array {
 	$appData = ninoSandbox( 'basis-table' );
 	$appData['./nino/filesystem/path'] = $GLOBALS['root'];
 	$appData['./nino/locales/current'] = $locale;
-	$appData['/nino/modules'] = [ '\\Nino\\Modules\\Basis', '\\Nino\\Modules\\Tabs', '\\Nino\\Modules\\Collections' ];
+	$appData['/nino/modules'] = [ '\\Nino\\Modules\\Basis', '\\Nino\\Modules\\Tabs' ];
 
 	foreach( $words === true ? [ 'de_DE', 'en_US' ] : [] as $language ) {
 

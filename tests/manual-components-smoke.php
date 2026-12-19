@@ -81,7 +81,7 @@ foreach( (array) scandir( $repo. '/features' ) as $directory ) {
 		$gapsOf[] = $directory. ' ('. implode( ', ', $gaps ). ')';
 }
 
-check( 'the features that bring components were read, Basis with its twenty-nine among them', $brings > 20 && count( \Nino\Features::componentNames( $repo. '/features/Basis' ) ) === 29 );
+check( 'the features that bring components were read, Basis with its thirty-one among them', $brings > 20 && count( \Nino\Features::componentNames( $repo. '/features/Basis' ) ) === 31 );
 check( 'every component of every feature has an entry in the shortcodes of the manual of its feature'. ( $gapsOf === [] ? '' : ' - NOT: '. implode( ', ', $gapsOf ) ), $gapsOf === [] );
 
 echo "\nThe entries of Basis against the schemas of its components\n";
@@ -254,6 +254,6 @@ foreach( (array) ( manualOf( $basis )['manual']['markup'] ?? [] ) as $handle => 
 $onDisk = count( glob( $basis. '/blocks/*', GLOB_ONLYDIR ) ?: [] );
 
 check( 'every block of Basis has an entry in the markup of the manual, which says picture only where the block has an image slot and names its variants'
-	. ( $blockFound === [] ? '' : ' - NOT: '. implode( ' | ', array_slice( $blockFound, 0, 6 ) ) ), $blockFound === [] && $blocks === $onDisk && $blocks === 8 );
+	. ( $blockFound === [] ? '' : ' - NOT: '. implode( ' | ', array_slice( $blockFound, 0, 6 ) ) ), $blockFound === [] && $blocks === $onDisk && $blocks === 12 );
 
 ninoDone( $appData );

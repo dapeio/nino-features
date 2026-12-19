@@ -89,7 +89,9 @@ $basis = rulesSite( false );
 echo "A. offer(): where a component may be put\n";
 
 // The way from the page to each container of basis: the first chain that allowed() gives - through a section: what a wrap with a 'deep' place adds to the rows below it is for offer() alone
-// The loop is left out of the chains: it holds what a row holds, offer() answers 'self' for the loop in a loop, and a chain through it would end where the chains of the flow below the page begin
+// The loop, the list and the filter are left out of the chains: each holds what a row holds, offer() answers 'self' for one in itself, and a chain through them would end where the chains of the flow below the page begin;
+// the list and the filter get one below: a column and the call, where the flow is
+$loopLike = [ 'collection', 'collection-list', 'collection-filter' ];
 $chains = [ '' => [] ];
 $containers = \Nino\Components::containers( $basis );
 $queue = [ [] ];
@@ -99,11 +101,14 @@ while( $queue !== [] ) {
 	$path = array_shift( $queue );
 
 	foreach( \Nino\Components::allowed( $basis, $path === [] ? '' : $path[count( $path ) - 1] ) as $name )
-		if( isset( $chains[$name] ) === false && $name !== 'collection' && isset( $containers[$name] ) === true && $containers[$name] === true && ( $name !== 'section-row' || in_array( $path[count( $path ) - 1] ?? '', [ 'header-wrap', 'footer-wrap' ], true ) === false ) ) {
+		if( isset( $chains[$name] ) === false && in_array( $name, $loopLike, true ) === false && isset( $containers[$name] ) === true && $containers[$name] === true && ( $name !== 'section-row' || in_array( $path[count( $path ) - 1] ?? '', [ 'header-wrap', 'footer-wrap' ], true ) === false ) ) {
 			$chains[$name] = array_merge( $path, [ $name ] );
 			$queue[] = $chains[$name];
 		}
 }
+
+foreach( [ 'collection-list', 'collection-filter' ] as $name )
+	$chains[$name] = array_merge( $chains['section-col'] ?? [], [ $name ] );
 
 $differs = [];
 
@@ -113,7 +118,7 @@ foreach( array_keys( $containers, true, true ) as $container ) {
 		continue;
 
 	$offered = \Nino\Components::offer( $basis, $chains[$container], [] );
-	$wrong = array_filter( $offered, static fn( mixed $answer, string $name ): bool => $answer !== ( $name === 'html' ? 'html' : true ), ARRAY_FILTER_USE_BOTH );
+	$wrong = array_filter( $offered, static fn( mixed $answer, string $name ): bool => $answer !== ( $name === 'html' ? 'html' : ( $name === $container && in_array( $container, $loopLike, true ) === true ? 'self' : true ) ), ARRAY_FILTER_USE_BOTH );
 
 	if( array_keys( $offered ) !== \Nino\Components::allowed( $basis, $container ) || $wrong !== [] )
 		$differs[] = $container;

@@ -18,7 +18,7 @@ namespace Nino\Modules {
 	 *										with a standard look. A feature of the catalogue, switched off until a project switches it on
 	 *
 	 *										What this class holds is what the schemas of components/ cannot say: the renderers
-	 *										of the twenty-one components that compute (a picture looked up, the entries of a menu, a link
+	 *										of the twenty-three components that compute (a picture looked up, the entries of a menu, a link
 	 *										that is none, a text that is cleaned, the name that ties the entries of an accordion together, an icon read from a file, the languages of a site as a list or a menu) and the options of the attributes
 	 *										that name a menu and an icon. The kernel reads the folders, registers the components and puts the standard
 	 *										part of each group into the style bundle (\Nino\Features::registerComponents(),
@@ -72,6 +72,9 @@ namespace Nino\Modules {
 			'by-role'			=> '<span class="quote-by-role">[[role]]</span>',
 			'item'				=> '<div class="collection-item" data-collection-value="[[value]]">[[content]]</div>',
 			'empty'				=> '<p class="collection-empty">[[text]]</p>',
+			'row'					=> '<li class="collection-list-row"[[lang]][[value]]>[[content]]</li>',
+			'value'				=> ' data-collection-value="[[value]]"',
+			'lang'				=> ' lang="[[lang]]"',
 			'table-caption'	=> '<caption class="table-caption" id="[[id]]">[[caption]]</caption>',
 			'table-labelled'	=> ' aria-labelledby="[[id]]"',
 			'table-label'	=> ' aria-label="[[label]]"',
@@ -1005,7 +1008,7 @@ namespace Nino\Modules {
 
 			// The register hands the caption over escaped but leaves a bracket as it is: written as an entity it is text wherever the page goes on
 			$caption = str_replace( [ '[', ']' ], [ '&#91;', '&#93;' ], trim( (string) $args['caption'] ) );
-			$word = $caption === '' ? self::_tableWord( $appData ) : '';
+			$word = $caption === '' ? self::_featureWord( $appData, 'table/label' ) : '';
 			$id = 'table-'. (string) ( $appData[self::COUNT]['table'] = (int) ( $appData[self::COUNT]['table'] ?? 0 ) + 1 );
 
 			return \Nino\Components::fill( $appData, 'table', $args, $lines, [
@@ -1155,15 +1158,17 @@ namespace Nino\Modules {
 		}
 
 		/**
-		 *	The name of a table that has no caption: the word of the feature, text <the words of the feature>table/label, in the language of the page; ''
-		 *	where the project has none (it has not applied the contents of the feature anew), and then the box has no aria-label: an empty one is worse than none
+		 *	One word of the feature, written for html: the text <the words of the feature><name>, in the language of the page; ''
+		 *	where the project has none (it has not applied the contents of the feature anew). The word of a table without a caption
+		 *	is one of them, and so are the three of the filter: a box with an empty name is worse than one with none
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$name					The part and the name of the key below the words of the feature
 		 *
 		 *	@return 	string										Written for html
 		 */
-		private static function _tableWord( array &$appData ): string {
-			return self::_text( html_entity_decode( (string) ( \Nino\Html::resolveTextfill( $appData, \Nino\Features::textRoot( $appData, 'basis' ). 'table/label' ) ?? '' ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ) );
+		private static function _featureWord( array &$appData, string $name ): string {
+			return self::_text( html_entity_decode( (string) ( \Nino\Html::resolveTextfill( $appData, \Nino\Features::textRoot( $appData, 'basis' ). $name ) ?? '' ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ) );
 		}
 
 		/**
@@ -1252,12 +1257,8 @@ namespace Nino\Modules {
 			// What a table holds is rows: a paragraph or a box between them is no html there
 			$inTable = isset( $appData[self::TABLE] ) === true;
 
-			if( $rounds === [] ) {
-
-				$text = trim( (string) $args['empty'] );
-
-				return $text === '' || $inTable === true ? '' : str_replace( '[[text]]', $text, self::$html['empty'] );
-			}
+			if( $rounds === [] )
+				return $inTable === true ? '' : self::_empty( $args );
 
 			$html = '';
 
@@ -1274,6 +1275,120 @@ namespace Nino\Modules {
 			}
 
 			return $html;
+		}
+
+		/**
+		 *	What stands where a loop has no element: the text of the call, if it has one
+		 *
+		 *	@param		array			$args					What the renderer was handed
+		 *
+		 *	@return 	string
+		 */
+		private static function _empty( array $args ): string {
+
+			$text = trim( (string) $args['empty'] );
+
+			return $text === '' ? '' : str_replace( '[[text]]', $text, self::$html['empty'] );
+		}
+
+		/**
+		 *	The attribute that marks a row of a list for the filter
+		 *
+		 *	@param		string|null	$value				null where no filter asks
+		 *
+		 *	@return 	string
+		 */
+		private static function _marked( ?string $value ): string {
+			return $value === null ? '' : str_replace( '[[value]]', $value, self::$html['value'] );
+		}
+
+		/**
+		 *	The values of the filtered field in the order of the buttons: the order the kernel sorts a field in, in the language
+		 *	of the page - with intl an umlaut stands with its letter, a number is a number -, once for each value. The script
+		 *	reads it, since the browser knows no order of the kernel's
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array			$seen					The values as the loop of the kernel marked them, escaped, one for each row
+		 *
+		 *	@return 	string										A list in json, written for an attribute
+		 */
+		private static function _order( array &$appData, array $seen ): string {
+
+			$rows = [];
+
+			foreach( $seen as $value ) {
+
+				$text = html_entity_decode( (string) $value, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+				$rows[$text] = [ 'value' => $text ];
+			}
+
+			$sorted = \Nino\Elements::sortElements( array_values( $rows ), 'value', \Nino\Elements::sortLocale( $appData, '' ) );
+			$order = json_encode( array_column( $sorted, 'value' ), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
+
+			return str_replace( '[', '&#91;', \Nino\Components::escape( $order === false ? '[]' : $order ) );
+		}
+
+		/**
+		 *	Replace collection-list: a list with one row for each element, the children of the call in it. The marker of the
+		 *	row is a look: a check, a number or none
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array			$args					The arguments made ready by the register
+		 *	@param		string		$content			''
+		 *	@param		array			$context			The place the call stands in, with the children
+		 *
+		 *	@return 	string
+		 */
+		public static function componentCollectionList( array &$appData, array $args, string $content, array $context ): string {
+
+			$rows = '';
+
+			foreach( \Nino\Modules\Elements::loop( $appData, '', $args, (array) $context['children'], $context ) as $round )
+				$rows .= strtr( self::$html['row'], [ '[[lang]]' => $round['lang'] === '' ? '' : str_replace( '[[lang]]', \Nino\Components::escape( $round['lang'] ), self::$html['lang'] ), '[[value]]' => self::_marked( $round['mark'] ), '[[content]]' => $round['html'] ] );
+
+			if( $rows === '' )
+				return self::_empty( $args );
+
+			return \Nino\Components::fill( $appData, 'collection-list', $args, $rows, [ '[[tag]]' => $args['look'] === 'numbered' ? 'ol' : 'ul' ] );
+		}
+
+		/**
+		 *	Replace collection-filter: what it holds, in a box that the script of the feature turns into a filter. The
+		 *	loops below it mark each of their rows with the value of the field and the script makes a button for each
+		 *	value. The call is drawn alone - what it holds, nothing around it - where it names no field or where the words
+		 *	of the buttons are missing, since a button with no name is worse than none
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		array			$args					The arguments made ready by the register
+		 *	@param		string		$content			''
+		 *	@param		array			$context			The place the call stands in, with the children
+		 *
+		 *	@return 	string
+		 */
+		public static function componentCollectionFilter( array &$appData, array $args, string $content, array $context ): string {
+
+			$field = preg_match( '/^\.?([A-Za-z][A-Za-z0-9_-]{0,63})$/D', html_entity_decode( $args['by'], ENT_QUOTES | ENT_HTML5, 'UTF-8' ), $found ) === 1 ? $found[1] : '';
+
+			// The loops below ask this filter and no other one: what an outer filter asked stays with the loops it holds
+			$round = \Nino\Modules\Elements::markContext( $context, $field );
+
+			// The values of the field that the loops below mark, for the order of the buttons
+			$marked = \Nino\Modules\Elements::drawMarked( $appData, (array) $context['children'], $round );
+			$drawn = $marked['html'];
+			$seen = $marked['seen'];
+
+			// Nothing to filter
+			if( $drawn === '' )
+				return '';
+
+			$args['all'] = $args['all'] !== '' ? $args['all'] : self::_featureWord( $appData, 'filter/all' );
+			$shown = self::_featureWord( $appData, 'filter/shown' );
+			$label = self::_featureWord( $appData, 'filter/label' );
+
+			if( $field === '' || $args['all'] === '' || $shown === '' || $label === '' )
+				return $drawn;
+
+			return \Nino\Components::fill( $appData, 'collection-filter', $args, $drawn, [ '[[shown]]' => $shown, '[[label]]' => $label, '[[order]]' => self::_order( $appData, $seen ) ] );
 		}
 	}
 }

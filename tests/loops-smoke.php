@@ -112,7 +112,7 @@ $appData = ninoSandbox( 'loops' );
 $appData['./nino/filesystem/path'] = $root;
 $on = true;
 
-foreach( [ 'basis', 'collections', 'slider', 'tabs', 'posts', 'events' ] as $key )
+foreach( [ 'basis', 'slider', 'tabs', 'posts', 'events' ] as $key )
 	$on = \Nino\Features::activate( $appData, $key ) === true && $on;
 
 check( 'the features of the drawings are switched on', $on === true );

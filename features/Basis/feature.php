@@ -159,19 +159,27 @@ return [
 				'en_US' => 'Draws what it holds once for each element of the type, the fields read with .name; empty="…" is the text where there is none.',
 				'de_DE' => 'Zeichnet, was darin steht, einmal für jedes Element des Typs, die Felder mit .name gelesen; empty="…" ist der Text, wenn es keines gibt.',
 			],
-			'[collection /services][text .title][/collection]' => [
-				'en_US' => 'The fields of the element are read in what a collection holds too: the title in a text.',
-				'de_DE' => 'Die Felder des Elements werden auch in dem gelesen, was eine Sammlung umschließt: der Titel in einem Text.',
+			'[collection /team][image .photo][text .title][/collection]' => [
+				'en_US' => 'The fields of the element are read in what a collection holds too: the title in a text, the image field as a picture with the alt text its model names.',
+				'de_DE' => 'Die Felder des Elements werden auch in dem gelesen, was eine Sammlung umschließt: der Titel in einem Text, das Bildfeld als Bild mit dem Alt-Text, den sein Modell nennt.',
 			],
-			'[collection /team][image .photo][/collection]' => [
-				'en_US' => 'The image field of the element is drawn as a picture, with the alt text its model names.',
-				'de_DE' => 'Das Bildfeld des Elements wird als Bild gezeichnet, mit dem Alt-Text, den sein Modell nennt.',
+			'[collection-list /services look="check"]' => [
+				'en_US' => 'A list with one row for each element, looks check, numbered and plain; sort and query as in [elements], but a query that cannot be read selects nothing.',
+				'de_DE' => 'Eine Liste mit einer Zeile je Element, Stile check, numbered und plain; sort und query wie bei [elements], aber eine Abfrage, die sich nicht lesen lässt, wählt nichts aus.',
+			],
+			'[collection-filter by=".category"]' => [
+				'en_US' => 'Holds a [collection-list], a [table] or a [collection] and shows a button for each value of the field, which hides the rows of the others in the browser; all="…" labels the first one.',
+				'de_DE' => 'Umschließt eine [collection-list], eine [table] oder eine [collection] und zeigt für jeden Wert des Felds einen Knopf, der die Zeilen der anderen im Browser ausblendet; all="…" beschriftet den ersten.',
 			],
 		],
 		'markup' => [
 			'<name>--ground-<word>' => [
 				'en_US' => 'The class a ground (base, alt, tint, primary, dark, gradient-1, gradient-2) is written as, for every component that has one; Nino.css names the roles for what stands on it.',
 				'de_DE' => 'Die Klasse, als die ein Grund (base, alt, tint, primary, dark, gradient-1, gradient-2) geschrieben wird, für jede Komponente, die einen hat; Nino.css nennt die Rollen für das, was darauf steht.',
+			],
+			'data-collection-value, data-order, lang' => [
+				'en_US' => 'data-collection-value and data-order mark the rows and the order of a filter, which assets/collection-filter.js reads; a row for an element in another language than the page carries lang.',
+				'de_DE' => 'data-collection-value und data-order bezeichnen die Zeilen und die Ordnung eines Filters, die assets/collection-filter.js liest; eine Zeile für ein Element in anderer Sprache als der Seite trägt lang.',
 			],
 			'--brand-..., --page-...' => [
 				'en_US' => 'The tokens the standard parts read, set in Nino.css; a project turns them in assets/style.css.',
@@ -185,9 +193,9 @@ return [
 				'en_US' => 'The tokens of footer-wrap: space, size, line; of footer-col: gap; of footer-logo: height, grayscale, opacity; of footer-legal: direction; of footer-nav: direction.',
 				'de_DE' => 'Die Tokens von footer-wrap: space, size, line; von footer-col: gap; von footer-logo: height, grayscale, opacity; von footer-legal: direction; von footer-nav: direction.',
 			],
-			'Tokens: header-wrap / header-logo' => [
-				'en_US' => 'The tokens of header-wrap: space, line, shadow; of header-logo: height, size.',
-				'de_DE' => 'Die Tokens von header-wrap: space, line, shadow; von header-logo: height, size.',
+			'Tokens: header-wrap / header-logo / accordion' => [
+				'en_US' => 'The tokens of header-wrap: space, line, shadow; of header-logo: height, size; of accordion: gap, line, radius.',
+				'de_DE' => 'Die Tokens von header-wrap: space, line, shadow; von header-logo: height, size; von accordion: gap, line, radius.',
 			],
 			'Tokens: header-nav' => [
 				'en_US' => 'The tokens of header-nav: gap, size, weight, transform, tracking (signed: may be negative), align (left, centre or right), font, toggle, radius.',
@@ -217,13 +225,9 @@ return [
 				'en_US' => 'Names: receipt, recycle, ruler, scale, send, shield-check, smartphone, square-check, star, stethoscope, sun, syringe, thumbs-up, tree-pine, truck, user, users, utensils, wallet, wine, wrench, zap.',
 				'de_DE' => 'Namen: receipt, recycle, ruler, scale, send, shield-check, smartphone, square-check, star, stethoscope, sun, syringe, thumbs-up, tree-pine, truck, user, users, utensils, wallet, wine, wrench, zap.',
 			],
-			'Tokens: icon' => [
-				'en_US' => 'The tokens of icon: size, size-s, size-l, size-xl, stroke, colour (follows the ground).',
-				'de_DE' => 'Die Tokens von icon: size, size-s, size-l, size-xl, stroke, colour (folgt dem Grund).',
-			],
-			'Tokens: locale-switch' => [
-				'en_US' => 'The tokens of locale-switch: gap.',
-				'de_DE' => 'Die Tokens von locale-switch: gap.',
+			'Tokens: icon / text / quote' => [
+				'en_US' => 'The tokens of icon: size, size-s, size-l, size-xl, stroke, colour (follows the ground); of text: size, size-s, size-l, gap, measure, columns; of quote: size, line, gap.',
+				'de_DE' => 'Die Tokens von icon: size, size-s, size-l, size-xl, stroke, colour (folgt dem Grund); von text: size, size-s, size-l, gap, measure, columns; von quote: size, line, gap.',
 			],
 			'locale-switch-list, locale-switch-current' => [
 				'en_US' => 'The markup of the language switch: a locale-switch-list holds a locale-switch-link for each other language and a locale-switch-current, a span; folded, a locale-switch-menu, a details, holds it.',
@@ -233,9 +237,9 @@ return [
 				'en_US' => 'In header-actions a language switch is hidden under 768 px; a folded one does not close on a click beside it and is cut off in a card, which clips - take collapse never there.',
 				'de_DE' => 'In header-actions ist eine Sprachwahl unter 768 px ausgeblendet; eine aufklappbare schließt sich nicht bei einem Klick daneben und wird in einer Karte abgeschnitten - dort collapse never nehmen.',
 			],
-			'Tokens: image' => [
-				'en_US' => 'The tokens of image: radius, height, caption-size, grayscale.',
-				'de_DE' => 'Die Tokens von image: radius, height, caption-size, grayscale.',
+			'Tokens: image / locale-switch / table / collection-list / collection-filter' => [
+				'en_US' => 'The tokens of image: radius, height, caption-size, grayscale; of locale-switch: gap; of table: pad, line; of collection-list: gap, columns, display; of collection-filter: gap, radius.',
+				'de_DE' => 'Die Tokens von image: radius, height, caption-size, grayscale; von locale-switch: gap; von table: pad, line; von collection-list: gap, columns, display; von collection-filter: gap, radius.',
 			],
 			'Tokens: section-wrap / section-row / section-col' => [
 				'en_US' => 'The tokens of section-wrap: space, rule, rule-colour; of section-row: gap, narrow, wide; of section-col: pad, radius, line, shadow, cover.',
@@ -249,25 +253,9 @@ return [
 				'en_US' => 'The tokens of section-subtitle: size, weight, transform, tracking (signed: may be negative), colour, style.',
 				'de_DE' => 'Die Tokens von section-subtitle: size, weight, transform, tracking (signed: darf negativ sein), colour, style.',
 			],
-			'Tokens: text' => [
-				'en_US' => 'The tokens of text: size, size-s, size-l, gap, measure, columns.',
-				'de_DE' => 'Die Tokens von text: size, size-s, size-l, gap, measure, columns.',
-			],
-			'Tokens: quote' => [
-				'en_US' => 'The tokens of quote: size, line, gap.',
-				'de_DE' => 'Die Tokens von quote: size, line, gap.',
-			],
-			'Tokens: table' => [
-				'en_US' => 'The tokens of table: pad, line.',
-				'de_DE' => 'Die Tokens von table: pad, line.',
-			],
 			'table, table-wrap, table-row, table-cell' => [
 				'en_US' => 'The markup of a table: a table-wrap box that scrolls, with the table in it; a table-row is a tr, a table-cell a th with a scope or a td, and table-cell--number marks a number.',
 				'de_DE' => 'Das Markup einer Tabelle: eine Hülle table-wrap, die scrollt, mit der table darin; eine table-row ist ein tr, eine table-cell ein th mit scope oder ein td, table-cell--number markiert eine Zahl.',
-			],
-			'Tokens: accordion' => [
-				'en_US' => 'The tokens of accordion: gap, line, radius.',
-				'de_DE' => 'Die Tokens von accordion: gap, line, radius.',
 			],
 			'Tokens: accordion-item' => [
 				'en_US' => 'The tokens of accordion-item: pad, size, weight, marker (plus, chevron or none); chevron and none need a browser that answers style queries, another one shows the plus.',
@@ -330,23 +318,39 @@ return [
 				'en_US' => 'A footer with columns: a short text, the menu and the legal line, built of a row and its columns.',
 				'de_DE' => 'Ein Fuß mit Spalten: ein kurzer Text, das Menü und die Rechtszeile, aus einer Zeile und ihren Spalten gebaut.',
 			],
+			'blocks/list-over-elements' => [
+				'en_US' => 'A headline and a list with a row for each element of a type, which shows the example elements until you choose what it shows; its variants are offset and tinted.',
+				'de_DE' => 'Eine Überschrift und eine Liste mit einer Zeile je Element eines Typs, die die Beispielelemente zeigt, bis Du wählst, was sie zeigt; ihre Varianten sind offset und tinted.',
+			],
+			'blocks/table-over-elements' => [
+				'en_US' => 'A headline and a table with a row for each element of a type, which shows the example elements until you choose what it shows.',
+				'de_DE' => 'Eine Überschrift und eine Tabelle mit einer Zeile je Element eines Typs, die die Beispielelemente zeigt, bis Du wählst, was sie zeigt.',
+			],
+			'blocks/logo-row' => [
+				'en_US' => 'A headline and a row of logos, one for each element of a type; for its type create the fields image, name and optionally url under Elements, then choose it in Pages and the fields for the call.',
+				'de_DE' => 'Eine Überschrift und eine Reihe von Logos, eines je Element eines Typs; lege für den Typ unter Elemente die Felder image, name und optional url an, wähle ihn in Seiten und die Felder für den Aufruf.',
+			],
+			'blocks/jobs-list' => [
+				'en_US' => 'A headline, an introduction and a row for each job, with a note on unsolicited applications; its variant is cards; choose in the extended view which jobs it shows.',
+				'de_DE' => 'Eine Überschrift, eine Einleitung und eine Zeile je Stelle, dazu ein Hinweis auf Initiativbewerbungen; ihre Variante ist cards; in der erweiterten Ansicht wählst Du, welche Stellen sie zeigt.',
+			],
 		],
 		'routes' => [],
 		'panel' => [],
 		'callbacks' => [
 			'/nino/components/parts' => [
-				'en_US' => 'Asked for the standard part of each of its ten groups before it goes into the style bundle; a theme answers another css file, or an empty one for none.',
-				'de_DE' => 'Wird für den Standard-Teil jeder seiner zehn Gruppen gefragt, bevor er ins Stil-Bündel kommt; ein Theme antwortet eine andere css-Datei oder eine leere für keine.',
+				'en_US' => 'Asked for the standard part of each of its thirteen groups before it goes into the style bundle; a theme answers another css file, or an empty one for none.',
+				'de_DE' => 'Wird für den Standard-Teil jeder seiner dreizehn Gruppen gefragt, bevor er ins Stil-Bündel kommt; ein Theme antwortet eine andere css-Datei oder eine leere für keine.',
 			],
 		],
 		'install' => [
 			'text/<locale>.php' => [
-				'en_US' => 'Puts the three words of the menus - Main, Menu, Footer - into the Text panel, for the names of the buttons and lists a screen reader reads.',
-				'de_DE' => 'Bringt die drei Worte der Menüs - Haupt, Menü, Fußbereich - ins Panel Texte, für die Namen der Knöpfe und Listen, die ein Screenreader liest.',
+				'en_US' => 'Puts the words of the menus, the table and the filter - Main, Menu, Footer, Table, All, Filter, Showing - into the Text panel, for the names of the buttons, lists and boxes a screen reader reads.',
+				'de_DE' => 'Bringt die Worte der Menüs, der Tabelle und des Filters - Haupt, Menü, Fußbereich, Tabelle, Alle, Filter, angezeigt - ins Panel Texte, für die Namen der Knöpfe und Listen, die ein Screenreader liest.',
 			],
 		],
 	],
-	'assets'			=> [ '/features/Basis/assets/header-nav.js' ],
+	'assets'			=> [ '/features/Basis/assets/header-nav.js', '/features/Basis/assets/collection-filter.js' ],
 	'category'		=> 'content',
 	'version'			=> '1.3.0',
 	'nino'				=> '^2.0',

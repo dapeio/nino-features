@@ -74,7 +74,7 @@ $project = static function( bool $theme ): array {
 		\Nino\AppData::writeContentData( $appData, [ '/nino/http/routes' ] );
 	}
 
-	foreach( [ 'basis', 'design', 'theme', 'builder', 'theme-lab', 'posts', 'collections' ] as $key )
+	foreach( [ 'basis', 'design', 'theme', 'builder', 'theme-lab', 'posts' ] as $key )
 		if( \Nino\Features::activate( $appData, $key ) !== true )
 			throw new \RuntimeException( 'cannot switch on '. $key );
 

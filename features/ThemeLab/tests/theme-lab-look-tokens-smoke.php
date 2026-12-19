@@ -45,7 +45,7 @@ $features = sys_get_temp_dir(). '/nino-theme-lab-looktokens-'. bin2hex( random_b
 mkdir( $features, 0755, true );
 register_shutdown_function( static fn() => lookRemove( $features ) );
 
-foreach( [ 'Basis', 'Design', 'Theme', 'Builder', 'ThemeLab', 'Countdown', 'Collections', 'Social', 'Gallery', 'Slider' ] as $name ) {
+foreach( [ 'Basis', 'Design', 'Theme', 'Builder', 'ThemeLab', 'Countdown', 'Social', 'Gallery', 'Slider' ] as $name ) {
 	lookCopy( dirname( __DIR__, 2 ). '/'. $name, $features. '/'. $name );
 	lookRemove( $features. '/'. $name. '/tests' );
 }
@@ -622,7 +622,7 @@ echo "\nI. The lab: the words an attribute says, one by one\n";
 // list are not refused - the axis stays offered for them. The components are those of the features that have them
 $fresh();
 
-foreach( [ 'collections', 'social', 'gallery', 'slider' ] as $key )
+foreach( [ 'social', 'gallery', 'slider' ] as $key )
 	if( \Nino\Features::activate( $appData, $key ) !== true )
 		throw new \RuntimeException( 'cannot switch on '. $key );
 

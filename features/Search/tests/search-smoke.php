@@ -362,7 +362,6 @@ check( 'the callback of one type reaches the list as it reaches the endpoint', s
 $appData['./nino/callbacks'][\Nino\Modules\Search::HIT. '/articles'] = [];
 
 // The hits are the rounds of the kernel's loop: they count in its budget with the loops inside them, those loops are marked by a filter above the list, and a hit whose type has a field of its own called link or url, empty, keeps the language it is in where the address is put in its place
-\Nino\Features::activate( $appData, 'collections' );
 $appData['/nino/modules'] = (array) ( \Nino\Filesystem::getFileContent( $appData, '/config.php', [] )['/nino/modules'] ?? [] );
 unset( $appData['./nino/features/all'], $appData['./nino/callbacks'] );
 \Nino\Html::init( $appData );

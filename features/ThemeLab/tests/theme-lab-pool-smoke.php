@@ -52,7 +52,7 @@ $features = sys_get_temp_dir(). '/nino-theme-lab-pool-'. bin2hex( random_bytes( 
 mkdir( $features, 0755, true );
 register_shutdown_function( static fn() => poolRemove( $features ) );
 
-foreach( [ 'Basis', 'Design', 'Theme', 'Builder', 'ThemeLab', 'Countdown', 'Posts', 'Collections' ] as $name ) {
+foreach( [ 'Basis', 'Design', 'Theme', 'Builder', 'ThemeLab', 'Countdown', 'Posts' ] as $name ) {
 	poolCopy( dirname( __DIR__, 2 ). '/'. $name, $features. '/'. $name );
 	poolRemove( $features. '/'. $name. '/tests' );
 }
@@ -145,7 +145,7 @@ $dir = ninoSandboxDir( $appData );
 foreach( [ '/private/templates', '/private/text', '/private/assets' ] as $sub )
 	is_dir( $dir. $sub ) === true || mkdir( $dir. $sub, 0777, true );
 
-foreach( [ 'basis', 'design', 'theme', 'builder', 'theme-lab', 'posts', 'collections' ] as $key )
+foreach( [ 'basis', 'design', 'theme', 'builder', 'theme-lab', 'posts' ] as $key )
 	if( \Nino\Features::activate( $appData, $key ) !== true )
 		throw new \RuntimeException( 'cannot switch on '. $key );
 
@@ -784,7 +784,7 @@ check( 'a variant whose template needs a feature that is off says off for itself
 
 	// Whether a form loops: the blocks of this check call a component that is 'through' without the attributes of a loop (posts), one that has the attributes and is not 'through' (collection-list), the filter of a
 	// collection - 'through' as well, and no loop - or nothing of them. What each form is expected to say is read from the register, for the components its template calls
-	$list = poolFilesOf( $features. '/Collections/blocks/list-over-elements' );
+	$list = poolFilesOf( $features. '/Basis/blocks/list-over-elements' );
 	$plain = "[section-wrap id=\"list\" ground=\"base\"]\n\t[section-row]\n\t\t[section-col]\n\t\t\t[section-title ~title tag=\"h2\" size=\"m\"]\n\t\t[/section-col]\n\t[/section-row]\n[/section-wrap]";
 	$filtered = "[section-wrap id=\"filter\" ground=\"base\"]\n\t[section-row]\n\t\t[section-col]\n\t\t\t[section-title ~title tag=\"h2\" size=\"m\"]\n\t\t[/section-col]\n\t[/section-row]\n\t[section-row]\n\t\t[collection-filter][/collection-filter]\n\t[/section-row]\n[/section-wrap]";
 	$single = (array) json_decode( $list['block.json'], true );

@@ -1590,6 +1590,35 @@ check( 'the tile of one session is the page as it is for another', str_contains(
 // what the tile draws is what a save takes: the root of the block is the block of the kernel - laid out, with the pictures of the kernel in the place of the slots
 $same = true;
 
+// What the register finds against a tree: a look that the block brings in the parts of its own folder is one the register does not know until the block is in a theme - a page that holds the block is drawn
+// with the standard look until then and a save takes it (measured with a request of builder/save) -, so it is left out; a look that no folder of the block brings stays against it
+$broughtBy = static function( array &$appData, string $key ): array {
+
+	$listed = \Nino\Blocks::all( $appData )[$key] ?? [];
+	$folder = ( $listed['origin'] ?? '' ) === 'project' ? ninoSandboxDir( $appData ). '/private/blocks' : (string) ( \Nino\Features::get( $appData, (string) ( $listed['origin'] ?? '' ) )['dir'] ?? '' ). '/blocks';
+	$brought = [];
+
+	foreach( glob( $folder. '/'. $key. '/parts/*/part.json' ) ?: [] as $file )
+		foreach( (array) ( json_decode( (string) file_get_contents( $file ), true )['looks'] ?? [] ) as $component => $looks )
+			foreach( array_keys( (array) $looks ) as $look )
+				$brought[(string) $component][] = (string) $look;
+
+	return $brought;
+};
+$againstTree = static function( array &$appData, array $nodes, array $brought ): array {
+
+	$against = [];
+
+	foreach( \Nino\Components::check( $appData, $nodes ) as $path => $problems )
+		foreach( $problems as $problem )
+			if( $problem['code'] !== 'look' || in_array( $problem['detail'], $brought[(string) ( Tree::at( $nodes, (string) $path )['n'] ?? '' )] ?? [], true ) === false )
+				$against[] = $path. ' '. $problem['code']. ' '. $problem['detail'];
+
+	return $against;
+};
+$foreignLook = true;
+$bringsLooks = 0;
+
 foreach( array_keys( $offered ) as $key ) {
 
 	$block = \Nino\Modules\Builder\Library::block( $site, $key, '' );
@@ -1603,10 +1632,33 @@ foreach( array_keys( $offered ) as $key ) {
 
 	$found = array_values( array_filter( $nodes, static fn( array $node ): bool => ( $node['a']['id'] ?? null ) === $block['id'] ) )[0] ?? null;
 	$want = Tree::shown( $block['tree'], Tree::sources( $block['tree'], $registry, 'page-home' ), $pictures )[0];
-	$same = $same && $found !== null && json_encode( $found ) === json_encode( $want ) && \Nino\Components::check( $site, [ $found ] ) === [] && str_contains( (string) $draft['source'], '[template' ) === false;
+	$brought = $broughtBy( $site, (string) $key );
+	$same = $same && $found !== null && json_encode( $found ) === json_encode( $want ) && $againstTree( $site, [ $found ], $brought ) === [] && str_contains( (string) $draft['source'], '[template' ) === false;
+
+	// The same tree with a look that no folder of the block brings, in the place of one that it brings, is still against it
+	$foreign = static function( array $nodes ) use ( &$foreign, $brought ): array {
+
+		foreach( $nodes as $at => $node ) {
+
+			if( in_array( $node['a']['look'] ?? '', $brought[(string) ( $node['n'] ?? '' )] ?? [], true ) === true )
+				$nodes[$at]['a']['look'] = 'nowhere';
+
+			if( isset( $node['c'] ) === true && is_array( $node['c'] ) === true )
+				$nodes[$at]['c'] = $foreign( $node['c'] );
+		}
+
+		return $nodes;
+	};
+
+	if( $found !== null && $brought !== [] && json_encode( $foreign( [ $found ] ) ) !== json_encode( [ $found ] ) ) {
+
+		$bringsLooks++;
+		$foreignLook = $foreignLook && $againstTree( $site, $foreign( [ $found ] ), $brought ) !== [];
+	}
 }
 
-check( 'the tile of every block that is offered draws its block as it is put in - the same tree, laid out, with nothing against it by the register - so that it draws nothing a save would refuse, and nothing of the header and the footer of the site', $same === true );
+check( 'the tile of every block that is offered draws its block as it is put in - the same tree, laid out, with nothing against it by the register but the looks the block brings itself - so that it draws nothing a save would refuse, and nothing of the header and the footer of the site', $same === true );
+check( 'a look that the folder of a block does not bring is against it, for each block that brings looks', $bringsLooks > 0 && $foreignLook === true );
 
 // the tile of a block that is read, not looked up: tileOf() draws what \Nino\Blocks::validate() answers, and for a block of the register it is the draft tile() makes - the pictures of the block of its own
 // are the placeholders of the kernel in it, since the register is not asked for a block it has not
@@ -1686,7 +1738,7 @@ check( 'a block that validate() takes and the register does not have has a draft
 
 check( 'a block of the page is no block of a header or a footer: tileOf() of the other side is null, and a block that needs a feature that is off has no draft',
 	is_array( $plainRead ) === true && \Nino\Modules\Builder\Library::tileOf( $site, 'page-home', $plainRead, 'de_DE', 'header' ) === null && \Nino\Modules\Builder\Library::tileOf( $site, 'page-home', $plainRead, 'de_DE', 'footer' ) === null
-	&& is_array( $narrowRead ) === true && \Nino\Modules\Builder\Library::tileOf( $site, 'page-home', [ 'missing' => [ 'collections' ] ] + $narrowRead, 'de_DE', 'page' ) === null );
+	&& is_array( $narrowRead ) === true && \Nino\Modules\Builder\Library::tileOf( $site, 'page-home', [ 'missing' => [ 'counter' ] ] + $narrowRead, 'de_DE', 'page' ) === null );
 
 // a variant of a block that is read: tileOf() draws the template of the variant that is named, and no name that is none of the variants of the block
 $formParts = $tileParts( 'tile-plain' );
@@ -1723,7 +1775,7 @@ $write = static function( string $name, string $tpl, array $words = [ 'title' =>
 	foreach( [ 'de_DE', 'en_US' ] as $locale )
 		file_put_contents( $dir. '/'. $name. '/text/'. $locale. '.json', json_encode( $words ) );
 };
-$write( 'needs-lists', "[section-wrap id=\"lists\"]\n\t[section-row]\n\t\t[section-col]\n\t\t\t[section-title ~title]\n\t\t\t[collection-list]\n\t\t[/section-col]\n\t[/section-row]\n[/section-wrap]" );
+$write( 'needs-lists', "[section-wrap id=\"lists\"]\n\t[section-row]\n\t\t[section-col]\n\t\t\t[section-title ~title]\n\t\t\t[counter]\n\t\t[/section-col]\n\t[/section-row]\n[/section-wrap]" );
 $write( 'evil-link', "[section-wrap id=\"evil\"]\n\t[section-row]\n\t\t[section-col]\n\t\t\t[button ~label href=\"~href\"]\n\t\t[/section-col]\n\t[/section-row]\n[/section-wrap]", [ 'label' => 'Go', 'href' => 'javascript:alert(1)' ] );
 $write( 'sneaky', "[section-wrap id=\"sneaky\"]\n\t[section-row]\n\t\t[section-col]\n\t\t\t[section-title ~title]\n\t\t\t<script>alert(1)</script>\n\t\t[/section-col]\n\t[/section-row]\n[/section-wrap]" );
 $write( 'has-band', "[section-wrap id=\"band\" look=\"band\"]\n\t[section-row]\n\t\t[section-col]\n\t\t\t[section-title ~title]\n\t\t[/section-col]\n\t[/section-row]\n[/section-wrap]" );
@@ -1733,10 +1785,10 @@ $site['./nino/blocks/state'] = null;
 unset( $site['./nino/blocks/state'], $site['./nino/blocks/said'] );
 [ , $dialog ] = builderCall( $site, 'builder/blocks' );
 $entries = array_column( $dialog['blocks'], null, 'key' );
-$collections = \Nino\Features::all( $site )['collections']['name'] ?? '';
+$counter = \Nino\Features::all( $site )['counter']['name'] ?? '';
 
 check( 'a block that needs a feature that is off is in the dialog with the name of the feature and cannot be put in, and a block that was left out for any other reason is not in it at all',
-	( $entries['needs-lists']['off'] ?? null ) === [ $collections ] && isset( $entries['sneaky'] ) === false
+	( $entries['needs-lists']['off'] ?? null ) === [ $counter ] && isset( $entries['sneaky'] ) === false
 	&& builderCall( $site, 'builder/block', [ 'key' => 'needs-lists' ] )[0] === 404 && builderCall( $site, 'builder/tile', [ 'template' => 'page-home', 'key' => 'needs-lists' ] )[0] === 404 );
 
 $put = builderInsert( $site, [ 'tree' => $open['tree'], 'texts' => [], 'slots' => [] ], 'hero-full', 1, 'lists' );
@@ -1841,7 +1893,7 @@ foreach( $basis as $key ) {
 
 \Nino\Filesystem::putFileContent( $site, '/templates/page-home.tpl', $bandBase );
 
-check( 'each block of the dialog is put in and saved, and its copy is drawn and saved', count( $dialogCopies ) === count( $basis ) && count( $basis ) === 6 && array_values( array_unique( array_map( 'json_encode', $dialogCopies ) ) ) === [ '[200,200,200]' ] );
+check( 'each block of the dialog is put in and saved, and its copy is drawn and saved', count( $dialogCopies ) === count( $basis ) && count( $basis ) === 10 && array_values( array_unique( array_map( 'json_encode', $dialogCopies ) ) ) === [ '[200,200,200]' ] );
 
 // a source that is known only because it stood in the template - the key of the kernel that the hero reads - is known to that call and its copies, and is no source for
 // another call of the same name that is set anew
@@ -2040,14 +2092,14 @@ check( 'the page is opened with the words of a new text in each language of the 
 	array_keys( $open['fresh'] ) === \Nino\Locales::getTextLocales( $site ) && $open['fresh']['en_US'] === $panelText( 'en_US' ) && $open['fresh']['de_DE'] === $panelText( 'de_DE' ) && $panelText( 'en_US' ) !== $panelText( 'de_DE' ) );
 
 // a component of a feature that is off is a finding that names the feature, where one has it, and is no refusal of the page that holds it as it stands
-\Nino\Filesystem::putFileContent( $site, '/templates/page-f1.tpl', "[section-wrap id=\"f1\"]\n\t[section-row]\n\t\t[section-col]\n\t\t\t[collection-list /_placeholder][text .title][/collection-list]\n\t\t\t[no-such-component]\n\t\t[/section-col]\n\t[/section-row]\n[/section-wrap]\n" );
+\Nino\Filesystem::putFileContent( $site, '/templates/page-f1.tpl', "[section-wrap id=\"f1\"]\n\t[section-row]\n\t\t[section-col]\n\t\t\t[counter]\n\t\t\t[no-such-component]\n\t\t[/section-col]\n\t[/section-row]\n[/section-wrap]\n" );
 [ $f1Status, $f1 ] = builderCall( $site, 'builder/open', [ 'template' => 'page-f1' ] );
 $f1Findings = array_merge( ...array_values( $f1['findings'] ?? [ [] ] ) );
 $f1Named = array_column( array_filter( $f1Findings, static fn( array $found ): bool => $found[0] === 'unknown' ), null, 1 );
 unlink( builderFile( $site, 'page-f1' ) );
 
 check( 'a component that only a feature which is off brings is told with the name of that feature, one that no feature brings is told without',
-	$f1Status === 200 && ( $f1Named['collection-list'][2] ?? null ) === ( \Nino\Features::all( $site )['collections']['name'] ?? '' ) && isset( $f1Named['collection-list'][2] ) === true && isset( $f1Named['no-such-component'] ) === true && isset( $f1Named['no-such-component'][2] ) === false );
+	$f1Status === 200 && ( $f1Named['counter'][2] ?? null ) === ( \Nino\Features::all( $site )['counter']['name'] ?? '' ) && isset( $f1Named['counter'][2] ) === true && isset( $f1Named['no-such-component'] ) === true && isset( $f1Named['no-such-component'][2] ) === false );
 
 // a change of an attribute is one line of the template, and a page that is opened and saved is written nowhere
 $wide = builderEdit( $tree, $column, static function( array $node ): array {
@@ -2341,8 +2393,8 @@ $row = builderFind( $tree, static fn( array $node ): bool => ( $node['n'] ?? '' 
 builderAccount( $site, 'developer@example.com', [ '/*' ] );
 [ , $withHtml ] = builderOffered( $site, $tree, $column );
 
-// The dialog puts the tiles it names first (DIALOG_ORDER of Admin) and the others behind them in the order of the register: the loop of Basis is not named, so it stands behind the column
-$inDialog = static fn( array $names ): array => array_merge( array_diff( $names, [ 'collection' ] ), array_intersect( $names, [ 'collection' ] ) );
+// The dialog puts the tiles it names first (DIALOG_ORDER of Admin) and the others behind them in the order of the register: the loop and the filter of Basis are not named, so they stand behind the column
+$inDialog = static fn( array $names ): array => array_merge( array_diff( $names, [ 'collection', 'collection-filter' ] ), array_intersect( $names, [ 'collection', 'collection-filter' ] ) );
 
 check( 'a place offers what the register says for it, and the call of html to nobody here - not to the account of the whole site either: the column offers the components of the flow - none of them a row or a column -, what the register would not have there is grey with its reason, a call that holds nothing offers nothing, and the blanks are those of the depth',
 	$status === 200 && ( static function( array $one, array $two ): bool { sort( $one ); sort( $two ); return $one === $two; } )( $names, array_keys( array_filter( $register, static fn( mixed $answer ): bool => $answer === true ) ) ) && in_array( 'section-col', $names, true ) === false && in_array( 'section-row', $names, true ) === false

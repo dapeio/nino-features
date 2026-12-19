@@ -7206,7 +7206,7 @@
 	const PLACE_BEGIN = { 'section-row' : { width : 'narrow' } };
 	// The templates the calls of the head and of the foot of a page name: the same as Tree::FRAME_CALLS
 	const FRAME_CALLS = [ '/templates/html-header', '/templates/html-footer' ];
-	// A loop that is put into a block of the library is complete at once: the placeholder type of the kernel and a pattern that shows its elements - what the blocks of the collections
+	// A loop that is put into a block of the library is complete at once: the placeholder type of the kernel and a pattern that shows its elements - what the blocks of Basis over elements
 	// have as theirs: a list with the title of an element, a collection with a card of a title and a text.
 	// The card is a column, and the register takes a column only in a row of sections: a collection in a slider, in tabs, in an accordion or in a table has the child of that container
 	// as its pattern (LOOP_CHILDREN), and one in any other container the register lets a collection into - a column, a slide, a tab, an entry of an accordion - has the title and the

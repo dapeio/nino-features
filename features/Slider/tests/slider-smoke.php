@@ -222,7 +222,7 @@ check( 'a slider written inside slides, one of them in a loop, numbers each slid
 // The slider takes the mark of a filter off: the rounds stay bare slides. A filter above it is another feature, so this drawing has it on
 $filtered = ninoSandbox( 'slider-filter' );
 $filtered['./nino/filesystem/path'] = $root;
-foreach( [ 'basis', 'slider', 'collections' ] as $key )
+foreach( [ 'basis', 'slider' ] as $key )
 	\Nino\Features::activate( $filtered, $key );
 $filtered['/nino/modules'] = (array) ( \Nino\Filesystem::getFileContent( $filtered, '/config.php', [] )['/nino/modules'] ?? [] );
 \Nino\Html::init( $filtered );

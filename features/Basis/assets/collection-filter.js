@@ -1,4 +1,4 @@
-/*	collection-filter.js - the one script of the feature Collections. A box with data-collection-filter holds rows that
+/*	collection-filter.js - the script of the collection filter of Basis. A box with data-collection-filter holds rows that
 	are marked with data-collection-value; the script puts a row of buttons above them, one for each value and one for
 	all, and hides the rows of the other values. No script, no buttons: every row stays where it is.	*/
 ( function() {

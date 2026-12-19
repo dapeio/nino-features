@@ -254,7 +254,6 @@ check( 'a list inside a list draws nothing, so that the rounds are the limit and
 $budget = ninoSandbox( 'posts-budget' );
 $budget['./nino/filesystem/path'] = $root;
 \Nino\Features::activate( $budget, 'basis' );
-\Nino\Features::activate( $budget, 'collections' );
 \Nino\Features::activate( $budget, 'posts' );
 $bigRows = [];
 $bigText = [];
@@ -719,7 +718,7 @@ foreach( glob( dirname( __DIR__, 2 ). '/*', GLOB_ONLYDIR ) ?: [] as $folder ) {
 	kernel's features/, which has no applications/ beside it (bin/check.sh). The start page is the application's own, as it is there	*/
 $website = [ 'basis', 'design', 'theme', 'builder', 'forms', 'consent', 'modeswitch', 'seo' ];
 $applications = [];
-foreach( [ 'website' => $website, 'blog' => array_merge( array_slice( $website, 0, 8 ), [ 'collections', 'posts', 'search', 'toc', 'progress' ] ) ] as $applicationKey => $applicationFeatures )
+foreach( [ 'website' => $website, 'blog' => array_merge( array_slice( $website, 0, 8 ), [ 'posts', 'search', 'toc', 'progress' ] ) ] as $applicationKey => $applicationFeatures )
 	$applications[] = [ 'key' => $applicationKey, 'name' => [ 'en_US' => ucfirst( $applicationKey ), 'de_DE' => ucfirst( $applicationKey ) ], 'description' => [ 'en_US' => 'An application of this run', 'de_DE' => 'Eine Anwendung dieses Laufs' ],
 		'features' => $applicationFeatures, 'next' => '/_admin/#builder', 'start' => 'own', 'menu' => null ];
 

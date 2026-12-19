@@ -4,7 +4,7 @@ declare(strict_types=1);
 /**
  *	Nino features
  *	build-smoke.php	Contract test for bin/build.php, the publishing tool, and for the catalogue of format 2 it builds. A tree of this run's own -
- *									two features (copies of Basis and of Collections) and an application - is built into a directory with a key of this run's own, and then what has to hold:
+ *									two features (copies of Basis and of Counter) and an application - is built into a directory with a key of this run's own, and then what has to hold:
  *
  *										A. the index: the kernel reads every entry; kind and requires are what the files say, not what anybody wrote down; the archive
  *										   and the signature are the bytes the entry names; the kernel's reader gives back the files the archives were built from
@@ -130,13 +130,13 @@ function makeTree( string $dest ): void {
 
 	copyTree( $repo. '/bin', $dest. '/bin', [ 'check.sh', 'release.php' ] );
 	copyTree( $repo. '/features/Basis', $dest. '/features/Basis', [ 'tests' ] );
-	copyTree( $repo. '/features/Collections', $dest. '/features/Collections', [ 'tests' ] );
+	copyTree( $repo. '/features/Counter', $dest. '/features/Counter', [ 'tests' ] );
 	// What a feature tells the tests of the catalogue lies in its tests/, which no archive carries: this one is there to be left out
-	mkdir( $dest. '/features/Collections/tests' );
-	copy( $repo. '/features/Hello/tests/catalogue.php', $dest. '/features/Collections/tests/catalogue.php' );
+	mkdir( $dest. '/features/Counter/tests' );
+	copy( $repo. '/features/Hello/tests/catalogue.php', $dest. '/features/Counter/tests/catalogue.php' );
 
 	mkdir( $dest. '/applications', 0755, true );
-	file_put_contents( $dest. '/applications/website.php', "<?php\nreturn [ 'key' => 'website', 'name' => [ 'de_DE' => 'Webseite', 'en_US' => 'Website' ], 'description' => [ 'de_DE' => 'Eine Seite', 'en_US' => 'A site' ],\n\t'features' => [ ". "'basis', ". "'collections' ], 'next' => '/_admin/#dashboard', 'start' => null, 'menu' => null ];\n" );
+	file_put_contents( $dest. '/applications/website.php', "<?php\nreturn [ 'key' => 'website', 'name' => [ 'de_DE' => 'Webseite', 'en_US' => 'Website' ], 'description' => [ 'de_DE' => 'Eine Seite', 'en_US' => 'A site' ],\n\t'features' => [ ". "'basis', ". "'counter' ], 'next' => '/_admin/#dashboard', 'start' => null, 'menu' => null ];\n" );
 }
 
 /**
@@ -184,7 +184,7 @@ echo "bin/build.php - two features into a catalogue of format 2\n";
 
 [ $status, $stdout, $stderr ] = buildTree( $tree, $out );
 
-$expected = [ 'catalogue.json', 'catalogue.json.sig', 'feature-basis-'. ( include $repo. '/features/Basis/feature.php' )['version']. '.tar.gz', 'feature-collections-'. ( include $repo. '/features/Collections/feature.php' )['version']. '.tar.gz' ];
+$expected = [ 'catalogue.json', 'catalogue.json.sig', 'feature-basis-'. ( include $repo. '/features/Basis/feature.php' )['version']. '.tar.gz', 'feature-counter-'. ( include $repo. '/features/Counter/feature.php' )['version']. '.tar.gz' ];
 
 check( 'the build of the tree succeeds, says nothing on stderr, and writes one archive per package, the index and its signature', $status === 0 && $stderr === '' && array_keys( filesOf( $out ) ) === $expected );
 
@@ -192,19 +192,19 @@ $json			= (string) @file_get_contents( $out. '/catalogue.json' );
 $document	= (array) json_decode( $json, true );
 $parsed		= \Nino\Catalogue::parse( $json );
 $parsed		= is_array( $parsed ) === true ? $parsed : [ 'packages' => [], 'unreadable' => [ $parsed ], 'applications' => [] ];
-$feature	= entryOf( $document, 'feature', 'collections' );
+$feature	= entryOf( $document, 'feature', 'counter' );
 
 check( 'the kernel reads the index whole - every entry, none left out, in the order of their keys - and the signature holds over its bytes',
-	$parsed['unreadable'] === [] && array_map( static fn( array $entry ): string => $entry['kind']. ':'. $entry['key'], $parsed['packages'] ) === [ 'feature:basis', 'feature:collections' ]
+	$parsed['unreadable'] === [] && array_map( static fn( array $entry ): string => $entry['kind']. ':'. $entry['key'], $parsed['packages'] ) === [ 'feature:basis', 'feature:counter' ]
 	&& array_column( $parsed['applications'], 'key' ) === [ 'website' ] && \Nino\Catalogue::verify( $json, (string) file_get_contents( $out. '/catalogue.json.sig' ), $publicPem ) === true );
 
 check( 'a feature requires what its manifest says and has no picture, no parts and no blocks',
-	$feature['requires'] === [ 'nino' => '^2.0', 'php' => [], 'features' => [ 'basis' ] ] && $feature['directory'] === 'Collections' && isset( $feature['preview'] ) === false && isset( $feature['parts'] ) === false && isset( $feature['blocks'] ) === false );
+	$feature['requires'] === [ 'nino' => '^2.0', 'php' => [], 'features' => [ 'basis' ] ] && $feature['directory'] === 'Counter' && isset( $feature['preview'] ) === false && isset( $feature['parts'] ) === false && isset( $feature['blocks'] ) === false );
 
 // the bytes each entry names, and what the reader of the kernel makes of the archive
 $wrong = [];
 
-foreach( [ [ entryOf( $document, 'feature', 'basis' ), 'features/Basis' ], [ $feature, 'features/Collections' ] ] as [ $entry, $folder ] ) {
+foreach( [ [ entryOf( $document, 'feature', 'basis' ), 'features/Basis' ], [ $feature, 'features/Counter' ] ] as [ $entry, $folder ] ) {
 
 	$name		= $entry['kind']. '-'. $entry['key']. '-'. $entry['version'];
 	$bytes	= (string) @file_get_contents( $out. '/'. $name. '.tar.gz' );
@@ -275,9 +275,9 @@ $refusal = static function( callable $change ) use ( $tree, $work ): array {
 };
 
 $cases = [
-	[ 'an application that names a feature nobody has'	, 'website'																, static function( string $tree ): void { file_put_contents( $tree. '/applications/website.php', str_replace( "'collections'", "'nobody'", (string) file_get_contents( $tree. '/applications/website.php' ) ) ); } ],
-	[ 'an application that lists a feature before the feature it requires'	, 'applications/website.php'		, static function( string $tree ): void { file_put_contents( $tree. '/applications/website.php', str_replace( "'basis', 'collections'", "'collections', 'basis'", (string) file_get_contents( $tree. '/applications/website.php' ) ) ); } ],
-	[ 'a feature with a file the reader of the kernel refuses'	, 'features/Collections/.hidden.php'				, static function( string $tree ): void { file_put_contents( $tree. '/features/Collections/.hidden.php', '<?php' ); } ],
+	[ 'an application that names a feature nobody has'	, 'website'																, static function( string $tree ): void { file_put_contents( $tree. '/applications/website.php', str_replace( "'counter'", "'nobody'", (string) file_get_contents( $tree. '/applications/website.php' ) ) ); } ],
+	[ 'an application that lists a feature before the feature it requires'	, 'applications/website.php'		, static function( string $tree ): void { file_put_contents( $tree. '/applications/website.php', str_replace( "'basis', 'counter'", "'counter', 'basis'", (string) file_get_contents( $tree. '/applications/website.php' ) ) ); } ],
+	[ 'a feature with a file the reader of the kernel refuses'	, 'features/Counter/.hidden.php'				, static function( string $tree ): void { file_put_contents( $tree. '/features/Counter/.hidden.php', '<?php' ); } ],
 	[ 'a feature that does not validate'			, 'features/Broken'														, static function( string $tree ): void { mkdir( $tree. '/features/Broken' ); file_put_contents( $tree. '/features/Broken/feature.php', "<?php\nreturn 'not a manifest';\n" ); file_put_contents( $tree. '/features/Broken/Broken.php', "<?php\nnamespace Nino\\Modules { class Broken {} }\n" ); } ],
 ];
 
@@ -295,7 +295,7 @@ foreach( $cases as [ $name, $path, $change ] ) {
 // and refused under one it does not, with a sentence that lists the kernel's
 $under = static fn( string $category ): callable => static function( string $tree ) use ( $category ): void {
 
-	$file = $tree. '/features/Collections/feature.php';
+	$file = $tree. '/features/Counter/feature.php';
 
 	file_put_contents( $file, (string) preg_replace( "/'category'(\\s*)=>(\\s*)'[a-z-]+'/", "'category'\$1=>\$2'". $category. "'", (string) file_get_contents( $file ), 1 ) );
 };
@@ -307,7 +307,7 @@ foreach( [ end( $named ), 'business', 'not-a-category' ] as $category ) {
 	[ $status, $stderr, $written ] = $refusal( $under( $category ) );
 	$expected = in_array( $category, $named, true ) === true;
 
-	$known[] = $expected === true ? ( $status === 0 && $written !== [] ) : ( $status === 1 && str_contains( $stderr, 'features/Collections' ) === true && str_contains( $stderr, implode( ', ', $named ) ) === true && $written === [] );
+	$known[] = $expected === true ? ( $status === 0 && $written !== [] ) : ( $status === 1 && str_contains( $stderr, 'features/Counter' ) === true && str_contains( $stderr, implode( ', ', $named ) ) === true && $written === [] );
 }
 
 check( 'a feature is filed under the categories the kernel names - whichever the kernel has, business among them or not - and under no other, and the refusal lists the kernel\'s'. ( $known === [ true, true, true ] ? '' : ' - '. json_encode( $known ) ), $known === [ true, true, true ] );
@@ -365,14 +365,14 @@ $appData['./nino/fetch/stub'] = static function( string $url, array $options ) u
 	return [ 'ok' => true, 'status' => 200, 'body' => (string) file_get_contents( $file ) ];
 };
 
-$installed	= \Nino\Catalogue::install( $appData, 'feature', 'collections', ( include $repo. '/features/Collections/feature.php' )['version'] );
+$installed	= \Nino\Catalogue::install( $appData, 'feature', 'counter', ( include $repo. '/features/Counter/feature.php' )['version'] );
 $placed			= array_map( static fn( array $one ): string => $one['kind']. ':'. $one['key']. '@'. $one['version'], (array) ( $appData['./nino/catalogue/placed'] ?? [] ) );
 
 check( 'the feature installs through the stub of the client, with nothing else to bring: Basis is in the project already',
-	$installed === true && $placed === [ 'feature:collections@'. ( include $repo. '/features/Collections/feature.php' )['version'] ] && is_file( NINO_FEATURES_DIR. '/Collections/feature.php' ) === true );
+	$installed === true && $placed === [ 'feature:counter@'. ( include $repo. '/features/Counter/feature.php' )['version'] ] && is_file( NINO_FEATURES_DIR. '/Counter/feature.php' ) === true );
 
 check( 'what lies in the project is the feature the build read: the files of the folder, without its tests',
-	filesOf( NINO_FEATURES_DIR. '/Collections' ) === array_filter( filesOf( $tree. '/features/Collections' ), static fn( string $path ): bool => explode( '/', $path )[0] !== 'tests', ARRAY_FILTER_USE_KEY ) );
+	filesOf( NINO_FEATURES_DIR. '/Counter' ) === array_filter( filesOf( $tree. '/features/Counter' ), static fn( string $path ): bool => explode( '/', $path )[0] !== 'tests', ARRAY_FILTER_USE_KEY ) );
 
 echo "\nE. The files of a block of a theme\n";
 

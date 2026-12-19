@@ -32,7 +32,7 @@ $app['/nino/install/texts'] = \Nino\VERSION;
 $app['./nino/test/sandbox'] = $sandbox;
 $app['/nino/html/assets'] = [];
 $app['/nino/html/navs'] = [ 'main' ];
-$app['/nino/modules'] = [ '\\Nino\\Modules\\Assets', '\\Nino\\Modules\\Template', '\\Nino\\Modules\\Navigation', '\\Nino\\Modules\\Basis', '\\Nino\\Modules\\Collections', '\\Nino\\Modules\\Builder' ];
+$app['/nino/modules'] = [ '\\Nino\\Modules\\Assets', '\\Nino\\Modules\\Template', '\\Nino\\Modules\\Navigation', '\\Nino\\Modules\\Basis', '\\Nino\\Modules\\Builder' ];
 
 $load = static function() use ( &$app ): void {
 
