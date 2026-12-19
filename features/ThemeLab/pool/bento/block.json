@@ -1,0 +1,41 @@
+{
+	"name": {
+		"de_DE": "Mosaik",
+		"en_US": "Mosaic"
+	},
+	"description": {
+		"de_DE": "Überschrift mit Einleitung und darunter Karten verschiedener Größe als Mosaik: ein großes Bild, eine Zahl, ein Vorteil, ein Zitat und ein Aufruf – oder ein Bild und vier Vorteile, auf Wunsch mit einem Aufruf darunter.",
+		"en_US": "A headline with an introduction and cards of different sizes below it as a mosaic: a large picture, a figure, a benefit, a quote and a call to action – or a picture and four benefits, with a call below them if you like."
+	},
+	"category": "content",
+	"rank": 115,
+	"images": {
+		"a-picture": {
+			"placeholder": "/nino/placeholder/landscape",
+			"width": 1200,
+			"height": 900,
+			"label": {
+				"de_DE": "Bild der großen Karte",
+				"en_US": "Picture of the large card"
+			}
+		}
+	},
+	"label": {
+		"de_DE": "Gemischt",
+		"en_US": "Mixed"
+	},
+	"variants": {
+		"features": {
+			"label": {
+				"de_DE": "Bild und vier Vorteile",
+				"en_US": "Picture and four benefits"
+			}
+		},
+		"call": {
+			"label": {
+				"de_DE": "Mit Aufruf darunter",
+				"en_US": "With a call below"
+			}
+		}
+	}
+}
