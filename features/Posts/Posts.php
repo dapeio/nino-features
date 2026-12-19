@@ -848,8 +848,8 @@ namespace Nino\Modules {
 		 *	the post as \Nino\Elements::getElementWithFallback() answers it for the
 		 *	language: what the language has no text for - none, empty, whitespace -
 		 *	taken from the native language, then from the other languages of the site,
-		 *	with '.lang' beside it, the tag of the language it was taken from, for a
-		 *	block to say on what it shows (see _boxed()). A post that exists in German
+		 *	with '.lang' and '.langs' beside it, the tags of the languages it was taken
+		 *	from, for a block to say on what it shows (see _boxed()). A post that exists in German
 		 *	only is a post in the English list, and says it is German. The order is the
 		 *	order of what is drawn, as [collection] has it: a title taken from another
 		 *	language stands where it sorts
@@ -858,7 +858,7 @@ namespace Nino\Modules {
 		 *	@param		array 		$section			A normalised section
 		 *	@param		string		$locale				'' for the request's own
 		 *
-		 *	@return 	array										Elements, each with its '.uri' and its '.lang'
+		 *	@return 	array										Elements, each with its '.uri', its '.lang' and its '.langs'
 		 */
 		public static function posts( array &$appData, array $section, string $locale = '' ): array {
 
@@ -1005,6 +1005,8 @@ namespace Nino\Modules {
 		private static function _shaped( array &$appData, array $section, array $model, array $post, bool $entry ): array {
 
 			$element = $post;
+			$langs = is_array( $post['.langs'] ?? null ) === true ? $post['.langs'] : [];
+			unset( $element['.langs'] );
 
 			foreach( [ 'title', 'summary', 'date', 'body', 'image' ] as $which ) {
 
@@ -1012,8 +1014,14 @@ namespace Nino\Modules {
 				$value = $field !== '' && is_scalar( $post[$field] ?? null ) === true ? (string) $post[$field] : '';
 				$declared = $field !== '' && is_array( $model[$field] ?? null ) === true ? $model[$field] : [ 'type' => 'string' ];
 
+				// The language a copy was taken from is its field's: the rounds judge the one language of a post by every field with a text (\Nino\Modules\Elements::rounds())
+				if( $field !== '' && isset( $langs[$field] ) === true )
+					$langs[$which] = $langs[$field];
+				else
+					unset( $langs[$which] );
+
 				if( $which === 'body' )
-					$declared = [ 'type' => 'string', 'html' => true, 'blocks' => true ];
+					$declared = [ 'type' => 'string', 'html' => true, 'blocks' => true ] + ( ( $declared['locale'] ?? false ) === true ? [ 'locale' => true ] : [] );
 				else if( $which === 'image' )
 					$declared = ( $declared['type'] ?? '' ) === 'image' && $value !== '' ? $declared + [ 'alt' => $section['alt'] ] : [ 'type' => 'string' ];
 
@@ -1028,10 +1036,15 @@ namespace Nino\Modules {
 				body of a post, .link the address, so that a block written against /_placeholder draws the posts of the section. .price has none */
 			$element['text'] = $element[ $entry === true ? 'body' : 'summary' ];
 			$model['text'] = $model[ $entry === true ? 'body' : 'summary' ];
+			if( isset( $langs[ $entry === true ? 'body' : 'summary' ] ) === true )
+				$langs['text'] = $langs[ $entry === true ? 'body' : 'summary' ];
+			else
+				unset( $langs['text'] );
 			$element['link'] = $element['url'];
 			$model['link'] = $model['url'];
 			$element['price'] = '';
 			$model['price'] = [ 'type' => 'string' ];
+			$element['.langs'] = $langs;
 
 			return [ $element, $model ];
 		}
@@ -1058,14 +1071,14 @@ namespace Nino\Modules {
 
 			try {
 
-				// The mark of a filter goes through to the loops in the rounds; the box takes the language of the post's own '.lang' (the first field taken), which is not the 'lang' of the round
+				// The mark of a filter goes through to the loops in the rounds; the box takes the 'lang' of the round: the one language all the text of the post is from
 				$rounds = \Nino\Modules\Elements::rounds( $appData, $section['type'], $posts, $model, (array) $context['children'], $context,
 					function( array $post ) use ( &$appData, $section, $model, $entry ): array {
 						return [ $section['type'], ...self::_shaped( $appData, $section, $model, $post, $entry ) ];
 					}, true );
 
 				foreach( $rounds as $round )
-					$html .= self::_boxed( $appData, $round['element'], $round['html'] );
+					$html .= self::_boxed( $appData, $round['lang'], $round['html'] );
 			}
 			finally {
 				unset( $appData[self::DRAWING] );
@@ -1075,18 +1088,18 @@ namespace Nino\Modules {
 		}
 
 		/**
-		 *	What is drawn for a post, in a box that names the language the post's text was taken from, where that is not the
-		 *	page's: a screen reader reads a German text with a German voice on an English page
+		 *	What is drawn for a post, in a box that names the language the post's text was taken from, where all of it is from
+		 *	one language that is not the page's: a screen reader reads a German text with a German voice on an English page. A
+		 *	post that took some fields from another language and has the rest in the page's has no box: its title in English
+		 *	is read in English, not in the language of its summary
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
-		 *	@param		array 		$post					The post, with its '.lang'
+		 *	@param		string		$lang					The tag of the one language of the post, as the round says it ('de-DE', unescaped), or ''
 		 *	@param		string		$drawn				What was drawn for it
 		 *
 		 *	@return 	string
 		 */
-		private static function _boxed( array &$appData, array $post, string $drawn ): string {
-
-			$lang = is_string( $post['.lang'] ?? null ) === true ? $post['.lang'] : '';
+		private static function _boxed( array &$appData, string $lang, string $drawn ): string {
 
 			if( $lang === '' )
 				return $drawn;
@@ -1281,7 +1294,9 @@ namespace Nino\Modules {
 					continue;
 
 				$title = self::field( $section, $posts[$index], 'title' );
-				$lang = is_string( $posts[$index]['.lang'] ?? null ) === true ? $posts[$index]['.lang'] : '';
+				// The language of the title alone: a post that took only its summary from another language has its title in the page's
+				$langs = is_array( $posts[$index]['.langs'] ?? null ) === true ? $posts[$index]['.langs'] : [];
+				$lang = is_string( $langs[ (string) $section['title'] ] ?? null ) === true ? $langs[ (string) $section['title'] ] : '';
 
 				$items .= strtr( $item, [
 					'[[rel]]'		=> $rel,

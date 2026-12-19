@@ -224,23 +224,30 @@ check( 'the page of a post reads .text as the body of the post and a list as its
 	str_contains( $entryText, 'One.' ) === true && str_contains( $entryText, 'How it began.' ) === false && str_contains( $listText, 'How it began.' ) === true && str_contains( $listText, 'One.' ) === false );
 $appData['./posts/current'] = '';
 
-// The box of a post names the language the text of the post is from where that is not the page's: a post in the page's language has none
+// The box of a post names the language the text of the post is from where all of it is from one language that is not the page's: a post in the page's language has none
 $boxCall = '[posts limit="4"][text .title][/posts]';
 $boxesOf = static function() use ( $draw, $boxCall ): array {
-	preg_match_all( '~<div class="posts-box" lang="([^"]*)">~', $draw( $boxCall ), $found );
-	return $found[1];
+	preg_match_all( '~<div class="posts-box" lang="([^"]*)">(.*?)</div>~s', $draw( $boxCall ), $found, PREG_SET_ORDER );
+	return array_map( static fn( array $box ): string => $box[1]. ' '. trim( strip_tags( $box[2] ) ), $found );
 };
 $germanBoxes = $boxesOf();
-// One post wholly in the language of the page beside the ones that took their text from another: the boxes differ from round to round
+// On the English page: one post wholly English, one with its title alone, one with its summary alone, one wholly German
 \Nino\Elements::updateElement( $appData, '/posts/second-wind', [ 'title' => 'Second wind in English', 'summary' => 'It went on in English.' ], 'en_US' );
+\Nino\Elements::updateElement( $appData, '/posts/first-light', [ 'title' => 'First light in English' ], 'en_US' );
+\Nino\Elements::updateElement( $appData, '/posts/third-rail', [ 'summary' => 'The rail in English.' ], 'en_US' );
 unset( $appData['./nino/elements/cache'] );
 $appData['./nino/locales/current'] = 'en_US';
-$boxSection = \Nino\Modules\Posts::section( $appData, 'blog' );
-$boxExpected = array_values( array_filter( array_map( static fn( array $post ): string => is_string( $post['.lang'] ?? null ) === true ? $post['.lang'] : '', array_slice( \Nino\Modules\Posts::posts( $appData, $boxSection ), 0, 4 ) ), static fn( string $lang ): bool => $lang !== '' ) );
 $englishBoxes = $boxesOf();
+$englishList = $draw( $boxCall );
+$appData['./posts/current'] = '/posts/second-wind';
+$langNav = $draw( '[posts-nav]' );
+$appData['./posts/current'] = '';
 $appData['./nino/locales/current'] = 'de_DE';
-check( 'a post that is in the language of the page has no box, and on the page of another language each post that took its text from a language has a box that names it - the one of the post itself, whichever field it took first',
-	$germanBoxes === [] && $englishBoxes === $boxExpected && count( $boxExpected ) === 3 && count( array_unique( $boxExpected ) ) === 1 );
+check( 'a post that is in the language of the page has no box, and neither has one that took only some fields from another language; one that took all its text from another has a box that names it',
+	$germanBoxes === [] && count( $englishBoxes ) === 1 && str_starts_with( $englishBoxes[0], 'de-DE ' ) === true && str_contains( $englishBoxes[0], 'alert' ) === true
+	&& str_contains( $englishList, 'First light in English' ) === true && str_contains( $englishList, 'Third rail' ) === true && str_contains( $englishList, 'Second wind in English' ) === true );
+check( 'the way to a neighbour names the language of its title alone: German for a title taken, none for a title of the page\'s language whose summary was taken',
+	str_contains( $langNav, 'rel="prev" href="/blog/third-rail" lang="de-DE"' ) === true && str_contains( $langNav, 'rel="next" href="/blog/first-light">' ) === true );
 check( 'a list inside a list draws nothing, so that the rounds are the limit and not its square', substr_count( $draw( '[posts limit="2"][posts limit="2"]z[/posts][/posts]' ), 'z' ) === 0 );
 
 // The rounds of a list are counted in the budget of the loops inside each other (see Elements::ROUNDS): 100 posts with a collection of 250 elements in each would be 25000 rounds
