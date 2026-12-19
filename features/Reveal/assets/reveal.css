@@ -29,3 +29,6 @@
 @keyframes drift { from, to { height: calc( 100% + 15% * var(--reveal-on, sign( var(--page-motion) )) ); } from { translate: 0 calc( -100% * 3 / 23 * var(--reveal-on, sign( var(--page-motion) )) ); } }
 /*	shrink: transforms only, CLS 0; the children, not the picture, go back by .6	*/
 @keyframes shrink { to { translate: 0 calc( var(--header-wrap-space) * var(--reveal-y, 1) * -1.2 * var(--reveal-on, sign( var(--page-motion) )) ); scale: calc( 1 - ( 1 - var(--reveal-scale, 1) ) * var(--reveal-on, sign( var(--page-motion) )) ); } }
+/*	the button of reveal-top: the script sets it hidden above the second screen; under the menu (100), the viewer and the banner of Consent, so none of them is ever covered by it	*/
+.reveal-top { position: fixed; z-index: 90; right: max( var(--page-space-3), env( safe-area-inset-right ) ); bottom: max( var(--page-space-3), env( safe-area-inset-bottom ) ); box-sizing: border-box; width: 2.75rem; height: 2.75rem; padding: .625rem; border: var(--page-line) solid var(--brand-accent); border-radius: var(--page-radius); background: var(--brand-accent); color: var(--brand-on-accent); }
+@media print { .reveal-top { display: none; } }

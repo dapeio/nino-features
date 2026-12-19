@@ -16,11 +16,12 @@ check( 'every file the manifest names is a file of the feature', array_filter( $
 
 // The names and the words of the tokens are what a theme and a look write for good: they are pinned as they are
 $page = (array) $manifest['page'];
-check( 'the feature names seven tokens of the page, in this order, and their kinds are three choices, two numbers and two choices', array_keys( $page ) === [ 'image', 'column', 'title', 'pace', 'stagger', 'drift', 'header' ]
-	&& array_column( $page, 'kind' ) === [ 'choice', 'choice', 'choice', 'number', 'number', 'choice', 'choice' ] );
-check( 'the three choices of the entrance offer the same five words, none first, and the picture of a section and the header each offer none and one word, none first and the start',
+check( 'the feature names eight tokens of the page, in this order, and their kinds are three choices, two numbers and three choices', array_keys( $page ) === [ 'image', 'column', 'title', 'pace', 'stagger', 'drift', 'header', 'top' ]
+	&& array_column( $page, 'kind' ) === [ 'choice', 'choice', 'choice', 'number', 'number', 'choice', 'choice', 'choice' ] );
+check( 'the three choices of the entrance offer the same five words, none first, and the picture of a section, the header and the way back to the top each offer none and one word, none first and the start',
 	array_keys( $page['image']['options'] ) === [ 'none', 'fade', 'rise', 'slide', 'unfold' ] && $page['column']['options'] === $page['image']['options'] && $page['title']['options'] === $page['image']['options']
-	&& array_keys( $page['drift']['options'] ) === [ 'none', 'drift' ] && $page['drift']['value'] === 'none' && array_keys( $page['header']['options'] ) === [ 'none', 'shrink' ] && $page['header']['value'] === 'none' );
+	&& array_keys( $page['drift']['options'] ) === [ 'none', 'drift' ] && $page['drift']['value'] === 'none' && array_keys( $page['header']['options'] ) === [ 'none', 'shrink' ] && $page['header']['value'] === 'none'
+	&& array_keys( $page['top']['options'] ) === [ 'none', 'button' ] && $page['top']['value'] === 'none' );
 check( 'the start of a choice is one of its words, and the start of a number lies within its bounds, on its step',
 	array_filter( $page, static fn( array $token ): bool => $token['kind'] === 'choice' && array_key_exists( $token['value'], $token['options'] ) === false ) === []
 	&& array_filter( $page, static fn( array $token ): bool => $token['kind'] === 'number' && ( $token['min'] >= $token['max'] || $token['step'] <= 0 || (float) $token['value'] < $token['min'] || (float) $token['value'] > $token['max']
@@ -55,7 +56,7 @@ ninoWarnings();
 $styles = \Nino\Modules\Assets::stylesheet( $on, '/.cache/style.css' );
 $stylesOff = \Nino\Modules\Assets::stylesheet( $off, '/.cache/style.css' );
 $kernel = array_keys( \Nino\Components::PAGE );
-check( 'with the feature on the page has the seven tokens behind those of the kernel, as --page-reveal-<name>', array_keys( \Nino\Components::page( $on ) ) === [ ...$kernel, ...array_map( static fn( string $name ): string => '--page-reveal-'. $name, array_keys( $page ) ) ] );
+check( 'with the feature on the page has the tokens of the manifest behind those of the kernel, as --page-reveal-<name>', array_keys( \Nino\Components::page( $on ) ) === [ ...$kernel, ...array_map( static fn( string $name ): string => '--page-reveal-'. $name, array_keys( $page ) ) ] );
 check( 'the entries of the tokens are what the manifest says: kind, label and value', array_map( static fn( string $name ): array => array_intersect_key( \Nino\Components::page( $on )['--page-reveal-'. $name], [ 'kind' => 1, 'label' => 1, 'value' => 1 ] ), array_keys( $page ) )
 	=== array_map( static fn( array $token ): array => array_intersect_key( $token, [ 'kind' => 1, 'label' => 1, 'value' => 1 ] ), array_values( $page ) ) );
 check( 'with the feature on the style bundle gives each token its value without a theme: one line in the rule of the page, written by the kernel',
@@ -92,7 +93,7 @@ $readRules = static function( string $css, string $in ) use ( &$readRules, &$rul
 };
 $readRules( $sheet, '' );
 $styled = array_values( array_filter( $rules, static fn( array $rule ): bool => str_starts_with( $rule[1], '@' ) === false ) );
-$classes = [ 'reveal-item', 'reveal-image', 'reveal-column', 'reveal-title', 'reveal-in', 'reveal-now' ];
+$classes = [ 'reveal-item', 'reveal-image', 'reveal-column', 'reveal-title', 'reveal-in', 'reveal-now', 'reveal-top' ];
 $ruleOf = static function( string $selector, string $in = '' ) use ( $styled ): string {
 	foreach( $styled as $rule )
 		if( $rule[0] === $in && $rule[1] === $selector )
@@ -130,16 +131,22 @@ $item = $declared( $ruleOf( '.reveal-item' ) );
 $shown = $declared( $ruleOf( '.reveal-item.reveal-in' ) );
 check( 'a marked element stands paused until it has reveal-in, and with it the animation runs', ( $item['animation-play-state'] ?? '' ) === 'paused' && ( $shown['animation-play-state'] ?? '' ) === 'running' );
 check( 'the class that shows an element at once takes the animation away', preg_match( '/(^|[\s;])animation:\s*none/', $ruleOf( '.reveal-item.reveal-now' ) ) === 1 );
-check( 'no rule but the keyframes hides anything: none sets opacity, visibility, display, content-visibility or clip-path, so the paused animation is all that hides a marked element',
-	array_filter( $styled, static fn( array $rule ): bool => array_intersect( array_keys( $declared( $rule[2] ) ), [ 'opacity', 'visibility', 'display', 'content-visibility', 'clip-path' ] ) !== [] ) === [] );
+// The button of reveal-top is the one thing the stylesheet may hide, and only for print: on a screen the script hides it with the attribute hidden, which the kernel's stylesheet answers
+$hiding = static fn( array $rule ): bool => array_intersect( array_keys( $declared( $rule[2] ) ), [ 'opacity', 'visibility', 'display', 'content-visibility', 'clip-path' ] ) !== [];
+check( 'no rule but the keyframes hides anything: none sets opacity, visibility, display, content-visibility or clip-path, so the paused animation is all that hides a marked element, and the one rule that hides the button of reveal-top is a rule of print for that class alone',
+	array_filter( $styled, static fn( array $rule ): bool => $hiding( $rule ) === true && ( $rule[1] !== '.reveal-top' || $rule[0] !== 'print' ) ) === [] && count( array_filter( $styled, $hiding ) ) === 1 );
 check( 'the duration reads the pace and the motion of the page, and the delay reads the stagger of the page and the place of the column in its row',
 	str_contains( $item['animation-duration'] ?? '', 'var(--page-reveal-pace)' ) === true && str_contains( $item['animation-duration'] ?? '', 'var(--page-motion)' ) === true
 	&& str_contains( $item['animation-delay'] ?? '', 'var(--page-reveal-stagger)' ) === true && str_contains( $item['animation-delay'] ?? '', 'var(--reveal-step' ) === true && str_contains( $item['animation-delay'] ?? '', 'var(--page-motion)' ) === true );
 check( 'what the visitor prints is not moved: a rule of the media print takes the animation of a marked element away', preg_match( '/(^|[\s;])animation:\s*none/', $ruleOf( '.reveal-item', 'print' ) ) === 1 );
 check( 'each kind takes the name of its animation from the token of the page of its kind', array_filter( [ 'image', 'column', 'title' ], static fn( string $name ): bool => str_contains( $ruleOf( '.reveal-'. $name ), 'var(--page-reveal-'. $name. ')' ) === false && str_contains( $ruleOf( '.reveal-'. $name ), 'var( --page-reveal-'. $name. ' )' ) === false ) === [] );
 $keyframes = array_map( static fn( array $rule ): string => trim( substr( $rule[1], strlen( '@keyframes' ) ) ), array_filter( $rules, static fn( array $rule ): bool => str_starts_with( $rule[1], '@keyframes' ) === true ) );
-$choiceWords = array_unique( array_merge( ...array_values( array_map( static fn( array $token ): array => array_keys( $token['options'] ), array_filter( $page, static fn( array $token ): bool => $token['kind'] === 'choice' ) ) ) ) );
-check( 'every word of the choices but none is the name of an animation of the stylesheet, and none is not one', array_diff( $choiceWords, [ 'none' ], $keyframes ) === [] && in_array( 'none', $keyframes, true ) === false );
+// The word of a choice the stylesheet reads as the name of an animation is the name of one; reveal-top is read by the script, which makes the button, so its word is no name of an animation
+$read = array_filter( array_keys( $page ), static fn( string $name ): bool => $page[$name]['kind'] === 'choice' && str_contains( $sheet, 'var(--page-reveal-'. $name. ')' ) === true );
+$animationWords = array_unique( array_merge( ...array_map( static fn( string $name ): array => array_keys( $page[$name]['options'] ), $read ) ) );
+check( 'every word of the choices the stylesheet reads but none is the name of an animation of the stylesheet, and none is not one; the choices it does not read are the one of the button alone, and its word is no animation',
+	array_diff( $animationWords, [ 'none' ], $keyframes ) === [] && in_array( 'none', $keyframes, true ) === false && array_values( array_diff( array_keys( $page ), $read, [ 'pace', 'stagger' ] ) ) === [ 'top' ]
+	&& array_diff( array_keys( $page['top']['options'] ), [ 'none' ], $keyframes ) === array_diff( array_keys( $page['top']['options'] ), [ 'none' ] ) );
 
 // The picture of a section: it moves slower than the page only where a browser has the timelines, on a screen, off a window, and by an amount that is nothing for less motion, a preview and a theme that stopped motion
 $bare = static fn( string $css ): string => (string) preg_replace( '/\s+/', '', $css );
@@ -249,7 +256,31 @@ check( 'a theme that sets the tokens of the feature has them in its stylesheet w
 check( 'with the feature off the build leaves the values out of the stylesheet and names them, and the same files build the same stylesheet once it is back on',
 	str_contains( $themeOff['css'], 'reveal' ) === false && array_column( $themeOff['dropped'], 'token' ) === [ 'reveal-image', 'reveal-pace' ] && $themeBack['css'] === $themeOn['css'] );
 
-// The sizes: the script and the stylesheet are part of every page of the site, so they have a ceiling that was measured
-check( 'the script stays within 4096 bytes and the stylesheet within 3072', filesize( $dir. '/assets/reveal.js' ) <= 4096 && filesize( $dir. '/assets/reveal.css' ) <= 3072 );
+// The button of reveal-top stands under what must cover it, is a target a finger can hit, is fixed to the window and takes its colours from the page and the brand: the layers are read from Basis (the open menu, which is a
+// fixed header) and from Consent (the banner), the size from the rem of the rule
+$button = $declared( $ruleOf( '.reveal-top' ) );
+$layer = static fn( array $body ): int => (int) ( $body['z-index'] ?? 0 );
+$menus = array_values( array_filter( $basisRules, static fn( array $rule ): bool => str_contains( $rule[1], '[open]' ) === true && ( $declared( $rule[2] )['position'] ?? '' ) === 'fixed' ) );
+$banner = array_values( array_filter( ( static function( string $css ) use ( $readRules, &$rules ): array { $keep = $rules; $rules = []; $readRules( $css, '' ); $found = $rules; $rules = $keep; return $found; } )( (string) file_get_contents( dirname( __DIR__, 2 ). '/Consent/groups/consent/part/part.css' ) ),
+	static fn( array $rule ): bool => $rule[1] === '.consent' ) );
+check( 'the button stands under the open menu of the header and under the banner of Consent: its layer is a number below the layer of each, so neither is ever covered by it',
+	$menus !== [] && $banner !== [] && preg_match( '/^\d+$/', $button['z-index'] ?? '' ) === 1 && $layer( $button ) > 0 && $layer( $button ) < min( array_map( static fn( array $rule ): int => $layer( $declared( $rule[2] ) ), $menus ) ) && $layer( $button ) < $layer( $declared( $banner[0][2] ?? '' ) ) );
+check( 'the button is fixed to the window and is a target of 44 px and more, by the rem of its width and its height', ( $button['position'] ?? '' ) === 'fixed'
+	&& preg_match( '/^([\d.]+)rem$/', $button['width'] ?? '', $w ) === 1 && preg_match( '/^([\d.]+)rem$/', $button['height'] ?? '', $h ) === 1 && (float) $w[1] * 16 >= 44 && (float) $h[1] * 16 >= 44 );
+check( 'the button takes its colours from the brand and its shape from the page: fill, line and icon are var( --brand-… ), and no colour is written out',
+	preg_match( '/^var\(--brand-[a-z-]+\)$/', $button['background'] ?? '' ) === 1 && preg_match( '/^var\(--brand-[a-z-]+\)$/', $button['color'] ?? '' ) === 1 && str_contains( $button['border'] ?? '', 'var(--brand-' ) === true
+	&& preg_match( '/#[0-9a-f]{3,8}\b|\b(?:rgb|hsl|oklch|oklab|lab|lch)a?\(|\b(?:white|black)\b/i', $ruleOf( '.reveal-top' ) ) !== 1 );
+
+// The word of the button: one unit of text, the same keys in both languages, each with a word of its own, and the prefix of the key is published to the script while the feature is on
+$unit = [ 'de_DE' => (array) include $dir. '/install/text/de_DE.php', 'en_US' => (array) include $dir. '/install/text/en_US.php' ];
+check( 'the unit has the same keys in German and English, each with a word, and the two words differ', array_keys( $unit['de_DE'] ) === array_keys( $unit['en_US'] ) && $unit['de_DE'] !== []
+	&& array_filter( $unit['de_DE'], static fn( string $word, string $key ): bool => $word === '' || $unit['en_US'][$key] === '' || $unit['en_US'][$key] === $word, ARRAY_FILTER_USE_BOTH ) === [] );
+$prefixes = array_map( static fn( string $key ): string => (string) preg_replace( '~^\[\[(.*/)[^/]+\]\]$~', '$1', $key ), array_keys( $unit['en_US'] ) );
+check( 'the page publishes the prefix of each key the unit brings to the script while the feature is on, and with it off the page publishes none of them',
+	array_diff( $prefixes, (array) ( $on['./nino/jstext/keys'] ?? [] ) ) === [] && array_intersect( $prefixes, (array) ( $off['./nino/jstext/keys'] ?? [] ) ) === [] );
+
+// The sizes: the script and the stylesheet are part of every page of the site, so they have a ceiling that was measured. The ceilings hold the whole of the round that brings the way back to the top, the arrow
+// below a section and the curtain: the script was measured at 5.9 KB with the first of them and the stylesheet at 3.7 KB
+check( 'the script stays within 7168 bytes and the stylesheet within 5120', filesize( $dir. '/assets/reveal.js' ) <= 7168 && filesize( $dir. '/assets/reveal.css' ) <= 5120 );
 
 ninoDone( $on );

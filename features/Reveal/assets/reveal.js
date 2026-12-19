@@ -13,8 +13,45 @@
 
 	function init() {
 
-		var root = document.documentElement, style = getComputedStyle( root ), preview = root.getAttribute( 'data-nino-preview' ), io, found = [], moved = [], play = false;
+		var root = document.documentElement, style = getComputedStyle( root );
 		var value = function( name ) { return style.getPropertyValue( '--page-' + name ).trim() };
+
+		// The button comes after the measures of the movement: a read after its write would lay the page out twice
+		movement( root, value );
+		if( value( 'reveal-top' ) === 'button' )
+			toTop( value );
+	}
+
+	// A button below the first screen, in a preview too (nothing moves until it is clicked); with no published word it would have no name, so there is none
+	function toTop( value ) {
+
+		var label = Nino.content.getText( '/feature/reveal/top/label' ), button = document.createElement( 'button' ), main = document.getElementById( 'nino-main' ) || document.body;
+		var sync = function() { var off = window.scrollY <= window.innerHeight; if( button.hidden !== off ) button.hidden = off };
+
+		if( label === '' )
+			return;
+
+		button.type = 'button';
+		button.className = 'reveal-top';
+		button.hidden = true;
+		button.title = label;
+		button.setAttribute( 'aria-label', label );
+		// The attributes are the style of the chevron, so that no selector of the stylesheet reaches into it
+		button.innerHTML = '<svg viewBox="0 0 24 24" width="100%" height="100%" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m6 15 6-6 6 6"/></svg>';
+		button.addEventListener( 'click', function() {
+			// The focus goes first, for the button is gone when a smooth scroll ends; the body stands in for a template that has no #nino-main
+			main.setAttribute( 'tabindex', '-1' );
+			main.focus( { preventScroll: true } );
+			window.scrollTo( { top: 0, behavior: matchMedia( '(prefers-reduced-motion: reduce)' ).matches || parseFloat( value( 'motion' ) ) === 0 ? 'instant' : 'smooth' } );
+		} );
+		document.body.appendChild( button );
+		window.addEventListener( 'scroll', sync, { passive: true } );
+		sync();
+	}
+
+	function movement( root, value ) {
+
+		var preview = root.getAttribute( 'data-nino-preview' ), io, found = [], moved = [], play = false;
 		var fold = function() {
 			var to = document.getElementById( decodeURIComponent( location.hash.slice( 1 ) ) );
 			return window.scrollY + window.innerHeight + ( to === null ? 0 : Math.max( 0, to.getBoundingClientRect().top ) );

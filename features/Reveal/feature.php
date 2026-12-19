@@ -17,13 +17,17 @@ $header = [
 	'none'		=> [ 'de_DE' => 'Bleibt', 'en_US' => 'Stays' ],
 	'shrink'	=> [ 'de_DE' => 'Schrumpft', 'en_US' => 'Shrinks' ],
 ];
+$top = [
+	'none'		=> [ 'de_DE' => 'Kein', 'en_US' => 'None' ],
+	'button'	=> [ 'de_DE' => 'Knopf', 'en_US' => 'Button' ],
+];
 
 return [
 	'key'					=> 'reveal',
 	'name'				=> [ 'en_US' => 'Reveal', 'de_DE' => 'Bewegung' ],
 	'description'	=> [
-		'en_US' => 'Reveal moves the images, the columns and the titles of sections into view as the page scrolls, lets the picture of a section drift slower than the page and lets a header that stays at the top shrink as the page scrolls. The movement, its pace and the delay between columns are tokens of the page, so a theme sets them and each can be switched off. Nothing fades in on the first screen, and everything stands still for a visitor who asked for less motion or prints the page.',
-		'de_DE' => 'Bewegung lässt Bilder, Spalten und Titel von Abschnitten ins Bild kommen, während die Seite gerollt wird, das Bild eines Abschnitts langsamer wandern als die Seite und einen Kopf, der oben bleibt, beim Rollen schrumpfen. Die Bewegung, ihr Tempo und der Abstand zwischen den Spalten sind Tokens der Seite, ein Theme stellt sie also ein, und jede lässt sich ausschalten. Auf dem ersten Bildschirm wird nichts eingeblendet, und alles steht still bei Besuchern, die weniger Bewegung eingestellt haben oder die Seite drucken.',
+		'en_US' => 'Reveal moves the images, the columns and the titles of sections into view as the page scrolls, lets the picture of a section drift slower than the page and lets a header that stays at the top shrink as the page scrolls. A button can take the visitor back to the top of the page. The movement, its pace and the delay between columns are tokens of the page, so a theme sets them and each can be switched off. Nothing fades in on the first screen, and everything stands still for a visitor who asked for less motion or prints the page.',
+		'de_DE' => 'Bewegung lässt Bilder, Spalten und Titel von Abschnitten ins Bild kommen, während die Seite gerollt wird, das Bild eines Abschnitts langsamer wandern als die Seite und einen Kopf, der oben bleibt, beim Rollen schrumpfen. Ein Knopf kann die Besucher zurück an den Anfang der Seite bringen. Die Bewegung, ihr Tempo und der Abstand zwischen den Spalten sind Tokens der Seite, ein Theme stellt sie also ein, und jede lässt sich ausschalten. Auf dem ersten Bildschirm wird nichts eingeblendet, und alles steht still bei Besuchern, die weniger Bewegung eingestellt haben oder die Seite drucken.',
 	],
 	'manual'			=> [
 		'shortcodes' => [],
@@ -44,6 +48,10 @@ return [
 				'en_US' => 'The class that shows an element at once, with no movement: for a focus inside it, a jump to an anchor, a page that is printed and a page restored by the back button.',
 				'de_DE' => 'Die Klasse, die ein Element sofort und ohne Bewegung zeigt: bei Fokus darin, bei einem Sprung zu einem Anker, beim Drucken und wenn die Seite mit „Zurück“ erneut angezeigt wird.',
 			],
+			'reveal-top' => [
+				'en_US' => 'The class of the button the script adds for the token reveal-top: a real button at the bottom right, shown below the first screen, that takes the visitor back to the top.',
+				'de_DE' => 'Die Klasse des Knopfs, den das Skript für das Token reveal-top ergänzt: ein echter Knopf unten rechts, unterhalb des ersten Bildschirms sichtbar, der die Besucher zurück nach oben bringt.',
+			],
 		],
 		'routes' => [],
 		'panel' => [
@@ -59,9 +67,18 @@ return [
 				'en_US' => 'The token reveal-header chooses none or shrink: with shrink a header that stays at the top gets flatter and its logo smaller as the page scrolls.',
 				'de_DE' => 'Das Token reveal-header wählt none oder shrink: Mit shrink wird ein Kopf, der oben bleibt, beim Rollen flacher und sein Logo kleiner.',
 			],
+			'Tokens: back to top' => [
+				'en_US' => 'The token reveal-top chooses none or button: with button a button at the bottom right takes the visitor back to the top of the page.',
+				'de_DE' => 'Das Token reveal-top wählt none oder button: Mit button bringt ein Knopf unten rechts die Besucher zurück an den Anfang der Seite.',
+			],
 		],
 		'callbacks' => [],
-		'install' => [],
+		'install' => [
+			'text/<locale>.php' => [
+				'en_US' => 'Puts the name of the button, [[/feature/reveal/top/label]], into the Text panel.',
+				'de_DE' => 'Bringt den Namen des Knopfs, [[/feature/reveal/top/label]], ins Panel Texte.',
+			],
+		],
 	],
 	// It changes how something already on the page appears, and manages no content of its own - the Features panel files that with the counters and the sliders
 	'category'		=> 'ui',
@@ -72,7 +89,7 @@ return [
 	'data'				=> [],
 	// The stylesheet and the script, into the bundles of the site
 	'assets'			=> [ '/features/Reveal/assets/reveal.css', '/features/Reveal/assets/reveal.js' ],
-	// The seven tokens of the page, named without the key: the page has them as --page-reveal-<name> while the feature is on, and the kernel writes their defaults
+	// The eight tokens of the page, named without the key: the page has them as --page-reveal-<name> while the feature is on, and the kernel writes their defaults
 	'page'				=> [
 		'image'		=> [ 'kind' => 'choice', 'label' => [ 'de_DE' => 'Bilder', 'en_US' => 'Images' ], 'value' => 'rise', 'options' => $words ],
 		'column'	=> [ 'kind' => 'choice', 'label' => [ 'de_DE' => 'Spalten', 'en_US' => 'Columns' ], 'value' => 'rise', 'options' => $words ],
@@ -81,6 +98,7 @@ return [
 		'stagger'	=> [ 'kind' => 'number', 'label' => [ 'de_DE' => 'Spalten nacheinander', 'en_US' => 'Columns one after another' ], 'value' => '1', 'min' => 0, 'max' => 3, 'step' => .5 ],
 		'drift'		=> [ 'kind' => 'choice', 'label' => [ 'de_DE' => 'Bild des Abschnitts', 'en_US' => 'Section picture' ], 'value' => 'none', 'options' => $drift ],
 		'header'	=> [ 'kind' => 'choice', 'label' => [ 'de_DE' => 'Kopf beim Rollen', 'en_US' => 'Header on scroll' ], 'value' => 'none', 'options' => $header ],
+		'top'		=> [ 'kind' => 'choice', 'label' => [ 'de_DE' => 'Nach oben', 'en_US' => 'Back to top' ], 'value' => 'none', 'options' => $top ],
 	],
 	'settings'		=> [],
 ];

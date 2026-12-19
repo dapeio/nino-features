@@ -10,7 +10,12 @@
  *												that a failure while marking leaves the page unmarked.
  *												In the preview of the Theme lab a load that finds
  *												other values than the last one in the tab plays the
- *												movement once for what is in the window.
+ *												movement once for what is in the window. The button
+ *												of the token reveal-top: made for the word button and
+ *												for no other, shown below the first screen, and on a
+ *												click it scrolls to the top, smoothly unless the
+ *												visitor asked for less motion, with the focus on the
+ *												start of the page.
  *
  *												No jsdom, no dependency: the element stand-in the other
  *												feature tests build, with the layout of the page, the
@@ -47,6 +52,10 @@ function check( label, condition ) {
 const source = fs.readFileSync( path.join( __dirname, '../assets/reveal.js' ), 'utf8' );
 const checkout = process.env.NINO_ROOT || path.join( __dirname, '../../..' );
 const kernel = fs.readFileSync( path.join( checkout, '_nino/Nino.js' ), 'utf8' );
+// The name of the button as the unit of the feature brings it: the suite holds the key, the word is the file's
+const unitText = fs.readFileSync( path.join( __dirname, '../install/text/en_US.php' ), 'utf8' );
+const TOP_KEY = '/feature/reveal/top/label';
+const TOP_LABEL = ( new RegExp( "'\\[\\["+ TOP_KEY+ "\\]\\]'\\s*=>\\s*'([^']*)'" ).exec( unitText ) || [ '', '' ] )[1];
 
 /** The compound selectors the script asks with: a tag, classes, one :not( .class ), a list of them */
 function matches( el, selector ) {
@@ -77,6 +86,12 @@ function make( world, tag, classes, options, kids ) {
 		style : { props : {}, setProperty : function( name, value ) { world.log.push( 'write' ); el.style.props[name] = value } },
 		getAttribute : function( name ) { return Object.prototype.hasOwnProperty.call( el.attributes, name ) ? el.attributes[name] : null },
 		hasAttribute : function( name ) { return Object.prototype.hasOwnProperty.call( el.attributes, name ) },
+		// What the button of reveal-top is made with: the stand-in keeps the attributes, the listeners and the focus for the test to read
+		setAttribute : function( name, value ) { el.attributes[name] = String( value ) },
+		listeners : {},
+		addEventListener : function( type, fn ) { ( el.listeners[type] = el.listeners[type] || [] ).push( fn ) },
+		appendChild : function( kid ) { world.log.push( 'write' ); kid.parentNode = el; el.children.push( kid ); return kid },
+		focus : function( options ) { world.focused.push( { el : el, options : options } ); world.log.push( 'focus' ) },
 		contains : function( other ) { return all( el ).indexOf( other ) !== -1 },
 		closest : function( selector ) {
 			for( let at = el; at !== null && at.tag !== undefined; at = at.parentNode )
@@ -142,6 +157,8 @@ function build( world ) {
 		window : e( 'section', 'section-wrap section-wrap--look-window', 'window', 3000, [
 			row( 'window-row', 3000, [ col( 'window-col1', 3000, [ image( 'window-image', 3010 ) ] ), col( 'window-col2', 3000, [ title( 'window-title', 3100 ) ] ) ] ),
 		] ),
+		// The jump target of the page, where the focus goes
+		main : e( 'main', '', 'main', 0, [], 'nino-main' ),
 		goal : e( 'section', 'section-wrap', 'goal', 4000, [ row( 'goal-row', 4000, [ col( 'goal-col', 4000, [ title( 'goal-title', 4050 ), image( 'goal-image', 4100 ) ] ) ] ) ], 'goal' ),
 		// A header and a ticker that stand below the first screen: the header of a page is above it, so only these can show that they are never marked
 		late : e( 'header', 'header-wrap', 'late-header', 5500, [ row( 'late-row', 5500, [ col( 'late-col1', 5500, [ image( 'late-image', 5510 ) ] ), col( 'late-col2', 5500, [ title( 'late-title', 5600 ) ] ) ] ) ] ),
@@ -157,13 +174,13 @@ const WORDS = { 'reveal-image' : 'rise', 'reveal-column' : 'rise', 'reveal-title
 
 /**
  *	The page with the script loaded over it, the window, the observer and the values of the tokens in the hands of the test.
- *	options: { words, reduced, noObserver, attributes, scroll, height, hash, allowErrors, rectFails, addFails, stored, storage }
+ *	options: { words, reduced, noObserver, attributes, scroll, height, hash, allowErrors, rectFails, addFails, stored, storage, label, noMain }
  *	stored is what the tab kept of the last load (the five values as the script writes them), storage 'none', 'get', 'set' or 'access' makes the tab's storage absent or refuse
  */
 function page( options ) {
 
 	const o = options || {};
-	const world = { log : [], rectFails : o.rectFails, addFails : o.addFails, window : null };
+	const world = { log : [], focused : [], rectFails : o.rectFails, addFails : o.addFails, window : null };
 	const tree = build( world );
 	const listeners = {};
 	const observers = [];
@@ -180,10 +197,19 @@ function page( options ) {
 	};
 
 	const html = make( world, 'html', '', { attributes : o.attributes || {} }, [ tree.body ] );
-	const ids = all( html ).filter( function( el ) { return el.id !== undefined } );
+	const ids = all( html ).filter( function( el ) { return el.id !== undefined && ( o.noMain !== true || el.id !== 'nino-main' ) } );
+	const scrolls = [];
+	const heard = [];
 
 	const dc = {
 		readyState : 'complete', documentElement : html,
+		body : tree.body,
+		// The stand-in has what the button is made with: the class is a name that the element keeps as a list
+		createElement : function( tag ) {
+			const el = make( world, tag, '', { name : tag } );
+			Object.defineProperty( el, 'className', { set : function( value ) { el.classes = String( value ).split( ' ' ) } } );
+			return el;
+		},
 		querySelector : function() { return null },
 		querySelectorAll : function( selector ) { return all( tree.body ).filter( function( el ) { return matches( el, selector ) } ) },
 		getElementById : function( id ) { return ids.filter( function( el ) { return el.id === id } )[0] || null },
@@ -194,8 +220,12 @@ function page( options ) {
 		console : console, document : dc, navigator : { userAgent : 'node' },
 		Event : function( type ) { this.type = type },
 		scrollY : o.scroll || 0, innerHeight : o.height || 800,
+		// Nino.js asks for a frame at every scroll, which the stand-in lets go
+		requestAnimationFrame : function() { return 0 },
+		scrollTo : function( options ) { scrolls.push( options ); world.log.push( 'scroll' ) },
+		NinoJstext : o.label === null ? {} : { [TOP_KEY] : o.label === undefined ? TOP_LABEL : o.label },
 		location : { hash : o.hash || '' },
-		addEventListener : function( type, fn ) { ( listeners[type] = listeners[type] || [] ).push( fn ) },
+		addEventListener : function( type, fn, options ) { ( listeners[type] = listeners[type] || [] ).push( fn ); heard.push( { type : type, fn : fn, options : options } ) },
 		dispatchEvent : function() {},
 		setTimeout : function( fn ) { timeouts.push( fn ); return timeouts.length },
 		setInterval : function() { return 1 },
@@ -249,7 +279,9 @@ function page( options ) {
 		guarded( timeouts.shift() );
 
 	const p = {
-		world : world, window : sandbox, kept : kept, reached : reached, html : html, tree : tree, observers : observers, errors : errors, computed : computed, listeners : listeners,
+		world : world, window : sandbox, scrolls : scrolls, heard : heard,
+		// The button of reveal-top, as the script made it: the buttons of the body
+		buttons : function() { return tree.body.children.filter( function( el ) { return el.tag === 'button' && el.name === 'button' && el.classes.indexOf( 'reveal-top' ) !== -1 } ) }, kept : kept, reached : reached, html : html, tree : tree, observers : observers, errors : errors, computed : computed, listeners : listeners,
 		// The events of the page the script listens for, which Nino.js does not
 		listening : function() { return [ 'hashchange', 'pageshow', 'beforeprint', 'focusin' ].filter( function( type ) { return ( listeners[type] || [] ).length > 0 } ) },
 		items : function() { return all( tree.body ).filter( function( el ) { return el.classes.indexOf( 'reveal-item' ) !== -1 } ) },
@@ -436,6 +468,49 @@ check( 'an error while marking the played movement takes the marks back too', ( 
 	const p = page( { attributes : loose, stored : 'x', addFails : function( el, name ) { return name === 'reveal-item' && ++adds === 2 } } );
 	return p.items().length === 0 && p.errors.length === 0;
 } )() );
+
+// --- The button of reveal-top ---------------------------------------------------------------------
+
+const TOP = { 'reveal-top' : 'button' };
+const withButton = page( { words : TOP } );
+const button = withButton.buttons()[0];
+const clicked = function( p ) { if( p.buttons().length === 0 ) return; p.buttons()[0].listeners.click.forEach( function( fn ) { fn( { type : 'click' } ) } ) };
+check( 'the word button makes one real button, of type button, with the class the stylesheet knows, at the end of the body, with a name of its own: the word the unit brings, as the page publishes it',
+	withButton.buttons().length === 1 && button.type === 'button' && TOP_LABEL !== '' && button.attributes['aria-label'] === TOP_LABEL && withButton.tree.body.children[withButton.tree.body.children.length - 1] === button );
+check( 'it carries an icon the visitor sees and the screen reader does not, drawn by the script', button.innerHTML.indexOf( '<svg' ) === 0 && button.innerHTML.indexOf( 'aria-hidden="true"' ) !== -1 );
+check( 'the word none, no word and a word of no meaning make no button, and the page does not listen to the scroll for one',
+	[ 'none', '', 'fade' ].every( function( word ) { const p = page( { words : { 'reveal-top' : word } } ); return p.buttons().length === 0 && ( p.listeners.scroll || [] ).length === ( main.listeners.scroll || [] ).length } ) && main.buttons().length === 0 );
+check( 'a page that has not published the name of the button gets none: a button without a name is of no use to anyone', page( { words : TOP, label : null } ).buttons().length === 0 && page( { words : TOP, label : '' } ).buttons().length === 0 );
+check( 'the button stays hidden within the first screen and is shown below it, and hidden when the page is back near the top: the script sets the attribute, nothing else hides it',
+	button.hidden === true && ( function() {
+		const p = page( { words : TOP, height : 800 } ), b = p.buttons()[0], at = function( y ) { p.window.scrollY = y; p.fire( 'scroll' ); return b.hidden };
+		return at( 800 ) === true && at( 801 ) === false && at( 5000 ) === false && at( 300 ) === true && at( 0 ) === true;
+	} )() );
+check( 'a window of another height moves the line: the button shows when the page has scrolled by more than the window is high', ( function() {
+	const p = page( { words : TOP, height : 500, scroll : 600 } );
+	return p.buttons()[0].hidden === false && page( { words : TOP, height : 500, scroll : 400 } ).buttons()[0].hidden === true;
+} )() );
+check( 'the scroll is heard by the script with a listener that cannot hold it back, and the button is written to the document after every measure of the layout, so that the page is not laid out twice', withButton.listeners.scroll.length === ( main.listeners.scroll || [] ).length + 1
+	&& withButton.heard.filter( function( one ) { return one.type === 'scroll' && one.options !== undefined && one.options.passive === true } ).length === main.heard.filter( function( one ) { return one.type === 'scroll' && one.options !== undefined && one.options.passive === true } ).length + 1 && withButton.world.log.lastIndexOf( 'read' ) < withButton.world.log.indexOf( 'write' ) && withButton.computed.length === 1 );
+
+clicked( withButton );
+check( 'a click scrolls to the top, smoothly, and moves the focus to the start of the page without scrolling: the focus first, since the button is gone when a smooth scroll ends',
+	withButton.scrolls.length === 1 && ( withButton.scrolls[0] || {} ).top === 0 && ( withButton.scrolls[0] || {} ).behavior === 'smooth' && withButton.world.focused.length === 1 && withButton.world.focused[0].el === withButton.by( 'main' )
+	&& ( withButton.world.focused[0].options || {} ).preventScroll === true && withButton.by( 'main' ).attributes.tabindex === '-1' && withButton.world.log.indexOf( 'focus' ) < withButton.world.log.indexOf( 'scroll' ) );
+const stillTop = page( { words : TOP, reduced : true } );
+clicked( stillTop );
+check( 'a visitor who asked for less motion has the button and is taken to the top at once, not smoothly', stillTop.buttons().length === 1 && stillTop.scrolls.length === 1 && ( stillTop.scrolls[0] || {} ).top === 0 && ( stillTop.scrolls[0] || {} ).behavior === 'instant' );
+const stopped = page( { words : Object.assign( { motion : '0s' }, TOP ) } );
+clicked( stopped );
+check( 'a theme that stopped the motion gets the same: at once', ( stopped.scrolls[0] || {} ).behavior === 'instant' && ( function() { const p = page( { words : Object.assign( { motion : '.01s' }, TOP ) } ); clicked( p ); return ( p.scrolls[0] || {} ).behavior === 'smooth' } )() );
+const noMain = page( { words : TOP, noMain : true } );
+let noMainError = null;
+try { clicked( noMain ) } catch( e ) { noMainError = e.message }
+check( 'a page whose template has no #nino-main gets the focus on its body, which the script makes a place focus can go', noMainError === null && noMain.world.focused.length === 1 && noMain.world.focused[0].el === noMain.tree.body && noMain.tree.body.attributes.tabindex === '-1' && noMain.scrolls.length === 1 );
+check( 'the preview has the button too and marks nothing: nothing scrolls until it is clicked', [ 'loose', 'lab', 'builder' ].every( function( word ) {
+	const p = page( { words : TOP, attributes : { 'data-nino-preview' : word } } ); return p.buttons().length === 1 && p.items().length === 0 && p.scrolls.length === 0 && p.world.focused.length === 0 } ) );
+check( 'a browser without an observer and the page of a visitor who asked for less motion have the button as well: it does not depend on the movement', page( { words : TOP, noObserver : true } ).buttons().length === 1 && stillTop.items().length === 0 );
+check( 'the button changes nothing about what is marked: the same ones as without it', withButton.names().join() === main.names().join() );
 
 console.log( '\n'+ checks+ ' checks, '+ failures+ ' failed' );
 
