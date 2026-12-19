@@ -250,6 +250,7 @@ return [
 	'portal-legal.saved' => 'Setting saved.',
 	'portal-legal.saves' => 'Saves this setting.',
 	'portal-legal.title' => 'Legal notice and privacy policy',
+	'portal-style.app' => 'App',
 	'portal-style.bold' => 'Bold',
 	'portal-style.label' => 'Style',
 	'portal-style.note' => 'The style only changes how the portal looks, for all your clients. The layout of the pages stays the same.',

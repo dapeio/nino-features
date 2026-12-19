@@ -230,7 +230,7 @@
 /*	Thread	*/
 
 .crm-mr__box {
-	border: 1px solid var(--crm-line);
+	border: 1px solid var(--crm-card-line);
 	border-radius: var(--crm-radius);
 	background-color: var(--crm-surface);
 }

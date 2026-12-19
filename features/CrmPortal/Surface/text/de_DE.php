@@ -250,6 +250,7 @@ return [
 	'portal-legal.saved' => 'Die Einstellung wurde gespeichert.',
 	'portal-legal.saves' => 'Speichert diese Einstellung.',
 	'portal-legal.title' => 'Impressum und Datenschutz',
+	'portal-style.app' => 'App',
 	'portal-style.bold' => 'Kräftig',
 	'portal-style.label' => 'Stil',
 	'portal-style.note' => 'Der Stil ändert nur das Aussehen des Portals, für alle Deine Kunden. Der Aufbau der Seiten bleibt gleich.',

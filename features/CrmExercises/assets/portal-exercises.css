@@ -44,7 +44,7 @@
 	gap: var(--crm-3);
 	min-height: var(--crm-touch);
 	padding: var(--crm-2) var(--crm-4);
-	border: 1px solid var(--crm-line);
+	border: 1px solid var(--crm-card-line);
 	border-radius: var(--crm-radius-s);
 	background-color: var(--crm-surface);
 	color: var(--crm-ink);
@@ -79,7 +79,7 @@
 
 /*	What is done is on the dimmed surface with its icon and its word; the title keeps its ink	*/
 .crm-ex__row--done .crm-ex__link {
-	border-color: var(--crm-line);
+	border-color: var(--crm-card-line);
 	background-color: var(--crm-surface-2);
 }
 
@@ -194,7 +194,7 @@
 .crm-ex__image-link {
 	display: block;
 	overflow: hidden;
-	border: 1px solid var(--crm-line);
+	border: 1px solid var(--crm-card-line);
 	border-radius: var(--crm-radius-s);
 	background-color: var(--crm-surface-2);
 }
@@ -223,7 +223,7 @@
 	gap: var(--crm-2);
 	min-width: 0;
 	padding: var(--crm-3) var(--crm-4);
-	border: 1px solid var(--crm-line);
+	border: 1px solid var(--crm-card-line);
 	border-radius: var(--crm-radius-s);
 	background-color: var(--crm-surface);
 }
@@ -438,7 +438,7 @@ a.crm-ex__open:focus-visible {
 	min-width: 0;
 	min-height: var(--crm-touch);
 	padding: var(--crm-2) var(--crm-3);
-	border: 1px solid var(--crm-line);
+	border: 1px solid var(--crm-card-line);
 	border-radius: var(--crm-radius-s);
 	background-color: var(--crm-surface);
 	color: var(--crm-ink);

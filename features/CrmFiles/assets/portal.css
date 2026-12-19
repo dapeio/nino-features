@@ -62,7 +62,7 @@
 	max-width: none;
 	margin: 0 0 var(--crm-6);
 	padding: var(--crm-5);
-	border: 1px solid var(--crm-line);
+	border: 1px solid var(--crm-card-line);
 	border-radius: var(--crm-radius);
 	background-color: var(--crm-surface);
 	color: var(--crm-ink);
@@ -209,7 +209,7 @@
 	display: grid;
 	margin: 0;
 	padding: 0;
-	border: 1px solid var(--crm-line);
+	border: 1px solid var(--crm-card-line);
 	border-radius: var(--crm-radius);
 	background-color: var(--crm-surface);
 	color: var(--crm-ink);
@@ -401,7 +401,7 @@
 	align-self: start;
 	margin: 0;
 	padding: 0;
-	border: 1px solid var(--crm-line);
+	border: 1px solid var(--crm-card-line);
 	border-radius: var(--crm-radius);
 	background-color: var(--crm-surface);
 	color: var(--crm-ink);
@@ -564,7 +564,7 @@
 	display: grid;
 	margin: 0;
 	padding: 0;
-	border: 1px solid var(--crm-line);
+	border: 1px solid var(--crm-card-line);
 	border-radius: var(--crm-radius);
 	list-style: none;
 }

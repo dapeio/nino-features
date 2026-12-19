@@ -119,6 +119,7 @@
 .crm-documents__title {
 	min-width: 0;
 	color: var(--crm-ink);
+	font-family: var(--crm-font-title);
 	font-weight: 700;
 	overflow-wrap: anywhere;
 }
@@ -647,7 +648,7 @@
 	gap: var(--crm-2) var(--crm-3);
 	margin: 0;
 	color: var(--crm-ink);
-	font-size: var(--crm-text-xxl);
+	font-size: var(--crm-head-size);
 	font-weight: 700;
 	letter-spacing: -.02em;
 	line-height: 1.2;
