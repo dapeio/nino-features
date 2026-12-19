@@ -13,14 +13,45 @@
 
 	function init() {
 
-		var root = document.documentElement, style = getComputedStyle( root );
+		var root = document.documentElement, style = getComputedStyle( root ), preview = root.getAttribute( 'data-nino-preview' );
 		var value = function( name ) { return style.getPropertyValue( '--page-' + name ).trim() };
+		var play = false, last, sign;
+
+		// The lab loads the preview at each change: other values than the last load play once
+		if( preview === 'loose' )
+			try {
+				last = sessionStorage.getItem( KEY );
+				sign = [ 'image', 'column', 'title', 'pace', 'stagger', 'preload' ].map( function( name ) { return value( 'reveal-' + name ) } ).join( '|' );
+				sessionStorage.setItem( KEY, sign );
+				play = last !== null && last !== sign;
+			}
+			catch( e ) {}
 
 		// The button comes after the measures of the movement: a read after its write would lay the page out twice
-		movement( root, value );
+		movement( root, value, preview, play );
 		if( value( 'reveal-top' ) === 'button' )
 			toTop( value );
-		[].forEach.call( document.querySelectorAll( '.reveal-next' ), function( arrow ) { toNext( arrow, root.getAttribute( 'data-nino-preview' ) !== null, value ) } );
+		[].forEach.call( document.querySelectorAll( '.reveal-next' ), function( arrow ) { toNext( arrow, preview !== null, value ) } );
+		if( [ '', 'none' ].indexOf( value( 'reveal-preload' ) ) === -1 && ( preview === null || play ) )
+			veil( root, play && calm( value ) === false );
+	}
+
+	function calm( value ) {
+
+		return matchMedia( '(prefers-reduced-motion: reduce)' ).matches || parseFloat( value( 'motion' ) ) === 0;
+	}
+
+	// The stylesheet draws the veil from the first frame and ends it by itself; the load ends it sooner, and a changed value in the lab plays it once
+	function veil( root, play ) {
+
+		var end = function() { root.classList.add( 'reveal-loaded' ) };
+
+		if( play )
+			root.classList.add( 'reveal-play' );
+		if( document.readyState === 'complete' )
+			end();
+		else
+			window.addEventListener( 'load', end );
 	}
 
 	// Drawn hidden, for the renderer does not know the next section: it gets its target here. With none it stays hidden, but not in a preview, where the editor has to find it
@@ -41,7 +72,7 @@
 			if( !next.id )
 				arrow.addEventListener( 'click', function( e ) {
 					e.preventDefault();
-					next.scrollIntoView( { behavior: matchMedia( '(prefers-reduced-motion: reduce)' ).matches || parseFloat( value( 'motion' ) ) === 0 ? 'instant' : 'smooth' } );
+					next.scrollIntoView( { behavior: calm( value ) ? 'instant' : 'smooth' } );
 				} );
 		}
 		arrow.hidden = false;
@@ -67,16 +98,16 @@
 			// The focus goes first, for the button is gone when a smooth scroll ends; the body stands in for a template that has no #nino-main
 			main.setAttribute( 'tabindex', '-1' );
 			main.focus( { preventScroll: true } );
-			window.scrollTo( { top: 0, behavior: matchMedia( '(prefers-reduced-motion: reduce)' ).matches || parseFloat( value( 'motion' ) ) === 0 ? 'instant' : 'smooth' } );
+			window.scrollTo( { top: 0, behavior: calm( value ) ? 'instant' : 'smooth' } );
 		} );
 		document.body.appendChild( button );
 		window.addEventListener( 'scroll', sync, { passive: true } );
 		sync();
 	}
 
-	function movement( root, value ) {
+	function movement( root, value, preview, play ) {
 
-		var preview = root.getAttribute( 'data-nino-preview' ), io, found = [], moved = [], play = false;
+		var io, found = [], moved = [];
 		var fold = function() {
 			var to = document.getElementById( decodeURIComponent( location.hash.slice( 1 ) ) );
 			return window.scrollY + window.innerHeight + ( to === null ? 0 : Math.max( 0, to.getBoundingClientRect().top ) );
@@ -91,16 +122,7 @@
 			[].filter.call( document.querySelectorAll( '.reveal-item:not(.reveal-in)' ), function( el ) { return el.getBoundingClientRect().top + window.scrollY < limit } ).forEach( function( el ) { show( el, true ) } );
 		};
 
-		// The lab loads the preview at each change: other values than the last load play once
-		if( preview === 'loose' )
-			try {
-				var last = sessionStorage.getItem( KEY ), sign = [ 'image', 'column', 'title', 'pace', 'stagger' ].map( function( name ) { return value( 'reveal-' + name ) } ).join( '|' );
-				sessionStorage.setItem( KEY, sign );
-				play = last !== null && last !== sign;
-			}
-			catch( e ) {}
-
-		if( typeof IntersectionObserver !== 'function' || matchMedia( '(prefers-reduced-motion: reduce)' ).matches || parseFloat( value( 'motion' ) ) === 0 || ( preview !== null && play === false ) )
+		if( typeof IntersectionObserver !== 'function' || calm( value ) || ( preview !== null && play === false ) )
 			return;
 
 		io = new IntersectionObserver( function( entries ) {

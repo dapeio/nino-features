@@ -44,3 +44,12 @@
 [data-nino-preview] .reveal-next[hidden] { display: grid; }
 /*	a header over the picture makes the section static (Basis): hang the arrow on its anchor	*/
 @supports ( anchor-name: --a ) { .header-wrap--over:has( + main > section:first-child > div:first-child > img ) + * > :first-child > .reveal-next { bottom: calc( anchor( --header-wrap--over bottom ) + var(--reveal-lift) + var(--page-space-3) ); } }
+/*	reveal-preload: the veil is CSS from the first frame (the script runs 40-65 ms after the first paint on a slow line). The rule draws nothing of itself, the keyframes cover the page and end it within 1.5 s, load or no load;
+	the factor is 0 for less motion, motion 0s and a preview, and a page without script has none; the script adds reveal-play for a changed value in the lab and reveal-loaded at load: the fade then starts from what the veil shows	*/
+@media screen and ( scripting: enabled ) {
+	html::before { content: ""; position: fixed; inset: 0; z-index: 9999; pointer-events: none; opacity: 0; background: var(--brand-ground); --reveal-time: calc( 1.5s * var(--reveal-play, var(--reveal-on, sign( var(--page-motion) ))) ); animation-name: var(--page-reveal-preload); animation-duration: var(--reveal-time); animation-timing-function: linear; }
+	.reveal-play { --reveal-play: 1; }
+	.reveal-loaded::before { animation-name: var(--page-reveal-preload), reveal-out; animation-duration: var(--reveal-time), .2s; animation-fill-mode: none, forwards; }
+}
+@keyframes veil { 0%, 80% { opacity: 1; } }
+@keyframes reveal-out { to { opacity: 0; } }

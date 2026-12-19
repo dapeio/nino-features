@@ -16,12 +16,12 @@ check( 'every file the manifest names is a file of the feature', array_filter( $
 
 // The names and the words of the tokens are what a theme and a look write for good: they are pinned as they are
 $page = (array) $manifest['page'];
-check( 'the feature names eight tokens of the page, in this order, and their kinds are three choices, two numbers and three choices', array_keys( $page ) === [ 'image', 'column', 'title', 'pace', 'stagger', 'drift', 'header', 'top' ]
-	&& array_column( $page, 'kind' ) === [ 'choice', 'choice', 'choice', 'number', 'number', 'choice', 'choice', 'choice' ] );
-check( 'the three choices of the entrance offer the same five words, none first, and the picture of a section, the header and the way back to the top each offer none and one word, none first and the start',
+check( 'the feature names nine tokens of the page, in this order, and their kinds are three choices, two numbers and four choices', array_keys( $page ) === [ 'image', 'column', 'title', 'pace', 'stagger', 'drift', 'header', 'top', 'preload' ]
+	&& array_column( $page, 'kind' ) === [ 'choice', 'choice', 'choice', 'number', 'number', 'choice', 'choice', 'choice', 'choice' ] );
+check( 'the three choices of the entrance offer the same five words, none first, and the picture of a section, the header, the way back to the top and the veil each offer none and one word, none first and the start',
 	array_keys( $page['image']['options'] ) === [ 'none', 'fade', 'rise', 'slide', 'unfold' ] && $page['column']['options'] === $page['image']['options'] && $page['title']['options'] === $page['image']['options']
 	&& array_keys( $page['drift']['options'] ) === [ 'none', 'drift' ] && $page['drift']['value'] === 'none' && array_keys( $page['header']['options'] ) === [ 'none', 'shrink' ] && $page['header']['value'] === 'none'
-	&& array_keys( $page['top']['options'] ) === [ 'none', 'button' ] && $page['top']['value'] === 'none' );
+	&& array_keys( $page['top']['options'] ) === [ 'none', 'button' ] && $page['top']['value'] === 'none' && array_keys( $page['preload']['options'] ) === [ 'none', 'veil' ] && $page['preload']['value'] === 'none' );
 check( 'the start of a choice is one of its words, and the start of a number lies within its bounds, on its step',
 	array_filter( $page, static fn( array $token ): bool => $token['kind'] === 'choice' && array_key_exists( $token['value'], $token['options'] ) === false ) === []
 	&& array_filter( $page, static fn( array $token ): bool => $token['kind'] === 'number' && ( $token['min'] >= $token['max'] || $token['step'] <= 0 || (float) $token['value'] < $token['min'] || (float) $token['value'] > $token['max']
@@ -93,7 +93,7 @@ $readRules = static function( string $css, string $in ) use ( &$readRules, &$rul
 };
 $readRules( $sheet, '' );
 $styled = array_values( array_filter( $rules, static fn( array $rule ): bool => str_starts_with( $rule[1], '@' ) === false ) );
-$classes = [ 'reveal-item', 'reveal-image', 'reveal-column', 'reveal-title', 'reveal-in', 'reveal-now', 'reveal-top', 'reveal-next' ];
+$classes = [ 'reveal-item', 'reveal-image', 'reveal-column', 'reveal-title', 'reveal-in', 'reveal-now', 'reveal-top', 'reveal-next', 'reveal-play', 'reveal-loaded' ];
 $ruleOf = static function( string $selector, string $in = '' ) use ( $styled ): string {
 	foreach( $styled as $rule )
 		if( $rule[0] === $in && $rule[1] === $selector )
@@ -123,7 +123,9 @@ $brightRow = array_values( array_filter( $basisSectionRules, static fn( array $r
 $veilSelector = '.section-wrap--veil-bright > .section-wrap-image ~ .reveal-next';
 $previewSelector = '[data-nino-preview] .reveal-next[hidden]';
 $anchorSelector = ( $staticOver[0][1] ?? '' ). ' > .reveal-next';
-$foreign = [ ...$room, $veilSelector, $previewSelector, $anchorSelector, '.section-wrap', '.section-wrap:not( .section-wrap--look-window ) > .section-wrap-image > img', '[data-nino-preview]', $stick, $stick. ' > :not( .header-wrap-image )', $stick. ' .header-logo', $stick. ' > *', $overSelector ];
+$curtain = 'html::before';
+$curtainEnd = '.reveal-loaded::before';
+$foreign = [ ...$room, $curtain, $curtainEnd, $veilSelector, $previewSelector, $anchorSelector, '.section-wrap', '.section-wrap:not( .section-wrap--look-window ) > .section-wrap-image > img', '[data-nino-preview]', $stick, $stick. ' > :not( .header-wrap-image )', $stick. ' .header-logo', $stick. ' > *', $overSelector ];
 $selectors = static fn( string $head ): array => array_map( 'trim', (array) preg_split( '/,(?![^(]*\))/', $head ) );
 check( 'every selector of the stylesheet is made of the classes of the feature, or is one of those that reach the picture of a section or the header, and nothing else, and Basis has the classes of those',
 	$styled !== [] && count( $overBasis ) === 1 && array_filter( $styled, static fn( array $rule ): bool => array_filter( $selectors( $rule[1] ), static fn( string $one ): bool => preg_match( '/^(\.reveal-[a-z]+)+$/', $one ) !== 1 && in_array( $one, $foreign, true ) === false ) !== [] ) === []
@@ -142,10 +144,12 @@ $item = $declared( $ruleOf( '.reveal-item' ) );
 $shown = $declared( $ruleOf( '.reveal-item.reveal-in' ) );
 check( 'a marked element stands paused until it has reveal-in, and with it the animation runs', ( $item['animation-play-state'] ?? '' ) === 'paused' && ( $shown['animation-play-state'] ?? '' ) === 'running' );
 check( 'the class that shows an element at once takes the animation away', preg_match( '/(^|[\s;])animation:\s*none/', $ruleOf( '.reveal-item.reveal-now' ) ) === 1 );
-// The button of reveal-top is the one thing the stylesheet may hide, and only for print: on a screen the script hides it with the attribute hidden, which the kernel's stylesheet answers
+// The button of reveal-top is the one thing of the page the stylesheet may hide, and only for print: on a screen the script hides it with the attribute hidden, which the kernel's stylesheet answers. The veil of
+// reveal-preload is a pseudo-element of the root that no page has: it is invisible in its own rule (opacity 0) and shows by its keyframes alone
 $hiding = static fn( array $rule ): bool => array_intersect( array_keys( $declared( $rule[2] ) ), [ 'opacity', 'visibility', 'display', 'content-visibility', 'clip-path' ] ) !== [];
-check( 'no rule but the keyframes hides anything: none sets opacity, visibility, display, content-visibility or clip-path, so the paused animation is all that hides a marked element, and the one rule that hides the button of reveal-top is a rule of print for that class alone',
-	array_filter( $styled, static fn( array $rule ): bool => $hiding( $rule ) === true && ( $rule[1] !== '.reveal-top' || $rule[0] !== 'print' ) && $rule[1] !== $previewSelector ) === [] && count( array_filter( $styled, $hiding ) ) === 2 );
+check( 'no rule but the keyframes hides anything: none sets opacity, visibility, display, content-visibility or clip-path, so the paused animation is all that hides a marked element, the one rule that hides the button of reveal-top is a rule of print for that class alone, and the one that is invisible of itself is the veil, by opacity and nothing else',
+	array_filter( $styled, static fn( array $rule ): bool => $hiding( $rule ) === true && ( $rule[1] !== '.reveal-top' || $rule[0] !== 'print' ) && $rule[1] !== $previewSelector
+		&& ( $rule[1] !== $curtain || array_values( array_intersect( array_keys( $declared( $rule[2] ) ), [ 'opacity', 'visibility', 'display', 'content-visibility', 'clip-path' ] ) ) !== [ 'opacity' ] ) ) === [] && count( array_filter( $styled, $hiding ) ) === 3 );
 check( 'the duration reads the pace and the motion of the page, and the delay reads the stagger of the page and the place of the column in its row',
 	str_contains( $item['animation-duration'] ?? '', 'var(--page-reveal-pace)' ) === true && str_contains( $item['animation-duration'] ?? '', 'var(--page-motion)' ) === true
 	&& str_contains( $item['animation-delay'] ?? '', 'var(--page-reveal-stagger)' ) === true && str_contains( $item['animation-delay'] ?? '', 'var(--reveal-step' ) === true && str_contains( $item['animation-delay'] ?? '', 'var(--page-motion)' ) === true );
@@ -171,7 +175,7 @@ $picked = $declared( $picture[0][2] ?? '' );
 // With the token at none nothing of the page may change: a rule that reaches a foreign element declares the timelines and the animation and nothing that paints or lays out (custom properties paint nothing)
 $quiet = [ 'view-timeline', 'animation', 'animation-name', 'animation-timeline', 'animation-range', 'animation-timing-function' ];
 check( 'a rule of the stylesheet that reaches an element of Basis declares only timelines and the animation, and the rule of the section declares its timeline and nothing else, so a page with none looks as it did',
-	array_filter( $styled, static fn( array $rule ): bool => preg_match( '/^(\.reveal-[a-z]+)+$/', $rule[1] ) !== 1 && in_array( $rule[1], [ ...$room, $veilSelector, $previewSelector, $anchorSelector ], true ) === false
+	array_filter( $styled, static fn( array $rule ): bool => preg_match( '/^(\.reveal-[a-z]+)+$/', $rule[1] ) !== 1 && in_array( $rule[1], [ ...$room, $veilSelector, $previewSelector, $anchorSelector, $curtain, $curtainEnd ], true ) === false
 		&& array_filter( array_keys( $declared( $rule[2] ) ), static fn( string $property ): bool => in_array( $property, $quiet, true ) === false && str_starts_with( $property, '--' ) === false ) !== [] ) === []
 	&& array_keys( $declared( $section[0][2] ?? '' ) ) === [ 'view-timeline' ] );
 $named = (string) preg_replace( '/^.*view-timeline:(--[\w-]+).*$/s', '$1', $bare( $section[0][2] ?? '' ) );
@@ -349,8 +353,60 @@ check( 'under a header over the picture, where Basis makes the section static, t
 	count( $anchorRule ) === 1 && str_contains( $declared( $anchorRule[0][2] )['bottom'] ?? '', 'anchor('. ( (string) preg_replace( '/^.*anchor-name:\s*(--[\w-]+).*$/s', '$1', $staticOver[0][2] ?? '' ) ). 'bottom)' ) === true
 	&& str_contains( $declared( $anchorRule[0][2] )['bottom'] ?? '', 'var(--reveal-lift' ) === true && str_contains( $bare( $anchorRule[0][0] ), 'supports(anchor-name:' ) === true );
 
+// The veil of reveal-preload: a pseudo-element of the root, fixed over the page, drawn from the first frame by CSS alone (the script runs after the first paint on a slow line, so it cannot set it in time). The rule is invisible of itself and
+// the keyframes of the word cover the page, so that the word none draws nothing, and a load that never comes still shows the page: the length is read from the rule and held to a norm, not written out here
+$curtainWrap = $bare( 'screen and ( scripting: enabled )' );
+$curtainRule = array_values( array_filter( $styled, static fn( array $rule ): bool => $rule[1] === $curtain ) );
+$curtainBody = $declared( $curtainRule[0][2] ?? '' );
+$curtainEndRule = array_values( array_filter( $styled, static fn( array $rule ): bool => $rule[1] === $curtainEnd ) );
+$endBody = $declared( $curtainEndRule[0][2] ?? '' );
+$lengthOf = static fn( string $css ): float => preg_match( '/(?<![\w.-])([\d.]+)(m?s)(?![\w-])/', $css, $length ) === 1 ? (float) $length[1] * ( $length[2] === 'ms' ? .001 : 1 ) : INF;
+$kept = $declared( $ruleOf( '[data-nino-preview]' ) );
+check( 'the veil is one rule for the root and its pseudo-element, in the media of a screen with scripting, and every rule that reaches a ::before of the root is in the same media: print and a page that runs no script have none',
+	count( $curtainRule ) === 1 && $bare( $curtainRule[0][0] ) === $curtainWrap && count( $curtainEndRule ) === 1 && $bare( $curtainEndRule[0][0] ) === $curtainWrap
+	&& array_filter( $styled, static fn( array $rule ): bool => str_contains( $rule[1], '::before' ) === true && $bare( $rule[0] ) !== $curtainWrap ) === [] );
+check( 'the veil is invisible of itself and takes its word from the token of the page, so that none draws nothing, and it never keeps a fill after its animation: what covers is the keyframes alone',
+	( $curtainBody['opacity'] ?? '' ) === '0' && ( $curtainBody['animation-name'] ?? '' ) === 'var(--page-reveal-preload)' && array_key_exists( 'animation-fill-mode', $curtainBody ) === false && array_key_exists( 'animation', $curtainBody ) === false
+	&& in_array( 'none', $keyframes, true ) === false && array_key_exists( 'animation-iteration-count', $curtainBody ) === false );
+check( 'the veil is over the whole page, takes no click and takes its colour from the ground of the page: fixed, all four sides, a layer above the open menu, the viewer and the banner, and no colour is written out',
+	( $curtainBody['position'] ?? '' ) === 'fixed' && ( $curtainBody['inset'] ?? '' ) === '0' && ( $curtainBody['pointer-events'] ?? '' ) === 'none' && ( $curtainBody['content'] ?? '' ) === '""'
+	&& preg_match( '/^var\(--brand-ground\)$/', $curtainBody['background'] ?? '' ) === 1 && preg_match( '/#[0-9a-f]{3,8}\b|\b(?:rgb|hsl|oklch|oklab|lab|lch)a?\(|\b(?:white|black)\b/i', $curtainRule[0][2] ?? '' ) !== 1
+	&& $layer( $curtainBody ) > max( $layer( $button ), $layer( $declared( $banner[0][2] ?? '' ) ), ...array_map( static fn( array $rule ): int => $layer( $declared( $rule[2] ) ), $menus ) ) );
+// The length is one custom property of the rule: the animation reads it, and so does the rule that ends the veil at the load
+$curtainTime = $curtainBody['--reveal-time'] ?? '';
+check( 'the veil lasts a moment: the length the rule gives is at most a second and a half, and the animation takes it, so that a page whose load never comes is bare after that',
+	$lengthOf( $curtainTime ) > 0 && $lengthOf( $curtainTime ) <= 1.5 && ( $curtainBody['animation-duration'] ?? '' ) === 'var(--reveal-time)' && str_starts_with( $endBody['animation-duration'] ?? '', 'var(--reveal-time),' ) === true );
+check( 'the length is multiplied by the factor that is 0 for less motion, motion at 0s and a preview, and that the script sets to 1 with reveal-play for the one run in the Theme lab; the preview sets the factor of the rule to 0',
+	str_contains( $curtainTime, 'var(--page-motion)' ) === true && str_contains( $curtainTime, 'var(--reveal-on' ) === true && str_contains( $curtainTime, 'var(--reveal-play' ) === true && array_keys( $declared( $ruleOf( '.reveal-play', $curtainRule[0][0] ) ) ) === [ '--reveal-play' ]
+	&& ( $declared( $ruleOf( '.reveal-play', $curtainRule[0][0] ) )['--reveal-play'] ?? '' ) === '1' && ( $kept['--reveal-on'] ?? '' ) === '0' );
+// The keyframes of the word: they carry the covering (an opacity above 0) and end bare, so that the page shows when the animation is over
+$veilFrames = '';
+foreach( $rules as $rule )
+	if( $rule[1] === '@keyframes veil' )
+		$veilFrames = $rule[2];
+preg_match_all( '/([^{}]+)\{([^}]*)\}/', $veilFrames, $coverFrames, PREG_SET_ORDER );
+$covers = [];
+foreach( $coverFrames as $frame )
+	foreach( $selectors( $frame[1] ) as $at )
+		$covers[$at] = $declared( $frame[2] );
+$endsAt = array_filter( array_keys( $covers ), static fn( string $at ): bool => in_array( $at, [ '100%', 'to' ], true ) === true );
+check( 'the word of the veil is the name of an animation that covers and ends bare: its keyframes hold nothing but opacity, some frame has more than 0, and no frame at its end keeps the page covered',
+	$covers !== [] && array_filter( $covers, static fn( array $body ): bool => array_keys( $body ) !== [ 'opacity' ] ) === [] && max( array_map( static fn( array $body ): float => (float) $body['opacity'], $covers ) ) > 0
+	&& array_filter( $endsAt, static fn( string $at ): bool => (float) $covers[$at]['opacity'] > 0 ) === [] && in_array( 'veil', array_keys( $page['preload']['options'] ), true ) === true );
+$outKeys = '';
+foreach( $rules as $rule )
+	if( $rule[1] === '@keyframes reveal-out' )
+		$outKeys = $rule[2];
+$outFrames = preg_match( '/^\s*to\s*\{([^}]*)\}\s*$/', $outKeys, $outFrame ) === 1 ? $declared( $outFrame[1] ) : [];
+$outFills = array_map( 'trim', explode( ',', $endBody['animation-fill-mode'] ?? '' ) );
+check( 'the load fades the veil out from what it shows at that moment: the animation of the end is added after the word of the token, its keyframes name no start, so that they begin where the veil is, and the veil itself takes no fill, only the fade does',
+	array_keys( $outFrames ) === [ 'opacity' ] && (float) ( $outFrames['opacity'] ?? 1 ) === 0.0 && $bare( $endBody['animation-name'] ?? '' ) === 'var(--page-reveal-preload),reveal-out' && $outFills === [ 'none', 'forwards' ]
+	&& $lengthOf( explode( ',', $endBody['animation-duration'] ?? '' )[1] ?? '' ) <= 1.5 );
+check( 'the stylesheet has the class that ends the veil, which the script adds at the load, and the class the script adds in the Theme lab', preg_grep( '/\.reveal-loaded(?![\w-])/', array_column( $styled, 1 ) ) !== [] && preg_grep( '/^\.reveal-play$/', array_column( $styled, 1 ) ) !== [] );
+check( 'with the feature on the bundle carries the veil and with it off the bundle has nothing of it', str_contains( $styles, '@keyframes veil' ) === true && str_contains( $stylesOff, '@keyframes veil' ) === false && str_contains( $stylesOff, 'reveal-out' ) === false );
+
 // The sizes: the script and the stylesheet are part of every page of the site, so they have a ceiling that was measured. The ceilings hold the whole of the round that brings the way back to the top, the arrow
-// below a section and the curtain: the script was measured at 5.9 KB with the first of them and the stylesheet at 3.7 KB
-check( 'the script stays within 7168 bytes and the stylesheet within 5120', filesize( $dir. '/assets/reveal.js' ) <= 7168 && filesize( $dir. '/assets/reveal.css' ) <= 5120 );
+// below a section and the veil with its styles: the script was measured at 5.9 KB with the first of them and the stylesheet at 3.7 KB. The two ceilings cover the way back to the top, the arrow and the veil with the styles it gets next
+check( 'the script stays within 8192 bytes and the stylesheet within 8192', filesize( $dir. '/assets/reveal.js' ) <= 8192 && filesize( $dir. '/assets/reveal.css' ) <= 8192 );
 
 ninoDone( $on );

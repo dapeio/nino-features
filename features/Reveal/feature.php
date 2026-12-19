@@ -21,13 +21,17 @@ $top = [
 	'none'		=> [ 'de_DE' => 'Kein', 'en_US' => 'None' ],
 	'button'	=> [ 'de_DE' => 'Knopf', 'en_US' => 'Button' ],
 ];
+$preload = [
+	'none'		=> [ 'de_DE' => 'Keiner', 'en_US' => 'None' ],
+	'veil'		=> [ 'de_DE' => 'Blende', 'en_US' => 'Veil' ],
+];
 
 return [
 	'key'					=> 'reveal',
 	'name'				=> [ 'en_US' => 'Reveal', 'de_DE' => 'Bewegung' ],
 	'description'	=> [
-		'en_US' => 'Reveal moves the images, the columns and the titles of sections into view as the page scrolls, lets the picture of a section drift slower than the page and lets a header that stays at the top shrink as the page scrolls. A button can take the visitor back to the top of the page, and an arrow at the foot of a section leads to the next one. The movement, its pace and the delay between columns are tokens of the page, so a theme sets them and each can be switched off. Nothing fades in on the first screen, and everything stands still for a visitor who asked for less motion or prints the page.',
-		'de_DE' => 'Bewegung lässt Bilder, Spalten und Titel von Abschnitten ins Bild kommen, während die Seite gerollt wird, das Bild eines Abschnitts langsamer wandern als die Seite und einen Kopf, der oben bleibt, beim Rollen schrumpfen. Ein Knopf kann die Besucher zurück an den Anfang der Seite bringen, und ein Pfeil am Fuß eines Abschnitts führt zum nächsten. Die Bewegung, ihr Tempo und der Abstand zwischen den Spalten sind Tokens der Seite, ein Theme stellt sie also ein, und jede lässt sich ausschalten. Auf dem ersten Bildschirm wird nichts eingeblendet, und alles steht still bei Besuchern, die weniger Bewegung eingestellt haben oder die Seite drucken.',
+		'en_US' => 'Reveal moves the images, the columns and the titles of sections into view as the page scrolls, lets the picture of a section drift slower than the page and lets a header that stays at the top shrink as the page scrolls. A button can take the visitor back to the top of the page, an arrow at the foot of a section leads to the next one, and a veil can cover the page until it has loaded, for a moment at most. The movement, its pace and the delay between columns are tokens of the page, so a theme sets them and each can be switched off. Nothing fades in on the first screen, and everything stands still for a visitor who asked for less motion or prints the page.',
+		'de_DE' => 'Bewegung lässt Bilder, Spalten und Titel von Abschnitten ins Bild kommen, während die Seite gerollt wird, das Bild eines Abschnitts langsamer wandern als die Seite und einen Kopf, der oben bleibt, beim Rollen schrumpfen. Ein Knopf kann die Besucher zurück an den Anfang der Seite bringen, ein Pfeil am Fuß eines Abschnitts führt zum nächsten, und eine Blende kann die Seite verdecken, bis sie geladen ist, höchstens aber einen Augenblick lang. Die Bewegung, ihr Tempo und der Abstand zwischen den Spalten sind Tokens der Seite, ein Theme stellt sie also ein, und jede lässt sich ausschalten. Auf dem ersten Bildschirm wird nichts eingeblendet, und alles steht still bei Besuchern, die weniger Bewegung eingestellt haben oder die Seite drucken.',
 	],
 	'manual'			=> [
 		'shortcodes' => [
@@ -57,6 +61,14 @@ return [
 				'en_US' => 'The class of the button the script adds for the token reveal-top: a real button at the bottom right, shown below the first screen, that takes the visitor back to the top.',
 				'de_DE' => 'Die Klasse des Knopfs, den das Skript für das Token reveal-top ergänzt: ein echter Knopf unten rechts, unterhalb des ersten Bildschirms sichtbar, der die Besucher zurück nach oben bringt.',
 			],
+			'reveal-loaded' => [
+				'en_US' => 'The class the script puts on the root of the page once it has loaded, which fades the veil of the token reveal-preload out at once.',
+				'de_DE' => 'Die Klasse, die das Skript an die Wurzel der Seite setzt, sobald sie geladen ist; damit blendet sich die Blende des Tokens reveal-preload sofort aus.',
+			],
+			'reveal-play' => [
+				'en_US' => 'The class the script puts on the root of the page in the preview of the Theme lab, so that the veil plays once for a changed value.',
+				'de_DE' => 'Die Klasse, die das Skript in der Vorschau des Theme-Labs an die Wurzel der Seite setzt, damit die Blende bei geändertem Wert einmal abgespielt wird.',
+			],
 			'reveal-next' => [
 				'en_US' => 'The class of the arrow of the component reveal-next: a link the script points at the next section and shows, hopping twice unless the visitor asked for less motion.',
 				'de_DE' => 'Die Klasse des Pfeils der Komponente reveal-next: ein Link, den das Skript auf den nächsten Abschnitt richtet und zeigt; er hüpft zweimal, außer bei Besuchern, die weniger Bewegung eingestellt haben.',
@@ -80,6 +92,10 @@ return [
 				'en_US' => 'The token reveal-top chooses none or button: with button a button at the bottom right takes the visitor back to the top of the page.',
 				'de_DE' => 'Das Token reveal-top wählt none oder button: Mit button bringt ein Knopf unten rechts die Besucher zurück an den Anfang der Seite.',
 			],
+			'Tokens: loading screen' => [
+				'en_US' => 'The token reveal-preload chooses none or veil: with veil the page is covered by its background until it has loaded, and for 1.5 seconds at most.',
+				'de_DE' => 'Das Token reveal-preload wählt none oder veil: Mit veil wird die Seite von ihrem Hintergrund verdeckt, bis sie geladen ist, und höchstens 1,5 Sekunden lang.',
+			],
 		],
 		'callbacks' => [],
 		'install' => [
@@ -102,7 +118,7 @@ return [
 	'data'				=> [],
 	// The stylesheet and the script, into the bundles of the site
 	'assets'			=> [ '/features/Reveal/assets/reveal.css', '/features/Reveal/assets/reveal.js' ],
-	// The eight tokens of the page, named without the key: the page has them as --page-reveal-<name> while the feature is on, and the kernel writes their defaults
+	// The nine tokens of the page, named without the key: the page has them as --page-reveal-<name> while the feature is on, and the kernel writes their defaults
 	'page'				=> [
 		'image'		=> [ 'kind' => 'choice', 'label' => [ 'de_DE' => 'Bilder', 'en_US' => 'Images' ], 'value' => 'rise', 'options' => $words ],
 		'column'	=> [ 'kind' => 'choice', 'label' => [ 'de_DE' => 'Spalten', 'en_US' => 'Columns' ], 'value' => 'rise', 'options' => $words ],
@@ -112,6 +128,7 @@ return [
 		'drift'		=> [ 'kind' => 'choice', 'label' => [ 'de_DE' => 'Bild des Abschnitts', 'en_US' => 'Section picture' ], 'value' => 'none', 'options' => $drift ],
 		'header'	=> [ 'kind' => 'choice', 'label' => [ 'de_DE' => 'Kopf beim Rollen', 'en_US' => 'Header on scroll' ], 'value' => 'none', 'options' => $header ],
 		'top'		=> [ 'kind' => 'choice', 'label' => [ 'de_DE' => 'Nach oben', 'en_US' => 'Back to top' ], 'value' => 'none', 'options' => $top ],
+		'preload'	=> [ 'kind' => 'choice', 'label' => [ 'de_DE' => 'Ladeanzeige', 'en_US' => 'Loading screen' ], 'value' => 'none', 'options' => $preload ],
 	],
 	'settings'		=> [],
 ];

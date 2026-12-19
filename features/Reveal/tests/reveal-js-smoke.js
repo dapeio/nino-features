@@ -18,7 +18,10 @@
  *												start of the page. The arrow of reveal-next: shown with the
  *												address of the next section, rolling there on a click
  *												where that section has no id, hidden in the last section,
- *												shown in a preview.
+ *												shown in a preview. The veil of reveal-preload: the script
+ *												puts reveal-loaded on the root at the load and, in the Theme
+ *												lab, reveal-play for a changed value, and never for the word
+ *												none, a preview that plays nothing or the way back.
  *
  *												No jsdom, no dependency: the element stand-in the other
  *												feature tests build, with the layout of the page, the
@@ -182,12 +185,12 @@ function build( world ) {
 	return { body : body, link : link, spread : spread, parts : parts };
 }
 
-const WORDS = { 'reveal-image' : 'rise', 'reveal-column' : 'rise', 'reveal-title' : 'fade', 'reveal-pace' : '4', 'reveal-stagger' : '1', 'motion' : '.15s' };
+const WORDS = { 'reveal-image' : 'rise', 'reveal-column' : 'rise', 'reveal-title' : 'fade', 'reveal-pace' : '4', 'reveal-stagger' : '1', 'reveal-preload' : 'none', 'motion' : '.15s' };
 
 /**
  *	The page with the script loaded over it, the window, the observer and the values of the tokens in the hands of the test.
- *	options: { arrows, words, reduced, noObserver, attributes, scroll, height, hash, allowErrors, rectFails, addFails, stored, storage, label, noMain }
- *	stored is what the tab kept of the last load (the five values as the script writes them), storage 'none', 'get', 'set' or 'access' makes the tab's storage absent or refuse
+ *	options: { loading, arrows, words, reduced, noObserver, attributes, scroll, height, hash, allowErrors, rectFails, addFails, stored, storage, label, noMain }
+ *	stored is what the tab kept of the last load (the six values as the script writes them), storage 'none', 'get', 'set' or 'access' makes the tab's storage absent or refuse
  */
 function page( options ) {
 
@@ -214,7 +217,7 @@ function page( options ) {
 	const heard = [];
 
 	const dc = {
-		readyState : 'complete', documentElement : html,
+		readyState : o.loading === true ? 'interactive' : 'complete', documentElement : html,
 		body : tree.body,
 		// The stand-in has what the button is made with: the class is a name that the element keeps as a list
 		createElement : function( tag ) {
@@ -332,7 +335,7 @@ check( 'a section, a button, the header, the footer and the picture of a window 
 check( 'a ticker copies what it holds, so nothing in it is marked: not a column, an image nor a title, whatever the words say', [ 'ticker-col1', 'ticker-image1', 'ticker-title', 'ticker-image2', 'ticker-title2' ].every( function( n ) { return main.has( main.by( n ), 'reveal-item' ) === false } )
 	&& page( { words : { 'reveal-column' : 'none' } } ).names().every( function( n ) { return n.indexOf( 'ticker' ) === -1 } ) );
 check( 'a column alone in its row is no column: it does not move, and what it holds moves for itself', main.has( main.by( 'single-col' ), 'reveal-item' ) === false && main.has( main.by( 'goal-col' ), 'reveal-item' ) === false && main.has( main.by( 'single-image' ), 'reveal-item' ) === true );
-check( 'the five tokens are read from the page once, at the root', main.computed.length === 1 && main.computed[0] === main.html );
+check( 'the tokens are read from the page once, at the root', main.computed.length === 1 && main.computed[0] === main.html );
 
 main.see( main.by( 'spread2' ), false );
 check( 'an observation that says an element is not in view shows nothing', main.hidden().length === 7 );
@@ -443,14 +446,14 @@ check( 'focus in a marked element shows it, focus in an element that is not mark
 
 // --- The preview of the Theme lab plays the movement once, when a value has changed ---------------
 
-// What the script keeps of the five values: the words and the numbers as the page has them, in the order of the tokens, trimmed
-const SIGN = [ 'reveal-image', 'reveal-column', 'reveal-title', 'reveal-pace', 'reveal-stagger' ].map( function( name ) { return WORDS[name] } ).join( '|' );
+// What the script keeps of the six values: the words and the numbers as the page has them, in the order of the tokens, trimmed
+const SIGN = [ 'reveal-image', 'reveal-column', 'reveal-title', 'reveal-pace', 'reveal-stagger', 'reveal-preload' ].map( function( name ) { return WORDS[name] } ).join( '|' );
 const loose = { 'data-nino-preview' : 'loose' };
-const CHANGED = { 'reveal-image' : 'slide', 'reveal-column' : 'unfold', 'reveal-title' : 'rise', 'reveal-pace' : '2.5', 'reveal-stagger' : '2' };
+const CHANGED = { 'reveal-image' : 'slide', 'reveal-column' : 'unfold', 'reveal-title' : 'rise', 'reveal-pace' : '2.5', 'reveal-stagger' : '2', 'reveal-preload' : 'veil' };
 const keptOf = function( p ) { return p.kept['nino-reveal'] };
 
 const first = page( { attributes : loose } );
-check( 'the first load of the preview in a tab marks nothing, and the tab keeps the five values for the next load', first.items().length === 0 && keptOf( first ) === SIGN );
+check( 'the first load of the preview in a tab marks nothing, and the tab keeps the six values for the next load', first.items().length === 0 && keptOf( first ) === SIGN );
 const same = page( { attributes : loose, stored : SIGN } );
 check( 'a load with the values of the last one marks nothing: the preview of the Builder and any other change in the Theme lab stay still', same.items().length === 0 && keptOf( same ) === SIGN );
 
@@ -462,10 +465,10 @@ check( '...the columns carry their place in the row, so that the movement of the
 check( '...and the tab keeps the new values, so that the next load of the same ones is still', keptOf( played ) === SIGN );
 check( '...nothing is left that waits to be shown: the observer holds no element', played.observers[0].observed.length === 0 );
 check( 'a window scrolled down plays what is in it, and what the window does not show is not marked', page( { attributes : loose, stored : SIGN.replace( '|4|', '|3|' ), scroll : 2000 } ).names().join() === 'single-title,single-image' );
-check( 'any one of the five values, changed, plays the movement', Object.keys( CHANGED ).every( function( name ) {
+check( 'any one of the six values, changed, plays the movement', Object.keys( CHANGED ).every( function( name ) {
 	const words = Object.assign( {}, WORDS ); words[name] = CHANGED[name];
 	return page( { attributes : loose, words : words, stored : SIGN } ).items().length === 4 && page( { attributes : loose, words : words, stored : SIGN } ).hidden().length === 0 } ) );
-check( 'a tab that kept something that is no list of the five values plays too', page( { attributes : loose, stored : 'x' } ).items().length === 4 );
+check( 'a tab that kept something that is no list of the six values plays too', page( { attributes : loose, stored : 'x' } ).items().length === 4 );
 check( 'the words of the kinds that are off are not played: a kind that is none stays still', page( { attributes : loose, stored : SIGN.replace( 'rise|rise|fade', 'fade|rise|fade' ), words : { 'reveal-column' : 'none' } } ).names().join() === 'hero-title,hero-image' );
 check( 'a tab that has no storage, one that refuses to read, one that refuses to write and one that raises an error on the way in all stay still',
 	[ 'none', 'get', 'set', 'access' ].every( function( how ) { const p = page( { attributes : loose, stored : SIGN.replace( '|4|', '|3|' ), storage : how } ); return p.items().length === 0 && p.errors.length === 0 } ) );
@@ -548,6 +551,34 @@ check( 'the arrow is no mark of the movement and adds no listener of its own: th
 	&& arrows.listening().length === 4 && ( arrows.listeners.scroll || [] ).length === ( bare.listeners.scroll || [] ).length && arrows.names().join() === bare.names().join() );
 check( 'a shown arrow is reachable by the keyboard: a link with an address, no tabindex, and it is not hidden - in the page and in a preview', [ arrows, page( { attributes : loose } ) ].every( function( p ) {
 	return [ 'hero-arrow', 'window-arrow' ].every( function( n ) { const a = p.by( n ); return a.tag === 'a' && a.hidden === false && a.hasAttribute( 'href' ) === true && a.hasAttribute( 'tabindex' ) === false } ) } ) );
+
+// --- The veil of reveal-preload ---------------------------------------------------------------------
+
+// The stylesheet draws the veil and takes it away within its own time; the script only ends it at the load, and in the lab plays it once for a changed value. What it writes is two classes on the root
+const VEIL = { 'reveal-preload' : 'veil' };
+const classesOf = function( p ) { return p.html.classes.filter( function( name ) { return name.indexOf( 'reveal-' ) === 0 } ).sort().join() };
+const waiting = page( { words : VEIL, loading : true } );
+check( 'with the word none, no word and a value that is no word the script writes nothing to the root and waits for no load', [ 'none', '' ].every( function( word ) { const p = page( { words : { 'reveal-preload' : word }, loading : true } ); p.fire( 'load' ); return classesOf( p ) === '' && ( p.listeners.load || [] ).length === 0 } )
+	&& classesOf( main ) === '' && ( main.listeners.load || [] ).length === 0 );
+check( 'with a word the script waits for the load, and until it comes the root has no class: the veil ends by itself', classesOf( waiting ) === '' && ( waiting.listeners.load || [] ).length === 1 );
+waiting.fire( 'load' );
+check( 'the load puts reveal-loaded on the root and nothing else, which makes the stylesheet fade the veil out at once', classesOf( waiting ) === 'reveal-loaded' );
+check( 'a page that has loaded before the script runs gets the class at once, with no listener', ( function() { const p = page( { words : VEIL } ); return classesOf( p ) === 'reveal-loaded' && ( p.listeners.load || [] ).length === 0 } )() );
+check( 'the way back brings the page out of the cache without a second veil: the script adds no class and listens for no second load', ( function() {
+	const p = page( { words : VEIL, loading : true } );
+	p.fire( 'load' );
+	p.fire( 'pageshow', { persisted : true } );
+	return classesOf( p ) === 'reveal-loaded' && ( p.listeners.load || [] ).length === 1 && p.listening().join() === 'hashchange,pageshow,beforeprint,focusin';
+} )() );
+const stays = function( o ) { const p = page( Object.assign( { words : VEIL, loading : true }, o ) ); p.fire( 'load' ); return classesOf( p ) === '' && ( p.listeners.load || [] ).length === 0 };
+check( 'in a preview that plays nothing the root is left alone, load or no load: the loose one with the values of the last load, and the others whatever the tab kept', stays( { attributes : loose, stored : SIGN.replace( 'none', 'veil' ) } )
+	&& [ '', 'lab', 'builder' ].every( function( word ) { return stays( { attributes : { 'data-nino-preview' : word }, stored : 'x' } ) } ) );
+const lab = page( { words : VEIL, attributes : loose, stored : SIGN, loading : true } );
+check( 'in the lab a changed value, here the word of the veil itself, plays the veil once: reveal-play at once, reveal-loaded at the load, and the tab keeps the new value',
+	classesOf( lab ) === 'reveal-play' && keptOf( lab ) === SIGN.replace( /none$/, 'veil' ) && ( lab.fire( 'load' ), classesOf( lab ) === 'reveal-loaded,reveal-play' ) );
+check( 'in the lab a visitor who asked for less motion and a theme that stopped it get no reveal-play, which would make the veil last 1.5 s for them', [ { reduced : true }, { words : Object.assign( { motion : '0s' }, VEIL ) } ].every( function( o ) {
+	const p = page( Object.assign( { words : VEIL, attributes : loose, stored : 'x', loading : true }, o ) ); return classesOf( p ).indexOf( 'reveal-play' ) === -1 } ) );
+check( 'the veil changes what is marked in no way: the same elements with it as without it', page( { words : VEIL } ).names().join() === main.names().join() && waiting.names().join() === main.names().join() );
 
 console.log( '\n'+ checks+ ' checks, '+ failures+ ' failed' );
 
