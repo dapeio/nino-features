@@ -657,7 +657,7 @@
 					form.appendChild( el( 'h2', { text: spec.title } ) );
 					form.appendChild( secret.node );
 					form.appendChild( el( 'p', { class: 'state-note', id: 'dlg-note', text: result.note } ) );
-					form.appendChild( el( 'div', { class: 'actions end' }, el( 'button', { type: 'button', class: 'btn primary', text: t( 'dialog.close' ), on: { click: function() { finish( values ) } } } ) ) );
+					form.appendChild( el( 'div', { class: 'actions' }, el( 'button', { type: 'button', class: 'btn', text: t( 'dialog.close' ), on: { click: function() { finish( values ) } } } ) ) );
 					inside( null );
 				} );
 			};
@@ -801,7 +801,7 @@
 				secret === null ? null : secret.node,
 				fields,
 				spec.run === undefined ? null : problem,
-				actions = el( 'div', { class: 'actions end' },
+				actions = el( 'div', { class: spec.link === undefined && spec.close === true ? 'actions' : 'actions dlg-row' },
 					spec.link !== undefined
 						? el( 'a', { class: 'btn primary', href: spec.link.href, target: spec.link.blank === true ? '_blank' : null, rel: spec.link.blank === true ? 'noopener' : null, text: spec.link.text, on: { click: function( event ) {
 							if( spec.link.reload === true ) {
@@ -809,7 +809,7 @@
 								wn.location.reload();
 							}
 						} } } )
-						: spec.close === true ? el( 'button', { type: 'button', class: 'btn primary', text: t( 'dialog.close' ), on: { click: function() { finish( null ) } } } ) : [
+						: spec.close === true ? el( 'button', { type: 'button', class: 'btn', text: t( 'dialog.close' ), on: { click: function() { finish( null ) } } } ) : [
 							no = el( 'button', { type: 'button', class: 'btn', text: spec.no || t( 'dialog.no' ), on: { click: function() { finish( null ) } } } ),
 							yes = el( 'button', { type: 'button', class: 'btn '+ ( spec.danger === true ? 'danger' : 'primary' ), text: spec.yes || t( 'dialog.yes' ), on: { click: accept } } ),
 						] ) );
