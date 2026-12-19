@@ -1,0 +1,23 @@
+{
+	"name": {
+		"de_DE": "Kundengeschichte",
+		"en_US": "Customer story"
+	},
+	"description": {
+		"de_DE": "Ein Bild neben einer kurzen Geschichte aus der Arbeit mit Zitat und Button, darunter drei Zahlen nebeneinander.",
+		"en_US": "A picture beside a short story from the work with a quote and a button, three figures side by side below it."
+	},
+	"category": "trust",
+	"rank": 75,
+	"images": {
+		"picture": {
+			"placeholder": "/nino/placeholder/landscape",
+			"width": 1200,
+			"height": 900,
+			"label": {
+				"de_DE": "Bild zur Geschichte",
+				"en_US": "Picture of the story"
+			}
+		}
+	}
+}
