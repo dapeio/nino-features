@@ -12398,6 +12398,13 @@
 			if( Nino.admin.builder.ready === true && at.panel !== 'builder' )
 				return;
 
+			// The theme lab imports blocks, styles and additions while this panel is off screen, and sends no word the panel could hear (the lab is not touched from here, and
+			// touch() of the shell has no kind for blocks). Whatever is held of the theme - the list of the blocks and the pictures of them - is dropped each time the shell shows
+			// the panel, and asked for at the next Insert block. The page that is open stays: its tree, its texts, its undo and its selection are not read from the theme here.
+			// Measured with the surface suite: a block the lab added is missing from the dialog after the return, and the dialog asks nothing while the panel stays on screen
+			S.catalog = null;
+			S.tiles = {};
+
 			const proceed = function() { Nino.admin.builder.follow() };
 
 			if( Nino.admin.builder.ready === false ) {

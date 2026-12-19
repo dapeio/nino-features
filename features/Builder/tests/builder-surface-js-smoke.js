@@ -3484,4 +3484,52 @@ check( 'the words of the panel and of the workbench the checks compare with are 
 	} )() );
 }
 
+// --- the catalogue of the dialog Insert block follows the blocks of the theme when the panel is shown -------------------
+{
+	const entry = function( key ) { return { key : key, name : key, description : key, group : 'content', origin : { label : 'x' }, own : false, variants : [], hint : null, off : null } };
+	const keysOf = function( dialog ) { return findAll( dialog, function( el ) { return el.dataset !== undefined && el.dataset.block !== undefined } ).map( function( el ) { return el.dataset.block } ).join() };
+
+	/** Press Insert block behind the first block of the outline, answer the request for the blocks with the keys given (none is asked where the panel holds the list), and say what the dialog shows */
+	const press = function( w, served ) {
+
+		const row = findAll( w.view, function( el ) { return el.tagName === 'LI' && el.dataset.id === 'hero' } )[0];
+		const button = findAll( row, function( el ) { return el.tagName === 'BUTTON' && el.dataset.key === 'insert' } )[0];
+		fire( button, 'click' );
+
+		const asked = w.requests.filter( function( request ) { return request.action === 'builder/blocks' } ).length;
+
+		while( w.requests.length > 0 ) {
+
+			const request = w.requests[0];
+
+			if( request.action === 'builder/blocks' )
+				w.reply( 200, { categories : [ 'content' ], blocks : served.map( entry ) } );
+			else
+				w.serve();
+		}
+
+		const dialog = w.dialogs[w.dialogs.length - 1];
+		const shown = keysOf( dialog );
+
+		fire( dialog, 'close' );
+
+		return { asked : asked, shown : shown, dialogs : w.dialogs.length };
+	};
+
+	const w = opened();
+	const first = press( w, [ 'one' ] );
+	const kept = press( w, [ 'one', 'two' ] );
+
+	// The theme lab imports a block while the builder is off screen; the shell shows the builder with the page as it was left
+	w.panel.model.state.stamp = 'unsaved-probe';
+	w.panel.showCurrent();
+	w.serve();
+
+	const after = press( w, [ 'one', 'two' ] );
+
+	check( 'L. the dialog Insert block asks for the blocks once while the panel stays on screen', first.asked === 1 && kept.asked === 0 && kept.shown === first.shown );
+	check( 'L. the dialog Insert block asks for the blocks when the panel is shown after another one, and draws what was added meanwhile', after.asked === 1 && after.shown === 'one,one,two,two' );
+	check( 'L. the page that is open stays as it is when the panel is shown: its tree and its stamp are those it was left with', w.panel.model.state.ready === true && w.panel.model.state.stamp === 'unsaved-probe' && w.panel.model.state.top.length > 0 );
+}
+
 done();
