@@ -1,0 +1,7 @@
+[section-wrap id="image-band" ground="base"]
+	[section-row width="wide"]
+		[section-col]
+			[image ~picture ratio="21-9" alt="~alt" caption="~caption"]
+		[/section-col]
+	[/section-row]
+[/section-wrap]

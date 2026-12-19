@@ -1,0 +1,12 @@
+{
+	"contract": "basis@^1.0",
+	"mods": {
+		"section-wrap": {
+			"slim": {
+				"tokens": {
+					"section-wrap.space": "40%"
+				}
+			}
+		}
+	}
+}

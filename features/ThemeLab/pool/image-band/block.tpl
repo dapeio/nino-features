@@ -1,0 +1,7 @@
+[section-wrap id="image-band" ground="base" mod="slim"]
+	[section-row width="full"]
+		[section-col pad="0" bleed]
+			[image ~picture ratio="21-9" alt="~alt"]
+		[/section-col]
+	[/section-row]
+[/section-wrap]

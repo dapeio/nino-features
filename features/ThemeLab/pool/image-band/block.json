@@ -1,0 +1,80 @@
+{
+	"name": {
+		"de_DE": "Bildband",
+		"en_US": "Picture band"
+	},
+	"description": {
+		"de_DE": "Ein Bild über die ganze Breite, mit Bildunterschrift, zwei oder drei Bilder nebeneinander oder ein Bild, das beim Rollen stehen bleibt, mit einer Zeile darüber. In der Vorschau zeigt das stehende Bild den Ruhezustand.",
+		"en_US": "A picture across the full width, with a caption, two or three pictures side by side, or a picture that stays in place as the page scrolls, with a line over it. In the preview the picture that stays shows its resting state."
+	},
+	"category": "content",
+	"rank": 150,
+	"images": {
+		"picture": {
+			"placeholder": "/nino/placeholder/landscape",
+			"width": 1600,
+			"height": 900,
+			"label": {
+				"de_DE": "Bild",
+				"en_US": "Picture"
+			}
+		},
+		"second": {
+			"placeholder": "/nino/placeholder/landscape",
+			"width": 1200,
+			"height": 1600,
+			"label": {
+				"de_DE": "Zweites Bild",
+				"en_US": "Second picture"
+			}
+		},
+		"beside": {
+			"placeholder": "/nino/placeholder/landscape",
+			"width": 1600,
+			"height": 1200,
+			"label": {
+				"de_DE": "Bild daneben",
+				"en_US": "Picture beside"
+			}
+		},
+		"third": {
+			"placeholder": "/nino/placeholder/landscape",
+			"width": 1200,
+			"height": 1600,
+			"label": {
+				"de_DE": "Drittes Bild",
+				"en_US": "Third picture"
+			}
+		}
+	},
+	"label": {
+		"de_DE": "Ein Bild",
+		"en_US": "One picture"
+	},
+	"variants": {
+		"caption": {
+			"label": {
+				"de_DE": "Mit Bildunterschrift",
+				"en_US": "With a caption"
+			}
+		},
+		"duo": {
+			"label": {
+				"de_DE": "Zwei Bilder",
+				"en_US": "Two pictures"
+			}
+		},
+		"trio": {
+			"label": {
+				"de_DE": "Drei Bilder",
+				"en_US": "Three pictures"
+			}
+		},
+		"window": {
+			"label": {
+				"de_DE": "Stehendes Bild",
+				"en_US": "Picture that stays"
+			}
+		}
+	}
+}

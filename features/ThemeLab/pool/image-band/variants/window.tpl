@@ -1,0 +1,7 @@
+[section-wrap id="image-band" ground="dark" image="~picture" veil="light" height="60" look="window"]
+	[section-row width="narrow"]
+		[section-col align="center"]
+			[section-title ~line tag="h2" size="xl"]
+		[/section-col]
+	[/section-row]
+[/section-wrap]
