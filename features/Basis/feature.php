@@ -104,8 +104,8 @@ return [
 				'de_DE' => 'Die Sprachen des Projekts als Liste oder aufklappbar als Menü mit der aktuellen Sprache im Knopf; show name oder code, collapse never oder always, current ob die aktuelle gelistet wird.',
 			],
 			'[button]' => [
-				'en_US' => 'A link that looks like a button, or a span of the same look where it has no address: href and target self or blank, tone primary, secondary, outline or quiet, size s, m or l, and wide.',
-				'de_DE' => 'Ein Link, der wie ein Button aussieht, oder ohne Adresse ein span in derselben Form: href und target self oder blank, tone primary, secondary, outline oder quiet, size s, m oder l und wide.',
+				'en_US' => 'A link like a button, or a span of that look without an address: href, target self or blank, tone primary, secondary, outline or quiet, size s, m or l, wide, icon, iconPlace start or end.',
+				'de_DE' => 'Ein Link als Button, ohne Adresse ein span in dieser Form: href, target self oder blank, tone primary, secondary, outline oder quiet, size s, m oder l, wide, icon, iconPlace start oder end.',
 			],
 			'[button-group]' => [
 				'en_US' => 'A row of [button]s that stands at the start of its box, or with align center or end in the middle or at the end of it.',
@@ -186,8 +186,8 @@ return [
 				'de_DE' => 'Die Tokens, die die Standard-Teile lesen, gesetzt in Nino.css; ein Projekt dreht sie in assets/style.css.',
 			],
 			'Tokens: button' => [
-				'en_US' => 'Tokens of button: space, space-inline, radius, size, height (also -s, -l), line, weight, transform, tracking (may be negative), fill, text, gradient; of button-group: gap, direction, justify, width.',
-				'de_DE' => 'Tokens von button: space, space-inline, radius, size, height (auch -s, -l), line, weight, transform, tracking (auch negativ), fill, text, gradient; von button-group: gap, direction, justify, width.',
+				'en_US' => 'Tokens of button: space, space-inline, radius, size, height (-s, -l), line, weight, transform, tracking (also < 0), fill, text, gradient, icon-gap; of button-group: gap, direction, justify, width.',
+				'de_DE' => 'Tokens von button: space, space-inline, radius, size, height (-s, -l), line, weight, transform, tracking (auch < 0), fill, text, gradient, icon-gap; von button-group: gap, direction, justify, width.',
 			],
 			'Tokens: footer-wrap / footer-col / footer-logo / footer-legal / footer-nav' => [
 				'en_US' => 'The tokens of footer-wrap: space, size, line; of footer-col: gap; of footer-logo: height, grayscale, opacity; of footer-legal: direction; of footer-nav: direction.',
@@ -210,8 +210,8 @@ return [
 				'de_DE' => 'Die Tokens von header-actions: display zeigt oder verbirgt die Aktionen eines Kopfs, der sie direkt in header-wrap hat (ein Kopf aus Zeilen wird im Theme-Lab geändert), und gap.',
 			],
 			'icons: names' => [
-				'en_US' => 'The names of icon are the options of its attribute name, listed in the builder under Symbol; a name outside that list draws check.',
-				'de_DE' => 'Die Namen von icon sind die Optionen seines Attributs name, im Builder unter Symbol aufgeführt; ein Name außerhalb dieser Liste zeichnet check.',
+				'en_US' => 'The names of icon are the options of its attribute name, listed in the builder under Symbol; a name outside that list draws check, in the icon of a button nothing.',
+				'de_DE' => 'Die Namen von icon sind die Optionen seines Attributs name, im Builder unter Symbol aufgeführt; ein Name außerhalb dieser Liste zeichnet check, als icon eines button nichts.',
 			],
 			'Tokens: icon / text / quote' => [
 				'en_US' => 'The tokens of icon: size, size-s, size-l, size-xl, stroke, colour (follows the ground); of text: size, size-s, size-l, gap, measure, columns; of quote: size, line, gap.',
