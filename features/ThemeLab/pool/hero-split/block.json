@@ -4,8 +4,8 @@
 		"en_US": "Hero: text and picture"
 	},
 	"description": {
-		"de_DE": "Einstieg mit Überschrift, Text und einem Button neben einem Bild. Das Bild steht rechts, links, bis an den Rand oder über einer Zeile mit Partnern. Eine Form zeigt eine Bewertung unter dem Button.",
-		"en_US": "Opening section with a headline, text and a button beside a picture. The picture stands on the right, on the left, to the edge of the window or above a line of partners. One form shows a rating below the button."
+		"de_DE": "Einstieg mit Überschrift, Text und Button neben einem Bild. Das Bild steht rechts, links, bis zum Rand, im Bildschirmrahmen oder über einer Zeile mit Partnern. Eine Form zeigt eine Bewertung.",
+		"en_US": "Opening section with headline, text and button beside a picture. The picture is on the right, left, to the edge, in a screen frame or above a line of partners. One form shows a rating."
 	},
 	"category": "intro",
 	"rank": 40,
@@ -74,6 +74,12 @@
 			"label": {
 				"de_DE": "Mit Bewertung",
 				"en_US": "With rating"
+			}
+		},
+		"screen": {
+			"label": {
+				"de_DE": "Mit Bildschirm",
+				"en_US": "With screen"
 			}
 		}
 	},
