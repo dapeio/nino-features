@@ -13,13 +13,17 @@ $drift = [
 	'none'		=> [ 'de_DE' => 'Steht', 'en_US' => 'Still' ],
 	'drift'		=> [ 'de_DE' => 'Wandert langsamer', 'en_US' => 'Drifts slower' ],
 ];
+$header = [
+	'none'		=> [ 'de_DE' => 'Bleibt', 'en_US' => 'Stays' ],
+	'shrink'	=> [ 'de_DE' => 'Schrumpft', 'en_US' => 'Shrinks' ],
+];
 
 return [
 	'key'					=> 'reveal',
 	'name'				=> [ 'en_US' => 'Reveal', 'de_DE' => 'Bewegung' ],
 	'description'	=> [
-		'en_US' => 'Reveal moves the images, the columns and the titles of sections into view as the page scrolls, and lets the picture of a section drift slower than the page. The movement, its pace and the delay between columns are tokens of the page, so a theme sets them and each can be switched off. Nothing fades in on the first screen, and everything stands still for a visitor who asked for less motion or prints the page.',
-		'de_DE' => 'Bewegung lässt Bilder, Spalten und Titel von Abschnitten ins Bild kommen, während die Seite gerollt wird, und das Bild eines Abschnitts langsamer wandern als die Seite. Die Bewegung, ihr Tempo und der Abstand zwischen den Spalten sind Tokens der Seite, ein Theme stellt sie also ein, und jede lässt sich ausschalten. Auf dem ersten Bildschirm wird nichts eingeblendet, und alles steht still bei Besuchern, die weniger Bewegung eingestellt haben oder die Seite drucken.',
+		'en_US' => 'Reveal moves the images, the columns and the titles of sections into view as the page scrolls, lets the picture of a section drift slower than the page and lets a header that stays at the top shrink as the page scrolls. The movement, its pace and the delay between columns are tokens of the page, so a theme sets them and each can be switched off. Nothing fades in on the first screen, and everything stands still for a visitor who asked for less motion or prints the page.',
+		'de_DE' => 'Bewegung lässt Bilder, Spalten und Titel von Abschnitten ins Bild kommen, während die Seite gerollt wird, das Bild eines Abschnitts langsamer wandern als die Seite und einen Kopf, der oben bleibt, beim Rollen schrumpfen. Die Bewegung, ihr Tempo und der Abstand zwischen den Spalten sind Tokens der Seite, ein Theme stellt sie also ein, und jede lässt sich ausschalten. Auf dem ersten Bildschirm wird nichts eingeblendet, und alles steht still bei Besuchern, die weniger Bewegung eingestellt haben oder die Seite drucken.',
 	],
 	'manual'			=> [
 		'shortcodes' => [],
@@ -51,20 +55,24 @@ return [
 				'en_US' => 'The token reveal-drift chooses none or drift: with drift the picture of a section moves slower than the page.',
 				'de_DE' => 'Das Token reveal-drift wählt none oder drift: Mit drift wandert das Bild eines Abschnitts langsamer als die Seite.',
 			],
+			'Tokens: header' => [
+				'en_US' => 'The token reveal-header chooses none or shrink: with shrink a header that stays at the top gets flatter and its logo smaller as the page scrolls.',
+				'de_DE' => 'Das Token reveal-header wählt none oder shrink: Mit shrink wird ein Kopf, der oben bleibt, beim Rollen flacher und sein Logo kleiner.',
+			],
 		],
 		'callbacks' => [],
 		'install' => [],
 	],
 	// It changes how something already on the page appears, and manages no content of its own - the Features panel files that with the counters and the sliders
 	'category'		=> 'ui',
-	'version'			=> '1.0.1',
+	'version'			=> '1.0.2',
 	'nino'				=> '^2.0',
 	'requires'		=> [ 'basis' ],
 	// Nothing under data/: the feature keeps no record
 	'data'				=> [],
 	// The stylesheet and the script, into the bundles of the site
 	'assets'			=> [ '/features/Reveal/assets/reveal.css', '/features/Reveal/assets/reveal.js' ],
-	// The six tokens of the page, named without the key: the page has them as --page-reveal-<name> while the feature is on, and the kernel writes their defaults
+	// The seven tokens of the page, named without the key: the page has them as --page-reveal-<name> while the feature is on, and the kernel writes their defaults
 	'page'				=> [
 		'image'		=> [ 'kind' => 'choice', 'label' => [ 'de_DE' => 'Bilder', 'en_US' => 'Images' ], 'value' => 'rise', 'options' => $words ],
 		'column'	=> [ 'kind' => 'choice', 'label' => [ 'de_DE' => 'Spalten', 'en_US' => 'Columns' ], 'value' => 'rise', 'options' => $words ],
@@ -72,6 +80,7 @@ return [
 		'pace'		=> [ 'kind' => 'number', 'label' => [ 'de_DE' => 'Tempo', 'en_US' => 'Pace' ], 'value' => '4', 'min' => 1, 'max' => 8, 'step' => .5 ],
 		'stagger'	=> [ 'kind' => 'number', 'label' => [ 'de_DE' => 'Spalten nacheinander', 'en_US' => 'Columns one after another' ], 'value' => '1', 'min' => 0, 'max' => 3, 'step' => .5 ],
 		'drift'		=> [ 'kind' => 'choice', 'label' => [ 'de_DE' => 'Bild des Abschnitts', 'en_US' => 'Section picture' ], 'value' => 'none', 'options' => $drift ],
+		'header'	=> [ 'kind' => 'choice', 'label' => [ 'de_DE' => 'Kopf beim Rollen', 'en_US' => 'Header on scroll' ], 'value' => 'none', 'options' => $header ],
 	],
 	'settings'		=> [],
 ];

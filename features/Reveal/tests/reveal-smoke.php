@@ -16,11 +16,11 @@ check( 'every file the manifest names is a file of the feature', array_filter( $
 
 // The names and the words of the tokens are what a theme and a look write for good: they are pinned as they are
 $page = (array) $manifest['page'];
-check( 'the feature names six tokens of the page, in this order, and their kinds are three choices, two numbers and a choice', array_keys( $page ) === [ 'image', 'column', 'title', 'pace', 'stagger', 'drift' ]
-	&& array_column( $page, 'kind' ) === [ 'choice', 'choice', 'choice', 'number', 'number', 'choice' ] );
-check( 'the three choices of the entrance offer the same five words, none first, and the picture of a section offers none and drift, none first and the start',
+check( 'the feature names seven tokens of the page, in this order, and their kinds are three choices, two numbers and two choices', array_keys( $page ) === [ 'image', 'column', 'title', 'pace', 'stagger', 'drift', 'header' ]
+	&& array_column( $page, 'kind' ) === [ 'choice', 'choice', 'choice', 'number', 'number', 'choice', 'choice' ] );
+check( 'the three choices of the entrance offer the same five words, none first, and the picture of a section and the header each offer none and one word, none first and the start',
 	array_keys( $page['image']['options'] ) === [ 'none', 'fade', 'rise', 'slide', 'unfold' ] && $page['column']['options'] === $page['image']['options'] && $page['title']['options'] === $page['image']['options']
-	&& array_keys( $page['drift']['options'] ) === [ 'none', 'drift' ] && $page['drift']['value'] === 'none' );
+	&& array_keys( $page['drift']['options'] ) === [ 'none', 'drift' ] && $page['drift']['value'] === 'none' && array_keys( $page['header']['options'] ) === [ 'none', 'shrink' ] && $page['header']['value'] === 'none' );
 check( 'the start of a choice is one of its words, and the start of a number lies within its bounds, on its step',
 	array_filter( $page, static fn( array $token ): bool => $token['kind'] === 'choice' && array_key_exists( $token['value'], $token['options'] ) === false ) === []
 	&& array_filter( $page, static fn( array $token ): bool => $token['kind'] === 'number' && ( $token['min'] >= $token['max'] || $token['step'] <= 0 || (float) $token['value'] < $token['min'] || (float) $token['value'] > $token['max']
@@ -55,7 +55,7 @@ ninoWarnings();
 $styles = \Nino\Modules\Assets::stylesheet( $on, '/.cache/style.css' );
 $stylesOff = \Nino\Modules\Assets::stylesheet( $off, '/.cache/style.css' );
 $kernel = array_keys( \Nino\Components::PAGE );
-check( 'with the feature on the page has the six tokens behind those of the kernel, as --page-reveal-<name>', array_keys( \Nino\Components::page( $on ) ) === [ ...$kernel, ...array_map( static fn( string $name ): string => '--page-reveal-'. $name, array_keys( $page ) ) ] );
+check( 'with the feature on the page has the seven tokens behind those of the kernel, as --page-reveal-<name>', array_keys( \Nino\Components::page( $on ) ) === [ ...$kernel, ...array_map( static fn( string $name ): string => '--page-reveal-'. $name, array_keys( $page ) ) ] );
 check( 'the entries of the tokens are what the manifest says: kind, label and value', array_map( static fn( string $name ): array => array_intersect_key( \Nino\Components::page( $on )['--page-reveal-'. $name], [ 'kind' => 1, 'label' => 1, 'value' => 1 ] ), array_keys( $page ) )
 	=== array_map( static fn( array $token ): array => array_intersect_key( $token, [ 'kind' => 1, 'label' => 1, 'value' => 1 ] ), array_values( $page ) ) );
 check( 'with the feature on the style bundle gives each token its value without a theme: one line in the rule of the page, written by the kernel',
@@ -99,13 +99,24 @@ $ruleOf = static function( string $selector, string $in = '' ) use ( $styled ): 
 			return $rule[2];
 	return '';
 };
-// The picture of a section drifts, which names the classes of Basis that draw it: the box, its window form and the picture box. Those, the img inside and a preview are the only selectors besides the classes of the feature,
-// and Basis has each class
+// The picture of a section drifts and a header that stays at the top shrinks, which names the classes of Basis that draw them. Those, the img inside, a preview and the rule of over are the only selectors besides
+// the classes of the feature, and Basis has each class. The rule of over is the rule of Basis with one more class: it is read from there
 $basisCss = (string) file_get_contents( dirname( __DIR__, 2 ). '/Basis/groups/section/part/part.css' );
-$foreign = [ '.section-wrap', '.section-wrap:not( .section-wrap--look-window ) > .section-wrap-image > img', '[data-nino-preview]' ];
-check( 'every selector of the stylesheet is made of the classes of the feature, or is one of the three that reach the picture of a section, and nothing else, and Basis has the classes of those',
-	$styled !== [] && array_filter( $styled, static fn( array $rule ): bool => preg_match( '/^(\.reveal-[a-z]+)+$/', $rule[1] ) !== 1 && in_array( $rule[1], $foreign, true ) === false ) === []
-	&& array_filter( [ 'section-wrap', 'section-wrap--look-window', 'section-wrap-image' ], static fn( string $class ): bool => preg_match( '/\.'. $class. '(?![\w-])/', $basisCss ) !== 1 ) === [] );
+$basisHeader = (string) file_get_contents( dirname( __DIR__, 2 ). '/Basis/groups/header/part/part.css' );
+$ownRules = $rules;
+$rules = [];
+$readRules( $basisHeader, '' );
+$basisRules = $rules;
+$rules = $ownRules;
+$overBasis = array_values( array_filter( $basisRules, static fn( array $rule ): bool => str_contains( $rule[1], 'header-wrap--over' ) === true && str_contains( $rule[2], 'animation-timeline' ) === true ) );
+$overSelector = '.header-wrap'. ( $overBasis[0][1] ?? '' );
+$stick = '.header-wrap--sticky:not( :has( [open] ) )';
+$foreign = [ '.section-wrap', '.section-wrap:not( .section-wrap--look-window ) > .section-wrap-image > img', '[data-nino-preview]', $stick, $stick. ' > :not( .header-wrap-image )', $stick. ' .header-logo', $stick. ' > *', $overSelector ];
+$selectors = static fn( string $head ): array => array_map( 'trim', (array) preg_split( '/,(?![^(]*\))/', $head ) );
+check( 'every selector of the stylesheet is made of the classes of the feature, or is one of those that reach the picture of a section or the header, and nothing else, and Basis has the classes of those',
+	$styled !== [] && count( $overBasis ) === 1 && array_filter( $styled, static fn( array $rule ): bool => array_filter( $selectors( $rule[1] ), static fn( string $one ): bool => preg_match( '/^(\.reveal-[a-z]+)+$/', $one ) !== 1 && in_array( $one, $foreign, true ) === false ) !== [] ) === []
+	&& array_filter( [ 'section-wrap', 'section-wrap--look-window', 'section-wrap-image' ], static fn( string $class ): bool => preg_match( '/\.'. $class. '(?![\w-])/', $basisCss ) !== 1 ) === []
+	&& array_filter( [ 'header-wrap', 'header-wrap--sticky', 'header-wrap--over', 'header-wrap-image' ], static fn( string $class ): bool => preg_match( '/\.'. $class. '(?![\w-])/', $basisHeader ) !== 1 ) === [] && preg_match( '/\.header-logo(?![\w-])/', $basisHeader ) === 1 );
 check( 'there is a rule for each class the script sets, and the classes the stylesheet uses are those', array_filter( $classes, static fn( string $class ): bool => preg_grep( '/\.'. $class. '(?![\w-])/', array_column( $styled, 1 ) ) === [] ) === []
 	&& array_diff( array_unique( (array) preg_match_all( '/\.(reveal-[a-z]+)/', implode( ' ', array_column( $styled, 1 ) ), $used ) === false ? [] : $used[1] ), $classes ) === [] );
 $declared = static function( string $body ): array {
@@ -132,14 +143,15 @@ check( 'every word of the choices but none is the name of an animation of the st
 
 // The picture of a section: it moves slower than the page only where a browser has the timelines, on a screen, off a window, and by an amount that is nothing for less motion, a preview and a theme that stopped motion
 $bare = static fn( string $css ): string => (string) preg_replace( '/\s+/', '', $css );
-$timed = array_values( array_filter( $styled, static fn( array $rule ): bool => preg_match( '/(animation|view)-timeline/', $rule[2] ) === 1 ) );
+$headed = static fn( array $rule ): bool => str_contains( $rule[1], 'header-wrap' ) === true;
+$timed = array_values( array_filter( $styled, static fn( array $rule ): bool => preg_match( '/(animation|view)-timeline/', $rule[2] ) === 1 && $headed( $rule ) === false ) );
 check( 'a rule gives a timeline only on a screen and only where the browser has timelines: both wrap every such rule, so print and a browser without them show a plain picture',
 	count( $timed ) === 2 && array_filter( $timed, static fn( array $rule ): bool => str_starts_with( $rule[0], 'screen' ) === false || preg_match( '/^screen supports \(\s*animation-timeline\s*:\s*[a-z-]+\(\)\s*\)$/', $rule[0] ) !== 1 ) === [] );
 $picture = array_values( array_filter( $timed, static fn( array $rule ): bool => str_contains( $rule[1], '> img' ) === true ) );
 $section = array_values( array_filter( $timed, static fn( array $rule ): bool => str_contains( $rule[1], '> img' ) === false ) );
 $picked = $declared( $picture[0][2] ?? '' );
 // With the token at none nothing of the page may change: a rule that reaches a foreign element declares the timelines and the animation and nothing that paints or lays out (custom properties paint nothing)
-$quiet = [ 'view-timeline', 'animation', 'animation-name', 'animation-timeline' ];
+$quiet = [ 'view-timeline', 'animation', 'animation-name', 'animation-timeline', 'animation-range', 'animation-timing-function' ];
 check( 'a rule of the stylesheet that reaches an element of Basis declares only timelines and the animation, and the rule of the section declares its timeline and nothing else, so a page with none looks as it did',
 	array_filter( $styled, static fn( array $rule ): bool => preg_match( '/^(\.reveal-[a-z]+)+$/', $rule[1] ) !== 1
 		&& array_filter( array_keys( $declared( $rule[2] ) ), static fn( string $property ): bool => in_array( $property, $quiet, true ) === false && str_starts_with( $property, '--' ) === false ) !== [] ) === []
@@ -170,6 +182,46 @@ check( 'a preview sets the factor to 0 and the kernel sets the motion of the pag
 check( 'with the feature on the bundle carries the drift of the picture and with it off the bundle has nothing of it', str_contains( $styles, '@keyframes drift' ) === true && str_contains( $styles, '--reveal-drift' ) === true
 	&& str_contains( $stylesOff, 'drift' ) === false );
 
+// The header: a header that stays at the top (sticky) shrinks by transforms alone, and only where the picture of a section may drift: on a screen, where the browser has the timelines, with no menu open
+$headRules = array_values( array_filter( $styled, $headed ) );
+$wrapsOf = static function( string $in ) use ( $bare ): array {
+	$wraps = array_map( $bare, explode( ' supports ', $in ) );
+	sort( $wraps );
+	return $wraps;
+};
+$animated = array_values( array_filter( $headRules, static fn( array $rule ): bool => array_key_exists( 'animation-name', $declared( $rule[2] ) ) === true ) );
+check( 'every rule of the header names its element with the class of a sticky header, so a header that is not sticky is never touched, and a rule that moves the children of the header leaves out its picture',
+	count( $headRules ) === 4 && array_filter( $headRules, static fn( array $rule ): bool => array_filter( $selectors( $rule[1] ), static fn( string $one ): bool => str_contains( $one, '.header-wrap--sticky' ) === false ) !== [] ) === []
+	&& array_filter( $animated, static fn( array $rule ): bool => array_filter( $selectors( $rule[1] ), static fn( string $one ): bool => str_contains( $one, $stick. ' > ' ) === true && str_contains( $one, $stick. ' > :not( .header-wrap-image )' ) === false ) !== [] ) === [] );
+check( 'every selector of the rules of the header has the condition that no menu is open (an open menu makes the header fixed, and then nothing moves)',
+	array_filter( $headRules, static fn( array $rule ): bool => array_filter( $selectors( $rule[1] ), static fn( string $one ): bool => str_contains( $one, ':not( :has( [open] ) )' ) === false ) !== [] ) === [] );
+check( 'every rule that animates the header is wrapped by the media screen and by the support of the timelines, so print and a browser without them show a plain header',
+	count( $animated ) === 2 && array_filter( $animated, static fn( array $rule ): bool => str_starts_with( $rule[0], 'screen' ) === false || str_contains( $bare( $rule[0] ), 'supports(animation-timeline:scroll())' ) === false ) === [] );
+$general = array_values( array_filter( $animated, static fn( array $rule ): bool => str_contains( $rule[1], 'header-wrap--over' ) === false ) );
+$over = array_values( array_filter( $animated, static fn( array $rule ): bool => str_contains( $rule[1], 'header-wrap--over' ) === true ) );
+$basisOver = $declared( $overBasis[0][2] ?? '' );
+check( 'the header, its children but the picture and its logo take the name of their animation from the token of the page as a longhand after the shorthand, with the timeline of the scroll and a range from the top',
+	count( $general ) === 1 && in_array( $stick, $selectors( $general[0][1] ), true ) === true && in_array( $stick. ' .header-logo', $selectors( $general[0][1] ), true ) === true && in_array( $stick. ' > :not( .header-wrap-image )', $selectors( $general[0][1] ), true ) === true && ( $declared( $general[0][2] )['animation-name'] ?? '' ) === 'var(--page-reveal-header)' && str_contains( $declared( $general[0][2] )['animation'] ?? '', 'var(' ) === false
+	&& array_keys( $declared( $general[0][2] ) ) === [ 'animation', 'animation-name', 'animation-timeline', 'animation-range' ] && ( $declared( $general[0][2] )['animation-timeline'] ?? '' ) === 'scroll()' && preg_match( '/^0[\d.]+rem$/', $declared( $general[0][2] )['animation-range'] ?? '' ) === 1 );
+$overBody = $declared( $over[0][2] ?? '' );
+$overBasisParts = preg_match( '/(?:^|;)\s*animation:\s*(\S+)\s+(\S+)/', $overBasis[0][2] ?? '', $parts ) === 1 ? [ $parts[1], $parts[2] ] : [];
+check( 'with over the header has both animations in a list, over first, with the function and the range of Basis, in the rule of Basis with one more class and in the wrapping of Basis',
+	count( $over ) === 1 && $over[0][1] === $overSelector && $wrapsOf( $over[0][0] ) === $wrapsOf( $overBasis[0][0] ) && count( $overBasisParts ) === 2
+	&& ( $overBody['animation-name'] ?? '' ) === $overBasisParts[0]. ',var(--page-reveal-header)' && str_starts_with( $overBody['animation-timing-function'] ?? '', $overBasisParts[1]. ',' )
+	&& str_starts_with( $overBody['animation-range'] ?? '', ( $basisOver['animation-range'] ?? '' ). ',' ) && ( $basisOver['animation-range'] ?? '' ) !== '' );
+$shrink = '';
+foreach( $rules as $rule )
+	if( $rule[1] === '@keyframes shrink' )
+		$shrink = $rule[2];
+preg_match_all( '/([^{}]+)\{([^}]*)\}/', $shrink, $shrinks, PREG_SET_ORDER );
+$shrunk = [];
+foreach( $shrinks as $frame )
+	foreach( $declared( $frame[2] ) as $property => $value )
+		$shrunk[$property][] = $value;
+check( 'the keyframes of shrink move the header by transforms alone (translate and scale: nothing that changes the layout, so nothing shifts), and every amount is multiplied by the factor that is 0 for less motion, motion at 0s and a preview',
+	$shrunk !== [] && array_keys( $shrunk ) === [ 'translate', 'scale' ] && array_filter( array_merge( ...array_values( $shrunk ) ), static fn( string $value ): bool => str_ends_with( $value, '*'. $factor. ')' ) === false ) === [] );
+check( 'with the feature on the bundle carries the shrink of the header and with it off the bundle has nothing of it', str_contains( $styles, '@keyframes shrink' ) === true && str_contains( $stylesOff, 'shrink' ) === false );
+
 // A theme that sets the tokens of the feature: with the feature on its values are in the stylesheet of the theme, with it off they are left out and named, and the files of the theme
 // still say them, so that the feature finds them when it is switched on
 $words = static fn( string $de, string $en ): array => [ 'de_DE' => $de, 'en_US' => $en ];
@@ -198,6 +250,6 @@ check( 'with the feature off the build leaves the values out of the stylesheet a
 	str_contains( $themeOff['css'], 'reveal' ) === false && array_column( $themeOff['dropped'], 'token' ) === [ 'reveal-image', 'reveal-pace' ] && $themeBack['css'] === $themeOn['css'] );
 
 // The sizes: the script and the stylesheet are part of every page of the site, so they have a ceiling that was measured
-check( 'the script stays within 4096 bytes and the stylesheet within 2048', filesize( $dir. '/assets/reveal.js' ) <= 4096 && filesize( $dir. '/assets/reveal.css' ) <= 2048 );
+check( 'the script stays within 4096 bytes and the stylesheet within 3072', filesize( $dir. '/assets/reveal.js' ) <= 4096 && filesize( $dir. '/assets/reveal.css' ) <= 3072 );
 
 ninoDone( $on );

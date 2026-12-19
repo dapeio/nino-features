@@ -11,13 +11,21 @@
 @keyframes slide { from { opacity: 0; translate: -2rem 0; } }
 @keyframes unfold { from { clip-path: inset( 0 0 100% 0 ); } }
 @media print { .reveal-item { animation: none; } }
-/*	drift: the img is 15% taller than its box and moves by that much (overflow: hidden, so no edge shows) and the section names the timeline, since view() on the img would follow the box and stand still;
-	the amplitude is 0 for less motion and in a preview; the name is a longhand, because a shorthand with var() reads none as the fill mode	*/
+/*	scroll-driven: the name is a longhand (a shorthand with var() reads none as the fill mode), the section names the timeline (view() on the img follows the box), 0 for less motion and a preview	*/
 @media screen {
 	@supports ( animation-timeline: scroll() ) {
 		.section-wrap { view-timeline: --reveal-drift; }
 		.section-wrap:not( .section-wrap--look-window ) > .section-wrap-image > img { animation: linear both; animation-name: var(--page-reveal-drift); animation-timeline: --reveal-drift; }
+		.header-wrap--sticky:not( :has( [open] ) ), .header-wrap--sticky:not( :has( [open] ) ) > :not( .header-wrap-image ), .header-wrap--sticky:not( :has( [open] ) ) .header-logo { animation: linear both; animation-name: var(--page-reveal-header); animation-timeline: scroll(); animation-range: 0 6rem; }
+		.header-wrap--sticky:not( :has( [open] ) ) > * { --reveal-y: -.5; }
+		.header-wrap--sticky:not( :has( [open] ) ) .header-logo { --reveal-y: 0; --reveal-scale: .75; }
+		/*	over: one class more than Basis, which comes later and wins at equal weight	*/
+		@supports ( anchor-name: --a ) {
+			.header-wrap.header-wrap--sticky.header-wrap--over:has( + main > section:first-child > div:first-child > img ):not( :has( [open] ) ) { animation-name: header-wrap--over, var(--page-reveal-header); animation-timing-function: step-end, linear; animation-range: 0 4rem, 0 6rem; }
+		}
 	}
 }
 [data-nino-preview] { --reveal-on: 0; }
 @keyframes drift { from, to { height: calc( 100% + 15% * var(--reveal-on, sign( var(--page-motion) )) ); } from { translate: 0 calc( -100% * 3 / 23 * var(--reveal-on, sign( var(--page-motion) )) ); } }
+/*	shrink: transforms only, CLS 0; the children, not the picture, go back by .6	*/
+@keyframes shrink { to { translate: 0 calc( var(--header-wrap-space) * var(--reveal-y, 1) * -1.2 * var(--reveal-on, sign( var(--page-motion) )) ); scale: calc( 1 - ( 1 - var(--reveal-scale, 1) ) * var(--reveal-on, sign( var(--page-motion) )) ); } }
