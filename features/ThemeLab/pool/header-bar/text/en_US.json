@@ -1,4 +1,5 @@
 {
 	"button": "Contact",
-	"link": "page:/contact"
+	"link": "page:/contact",
+	"notice": "New: advice now also by video call."
 }
