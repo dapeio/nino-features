@@ -9826,6 +9826,50 @@ const pagePart = function( w ) { const files = w.h.admin['theme-lab'].model.stat
 	feat.open( mine, [ 'looks', 'page', 'page', 'regular' ] );
 	check( 'a token of a feature with the key of a switch keeps its label and gets no sentence of the brand', labelOf( feat, 'page/gradient-1' ) === 'Mine' && hintsOf( feat, 'page/gradient-1' ) === 0 && noteHeld( feat, 'page/gradient-1' ) === false );
 
+	// The hint of a token of a feature stands behind the (?) at the name of its field, in every kind a token of the page has: the sentence is in the document, the field is described by it and named by the words alone
+	const SAID = 'What this does, in one sentence.';
+	const kinds = [
+		{ key : 'mine-choice', kind : 'choice', default : 'a', options : [ [ 'a', 'A' ], [ 'b', 'B' ] ] },
+		{ key : 'mine-number', kind : 'number', default : '2', min : 1, max : 8, step : 1 },
+		{ key : 'mine-length', kind : 'length', default : '1rem' },
+		{ key : 'mine-text', kind : 'text', default : '100%' },
+		{ key : 'mine-quiet', kind : 'text', default : '100%' },
+	];
+	const hinted = ANSWER();
+
+	kinds.forEach( function( one ) {
+		hinted.tokens[0].components[0].tokens.push( Object.assign( { token : '--page-'+ one.key, label : 'Own '+ one.key, feature : { key : 'mine', name : 'Mine' } }, one, one.key === 'mine-quiet' ? {} : { hint : SAID } ) );
+	} );
+
+	const helped = world();
+
+	helped.open( hinted, [ 'looks', 'page', 'page', 'regular' ] );
+
+	const helpOf = function( key ) { return findAll( tokenHolder( helped, 'page/'+ key ), function( n ) { return String( n.className ).split(' ').indexOf('nino-admin-help') !== -1 } )[0] };
+	const buttonOf = function( key ) { return findAll( helpOf( key ), function( n ) { return n.tagName === 'BUTTON' } )[0] };
+	const namedBy = function( key ) { return findAll( helped.mount, function( n ) { return n.id === holderOf( helped, 'page/'+ key ).getAttribute('aria-labelledby') } )[0] };
+	const sentenceOf = function( key ) { return findAll( helpOf( key ), function( n ) { return String( n.className ).split(' ').indexOf('nino-admin-help-text') !== -1 } )[0] };
+
+	kinds.filter( function( one ) { return one.key !== 'mine-quiet' } ).forEach( function( one ) {
+
+		const field = holderOf( helped, 'page/'+ one.key );
+
+		check( 'a token of a feature with a hint has the (?) at its name and the sentence in the document, whatever its kind - '+ one.kind, helpOf( one.key ) !== undefined && sentenceOf( one.key ).textContent === SAID && buttonOf( one.key ).getAttribute('aria-expanded') === 'false'
+			&& buttonOf( one.key ).getAttribute('aria-label') === helped.h.ui.format( helped.h.ui.text('/_admin/common/label/help-for'), 'Own '+ one.key ) );
+		check( '...the field is described by the sentence and named by the words of the name alone, the sentence and the (?) are no part of its name', ( field.getAttribute('aria-describedby') ?? '' ).split(' ').indexOf( sentenceOf( one.key ).id ) !== -1
+			&& namedBy( one.key ) !== undefined && findAll( namedBy( one.key ), function( n ) { return n === helpOf( one.key ) } ).length === 0 && namedBy( one.key ).parentNode !== null && findAll( namedBy( one.key ).parentNode, function( n ) { return n === helpOf( one.key ) } ).length === 1 );
+		fire( buttonOf( one.key ), 'click' );
+		check( '...and a press on the (?) opens the sentence and leaves the focus where it was', buttonOf( one.key ).getAttribute('aria-expanded') === 'true' && helpOf( one.key ).dataset.open === 'true' );
+		fire( buttonOf( one.key ), 'click' );
+		// A press on the (?) reaches the box of the name by bubbling: only a press on the words focuses the field
+		buttonOf( one.key ).focus();
+		fire( helpOf( one.key ).parentNode, 'click' );
+		check( '...a press that reaches the box of the name from the (?) does not focus the field, a press on the words does', helped.h.doc.activeElement === buttonOf( one.key ) && ( fire( namedBy( one.key ), 'click' ), helped.h.doc.activeElement === field ) );
+	} );
+
+	check( 'a token of a feature with no hint has no (?) and no sentence, and its field has no description', helpOf('mine-quiet') === undefined && ( holderOf( helped, 'page/mine-quiet' ).getAttribute('aria-describedby') ?? '' ) === '' && namedBy('mine-quiet') !== undefined );
+	check( 'a token of the kernel has none either', findAll( tokenHolder( helped, 'page/radius' ), function( n ) { return String( n.className ).split(' ').indexOf('nino-admin-help') !== -1 } ).length === 0 );
+
 	// The draft is laid over a theme that moved: the list the server answers then has the labels of the kernel, and a style of the page that is opened after it has the switch worded as the lab words it
 	const moreTokens = function() { const held = TOKENS(); held[0].components[0].tokens.push( ...extra ); return held };
 	const adopt = world();

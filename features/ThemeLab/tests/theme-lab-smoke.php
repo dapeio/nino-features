@@ -2187,6 +2187,19 @@ check( '...with the shape of any token of the page: the custom property, the kin
 	$tokens['reveal-image']['token'] === '--page-reveal-image' && $tokens['reveal-image']['kind'] === 'choice' && $tokens['reveal-image']['default'] === 'rise' && array_column( $tokens['reveal-image']['options'], 0 ) === [ 'rise', 'fade' ]
 	&& $tokens['reveal-pace']['default'] === '1' && $tokens['reveal-pace']['min'] === 1 && $tokens['reveal-pace']['max'] === 8 && $tokens['reveal-pace']['step'] === 0.5 );
 
+// The hint of a token of the page: the kernel keeps what a feature declares in the register, so the declaration is set there, as a map of the locales the way a label is
+check( 'a token without a hint carries none', array_filter( $tokens, static fn( array $one ): bool => isset( $one['hint'] ) ) === [] );
+$hint = [ 'de_DE' => 'Wie das Bild eingeblendet wird.', 'en_US' => 'How the picture comes in.' ];
+$app[\Nino\Components::PAGE_LIST]['--page-reveal-image']['hint'] = $hint;
+$tokens = $pageTokens();
+check( 'a token of a feature that has a hint carries it in the language of the session, a token of the same feature that has none carries no key', ( $tokens['reveal-image']['hint'] ?? '' ) === $hint['de_DE'] && $hint['de_DE'] !== $hint['en_US'] && isset( $tokens['reveal-pace']['hint'] ) === false
+	&& array_filter( array_slice( $tokens, 0, -2 ), static fn( array $one ): bool => isset( $one['hint'] ) ) === [] );
+$app[\Nino\Components::PAGE_LIST]['--page-reveal-image']['hint'] = 'One sentence for every language.';
+check( 'a hint that is a plain text is given as it is', ( $pageTokens()['reveal-image']['hint'] ?? '' ) === 'One sentence for every language.' );
+$app[\Nino\Components::PAGE_LIST]['--page-reveal-image']['hint'] = '';
+check( 'an empty hint is no hint', isset( $pageTokens()['reveal-image']['hint'] ) === false );
+unset( $app[\Nino\Components::PAGE_LIST]['--page-reveal-image']['hint'] );
+
 [ $status, $body ] = $pageSave( [ 'radius' => '120%', 'reveal-image' => 'fade', 'reveal-pace' => '2.5' ], $calm );
 check( 'a theme and a look of the page that set tokens of the feature are saved with 200: the part.json has them, the stylesheet has the values of the theme in the rule of the page and the value of the look in the rule of the look',
 	$status === 200 && ( $pagePart()['tokens']['reveal-image'] ?? '' ) === 'fade' && ( $pagePart()['looks']['page']['calm']['tokens']['reveal-image'] ?? '' ) === 'rise' && str_contains( $sheet(), "\t--page-reveal-image: fade;\n\t--page-reveal-pace: 2.5;\n" ) === true

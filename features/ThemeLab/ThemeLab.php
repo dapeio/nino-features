@@ -421,7 +421,7 @@ namespace Nino\Modules {
 		 *
 		 *	@return 	array											[ [ 'group' => 'page' or a group, 'label' => its name, 'contract', 'part', 'components' => [ [ 'component', 'label', 'tokens' => [ token, ... ] ], ... ] ], ... ];
 		 *																	a token is [ 'key' => as part.json names it, 'token' => the custom property, 'label', 'kind', 'default' => what it is without a theme, and 'min', 'max', 'step',
-		 *																	'options' => [ [ word, label ], ... ], 'signed' where its kind has them; a token of the page that a feature brings has 'feature' => [ 'key', 'name' ] ]
+		 *																	'options' => [ [ word, label ], ... ], 'signed' where its kind has them; a token of the page that a feature brings has 'feature' => [ 'key', 'name' ] and, where the feature words one, 'hint' ]
 		 */
 		public static function tokens( array &$appData, string $locale ): array {
 
@@ -667,8 +667,16 @@ namespace Nino\Modules {
 			if( ( $declared['signed'] ?? false ) === true )
 				$one['signed'] = true;
 
-			if( $feature !== null )
+			if( $feature !== null ) {
+
 				$one['feature'] = $feature;
+
+				// The sentence a feature gives its token; the screen shows it behind the (?) at the field
+				$hint = \Nino\Features::localized( $declared['hint'] ?? '', $locale );
+
+				if( $hint !== '' )
+					$one['hint'] = $hint;
+			}
 
 			return $one;
 		}

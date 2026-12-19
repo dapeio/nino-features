@@ -1183,6 +1183,9 @@
 		let field;
 		let input;
 
+		// The hint a feature gives its token of the page stands behind the (?) at the name of the field, as every help of a field does; a token without one gets nothing
+		const help = typeof spec.hint === 'string' && spec.hint !== '' ? spec.hint : undefined;
+
 		if( isWord === true ) {
 
 			const options = spec.options.map( function( option ) { return { value : option[0], label : spec.kind === 'choice' ? option[1] : name( option[0] ) } } );
@@ -1193,20 +1196,20 @@
 				options.unshift( { value : '', label : groundLabel() } );
 			}
 
-			field = Nino.adminUi.selectField( { key : id, label : spec.label, options : options, value : shown(), onChange : function( value ) { S.typing = null; setValue( value === '' ? null : value ) } } );
+			field = Nino.adminUi.selectField( { key : id, label : spec.label, help : help, options : options, value : shown(), onChange : function( value ) { S.typing = null; setValue( value === '' ? null : value ) } } );
 			input = field.querySelector('select');
 		} else if( spec.kind === 'number' ) {
 
 			// numberField() writes a unit as the word /_admin/common/unit/<unit> and, where the workbench has none, as that key: the unit is written behind the label here
 			const unit = unitOf( spec )?.unit;
 
-			field = Nino.adminUi.numberField( { key : id, label : unit === undefined ? spec.label : spec.label+ ' ('+ unit+ ')', value : shown(), min : spec.min, max : spec.max, step : spec.step } );
+			field = Nino.adminUi.numberField( { key : id, label : unit === undefined ? spec.label : spec.label+ ' ('+ unit+ ')', help : help, value : shown(), min : spec.min, max : spec.max, step : spec.step } );
 			input = field.querySelector('input');
 			// The number field has no option for it
 			input.placeholder = owner.placeholder( spec );
 		} else {
 
-			field = Nino.adminUi.textField( { key : id, label : spec.label, value : shown(), placeholder : owner.placeholder( spec ), maxLength : 40 } );
+			field = Nino.adminUi.textField( { key : id, label : spec.label, help : help, value : shown(), placeholder : owner.placeholder( spec ), maxLength : 40 } );
 			input = field.querySelector('input');
 		}
 
@@ -1240,15 +1243,17 @@
 		// The line of the label spans the whole token row, over the field and its - and +: the name at the left, the measured value and the reset button at the right. The name
 		// keeps a span of its own that names the field (aria-labelledby), so that the measure and the button are no part of what the field is called; a press on the name
 		// goes to the field, as it does in a label
-		const words = field.children[0];
+		// With a help the name holds the words and the (?): the words alone name the field and take the press that goes to it (the sentence would be read in the name otherwise, and a press on the (?) would focus the field)
+		const nameBox = field.children[0];
+		const words = nameBox.querySelector('.nino-admin-field-text') ?? nameBox;
 		const nameLine = el( 'span', 'theme-lab-token-name' );
 
 		if( !input.id )
 			input.id = 'theme-lab-token-input-'+ T.rows.length;
 
 		words.id = 'theme-lab-token-name-'+ T.rows.length;
-		field.removeChild( words );
-		nameLine.appendChild( words );
+		field.removeChild( nameBox );
+		nameLine.appendChild( nameBox );
 		nameLine.appendChild( measure );
 		nameLine.appendChild( reset );
 		input.setAttribute( 'aria-labelledby', words.id );
