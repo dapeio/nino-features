@@ -1040,6 +1040,30 @@ check( 'a block of the working theme that calls additions is copied into the own
 	&& $sorted( (array) ( $copyPart['mods'] ?? [] ) ) === $sorted( $bandMods ) && isset( $copyFolder['parts/image/part.json'] ) === false && \Nino\Modules\ThemeLab\BlockPool::partsProblem( $appData, $copyKey, $copyFolder ) === '' );
 poolRemove( $dir. '/private/data/theme-lab/pool/'. $copyKey );
 
+// A block of another theme that calls additions: the theme holds their tokens in its own parts, not in the folder of the block, and taking the block - some of its forms, or all of it - brings the ones its templates
+// call and no others. The working theme has none of them first
+$resetMods = static function() use ( &$appData, $working, $stampBand ): void {
+
+	$theme = (array) json_decode( (string) $working()['parts/section/part.json'], true );
+	unset( $theme['mods'] );
+	Theme::write( $appData, [ 'parts/section/part.json' => (string) json_encode( $theme ) ], $stampBand() );
+};
+$resetMods();
+$sourcePart = (array) json_decode( poolFilesOf( $shippedDir )['parts/section/part.json'], true );
+$sourcePart['mods'] = $bandMods;
+$sourcePart['mods']['section-wrap']['tall'] = [ 'tokens' => [ 'section-wrap.space' => '90%' ] ];
+$ownTheme( 'fourth', $under( 'mods-band', array_filter( $band, static fn( string $path ): bool => str_starts_with( $path, 'parts/' ) === false, ARRAY_FILTER_USE_KEY ) ) + [ 'parts/section/part.json' => (string) json_encode( $sourcePart ) ] );
+poolRestart( $appData );
+[ $fromStatus, $fromTaken ] = poolCall( $appData, 'pool-take', [ 'kind' => 'own', 'key' => 'fourth', 'block' => 'mods-band', 'forms' => [ '' ], 'stamp' => $stampBand() ] );
+check( 'forms of a block of another theme that calls additions bring the tokens of the parts of that theme: each addition a template of the block calls, and none it does not', $fromStatus === 200 && ( $fromTaken['as'] ?? '' ) === 'mods-band'
+	&& $sorted( $modsOf() ) === $sorted( $bandMods ) && isset( $modsOf()['section-wrap']['tall'] ) === false );
+$resetMods();
+poolRestart( $appData );
+[ $fromWhole, $fromAll ] = poolCall( $appData, 'pool-take', [ 'kind' => 'own', 'key' => 'fourth', 'block' => 'mods-band', 'stamp' => $stampBand() ] );
+check( 'the whole block of another theme taken as a copy brings them as well', $fromWhole === 200 && ( $fromAll['as'] ?? 'mods-band' ) !== 'mods-band' && $sorted( $modsOf() ) === $sorted( $bandMods ) && isset( $modsOf()['section-wrap']['tall'] ) === false );
+$resetMods();
+poolRemove( $dir. '/private/data/theme/own/fourth' );
+
 poolRemove( $dir. '/private/data/theme-lab/pool/mods-band' );
 poolRestart( $appData );
 

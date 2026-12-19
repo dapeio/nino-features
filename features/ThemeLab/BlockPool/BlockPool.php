@@ -939,15 +939,16 @@ namespace Nino\Modules\ThemeLab {
 		}
 
 		/**
-		 *	The additions a block of the working theme calls, as the parts a block of the pool brings them in: for each group of the working theme whose part.json holds an addition that a template of the block - block.tpl
+		 *	The additions a block of a theme calls, as the parts a block of the pool brings them in: for each group of that theme - the working theme, or the source a block is taken from - whose part.json holds an addition that a template of the block - block.tpl
 		 *	or a form - calls with mod, a part.json with the contract of that part and those additions. An addition the working theme has no tokens of is not brought
 		 *
 		 *	@param		array 		&$appData			(reference) Array with current app data
 		 *	@param		array			$read					What \Nino\Blocks::validate() answered for the block
+		 *	@param		array|null	$files				The files of the theme that holds the additions - the parts/<group>/part.json of a source theme -, the working theme where none is given
 		 *
 		 *	@return 	array											path => bytes, parts/<group>/part.json; [] where no template calls an addition the theme holds
 		 */
-		private static function _callMods( array &$appData, array $read ): array {
+		private static function _callMods( array &$appData, array $read, ?array $files = null ): array {
 
 			$called = [];
 			$sources = array_merge( [ (string) ( $read['source'] ?? '' ) ], array_column( (array) ( $read['variants'] ?? [] ), 'source' ) );
@@ -969,9 +970,10 @@ namespace Nino\Modules\ThemeLab {
 				}
 			}
 
+			$parts = $files ?? Theme::current( $appData )['files'];
 			$files = [];
 
-			foreach( Theme::current( $appData )['files'] as $path => $bytes ) {
+			foreach( $parts as $path => $bytes ) {
 
 				if( preg_match( '#^parts/([^/]+)/part\.json$#D', (string) $path, $found ) !== 1 || is_array( $json = json_decode( (string) $bytes, true ) ) === false )
 					continue;
@@ -988,6 +990,31 @@ namespace Nino\Modules\ThemeLab {
 			}
 
 			return $files;
+		}
+
+		/**
+		 *	The additions a block of a source theme calls, as the parts a block of the pool brings them in (_callMods()): a theme holds its additions in the parts of the theme and not in the folder of its blocks, so the
+		 *	parts of the source are read for the words the templates of the block call with mod. Looking changes nothing
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$kind					shipped, installed or own
+		 *	@param		string		$key					The key of the theme
+		 *	@param		string		$block				The key of the block in the theme
+		 *	@param		array			$folder				The folder of the block, as _themeBlock() has it
+		 *
+		 *	@return 	array											path => bytes, parts/<group>/part.json; [] where the block calls no addition the theme holds
+		 */
+		private static function _calledIn( array &$appData, string $kind, string $key, string $block, array $folder ): array {
+
+			$read = \Nino\Blocks::validate( $appData, $block, Theme::blockParts( $folder ) );
+			$source = self::_listed( $appData, $kind, $key );
+
+			if( is_array( $read ) === false || $source === null || is_link( $source['dir']. '/'. self::PARTS ) === true )
+				return [];
+
+			$files = \Nino\Packages::read( \Nino\Packages::THEME, $source['dir'] );
+
+			return $files['problem'] === null ? self::_callMods( $appData, $read, $files['files'] ) : [];
 		}
 
 		/**
@@ -1407,8 +1434,18 @@ namespace Nino\Modules\ThemeLab {
 				if( $done['problem'] === null && self::_bringMods( $appData, $request, $block, $mods ) === false )
 					return;
 			}
-			else
+			else {
+
 				$done = Theme::take( $appData, $kind, $key, 'blocks/'. $block, $stamp );
+
+				if( $done['problem'] === null ) {
+
+					$folder = self::_themeBlock( $appData, $kind, $key, $block );
+
+					if( $folder !== null && self::_bringMods( $appData, $request, $block, self::_modFiles( $appData, self::_calledIn( $appData, $kind, $key, $block, $folder ) ) ) === false )
+						return;
+				}
+			}
 
 			if( $done['problem'] !== null ) {
 				self::_refused( $request, $done['problem'], $block );
@@ -1517,7 +1554,8 @@ namespace Nino\Modules\ThemeLab {
 			}
 
 			// The additions of the parts go with the block: they are the tokens of a word a template calls, and no screen offers them
-			$mods = self::_modFiles( $appData, $found );
+			// A theme holds its additions in its own parts: the ones a template of the block calls come from there
+			$mods = self::_modFiles( $appData, $found + ( $kind === self::KIND || $kind === self::FEATURES ? [] : self::_calledIn( $appData, $kind, $key, $block, $found ) ) );
 			$found = array_filter( $found, static fn( string $path ): bool => str_starts_with( $path, self::PARTS. '/' ) === false, ARRAY_FILTER_USE_KEY );
 
 			// A block the kernel refuses has the one form block.tpl: any other form is none, as it is for the picture
