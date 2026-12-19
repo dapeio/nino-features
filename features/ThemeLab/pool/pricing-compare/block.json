@@ -1,0 +1,13 @@
+{
+	"name": {
+		"de_DE": "Pakete im Vergleich",
+		"en_US": "Packages compared"
+	},
+	"description": {
+		"de_DE": "Überschrift mit Einleitung, darunter eine Tabelle, die die Leistungen von drei Paketen nebeneinanderstellt, und ein Button. Eine Form.",
+		"en_US": "A headline with an introduction, a table below it that sets the services of three packages side by side, and a button. One form."
+	},
+	"category": "offer",
+	"rank": 35,
+	"images": {}
+}
