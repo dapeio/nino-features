@@ -580,7 +580,7 @@ if( $atRead === 0 )
 check( 'the stylesheet of the website keeps each at-rule of the css of a look, and the rules of the look in it'. ( $atLost !== [] ? ': '. json_encode( array_slice( $atLost, 0, 5 ) ) : '' ), $atLost === [] );
 
 // The looks that paint a surface from the ground of the section and let a gradient ground show through it. A veil mixed from the ground of more than a few per cent takes white text under 4.5 : 1 at the end of gradient 1, and a surface that covers a fill of its own must stay opaque, so only these looks are held to it
-$showThrough = [ 'collection-list-cards', 'form-card', 'form-contrast', 'hours-table', 'image-frame', 'image-polaroid', 'newsletter-signup-card', 'newsletter-signup-contrast', 'newsletter-signup-inside', 'protected-form-card', 'section-row-panel', 'section-subtitle-tag', 'tabs-segmented' ];
+$showThrough = [ 'collection-list-cards', 'form-card', 'form-contrast', 'hours-table', 'image-frame', 'image-polaroid', 'image-screen', 'newsletter-signup-card', 'newsletter-signup-contrast', 'newsletter-signup-inside', 'protected-form-card', 'section-row-panel', 'section-subtitle-tag', 'tabs-segmented' ];
 $bareSurface = [];
 
 foreach( $showThrough as $name ) {

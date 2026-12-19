@@ -1,0 +1,17 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"image": {
+			"screen": {
+				"label": {
+					"de_DE": "Bildschirm",
+					"en_US": "Screen"
+				},
+				"directions": [
+					"technical",
+					"modern"
+				]
+			}
+		}
+	}
+}
