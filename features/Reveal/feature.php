@@ -24,6 +24,9 @@ $top = [
 $preload = [
 	'none'		=> [ 'de_DE' => 'Keiner', 'en_US' => 'None' ],
 	'veil'		=> [ 'de_DE' => 'Blende', 'en_US' => 'Veil' ],
+	'pulse'		=> [ 'de_DE' => 'Logo', 'en_US' => 'Logo' ],
+	'sweep'		=> [ 'de_DE' => 'Linie', 'en_US' => 'Line' ],
+	'dots'		=> [ 'de_DE' => 'Punkte', 'en_US' => 'Dots' ],
 ];
 
 return [
@@ -69,6 +72,10 @@ return [
 				'en_US' => 'The class the script puts on the root of the page in the preview of the Theme lab, so that the veil plays once for a changed value.',
 				'de_DE' => 'Die Klasse, die das Skript in der Vorschau des Theme-Labs an die Wurzel der Seite setzt, damit die Blende bei geändertem Wert einmal abgespielt wird.',
 			],
+			'--reveal-logo' => [
+				'en_US' => 'The custom property the script sets on the root of the page for the word pulse: the picture of the logo of the header, which the stylesheet draws in the middle of the veil.',
+				'de_DE' => 'Die Eigenschaft, die das Skript beim Wort pulse an die Wurzel der Seite setzt: das Bild des Logos im Kopf, das das Stylesheet in der Mitte der Blende zeigt.',
+			],
 			'reveal-next' => [
 				'en_US' => 'The class of the arrow of the component reveal-next: a link the script points at the next section and shows, hopping twice unless the visitor asked for less motion.',
 				'de_DE' => 'Die Klasse des Pfeils der Komponente reveal-next: ein Link, den das Skript auf den nächsten Abschnitt richtet und zeigt; er hüpft zweimal, außer bei Besuchern, die weniger Bewegung eingestellt haben.',
@@ -93,8 +100,8 @@ return [
 				'de_DE' => 'Das Token reveal-top wählt none oder button: Mit button bringt ein Knopf unten rechts die Besucher zurück an den Anfang der Seite.',
 			],
 			'Tokens: loading screen' => [
-				'en_US' => 'The token reveal-preload chooses none or veil: with veil the page is covered by its background until it has loaded, and for 1.5 seconds at most.',
-				'de_DE' => 'Das Token reveal-preload wählt none oder veil: Mit veil wird die Seite von ihrem Hintergrund verdeckt, bis sie geladen ist, und höchstens 1,5 Sekunden lang.',
+				'en_US' => 'The token reveal-preload chooses none, veil, pulse, sweep or dots: the page is covered by its background until it has loaded, for 1.5 seconds at most, with the logo, a line or three dots on it.',
+				'de_DE' => 'Das Token reveal-preload wählt none, veil, pulse, sweep oder dots: Der Hintergrund verdeckt die Seite bis zum Laden, höchstens 1,5 Sekunden lang, mit Logo, Linie oder drei Punkten darauf.',
 			],
 		],
 		'callbacks' => [],

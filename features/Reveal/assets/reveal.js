@@ -32,8 +32,22 @@
 		if( value( 'reveal-top' ) === 'button' )
 			toTop( value );
 		[].forEach.call( document.querySelectorAll( '.reveal-next' ), function( arrow ) { toNext( arrow, preview !== null, value ) } );
-		if( [ '', 'none' ].indexOf( value( 'reveal-preload' ) ) === -1 && ( preview === null || play ) )
+		var word = value( 'reveal-preload' );
+		if( [ '', 'none' ].indexOf( word ) === -1 && ( preview === null || play ) ) {
 			veil( root, play && calm( value ) === false );
+			if( word === 'pulse' && calm( value ) === false )
+				logo( root );
+		}
+	}
+
+	// pulse: the logo of the head that fits the scheme is the image of a layer of the veil; with none it stays bare
+	function logo( root ) {
+
+		var scheme = getComputedStyle( root ).colorScheme, dark = /dark/.test( scheme ) && ( !/light/.test( scheme ) || matchMedia( '(prefers-color-scheme: dark)' ).matches );
+		var img = document.querySelector( 'a.header-logo img.header-logo-'+ ( dark ? 'dark' : 'light' ) ) || document.querySelector( 'a.header-logo img' ), src = img && ( img.currentSrc || img.src );
+
+		if( src )
+			root.style.setProperty( '--reveal-logo', 'url("'+ src.replace( /["\\]/g, '\\$&' ) +'")' );
 	}
 
 	function calm( value ) {

@@ -21,7 +21,10 @@
  *												shown in a preview. The veil of reveal-preload: the script
  *												puts reveal-loaded on the root at the load and, in the Theme
  *												lab, reveal-play for a changed value, and never for the word
- *												none, a preview that plays nothing or the way back.
+ *												none, a preview that plays nothing or the way back. The word
+ *												pulse hands the picture of the logo of the head, the one that
+ *												fits the scheme of the page, to the stylesheet, and no other
+ *												word does.
  *
  *												No jsdom, no dependency: the element stand-in the other
  *												feature tests build, with the layout of the page, the
@@ -225,7 +228,11 @@ function page( options ) {
 			Object.defineProperty( el, 'className', { set : function( value ) { el.classes = String( value ).split( ' ' ) } } );
 			return el;
 		},
-		querySelector : function() { return null },
+		// The logo of the head: the pictures the test gives (o.logos by the ground they are for), asked for by the one selector shape the script uses
+		querySelector : function( selector ) {
+			const logos = o.logos || {}, one = /^a\.header-logo img(?:\.header-logo-(\w+))?$/.exec( selector );
+			return one === null ? null : ( Object.keys( logos ).filter( function( ground ) { return one[1] === undefined || one[1] === ground } ).map( function( ground ) { return { currentSrc : logos[ground], src : logos[ground] } } )[0] || null );
+		},
 		querySelectorAll : function( selector ) { return all( tree.body ).filter( function( el ) { return matches( el, selector ) } ) },
 		getElementById : function( id ) { return ids.filter( function( el ) { return el.id === id } )[0] || null },
 		addEventListener : function() {},
@@ -245,10 +252,10 @@ function page( options ) {
 		setTimeout : function( fn ) { timeouts.push( fn ); return timeouts.length },
 		setInterval : function() { return 1 },
 		clearInterval : function() {},
-		matchMedia : function( query ) { return { matches : o.reduced === true && query === '(prefers-reduced-motion: reduce)' } },
+		matchMedia : function( query ) { return { matches : ( o.reduced === true && query === '(prefers-reduced-motion: reduce)' ) || ( o.osDark === true && query === '(prefers-color-scheme: dark)' ) } },
 		getComputedStyle : function( el ) {
 			computed.push( el );
-			return { getPropertyValue : function( name ) { return name.indexOf( '--page-' ) === 0 && words[name.slice( 7 )] !== undefined ? '  '+ words[name.slice( 7 )]+ ' ' : '' } };
+			return { colorScheme : o.scheme || 'light dark', getPropertyValue : function( name ) { return name.indexOf( '--page-' ) === 0 && words[name.slice( 7 )] !== undefined ? '  '+ words[name.slice( 7 )]+ ' ' : '' } };
 		},
 	};
 
@@ -579,6 +586,20 @@ check( 'in the lab a changed value, here the word of the veil itself, plays the 
 check( 'in the lab a visitor who asked for less motion and a theme that stopped it get no reveal-play, which would make the veil last 1.5 s for them', [ { reduced : true }, { words : Object.assign( { motion : '0s' }, VEIL ) } ].every( function( o ) {
 	const p = page( Object.assign( { words : VEIL, attributes : loose, stored : 'x', loading : true }, o ) ); return classesOf( p ).indexOf( 'reveal-play' ) === -1 } ) );
 check( 'the veil changes what is marked in no way: the same elements with it as without it', page( { words : VEIL } ).names().join() === main.names().join() && waiting.names().join() === main.names().join() );
+
+// pulse: the sign of the veil is the logo of the head, handed over as the one custom property the stylesheet reads. Only the word pulse looks for it, the picture fits the scheme of the page, and without a picture nothing is written
+const LOGOS = { light : 'https://x.test/l.svg', dark : 'https://x.test/d.svg' };
+const logoOf = function( o ) { const p = page( Object.assign( { words : { 'reveal-preload' : 'pulse' }, loading : true, logos : LOGOS }, o ) ); return p.html.style.props['--reveal-logo']; };
+check( 'the word pulse sets the custom property of the logo on the root, as the address of the picture in a url() of its own', logoOf( { scheme : 'light' } ) === 'url("'+ LOGOS.light+ '")' );
+check( 'no other word looks for the logo: veil and the words of a theme leave the root without it, and so does none', [ 'veil', 'sweep', 'dots', 'none', 'own' ].every( function( word ) { return logoOf( { words : { 'reveal-preload' : word } } ) === undefined } ) );
+check( 'the picture fits the scheme of the page: the one for a light ground in a light page, the one for a dark ground in a dark page, and for a page of both the scheme of the visitor decides',
+	logoOf( { scheme : 'dark' } ) === 'url("'+ LOGOS.dark+ '")' && logoOf( { scheme : 'light dark', osDark : true } ) === 'url("'+ LOGOS.dark+ '")' && logoOf( { scheme : 'light dark', osDark : false } ) === 'url("'+ LOGOS.light+ '")' && logoOf( { scheme : 'dark light', osDark : true } ) === 'url("'+ LOGOS.dark+ '")' );
+check( 'a logo of one picture stands on every ground, and a head without a logo picture writes nothing, which leaves the veil bare', logoOf( { scheme : 'dark', logos : { light : LOGOS.light } } ) === 'url("'+ LOGOS.light+ '")'
+	&& logoOf( { scheme : 'light', logos : { dark : LOGOS.dark } } ) === 'url("'+ LOGOS.dark+ '")' && logoOf( { logos : {} } ) === undefined && ( function() { const p = page( { words : { 'reveal-preload' : 'pulse' }, loading : true } ); return Object.keys( p.html.style.props ).length === 0 } )() );
+check( 'an address with a quote or a backslash cannot end the string of the url()', logoOf( { logos : { light : 'https://x.test/a"b\\c.svg' } } ) === 'url("https://x.test/a\\"b\\\\c.svg")' );
+check( 'in a preview that plays nothing the logo is not looked for, and in the lab a changed value plays pulse with it', logoOf( { attributes : loose, stored : SIGN.replace( 'none', 'pulse' ) } ) === undefined && logoOf( { attributes : loose, stored : SIGN, scheme : 'light' } ) === 'url("'+ LOGOS.light+ '")' );
+
+check( 'a visitor who asked for less motion and a theme that stopped it get no logo property, for the veil is not drawn for them', logoOf( { reduced : true } ) === undefined && logoOf( { words : { 'reveal-preload' : 'pulse', motion : '0s' } } ) === undefined );
 
 console.log( '\n'+ checks+ ' checks, '+ failures+ ' failed' );
 

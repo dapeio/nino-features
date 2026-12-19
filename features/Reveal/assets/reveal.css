@@ -44,12 +44,18 @@
 [data-nino-preview] .reveal-next[hidden] { display: grid; }
 /*	a header over the picture makes the section static (Basis): hang the arrow on its anchor	*/
 @supports ( anchor-name: --a ) { .header-wrap--over:has( + main > section:first-child > div:first-child > img ) + * > :first-child > .reveal-next { bottom: calc( anchor( --header-wrap--over bottom ) + var(--reveal-lift) + var(--page-space-3) ); } }
-/*	reveal-preload: the veil is CSS from the first frame (the script runs 40-65 ms after the first paint on a slow line). The rule draws nothing of itself, the keyframes cover the page and end it within 1.5 s, load or no load;
-	the factor is 0 for less motion, motion 0s and a preview, and a page without script has none; the script adds reveal-play for a changed value in the lab and reveal-loaded at load: the fade then starts from what the veil shows	*/
+/*	reveal-preload: the veil is CSS from the first frame (the script runs 40-65 ms after the first paint on a slow line). The rules draw nothing of themselves, the keyframes of the word cover the page and end it within 1.5 s, load or no load;
+	the factor is 0 for less motion, motion 0s and a preview, and a page without script has none; the script adds reveal-play for a changed value in the lab and reveal-loaded at load: the fade then starts from what the veil shows.
+	The sign (logo, line, dots) is the layers of ::after: a box 80vw wide and 3.5rem high in the middle (the padding) for the logo, which is contained in it, and the dots, and the line across the top; each layer is of size 0 until the keyframes of its word give it one; the veil takes the opacity of them, so a word of a theme that names no size shows no sign	*/
 @media screen and ( scripting: enabled ) {
-	html::before { content: ""; position: fixed; inset: 0; z-index: 9999; pointer-events: none; opacity: 0; background: var(--brand-ground); --reveal-time: calc( 1.5s * var(--reveal-play, var(--reveal-on, sign( var(--page-motion) ))) ); animation-name: var(--page-reveal-preload); animation-duration: var(--reveal-time); animation-timing-function: linear; }
+	html::before, html::after { content: ""; position: fixed; inset: 0; z-index: 9999; pointer-events: none; opacity: 0; --reveal-time: calc( 1.5s * var(--reveal-play, var(--reveal-on, sign( var(--page-motion) ))) ); animation-name: var(--page-reveal-preload); animation-duration: var(--reveal-time); animation-timing-function: linear; }
+	html::before { background: var(--brand-ground); }
+	html::after { --reveal-dot: radial-gradient( closest-side, var(--brand-accent) 90%, transparent ); background-image: var(--reveal-logo, none), linear-gradient( var(--brand-accent), var(--brand-accent) ), var(--reveal-dot), var(--reveal-dot), var(--reveal-dot); box-sizing: border-box; padding: calc( 50dvh - 1.75rem ) 10vw; background-origin: content-box, border-box, content-box, content-box, content-box; background-repeat: no-repeat; background-position: center, top left, calc( 50% - 1.5rem ) center, center, calc( 50% + 1.5rem ) center; background-size: 0 0, 0 0, 0 0, 0 0, 0 0; }
 	.reveal-play { --reveal-play: 1; }
-	.reveal-loaded::before { animation-name: var(--page-reveal-preload), reveal-out; animation-duration: var(--reveal-time), .2s; animation-fill-mode: none, forwards; }
+	.reveal-loaded::before, .reveal-loaded::after { animation-name: var(--page-reveal-preload), reveal-out; animation-duration: var(--reveal-time), .2s; animation-fill-mode: none, forwards; }
 }
 @keyframes veil { 0%, 80% { opacity: 1; } }
+@keyframes pulse { 0%, 80% { opacity: 1; } 0%, 80% { background-size: contain, 0 0, 0 0, 0 0, 0 0; } 0%, 40%, 80% { scale: 1; } 20%, 60% { scale: 1.1; } }
+@keyframes sweep { 0%, 80% { opacity: 1; } 0% { background-size: 0 0, 0 .25rem, 0 0, 0 0, 0 0; } 80% { background-size: 0 0, 100% .25rem, 0 0, 0 0, 0 0; } }
+@keyframes dots { 0%, 80% { opacity: 1; } 0%, 40%, 80% { background-size: 0 0, 0 0, .5rem .5rem, .5rem .5rem, .5rem .5rem; } 10%, 50% { background-size: 0 0, 0 0, 1rem 1rem, .5rem .5rem, .5rem .5rem; } 20%, 60% { background-size: 0 0, 0 0, .5rem .5rem, 1rem 1rem, .5rem .5rem; } 30%, 70% { background-size: 0 0, 0 0, .5rem .5rem, .5rem .5rem, 1rem 1rem; } }
 @keyframes reveal-out { to { opacity: 0; } }
