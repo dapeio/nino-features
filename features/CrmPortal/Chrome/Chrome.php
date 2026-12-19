@@ -17,6 +17,12 @@ namespace Nino\Modules\CrmPortal {
 	 *
 	 *							The bundles /.cache/crm-portal.css and /.cache/crm-portal.js are linked by the frame and so only the pages of the portal load them.
 	 *
+	 *							STYLES		The owner picks one style for the whole portal in the settings of the CRM (portal_style; the choice lists the keys of STYLES that have a word portal-style.<key>). A style changes how the
+	 *												portal looks - grounds, corners, shadows, lines, the bar and the menu - and never the markup or the order of a page. Its sheet assets/styles/<key>.css sets roles of section 1 of
+	 *												portal.css in :where(:root), and rules only where a role does not reach; it stands in the bundle straight behind portal.css and ahead of the sheets of the packages (doStyle()), so a
+	 *												package that reads the roles follows the style. 'bar' names the colour the bar of the browser takes (theme-color, App::headTags()). The standard has no sheet. A new style is a line
+	 *												in STYLES, its sheet and its two words; a key, once given, stays (a stored key that is gone reads as the standard)
+	 *
 	 *	@package						Dape/Nino
 	 */
 	class Chrome {
