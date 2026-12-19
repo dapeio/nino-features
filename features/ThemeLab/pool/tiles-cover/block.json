@@ -4,8 +4,8 @@
 		"en_US": "Tiles with a picture"
 	},
 	"description": {
-		"de_DE": "Überschrift mit Einleitung und darunter Kacheln, die ganz aus einem Bild bestehen; Titel und kurzer Text stehen unten auf dem Bild. Drei Kacheln führen jede zu einer Seite, oder sechs stehen in zwei Reihen.",
-		"en_US": "A headline with an introduction and tiles below it that are a picture each, with a title and a short text at the bottom of the picture. Three tiles each lead to a page, or six stand in two rows."
+		"de_DE": "Überschrift mit Einleitung und darunter Kacheln, die ganz aus einem Bild bestehen; Titel und kurzer Text stehen unten auf dem Bild. Drei Kacheln führen jede zu einer Seite; zwei große oder sechs in zwei Reihen gibt es auch.",
+		"en_US": "A headline with an introduction and tiles below it that are a picture each, with a title and a short text on the picture. Three tiles each lead to a page; two large ones or six in two rows are there too."
 	},
 	"category": "offer",
 	"rank": 50,
@@ -74,6 +74,12 @@
 			"label": {
 				"de_DE": "Sechs",
 				"en_US": "Six"
+			}
+		},
+		"two": {
+			"label": {
+				"de_DE": "Zwei große",
+				"en_US": "Two large"
 			}
 		}
 	}
