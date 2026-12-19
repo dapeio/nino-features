@@ -96,8 +96,8 @@ return [
 				'de_DE' => 'Zwei Blöcke: die Beiträge einer Rubrik als Karten mit Seitenzahlen und der Beitrag der Adresse mit dem Weg zu seinen Nachbarn.',
 			],
 			'blocks/posts-teaser/' => [
-				'en_US' => 'A block: a headline, an introduction and the latest three posts with a button to all posts.',
-				'de_DE' => 'Ein Block: eine Überschrift, eine Einleitung und die neuesten drei Beiträge mit einem Button zu allen Beiträgen.',
+				'en_US' => 'A block in three forms: a headline, an introduction and the latest three posts as cards, as a list or as cards with their picture, with a button to all posts.',
+				'de_DE' => 'Ein Block in drei Formen: eine Überschrift, eine Einleitung und die neuesten drei Beiträge als Karten, als Liste oder als Karten mit Bild, dazu ein Button zu allen Beiträgen.',
 			],
 		],
 	],

@@ -20,6 +20,12 @@
 				"de_DE": "Liste",
 				"en_US": "List"
 			}
+		},
+		"pictures": {
+			"label": {
+				"de_DE": "Mit Bild",
+				"en_US": "With a picture"
+			}
 		}
 	}
 }
