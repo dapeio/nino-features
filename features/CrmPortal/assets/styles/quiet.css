@@ -1,14 +1,16 @@
 /**
  *	Crm - Portal - style quiet
- *	quiet.css		The quiet style of the portal (the setting portal_style): no shadows, fine lines, the surfaces on one ground, smaller corners. It is a sheet of values only: it sets roles of
+ *	quiet.css		The quiet style of the portal (the setting portal_style): no shadows, fine lines, the surfaces on one ground, smaller corners, a menu on the ground, buttons with small corners that do not cast a shadow, a field whose border holds 3:1. It is a sheet of values only: it sets roles of
  *								the :where(:root) block of ../portal.css and adds no rule, so the markup, the order and the sizes are the standard's. The bundle puts it straight behind portal.css, which is why
  *								a value set here wins by order in the same layer (no specificity on either side).
  *
- *	Contrast		Measured (WCAG, computed values in Chromium at 320, 390 and 1280px) on the standard brand of the kernel, light / dark. The page is the surface, so every pair is on one ground. Text: --crm-ink 16.9:1 / 13.9:1,
- *								--crm-ink-2 8.9:1 / 9.1:1, --crm-ink-3 6.8:1 / 7.4:1, --crm-link 7.7:1 / 7.7:1 (the values of the standard, which this sheet does not set); the tones of a state as text or icon (danger, success,
- *								warning) 6.5:1 / 7.3:1, 6.7:1 / 8.6:1, 6.2:1 / 9.0:1. A line that bounds a control (--crm-line-strong: the border of a secondary button, an upload area) 3.1:1 / 3.2:1 against the surface. The hairline
- *								of a card, of the bar and of the side bar (--crm-line, --crm-edge) 1.5:1 / 2.0:1 is a decoration and meets no number; the border of a field is --brand-line (1.5:1 / 1.6:1), which this style
- *								does not set and the standard has as it is.
+ *	Contrast		Measured (WCAG, computed values in Chromium at 390 and 1280px, light / dark) on the standard brand of the kernel. The page is the surface, so the pairs are on one ground. Text: --crm-ink 16.9:1 / 13.9:1, --crm-ink-2 8.9:1 / 9.1:1,
+ *								--crm-ink-3 6.8:1 / 7.4:1, --crm-link 7.7:1 / 7.7:1 (the values of the standard, which this sheet does not set); the tones of a state as text or icon (danger, success, warning) 6.5:1 / 7.3:1, 6.7:1 / 8.6:1, 6.2:1 / 9.0:1;
+ *								the entry of the menu 8.9:1 / 9.1:1 on the surface, 15.1:1 / 10.9:1 under the pointer, the current one (--crm-current-ink on the tint --crm-current) 7.1:1 / 5.8:1, under the pointer 10.2:1 / 7.3:1; the white of a primary button
+ *								6.4:1 / 8.3:1, under the pointer 7.4:1 / 7.9:1. Line, icon and border of a control 3:1: --crm-line-strong (the border of a secondary button, an upload area) 3.1:1 / 3.2:1 against the surface, firmer
+ *								under the pointer (--crm-btn-line-hover) 5.9:1 / 5.3:1; --crm-field-line against the field and against the card 3.5:1 / 3.5:1 and 3.5:1 / 5.6:1 (the field is lighter than the card in the dark). The hairline of a card, of the bar
+ *								and of the menu (--crm-line, --crm-edge) 1.5:1 / 2.0:1 is a decoration and meets no number; so is the tint of the current entry of the menu against the menu (1.5:1 / 1.7:1), which aria-current and the ink
+ *								of the entry carry as well.
  */
 
 :where(:root) {
@@ -25,4 +27,18 @@
 
 	--crm-radius-base: var(--page-radius);
 	--crm-radius-s: calc( var(--page-radius) / 2 );
+
+	--crm-btn-line-hover: light-dark( color-mix(in srgb, var(--brand-ink) 72%, var(--brand-ground)), color-mix(in srgb, var(--brand-ink) 64%, var(--brand-ground)) );
+	--crm-btn-shadow-hover: none;
+	--crm-field-line: light-dark( color-mix(in srgb, var(--brand-ink) 52%, var(--brand-ground)), color-mix(in srgb, var(--brand-ink) 60%, var(--brand-ground)) );
+
+	--crm-brand-hover-to: var(--brand-second);
+	--crm-menu: var(--crm-surface);
+	--crm-menu-ink: var(--crm-ink);
+	--crm-menu-ink-2: var(--crm-ink-2);
+	--crm-menu-line: var(--crm-line);
+	--crm-menu-hover: var(--crm-hover);
+	--crm-menu-current: var(--crm-current);
+	--crm-menu-current-ink: var(--crm-current-ink);
+	--crm-menu-current-hover: light-dark( color-mix(in srgb, var(--crm-brand) 32%, var(--crm-surface)), color-mix(in srgb, var(--crm-brand) 30%, var(--crm-surface)) );
 }

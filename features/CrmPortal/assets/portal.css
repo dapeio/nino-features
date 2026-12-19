@@ -8,6 +8,9 @@
  *							-ink-quiet, -line, -accent, -on-accent, -second, -on-second, -font-title|text|button) or of the page (--page-radius, -line, -motion, -space-N, -text-N). The values that are the portal's own
  *							are said here: the three tones of a state (success, warning, danger), which no role of the brand holds, with their light and their dark value, each measured against the
  *							surfaces of the portal (text 4.5:1 as the ink of a pill or a note on its tint, 3:1 as a line or an icon); the type and spacing steps; the heights of the bar, of the bar of tabs and of the touch target.
+ *							The bar (--crm-bar-ground, -ink, -ink-2, -line, -hover, -focus, -avatar, -avatar-on), the current entry of the menu (--crm-menu-current, -current-ink, -current-hover), the buttons (--crm-btn-radius, -btn-line-hover,
+ *							-btn-shadow-hover, and --crm-brand-hover-to, the colour the primary one is mixed towards on hover), the line of a field (--crm-field-line) and the type of the surface (--crm-font-text) are roles of their own, so that a style of the portal (styles/<key>.css) sets a value and adds no rule; each is the
+ *							value the standard has. Do not set --brand-ground, -ink or -accent on .crm-bar to paint it: the language picker and the switch of the mode in the bar read them and would turn in the dark.
  *							Three components set a role of the brand again for what is inside them, so that a field, the door card and the menu keep their ground (--brand-ground, -ink and -accent, local to the rule).
  *	2 Page			.crm-portal, .crm-page, .crm-head: the ground, the column, the title.
  *	3 Surfaces, pills, notes, buttons, forms, empty states: the parts every page is made of.
@@ -42,12 +45,25 @@
 	--crm-brand-on: var(--brand-on-accent);
 	--crm-brand-ink: var(--brand-accent);
 	--crm-font-head: var(--brand-font-title);
+	--crm-font-text: var(--brand-font-text);
 
 	--crm-menu: var(--brand-second);
 	--crm-menu-ink: var(--brand-on-second);
 	--crm-menu-ink-2: color-mix(in srgb, var(--brand-on-second) 78%, var(--brand-second));
 	--crm-menu-line: color-mix(in srgb, var(--brand-on-second) 18%, var(--brand-second));
 	--crm-menu-hover: color-mix(in srgb, var(--brand-on-second) 12%, var(--brand-second));
+	--crm-menu-current: var(--crm-brand);
+	--crm-menu-current-ink: var(--crm-brand-on);
+	--crm-menu-current-hover: var(--crm-brand-hover);
+
+	--crm-bar-ground: var(--crm-surface);
+	--crm-bar-ink: var(--crm-ink);
+	--crm-bar-ink-2: var(--crm-ink-2);
+	--crm-bar-line: var(--crm-edge);
+	--crm-bar-hover: var(--crm-hover);
+	--crm-bar-focus: var(--crm-focus);
+	--crm-bar-avatar: var(--crm-brand);
+	--crm-bar-avatar-on: var(--crm-brand-on);
 
 	--crm-page: light-dark( var(--brand-ground-alt), var(--brand-ground) );
 	--crm-surface: light-dark( var(--brand-ground), var(--brand-ground-alt) );
@@ -56,7 +72,8 @@
 	--crm-line-strong: light-dark( color-mix(in srgb, var(--brand-ink) 22%, var(--brand-ground)), color-mix(in srgb, var(--brand-ink) 24%, var(--brand-ground)) );
 	--crm-edge: var(--crm-line-strong);
 	--crm-hover: light-dark( color-mix(in srgb, var(--crm-ink) 6%, transparent), color-mix(in srgb, var(--crm-ink) 9%, transparent) );
-	--crm-brand-hover: color-mix(in srgb, var(--crm-brand) 84%, var(--crm-menu));
+	--crm-brand-hover-to: var(--crm-menu);
+	--crm-brand-hover: color-mix(in srgb, var(--crm-brand) 84%, var(--crm-brand-hover-to));
 	--crm-tint: light-dark( color-mix(in srgb, var(--crm-brand) 8%, var(--crm-surface)), color-mix(in srgb, var(--crm-brand) 14%, var(--crm-surface)) );
 	--crm-tint-hover: light-dark( color-mix(in srgb, var(--crm-brand) 10%, var(--crm-surface)), color-mix(in srgb, var(--crm-brand) 18%, var(--crm-surface)) );
 	--crm-shadow-ink: light-dark( color-mix(in srgb, var(--brand-ink) 12%, transparent), color-mix(in srgb, var(--brand-second) 70%, transparent) );
@@ -89,6 +106,10 @@
 	--crm-radius-base: calc( var(--page-radius) * 2 );
 	--crm-radius: var(--crm-radius-base);
 	--crm-radius-s: var(--page-radius);
+	--crm-btn-radius: var(--crm-radius-s);
+	--crm-btn-line-hover: color-mix(in srgb, var(--brand-ink) 35%, var(--brand-ground));
+	--crm-btn-shadow-hover: 0 2px 8px -2px var(--crm-shadow-ink);
+	--crm-field-line: var(--brand-line);
 	--crm-pill: 999px;
 	--crm-pill-room: 6.5rem;
 	--crm-pill-height: 1.375rem;
@@ -103,7 +124,7 @@
 .crm-portal {
 	background-color: var(--crm-page);
 	color: var(--crm-ink);
-	font-family: var(--brand-font-text);
+	font-family: var(--crm-font-text);
 }
 
 .crm-main {
@@ -716,7 +737,7 @@ a.crm-crumbs__link {
 	margin: 0;
 	padding: 0 var(--crm-4);
 	border: 1px solid transparent;
-	border-radius: var(--crm-radius-s);
+	border-radius: var(--crm-btn-radius);
 	background-color: transparent;
 	color: var(--crm-ink);
 	font-family: inherit;
@@ -759,7 +780,7 @@ a.crm-crumbs__link {
 	.crm-btn--primary:where(:not(:disabled, [aria-disabled="true"])):hover {
 		background-color: var(--crm-brand-hover);
 		border-color: var(--crm-brand-hover);
-		box-shadow: 0 2px 8px -2px var(--crm-shadow-ink);
+		box-shadow: var(--crm-btn-shadow-hover);
 		color: var(--crm-brand-on);
 	}
 }
@@ -774,7 +795,7 @@ a.crm-crumbs__link {
 
 
 .crm-btn--secondary:focus-visible {
-	border-color: color-mix(in srgb, var(--brand-ink) 35%, var(--brand-ground));
+	border-color: var(--crm-btn-line-hover);
 	background-color: color-mix(in srgb, var(--crm-ink) 6%, var(--crm-surface));
 	color: var(--crm-ink);
 }
@@ -783,7 +804,7 @@ a.crm-crumbs__link {
 @media (hover: hover) {
 
 	.crm-btn--secondary:where(:not(:disabled, [aria-disabled="true"])):hover {
-		border-color: color-mix(in srgb, var(--brand-ink) 35%, var(--brand-ground));
+		border-color: var(--crm-btn-line-hover);
 		background-color: color-mix(in srgb, var(--crm-ink) 6%, var(--crm-surface));
 		color: var(--crm-ink);
 	}
@@ -885,7 +906,7 @@ a.crm-crumbs__link {
 	min-height: var(--crm-touch);
 	margin: 0;
 	padding: 0 var(--crm-3);
-	border: 1px solid var(--brand-line);
+	border: 1px solid var(--crm-field-line);
 	border-radius: var(--crm-radius-s);
 	background-color: light-dark( var(--crm-surface), var(--crm-surface-2) );
 	color: var(--crm-ink);
@@ -1571,7 +1592,7 @@ a.crm-crumbs__link {
 	min-height: var(--crm-touch);
 	margin: 0;
 	padding: 0 var(--crm-3);
-	border: 1px solid var(--brand-line);
+	border: 1px solid var(--crm-field-line);
 	border-radius: var(--crm-radius-s);
 	background-color: light-dark( var(--crm-surface), var(--crm-surface-2) );
 	color: var(--crm-ink);
@@ -1598,7 +1619,7 @@ a.crm-crumbs__link {
 	margin: 0;
 	padding: 0 var(--crm-4);
 	border: 1px solid var(--crm-brand);
-	border-radius: var(--crm-radius-s);
+	border-radius: var(--crm-btn-radius);
 	background-color: var(--crm-brand);
 	color: var(--crm-brand-on);
 	font-family: inherit;
@@ -3483,7 +3504,7 @@ html:has(.crm-bar):has(.crm-filter:not([hidden])) {
 	min-width: var(--crm-touch);
 	min-height: var(--crm-touch);
 	border-radius: var(--crm-radius-s);
-	color: var(--crm-ink);
+	color: var(--crm-bar-ink);
 	font-size: var(--crm-text-s);
 	font-weight: 600;
 	line-height: 1.25;
@@ -3500,7 +3521,7 @@ html:has(.crm-bar):has(.crm-filter:not([hidden])) {
 @media (hover: hover) {
 
 	.crm-bar a.crm-bar__problem:hover {
-		background-color: var(--crm-hover);
+		background-color: var(--crm-bar-hover);
 		text-decoration: none;
 	}
 }
@@ -3700,9 +3721,9 @@ html:has(.crm-bar):has(.crm-filter:not([hidden])) {
 	position: sticky;
 	top: 0;
 	z-index: 20;
-	border-bottom: 1px solid var(--crm-edge);
-	background-color: var(--crm-surface);
-	color: var(--crm-ink);
+	border-bottom: 1px solid var(--crm-bar-line);
+	background-color: var(--crm-bar-ground);
+	color: var(--crm-bar-ink);
 }
 
 .crm-bar__inner {
@@ -3719,7 +3740,7 @@ html:has(.crm-bar):has(.crm-filter:not([hidden])) {
 
 .crm-bar__brand {
 	min-width: 0;
-	color: var(--crm-ink);
+	color: var(--crm-bar-ink);
 	font-family: var(--crm-font-head);
 	font-size: var(--crm-text-l);
 	font-weight: 600;
@@ -3751,7 +3772,7 @@ html:has(.crm-bar):has(.crm-filter:not([hidden])) {
 	min-height: var(--crm-touch);
 	padding: 0 var(--crm-1);
 	border-radius: var(--crm-pill);
-	color: var(--crm-ink);
+	color: var(--crm-bar-ink);
 	text-decoration: none;
 }
 
@@ -3761,8 +3782,8 @@ html:has(.crm-bar):has(.crm-filter:not([hidden])) {
 	width: 2rem;
 	height: 2rem;
 	border-radius: 50%;
-	background-color: var(--crm-brand);
-	color: var(--crm-brand-on);
+	background-color: var(--crm-bar-avatar);
+	color: var(--crm-bar-avatar-on);
 	font-size: var(--crm-text-s);
 	font-weight: 600;
 }
@@ -3789,7 +3810,7 @@ html:has(.crm-bar):has(.crm-filter:not([hidden])) {
 	border: 0;
 	border-radius: var(--crm-pill);
 	background: transparent;
-	color: var(--crm-ink-2);
+	color: var(--crm-bar-ink-2);
 	cursor: pointer;
 }
 
@@ -3799,12 +3820,16 @@ html:has(.crm-bar):has(.crm-filter:not([hidden])) {
 }
 
 .crm-account[aria-current="page"] .crm-account__avatar {
-	box-shadow: 0 0 0 2px var(--crm-surface), 0 0 0 4px var(--crm-brand);
+	box-shadow: 0 0 0 2px var(--crm-bar-ground), 0 0 0 4px var(--crm-bar-avatar);
 }
 
 .crm-account:focus-visible,
 .crm-account__logout:focus-visible,
-.crm-bar__brand:focus-visible,
+.crm-bar__brand:focus-visible {
+	outline: 2px solid var(--crm-bar-focus);
+	outline-offset: 2px;
+}
+
 .crm-nav__link:focus-visible {
 	outline: 2px solid var(--crm-focus);
 	outline-offset: 2px;
@@ -3868,8 +3893,8 @@ html:has(.crm-nav) {
 }
 
 .crm-nav__link[aria-current="page"] {
-	background-color: var(--crm-brand);
-	color: var(--crm-brand-on);
+	background-color: var(--crm-menu-current);
+	color: var(--crm-menu-current-ink);
 }
 
 .crm-nav__dot {
@@ -3890,7 +3915,7 @@ html:has(.crm-nav) {
 	}
 
 	.crm-nav__link[aria-current="page"]:hover {
-		background-color: var(--crm-brand-hover);
+		background-color: var(--crm-menu-current-hover);
 	}
 }
 
