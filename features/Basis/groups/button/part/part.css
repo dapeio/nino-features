@@ -20,6 +20,7 @@
 	--button-group-direction: row;
 	--button-group-justify: flex-start;
 	--button-group-width: auto;
+	--button-icon-gap: var(--page-space-2);
 }
 .button {
 	display: inline-flex; align-items: center; justify-content: center; min-height: var(--button-height);
@@ -42,6 +43,11 @@ a.button--tone-quiet:hover { --button--quiet-fill: color-mix( in srgb, var(--bra
 .button--size-s { font-size: var(--button-size-s); min-height: var(--button-height-s); }
 .button--size-l { font-size: var(--button-size-l); min-height: var(--button-height-l); }
 .button--wide { display: flex; width: 100%; }
+/*	The symbol: 1em, in the colour of the words, on their first line. The gap stands here only: on .button it moves the arrow of button-arrow and button-link	*/
+.button:has( > .button-icon ) { display: inline-grid; grid-auto-flow: column; align-content: center; gap: var(--button-icon-gap); }
+.button--wide:has( > .button-icon ) { display: grid; }
+.button-icon { display: flex; align-self: start; width: 1em; height: 1.2em; }
+.button-icon svg { width: 100%; height: 100%; }
 .button-group { display: flex; flex-wrap: wrap; gap: var(--button-group-gap); max-width: 100%; flex-direction: var(--button-group-direction); justify-content: var(--button-group-justify); align-self: var(--button-group-width); }
 /*	The call's align wins over the group's tokens	*/
 .button-group--align-center { justify-content: center; align-self: center; }

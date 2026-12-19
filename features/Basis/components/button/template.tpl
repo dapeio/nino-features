@@ -1,1 +1,1 @@
-<[[tag]] class="[[class]]"[[link]][[lang]]>[[value]]</[[tag]]>
+<[[tag]] class="[[class]]"[[link]][[lang]]>[[start]][[value]][[end]]</[[tag]]>

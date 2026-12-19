@@ -13,6 +13,8 @@ return [
 		'target' => [ 'type' => 'choice', 'options' => [ 'self', 'blank' ], 'labels' => [ 'self' => [ 'de_DE' => 'Gleiches Fenster', 'en_US' => 'Same window' ], 'blank' => [ 'de_DE' => 'Neues Fenster', 'en_US' => 'New window' ] ], 'default' => 'self', 'class' => false, 'label' => [ 'de_DE' => 'Öffnen in', 'en_US' => 'Open in' ] ],
 		'tone'   => [ 'type' => 'choice', 'options' => [ 'primary', 'secondary', 'outline', 'quiet' ], 'labels' => [ 'primary' => [ 'de_DE' => 'Hauptknopf', 'en_US' => 'Main button' ], 'secondary' => [ 'de_DE' => 'Zweite Farbe', 'en_US' => 'Second colour' ], 'outline' => [ 'de_DE' => 'Umriss', 'en_US' => 'Outline' ], 'quiet' => [ 'de_DE' => 'Ruhig', 'en_US' => 'Quiet' ] ], 'default' => 'primary', 'label' => [ 'de_DE' => 'Gewicht', 'en_US' => 'Tone' ] ],
 		'size'   => [ 'type' => 'choice', 'options' => [ 's', 'm', 'l' ], 'labels' => [ 's' => [ 'de_DE' => 'Klein', 'en_US' => 'Small' ], 'm' => [ 'de_DE' => 'Mittel', 'en_US' => 'Medium' ], 'l' => [ 'de_DE' => 'Groß', 'en_US' => 'Large' ] ], 'default' => 'm', 'label' => [ 'de_DE' => 'Größe', 'en_US' => 'Size' ] ],
+		'icon'   => [ 'type' => 'choice', 'options' => '\\Nino\\Modules\\Basis::iconsOrNone', 'default' => '', 'class' => false, 'label' => [ 'de_DE' => 'Symbol', 'en_US' => 'Symbol' ] ],
+		'iconPlace' => [ 'type' => 'choice', 'options' => [ 'start', 'end' ], 'labels' => [ 'start' => [ 'de_DE' => 'Davor', 'en_US' => 'Before' ], 'end' => [ 'de_DE' => 'Dahinter', 'en_US' => 'After' ] ], 'default' => 'start', 'class' => false, 'label' => [ 'de_DE' => 'Lage des Symbols', 'en_US' => 'Place of the symbol' ] ],
 		'wide'   => [ 'type' => 'bool', 'default' => false, 'label' => [ 'de_DE' => 'Volle Breite', 'en_US' => 'Full width' ] ],
 	],
 ];

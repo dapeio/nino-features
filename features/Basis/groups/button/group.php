@@ -17,6 +17,7 @@ return [
 		'button.weight' => [ 'token' => '--button-weight', 'kind' => 'number', 'min' => 100, 'max' => 900, 'step' => 100, 'label' => [ 'de_DE' => 'Schriftstärke', 'en_US' => 'Font weight' ] ],
 		'button.transform' => [ 'token' => '--button-transform', 'kind' => 'choice', 'options' => [ 'none' => [ 'de_DE' => 'Wie geschrieben', 'en_US' => 'As written' ], 'uppercase' => [ 'de_DE' => 'Großbuchstaben', 'en_US' => 'Capital letters' ] ], 'label' => [ 'de_DE' => 'Schreibweise', 'en_US' => 'Letter case' ] ],
 		'button.tracking' => [ 'token' => '--button-tracking', 'kind' => 'length', 'signed' => true, 'label' => [ 'de_DE' => 'Laufweite', 'en_US' => 'Letter spacing' ] ],
+		'button.icon-gap' => [ 'token' => '--button-icon-gap', 'kind' => 'space', 'label' => [ 'de_DE' => 'Abstand zum Symbol', 'en_US' => 'Space to the symbol' ] ],
 		'button-group.gap' => [ 'token' => '--button-group-gap', 'kind' => 'space', 'label' => [ 'de_DE' => 'Lücke zwischen den Knöpfen', 'en_US' => 'Gap between the buttons' ] ],
 		'button.fill' => [ 'token' => '--button-fill', 'kind' => 'colour', 'label' => [ 'de_DE' => 'Fläche', 'en_US' => 'Fill' ] ],
 		'button.text' => [ 'token' => '--button-text', 'kind' => 'colour', 'label' => [ 'de_DE' => 'Schriftfarbe', 'en_US' => 'Colour of the words' ] ],

@@ -710,6 +710,14 @@ check( 'a title is the element its tag says, in a link where it has an address t
 check( 'a title with a tag that is none of the list is the default', $draw( '[section-title text="T" tag="script"]' ) === '<h2 class="section-title">T</h2>' );
 check( 'a button is a link, opens in a new window with rel where it says so, and is a span of the same classes without an address', $draw( '[button text="Go" href="/x" size="l" tone="quiet" wide]' ) === '<a class="button button--tone-quiet button--size-l button--wide" href="/x">Go</a>'
 	&& $draw( '[button text="Go" href="https://example.test/" target="blank"]' ) === '<a class="button" href="https://example.test/" target="_blank" rel="noopener">Go</a>' && $draw( '[button text="Go"]' ) === '<span class="button">Go</span>' );
+$btnIcon = '<span class="button-icon" aria-hidden="true">'. trim( (string) file_get_contents( $basisDir. '/icons/download.svg' ) ). '</span>';
+check( 'a button shows a symbol before its word or after it, in a box that is no label; no name of the list, no word or an empty call shows none', $draw( '[button text="Go" icon="download"]' ) === '<span class="button">'. $btnIcon. 'Go</span>'
+	&& $draw( '[button text="Go" icon="download" iconPlace="end" href="/x"]' ) === '<a class="button" href="/x">Go'. $btnIcon. '</a>' && $draw( '[button text="Go" icon="download" iconPlace="start"]' ) === '<span class="button">'. $btnIcon. 'Go</span>'
+	&& $draw( '[button text="Go" icon="nope"]' ) === '<span class="button">Go</span>' && $draw( '[button text="Go" icon="../icons/download"]' ) === '<span class="button">Go</span>' && $draw( '[button text="Go" icon="Download"]' ) === '<span class="button">Go</span>'
+	&& $draw( '[button icon="download"]' ) === '' && $draw( '[button text=" " icon="download"]' ) === '<span class="button"> </span>' && $draw( '[button text="Go" iconPlace="end"]' ) === '<span class="button">Go</span>' );
+check( 'the schema of the button offers the empty choice first for its symbol', array_key_first( $schemas['button']['attributes']['icon']['optionLabels'] ) === '' && ( $schemas['button']['attributes']['icon']['options'][0] ?? null ) === '' );
+$noneOr = \Nino\Modules\Basis::iconsOrNone( $appData, 'icon' );
+check( 'the list of a button symbol starts with the empty choice and goes on with the list of the icon component', array_key_first( $noneOr ) === '' && array_slice( $noneOr, 1 ) === \Nino\Modules\Basis::icons( $appData, 'name' ) && array_keys( $noneOr ) !== array_keys( \Nino\Modules\Basis::icons( $appData, 'name' ) ) );
 check( 'a text keeps its paragraphs and lists, its format is the one the call says', $draw( '[text text="<p>a</p><ul><li>b</li></ul><script>x()</script>"]' ) === '<div class="text"><p>a</p><ul><li>b</li></ul></div>'
 	&& $draw( '[text text="a b" format="inline" size="l"]' ) === '<div class="text text--size-l">a b</div>' );
 check( 'a spacer is empty and hidden from a screen reader; a group of buttons is a div', $draw( '[spacer size="4"]' ) === '<div class="spacer spacer--size-4" aria-hidden="true"></div>'
@@ -1321,7 +1329,7 @@ check( 'the token header-nav.align is read by the one rule of the list of the me
 // the part of the footer speaks of the legal pages by their own class: a rule for the lists and links below .footer-legal would reach the list of the language switch as well, with a higher weight than the one-class rules of its own part
 $reaching = array_filter( basisRules( $partOf( 'footer' ) ), static fn( array $rule ): bool => preg_match( '/\.footer-legal\s+(?:ul|a|li|span)\b/', $rule['selector'] ) === 1 );
 check( 'no rule of the footer part reaches a list, a link or a span below the line of the law by the element: the legal pages have a class of their own, and the language switch keeps its own part', $reaching === [] && array_filter( basisRules( $partOf( 'footer' ) ), static fn( array $rule ): bool => str_contains( $rule['selector'], '.footer-legal-pages' ) === true ) !== [] );
-// the tokens of basis are the ones the group.php files hold, a hundred and eight of them: a custom property, a kind and the default the kernel reports from the part, each
+// the tokens of basis are the ones the group.php files hold, a hundred and nine of them: a custom property, a kind and the default the kernel reports from the part, each
 $rows = [];
 
 foreach( $read['groups'] as $declared )
@@ -1329,7 +1337,7 @@ foreach( $read['groups'] as $declared )
 		$rows[] = '| `'. $tokenKey. '` | `'. $tokenOf['token']. '` | '. ( $tokenOf['kind'] ?? '' ). ' | `'. ( $tokenOf['default'] ?? '' ). '` |';
 
 check( 'the groups hold '. count( $rows ). ' tokens of basis, each with a custom property, a kind of space, text, length, number, choice, colour, font or gradient and a default',
-	count( $rows ) === 108 && count( array_filter( $rows, static fn( string $row ): bool => preg_match( '/^\| `[a-z-]+\.[a-z-]+` \| `--[a-z-]+` \| (?:space|text|length|number|choice|colour|font|gradient) \| `[^`]+` \|$/', $row ) === 1 ) ) === 108 );
+	count( $rows ) === 109 && count( array_filter( $rows, static fn( string $row ): bool => preg_match( '/^\| `[a-z-]+\.[a-z-]+` \| `--[a-z-]+` \| (?:space|text|length|number|choice|colour|font|gradient) \| `[^`]+` \|$/', $row ) === 1 ) ) === 109 );
 
 // the tokens that carry the size, the weight, the case, the spacing and the lines of the writing and of the controls: each with its kind, a number with its bounds, a choice with its options.
 // What the default is, is the part's to say (that it is set in the part, the check of every group holds); the heights of a button and of the button of the menu are targets, held to 24 px
@@ -3052,8 +3060,8 @@ check( '...and a boot with Basis off lists it nowhere, and the bundle of that li
 // sizes
 $total = $bytes;
 $parts = array_map( static fn( string $group ): int => (int) filesize( $basisDir. '/groups/'. $group. '/part/part.css' ), array_keys( $read['groups'] ) );
-// The thirteen parts measure 53526 bytes (the sum of the sizes in the label, read with filesize()); the limit is 53536: the part of the section 17083, the header 11456, the footer 4969, the button 3976, the accordion 3292, the collection 3692, the image 2319, the text 2033, the quote 1195, the table 1189, the locale switch 1108, the icon 705 and the loop 509; the next group of the feature adds its own part and measures the limit anew
-check( 'the thirteen standard parts are 53536 bytes together at most ('. $total. ' bytes: '. implode( ', ', $parts ). ')', $total <= 53536 && count( $parts ) === 13 );
+// The thirteen parts measure 54040 bytes (the sum of the sizes in the label, read with filesize()); the limit is 54050: the part of the section 17083, the header 11456, the footer 4969, the button 4490, the accordion 3292, the collection 3692, the image 2319, the text 2033, the quote 1195, the table 1189, the locale switch 1108, the icon 705 and the loop 509; the next group of the feature adds its own part and measures the limit anew
+check( 'the thirteen standard parts are 54050 bytes together at most ('. $total. ' bytes: '. implode( ', ', $parts ). ')', $total <= 54050 && count( $parts ) === 13 );
 
 $listing = [];
 $pictures = [];

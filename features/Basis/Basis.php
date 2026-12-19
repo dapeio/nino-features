@@ -89,6 +89,7 @@ namespace Nino\Modules {
 			'table-mark'	=> '<tr data-collection-value="[[value]]" class="[[class]]',
 			'cell-tag'		=> '<[[tag]]>[[inner]]</[[tag]]>',
 			'cell-a'			=> '<a href="[[href]]">[[inner]]</a>',
+			'button-icon'	=> '<span class="button-icon" aria-hidden="true">[[svg]]</span>',
 		];
 
 		// Where the log has been told that a picture is a link with no name: once for each picture of the request
@@ -264,6 +265,37 @@ namespace Nino\Modules {
 		 */
 		public static function icons( array &$appData, string $attribute ): array {
 			return self::ICONS;
+		}
+
+		/**
+		 *	The names of the symbols for a field that may stay empty: no symbol first, then the names of icons()
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$attribute		The attribute that asks
+		 *
+		 *	@return 	array										name => its label, '' for none
+		 */
+		public static function iconsOrNone( array &$appData, string $attribute ): array {
+			return [ '' => [ 'de_DE' => 'Keines', 'en_US' => 'None' ] ] + self::ICONS;
+		}
+
+		/**
+		 *	The file of a symbol, read only by a key of ICONS: any other name, a path included, gives ''
+		 *
+		 *	@param		array 		&$appData			(reference) Array with current app data
+		 *	@param		string		$name					The name of the symbol
+		 *
+		 *	@return 	string										The svg, '' where the name is no key or the file holds none
+		 */
+		private static function _svg( array &$appData, string $name ): string {
+
+			if( isset( self::ICONS[$name] ) === false )
+				return '';
+
+			$svg = \Nino\Filesystem::getFileContent( $appData, self::ICONS_DIR. '/'. $name. '.svg', '' );
+			$svg = is_string( $svg ) === true ? trim( $svg ) : '';
+
+			return str_starts_with( $svg, '<svg' ) === true ? $svg : '';
 		}
 
 		/**
@@ -666,7 +698,11 @@ namespace Nino\Modules {
 
 			$link = $args['href'] === '' ? '' : strtr( self::$html['a'], [ '[[href]]' => $args['href'], '[[blank]]' => $args['target'] === 'blank' ? self::$html['blank'] : '' ] );
 
-			return \Nino\Components::fill( $appData, 'button', $args, $content, [ '[[tag]]' => $link === '' ? 'span' : 'a', '[[link]]' => $link ] );
+			// The placeholders are no attribute names: the register fills those with the value of the call
+			$svg = trim( $args['value'] ) === '' ? '' : self::_svg( $appData, $args['icon'] );
+			$icon = $svg === '' ? '' : str_replace( '[[svg]]', $svg, self::$html['button-icon'] );
+
+			return \Nino\Components::fill( $appData, 'button', $args, $content, [ '[[tag]]' => $link === '' ? 'span' : 'a', '[[link]]' => $link, '[[start]]' => $args['iconPlace'] === 'end' ? '' : $icon, '[[end]]' => $args['iconPlace'] === 'end' ? $icon : '' ] );
 		}
 
 		/**
@@ -727,11 +763,9 @@ namespace Nino\Modules {
 		 */
 		public static function componentIcon( array &$appData, array $args, string $content, array $context ): string {
 
-			$name = isset( self::ICONS[$args['name']] ) === true ? $args['name'] : self::ICON;
-			$svg = \Nino\Filesystem::getFileContent( $appData, self::ICONS_DIR. '/'. $name. '.svg', '' );
-			$svg = is_string( $svg ) === true ? trim( $svg ) : '';
+			$svg = self::_svg( $appData, isset( self::ICONS[$args['name']] ) === true ? $args['name'] : self::ICON );
 
-			if( str_starts_with( $svg, '<svg' ) === false )
+			if( $svg === '' )
 				return '';
 
 			// The label arrives escaped, once
