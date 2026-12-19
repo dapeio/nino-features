@@ -474,9 +474,10 @@ const RECORDS = [
 ];
 
 const PAGES = { start : '/portal', projects : '/portal/projects', data : '/portal/my-data', privacy : '/portal/privacy' };
-const PORTAL = { perm : true, members : true, pages : PAGES };
+const STYLES = [ 'standard', 'quiet' ];
+const PORTAL = { perm : true, members : true, pages : PAGES, styles : STYLES };
 
-const SETTINGS = { start_client : '1', start_project : '1', seller_name : '', brand_word : 'Studio', brand_domain : '', brand_color : '', brand_ink : '', crm_host : '', app_host : '', portal_message : 'To all', privacy_text : 'The privacy text', consent_social : 'Social', consent_archive : '', portal_legal : '0', greet_hello : '1', greet_sentence : '1', greet_facts : '0', welcome : '1', app_name : 'My app', portal_host : '', bug_report : 'nav' };
+const SETTINGS = { start_client : '1', start_project : '1', seller_name : '', brand_word : 'Studio', brand_domain : '', brand_color : '', brand_ink : '', crm_host : '', app_host : '', portal_message : 'To all', privacy_text : 'The privacy text', consent_social : 'Social', consent_archive : '', portal_legal : '0', greet_hello : '1', greet_sentence : '1', greet_facts : '0', welcome : '1', app_name : 'My app', portal_host : '', bug_report : 'nav', portal_style : 'standard' };
 
 /**
  *	@param		{Object}	[over]
@@ -535,8 +536,8 @@ const portalData = function( over ) { return { 'crm-portal' : Object.assign( {},
 	const boot = world( { hash : '#overview', answers : answers(), packages : portalData() } );
 	await settle();
 	const crm = boot.win.Nino.crm;
-	check( 'it registers, in the places the surface names: the tab Portal of the settings with nine sections, the tab Portal of the card of a client and four parts of its head, the mark of the list, the block Aus dem Portal, the need account, a step of the setup, the form of a new client, the page of a project, the wipe line, three kinds of record and four of the logbook',
-		crm.settings.tabs().some( function( tab ) { return tab.key === 'portal' && tab.sections.length === 9 } ) && crm.cards.tabs( 'client' ).some( function( tab ) { return tab.key === 'portal' } )
+	check( 'it registers, in the places the surface names: the tab Portal of the settings with ten sections, the tab Portal of the card of a client and four parts of its head, the mark of the list, the block Aus dem Portal, the need account, a step of the setup, the form of a new client, the page of a project, the wipe line, three kinds of record and four of the logbook',
+		crm.settings.tabs().some( function( tab ) { return tab.key === 'portal' && tab.sections.length === 10 } ) && crm.cards.tabs( 'client' ).some( function( tab ) { return tab.key === 'portal' } )
 		&& [ 'portal-privacy', 'portal-message', 'portal-unready', 'portal-pages' ].every( function( key ) { return crm.cards.heads( 'client' ).some( function( part ) { return part.key === key } ) } )
 		&& crm.lists.marks( 'client' ).some( function( mark ) { return mark.key === 'portal-message' } ) && crm.overview.blocks().some( function( block ) { return block.key === 'portal-activity' } ) && crm.overview.needs().some( function( need ) { return need.key === 'account' } )
 		&& crm.setup.steps().some( function( step ) { return step.key === 'portal-accounts' } ) && crm.sites.has( 'project' ) && crm.wipe.lines().some( function( line ) { return line.key === 'portal' } )
@@ -796,7 +797,7 @@ const portalData = function( over ) { return { 'crm-portal' : Object.assign( {},
 	// === E. the settings
 	const set = world( { hash : '#settings/portal', answers : answers(), packages : portalData() } );
 	await settle();
-	check( 'the tab Portal of the settings has its nine blocks: the portal, the message to all, the privacy text, the consents, the legal notice, the greeting, the problem report, the name of the app and the host', [ 'portal-card', 'portal-message', 'portal-privacy', 'portal-consents', 'portal-legal', 'portal-greeting', 'portal-bug-report', 'portal-app-name', 'portal-host' ].every( function( id ) { return control( set, id ) !== undefined } ) );
+	check( 'the tab Portal of the settings has its ten blocks: the portal, the message to all, the privacy text, the consents, the legal notice, the greeting, the problem report, the name of the app, the style and the host', [ 'portal-card', 'portal-message', 'portal-privacy', 'portal-consents', 'portal-legal', 'portal-greeting', 'portal-bug-report', 'portal-app-name', 'portal-style', 'portal-host' ].every( function( id ) { return control( set, id ) !== undefined } ) );
 	check( '...the card of the portal says where it is, which pages have a route and which have not, and the settings of Members', hasText( inMain( set, '#portal-card' )[0], 'https://example.test/portal' ) && inMain( set, '#portal-pages li' ).length === 2 && inMain( set, '#portal-pages li' )[1].dataset.present === 'false' && hasText( inMain( set, '#portal-card' )[0], 'Protected paths' ) );
 	check( '...the texts hold what is saved, and the day each last changed is told', control( set, 'f-privacy_text' ).value === 'The privacy text' && control( set, 'f-portal_message' ).value === 'To all' && hasText( inMain( set, '#portal-privacy' )[0], '01.11.2026' ) && hasText( inMain( set, '#portal-message' )[0], '02.11.2026' ) );
 	submit( inMain( set, '#portal-privacy' )[0] );
@@ -824,6 +825,18 @@ const portalData = function( over ) { return { 'crm-portal' : Object.assign( {},
 	submit( inMain( set, '#portal-message' )[0] );
 	await settle();
 	check( 'the choice, the name of the app, the consents and the message to all each post their keys; an emptied message says it is removed', JSON.stringify( set.all( 'crm/settings-save' ).slice( 3 ).map( function( call ) { return call.data } ) ) === JSON.stringify( [ { bug_report : 'data' }, { app_name : 'Portal <3' }, { consent_archive : 'Archive' }, { portal_message : '' } ] ) && hasText( set.toast, texts['message-all.removed'] ) );
+	check( 'the choice of the style offers the styles the server names, in its order, each with its word, and has the saved one selected', control( set, 'f-portal_style' ).tagName === 'SELECT' && control( set, 'f-portal_style' ).children.map( function( option ) { return option.value } ).join() === STYLES.join()
+		&& control( set, 'f-portal_style' ).children.map( function( option ) { return option.textContent } ).join() === STYLES.map( function( key ) { return texts['portal-style.'+ key] } ).join() && control( set, 'f-portal_style' ).value === 'standard' && hasText( inMain( set, '#portal-style' )[0], texts['portal-style.note'] ) );
+	type( control( set, 'f-portal_style' ), 'quiet', false );
+	submit( inMain( set, '#portal-style' )[0] );
+	await settle();
+	check( 'a style that is chosen posts portal_style and no other key, and the choice stays selected', JSON.stringify( set.last( 'crm/settings-save' ).data ) === JSON.stringify( { portal_style : 'quiet' } ) && control( set, 'f-portal_style' ).value === 'quiet' && hasText( set.toast, texts['portal-style.saved'] ) );
+	const stored = world( { hash : '#settings/portal', answers : answers( { 'crm/settings-get' : function() { const got = answers()['crm/settings-get'](); got[1].settings.portal_style = 'quiet'; return got } } ), packages : portalData() } );
+	await settle();
+	check( 'a saved style is the one selected on the next load', control( stored, 'f-portal_style' ).value === 'quiet' );
+	const unnamed = world( { hash : '#settings/portal', answers : answers(), packages : portalData( { styles : [ 'standard', 'quiet', 'unlisted' ] } ) } );
+	await settle();
+	check( 'a style the server names and the page has no word for is not offered as a bare key', control( unnamed, 'f-portal_style' ).children.map( function( option ) { return option.value } ).join() === STYLES.join() && unnamed.errors.length === 0 );
 	const refuse = world( { hash : '#settings/portal', answers : answers( { 'crm/settings-save' : function() { return [ 400, { error : 'x', code : 'crm_portal_app_name', field : 'app_name' } ] } } ), packages : portalData() } );
 	await settle();
 	type( control( refuse, 'f-app_name' ), 'x'.repeat( 50 ), false );
@@ -1047,17 +1060,17 @@ const portalData = function( over ) { return { 'crm-portal' : Object.assign( {},
 	check( 'in English the card has the English words and no German one, and no key stands for a word', hasText( english.main, textsEn['acc.title'] ) && hasText( english.main, textsEn['acc.invite'] ) && /\b(acc|cportal|plink|invite|message|privacy|consent|activity|portal)\.[a-z-]+/.test( textOf( english.main ) ) === false && english.errors.length === 0 );
 	const englishSettings = world( { hash : '#settings/portal', locale : 'en_US', answers : answers(), packages : portalData() } );
 	await settle();
-	check( '...and so has the tab Portal of the settings, in all nine blocks', hasText( englishSettings.main, textsEn['privacy.title'] ) && hasText( englishSettings.main, textsEn['greeting.title'] ) && hasText( englishSettings.main, textsEn['portal-host.title'] ) && /\b(cportal|greeting|bug-report|portal-host|portal-legal|consents|message-all|privacy)\.[a-z-]+/.test( textOf( englishSettings.main ) ) === false );
+	check( '...and so has the tab Portal of the settings, in all ten blocks', hasText( englishSettings.main, textsEn['privacy.title'] ) && hasText( englishSettings.main, textsEn['greeting.title'] ) && hasText( englishSettings.main, textsEn['portal-host.title'] ) && hasText( englishSettings.main, textsEn['portal-style.title'] ) && STYLES.every( function( key ) { return hasText( inMain( englishSettings, '#f-portal_style' )[0], textsEn['portal-style.'+ key] ) } ) && /\b(cportal|greeting|bug-report|portal-host|portal-legal|portal-style|consents|message-all|privacy)\.[a-z-]+/.test( textOf( englishSettings.main ) ) === false );
 	check( 'both languages have the same keys, none of them empty, none twice in the core, and the words keep a "%s" where the other language has one', Object.keys( own.de_DE ).join() === Object.keys( own.en_US ).join() && Object.keys( own.de_DE ).every( function( key ) {
 		const count = function( text ) { return ( text.match( /%s/g ) || [] ).length };
 		return own.de_DE[key] !== '' && own.en_US[key] !== '' && count( own.de_DE[key] ) === count( own.en_US[key] ) && ( /^error\./.test( key ) === true || ( wordsIn( path.join( coreDir, 'Surface/text/de_DE.php' ) )[key] === undefined && wordsIn( path.join( coreDir, 'Surface/text/en_US.php' ) )[key] === undefined ) );
 	} ) );
 	check( 'every word the script asks for in the groups of the portal is one of the words of the package', ( function() {
 		const asked = new Set();
-		( script.match( /(?:t|has)\( '((?:acc|cportal|plink|portal-extra|message|message-all|activity|privacy|greeting|bug-report|portal-host|portal-legal|invite|link|mailmsg|consents|consent|portal|here)\.[a-z0-9-]+)'/g ) || [] ).forEach( function( one ) { asked.add( one.replace( /^(?:t|has)\( '/, '' ).slice( 0, -1 ) ) } );
+		( script.match( /(?:t|has)\( '((?:acc|cportal|plink|portal-extra|message|message-all|activity|privacy|greeting|bug-report|portal-host|portal-legal|portal-style|invite|link|mailmsg|consents|consent|portal|here)\.[a-z0-9-]+)'/g ) || [] ).forEach( function( one ) { asked.add( one.replace( /^(?:t|has)\( '/, '' ).slice( 0, -1 ) ) } );
 		// The words that are made of a prefix and a kind: each kind the script draws them for
 		[ [ 'acc.state-', [ 'signed', 'invited', 'off', 'gone' ] ], [ 'consent.purpose-', [ 'social', 'archive' ] ], [ 'activity.kind-', [ 'privacy', 'consent', 'revocation', 'problem' ] ], [ 'activity.logbook-', [ 'problem-reported', 'privacy-agreed', 'consent-given', 'consent-revoked' ] ],
-			[ 'plink.shown-title-', [ 'invite', 'login' ] ], [ 'plink.shown-text-', [ 'invite', 'login' ] ], [ 'bug-report.', [ 'nav', 'data', 'off' ] ] ].forEach( function( one ) { one[1].forEach( function( kind ) { asked.add( one[0]+ kind ) } ) } );
+			[ 'plink.shown-title-', [ 'invite', 'login' ] ], [ 'plink.shown-text-', [ 'invite', 'login' ] ], [ 'bug-report.', [ 'nav', 'data', 'off' ] ], [ 'portal-style.', STYLES ] ].forEach( function( one ) { one[1].forEach( function( kind ) { asked.add( one[0]+ kind ) } ) } );
 		Array.from( asked ).filter( function( key ) { return key.endsWith( '-' ) === true || key.endsWith( '.' ) === true } ).forEach( function( key ) { asked.delete( key ) } );
 
 		const missing = Array.from( asked ).filter( function( key ) { return typeof own.de_DE[key] !== 'string' || typeof own.en_US[key] !== 'string' } );

@@ -1422,6 +1422,14 @@
 			return settingsBlock( page, { id : 'app-name', title : 'cportal.app-title', note : 'cportal.app-note', saves : 'cportal.app-saves', saved : 'cportal.app-saved',
 				fields : [ { key : 'app_name', label : 'cportal.app-label', hint : 'cportal.app-hint', type : 'line', max : NAME_MAX } ] } );
 		} },
+		{ key : 'portal-style', rank : 85, word : 'portal-style.title', build : function( page ) {
+
+			// The styles the server offers, in its order; each has its word 'portal-style.<key>' in both languages
+			const styles = Array.isArray( data( page ).styles ) === true ? data( page ).styles.filter( function( key ) { return typeof key === 'string' && page.has( 'portal-style.'+ key ) === true } ) : [];
+
+			return settingsBlock( page, { id : 'portal-style', title : 'portal-style.title', note : 'portal-style.note', saves : 'portal-style.saves', saved : 'portal-style.saved',
+				fields : [ { key : 'portal_style', label : 'portal-style.label', type : 'select', options : styles.map( function( key ) { return [ key, page.t( 'portal-style.'+ key ) ] } ) } ] } );
+		} },
 		{ key : 'portal-host', rank : 90, word : 'portal-host.title', build : function( page ) {
 
 			// The sentence that says where the links and mails go: the address the server reports for the start page, which is the host once it is saved

@@ -6,7 +6,8 @@ namespace Nino\Modules\CrmPortal {
 	/**
 	 *	Surface		What the package gives the page /crm besides its script, style sheet and words: its part of the data block, which the script reads with kit.data( 'crm-portal' ). It holds perm (the account holds the permission
 	 *						of Members, which a link that is shown and not mailed and the address of an account need), members (Members is on), pages (the address of each page of the portal a link of the surface may lead to, in the
-	 *						native language of the site: start, projects, data and privacy; '' where the project has no route for it). It holds nothing of a client: what the portal says of a client is the part it adds to the client (Accounts::callbackView()).
+	 *						native language of the site: start, projects, data and privacy; '' where the project has no route for it), styles (the keys of the styles the owner may choose for the portal, as Chrome::STYLES lists them: the
+	 *						choice in the settings offers these and no others). It holds nothing of a client: what the portal says of a client is the part it adds to the client (Accounts::callbackView()).
 	 *
 	 *	@package						Dape/Nino
 	 */
@@ -18,7 +19,7 @@ namespace Nino\Modules\CrmPortal {
 		/**
 		 *	@param		array 		&$appData
 		 *
-		 *	@return 	array											perm, members and pages
+		 *	@return 	array											perm, members, pages and styles
 		 */
 		public static function data( array &$appData ): array {
 
@@ -33,6 +34,7 @@ namespace Nino\Modules\CrmPortal {
 				'perm'     => \Nino\Auth::checkPermission( $appData, Accounts::LINK_PERM ) === true,
 				'members'  => \Nino\Modules\Crm::featureOn( $appData, 'members' ) === true,
 				'pages'    => $pages,
+				'styles'   => array_keys( Chrome::STYLES ),
 			];
 		}
 	}

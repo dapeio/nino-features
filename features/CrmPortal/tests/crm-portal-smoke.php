@@ -1612,9 +1612,19 @@ echo "\nWhat the portal gives the page /crm: its data, its need on the overview 
 
 ninoWarnings();
 $pageData = ptAsk( $gate, static fn( array &$a ): array => \Nino\Modules\Crm\Surface\Data::all( $a )['crm-portal'] ?? [], $gateOwner );
-check( 'the page data of the portal say whether the signed-in user may show a link, that Members is on, and the address of each page of the portal',
-	array_keys( $pageData ) === [ 'perm', 'members', 'pages' ] && $pageData['perm'] === true && $pageData['members'] === true && array_keys( $pageData['pages'] ) === [ 'start', 'projects', 'data', 'privacy' ]
+check( 'the page data of the portal say whether the signed-in user may show a link, that Members is on, the address of each page of the portal and the styles the owner may choose',
+	array_keys( $pageData ) === [ 'perm', 'members', 'pages', 'styles' ] && $pageData['perm'] === true && $pageData['members'] === true && array_keys( $pageData['pages'] ) === [ 'start', 'projects', 'data', 'privacy' ]
 	&& $pageData['pages']['start'] === '/portal' && ninoWarnings() === [] );
+$styleWords = [ 'de_DE' => require __DIR__. '/../Surface/text/de_DE.php', 'en_US' => require __DIR__. '/../Surface/text/en_US.php' ];
+check( 'the styles in the page data are the keys of Chrome::STYLES, and each has its word, and every word of the choice and its refusal stands, in both languages',
+	$pageData['styles'] === array_keys( \Nino\Modules\CrmPortal\Chrome::STYLES ) && $pageData['styles'] !== []
+	&& array_filter( $styleWords, static function( array $words ) use ( $pageData ): bool {
+		foreach( array_merge( array_map( static fn( string $key ): string => 'portal-style.'. $key, $pageData['styles'] ), [ 'error.crm_portal_style', 'portal-style.title', 'portal-style.note', 'portal-style.label', 'portal-style.saves', 'portal-style.saved' ] ) as $key )
+			if( is_string( $words[$key] ?? null ) === false || trim( $words[$key] ) === '' )
+				return true;
+
+		return false;
+	} ) === [] );
 $pageNone = ptAsk( $gate, static fn( array &$a ): array => \Nino\Modules\Crm\Surface\Data::all( $a )['crm-portal'] ?? [], $gateSessions['crm@example.org'] );
 check( 'a user who lacks the permission of Members is told so in the page data: no link may be shown to them', ( $pageNone['perm'] ?? null ) === false && ninoWarnings() === [] );
 $overview = ptBody( $gate, $gateOwner, 'crm/overview' );
