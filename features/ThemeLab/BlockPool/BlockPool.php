@@ -101,6 +101,9 @@ namespace Nino\Modules\ThemeLab {
 		// the window are held. A list of 24 under the window goes the same way. A list of the lab that stays under a window that pages on has to ask for its drafts once more, with the tokens it holds
 		public const int TILES = 192;
 
+		// The most characters of the description of a block that is sent to the screen: the longest a block of the pool or of the features has is 236, and the 120 of a name would cut half of them
+		public const int MAX_DESCRIPTION = 240;
+
 		// The folders of a block below its own: the pictures, the variants and the texts
 		private const array BELOW = [ 'images', 'variants', 'text' ];
 
@@ -580,7 +583,7 @@ namespace Nino\Modules\ThemeLab {
 		 *	@param		array			$folder				path below the folder of the block => bytes
 		 *	@param		string		$locale				The language of the labels of the forms
 		 *
-		 *	@return 	array											[ 'key', 'names' => locale => text, 'category', 'rank' => 0 to 999 as the kernel reads it from block.json, 999 for a block it refuses, 'side', 'variants' => how many, 'unlisted' => whether block.json leaves the block out of the choice of the pages, 'forms' => [ [ 'key', 'label', 'standard', 'hidden', 'missing' => [ [ 'key', 'name' ], ... ], 'loop' => bool ], ... ] (_forms()), 'reason' ]
+		 *	@return 	array											[ 'key', 'names' => locale => text, 'descriptions' => locale => text (MAX_DESCRIPTION), 'category', 'rank' => 0 to 999 as the kernel reads it from block.json, 999 for a block it refuses, 'side', 'variants' => how many, 'unlisted' => whether block.json leaves the block out of the choice of the pages, 'forms' => [ [ 'key', 'label', 'standard', 'hidden', 'missing' => [ [ 'key', 'name' ], ... ], 'loop' => bool ], ... ] (_forms()), 'reason' ]
 		 */
 		private static function _row( array &$appData, string $key, array $folder, string $locale, array &$loops ): array {
 
@@ -595,6 +598,7 @@ namespace Nino\Modules\ThemeLab {
 			return [
 				'key'				=> $key,
 				'names'			=> $names,
+				'descriptions'	=> self::_descriptions( $json['description'] ?? null ),
 				'category'	=> Take::shown( $category, 20 ),
 				'rank'			=> is_array( $read ) === true && is_int( $read['rank'] ?? null ) === true && $read['rank'] >= 0 && $read['rank'] <= 999 ? $read['rank'] : 999,
 				'side'			=> is_array( $read ) === true && in_array( $read['side'] ?? '', [ 'page', 'header', 'footer' ], true ) === true ? (string) $read['side'] : ( in_array( $category, [ 'header', 'footer' ], true ) === true ? $category : 'page' ),
@@ -1126,6 +1130,7 @@ namespace Nino\Modules\ThemeLab {
 						'own'				=> false,
 						'key'				=> $block['key'],
 						'names'			=> $names,
+						'descriptions'	=> self::_descriptions( $block['description'] ),
 						'category'	=> Take::shown( $block['category'], 20 ),
 						// Theme::sourceBlocks() does not tell the rank of a block, so the blocks of a theme have the last one and the lab orders them by category and key
 						'rank'			=> 999,
@@ -1162,6 +1167,20 @@ namespace Nino\Modules\ThemeLab {
 			$json = is_string( $json ) === true ? json_decode( $json, true ) : null;
 
 			return is_array( $json ) === true && ( $json['unlisted'] ?? false ) === true;
+		}
+
+		/**
+		 *	The description of a block as a map of language => text, cut to MAX_DESCRIPTION: a text is the description in the language every block has. A block that has none has an empty map
+		 *
+		 *	@param		mixed			$description	What block.json says
+		 *
+		 *	@return 	array
+		 */
+		private static function _descriptions( mixed $description ): array {
+
+			$texts = is_array( $description ) === true ? $description : [ \Nino\Blocks::FALLBACK => $description ];
+
+			return array_map( static fn( mixed $text ): string => Take::shown( $text, self::MAX_DESCRIPTION ), array_filter( $texts, static fn( mixed $text, mixed $locale ): bool => is_string( $locale ) === true && is_string( $text ) === true && $text !== '', ARRAY_FILTER_USE_BOTH ) );
 		}
 
 		/**

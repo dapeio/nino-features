@@ -992,57 +992,172 @@
 	align-items: center;
 }
 
-/* A wide tile of the block pool lays its bar out in two lines: the title with the badges beside it, then the line under the title with the buttons beside it. The text box gives
-   its title and its line to the grid of the bar; the badges take the columns after the title in the first line, and the buttons all of them in the second. The width is of the
-   tile, not of the window, as three and four to a row differ in the same window: at 24rem no title is cut that is whole in the bar of one line - measured in Chromium with
-   every tile carrying two badges and three buttons, the tiles of the pages, the header and the footer from 1100 to 1600 px (373 px cut two titles, 380 px none). The window
-   of the looks shares the class of the window: it keeps the bar of one line */
-.theme-lab-pool-lightbox:not( .theme-lab-looks-lightbox ) .theme-lab-pool-tile {
-	container-type: inline-size;
+/* The tiles of the block pool are groups: a block with its forms. The directory gives the group the width of as many columns as it has forms - at most as many as the shape has -, in the variable the script sets, and the forms
+   are tiles in a grid of that many columns inside it. Under 40rem the directory has one column whatever the class of its shape says, and the group has one, its forms one under the other: a span of three in a grid of one column
+   would make the grid two more columns that no rule sizes. The heading of a kind is a row of its own that spans the width of the list */
+.theme-lab-pool-lightbox .theme-lab-pool-kind {
+	grid-column: 1 / -1;
+	margin-top: var(--nino-admin-space-3);
 }
 
-@container (min-width: 24rem) {
+.theme-lab-pool-lightbox .theme-lab-pool-kind:first-child {
+	margin-top: 0;
+}
 
-	.theme-lab-pool-lightbox:not( .theme-lab-looks-lightbox ) .theme-lab-pool-bar {
-		display: grid;
-		grid-template-columns: minmax( 0, 1fr ) auto auto;
-		align-items: center;
-		column-gap: 0;
-		row-gap: var(--nino-admin-space-1);
+.theme-lab-pool-lightbox .theme-lab-pool-kind-title {
+	margin: 0;
+	font-size: var(--nino-admin-text-lg);
+	font-weight: 600;
+}
+
+.theme-lab-pool-lightbox .theme-lab-pool-group {
+	display: flex;
+	flex-direction: column;
+	gap: var(--nino-admin-space-2);
+	padding: var(--nino-admin-space-3);
+	border: 1px solid var(--editor-border);
+	border-radius: var(--editor-radius-sm);
+	background: var(--editor-bg-elevated);
+}
+
+.theme-lab-pool-lightbox .theme-lab-pool-group:focus-visible {
+	outline: 2px solid var(--editor-blue);
+	outline-offset: 2px;
+}
+
+.theme-lab-pool-lightbox .theme-lab-pool-group-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: var(--nino-admin-space-1) var(--nino-admin-space-2);
+	min-width: 0;
+}
+
+/* The name is cut by an ellipsis where it is longer than the head, and says all of it as its title */
+.theme-lab-pool-lightbox .theme-lab-pool-group-name {
+	flex: 0 1 auto;
+	min-width: 0;
+	margin: 0;
+	overflow: hidden;
+	font-size: var(--nino-admin-text-md);
+	font-weight: 600;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.theme-lab-pool-lightbox .theme-lab-pool-group-count {
+	flex: 0 0 auto;
+	font-size: var(--nino-admin-text-sm);
+	color: var(--editor-text-secondary);
+}
+
+.theme-lab-pool-lightbox .theme-lab-pool-group-actions {
+	display: flex;
+	flex: 0 0 auto;
+	align-items: center;
+	gap: var(--nino-admin-space-1);
+	margin-inline-start: auto;
+}
+
+.theme-lab-pool-lightbox .theme-lab-pool-group-actions [hidden] {
+	display: none;
+}
+
+/* The description is a line of the group's width where the group has more than one column, and two where it has one: it is cut by an ellipsis and says all of it as its title */
+.theme-lab-pool-lightbox .theme-lab-pool-group-about {
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	line-clamp: 2;
+	margin: 0;
+	overflow: hidden;
+	overflow-wrap: anywhere;
+	font-size: var(--nino-admin-text-sm);
+	color: var(--editor-text-secondary);
+}
+
+.theme-lab-pool-lightbox .theme-lab-pool-forms {
+	display: grid;
+	grid-template-columns: minmax( 0, 1fr );
+	gap: var(--nino-admin-space-3);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.theme-lab-pool-lightbox .theme-lab-pool-forms > li {
+	min-width: 0;
+	margin: 0;
+}
+
+/* The box of a form lies over the corner of its picture, on a ground of its own: it is the one control of the tile, and the bar under the picture holds the title and the marks of the form */
+.theme-lab-pool-lightbox .theme-lab-pool-group .theme-lab-pool-buttons {
+	position: absolute;
+	top: var(--nino-admin-space-2);
+	left: var(--nino-admin-space-2);
+	z-index: 1;
+}
+
+.theme-lab-pool-lightbox .theme-lab-pool-group .theme-lab-pool-pick {
+	padding: var(--nino-admin-space-1);
+	border-radius: var(--editor-radius-sm);
+	background: var(--editor-bg-elevated);
+	box-shadow: 0 0 0 1px var(--editor-border);
+}
+
+/* What the block says of its source, small under its forms and at the foot of the group */
+.theme-lab-pool-lightbox .theme-lab-pool-marks {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--nino-admin-space-1);
+	margin: auto 0 0;
+	padding: 0;
+	list-style: none;
+}
+
+.theme-lab-pool-lightbox .theme-lab-pool-mark {
+	max-width: 100%;
+	padding: 0 var(--nino-admin-space-2);
+	overflow: hidden;
+	border: 1px solid var(--editor-border);
+	border-radius: 999px;
+	font-size: var(--nino-admin-text-xs);
+	color: var(--editor-text-secondary);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+@media (min-width: 40rem) {
+
+	.theme-lab-pool-lightbox .theme-lab-pool-group {
+		grid-column: span var(--theme-lab-pool-span, 1);
 	}
 
-	.theme-lab-pool-lightbox:not( .theme-lab-looks-lightbox ) .theme-lab-pool-text {
-		display: contents;
+	.theme-lab-pool-lightbox .theme-lab-pool-forms {
+		grid-template-columns: repeat( var(--theme-lab-pool-span, 1), minmax( 0, 1fr ) );
 	}
 
-	.theme-lab-pool-lightbox:not( .theme-lab-looks-lightbox ) .theme-lab-pool-title {
-		grid-row: 1;
-		grid-column: 1;
-	}
-
-	.theme-lab-pool-lightbox:not( .theme-lab-looks-lightbox ) .theme-lab-pool-about {
-		grid-row: 2;
-		grid-column: 1;
-	}
-
-	.theme-lab-pool-lightbox:not( .theme-lab-looks-lightbox ) .theme-lab-pool-badge {
-		grid-row: 1;
-		justify-self: end;
-		margin-left: var(--nino-admin-space-2);
-	}
-
-	.theme-lab-pool-lightbox:not( .theme-lab-looks-lightbox ) .theme-lab-pool-buttons {
-		grid-row: 2;
-		grid-column: 2 / -1;
-		justify-self: end;
-		margin-left: var(--nino-admin-space-2);
+	.theme-lab-pool-lightbox .theme-lab-pool-group--wide .theme-lab-pool-group-about {
+		-webkit-line-clamp: 1;
+		line-clamp: 1;
 	}
 }
 
-/* A form of the block pool that cannot be imported - its feature is off, or the kernel refuses the block - is taken back a little: its title, its line and its badges. The
-   picture keeps its strength, as it says why in a sentence: faded with the tile it reads at 2.6 : 1 on its ground, whole at 5.9 : 1 (Chromium, 1280 px); the title at .7
-   reads at 6 : 1. Duplicate and Delete keep theirs, and so their ring of the focus */
-.theme-lab-pool-lightbox:not( .theme-lab-looks-lightbox ) .theme-lab-pool-tile--off :is( .theme-lab-pool-title, .theme-lab-pool-about, .theme-lab-pool-badge ) {
+/* The bar of the tile of a form holds its title - the name of the form, which the tile of a block of one form has none of - and its marks (Loop, Hidden): they stand beside each other, and the marks go under the title where the
+   tile is too narrow for both. The box to tick is no part of the bar: it lies over the corner of the picture. The window of the looks keeps the bar of one line */
+.theme-lab-pool-lightbox:not( .theme-lab-looks-lightbox ) .nino-admin-tiles .theme-lab-pool-bar {
+	flex-wrap: wrap;
+	align-items: baseline;
+	column-gap: var(--nino-admin-space-2);
+}
+
+.theme-lab-pool-lightbox:not( .theme-lab-looks-lightbox ) .nino-admin-tiles .theme-lab-pool-text {
+	flex: 1 1 8rem;
+}
+
+/* A form of the block pool that cannot be imported - its feature is off, or the kernel refuses the block - is taken back a little: its title and its marks. The picture keeps its strength, as it says why in a
+   sentence: faded with the tile it reads at 2.6 : 1 on its ground, whole at 5.9 : 1 (Chromium, 1280 px); the title at .7 reads at 6 : 1. The group is never taken back, whatever its forms are */
+.theme-lab-pool-lightbox:not( .theme-lab-looks-lightbox ) .theme-lab-pool-tile--off :is( .theme-lab-pool-title, .theme-lab-pool-badge ) {
 	opacity: .7;
 }
 

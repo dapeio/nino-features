@@ -49,6 +49,8 @@
 	const GRACE = 30000;
 	// How long what the list read is trusted
 	const FRESH = 30000;
+	// How many groups of a block a page of the tiles of the block pool holds before the hand chooses another size: 74 blocks of the pages are one page
+	const GROUPS = 96;
 	// Whether a row is of the source that is chosen: '' is every source, THEMES the themes - every source but the pool and the blocks of the features - and any other value one source by its kind and key
 	const THEMES = '@themes';
 
@@ -434,12 +436,14 @@
 		// directory that is drawn, the sight of the tiles, the id of the button that has the focus once the window is drawn, the rows that were imported while the window is open, the stamp the last import
 		// answered ('' before the first), and the window itself with the elements of its content (the line, the body, the step that takes the place of the body) and what called it
 		const P = {
-			lab : null, data : null, rows : [], extra : [], after : null, at : 0, wait : false, failed : '', held : {}, source : '', view : '', tiles : DRAFTS.tiles, marks : {}, table : null, sight : null,
+			lab : null, data : null, rows : [], extra : [], after : null, at : 0, wait : false, failed : '', held : {}, settled : '', source : '', view : '', tiles : DRAFTS.tiles, marks : {}, table : null, sight : null,
 			focus : '', focusRow : '', entry : false, taking : false, copying : false, scope : '', memory : {},
 			// What the chips over the directory say, where the pool has them (K.visible): the category, and the switches that narrow the rows to the forms that can be imported and to the ones that loop over elements. It is not in P.held:
 			// the directory hands P.held back at every search, and with no category of its own it says ''. chips is the line that shows it
 			pick : { category : '', takeable : false, loop : false }, chips : null,
 			dialog : null, done : null, mount : null, line : null, body : null, step : null, scroll : 0, pressed : '', imported : {}, touched : false, stamp : '',
+			// The size of a page the hand chose, for the tiles and for the table, 0 where it chose none: the directory is drawn anew at every change of the shape and starts with the size it is given
+			size : { tiles : 0, table : 0 },
 			// Of a pool that has a choice of its rows (K.pick): the key of the block the window was opened for - only, '' for every block -, the forms that are ticked, and the row the focus goes to once the
 			// forms that were ticked are imported
 			only : '', ticked : {}, landing : '',
@@ -523,7 +527,7 @@
 				return [];
 
 			// The boxes and the buttons of the bar wait as the buttons of the tiles do: they are part of what is out of reach while a block is imported
-			return Array.from( P.mount.querySelectorAll('[data-pool-take], [data-pool-pick]') ).concat( [ S.take, S.all, S.clear ].filter( function( one ) { return one !== null } ) );
+			return Array.from( P.mount.querySelectorAll('[data-pool-take], [data-pool-pick], [data-pool-all]') ).concat( [ S.take, S.clear ].filter( function( one ) { return one !== null } ) );
 		};
 
 		const importedBadge = function() {
@@ -912,11 +916,12 @@
 
 		/**
 		 *	One tile of the directory: the picture, and the bar with the name of the form or of the look, the line under it (K.about) and the buttons (tile() draws it, as the lists of the lab draw theirs). The tile of a pool that
-		 *	has a choice of its rows (K.pick) is one form: a box to tick - the press on its picture ticks it too, and is no stop of the Tab key and has no name - and, on the base form of a block alone, the buttons that act on the
-		 *	whole block
+		 *	has a choice of its rows (K.pick) is one form: a box to tick - the press on its picture ticks it too, and is no stop of the Tab key and has no name. In a pool that has groups (K.group) the tile is the tile of a form in
+		 *	the group of its block: the title is the name of the form - none where the block has one form -, the buttons that act on the whole block and the lines about its source are the group's, and a form that loops says so.
+		 *	In a pool that has none, the base form of a block has the buttons of the whole block
 		 *
 		 *	@param		{Object}		row
-		 *	@param		{Element}		item					The li the directory gave
+		 *	@param		{Element}		item					The li the directory gave, or the li of the form in its group
 		 *
 		 *	@return		{void}
 		 */
@@ -924,7 +929,8 @@
 
 			const buttons = [];
 			const badges = [];
-			const badge = K.badge( row );
+			const grouped = typeof K.group === 'function';
+			const badge = typeof K.badge === 'function' ? K.badge( row ) : '';
 			const picking = typeof K.pick === 'object';
 			const box = picking === true ? pickOf( row ) : null;
 			const input = box !== null && box.tickBox !== undefined ? box.tickBox : null;
@@ -937,8 +943,8 @@
 			else if( K.takeable( row ) === true )
 				buttons.push( takeButton( row ) );
 
-			// The server reads the entry and refuses what it cannot read, so that every tile has it, the one that shows no picture too. Duplicate and Delete are of the block: only its base form has them
-			if( picking === false || K.pick.whole( row ) === true ) {
+			// The server reads the entry and refuses what it cannot read, so that every tile has it, the one that shows no picture too. Duplicate and Delete are of the block: only its base form has them - or the head of its group
+			if( grouped === false && ( picking === false || K.pick.whole( row ) === true ) ) {
 
 				buttons.push( duplicateButton( row ) );
 
@@ -953,12 +959,15 @@
 			if( row.formHidden === true || row.unlisted === true )
 				badges.push( { text : word( 'pool/form/hidden' ), className : 'theme-lab-pool-hidden' } );
 
+			if( grouped === true && row.loop === true )
+				badges.push( { text : word('pool/form/loop'), className : 'theme-lab-pool-loop' } );
+
 			item.dataset.poolRow = row.id;
 
 			tile( P.lab, item, {
 				side		: row.side,
-				title		: row.title,
-				lines		: [ K.about( row ) ],
+				title		: grouped === true ? ( row.formCount > 1 ? row.formText : '' ) : row.title,
+				lines		: typeof K.about === 'function' ? [ K.about( row ) ] : [],
 				badges	: badges,
 				buttons	: buttons,
 				note		: pictured( row ) === false ? K.state( row ) : '',
@@ -980,21 +989,20 @@
 					settle( row );
 				},
 			} );
+
+			// The form of a block that has one form has no title: tile() draws the bar with a title, and the one that is empty is taken away
+			if( grouped === true && row.formCount <= 1 )
+				item.querySelector('.theme-lab-pool-title')?.remove();
 		};
 
 		// --- the choice of the forms ---------------------------------------------------------------------------------------
 
 		// What the bar over the directory holds: the box that says how many forms are ticked, and the buttons that act on them
-		const S = { count : null, all : null, clear : null, take : null };
+		const S = { count : null, clear : null, take : null };
 
 		// The forms that are ticked, wherever the search, the choices and the pages of the directory leave them: the ones that can be imported and are not imported yet
 		const ticks = function() {
 			return P.rows.filter( function( row ) { return P.ticked[row.id] === true && P.imported[row.id] !== true && K.takeable( row ) === true } );
-		};
-
-		// The forms that can be ticked
-		const tickable = function() {
-			return P.rows.filter( function( row ) { return P.imported[row.id] !== true && K.takeable( row ) === true } );
 		};
 
 		// The number of the forms that are ticked, and the buttons that need one
@@ -1008,9 +1016,32 @@
 			S.take.disabled = count === 0;
 			S.clear.hidden = count === 0;
 			S.count.textContent = count === 0 ? word('pool/forms/ticked/none') : ( count === 1 ? word('pool/forms/ticked/one') : word( 'pool/forms/ticked', count ) );
+			syncGroups();
+		};
 
-			if( S.all !== null )
-				S.all.disabled = tickable().length === 0;
+		// The boxes of a group: the ones that are in it - a form that is imported or cannot be imported has none
+		const boxesOf = function( item ) {
+			return Array.from( item.querySelectorAll('[data-pool-pick]') );
+		};
+
+		// The button of each group that ticks its forms: there from two forms that can be ticked, and it gives them up where they are all ticked. What the group shows is the boxes it has, so that a form that was imported or
+		// refused since is not counted
+		const syncGroups = function() {
+
+			if( P.mount === null )
+				return;
+
+			P.mount.querySelectorAll('[data-pool-all]').forEach( function( one ) {
+
+				const item = one.closest('.theme-lab-pool-group');
+				const boxes = item === null ? [] : boxesOf( item );
+				const all = boxes.length > 0 && boxes.every( function( box ) { return P.ticked[box.dataset.poolPick] === true } );
+				const name = one.dataset.poolAllName ?? '';
+
+				one.hidden = boxes.length < 2;
+				one.textContent = word( all === true ? 'pool/group/none' : 'pool/forms/all' );
+				one.setAttribute( 'aria-label', word( all === true ? 'pool/group/none/of' : 'pool/group/all/of', name ) );
+			} );
 		};
 
 		// The boxes in view show what P.ticked says
@@ -1032,12 +1063,38 @@
 			syncBar();
 		};
 
-		// Every form that can be ticked
-		const tickAll = function() {
+		// The forms of a group: every one that has a box is ticked, and where all are ticked none is
+		const tickGroup = function( button ) {
 
-			tickable().forEach( function( row ) { P.ticked[row.id] = true } );
+			const item = button.closest('.theme-lab-pool-group');
+
+			if( item === null )
+				return;
+
+			const boxes = boxesOf( item );
+			const on = boxes.every( function( box ) { return P.ticked[box.dataset.poolPick] === true } ) === false;
+
+			boxes.forEach( function( box ) {
+
+				if( on === true )
+					P.ticked[box.dataset.poolPick] = true;
+				else
+					delete P.ticked[box.dataset.poolPick];
+			} );
 			showTicks();
 			syncBar();
+		};
+
+		// The button of a group that ticks its forms: the box of the base form of the block names it - the block has one - and the label says which block it is of
+		const allButton = function( row ) {
+
+			const one = Nino.adminUi.button( word('pool/forms/all'), function() { tickGroup( one ) }, { kind : 'secondary', id : PREFIX+ 'all-'+ row.n, className : 'nino-admin-btn--small theme-lab-pool-all' } );
+
+			one.dataset.poolAll = row.unit;
+			one.dataset.poolAllName = row.name;
+			one.setAttribute( 'aria-label', word( 'pool/group/all/of', row.name ) );
+
+			return one;
 		};
 
 		// No form is ticked: the button that did it is gone with the choice, and the focus goes to the search, the first control of the directory
@@ -1076,7 +1133,7 @@
 			return K.takeable( row ) === true ? pickBox( row ) : el( 'span', 'theme-lab-pool-pick-none' );
 		};
 
-		// The bar over the directory: how many forms are ticked, the button that gives the choice up, Select all - in the window of the forms of one block alone - and the button Import
+		// The bar over the directory: how many forms are ticked, the button that gives the choice up and the button Import. Select all is the group's: of each block in the window of the forms of one block as in every other
 		const pickedBar = function() {
 
 			const bar = el( 'div', 'theme-lab-pool-picked-bar' );
@@ -1084,14 +1141,9 @@
 			S.count = el( 'span', 'theme-lab-pool-picked-count' );
 			S.count.setAttribute( 'aria-live', 'polite' );
 			S.clear = Nino.adminUi.button( word('pool/forms/clear'), clearTicks, { kind : 'secondary', id : PREFIX+ 'clear' } );
-			S.all = P.only !== '' ? Nino.adminUi.button( word('pool/forms/all'), tickAll, { kind : 'secondary', id : PREFIX+ 'all' } ) : null;
 			S.take = Nino.adminUi.button( word('pool/take'), takeTicked, { kind : 'primary', id : PREFIX+ 'import' } );
 			bar.appendChild( S.count );
 			bar.appendChild( S.clear );
-
-			if( S.all !== null )
-				bar.appendChild( S.all );
-
 			bar.appendChild( S.take );
 			syncBar();
 
@@ -1181,7 +1233,6 @@
 
 			P.table = null;
 			S.count = null;
-			S.all = null;
 			S.clear = null;
 			S.take = null;
 		};
@@ -1267,7 +1318,9 @@
 			const refresh = function() {
 
 				paint();
-				P.table?.setRows( K.visible() );
+				P.settled = '';
+				P.table?.setRows( rowsFor() );
+				drawn();
 			};
 
 			const options = K.categories();
@@ -1318,6 +1371,70 @@
 			} );
 
 			return { el : line };
+		};
+
+		// The rows the directory is given for the shape it shows: the forms for the table, and for the tiles of a pool that has groups (K.groups) one row for each block, arranged for the columns of the shape
+		const rowsFor = function() {
+
+			if( typeof K.visible !== 'function' )
+				return P.rows;
+
+			return typeof K.groups === 'function' && P.view !== 'table' ? K.groups( Number( P.view ) ) : K.visible();
+		};
+
+		// The groups are arranged for the columns before the directory searches them: where a search leaves some of them, the ones that are left are arranged anew, so that a row is filled from the groups that remain and not
+		// from the ones the search took out. The directory is given the groups the search left, arranged; a search that is given up gets the whole arrangement back. P.settled is the search the rows are arranged for
+		const narrowed = function() {
+
+			const query = String( P.held.query ?? '' ).trim();
+
+			if( typeof K.arrange !== 'function' || P.table === null || P.view === 'table' || query === P.settled )
+				return;
+
+			if( P.settled !== '' )
+				P.table.setRows( rowsFor(), { keep : true } );
+
+			P.settled = query;
+
+			if( query === '' )
+				return;
+
+			const matched = P.table.rows();
+			const next = K.arrange( matched.slice(), Number( P.view ) );
+
+			if( next.some( function( row, at ) { return row !== matched[at] } ) === true )
+				P.table.setRows( next, { keep : true } );
+		};
+
+		// What the pool says once the directory has drawn a page: the headings of the kinds count what the search and the choices leave, and the buttons of the groups say what is ticked in them
+		const drawn = function() {
+
+			narrowed();
+
+			if( typeof K.headings === 'function' )
+				K.headings( P.table );
+
+			syncGroups();
+		};
+
+		// A row of the directory in a shape of tiles: the group of a block in a pool that has groups. A form that is given in the shape of tiles is the row of the table before the directory is drawn anew for the shape: it has no tile
+		const tileFor = function( row, item, key ) {
+
+			if( typeof K.group !== 'function' )
+				tileOf( row, item );
+			else if( row.forms !== undefined )
+				K.group( row, item, key );
+		};
+
+		// What the directory starts as: the state of the hand's choices, and the size of the page - the tiles of a pool with groups start with GROUPS, whatever page size the shape before had
+		const startOf = function() {
+
+			if( typeof K.groups !== 'function' )
+				return P.held;
+
+			const size = P.view === 'table' ? P.size.table : ( P.size.tiles > 0 ? P.size.tiles : GROUPS );
+
+			return size > 0 ? Object.assign( {}, P.held, { pageSize : size } ) : P.held;
 		};
 
 		const draw = function() {
@@ -1383,9 +1500,10 @@
 
 			P.body.appendChild( mount );
 
+			P.settled = '';
 			P.table = Nino.adminUi.directory( {
 				mount		: mount,
-				rows		: typeof K.visible === 'function' ? K.visible() : P.rows,
+				rows		: rowsFor(),
 				rowKey	: 'id',
 				columns	: K.columns( nameCell, pickOf ),
 				labels	: { search : w('search'), get empty() { return K.empty() }, noMatch : w('nomatch') },
@@ -1401,13 +1519,19 @@
 				searchText	: function( row ) { return row.searchText },
 				actions			: actionsOf,
 				actionsInline	: 3,
-				views				: viewsOf( viewsId(), tileOf, { value : P.view } ),
-				state				: P.held,
+				views				: viewsOf( viewsId(), tileFor, { value : P.view } ),
+				state				: startOf(),
 				onState			: function( state ) {
 
 					const before = P.source;
 					const view = typeof state.view === 'string' && VIEWS.some( function( one ) { return one.key === state.view } ) === true ? state.view : P.view;
-					const flipped = ( view === 'table' ) !== ( P.view === 'table' );
+					// A pool that has groups draws them for the columns of the shape: the change from three to four is a new shape for it, as the change to the table is. The page size is the hand's where the shape stayed
+					// and the kernel's own where it changed, which is none
+					const grouping = typeof K.groups === 'function';
+					const flipped = ( view === 'table' ) !== ( P.view === 'table' ) || ( grouping === true && view !== P.view );
+
+					if( grouping === true && flipped === false )
+						P.size[view === 'table' ? 'table' : 'tiles'] = state.pageSize;
 
 					// A choice of the category by the hand is the hand's: it stays when the window is closed
 					if( P.before !== null && ( state.category ?? '' ) !== ( P.held.category ?? '' ) )
@@ -1417,6 +1541,7 @@
 					P.source = K.source( state );
 					P.view = view;
 					refreshAfter();
+					drawn();
 
 					// The counts of the categories are those of the source, and the table and the tiles are drawn from the same rows: the directory is drawn anew where the source or the shape changed, with the control the hand used in focus
 					if( P.source !== before || flipped === true )
@@ -1431,6 +1556,20 @@
 						}, 0 );
 				},
 			} );
+
+			// The directory starts in the shape the hand chose earlier in the session, which is not always the one the window has: it is drawn anew for that shape, with the rows of its own
+			if( typeof K.groups === 'function' ) {
+
+				const shape = P.table.state().view;
+
+				if( typeof shape === 'string' && shape !== P.view ) {
+					P.view = shape;
+					draw();
+					return;
+				}
+			}
+
+			drawn();
 
 			// What the pool holds that is no tile, and has a list of its own below them: the looks pool has its additions
 			if( typeof K.after === 'function' ) {
@@ -1457,10 +1596,11 @@
 			}
 			else if( P.landing !== '' ) {
 
-				// The forms that were ticked are imported: the focus is on the row of the first of them, where the search and the choices leave it in sight - the directory has it, tiles and rows alike - and on the search where they do not.
+				// The forms that were ticked are imported: the focus is on the row of the first of them - the group of its block in the tiles -, where the search and the choices leave it in sight - the directory has it, tiles and rows alike - and on the search where they do not.
 				// Not through P.focusRow: draw() turns that into the button Duplicate of the row, which only the base form has, and the look pool uses it for the same after its Duplicate. reveal() says whether the row is among the rows
 				// the search and the choices leave, and brings its page. Without it the focus is lost: the box that has it is replaced by the badge Imported
-				const landing = P.landing;
+				// The tiles are the groups of the blocks: the row of a form is the group of its block there
+				const landing = typeof K.groups === 'function' && P.view !== 'table' ? ( P.rows.find( function( row ) { return row.id === P.landing } )?.unit ?? P.landing ) : P.landing;
 
 				P.landing = '';
 
@@ -1670,7 +1810,7 @@
 		wn.addEventListener( 'hashchange', close );
 
 		// What the description reaches of the pool: its state, the line, the lists and the requests of the window
-		Object.assign( h, { P : P, PREFIX : PREFIX, w : w, told : told, say : say, calm : calm, stale : stale, redraw : redraw, close : close, takeButton : takeButton, removeButton : removeButton, importedBadge : importedBadge } );
+		Object.assign( h, { P : P, PREFIX : PREFIX, w : w, told : told, say : say, calm : calm, stale : stale, redraw : redraw, close : close, takeButton : takeButton, removeButton : removeButton, duplicateButton : duplicateButton, allButton : allButton, tileOf : tileOf, importedBadge : importedBadge } );
 
 		K = build( h );
 		P.view = K.view;
@@ -1683,7 +1823,8 @@
 	 *		id, view, t		the id of the window, the shape that is chosen first, the keys of the words the window shares in form with the other pool
 	 *		rows( data )		the rows of the answer of the list: { table, extra } - a tile and a row of the table alike - each with an id, a unit (what is imported and marked Imported), a title and an n
 	 *		valid( data ), read( data ), list, tile, take, label		the answer that is a list, what the pool does with it, the requests and the words of the buttons
-	 *		state( row ), takeable( row ), about( row ), note( row ), badge( row ), removable( row )		what a row says in place of its picture, whether it can be imported, the line under its name, the note in the table, the badge, whether it can be deleted
+	 *		state( row ), takeable( row ), about( row ), note( row ), badge( row ), removable( row )		what a row says in place of its picture, whether it can be imported, the line under its name and the badge (a pool that has groups has neither), the note in the table, whether it can be deleted
+	 *		groups( columns ), group( row, item, key ), headings( table )		a pool whose tiles are the groups of its rows: the rows of the shapes of tiles for the columns of the shape, the tile of one of them, and what is written over each kind once a page is drawn
 	 *		scope( value ), title()		the kind of call a window is opened for (the blocks of the pages, or of one place) with the title of the window of that kind - what the hand chose is kept for each kind
 	 *		categories(), filters(), keep( held ), source( state ), columns( nameCell ), empty(), notes()		the choices over the rows - the categories are null where the rows have one - the columns, the sentence of an empty list and what the list says besides the rows
 	 *		copy( ... ), duplicate( row ), remove( row )		what writes the own pool
@@ -1753,6 +1894,8 @@
 					key					: block.key,
 					name				: name,
 					names				: Object.values( block.names ?? {} ).join(' '),
+					// What block.json says of the block, in the language of the workbench: the group shows it, and says nothing where the block has none
+					description	: named( block.descriptions, '' ),
 					// The feature a block of the features belongs to, as the list says it: the name, '' for a block of any other source
 					feature			: typeof block.feature?.name === 'string' ? block.feature.name : '',
 					nameMap			: block.names !== null && typeof block.names === 'object' ? block.names : {},
@@ -1764,7 +1907,12 @@
 					reason			: block.reason,
 					unlisted		: block.unlisted === true,
 					formIds			: forms.map( function( form ) { return id+ '|'+ String( form.key ) } ),
+					// How many forms the block has, whatever the switches leave of them
+					formCount		: forms.length,
 				};
+
+				// What the search reads of the block - the key, the names, the source and the feature - and of each form its label besides
+				common.blockText = [ common.key, common.names, common.sourceName, common.feature ].join(' ');
 
 				forms.forEach( function( form, at ) {
 
@@ -1775,6 +1923,7 @@
 						id					: common.formIds[at],
 						formKey			: String( form.key ),
 						formText		: forms.length > 1 ? label : name,
+						formLabel		: String( form.label ),
 						formHidden	: form.hidden === true,
 						// The features the form needs that are off - [ { key, name } ] - and whether it loops over elements: the list says it, and the picture does not have to
 						missing			: Array.isArray( form.missing ) === true ? form.missing : [],
@@ -1782,7 +1931,7 @@
 						// The column of the boxes draws a node, and has a value all the same: a cell with none is empty, and the table shows no empty cell of a card (a window up to 40rem) - the box would be gone
 						pick				: name,
 						title				: forms.length > 1 ? word( 'pool/tile/title', name, label ) : name,
-						searchText	: block.key+ ' '+ common.names+ ' '+ common.sourceName+ ' '+ common.feature+ ' '+ String( form.label ),
+						searchText	: common.blockText+ ' '+ String( form.label ),
 					}, common ) );
 				} );
 
@@ -2089,7 +2238,7 @@
 							ctl.close();
 							told( word( 'pool/duplicated', row.key, response.key ) );
 							P.focus = '';
-							P.focusRow = row.id;
+							P.focusRow = row.formIds[0];
 							stale();
 							return;
 						}
@@ -2149,6 +2298,239 @@
 				return word( 'take/block/joined', response.taken.block, from, forms );
 
 			return ( response.as === response.taken.block ? word( 'take/block/taken', response.as, from ) : word( 'take/block/taken/as', response.taken.block, from, response.as ) )+ ( typeof response.named === 'string' && response.named !== '' ? ' '+ word( 'take/block/named', response.named ) : '' )+ ' '+ word( 'take/block/forms', forms );
+		};
+
+		// --- the groups ---------------------------------------------------------------------------------------------------
+
+		// How many columns a group spans: as many as it has forms, and no more than the shape has to a row. The kernel keeps one column under 40rem whatever the class of the shape says: the stylesheet gives the group the one
+		// column there, and the arrangement of the groups (arranged()) is made for the columns of the shape
+		const spanOf = function( count, columns ) {
+			return Math.max( 1, Math.min( count, columns ) );
+		};
+
+		// The groups in the order the page shows them, for the columns of the shape. Without 'grid-auto-flow: dense', which would draw a small group into a gap before the heading of the next kind, the groups of one kind are put in
+		// the order of the rows: the next group that does not fit in what is left of a row gives its place to the next one that does, and the groups stay in their kind
+		const arranged = function( groups, columns ) {
+
+			const out = [];
+			let at = 0;
+
+			while( at < groups.length ) {
+
+				let end = at;
+
+				while( end < groups.length && groups[end].category === groups[at].category )
+					end++;
+
+				const rest = groups.slice( at, end );
+				let free = columns;
+
+				while( rest.length > 0 ) {
+
+					let next = rest.findIndex( function( one ) { return spanOf( one.forms.length, columns ) <= free } );
+
+					// A row that none of them fits in is full: the next group opens the next row
+					if( next === -1 ) {
+						free = columns;
+						next = 0;
+					}
+
+					const one = rest.splice( next, 1 )[0];
+
+					out.push( one );
+					free -= spanOf( one.forms.length, columns );
+
+					if( free <= 0 )
+						free = columns;
+				}
+
+				at = end;
+			}
+
+			return out;
+		};
+
+		/**
+		 *	The rows of the tiles: one for each block that has a form the switches leave. A group has the fields of the base form of its block - the block's own, which the buttons and the table read - and the forms that are left, in the order
+		 *	of the rows; it is told apart by its id, which is the unit of the block: the id of a form is the unit and the key of the form
+		 *
+		 *	@param		{number}		columns				The columns of the shape of the tiles
+		 *
+		 *	@return		{Array}
+		 */
+		const groupsOf = function( columns ) {
+
+			const by = {};
+			const list = [];
+			const base = {};
+
+			P.rows.forEach( function( row ) {
+
+				if( base[row.unit] === undefined )
+					base[row.unit] = row;
+			} );
+
+			visible().forEach( function( row ) {
+
+				if( by[row.unit] === undefined ) {
+
+					by[row.unit] = Object.assign( {}, base[row.unit], { id : row.unit, forms : [], title : row.name, pick : row.name, formKey : '', formText : row.name, formHidden : false, loop : false, missing : [] } );
+					list.push( by[row.unit] );
+				}
+
+				by[row.unit].forms.push( row );
+			} );
+
+			list.forEach( function( one ) { one.searchText = one.blockText+ ' '+ one.forms.map( function( form ) { return form.formLabel } ).join(' ') } );
+
+			return arranged( list, columns );
+		};
+
+		// Only a block of the own pool is deleted: the button is not there for any other, and the server checks it too
+		const removable = function( row ) {
+			return row.kind === 'pool' && row.own === true;
+		};
+
+		// What a block says of where it is from, small under its forms: the feature of a block of the features, the theme of a block of a theme, and Own for a block of the own pool. A block the feature delivers says nothing: it is the rule
+		const marksOf = function( row ) {
+
+			if( row.kind === 'features' && row.feature !== '' )
+				return [ row.feature ];
+
+			if( isTheme( row.kind ) === true )
+				return [ row.sourceName ];
+
+			return row.kind === 'pool' && row.own === true ? [ word('pool/own') ] : [];
+		};
+
+		// The kinds - the categories - of the blocks of the pages stand over their groups, in the order of the page; not in the window of a place or of one block, and not where the directory is sorted: a sort is the hand's order, and
+		// a group that follows a heading of another kind is under a wrong heading
+		const kinded = function() {
+			return P.scope === 'page' && P.only === '' && ( P.held.sort?.key ?? '' ) === '';
+		};
+
+		// The heading of a kind: a row of its own over the first group of the kind on the page. It has no data-row, which the directory gives each of its rows, so that no row is of it; every drawing empties the list, and
+		// a group looks at what stands before it, so that a kind has one heading on a page. The count is written once the directory has drawn the page (headings())
+		const kindHeading = function( row, item ) {
+
+			const list = item.parentNode;
+			const siblings = list === null ? [] : Array.from( list.children );
+			const before = siblings[siblings.indexOf( item ) - 1];
+
+			if( list === null || ( before !== undefined && before.dataset.poolKind === row.category ) )
+				return;
+
+			const heading = el( 'li', 'theme-lab-pool-kind' );
+
+			heading.dataset.poolKind = row.category;
+			heading.appendChild( el( 'h3', 'theme-lab-pool-kind-title', row.categoryText ) );
+			list.insertBefore( heading, item );
+		};
+
+		// The headings count the blocks and the forms the search and the choices leave of their kind, on every page - the rows of the directory - and not the ones of the page that is shown
+		const headings = function( table ) {
+
+			if( P.mount === null || table === null )
+				return;
+
+			const rows = table.rows();
+
+			P.mount.querySelectorAll('.theme-lab-pool-kind').forEach( function( heading ) {
+
+				const own = rows.filter( function( row ) { return row.category === heading.dataset.poolKind && Array.isArray( row.forms ) === true } );
+				const forms = own.reduce( function( sum, row ) { return sum + row.forms.length }, 0 );
+
+				heading.querySelector('.theme-lab-pool-kind-title').textContent = word( 'pool/kind/title', categoryText( heading.dataset.poolKind ), word( own.length === 1 ? 'pool/kind/blocks/one' : 'pool/kind/blocks', own.length ), word( forms === 1 ? 'pool/forms/one' : 'pool/forms', forms ) );
+			} );
+		};
+
+		/**
+		 *	The group of a block, the tile of the directory in the shapes of tiles: the head - the name, how many forms, Select all, Duplicate and Delete of the block -, the description, the tiles of the forms in a grid of as many
+		 *	columns as the group spans, and what the block says of its source. The heading of its kind stands over it where it is the first of the kind on the page
+		 *
+		 *	@param		{Object}		row						The group (groupsOf())
+		 *	@param		{Element}		item					The li the directory gave
+		 *	@param		{string}		key						The shape: the number of columns
+		 *
+		 *	@return		{void}
+		 */
+		const group = function( row, item, key ) {
+
+			const span = spanOf( row.forms.length, Math.max( 1, Number( key ) || 1 ) );
+			const kinds = kinded();
+			const head = el( 'div', 'theme-lab-pool-group-head' );
+			const name = el( kinds === true ? 'h4' : 'h3', 'theme-lab-pool-group-name', row.name );
+			const actions = el( 'span', 'theme-lab-pool-group-actions' );
+			const forms = el( 'ul', 'theme-lab-pool-forms' );
+			const marks = marksOf( row );
+
+			if( kinds === true )
+				kindHeading( row, item );
+
+			item.classList.add( 'theme-lab-pool-group' );
+
+			if( span > 1 )
+				item.classList.add('theme-lab-pool-group--wide');
+
+			item.style.setProperty( '--theme-lab-pool-span', String( span ) );
+			item.dataset.poolKind = row.category;
+			name.title = row.name;
+			head.appendChild( name );
+
+			// A block of one form says nothing of its forms: the name of the block is the name of the form
+			if( row.formCount > 1 ) {
+				head.appendChild( el( 'span', 'theme-lab-pool-group-count', row.forms.length < row.formCount ? word( 'pool/group/forms/of', row.forms.length, row.formCount ) : word( 'pool/forms', row.forms.length ) ) );
+
+				if( row.forms.length > 1 )
+					actions.appendChild( h.allButton( row ) );
+			}
+
+			// Duplicate and Delete are of the block, whichever forms the switches leave
+			actions.appendChild( h.duplicateButton( row ) );
+
+			if( removable( row ) === true )
+				actions.appendChild( h.removeButton( row ) );
+
+			head.appendChild( actions );
+			item.appendChild( head );
+
+			// Its whole text is in its title: the paragraph shows a line or two
+			if( row.description !== '' ) {
+
+				const about = el( 'p', 'theme-lab-pool-group-about', row.description );
+
+				about.title = row.description;
+				item.appendChild( about );
+			}
+
+			item.appendChild( forms );
+
+			row.forms.forEach( function( form ) {
+
+				const tileItem = dc.createElement('li');
+
+				forms.appendChild( tileItem );
+				h.tileOf( form, tileItem );
+			} );
+
+			if( marks.length > 0 ) {
+
+				const list = el( 'ul', 'theme-lab-pool-marks' );
+
+				marks.forEach( function( mark ) {
+
+					const one = el( 'li', 'theme-lab-pool-mark', mark );
+
+					one.title = mark;
+					list.appendChild( one );
+				} );
+				item.appendChild( list );
+			}
+		};
+
+		// A column of the table is drawn for a form: the table is given the forms, and a group that was given to it before the directory was drawn anew for the shape has nothing in it
+		const ofForm = function( render ) {
+			return function( value, row ) { return Array.isArray( row.forms ) === true ? el( 'span' ) : render( value, row ) };
 		};
 
 		return {
@@ -2225,12 +2607,13 @@
 			},
 			state		: stateOf,
 			takeable	: takeable,
-			// The line under a name: the source and the key - the same key may be in several sources -, and for a block of a feature the feature
-			about		: function( row ) { return row.kind === 'features' && row.feature !== '' ? word( 'pool/about/feature', row.feature ) : word( 'pool/about', row.sourceName, row.key ) },
 			note		: function() { return '' },
-			badge		: function( row ) { return row.kind === 'pool' ? ( row.own === true ? word('pool/own') : word('pool/delivered') ) : '' },
-			// Only a block of the own pool is deleted: the button is not there for any other, and the server checks it too
-			removable	: function( row ) { return row.kind === 'pool' && row.own === true },
+			// The tiles of the blocks are groups: one row for each block, arranged for the columns of the shape, and the heading of each kind
+			groups	: groupsOf,
+			arrange	: arranged,
+			group		: group,
+			headings	: headings,
+			removable	: removable,
 			categories	: categoryOptions,
 			visible		: visible,
 			filters	: function() {
@@ -2248,10 +2631,10 @@
 			columns	: function( nameCell, pickOf ) {
 
 				return [
-					{ key : 'pick', label : word('pool/forms/col/pick'), sortable : false, render : function( value, row ) { return pickOf( row ) } },
-					{ key : 'title', label : word('blocks/col/name'), primary : true, render : nameCell },
+					{ key : 'pick', label : word('pool/forms/col/pick'), sortable : false, render : ofForm( function( value, row ) { return pickOf( row ) } ) },
+					{ key : 'title', label : word('blocks/col/name'), primary : true, render : ofForm( nameCell ) },
 					{ key : 'categoryText', label : word('blocks/col/kind') },
-					{ key : 'sourceName', label : word('pool/col/source'), render : sourceCell },
+					{ key : 'sourceName', label : word('pool/col/source'), render : ofForm( sourceCell ) },
 				];
 			},
 			// The directory says this where no row is left: the chips may leave none of a source that has some

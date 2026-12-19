@@ -164,7 +164,10 @@ $heroJson['variants']['plain']['hidden'] = true;
 $heroFull['block.json'] = (string) json_encode( $heroJson, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ). "\n";
 $headerLine = poolFilesOf( $features. '/Basis/blocks/header-line' );
 $launch = poolFilesOf( $features. '/Countdown/blocks/countdown-launch' );
-$brokenBlock = [ 'block.json' => $heroFull['block.json'], 'block.tpl' => "[section-wrap]\n[/section-wrap]", 'text/en_US.json' => $heroFull['text/en_US.json'], 'text/de_DE.json' => $heroFull['text/de_DE.json'] ];
+// A block the kernel refuses is listed all the same, and its description is cut to what the list sends (the kernel reads a description up to the same limit, so no block it reads is cut)
+$brokenJson = $heroJson;
+$brokenJson['description'] = [ 'en_US' => str_repeat( 'long ', 100 ) ];
+$brokenBlock = [ 'block.json' => (string) json_encode( $brokenJson, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ). "\n", 'block.tpl' => "[section-wrap]\n[/section-wrap]", 'text/en_US.json' => $heroFull['text/en_US.json'], 'text/de_DE.json' => $heroFull['text/de_DE.json'] ];
 $ownJson = (array) json_decode( $headerLine['block.json'], true );
 $ownJson['name'] = [ 'de_DE' => 'Eigener Kopf', 'en_US' => 'Own header' ];
 
@@ -224,6 +227,9 @@ check( 'the blocks of the pool are the own ones and the delivered ones by key, e
 	&& $sources['pool']['count'] === 5 && $sources['pool']['more'] === 0 && $sources['pool']['failed'] === false );
 check( 'a block has its names in every language, its category, its side and the number of its variants', $rows['pool']['mine-hero']['names'] === [ 'de_DE' => 'Hero mit Vollbild', 'en_US' => 'Hero, full screen' ] && $rows['pool']['mine-hero']['category'] === 'intro' && $rows['pool']['mine-hero']['side'] === 'page'
 	&& $rows['pool']['mine-hero']['variants'] === 2 && $rows['pool']['del-header']['side'] === 'header' && $rows['pool']['del-header']['variants'] === 0 );
+check( 'a block has its descriptions in every language as block.json writes them, of a pool and of a theme alike; one that is longer than the list sends is cut to BlockPool::MAX_DESCRIPTION, and every block has the map', is_array( $heroJson['description'] ?? null ) === true && $heroJson['description'] !== [] && $rows['pool']['mine-hero']['descriptions'] === $heroJson['description']
+	&& $rows['second']['mine-hero']['descriptions'] === $heroJson['description'] && $rows['pool']['bad-one']['descriptions'] === [ 'en_US' => mb_substr( $brokenJson['description']['en_US'], 0, \Nino\Modules\ThemeLab\BlockPool::MAX_DESCRIPTION ) ]
+	&& array_filter( $rows['pool'], static fn( array $row ): bool => is_array( $row['descriptions'] ?? null ) === false ) === [] );
 check( 'a block of the pool has the rank block.json gives it, 0 to 999, and a block the kernel does not read has 999; the same block in a theme has 999, as Theme::sourceBlocks() does not tell the rank', $rows['pool']['mine-hero']['rank'] === 42 && $rows['pool']['del-header']['rank'] === 10
 	&& $rows['pool']['bad-one']['rank'] === 999 && $rows['second']['mine-hero']['rank'] === 999 && $rows['third']['mine-hero']['rank'] === 999 );
 check( 'a block the kernel does not read has its reason and no other one has', $rows['pool']['bad-one']['reason'] !== '' && count( array_filter( $rows['pool'], static fn( array $row ): bool => $row['reason'] !== '' ) ) === 1 );
