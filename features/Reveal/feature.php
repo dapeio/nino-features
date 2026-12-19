@@ -17,6 +17,8 @@ $header = [
 	'none'		=> [ 'de_DE' => 'Bleibt', 'en_US' => 'Stays' ],
 	'shrink'	=> [ 'de_DE' => 'Schrumpft', 'en_US' => 'Shrinks' ],
 ];
+// What the Theme lab says behind the (?) of the two tokens whose value shows only as the preview scrolls
+$scrolls = [ 'de_DE' => 'Zeigt sich beim Rollen der Vorschau', 'en_US' => 'Shows as the preview scrolls' ];
 $top = [
 	'none'		=> [ 'de_DE' => 'Kein', 'en_US' => 'None' ],
 	'button'	=> [ 'de_DE' => 'Knopf', 'en_US' => 'Button' ],
@@ -118,22 +120,22 @@ return [
 	],
 	// It changes how something already on the page appears, and manages no content of its own - the Features panel files that with the counters and the sliders
 	'category'		=> 'ui',
-	'version'			=> '1.0.2',
+	'version'			=> '1.0.3',
 	'nino'				=> '^2.0',
 	'requires'		=> [ 'basis' ],
 	// Nothing under data/: the feature keeps no record
 	'data'				=> [],
 	// The stylesheet and the script, into the bundles of the site
 	'assets'			=> [ '/features/Reveal/assets/reveal.css', '/features/Reveal/assets/reveal.js' ],
-	// The nine tokens of the page, named without the key: the page has them as --page-reveal-<name> while the feature is on, and the kernel writes their defaults
+	// The nine tokens of the page, named without the key (the two that show only on scroll carry a hint): the page has them as --page-reveal-<name> while the feature is on, and the kernel writes their defaults
 	'page'				=> [
 		'image'		=> [ 'kind' => 'choice', 'label' => [ 'de_DE' => 'Bilder', 'en_US' => 'Images' ], 'value' => 'rise', 'options' => $words ],
 		'column'	=> [ 'kind' => 'choice', 'label' => [ 'de_DE' => 'Spalten', 'en_US' => 'Columns' ], 'value' => 'rise', 'options' => $words ],
 		'title'		=> [ 'kind' => 'choice', 'label' => [ 'de_DE' => 'Titel der Abschnitte', 'en_US' => 'Section titles' ], 'value' => 'fade', 'options' => $words ],
 		'pace'		=> [ 'kind' => 'number', 'label' => [ 'de_DE' => 'Tempo', 'en_US' => 'Pace' ], 'value' => '4', 'min' => 1, 'max' => 8, 'step' => .5 ],
 		'stagger'	=> [ 'kind' => 'number', 'label' => [ 'de_DE' => 'Spalten nacheinander', 'en_US' => 'Columns one after another' ], 'value' => '1', 'min' => 0, 'max' => 3, 'step' => .5 ],
-		'drift'		=> [ 'kind' => 'choice', 'label' => [ 'de_DE' => 'Bild des Abschnitts', 'en_US' => 'Section picture' ], 'value' => 'none', 'options' => $drift ],
-		'header'	=> [ 'kind' => 'choice', 'label' => [ 'de_DE' => 'Kopf beim Rollen', 'en_US' => 'Header on scroll' ], 'value' => 'none', 'options' => $header ],
+		'drift'		=> [ 'kind' => 'choice', 'label' => [ 'de_DE' => 'Bild des Abschnitts', 'en_US' => 'Section picture' ], 'value' => 'none', 'options' => $drift, 'hint' => $scrolls ],
+		'header'	=> [ 'kind' => 'choice', 'label' => [ 'de_DE' => 'Kopf beim Rollen', 'en_US' => 'Header on scroll' ], 'value' => 'none', 'options' => $header, 'hint' => $scrolls ],
 		'top'		=> [ 'kind' => 'choice', 'label' => [ 'de_DE' => 'Nach oben', 'en_US' => 'Back to top' ], 'value' => 'none', 'options' => $top ],
 		'preload'	=> [ 'kind' => 'choice', 'label' => [ 'de_DE' => 'Ladeanzeige', 'en_US' => 'Loading screen' ], 'value' => 'none', 'options' => $preload ],
 	],

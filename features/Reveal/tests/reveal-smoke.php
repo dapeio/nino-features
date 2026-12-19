@@ -31,6 +31,10 @@ $labels = array_merge( array_column( $page, 'label' ), ...array_values( array_co
 $same = array_column( [ $page['preload']['options']['pulse'] ], 'de_DE' );
 check( 'every token and every word has a label in both languages, and the two differ, but for the one that names the same thing in both', $labels !== [] && array_filter( $labels, static fn( mixed $label ): bool => is_array( $label ) === false || ( $label['de_DE'] ?? '' ) === '' || ( $label['en_US'] ?? '' ) === '' || ( $label['de_DE'] === $label['en_US'] && in_array( $label['de_DE'], $same, true ) === false ) ) === [] );
 
+check( 'the picture of a section and the header carry one hint, the same in both, in both languages: their value shows only as the preview scrolls; no other token has one',
+	array_keys( array_filter( $page, static fn( array $token ): bool => array_key_exists( 'hint', $token ) ) ) === [ 'drift', 'header' ] && $page['drift']['hint'] === $page['header']['hint']
+	&& $page['drift']['hint'] === [ 'de_DE' => 'Zeigt sich beim Rollen der Vorschau', 'en_US' => 'Shows as the preview scrolls' ] );
+
 // A project with the feature on and one with it off
 $boot = static function( string $name, bool $on ) use ( $root ): array {
 
@@ -61,6 +65,8 @@ $kernel = array_keys( \Nino\Components::PAGE );
 check( 'with the feature on the page has the tokens of the manifest behind those of the kernel, as --page-reveal-<name>', array_keys( \Nino\Components::page( $on ) ) === [ ...$kernel, ...array_map( static fn( string $name ): string => '--page-reveal-'. $name, array_keys( $page ) ) ] );
 check( 'the entries of the tokens are what the manifest says: kind, label and value', array_map( static fn( string $name ): array => array_intersect_key( \Nino\Components::page( $on )['--page-reveal-'. $name], [ 'kind' => 1, 'label' => 1, 'value' => 1 ] ), array_keys( $page ) )
 	=== array_map( static fn( array $token ): array => array_intersect_key( $token, [ 'kind' => 1, 'label' => 1, 'value' => 1 ] ), array_values( $page ) ) );
+check( 'the hints of the manifest are in the entries of the page, and the tokens without one have no key hint', array_map( static fn( string $name ): mixed => \Nino\Components::page( $on )['--page-reveal-'. $name]['hint'] ?? null, array_keys( $page ) )
+	=== array_map( static fn( array $token ): mixed => $token['hint'] ?? null, array_values( $page ) ) && array_key_exists( 'hint', \Nino\Components::page( $on )['--page-reveal-image'] ) === false );
 check( 'with the feature on the style bundle gives each token its value without a theme: one line in the rule of the page, written by the kernel',
 	array_filter( $page, static fn( array $token, string $name ): bool => preg_match( '/--page-reveal-'. $name. ': '. preg_quote( $token['value'], '/' ). ';/', $styles ) !== 1, ARRAY_FILTER_USE_BOTH ) === [] );
 check( 'the stylesheet of the feature and its script are in the bundles, once each', count( array_keys( $on['/nino/html/assets']['/.cache/style.css'] ?? [], $manifest['assets'][0], true ) ) === 1
