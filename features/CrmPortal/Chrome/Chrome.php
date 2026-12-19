@@ -32,6 +32,7 @@ namespace Nino\Modules\CrmPortal {
 		public const array STYLES = [
 			'standard' => [ 'sheet' => false, 'bar' => 'page' ],
 			'quiet' => [ 'sheet' => true, 'bar' => 'page' ],
+			'bold' => [ 'sheet' => true, 'bar' => 'brand' ],
 		];
 
 		/**	The setting that names the style, the style where it holds none that is in STYLES, and the folder of the sheets of the styles	*/

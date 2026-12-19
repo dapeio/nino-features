@@ -4,8 +4,8 @@ declare(strict_types=1);
 /**
  *	Nino features
  *	crm-portal-styles-smoke.php		The sheets of the styles of the portal (assets/styles/<key>.css) and the roles of assets/portal.css they set: a sheet sets only roles that section 1 of the portal's sheet says, each of them is
- *													read - by a rule of the portal or of a package, or by another role that is - and a sheet paints nothing through the roles of the brand (--brand-*), which the language picker and the switch of the mode in
- *													the bar read as well. Structure over the files that ship: no value and no name of a role is held here.
+ *													read - by a rule of the portal or of a package, or by another role that is - and a sheet sets no role of the brand (--brand-*) in the block of values: the language picker and the switch of the mode in
+ *													the bar read them, so a sheet that paints the bar sets them in a rule of the bar (.crm-bar) and nowhere else. Structure over the files that ship: no value and no name of a role is held here.
  *
  *	Usage: php features/CrmPortal/tests/crm-portal-styles-smoke.php
  *	       NINO_ROOT=../nino php features/CrmPortal/tests/crm-portal-styles-smoke.php
@@ -57,6 +57,52 @@ function psRead( string $css ): array {
 	return array_values( array_unique( $found[1] ) );
 }
 
+/**
+ *	The rules of a stylesheet (comments gone) as [ selector, body ], the rules inside an at-rule (@media, @supports) with them
+ *
+ *	@param		string		$css
+ *
+ *	@return 	array
+ */
+function psRules( string $css ): array {
+
+	$rules = [];
+	$depth = 0;
+	$start = 0;
+	$head = '';
+
+	for( $at = 0, $end = strlen( $css ); $at < $end; $at++ ) {
+
+		if( $css[$at] === '{' ) {
+
+			if( $depth === 0 || $head === '' )
+				$head = trim( substr( $css, $start, $at - $start ) );
+
+			$depth++;
+			$start = $at + 1;
+
+			if( str_starts_with( $head, '@' ) === true ) {
+
+				$head = '';
+				$depth--;
+			}
+		} elseif( $css[$at] === '}' ) {
+
+			$depth = max( 0, $depth - 1 );
+
+			if( $head !== '' ) {
+
+				$rules[] = [ $head, substr( $css, $start, $at - $start ) ];
+				$head = '';
+			}
+
+			$start = $at + 1;
+		}
+	}
+
+	return $rules;
+}
+
 $catalogue = dirname( __DIR__, 2 );
 $portal = psCss( __DIR__. '/../assets/portal.css' );
 $open = strpos( $portal, ':where(:root) {' );
@@ -88,12 +134,26 @@ foreach( $sheets as $sheet ) {
 
 	$name = basename( (string) $sheet, '.css' );
 	$css = psCss( (string) $sheet );
-	$set = psDeclared( $css );
+	$rulesOf = psRules( $css );
+	$valueBlocks = array_filter( $rulesOf, static fn( array $rule ): bool => $rule[0] === ':where(:root)' );
+	$set = psDeclared( implode( "\n", array_column( $valueBlocks, 1 ) ) );
+	$others = array_filter( $rulesOf, static fn( array $rule ): bool => $rule[0] !== ':where(:root)' );
 	$reads = array_filter( psRead( $css ), static fn( string $role ): bool => str_starts_with( $role, '--crm-' ) );
+	// A role of the brand is set in a rule of the bar and nowhere else; a rule outside the block of values sets no other custom property
+	$barSets = [];
+	$strays = [];
 
-	check( "the sheet of the style $name sets roles and every one of them is a role that section 1 of the portal's sheet sets", $set !== [] && array_diff( array_keys( $set ), array_keys( $roles ) ) === [] );
+	foreach( $others as [ $selector, $body ] )
+		foreach( array_keys( psDeclared( $body ) ) as $declared )
+			if( $selector === '.crm-bar' && str_starts_with( $declared, '--brand-' ) === true )
+				$barSets[] = $declared;
+			else
+				$strays[] = $declared;
+
+	check( "the sheet of the style $name has one block of values (:where(:root)), it sets roles and every one of them is a role that section 1 of the portal's sheet sets", count( $valueBlocks ) === 1 && $set !== [] && array_diff( array_keys( $set ), array_keys( $roles ) ) === [] );
 	check( "the sheet of the style $name reads only roles of the portal that section 1 sets", array_diff( $reads, array_keys( $roles ) ) === [] );
-	check( "the sheet of the style $name sets no role of the brand: a role of the brand moved in a rule of the bar or the menu turns the picker of the language and the switch of the mode", array_filter( array_keys( $set ), static fn( string $role ): bool => str_starts_with( $role, '--brand-' ) ) === [] );
+	check( "the sheet of the style $name sets no role of the brand in its block of values: a role of the brand moved there turns the picker of the language and the switch of the mode in the dark", array_filter( array_keys( $set ), static fn( string $role ): bool => str_starts_with( $role, '--brand-' ) ) === [] );
+	check( "the sheet of the style $name sets a role of the brand only in a rule of the bar (.crm-bar), where the picker of the language and the switch of the mode stand, and no other custom property outside its block of values", $strays === [] );
 	check( "every role the sheet of the style $name sets is read by a rule of the portal or of a package, or by a role that is", array_diff( array_keys( $set ), $reached ) === [] );
 }
 

@@ -1,0 +1,101 @@
+/**
+ *	Crm - Portal - style bold
+ *	bold.css		The bold style of the portal (the setting portal_style): the bar and the menu in the accent of the brand, rounder corners, firmer surfaces and buttons. The first block sets roles of the :where(:root) block of ../portal.css; the rules below it
+ *								are the places where a value does not reach: what the bar says about the roles of the brand for the components of the kernel in it, the link of the languages, the ring of the report of a problem, and the focus ring and the entry that is current in the menu. The bundle puts the sheet
+ *								straight behind portal.css, which is why a value set here wins by order in the same layer (no specificity on either side).
+ *
+ *	Colour			The bar and the menu stand on the accent of the light palette in both schemes - the colour AppIcons::colours() reads as 'brand' and the bar of the browser (theme-color) is painted in, a white mark reads on it. Both carry color-scheme: light,
+ *								so the pair --brand-accent-base / --brand-on-accent-base is the light one inside them and the dark page below keeps its own.
+ *
+ *	Contrast		Measured (WCAG, computed values in Chromium at 390 and 1280px, light / dark) on the standard brand of the kernel. Text: --crm-ink, --crm-ink-2, --crm-ink-3 and --crm-link on the page and the surface are the standard's (16.9:1 / 13.9:1 on the surface at the least);
+ *								on the firmer tint --crm-link 6.5:1 / 5.1:1, 6.1:1 / 4.6:1 under the pointer, --crm-ink-3 5.7:1 / 4.9:1, the current chip (--crm-current-ink) 7.1:1 / 5.8:1. In the bar (the same in both schemes): the name, the words of the report of a problem, the name of the account and the
+ *								languages 6.4:1, the way out 5.3:1, the words of the report under the pointer 4.8:1; the "!" on its circle 6.5:1; the letter of the avatar on its disc 6.4:1; the primary button 6.4:1 / 8.3:1, under the pointer 7.4:1 / 7.9:1. In the menu: the entry 5.3:1, under the pointer
+ *								4.7:1, the current one (--crm-menu-current-ink on --crm-menu-current) 6.4:1, under the pointer 5.5:1. Line, icon and border of a control 3:1: the white of the ring of the report, the disc of the avatar, the pressed button of the switch and the current entry of the menu
+ *								against the bar and the menu 6.4:1, the border of the switch 5.3:1, the focus ring of the bar and of the menu (the ink of each, 2px) 6.4:1; the ring of the page on the surface 6.4:1 / 7.7:1; --crm-line-strong (the border of a secondary button) against the surface 3.7:1 / 3.2:1 and the page 3.3:1 / 3.6:1,
+ *								firmer under the pointer (--crm-btn-line-hover) 6.7:1 / 6.2:1; --crm-field-line against the field 3.5:1 / 3.5:1 and against the card 3.5:1 / 5.6:1. The hairline of a card (--crm-line, --crm-edge) 1.5:1 / 2.0:1 is a decoration and meets no number.
+ *								The pairs of the bar and the menu are those of the accent and its on-accent colour of the light palette: they are as good as that pair is, which the brand's palette brings (the standard brand: 6.4:1).
+ */
+
+:where(:root) {
+	--crm-radius-base: calc( var(--page-radius) * 3 );
+	--crm-radius-s: calc( var(--page-radius) * 2 );
+	--crm-btn-radius: var(--crm-pill);
+
+	--crm-line: light-dark( color-mix(in srgb, var(--brand-ink) 20%, var(--brand-ground)), color-mix(in srgb, var(--brand-ink) 26%, var(--brand-ground)) );
+	--crm-line-strong: light-dark( color-mix(in srgb, var(--brand-ink) 54%, var(--brand-ground)), color-mix(in srgb, var(--brand-ink) 41%, var(--brand-ground)) );
+	--crm-edge: var(--crm-line);
+	--crm-tint: light-dark( color-mix(in srgb, var(--crm-brand) 12%, var(--crm-surface)), color-mix(in srgb, var(--crm-brand) 20%, var(--crm-surface)) );
+	--crm-tint-hover: light-dark( color-mix(in srgb, var(--crm-brand) 16%, var(--crm-surface)), color-mix(in srgb, var(--crm-brand) 25%, var(--crm-surface)) );
+	--crm-shadow-ink: light-dark( color-mix(in srgb, var(--brand-ink) 22%, transparent), color-mix(in srgb, var(--brand-second) 80%, transparent) );
+	--crm-shadow-soft: light-dark( color-mix(in srgb, var(--brand-ink) 12%, transparent), color-mix(in srgb, var(--brand-second) 45%, transparent) );
+	--crm-shadow-1: 0 1px 2px light-dark( var(--crm-shadow-soft), transparent ), 0 4px 12px -6px var(--crm-shadow-ink), inset 0 1px 0 light-dark( transparent, color-mix(in srgb, var(--brand-ink) 6%, transparent) );
+	--crm-shadow-2: 0 2px 6px light-dark( var(--crm-shadow-soft), transparent ), 0 16px 36px -8px var(--crm-shadow-ink), inset 0 1px 0 light-dark( transparent, color-mix(in srgb, var(--brand-ink) 9%, transparent) );
+
+	--crm-btn-line-hover: light-dark( color-mix(in srgb, var(--brand-ink) 72%, var(--brand-ground)), color-mix(in srgb, var(--brand-ink) 64%, var(--brand-ground)) );
+	--crm-btn-shadow-hover: 0 4px 12px -3px var(--crm-shadow-ink);
+	--crm-field-line: light-dark( color-mix(in srgb, var(--brand-ink) 52%, var(--brand-ground)), color-mix(in srgb, var(--brand-ink) 60%, var(--brand-ground)) );
+
+	--crm-bar-ground: var(--brand-accent-base);
+	--crm-bar-ink: var(--brand-on-accent-base);
+	--crm-bar-ink-2: color-mix(in srgb, var(--brand-on-accent-base) 88%, var(--brand-accent-base));
+	--crm-bar-line: var(--brand-accent-base);
+	--crm-bar-hover: color-mix(in srgb, var(--brand-on-accent-base) 14%, transparent);
+	--crm-bar-focus: var(--brand-on-accent-base);
+	--crm-bar-avatar: var(--brand-on-accent-base);
+	--crm-bar-avatar-on: var(--brand-accent-base);
+
+	--crm-menu: var(--brand-accent-base);
+	--crm-menu-ink: var(--brand-on-accent-base);
+	--crm-menu-ink-2: color-mix(in srgb, var(--brand-on-accent-base) 88%, var(--brand-accent-base));
+	--crm-menu-line: color-mix(in srgb, var(--brand-on-accent-base) 30%, var(--brand-accent-base));
+	--crm-menu-hover: color-mix(in srgb, var(--brand-on-accent-base) 14%, var(--brand-accent-base));
+	--crm-menu-current: var(--brand-on-accent-base);
+	--crm-menu-current-ink: var(--brand-accent-base);
+	--crm-menu-current-hover: color-mix(in srgb, var(--brand-on-accent-base) 90%, var(--brand-accent-base));
+
+	--crm-brand-hover-to: var(--brand-second);
+}
+
+/*	The bar and the menu take the light palette in both schemes	*/
+.crm-bar,
+.crm-nav {
+	color-scheme: light;
+}
+
+/*	The language picker and the switch of the mode in the bar paint themselves with the roles of the brand: they are drawn here on the ground of the bar, in the ink of the bar	*/
+.crm-bar {
+	--brand-ground: var(--crm-bar-ground);
+	--brand-ground-alt: color-mix(in srgb, var(--crm-bar-ink) 14%, var(--crm-bar-ground));
+	--brand-ink: var(--crm-bar-ink);
+	--brand-line: var(--crm-bar-ink-2);
+	--brand-accent: var(--crm-bar-ink);
+	--brand-on-accent: var(--crm-bar-ground);
+}
+
+.crm-bar :focus-visible {
+	outline-color: var(--crm-bar-focus);
+}
+
+/*	The focus in the menu is in the ink of the menu (the ring of the page is the accent, which is the ground here), and the entry that is current keeps its ink under the pointer: the rule of the menu for the pointer turns every entry to the ink of the menu	*/
+.crm-nav :focus-visible {
+	outline-color: var(--crm-menu-ink);
+}
+
+.crm-nav__link[aria-current="page"]:hover {
+	color: var(--crm-menu-current-ink);
+}
+
+/*	A link of the bar (the languages) is in the ink of the bar, and so is the line under it	*/
+.crm-bar__lang a {
+	color: var(--crm-bar-ink);
+}
+
+.crm-bar__lang a:hover,
+.crm-bar__lang a:focus-visible {
+	text-decoration-color: currentColor;
+}
+
+/*	The red circle of the report of a problem is no 3:1 against the accent: a ring in the ink of the bar sets it off	*/
+.crm-bar__alert {
+	box-shadow: 0 0 0 2px var(--crm-bar-ink);
+}
