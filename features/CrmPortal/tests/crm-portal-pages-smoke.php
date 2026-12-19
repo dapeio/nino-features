@@ -954,6 +954,88 @@ check( 'the page is told by its Element-URI and not by the path of the address, 
 $surfaceBundle = (string) @file_get_contents( $w3. '/public/.cache/crm-portal.css' );
 check( 'the files of the packages stand in the bundle after the sheet of the portal in the order of their rank, though the package entered the late one first: the sheet, then the style of rank 100, then the one of rank 500',
 	( $earlyAt = strpos( $surfaceBundle, '.probe-early' ) ) !== false && ( $lateAt = strpos( $surfaceBundle, '.probe-block' ) ) !== false && ( $ownAt = strpos( $surfaceBundle, '.crm-bar' ) ) !== false && $ownAt < $earlyAt && $earlyAt < $lateAt );
+// The style the owner chose (portal_style): its sheet stands in the list of the bundle straight behind the sheet of the portal and ahead of the sheets of the packages, the page after a change links the bundle of the new list, and a value that is none of the styles is the standard
+$styleKeys = array_keys( \Nino\Modules\CrmPortal\Chrome::STYLES );
+$styleSheetOf = static fn( string $key ): string => \Nino\Modules\CrmPortal\Chrome::STYLE_DIR. $key. '.css';
+$styled = array_values( array_filter( $styleKeys, static fn( string $key ): bool => \Nino\Modules\CrmPortal\Chrome::STYLES[$key]['sheet'] === true ) );
+$styleStore = static fn( string $value ): mixed => ptAsk( $w3, static fn( array &$a ): mixed => \Nino\Modules\Crm\Settings::set( $a, 'portal_style', $value ) );
+$styleStoreRaw = static fn( string $value ): mixed => ptAsk( $w3, static fn( array &$a ): mixed => \Nino\Modules\Crm\Db::exec( $a, 'INSERT INTO settings ( key, value ) VALUES ( :k, :v ) ON CONFLICT( key ) DO UPDATE SET value = excluded.value', [ 'k' => 'portal_style', 'v' => $value ] ) );
+$styleSeen = static function() use ( $w3, $s3 ): array {
+
+	$session = $s3;
+	$page = ptServe( $w3, $session, '/portal', 'GET', [], [ 'draw' => true ] );
+
+	return [ $page[0], array_values( (array) ( $page[3]['/nino/html/assets']['/.cache/crm-portal.css'] ?? [] ) ), preg_match( '~/\.cache/crm-portal\.css\?v=([0-9a-f]+)~', (string) $page[2], $address ) === 1 ? $address[1] : '' ];
+};
+$styleFiles = array_map( static fn( string $file ): string => basename( $file, '.css' ), (array) glob( dirname( __DIR__ ). '/assets/styles/*.css' ) );
+sort( $styleFiles );
+check( 'every style of the list has a sheet below assets/styles/ where it says so and every sheet there is named by the list, and each names a role for the bar that the page knows',
+	$styled !== [] && $styleFiles === ( static function( array $keys ): array {
+
+		sort( $keys );
+
+		return $keys;
+	} )( $styled ) && array_search( \Nino\Modules\CrmPortal\Chrome::STYLE_STANDARD, $styleKeys, true ) !== false
+	&& \Nino\Modules\CrmPortal\Chrome::STYLES[\Nino\Modules\CrmPortal\Chrome::STYLE_STANDARD]['sheet'] === false
+	&& array_filter( \Nino\Modules\CrmPortal\Chrome::STYLES, static fn( array $style ): bool => in_array( $style['bar'], [ 'page', 'brand' ], true ) === false ) === [] );
+$styleNone = $styleSeen();
+$styleAt = array_search( \Nino\Modules\CrmPortal\Chrome::STYLE, $styleNone[1], true );
+check( 'with no style saved the bundle holds the sheet of the portal and the sheets of the packages and no sheet of a style, and the page links the bundle',
+	$styleNone[0] === 200 && $styleAt !== false && count( $styleNone[1] ) > 1 && array_filter( $styleNone[1], static fn( string $file ): bool => str_starts_with( $file, \Nino\Modules\CrmPortal\Chrome::STYLE_DIR ) ) === [] && $styleNone[2] !== '' );
+$styleOrder = [];
+
+foreach( $styled as $key ) {
+
+	$styleStore( $key );
+	$seen = $styleSeen();
+	$at = array_search( \Nino\Modules\CrmPortal\Chrome::STYLE, $seen[1], true );
+	$styleOrder[$key] = $seen[0] === 200 && $at !== false && ( $seen[1][$at + 1] ?? '' ) === $styleSheetOf( $key ) && $seen[1] === array_merge( array_slice( $styleNone[1], 0, $styleAt + 1 ), [ $styleSheetOf( $key ) ], array_slice( $styleNone[1], $styleAt + 1 ) )
+		&& $seen[2] !== '' && $seen[2] !== $styleNone[2];
+}
+
+check( 'the sheet of each style that has one stands straight behind the sheet of the portal and ahead of every sheet of a package, the rest of the list as it was, and the page the next request draws links another address of the bundle', $styled !== [] && in_array( false, $styleOrder, true ) === false );
+$styleStore( \Nino\Modules\CrmPortal\Chrome::STYLE_STANDARD );
+$styleBack = $styleSeen();
+check( 'the standard takes the sheet out of the list on the next request: the list and the address are those of the page with no style saved', $styleBack[0] === 200 && $styleBack[1] === $styleNone[1] && $styleBack[2] === $styleNone[2] );
+$styleRest = [];
+
+foreach( [ 'gone', '' ] as $value ) {
+
+	$styleStoreRaw( $value );
+	$seen = $styleSeen();
+	$styleRest[] = $seen[0] === 200 && $seen[1] === $styleNone[1] && $seen[2] === $styleNone[2];
+}
+
+check( 'a stored value that is none of the styles - a style that is gone, or nothing - is the standard', in_array( false, $styleRest, true ) === false && count( $styleRest ) === 2 );
+$styleStore( \Nino\Modules\CrmPortal\Chrome::STYLE_STANDARD );
+
+// The colour of the bar of the browser follows the role that paints the bar of the style: the ground of the page of each scheme for 'page', the brand for 'brand'
+$barColours = [ 'brand' => '#112233', 'page' => '#eeeeee', 'light' => '#ffffff', 'dark' => '#000000' ];
+check( 'the role page gives the grounds of the two schemes, the role brand gives the brand in each, and a page that has one scheme has one colour for either role',
+	\Nino\Modules\CrmPortal\App::bar( $barColours, 'page' ) === [ '#ffffff', '#000000' ] && \Nino\Modules\CrmPortal\App::bar( $barColours, 'brand' ) === [ '#112233', '#112233' ]
+	&& \Nino\Modules\CrmPortal\App::bar( [ 'dark' => null ] + $barColours, 'page' ) === [ '#ffffff', null ] && \Nino\Modules\CrmPortal\App::bar( [ 'dark' => null ] + $barColours, 'brand' ) === [ '#112233', null ] );
+$barOf = static function( string $key ) use ( $w3, $styleStore ): array {
+
+	$styleStore( $key );
+
+	return ptAsk( $w3, static function( array &$a ): array {
+
+		preg_match_all( '~<meta name="theme-color" content="(#[0-9a-f]{6})"(?: media="\(prefers-color-scheme: (light|dark)\)")?~', \Nino\Modules\CrmPortal\App::headTags( $a ), $found, PREG_SET_ORDER );
+
+		return [ array_map( static fn( array $bar ): array => [ $bar[1], $bar[2] ?? '' ], $found ), \Nino\Modules\Crm\Surface\Icons::colours( $a ) ];
+	} );
+};
+$barRoles = [];
+
+foreach( $styleKeys as $key ) {
+
+	[ $lines, $colours ] = $barOf( $key );
+	$ground = \Nino\Modules\CrmPortal\Chrome::STYLES[$key]['bar'] === 'brand' ? [ $colours['brand'], $colours['dark'] === null ? null : $colours['brand'] ] : [ $colours['light'], $colours['dark'] ];
+	$barRoles[$key] = $lines === ( $ground[1] === null ? [ [ $ground[0], '' ] ] : [ [ $ground[0], 'light' ], [ $ground[1], 'dark' ] ] );
+}
+
+check( 'the head of the page of each style draws the bar of the browser in the role of its style', $styleKeys !== [] && in_array( false, $barRoles, true ) === false );
+$styleStore( \Nino\Modules\CrmPortal\Chrome::STYLE_STANDARD );
 check( 'the entries come in the order of their rank and then of their entry, whatever order the packages were started in', ptAsk( $w3, static fn( array &$a ): array => array_column( \Nino\Modules\CrmPortal\Slots::list( $a, 'block' ), 'key' ) ) === [ 'probe-broken', 'probe' ] );
 $none3 = [];
 $ownLogin = ptServe( $w3, $none3, '/club', 'GET', [], [ 'draw' => true ] );

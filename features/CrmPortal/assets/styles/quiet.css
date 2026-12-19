@@ -1,0 +1,28 @@
+/**
+ *	Crm - Portal - style quiet
+ *	quiet.css		The quiet style of the portal (the setting portal_style): no shadows, fine lines, the surfaces on one ground, smaller corners. It is a sheet of values only: it sets roles of
+ *								the :where(:root) block of ../portal.css and adds no rule, so the markup, the order and the sizes are the standard's. The bundle puts it straight behind portal.css, which is why
+ *								a value set here wins by order in the same layer (no specificity on either side).
+ *
+ *	Contrast		Measured (WCAG, computed values in Chromium at 320, 390 and 1280px) on the standard brand of the kernel, light / dark. The page is the surface, so every pair is on one ground. Text: --crm-ink 16.9:1 / 13.9:1,
+ *								--crm-ink-2 8.9:1 / 9.1:1, --crm-ink-3 6.8:1 / 7.4:1, --crm-link 7.7:1 / 7.7:1 (the values of the standard, which this sheet does not set); the tones of a state as text or icon (danger, success,
+ *								warning) 6.5:1 / 7.3:1, 6.7:1 / 8.6:1, 6.2:1 / 9.0:1. A line that bounds a control (--crm-line-strong: the border of a secondary button, an upload area) 3.1:1 / 3.2:1 against the surface. The hairline
+ *								of a card, of the bar and of the side bar (--crm-line, --crm-edge) 1.5:1 / 2.0:1 is a decoration and meets no number; the border of a field is --brand-line (1.5:1 / 1.6:1), which this style
+ *								does not set and the standard has as it is.
+ */
+
+:where(:root) {
+	--crm-page: var(--crm-surface);
+
+	--crm-line: light-dark( color-mix(in srgb, var(--brand-ink) 20%, var(--brand-ground)), color-mix(in srgb, var(--brand-ink) 26%, var(--brand-ground)) );
+	--crm-line-strong: light-dark( color-mix(in srgb, var(--brand-ink) 48%, var(--brand-ground)), color-mix(in srgb, var(--brand-ink) 41%, var(--brand-ground)) );
+	--crm-edge: var(--crm-line);
+
+	--crm-shadow-soft: transparent;
+	--crm-shadow-ink: transparent;
+	--crm-shadow-1: none;
+	--crm-shadow-2: none;
+
+	--crm-radius-base: var(--page-radius);
+	--crm-radius-s: calc( var(--page-radius) / 2 );
+}

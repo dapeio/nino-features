@@ -274,6 +274,19 @@ namespace Nino\Modules\CrmPortal {
 		}
 
 		/**
+		 *	The colours of the bar of the browser (theme-color) for the role that paints the bar of the style (Chrome::STYLES)
+		 *
+		 *	@param		array 		$colours				AppIcons::colours(): brand, light and dark
+		 *	@param		string		$role					'brand' the colour of the brand in both schemes, any other the ground of the page in each
+		 *
+		 *	@return 	array											[ the colour for the light scheme, the colour for the dark one - null where the page has one scheme ]
+		 */
+		public static function bar( array $colours, string $role ): array {
+
+			return $role === 'brand' ? [ $colours['brand'], $colours['dark'] === null ? null : $colours['brand'] ] : [ $colours['light'], $colours['dark'] ];
+		}
+
+		/**
 		 *	The lines the head of a portal page gets: the manifest, the colour of the bar of the browser (light and dark), the apple-touch-icon where the app has one, and the two lines that make iOS an app of it; the title is the
 		 *	whole name of the app, as text
 		 *
@@ -284,6 +297,7 @@ namespace Nino\Modules\CrmPortal {
 		public static function headTags( array &$appData ): string {
 
 			$colours = AppIcons::colours( $appData );
+			[ $light, $dark ] = self::bar( $colours, Chrome::STYLES[Chrome::styleKey( $appData )]['bar'] );
 			$colour = static function( string $value, string $media ) use ( &$appData ): string {
 
 				return View::draw( $appData, 'app-colour', [ '[[colour]]' => View::esc( $value ), '[[media]]' => $media === '' ? '' : ' media="'. $media. '"' ] );
@@ -291,7 +305,7 @@ namespace Nino\Modules\CrmPortal {
 
 			return View::draw( $appData, 'app-head', [
 				'[[manifest]]'	=> View::esc( Host::href( $appData, self::MANIFEST ) ),
-				'[[colours]]'		=> $colours['dark'] === null ? $colour( $colours['light'], '' ) : $colour( $colours['light'], '(prefers-color-scheme: light)' ). "\n\t\t". $colour( $colours['dark'], '(prefers-color-scheme: dark)' ),
+				'[[colours]]'		=> $dark === null ? $colour( $light, '' ) : $colour( $light, '(prefers-color-scheme: light)' ). "\n\t\t". $colour( $dark, '(prefers-color-scheme: dark)' ),
 				'[[touch]]'			=> AppIcons::hasTouch( $appData, self::KEY ) === true ? View::draw( $appData, 'app-touch', [ '[[href]]' => View::esc( Host::href( $appData, self::ICON_PNG ). AppIcons::touchQuery( $appData, self::KEY ) ) ] ) : '',
 				'[[title]]'			=> View::esc( self::name( $appData ) ),
 			] );

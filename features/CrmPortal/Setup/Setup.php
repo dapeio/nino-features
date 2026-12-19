@@ -12,7 +12,7 @@ namespace Nino\Modules\CrmPortal {
 	 *
 	 *							The settings: portal_message (the message to every client) (the time it was written is kept by the package in portal_state), privacy_text (the text of the privacy policy the clients take note of; the day it
 	 *							changed is kept in portal_state), consent_social and consent_archive (the sentences beside the boxes of a consent), portal_legal, greet_hello, greet_sentence, greet_facts and welcome (switches, 1 or 0), app_name (the name of the app on the
-	 *							home screen), portal_host (the host the portal is served under: a name other than the website's, the CRM's and the app's, and only while every page of the portal lies below its base) and bug_report (nav, data or off).
+	 *							home screen), portal_style (the style of the portal: one of Chrome::STYLES), portal_host (the host the portal is served under: a name other than the website's, the CRM's and the app's, and only while every page of the portal lies below its base) and bug_report (nav, data or off).
 	 *
 	 *							The status: portal-accounts (whether the portal has an account: read whenever the setup is drawn, so that the step of the setup of the same key stands as the accounts do; only a hint, so that a project without accounts is still whole), portal-pages (every page of the portal the gate and the redirects name has a route in the project: Pages::NEEDED), portal-members (the base of the portal is a protected path of Members and the start page
 	 *							after the sign-in; the fix writes both into the settings of Members, which only the owner who presses the button does - the core never writes the settings of another feature) and portal-host (with a portal host set, no page of
@@ -56,6 +56,7 @@ namespace Nino\Modules\CrmPortal {
 				$package + [ 'key' => 'app_name', 'default' => '', 'before' => 'crm_host', 'rank' => 330, 'refusal' => 'crm_portal_app_name' ],
 				$package + [ 'key' => 'portal_host', 'default' => '', 'before' => 'crm_host', 'rank' => 340, 'host' => true, 'refusal' => 'crm_portal_host' ],
 				$package + [ 'key' => 'bug_report', 'default' => 'nav', 'refusal' => 'crm_portal_bug_report' ],
+				$package + [ 'key' => Chrome::STYLE_SETTING, 'default' => Chrome::STYLE_STANDARD, 'refusal' => 'crm_portal_style' ],
 			] );
 		}
 
@@ -77,6 +78,7 @@ namespace Nino\Modules\CrmPortal {
 				'app_name' => Settings::line( $key, $value, self::NAME_MAX ),
 				'portal_host' => Settings::host( $key, $value ),
 				'bug_report' => Settings::oneOf( $key, $value, Problem::MODES ),
+				Chrome::STYLE_SETTING => Settings::oneOf( $key, $value, array_keys( Chrome::STYLES ) ),
 				default => [ 'value:'. $key ],
 			};
 		}

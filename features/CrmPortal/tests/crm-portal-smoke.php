@@ -782,18 +782,18 @@ $warned = ninoWarnings();
 check( 'the package is on, with the core and Members, and init raised no warning', \Nino\Modules\Crm::featureOn( $a, 'crm-portal' ) === true && \Nino\Modules\Crm::featureOn( $a, 'members' ) === true && $warned === [] );
 
 $settings = \Nino\Modules\Crm\Register::all( $a, './crm/settings/keys' );
-$keys = [ 'portal_message', 'privacy_text', 'consent_social', 'consent_archive', 'portal_legal', 'greet_hello', 'greet_sentence', 'greet_facts', 'welcome', 'app_name', 'portal_host', 'bug_report' ];
+$keys = [ 'portal_message', 'privacy_text', 'consent_social', 'consent_archive', 'portal_legal', 'greet_hello', 'greet_sentence', 'greet_facts', 'welcome', 'app_name', 'portal_host', 'bug_report', 'portal_style' ];
 $mine = array_intersect_key( $settings, array_flip( $keys ) );
-check( 'the settings of the package are the twelve keys it owns, and none of the two moments the package keeps in a table of its own, each with the package, the default and the place the screen shows it', array_keys( $mine ) === $keys
+check( 'the settings of the package are the thirteen keys it owns, and none of the two moments the package keeps in a table of its own, each with the package, the default and the place the screen shows it', array_keys( $mine ) === $keys
 	&& array_unique( array_column( $mine, 'package' ) ) === [ 'crm-portal' ] && array_filter( $mine, static fn( array $one ): bool => is_string( $one['default'] ) === false ) === []
 	&& array_column( $mine, 'before', 'key' ) !== [] );
 check( '...the host is a host, the others have the rule of the package, and the two moments are no keys of the core\'s table of settings',
 	isset( $settings['portal_message_at'] ) === false && isset( $settings['privacy_changed'] ) === false && $mine['portal_host']['host'] === true && $mine['bug_report']['host'] === false
 	&& $mine['portal_message']['clean'] === [ \Nino\Modules\CrmPortal\Setup::class, 'clean' ] && $mine['privacy_text']['written'] === [ \Nino\Modules\CrmPortal\Privacy::class, 'written' ]
 	&& $mine['portal_message']['written'] === [ \Nino\Modules\CrmPortal\Message::class, 'written' ] );
-check( '...and the defaults are the ones of the owner who wants the portal as it was: no text, the switches on, the report of a problem in the bar', array_column( $mine, 'default', 'key' ) === [
+check( '...and the defaults are the ones of the owner who wants the portal as it was: no text, the switches on, the report of a problem in the bar and the standard style', array_column( $mine, 'default', 'key' ) === [
 	'portal_message' => '', 'privacy_text' => '', 'consent_social' => '', 'consent_archive' => '', 'portal_legal' => '0', 'greet_hello' => '1', 'greet_sentence' => '1', 'greet_facts' => '1',
-	'welcome' => '1', 'app_name' => '', 'portal_host' => '', 'bug_report' => 'nav' ] );
+	'welcome' => '1', 'app_name' => '', 'portal_host' => '', 'bug_report' => 'nav', 'portal_style' => 'standard' ] );
 
 $actions = \Nino\Modules\Crm\Api::actions( $a );
 $mineActions = array_filter( $actions, static fn( array $one ): bool => $one['package'] === 'crm-portal' );
@@ -1257,6 +1257,18 @@ check( 'the setting says where problems are reported: in the data of the client 
 	$location( $report( $bobSes, [ 'text' => 'Reported from the data page' ] ) ) === '/portal?state=problem-sent' && count( $problems() ) === $beforeData + 1 && ptAnswer( $gate, $gateOwner, 'crm/settings-save', [ 'bug_report' => 'always' ] ) === '400 crm_portal_bug_report'
 	&& $set( [ 'bug_report' => 'off' ] ) !== [] && $report( $bobSes, [ 'text' => 'Reported while it is off' ] )[0] === 404 && count( $problems() ) === $beforeData + 1 );
 $set( [ 'bug_report' => 'nav' ] );
+
+$styleStored = static fn(): string => ptAsk( $gate, static fn( array &$a ): string => \Nino\Modules\Crm\Settings::get( $a, 'portal_style' ) );
+$styleSaved = [];
+
+foreach( array_keys( \Nino\Modules\CrmPortal\Chrome::STYLES ) as $key )
+	$styleSaved[$key] = ptAnswer( $gate, $gateOwner, 'crm/settings-save', [ 'portal_style' => $key ] ) === '200 -' && $styleStored() === $key;
+
+$styleKept = $styleStored();
+check( 'the owner saves each style of the list and it is stored; a value that is none of them is refused with its code and the stored style stays',
+	$styleSaved !== [] && in_array( false, $styleSaved, true ) === false && ptAnswer( $gate, $gateOwner, 'crm/settings-save', [ 'portal_style' => 'always' ] ) === '400 crm_portal_style' && $styleStored() === $styleKept
+	&& ptAnswer( $gate, $gateOwner, 'crm/settings-save', [ 'portal_style' => str_repeat( 'q', 200 ) ] ) === '400 crm_portal_style' && $styleStored() === $styleKept );
+$set( [ 'portal_style' => 'standard' ] );
 
 check( 'a mail whose word the project lacks is not sent: the report is kept all the same, the client is told it is there, and a warning names the word',
 	( function() use ( $gate, $adaSes, $report, $problems ): bool {

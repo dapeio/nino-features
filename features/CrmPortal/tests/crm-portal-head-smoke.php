@@ -137,6 +137,12 @@ register_shutdown_function( static function() use ( $features ): void {
 foreach( [ 'Basis', 'Crm', 'Members', 'CrmPortal' ] as $name )
 	ptCopy( $catalogue. '/'. $name, $features. '/'. $name );
 
+// The copy of the package gets one more style in its list, for the role brand, so that a request can show the bar of the browser of that role (no sheet: the row needs no file)
+$chromeCopy = (string) file_get_contents( $features. '/CrmPortal/Chrome/Chrome.php' );
+$chromeProbe = str_replace( "'standard' => [ 'sheet' => false, 'bar' => 'page' ],", "'standard' => [ 'sheet' => false, 'bar' => 'page' ],\n\t\t\t'probe-brand' => [ 'sheet' => false, 'bar' => 'brand' ],", $chromeCopy );
+$chromeProbe !== $chromeCopy || exit( "crm-portal-head-smoke.php cannot put its row into the list of the styles\n" );
+file_put_contents( $features. '/CrmPortal/Chrome/Chrome.php', $chromeProbe );
+
 defined( 'NINO_FEATURES_DIR' ) === false || exit( "crm-portal-head-smoke.php names its own features directory: NINO_FEATURES_DIR is defined already\n" );
 define( 'NINO_FEATURES_DIR', $features );
 require $root. '/tests/harness.php';
@@ -315,5 +321,43 @@ hdPage( $where, '/portal/datenschutz', $all );
 $session = $_SESSION;
 [ , $next ] = hdPage( $where, '/portal/projekte', null, $session );
 check( 'a request that carries the session of one that asked for every kind draws no tag on another page and is the page that nothing was asked for', $tagsOf( $next ) === 0 && hdSteady( $next ) === hdSteady( $plain['/portal/projekte'] ) );
+
+// --- A style changes the bundle and nothing of the markup ------------------------------------------------------------------
+
+$styleStore = static fn( string $value ): mixed => ptAsk( $where, static function( array &$a ) use ( $value ): mixed {
+
+	$stored = \Nino\Modules\Crm\Settings::set( $a, 'portal_style', $value );
+	\Nino\Modules\Crm\Db::close( $a );
+
+	return $stored;
+} );
+$bundleOf = static fn( string $html ): string => (string) preg_replace( '~(/\.cache/crm-portal\.css\?v=)[0-9a-f]+~', '$1V', $html );
+$addressOf = static fn( string $html ): string => preg_match( '~/\.cache/crm-portal\.css\?v=([0-9a-f]+)~', $html, $address ) === 1 ? $address[1] : '';
+$barless = static fn( string $html ): string => (string) preg_replace( '~<meta name="theme-color"[^>]*>~', '', $html );
+$barsOf = static fn( string $html ): array => preg_match_all( '~<meta name="theme-color" content="(#[0-9a-f]{6})"~', $html, $found ) > 0 ? $found[1] : [];
+$colours = ptAsk( $where, static fn( array &$a ): array => \Nino\Modules\Crm\Surface\Icons::colours( $a ) );
+$styled = [];
+$bars = [];
+
+foreach( \Nino\Modules\CrmPortal\Chrome::STYLES as $key => $style ) {
+
+	$styleStore( $key );
+	$styled[$key] = true;
+	$want = \Nino\Modules\CrmPortal\Chrome::STYLES[$key]['bar'] === 'brand' ? [ $colours['brand'], $colours['brand'] ] : [ $colours['light'], $colours['dark'] ];
+	$bars[$key] = true;
+
+	foreach( $pages as $uri ) {
+
+		$html = hdPage( $where, $uri )[1];
+		$styled[$key] = $styled[$key] && $addressOf( $plain[$uri] ) !== '' && hdSteady( $barless( $bundleOf( $html ) ) ) === hdSteady( $barless( $bundleOf( $plain[$uri] ) ) )
+			&& ( $style['sheet'] === true ? $addressOf( $html ) !== $addressOf( $plain[$uri] ) : $addressOf( $html ) === $addressOf( $plain[$uri] ) );
+		$bars[$key] = $bars[$key] && $barsOf( $html ) === $want;
+	}
+}
+
+check( 'a style leaves the page as it is but the address of the bundle, and only where it has a sheet, and the bar of the browser', $styled !== [] && in_array( false, $styled, true ) === false );
+check( 'the head of a page of each style draws the bar of the browser in the role of the style: the grounds of the page for the role page and the brand in both schemes for the role brand, and a style of each role is in the list',
+	$bars !== [] && in_array( false, $bars, true ) === false && array_values( array_unique( array_column( \Nino\Modules\CrmPortal\Chrome::STYLES, 'bar' ) ) ) === [ 'page', 'brand' ] && $colours['brand'] !== $colours['light'] );
+$styleStore( \Nino\Modules\CrmPortal\Chrome::STYLE_STANDARD );
 
 ninoDone( ptRequest( $where ) );

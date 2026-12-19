@@ -25,6 +25,20 @@ namespace Nino\Modules\CrmPortal {
 		public const string STYLE = '/features/CrmPortal/assets/portal.css';
 		public const string SCRIPT = '/features/CrmPortal/assets/portal.js';
 
+		/**
+		 *	The styles of the portal (the setting portal_style): the key of each, whether it has a sheet (assets/styles/<key>.css, which stands in the bundle straight behind the sheet of the portal) and the role that paints the bar of the browser
+		 *	(theme-color): 'page' the ground of the page as AppIcons::colours() reads it, in the light and in the dark scheme, 'brand' the colour of the brand in both. A style that comes is a line here and, where it has one, a sheet
+		 */
+		public const array STYLES = [
+			'standard' => [ 'sheet' => false, 'bar' => 'page' ],
+			'quiet' => [ 'sheet' => true, 'bar' => 'page' ],
+		];
+
+		/**	The setting that names the style, the style where it holds none that is in STYLES, and the folder of the sheets of the styles	*/
+		public const string STYLE_SETTING = 'portal_style';
+		public const string STYLE_STANDARD = 'standard';
+		public const string STYLE_DIR = '/features/CrmPortal/assets/styles/';
+
 		/**	The hook of Design that asks for the roles of the brand the website paints	*/
 		public const string ROLES = '/design/roles';
 
@@ -95,7 +109,26 @@ namespace Nino\Modules\CrmPortal {
 		}
 
 		/**
+		 *	The style of the portal the owner chose (portal_style)
+		 *
+		 *	@param		array 		&$appData
+		 *
+		 *	@return 	string										A key of STYLES. A value that is none of them - nothing stored, or a style that is gone - is STYLE_STANDARD
+		 */
+		public static function styleKey( array &$appData ): string {
+
+			$value = \Nino\Modules\Crm\Settings::readOnly( $appData, self::STYLE_SETTING );
+
+			return array_key_exists( $value, self::STYLES ) === true ? $value : self::STYLE_STANDARD;
+		}
+
+		/**
 		 *	[crm-portal-style]: the link of the bundle of the sheet. It is a shortcode of the package so that a project where the package is off - its pages stay, the unit only adds - links no bundle that is not built
+		 *
+		 *	The sheet of the style the owner chose stands in the list of the bundle straight behind the sheet of the portal, so the order is the portal, the style, the sheets of the packages. It is entered here and not in init() or in the
+		 *	hook that orders the bundle: init() runs on every request of the website (the setting would be read for each, and the lists the page cache stamps would change with it), and a sheet entered before callbackBundle()
+		 *	is moved behind the sheets of the packages with everything else that stood behind the sheet of the portal (measured: the order of the bundle of each place and the cost of the read). Here the page that links the bundle
+		 *	is the one that reads the setting, after every hook of the response; the bundle is built from the list as it stands when the link is drawn, and a changed list is a new address
 		 *
 		 *	@param		array 		&$appData
 		 *	@param		array 		$args
@@ -103,6 +136,17 @@ namespace Nino\Modules\CrmPortal {
 		 *	@return 	string
 		 */
 		public static function doStyle( array &$appData, array $args ): string {
+
+			$key = self::styleKey( $appData );
+			$sheet = self::STYLES[$key]['sheet'] === true ? self::STYLE_DIR. $key. '.css' : '';
+			$files = array_values( (array) ( $appData['/nino/html/assets']['/.cache/crm-portal.css'] ?? [] ) );
+			$at = array_search( self::STYLE, $files, true );
+
+			if( $sheet !== '' && $at !== false && in_array( $sheet, $files, true ) === false ) {
+
+				array_splice( $files, $at + 1, 0, [ $sheet ] );
+				$appData['/nino/html/assets']['/.cache/crm-portal.css'] = $files;
+			}
 
 			return \Nino\Html::renderSource( $appData, '[assets /.cache/crm-portal.css]', \Nino\Html::context( $appData ) );
 		}
