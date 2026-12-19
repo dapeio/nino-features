@@ -1,0 +1,20 @@
+/*	Row, bento: from the tablet on the columns are tiles of a grid - two tracks, from the desktop on four, where the first tile is two wide and two high; the last ones widen so that no cell stays empty, whatever the number of columns. Below the tablet the columns stack as they do without the look. The order of the tiles is the order of the markup.
+	Pitfalls, measured with 1 to 9 columns, `hide` on every position, `gap` 0 to 4, at 768, 1024 and 1280 px:
+	- Every position selector counts only the visible columns (`of .section-col:not( .section-col--hide-on )`). Without it a column hidden with `hide` still counts, and the widening of the last tiles leaves one cell empty.
+	- The second of two visible tiles is picked by its position among the visible columns, not as the next sibling of the first: a hidden column between them would be the next sibling.
+	- A column hidden from a width on (`m:hide`, `l:hide`) is not covered: it is a different rule for every width, so the tiles close the gap only for `hide`.
+	- `reverse` acts only below the tablet; in the grid the order stays the one of the markup.	*/
+@media ( min-width: 768px ) {
+	.section-row--look-bento { display: grid; grid-template-columns: repeat( 2, minmax( 0, 1fr ) ); grid-auto-flow: dense; }
+	.section-row--look-bento > .section-col { grid-column: span 1; }
+	.section-row--look-bento > .section-col:nth-child( 1 of .section-col:not( .section-col--hide-on ) ), .section-row--look-bento > .section-col:nth-last-child( 1 of .section-col:not( .section-col--hide-on ) ):nth-child( 2n of .section-col:not( .section-col--hide-on ) ) { grid-column: span 2; }
+}
+@media ( min-width: 1024px ) {
+	.section-row--look-bento { grid-template-columns: repeat( 4, minmax( 0, 1fr ) ); }
+	.section-row--look-bento > .section-col:nth-child( 1 of .section-col:not( .section-col--hide-on ) ) { grid-row: span 2; }
+	.section-row--look-bento > .section-col:nth-last-child( 2 of .section-col:not( .section-col--hide-on ) ):nth-child( 4n + 2 of .section-col:not( .section-col--hide-on ) ), .section-row--look-bento > .section-col:nth-last-child( 1 of .section-col:not( .section-col--hide-on ) ):nth-child( 4n + 3 of .section-col:not( .section-col--hide-on ) ) { grid-column: span 2; }
+	.section-row--look-bento > .section-col:nth-last-child( 1 of .section-col:not( .section-col--hide-on ) ):nth-child( 4n + 2 of .section-col:not( .section-col--hide-on ) ) { grid-column: span 4; }
+	.section-row--look-bento > .section-col:nth-child( 1 of .section-col:not( .section-col--hide-on ) ):nth-last-child( 2 of .section-col:not( .section-col--hide-on ) ) { grid-column: span 3; grid-row: auto; }
+	.section-row--look-bento > .section-col:nth-child( 2 of .section-col:not( .section-col--hide-on ) ):nth-last-child( 1 of .section-col:not( .section-col--hide-on ) ) { grid-column: span 1; }
+	.section-row--look-bento > .section-col:nth-child( 1 of .section-col:not( .section-col--hide-on ) ):nth-last-child( 1 of .section-col:not( .section-col--hide-on ) ) { grid-column: span 4; grid-row: auto; }
+}

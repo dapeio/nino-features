@@ -1,0 +1,17 @@
+{
+	"contract": "basis@^1.0",
+	"looks": {
+		"section-row": {
+			"bento": {
+				"label": {
+					"de_DE": "Mosaik",
+					"en_US": "Mosaic"
+				},
+				"directions": [
+					"poster",
+					"modern"
+				]
+			}
+		}
+	}
+}
