@@ -4,12 +4,21 @@
 		"en_US": "Testimonials"
 	},
 	"description": {
-		"de_DE": "Überschrift und darunter Zitate von Kundinnen und Kunden, zu dritt nebeneinander, einzeln auf eigenem Grund, mit rundem Porträt oder mit Sternen über jedem Zitat.",
-		"en_US": "A headline with quotes from customers below it, three side by side, one on a ground of its own, one with a round portrait or three with stars above each."
+		"de_DE": "Überschrift und darunter Zitate von Kundinnen und Kunden, zu dritt nebeneinander, einzeln auf eigenem Grund, mit rundem Porträt, mit Sternen über jedem Zitat oder ein Zitat auf einem Bild.",
+		"en_US": "A headline with quotes from customers below it, three side by side, one on a ground of its own, one with a round portrait, three with stars above each or one on a picture."
 	},
 	"category": "trust",
 	"rank": 70,
 	"images": {
+		"background": {
+			"placeholder": "/nino/placeholder/landscape",
+			"width": 1920,
+			"height": 1080,
+			"label": {
+				"de_DE": "Bild im Hintergrund",
+				"en_US": "Picture behind the quote"
+			}
+		},
 		"a-portrait": {
 			"placeholder": "/nino/placeholder/mark",
 			"width": 160,
@@ -41,6 +50,12 @@
 			"label": {
 				"de_DE": "Mit Bewertung",
 				"en_US": "With rating"
+			}
+		},
+		"on-image": {
+			"label": {
+				"de_DE": "Auf Bild",
+				"en_US": "On a picture"
 			}
 		}
 	},

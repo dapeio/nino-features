@@ -1,0 +1,7 @@
+[section-wrap id="testimonials" ground="dark" image="~background" height="60"]
+	[section-row width="narrow"]
+		[section-col id="testimonials-a"]
+			[quote ~quote name="~name" role="~role"]
+		[/section-col]
+	[/section-row]
+[/section-wrap]
