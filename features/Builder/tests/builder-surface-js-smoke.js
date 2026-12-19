@@ -1006,7 +1006,7 @@ check( 'the words of the panel and of the workbench the checks compare with are 
 			&& /\.builder-source-uri \{[^}]*flex: 0 0 100%;/.test( sheet ) === true && /\.builder-source-code \{[^}]*font-family: var\(--nino-admin-mono\);/.test( sheet ) === true;
 	} )() );
 
-	check( 'I. 11: the notation of a component is no row of "Advanced" but behind the button <> in the foot of the lightbox - for the account that designs and not for the one that writes the content; Escape closes the small window of it and not the lightbox', ( function() {
+	check( 'I. 11: the notation of a component is no row of "Advanced" but behind the button <> at the right end of the foot of the lightbox - for the account that designs and not for the one that writes the content; Escape closes the small window of it and not the lightbox', ( function() {
 		const x = make( 4 );
 		x.model.state.sheet = 'block';
 		const box = lightbox( x, '1' );
@@ -1014,6 +1014,9 @@ check( 'the words of the panel and of the workbench the checks compare with are 
 		const inside = withClass( box.dialog, 'builder-code' ).every( function( code ) { return String( code.parentNode.className ).indexOf('builder-notation-pop') !== -1 } );
 		const pop = withClass( box.dialog, 'builder-notation-pop' )[0];
 		const closed = pop.hidden === true;
+		// The button <> stands at the right end of the foot, after "Close", which goes back at the left
+		const row = withClass( box.dialog, 'nino-admin-dialog-actions' )[0];
+		const atEnd = row !== undefined && row.children.length > 1 && String( row.children[row.children.length - 1].className ).indexOf('builder-notation') !== -1;
 
 		fire( button, 'click' );
 
@@ -1031,7 +1034,7 @@ check( 'the words of the panel and of the workbench the checks compare with are 
 
 		plain.close();
 
-		return button !== undefined && inside === true && closed === true && shown === true && only === true && none === true;
+		return button !== undefined && atEnd === true && inside === true && closed === true && shown === true && only === true && none === true;
 	} )() );
 
 	check( 'I. 2: the pencil is always INSIDE the frame of its component, in its top corner on the right - never outside it, never at another corner - and the frame is the border box of the component and nothing more: for twelve kinds of components, at a wide and a narrow window, scrolled and not', ( function() {

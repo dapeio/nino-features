@@ -318,7 +318,8 @@ const titleOf = function( dialog ) { return byClass( dialog, 'nino-admin-dialog-
 
 		const shown = w.dialog();
 
-		check( 'B. the link is shown once, in a read-only field with a button that copies it, and the toast says it was made without a mail', w.toasts[1] === W('msg/sent-quiet') && tag( shown, 'input' ).length === 1 && tag( shown, 'input' )[0].readOnly === true && tag( shown, 'input' )[0].value === 'https://example.org/club/.members/login?t=ONCE' );
+		check( 'B. the link is shown once, in a read-only field with a button that copies it, and the toast says it was made without a mail - its one Close is no main button', w.toasts[1] === W('msg/sent-quiet')
+			&& named( shown, words['/_admin/common/label/close'] ).length === 1 && named( shown, words['/_admin/common/label/close'] )[0].className === 'nino-admin-btn-secondary' && tag( shown, 'input' ).length === 1 && tag( shown, 'input' )[0].readOnly === true && tag( shown, 'input' )[0].value === 'https://example.org/club/.members/login?t=ONCE' );
 		click( named( shown, W('label/copy') )[0] );
 		check( 'B. ...the copy button copies exactly that link', w.copied.join() === 'https://example.org/club/.members/login?t=ONCE' );
 		click( named( shown, words['/_admin/common/label/close'] )[0] );

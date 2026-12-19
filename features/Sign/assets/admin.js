@@ -237,7 +237,7 @@
 			size		: 'form',
 			opener	: opener,
 			nested	: nested === true,
-			choices	: [ { value : 'close', label : t('/_admin/common/label/close'), kind : 'primary' } ],
+			choices	: [ { value : 'close', label : t('/_admin/common/label/close'), kind : 'secondary' } ],
 			onChoose	: function() {},
 		} );
 	};

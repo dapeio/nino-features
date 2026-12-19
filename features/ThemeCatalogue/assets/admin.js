@@ -234,7 +234,7 @@
 			sentence.push( Nino.adminUi.format( t('/_admin/theme-catalogue/upload/taken'), theme.key, version( theme.taken.version ), when( theme.taken.time ), version( theme.version ), modified ) );
 			sentence.push( Nino.adminUi.format( t('/_admin/theme-catalogue/upload/both-help'), theme.as )+ ' '+ t('/_admin/theme-catalogue/upload/replace-help') );
 
-			// The order of the workbench: the further answer, Cancel, the main answer at the far right; Escape is Cancel
+			// The order of the workbench: Cancel, the Escape answer, at the far left; the further answer and the main one at the right
 			choices.push( { value : 'replace', label : t('/_admin/theme-catalogue/upload/replace'), kind : 'secondary' }, { value : 'no', label : t('/_admin/common/label/cancel'), kind : 'secondary' }, { value : 'both', label : t('/_admin/theme-catalogue/upload/both'), kind : 'primary' } );
 		}
 		else {

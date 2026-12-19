@@ -510,7 +510,7 @@
 			title		: t('/_admin/theme/keep/title'),
 			message	: Nino.adminUi.format( t('/_admin/theme/keep/taken'), state.key, version( target.own.version ), when( target.own.time ), version( state.version ), when( state.time ) ),
 			note		: Nino.adminUi.format( t('/_admin/theme/keep/both-help'), target.as )+ ' '+ t('/_admin/theme/keep/replace-help'),
-			// The order of the workbench: the further answer, Cancel, the main answer at the far right - and one button only that is the main one; Escape is Cancel
+			// The order of the workbench: Cancel, the Escape answer, at the far left; the further answer and the main one at the right - and one button only that is the main one
 			choices	: [
 				{ value : 'replace', label : t('/_admin/theme/keep/replace'), kind : 'secondary' },
 				{ value : 'no', label : t('/_admin/common/label/cancel'), kind : 'secondary' },

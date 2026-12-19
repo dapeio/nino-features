@@ -341,8 +341,8 @@ const rowsOf = function( w ) { return findAll( w.mount, function( node ) { retur
 	check( '...with Replace, Keep both and Cancel, and says under which key both stay', named( askedKey.dialog(), T('keep/replace') ).length === 1 && named( askedKey.dialog(), T('keep/both') ).length === 1 && named( askedKey.dialog(), CANCEL ).length === 1 && text( askedKey.dialog() ).indexOf( askedKey.h.ui.format( T('keep/both-help'), 'older-2' ) ) !== -1 );
 	const order = buttons( askedKey.dialog() ).filter( function( one ) { return /^nino-admin-btn-/.test( one.className ) && [ T('keep/replace'), CANCEL, T('keep/both') ].includes( one.textContent.trim() ) } );
 
-	check( '...in the order of the workbench: the further answer, Cancel, the main answer at the far right', order.map( function( one ) { return one.textContent.trim() } ).join( '|' ) === [ T('keep/replace'), CANCEL, T('keep/both') ].join( '|' ) );
-	check( '...exactly one of them is the main button - Keep both, which takes nothing away, so the focus opens there - and Replace and Cancel are secondary', order.map( function( one ) { return one.className } ).join( '|' ) === 'nino-admin-btn-secondary|nino-admin-btn-secondary|nino-admin-btn-primary' );
+	check( '...in the order of the workbench: Cancel at the far left, the further answer, the main answer at the far right', order.map( function( one ) { return one.textContent.trim() } ).join( '|' ) === [ CANCEL, T('keep/replace'), T('keep/both') ].join( '|' ) );
+	check( '...exactly one of them is the main button - Keep both, which takes nothing away, so the focus opens there - and Cancel and Replace are secondary', order.map( function( one ) { return one.className.split( ' ' )[0] } ).join( '|' ) === 'nino-admin-btn-secondary|nino-admin-btn-secondary|nino-admin-btn-primary' );
 	check( '...and the question says that Replace takes the notes and other files of the folder with it', text( askedKey.dialog() ).indexOf( T('keep/replace-help') ) !== -1 );
 	askedKey.press( CANCEL );
 	check( '...Cancel sends nothing', askedKey.requests.length === 0 );

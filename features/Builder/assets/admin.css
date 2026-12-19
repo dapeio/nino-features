@@ -468,16 +468,16 @@
 	margin: 0;
 }
 
-/* The button <> in the foot of the lightbox and the small window of the notation over it: at the left of the foot, where "Close" is at the right */
+/* The button <> in the foot of the lightbox and the small window of the notation over it: at the right of the foot, where "Close" goes back at the left */
 .builder-lightbox .builder-notation {
 	position: relative;
-	margin-right: auto;
+	margin-left: auto;
 }
 
 .builder-lightbox .builder-notation-pop {
 	position: absolute;
 	bottom: calc(100% + var(--nino-admin-space-3));
-	left: 0;
+	right: 0;
 	z-index: 2;
 	display: grid;
 	gap: var(--nino-admin-space-3);
@@ -831,7 +831,7 @@
 }
 
 .builder-props .builder-notation {
-	margin-right: 0;
+	margin-left: 0;
 }
 
 .builder-props .builder-notation-pop {

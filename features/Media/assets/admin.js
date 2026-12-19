@@ -449,7 +449,7 @@
 				content	: content,
 				size		: 'form',
 				opener	: opener,
-				choices	: [ { value : 'close', label : t('/_admin/common/label/close'), kind : 'primary' } ],
+				choices	: [ { value : 'close', label : t('/_admin/common/label/close'), kind : 'secondary' } ],
 				onOpen	: function() {
 
 					const value = line.querySelector('.nino-admin-readline-value');

@@ -816,7 +816,8 @@ const copying = ( function() {
 
 			const shown = without.dialogs[0];
 
-			check( 'H. where the browser has no clipboard the address is shown, as text, in a dialog with a sentence that says to copy it by hand - and no toast says it was copied', shown !== undefined && shown.title === W('label/copy-address') && shown.message === W('msg/copy-by-hand')
+			check( 'H. where the browser has no clipboard the address is shown, as text, in a dialog with a sentence that says to copy it by hand, whose one button Close goes back and is no main action - and no toast says it was copied', shown !== undefined && shown.title === W('label/copy-address') && shown.message === W('msg/copy-by-hand')
+				&& shown.choices.length === 1 && shown.choices[0].value === 'close' && shown.choices[0].kind === 'secondary'
 				&& text( shown.content ).indexOf('/site/.media/'+ F1+ '/preisliste.pdf') !== -1 && text( shown.content ).indexOf( W('msg/copy-by-hand') ) !== -1 && without.toasts.length === 0 );
 		} );
 	} );

@@ -255,7 +255,7 @@
 			opener	: opener,
 			// The dialog that made the link is closing and says so in an event of its own, until when a second one is refused: this one stands on it
 			nested	: true,
-			choices	: [ { value : 'close', label : t('/_admin/common/label/close'), kind : 'primary' } ],
+			choices	: [ { value : 'close', label : t('/_admin/common/label/close'), kind : 'secondary' } ],
 			onChoose	: function() {},
 		} );
 	};

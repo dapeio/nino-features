@@ -8352,7 +8352,7 @@
 			content		: body,
 			size			: 'form',
 			opener		: opener,
-			choices		: [ { value : 'close', label : Nino.adminUi.text('/_admin/common/label/close'), kind : 'primary' } ],
+			choices		: [ { value : 'close', label : Nino.adminUi.text('/_admin/common/label/close'), kind : 'secondary' } ],
 			onChoose	: function() {
 
 				S.imageBack = target.key;
@@ -10973,7 +10973,7 @@
 			askNotation( S.box );
 	};
 
-	// The button <> in the foot of the lightbox, at the left on the height of "Close": a small window over it with the notation of the component as the template has it - to read,
+	// The button <> in the foot of the lightbox, at the right on the height of "Close": a small window over it with the notation of the component as the template has it - to read,
 	// to mark and to copy. The Escape key closes the window and nothing else; the focus goes back to the button
 	const notationButton = function( handle, box, place ) {
 
@@ -11019,10 +11019,7 @@
 		pop.appendChild( copy );
 		wrap.appendChild( button );
 		wrap.appendChild( pop );
-		if( place === undefined )
-			actions.insertBefore( wrap, actions.firstChild );
-		else
-			actions.appendChild( wrap );
+		actions.appendChild( wrap );
 
 		// Escape closes the window and not the lightbox: the key is taken before the dialog sees it
 		handle.el.addEventListener( 'keydown', function( event ) {

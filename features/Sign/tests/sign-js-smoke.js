@@ -240,7 +240,7 @@ function world( list, hash, locale ) {
 
 		const shown = w.dialog();
 
-		check( 'B. the link is shown once, in a read-only field with a button that copies it', tag( shown, 'input' ).length === 1 && tag( shown, 'input' )[0].readOnly === true && tag( shown, 'input' )[0].value === 'https://example.org/club/.sign?t=ONCE' && w.toasts[1] === W('msg/remind-quiet') );
+		check( 'B. the link is shown once, in a read-only field with a button that copies it - its one Close is no main button', tag( shown, 'button' ).filter( function( b ) { return b.textContent === words['/_admin/common/label/close'] && b.className === 'nino-admin-btn-secondary' } ).length === 1 && tag( shown, 'input' ).length === 1 && tag( shown, 'input' )[0].readOnly === true && tag( shown, 'input' )[0].value === 'https://example.org/club/.sign?t=ONCE' && w.toasts[1] === W('msg/remind-quiet') );
 		click( named( shown, W('label/copy') )[0] );
 		check( 'B. ...the copy button copies exactly that link', w.copied.join() === 'https://example.org/club/.sign?t=ONCE' );
 	}
