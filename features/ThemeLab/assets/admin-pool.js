@@ -569,8 +569,8 @@
 				P.body.hidden = true;
 				P.mount.appendChild( node );
 
-				if( P.dialog !== null && P.dialog.buttons.download !== undefined )
-					P.dialog.buttons.download.hidden = true;
+				// The row of the dialog holds nothing for a step that is the offer of the looks
+				Object.keys( P.dialog?.buttons ?? {} ).forEach( function( key ) { if( key !== 'close' ) P.dialog.buttons[key].hidden = true } );
 
 				if( bar !== null )
 					bar.scrollTop = 0;
@@ -598,8 +598,7 @@
 
 				P.body.hidden = false;
 
-				if( P.dialog !== null && P.dialog.buttons.download !== undefined )
-					P.dialog.buttons.download.hidden = false;
+				Object.keys( P.dialog?.buttons ?? {} ).forEach( function( key ) { P.dialog.buttons[key].hidden = false } );
 
 				// The pictures are drawn anew in the stylesheet the import left: the tiles come back with new boxes
 				redraw();
@@ -997,15 +996,15 @@
 
 		// --- the choice of the forms ---------------------------------------------------------------------------------------
 
-		// What the bar over the directory holds: the box that says how many forms are ticked, and the buttons that act on them
-		const S = { count : null, clear : null, take : null };
+		// The buttons of the row of the dialog that act on the forms that are ticked: Clear selection and Import. The dialog makes the row (open()); a pool that has no choice of its rows has neither
+		const S = { clear : null, take : null };
 
 		// The forms that are ticked, wherever the search, the choices and the pages of the directory leave them: the ones that can be imported and are not imported yet
 		const ticks = function() {
 			return P.rows.filter( function( row ) { return P.ticked[row.id] === true && P.imported[row.id] !== true && K.takeable( row ) === true } );
 		};
 
-		// The number of the forms that are ticked, and the buttons that need one
+		// The number of the forms that are ticked is the label of the button Import - there is no count of its own -, and both buttons wait where none is ticked
 		const syncBar = function() {
 
 			if( S.take === null )
@@ -1014,8 +1013,8 @@
 			const count = ticks().length;
 
 			S.take.disabled = count === 0;
-			S.clear.hidden = count === 0;
-			S.count.textContent = count === 0 ? word('pool/forms/ticked/none') : ( count === 1 ? word('pool/forms/ticked/one') : word( 'pool/forms/ticked', count ) );
+			S.take.textContent = count === 0 ? word('pool/take') : ( count === 1 ? word('pool/take/one') : word( 'pool/take/many', count ) );
+			S.clear.disabled = count === 0;
 			syncGroups();
 		};
 
@@ -1133,23 +1132,6 @@
 			return K.takeable( row ) === true ? pickBox( row ) : el( 'span', 'theme-lab-pool-pick-none' );
 		};
 
-		// The bar over the directory: how many forms are ticked, the button that gives the choice up and the button Import. Select all is the group's: of each block in the window of the forms of one block as in every other
-		const pickedBar = function() {
-
-			const bar = el( 'div', 'theme-lab-pool-picked-bar' );
-
-			S.count = el( 'span', 'theme-lab-pool-picked-count' );
-			S.count.setAttribute( 'aria-live', 'polite' );
-			S.clear = Nino.adminUi.button( word('pool/forms/clear'), clearTicks, { kind : 'secondary', id : PREFIX+ 'clear' } );
-			S.take = Nino.adminUi.button( word('pool/take'), takeTicked, { kind : 'primary', id : PREFIX+ 'import' } );
-			bar.appendChild( S.count );
-			bar.appendChild( S.clear );
-			bar.appendChild( S.take );
-			syncBar();
-
-			return bar;
-		};
-
 		// The forms are imported: the block of each form that is ticked is asked for once, the forms of it in one request, and the stamp of each answer is the stamp of the next. The first refusal stops it: the forms
 		// that were imported leave the choice, the ones that were refused and the ones after them stay ticked, and the focus is on the button Import. A block whose looks are offered takes the window for the offer,
 		// and the blocks after it wait: their forms stay ticked
@@ -1232,9 +1214,6 @@
 				P.table.destroy();
 
 			P.table = null;
-			S.count = null;
-			S.clear = null;
-			S.take = null;
 		};
 
 
@@ -1265,12 +1244,16 @@
 			return ( P.scope === '' || P.scope === 'page' ? id : id+ '-'+ P.scope )+ ( P.only === '' ? '' : '-forms' );
 		};
 
-		// The line of chips over the directory of a pool that narrows its rows by them (K.visible): the categories - one of them is pressed, always - and, set apart, the switches. A chip is one button
-		// that turns over (Nino.adminUi.chip): the line makes the categories a choice of one - a press on the one that is pressed leaves it pressed - and gives the directory the rows that are left. The counts of
-		// the categories are those of the source and of the switches, never of the search. The rows go back to the first page, as a choice of the directory's own does; the search and the shape stay
+		// The bar beside the directory of a pool that narrows its rows by chips (K.visible): the categories one under the other, "All" first, each with the number of its forms at the end of its line, and under them, set apart
+		// by a heading, the switches. A window that has no choice of the category (a place, the forms of one block) has the switches alone, in a line over the directory. A chip is one button that turns over
+		// (Nino.adminUi.chip): the bar makes the categories a choice of one - a press on the one that is pressed leaves it pressed - and gives the directory the rows that are left; a category that has no form is not pressed
+		// by anyone: its chip waits. The counts of the categories are those of the source and of the switches, never of the search. The rows go back to the first page, as a choice of the directory's own does; the search and the shape stay.
+		// Under 40rem the stylesheet makes it the line of chips that scrolls sideways
 		const chipsOf = function() {
 
-			const line = el( 'div', 'theme-lab-pool-chips' );
+			const options = K.categories();
+			const side = options !== null;
+			const line = el( 'div', 'theme-lab-pool-chips'+ ( side === true ? ' theme-lab-pool-chips--side' : '' ) );
 			const kinds = [];
 			const switches = [];
 
@@ -1286,28 +1269,54 @@
 				return chip;
 			};
 
-			const group = function( label ) {
+			const group = function( label, parent, heading ) {
 
 				const box = el( 'div', 'theme-lab-pool-chip-group' );
 
 				box.setAttribute( 'role', 'group' );
 				box.setAttribute( 'aria-label', label );
-				line.appendChild( box );
+
+				// The heading is what the group is named by for the eye; the group has its name by its label
+				if( heading === true ) {
+
+					const title = el( 'p', 'theme-lab-pool-chips-title', label );
+
+					title.setAttribute( 'aria-hidden', 'true' );
+					parent.appendChild( title );
+				}
+
+				parent.appendChild( box );
 
 				return box;
+			};
+
+			// A chip of a category: its name and, at the end of the line, the number of its forms. It says both as its name - the label of the option - for a reader, and waits where it has no form
+			const fill = function( chip, option ) {
+
+				// The two parts are made with the first text and written to afterwards
+				if( chip.nameOf === undefined ) {
+					chip.textContent = '';
+					chip.nameOf = chip.appendChild( el( 'span', 'theme-lab-pool-chip-name' ) );
+					chip.countOf = chip.appendChild( el( 'span', 'theme-lab-pool-chip-count' ) );
+				}
+
+				chip.nameOf.textContent = option.name;
+				chip.countOf.textContent = String( option.count );
+				chip.setAttribute( 'aria-label', option.label );
+				chip.disabled = option.count === 0;
 			};
 
 			// The state of every chip is the state of P.pick, and the counts are what K.categories() says
 			const paint = function() {
 
-				const options = K.categories() ?? [];
+				const current = K.categories() ?? [];
 
 				kinds.forEach( function( one ) {
 
-					const option = options.find( function( found ) { return found.value === one.value } );
+					const option = current.find( function( found ) { return found.value === one.value } );
 
 					if( option !== undefined )
-						one.chip.textContent = option.label;
+						fill( one.chip, option );
 
 					one.chip.setAttribute( 'aria-pressed', one.value === P.pick.category ? 'true' : 'false' );
 				} );
@@ -1323,15 +1332,13 @@
 				drawn();
 			};
 
-			const options = K.categories();
+			if( side === true ) {
 
-			if( options !== null ) {
-
-				const kindsBox = group( w('category') );
+				const kindsBox = group( w('category'), line, false );
 
 				options.forEach( function( option ) {
 
-					const chip = Nino.adminUi.chip( option.label, {
+					const chip = Nino.adminUi.chip( option.name, {
 						id				: PREFIX+ 'category-'+ ( option.value === '' ? 'all' : option.value ),
 						pressed		: option.value === P.pick.category,
 						onToggle	: function() {
@@ -1347,12 +1354,13 @@
 						},
 					} );
 
+					fill( chip, option );
 					kinds.push( { value : option.value, chip : seen( chip ) } );
 					kindsBox.appendChild( chip );
 				} );
 			}
 
-			const box = group( word('pool/filter') );
+			const box = group( word('pool/filter'), line, side );
 
 			[ { key : 'takeable', text : word('pool/filter/takeable') }, { key : 'loop', text : word('pool/filter/loop') } ].forEach( function( one ) {
 
@@ -1370,7 +1378,7 @@
 				box.appendChild( chip );
 			} );
 
-			return { el : line };
+			return { el : line, side : side };
 		};
 
 		// The rows the directory is given for the shape it shows: the forms for the table, and for the tiles of a pool that has groups (K.groups) one row for each block, arranged for the columns of the shape
@@ -1446,8 +1454,10 @@
 			const top = bar === null ? 0 : bar.scrollTop;
 
 			stop();
+			syncBar();
 			P.body.innerHTML = '';
 			P.after = null;
+			P.chips = null;
 
 			if( P.failed !== '' ) {
 
@@ -1475,10 +1485,6 @@
 
 			P.body.appendChild( K.notes() );
 
-			// A pool that has a choice of its rows says how many are ticked above them
-			if( typeof K.pick === 'object' && P.rows.length > 0 )
-				P.body.appendChild( pickedBar() );
-
 			const mount = el( 'div', 'theme-lab-pool-table' );
 			const categories = K.categories();
 
@@ -1495,10 +1501,21 @@
 					P.pick = Object.assign( {}, P.pick, { category : '' } );
 
 				P.chips = chipsOf();
-				P.body.appendChild( P.chips.el );
 			}
 
-			P.body.appendChild( mount );
+			// The bar stands beside the directory where it has the categories, over it where it has the switches alone: the layout holds both, the directory in the room that is left
+			if( P.chips !== null ) {
+
+				const layout = el( 'div', 'theme-lab-pool-layout'+ ( P.chips.side === true ? ' theme-lab-pool-layout--side' : '' ) );
+				const main = el( 'div', 'theme-lab-pool-main' );
+
+				layout.appendChild( P.chips.el );
+				main.appendChild( mount );
+				layout.appendChild( main );
+				P.body.appendChild( layout );
+			}
+			else
+				P.body.appendChild( mount );
 
 			P.settled = '';
 			P.table = Nino.adminUi.directory( {
@@ -1680,6 +1697,8 @@
 			P.step = null;
 			P.chips = null;
 			P.dialog = null;
+			S.clear = null;
+			S.take = null;
 			P.pressed = '';
 			P.entry = false;
 			P.only = '';
@@ -1742,6 +1761,19 @@
 			if( P.data !== null && Date.now() - P.at > FRESH )
 				P.data = null;
 
+			// The row of the dialog of a pool that has a choice of its rows: Close at the left, then Clear selection, Download pool and, as the main answer at the far right, Import, which says how many forms it imports. Each
+			// of the three keeps the dialog open (guard) and does its work in the window. The pool of the looks has Close and Download pool, as it had
+			const picks = typeof K.pick === 'object';
+			const choices = picks === true ? [
+				{ value : 'close', label : Nino.content.getText('/_admin/common/label/close'), kind : 'secondary' },
+				{ value : 'clear', label : word('pool/forms/clear'), kind : 'secondary' },
+				{ value : 'download', label : word('pool/download'), kind : 'secondary' },
+				{ value : 'import', label : word('pool/take'), kind : 'primary' },
+			] : [
+				{ value : 'download', label : word('pool/download'), kind : 'secondary' },
+				{ value : 'close', label : Nino.content.getText('/_admin/common/label/close'), kind : 'primary' },
+			];
+
 			const shown = Nino.adminUi.choiceDialog( {
 				title		: heading(),
 				message	: heading(),
@@ -1751,23 +1783,33 @@
 				opener	: opener,
 				escape	: 'close',
 				refuseWithoutDialog	: true,
-				choices	: [
-					{ value : 'download', label : word('pool/download'), kind : 'secondary' },
-					{ value : 'close', label : Nino.content.getText('/_admin/common/label/close'), kind : 'primary' },
-				],
-				// The file is asked about in a dialog on the window, which stays
+				choices	: choices,
+				// The file is asked about in a dialog on the window, which stays; the choice is given up and the forms are imported in the window too
 				guard		: function( value ) {
 
-					if( value !== 'download' )
+					if( value === 'download' )
+						downloadDialog();
+					else if( value === 'clear' )
+						clearTicks();
+					else if( value === 'import' )
+						takeTicked();
+					else
 						return true;
-
-					downloadDialog();
 
 					return false;
 				},
 				onOpen	: function( handle ) {
 
 					P.dialog = handle;
+
+					// The buttons of the choice are the ones the pins and the focus find by their ids, as the bar over the tiles had them
+					if( picks === true ) {
+						S.clear = handle.buttons.clear;
+						S.take = handle.buttons.import;
+						S.clear.id = PREFIX+ 'clear';
+						S.take.id = PREFIX+ 'import';
+						syncBar();
+					}
 
 					if( P.data === null )
 						load();
@@ -2032,7 +2074,8 @@
 
 			const keys = known.filter( function( key ) { return counts[key] !== undefined } ).concat( Object.keys( counts ).filter( function( key ) { return known.indexOf( key ) === -1 } ).sort() );
 
-			return [ { value : '', label : word( 'pool/category/all', rows.filter( switched ).length ) } ].concat( keys.map( function( key ) { return { value : key, label : word( 'pool/category/choice', categoryText( key ), counts[key] ) } } ) );
+			// The label is the name with the count in one text, for a select and for a reader; the bar of chips draws the name and the count apart
+			return [ { value : '', label : word( 'pool/category/all', rows.filter( switched ).length ), name : word('pool/category/every'), count : rows.filter( switched ).length } ].concat( keys.map( function( key ) { return { value : key, label : word( 'pool/category/choice', categoryText( key ), counts[key] ), name : categoryText( key ), count : counts[key] } } ) );
 		};
 
 		const sourceOptions = function() {

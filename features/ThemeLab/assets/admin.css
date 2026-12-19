@@ -633,6 +633,18 @@
 	line-clamp: 3;
 }
 
+/* In the window of the blocks the title is the name of a form, and a name that does not fit in two lines ends in an ellipsis in three to a row and in four. A line clamp needs the box that is clamped to be the
+   box of a block: as the item of a grid it is made a flow-root, which does not clamp - measured at 768 px with four to a row, where the longest name was cut by the overflow with no ellipsis - so the box
+   around the title and the line under it is a block here. The full name stays the title attribute of the tile and the name of its box */
+.theme-lab-pool-lightbox:not( .theme-lab-looks-lightbox ) .theme-lab-pool-text {
+	display: block;
+}
+
+.theme-lab-pool-lightbox:not( .theme-lab-looks-lightbox ) .nino-admin-tiles--4 .theme-lab-pool-title {
+	-webkit-line-clamp: 2;
+	line-clamp: 2;
+}
+
 #theme-lab-list .theme-lab-pool-about,
 .theme-lab-pool-lightbox .theme-lab-pool-about {
 	font-size: var(--nino-admin-text-sm);
@@ -908,32 +920,20 @@
 	outline-offset: 2px;
 }
 
-/* The bar over the tiles of the block pool: how many forms are ticked, the way to give the choice up and the button that imports them; the box sits in the bar of a tile. The bar stays at the top of the window while the
-   tiles scroll under it, so that Import is in reach from the last tile of a page of 96, and the focus of a control that the browser scrolls into view is not hidden behind it. On a narrow window it breaks */
-.theme-lab-pool-lightbox .nino-admin-dialog-content:has( .theme-lab-pool-picked-bar ) {
-	scroll-padding-top: 4rem;
+/* The bar beside the directory of the block pool: the categories one under the other, each with its count at the end of the line, and under them, set apart by a heading, the two switches. Under 40rem it is the line the
+   chips were: one row that scrolls sideways - wrapped, seven categories and two switches are four rows at 390px and push the tiles down - and the padding is the room of the focus ring of a chip, which the scrolling box
+   would cut. From 40rem the bar is a column of its own that stays in sight while the tiles scroll, and so does the row of the search over them: the column is as high as the window leaves it and scrolls where it is higher.
+   The window that has no categories (a place, the forms of one block) has the switches alone in a line over the directory, at every width */
+.theme-lab-pool-lightbox .theme-lab-pool-layout {
+	display: grid;
+	gap: var(--nino-admin-space-3);
+	min-width: 0;
 }
 
-.theme-lab-pool-lightbox .theme-lab-pool-picked-bar {
-	position: sticky;
-	/* The window's content has 4px of room for the ring of a field at the edge of what scrolls (margin -4px, padding 4px): the bar covers it, or the tiles show above the bar */
-	top: -4px;
-	z-index: 3;
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: var(--nino-admin-space-2);
-	margin-bottom: var(--nino-admin-space-3);
-	padding-block: var(--nino-admin-space-2);
-	background: var(--editor-bg-elevated);
+.theme-lab-pool-lightbox .theme-lab-pool-main {
+	min-width: 0;
 }
 
-.theme-lab-pool-lightbox .theme-lab-pool-picked-bar [hidden] {
-	display: none;
-}
-
-/* The chips over the directory of the block pool: the categories in one group, the two switches in another, set apart at the end of the line. Under 40rem the line is one row that scrolls sideways - wrapped, seven categories and two switches
-   are four rows at 390px and push the tiles down - and the padding is the room of the focus ring of a chip, which the scrolling box would cut */
 .theme-lab-pool-lightbox .theme-lab-pool-chips {
 	display: flex;
 	align-items: center;
@@ -954,6 +954,22 @@
 .theme-lab-pool-lightbox .theme-lab-pool-chip-group .nino-admin-chip {
 	flex: none;
 	white-space: nowrap;
+}
+
+.theme-lab-pool-lightbox .theme-lab-pool-chip-count {
+	margin-inline-start: var(--nino-admin-space-2);
+	color: var(--editor-text-secondary);
+	font-weight: 400;
+}
+
+.theme-lab-pool-lightbox .theme-lab-pool-chips-title {
+	display: none;
+}
+
+/* A category that has no form waits: it stays where it is and says so */
+.theme-lab-pool-lightbox .theme-lab-pool-chip-group .nino-admin-chip:disabled {
+	opacity: 0.5;
+	cursor: default;
 }
 
 /* The end padding of a scrolling flex line is not part of what scrolls: the margin of its last item is, and the ring of the last chip is seen */
@@ -977,13 +993,89 @@
 	.theme-lab-pool-lightbox .theme-lab-pool-chip-group:last-child {
 		margin-inline-start: auto;
 	}
-}
 
-.theme-lab-pool-lightbox .theme-lab-pool-picked-count {
-	flex: 1 1 auto;
-	min-width: 0;
-	color: var(--editor-text-secondary);
-	font-size: var(--nino-admin-text-sm);
+	.theme-lab-pool-lightbox .theme-lab-pool-layout--side {
+		grid-template-columns: 13rem minmax(0, 1fr);
+		align-items: start;
+		gap: var(--nino-admin-space-5);
+	}
+
+	/* The room above a control that the browser scrolls into view is the row of the search, which stays at the top */
+	.theme-lab-pool-lightbox .nino-admin-dialog-content:has( .theme-lab-pool-layout--side ) {
+		scroll-padding-top: 6rem;
+	}
+
+	.theme-lab-pool-lightbox .theme-lab-pool-chips--side {
+		position: sticky;
+		/* The window's content has 4px of room for the ring of a field at the edge of what scrolls (margin -4px, padding 4px): the bar covers it, or the tiles show above it */
+		top: -4px;
+		z-index: 2;
+		flex-direction: column;
+		flex-wrap: nowrap;
+		align-items: stretch;
+		gap: var(--nino-admin-space-4);
+		max-height: calc(100dvh - 11rem);
+		overflow-y: auto;
+		overflow-x: hidden;
+		margin: -4px;
+		background: var(--editor-bg-elevated);
+	}
+
+	.theme-lab-pool-lightbox .theme-lab-pool-chips--side .theme-lab-pool-chip-group {
+		flex: none;
+		flex-direction: column;
+		flex-wrap: nowrap;
+		align-items: stretch;
+		gap: var(--nino-admin-space-1);
+		margin: 0;
+	}
+
+	.theme-lab-pool-lightbox .theme-lab-pool-chips--side .theme-lab-pool-chip-group:last-child {
+		margin-inline-start: 0;
+	}
+
+	.theme-lab-pool-lightbox .theme-lab-pool-chips--side .nino-admin-chip {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: var(--nino-admin-space-2);
+		padding-inline: var(--nino-admin-space-3);
+		border: 0;
+		border-radius: var(--editor-radius-sm);
+		text-align: start;
+		white-space: normal;
+	}
+
+	.theme-lab-pool-lightbox .theme-lab-pool-chips--side .theme-lab-pool-chip-name {
+		min-width: 0;
+		overflow-wrap: anywhere;
+	}
+
+	.theme-lab-pool-lightbox .theme-lab-pool-chips--side .theme-lab-pool-chip-count {
+		flex: none;
+		margin-inline-start: 0;
+	}
+
+	/* The heading of the switches sets them apart from the categories */
+	.theme-lab-pool-lightbox .theme-lab-pool-chips--side .theme-lab-pool-chips-title {
+		display: block;
+		margin: 0 0 var(--nino-admin-space-1);
+		padding: var(--nino-admin-space-3) var(--nino-admin-space-3) 0;
+		border-top: 1px solid var(--editor-border);
+		color: var(--editor-text-secondary);
+		font-size: var(--nino-admin-text-xs);
+		font-weight: 600;
+		text-transform: uppercase;
+	}
+
+	/* The row of the search, the source and the shape stays at the top while the tiles scroll under it */
+	.theme-lab-pool-lightbox .theme-lab-pool-layout--side .nino-admin-table-toolbar {
+		position: sticky;
+		top: -4px;
+		z-index: 2;
+		padding-block: var(--nino-admin-space-2);
+		background: var(--editor-bg-elevated);
+	}
 }
 
 .theme-lab-pool-lightbox .theme-lab-pool-pick {
