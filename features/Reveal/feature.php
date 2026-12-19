@@ -9,13 +9,17 @@ $words = [
 	'slide'		=> [ 'de_DE' => 'Von der Seite', 'en_US' => 'Slide' ],
 	'unfold'	=> [ 'de_DE' => 'Aufziehen', 'en_US' => 'Unfold' ],
 ];
+$drift = [
+	'none'		=> [ 'de_DE' => 'Steht', 'en_US' => 'Still' ],
+	'drift'		=> [ 'de_DE' => 'Wandert langsamer', 'en_US' => 'Drifts slower' ],
+];
 
 return [
 	'key'					=> 'reveal',
 	'name'				=> [ 'en_US' => 'Reveal', 'de_DE' => 'Bewegung' ],
 	'description'	=> [
-		'en_US' => 'Reveal moves the images, the columns and the titles of sections into view as the page scrolls. The movement, its pace and the delay between columns are tokens of the page, so a theme sets them and each can be switched off. Everything on the first screen stands still, and so does everything for a visitor who asked for less motion or prints the page.',
-		'de_DE' => 'Bewegung lässt Bilder, Spalten und Titel von Abschnitten ins Bild kommen, während die Seite gerollt wird. Die Bewegung, ihr Tempo und der Abstand zwischen den Spalten sind Tokens der Seite, ein Theme stellt sie also ein, und jede lässt sich ausschalten. Alles auf dem ersten Bildschirm steht still, ebenso alles bei Besuchern, die weniger Bewegung eingestellt haben oder die Seite drucken.',
+		'en_US' => 'Reveal moves the images, the columns and the titles of sections into view as the page scrolls, and lets the picture of a section drift slower than the page. The movement, its pace and the delay between columns are tokens of the page, so a theme sets them and each can be switched off. Nothing fades in on the first screen, and everything stands still for a visitor who asked for less motion or prints the page.',
+		'de_DE' => 'Bewegung lässt Bilder, Spalten und Titel von Abschnitten ins Bild kommen, während die Seite gerollt wird, und das Bild eines Abschnitts langsamer wandern als die Seite. Die Bewegung, ihr Tempo und der Abstand zwischen den Spalten sind Tokens der Seite, ein Theme stellt sie also ein, und jede lässt sich ausschalten. Auf dem ersten Bildschirm wird nichts eingeblendet, und alles steht still bei Besuchern, die weniger Bewegung eingestellt haben oder die Seite drucken.',
 	],
 	'manual'			=> [
 		'shortcodes' => [],
@@ -43,26 +47,31 @@ return [
 				'en_US' => 'The tokens of the page: reveal-image, reveal-column and reveal-title choose none, fade, rise, slide or unfold, reveal-pace the speed and reveal-stagger the delay between columns.',
 				'de_DE' => 'Die Tokens der Seite: reveal-image, reveal-column und reveal-title wählen none, fade, rise, slide oder unfold, reveal-pace das Tempo und reveal-stagger den Abstand zwischen den Spalten.',
 			],
+			'Tokens: section picture' => [
+				'en_US' => 'The token reveal-drift chooses none or drift: with drift the picture of a section moves slower than the page.',
+				'de_DE' => 'Das Token reveal-drift wählt none oder drift: Mit drift wandert das Bild eines Abschnitts langsamer als die Seite.',
+			],
 		],
 		'callbacks' => [],
 		'install' => [],
 	],
 	// It changes how something already on the page appears, and manages no content of its own - the Features panel files that with the counters and the sliders
 	'category'		=> 'ui',
-	'version'			=> '1.0.0',
+	'version'			=> '1.0.1',
 	'nino'				=> '^2.0',
 	'requires'		=> [ 'basis' ],
 	// Nothing under data/: the feature keeps no record
 	'data'				=> [],
 	// The stylesheet and the script, into the bundles of the site
 	'assets'			=> [ '/features/Reveal/assets/reveal.css', '/features/Reveal/assets/reveal.js' ],
-	// The five tokens of the page, named without the key: the page has them as --page-reveal-<name> while the feature is on, and the kernel writes their defaults
+	// The six tokens of the page, named without the key: the page has them as --page-reveal-<name> while the feature is on, and the kernel writes their defaults
 	'page'				=> [
 		'image'		=> [ 'kind' => 'choice', 'label' => [ 'de_DE' => 'Bilder', 'en_US' => 'Images' ], 'value' => 'rise', 'options' => $words ],
 		'column'	=> [ 'kind' => 'choice', 'label' => [ 'de_DE' => 'Spalten', 'en_US' => 'Columns' ], 'value' => 'rise', 'options' => $words ],
 		'title'		=> [ 'kind' => 'choice', 'label' => [ 'de_DE' => 'Titel der Abschnitte', 'en_US' => 'Section titles' ], 'value' => 'fade', 'options' => $words ],
 		'pace'		=> [ 'kind' => 'number', 'label' => [ 'de_DE' => 'Tempo', 'en_US' => 'Pace' ], 'value' => '4', 'min' => 1, 'max' => 8, 'step' => .5 ],
 		'stagger'	=> [ 'kind' => 'number', 'label' => [ 'de_DE' => 'Spalten nacheinander', 'en_US' => 'Columns one after another' ], 'value' => '1', 'min' => 0, 'max' => 3, 'step' => .5 ],
+		'drift'		=> [ 'kind' => 'choice', 'label' => [ 'de_DE' => 'Bild des Abschnitts', 'en_US' => 'Section picture' ], 'value' => 'none', 'options' => $drift ],
 	],
 	'settings'		=> [],
 ];

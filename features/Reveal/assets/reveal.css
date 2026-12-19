@@ -11,3 +11,13 @@
 @keyframes slide { from { opacity: 0; translate: -2rem 0; } }
 @keyframes unfold { from { clip-path: inset( 0 0 100% 0 ); } }
 @media print { .reveal-item { animation: none; } }
+/*	drift: the img is 15% taller than its box and moves by that much (overflow: hidden, so no edge shows) and the section names the timeline, since view() on the img would follow the box and stand still;
+	the amplitude is 0 for less motion and in a preview; the name is a longhand, because a shorthand with var() reads none as the fill mode	*/
+@media screen {
+	@supports ( animation-timeline: scroll() ) {
+		.section-wrap { view-timeline: --reveal-drift; }
+		.section-wrap:not( .section-wrap--look-window ) > .section-wrap-image > img { animation: linear both; animation-name: var(--page-reveal-drift); animation-timeline: --reveal-drift; }
+	}
+}
+[data-nino-preview] { --reveal-on: 0; }
+@keyframes drift { from, to { height: calc( 100% + 15% * var(--reveal-on, sign( var(--page-motion) )) ); } from { translate: 0 calc( -100% * 3 / 23 * var(--reveal-on, sign( var(--page-motion) )) ); } }
